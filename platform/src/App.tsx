@@ -7,7 +7,7 @@ import {
   serverTimestamp, setDoc, updateDoc, deleteDoc, where
 } from "firebase/firestore";
 
-type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin" };
+type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
 type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean };
 type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
@@ -65,6 +65,11 @@ export default function App() {
   const [walletCreditLimit, setWalletCreditLimit] = useState("0");
   const [walletCreditCurrency, setWalletCreditCurrency] = useState("TRY");
   const [userSearch, setUserSearch] = useState("");
+  const [selectedPricingUser, setSelectedPricingUser] = useState("");
+  const [pricingServiceId, setPricingServiceId] = useState("");
+  const [pricingAmount, setPricingAmount] = useState("");
+  const [walletAddAmount, setWalletAddAmount] = useState("");
+  const [walletAddCurrency, setWalletAddCurrency] = useState("TRY");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -118,7 +123,10 @@ export default function App() {
     return () => { unsubServices(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); };
   }, [user, profile?.role]);
 
-  const chosen = useMemo(() => services.find(s => s.id === selected), [services, selected]);
+  const chosen = useMemo(() => {
+    const service = services.find(s => s.id === selected);
+    return service ? { ...service, price: Number(profile?.customPrices?.[service.id] ?? service.price) } : undefined;
+  }, [services, selected, profile?.customPrices]);
 
   async function submitAuth(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
@@ -225,6 +233,49 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  async function addWalletBalance(e: React.FormEvent) {
+    e.preventDefault();
+    const amount = Number(walletAddAmount);
+    if (!walletTarget || !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+      setError("اختر مستخدماً وأدخل مبلغاً صحيحاً أكبر من الصفر."); return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminAddWalletBalance");
+      await fn({ uid: walletTarget, amount, currency: walletAddCurrency });
+      setWalletAddAmount("");
+      setNotice("تمت إضافة الرصيد. إذا كانت المحفظة آجلة فسيُسدد الدين أولاً ثم يضاف المتبقي كرصيد متاح.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة الرصيد"); }
+    finally { setBusy(false); }
+  }
+
+  async function saveUserServicePrice(e: React.FormEvent) {
+    e.preventDefault();
+    const price = Number(pricingAmount);
+    if (!selectedPricingUser || !pricingServiceId || !Number.isFinite(price) || price <= 0 || price > 100000000) {
+      setError("اختر المستخدم والخدمة وأدخل سعراً صحيحاً أكبر من الصفر."); return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminSetUserServicePrice");
+      await fn({ uid: selectedPricingUser, serviceId: pricingServiceId, price });
+      setNotice("تم حفظ السعر الخاص لهذا المستخدم لهذه الخدمة.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ السعر الخاص"); }
+    finally { setBusy(false); }
+  }
+
+  async function resetUserServicePrice() {
+    if (!selectedPricingUser || !pricingServiceId) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminSetUserServicePrice");
+      await fn({ uid: selectedPricingUser, serviceId: pricingServiceId, price: null });
+      setPricingAmount("");
+      setNotice("تم إلغاء السعر الخاص، وسيعود المستخدم إلى سعر الخدمة العام.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إلغاء السعر الخاص"); }
+    finally { setBusy(false); }
+  }
+
   async function saveWalletSettings(e: React.FormEvent) {
     e.preventDefault();
     const limit = Number(walletCreditLimit);
@@ -291,16 +342,27 @@ export default function App() {
         <h3>إدارة المستخدمين</h3>
         <p className="muted">عرض حسابات المسجلين في المنصة والانتقال مباشرة إلى إدارة محفظة كل مستخدم.</p>
         <label>بحث بالبريد الإلكتروني أو الاسم أو رقم الحساب<input value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="اكتب للبحث..." /></label>
-        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.uid}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><button className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}
+        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.uid}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button className="secondary small" onClick={() => { setSelectedPricingUser(u.uid); setPricingServiceId(services[0]?.id || ""); setPricingAmount(services[0] ? String(u.customPrices?.[services[0].id] ?? "") : ""); }}>تحديد أسعار الخدمات</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}
+        {selectedPricingUser && <section className="panel"><h3>تحديد سعر خاص للمستخدم</h3><p className="muted">السعر المدخل هو سعر الباقة بالكامل، ويُطبق لهذا المستخدم فقط. اترك السعر العام لبقية المستخدمين دون تغيير.</p>
+          <label>المستخدم<select value={selectedPricingUser} onChange={e => { setSelectedPricingUser(e.target.value); const u = walletUsers.find(x => x.uid === e.target.value); setPricingAmount(pricingServiceId ? String(u?.customPrices?.[pricingServiceId] ?? "") : ""); }}><option value="">اختر مستخدماً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
+          <label>الخدمة<select value={pricingServiceId} onChange={e => { setPricingServiceId(e.target.value); const u = walletUsers.find(x => x.uid === selectedPricingUser); setPricingAmount(String(u?.customPrices?.[e.target.value] ?? "")); }}><option value="">اختر خدمة</option>{services.map(s => <option key={s.id} value={s.id}>{s.name} — السعر العام {money(s.price,s.currency)}</option>)}</select></label>
+          {pricingServiceId && <p className="muted">السعر الخاص الحالي: {walletUsers.find(u => u.uid === selectedPricingUser)?.customPrices?.[pricingServiceId] !== undefined ? money(Number(walletUsers.find(u => u.uid === selectedPricingUser)?.customPrices?.[pricingServiceId]), services.find(s => s.id === pricingServiceId)?.currency || "TRY") : "لا يوجد — يستخدم السعر العام"}</p>}
+          <form onSubmit={saveUserServicePrice}><label>السعر الخاص للباقة<input type="number" min="0.01" max="100000000" step="0.01" value={pricingAmount} onChange={e => setPricingAmount(e.target.value)} required /></label><div className="service-actions"><button disabled={busy || !pricingServiceId}>حفظ السعر الخاص</button><button type="button" className="secondary" disabled={busy || !pricingServiceId} onClick={resetUserServicePrice}>إلغاء السعر الخاص</button></div></form>
+        </section>}
       </> : profile?.role === "admin" && adminTab === "wallets" ? <>
-        <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته وحده الائتماني.</p>
+        <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته (مسبقة أو آجلة)، وتعيين الحد الائتماني أو إضافة رصيد مباشر.</p>
         <form onSubmit={saveWalletSettings}>
           <label>اختر المستخدم<select value={walletTarget} onChange={e => setWalletTarget(e.target.value)} required><option value="">اختر حساباً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
           <label>نوع المحفظة<select value={walletTypeEdit} onChange={e => setWalletTypeEdit(e.target.value as "prepaid" | "postpaid")}><option value="prepaid">مسبقة الدفع</option><option value="postpaid">آجلة الدفع</option></select></label>
           {walletTypeEdit === "postpaid" && <><label>الحد الائتماني<input type="number" min="0" step="0.01" value={walletCreditLimit} onChange={e => setWalletCreditLimit(e.target.value)} /></label><label>عملة الحد الائتماني<select value={walletCreditCurrency} onChange={e => setWalletCreditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></>}
           <button disabled={busy || !walletTarget}>حفظ إعدادات المحفظة</button>
         </form>
-        <p className="notice">تغيير نوع المحفظة لا يضيف أموالاً ولا يخصمها. الأرصدة تبقى منفصلة حسب العملة.</p>
+        <p className="notice">تغيير نوع المحفظة لا يضيف أموالاً. المحفظة المسبقة تعتمد على الرصيد المتاح، والآجلة تسمح بالشراء ضمن الحد الائتماني. عند إضافة رصيد لمحفظة آجلة يُسدد الدين أولاً.</p>
+        <h3>إضافة رصيد للمستخدم</h3>
+        <form onSubmit={addWalletBalance}>
+          <div className="two"><label>المبلغ<input type="number" min="0.01" max="100000000" step="0.01" value={walletAddAmount} onChange={e => setWalletAddAmount(e.target.value)} required /></label><label>العملة<select value={walletAddCurrency} onChange={e => setWalletAddCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
+          <button disabled={busy || !walletTarget}>إضافة الرصيد إلى المحفظة</button>
+        </form>
       </> : <>
         <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
         <div className="category-grid">{storeCategories.map((category, index) => <button type="button" className={activeCategory === category ? "category-card active" : "category-card"} key={category} onClick={() => { setActiveCategory(activeCategory === category ? "" : category); setSelected(""); }}><span className="category-image"><span className="image-placeholder">مكان الصورة</span></span><strong>{category}</strong></button>)}</div>
@@ -323,7 +385,7 @@ export default function App() {
         </section>
         <h3>طلب خدمة {activeCategory ? "— " + activeCategory : ""}</h3>
         <form onSubmit={createOrder}>
-          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.filter(s => !activeCategory || (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(s.price,s.currency)}</option>)}</select></label>
+          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.filter(s => !activeCategory || (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
           {chosen && <p className="muted">سعر الباقة: {money(chosen.price,chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
           {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(chosen.price / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
           <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>

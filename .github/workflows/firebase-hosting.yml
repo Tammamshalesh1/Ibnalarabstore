@@ -9,6 +9,10 @@ on:
       - ".github/workflows/firebase-hosting.yml"
   workflow_dispatch:
 
+concurrency:
+  group: firebase-hosting-deploy
+  cancel-in-progress: true
+
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest

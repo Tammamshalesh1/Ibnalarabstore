@@ -400,7 +400,7 @@ export default function App() {
     "WePlay": "https://is1-ssl.mzstatic.com/image/thumb/Purple116/v4/e8/2f/61/e82f61a5-e4ae-6ac0-3603-f70a68ef013d/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
     "Ahlan": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/97/90/45/979045ad-f927-4cca-79ab-1c2d4fe6b86a/AppIcon-0-0-1x_U007emarketing-0-6-0-0-sRGB-0-85-220.png/1200x630wa.png",
     "Saya": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/4c/50/28/4c502826-6482-0304-116e-f1e98b70a9e3/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.png",
-    "Junko": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c6/e3/c2/c6e3c21a-45c2-2874-246d-4b48107b6c00/AppIcon-1x_U007emarketing-0-5-85-220-0.png/1200x630wa.png"
+    "Junko": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c6/e3/c2/c6e3c21a-45c2-2874-246d-4b48107b6c00/AppIcon-1x_U007emarketing-0-5-85-220-0.png/1200x630wa.png",
     "YoHo": "https://media.zid.store/34b13695-12b9-48e8-a540-4dd908e060da/e7ecc392-3c5f-45f2-88ed-41d08f97b73c.png",
     "Habi": "https://aslan.lol/uploads/service/44f3NcyrhdY4rrG91338611729196873_1471503.jpg",
     "Waki Star": "https://aslan.lol/uploads/service/3IrBIxzoHg6qAuW11428031776178050_7853480.jpeg",
@@ -412,6 +412,18 @@ export default function App() {
     "Rooh": "https://aslan.lol/uploads/service/pu69DBH8d5FUIAY40403761766242480_8983890.jpeg",
     "Dana": "https://aslan.lol/uploads/service/p3rZZsXw5XMU1wG47929061763986238_1041178.jpg",
     "4Fun": "https://aslan.lol/uploads/service/9i4Pcnmydz26wa890225621694432370_8526367.jpeg",
+    "Qahwat Al Arab": "https://play-lh.googleusercontent.com/W2H9wes9EYj-bkH3Bw5vpfklSm1ehzZ3BRzPFNgmoE2xbP-3-kKJckx_AbLojxm4mmSQ2l7hLbCtuxq5Cl0X=w240-h480",
+    "HATO": "https://play-lh.googleusercontent.com/vv_Q3SpQO5wVbsds2-WE3jjsT0Tc-M6aIm9b7GXjmkUbh6juPMfNxJYK41-U99LtO2jQrtCpl01alNaBAy1F_g=w240-h480",
+    "Timo Club": "https://play-lh.googleusercontent.com/JfthXuB8mqaY-N2CN6zA1n94Ti5tHWYbRcTpp9U_8i7EXsWHTTf2toHn8l0fSuyFBTvsnVPjPjEGsF9-b3fC=w240-h480",
+    "LivU": "https://play-lh.googleusercontent.com/CM2ukI9O7tsAIIQ7pqT7Azn_YQKY6WVp3D84z5L7IANxP0QBf4lXx9e1dnVc1_bAI6K0vpWqcT9gaXNIXrWLzQ=w240-h480",
+    "Azar": "https://play-lh.googleusercontent.com/GfgLRTewZ9-xBUCTxJSDdObbVEaQ9YnVPkbfy9KpqD6F0ueKWGuTQYQcjbIBgcu1C-K0qIhYwXvzqAhGWw=w240-h480",
+    "BuzzCast": "https://play-lh.googleusercontent.com/_l6D_7UScwuYnEKxsAyuwHfcmkbjxi1Qd4uhE_BgpuT6nzDF_84npRopB6jc6ACJTKpYtvoN4nqGiPfmbJzg=w240-h480",
+    "OmeTV": "https://play-lh.googleusercontent.com/wKHibL8GcGM3vwlUwAEBDP27UJw9DCCrcKW2Bugc09x6xDDISqLqkC2WxfOAigZulpJoHn3oq899xlpE3NhuBg=w240-h480",
+    "Twitch": "https://play-lh.googleusercontent.com/ii5k3zcHiswGTgLkaQJDUm_nVBR_mo8u_M2M7oPWYuQWm8aviaSLd_ldf8PO_U1-lOdVLzZ6DARs_UxMG9sL=w240-h480",
+    "Ligo Live": "https://aslan.lol/uploads/service/mTQOKSdtOIpU3DM29383321692959883_2218192.jpeg",
+    "StarMaker": "https://aslan.lol/uploads/service/Q2JLYzqHHRK1QZJ41411591706913913_6168667.png",
+    "SoulStar": "https://aslan.lol/uploads/service/YsHu6OytW2EtnnW90681271738003502_9503116.jpg",
+    "PotaLive": "https://aslan.lol/uploads/service/YOericjzncZx3YI88453991767872455_4458740.png",
   };
 
   async function importLiveAppCatalog() {

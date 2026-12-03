@@ -240,8 +240,23 @@ export default function App() {
       const serviceData = serviceSnap.data();
       const userData = userSnap.data();
       if (serviceData.enabled !== true) throw new Error("هذه الخدمة غير مفعّلة حالياً.");
-      const packageQuantity = Number(serviceData.packageQuantity ?? 1);
-      const packagePrice = Number(userData.customPrices?.[chosen.id] ?? serviceData.price);
+      // Firestore Rules تقارن القيم الخام المخزنة، لذلك لا نحول النصوص إلى أرقام بصمت.
+      const rawPackageQuantity = serviceData.packageQuantity ?? 1;
+      const rawServicePrice = serviceData.price;
+      const customPrices = userData.customPrices;
+      const hasCustomPrice = !!customPrices && Object.prototype.hasOwnProperty.call(customPrices, chosen.id);
+      const rawCustomPrice = hasCustomPrice ? customPrices[chosen.id] : undefined;
+      if (typeof rawPackageQuantity !== "number" || !Number.isSafeInteger(rawPackageQuantity)) {
+        throw new Error("قيمة كمية الباقة في قاعدة البيانات ليست رقماً صحيحاً. افتح الخدمة من لوحة الإدارة واضغط تعديل ثم حفظ لتصحيحها.");
+      }
+      if (typeof rawServicePrice !== "number" || !Number.isFinite(rawServicePrice) || rawServicePrice <= 0) {
+        throw new Error("سعر الخدمة العام في قاعدة البيانات ليس رقماً صالحاً. افتح الخدمة من لوحة الإدارة واضغط تعديل ثم حفظ لتصحيحه.");
+      }
+      if (hasCustomPrice && (typeof rawCustomPrice !== "number" || !Number.isFinite(rawCustomPrice) || rawCustomPrice <= 0)) {
+        throw new Error("السعر الخاص بهذا العميل ليس رقماً صالحاً. أعد حفظ السعر الخاص من لوحة الإدارة أو ألغِ السعر الخاص مؤقتاً.");
+      }
+      const packageQuantity = rawPackageQuantity;
+      const packagePrice = hasCustomPrice ? rawCustomPrice : rawServicePrice;
       const currency = String(serviceData.currency ?? "");
       if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) {
         throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة. راجع إعدادات الخدمة في لوحة الإدارة.");

@@ -395,7 +395,13 @@ export default function App() {
     "Litmatch": "https://img.utdstc.com/icon/232/fa4/232fa466797e1198dc225c1475eea25fa207c4488ea9127c56744cc95479dbf3%3A600",
     "GOGO LIVE": "https://is3-ssl.mzstatic.com/image/thumb/Purple126/v4/4f/3b/fa/4f3bfa24-b790-6f66-793b-2ec2436ac534/AppIcon-0-0-1x_U007emarketing-0-0-0-5-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/512x512bb.jpg",
     "Pota Live": "https://fastly.mwm-storage.mwmcdn.com/raw_files/a3b7164a-1737-43a1-8b00-44f77873af7d?format=webp&height=640",
-    "Plamfy": "https://fastly.mwm-storage.mwmcdn.com/raw_files/722afdc5-c3e0-42ff-8a0c-ff51ac2636f8"
+    "Plamfy": "https://fastly.mwm-storage.mwmcdn.com/raw_files/722afdc5-c3e0-42ff-8a0c-ff51ac2636f8",
+    "Hiya": "https://is1-ssl.mzstatic.com/image/thumb/Purple116/v4/9d/a0/cb/9da0cbe3-2fec-ae2e-7006-e88ed40ba3ed/AppIcon-0-0-1x_U007emarketing-0-0-0-5-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
+    "Yaahlan": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d5/24/f5/d524f554-e51c-b884-1573-b4aac509fc3d/AppIcon-1x_U007emarketing-0-5-0-0-85-220-0.png/1200x630wa.png",
+    "WePlay": "https://is1-ssl.mzstatic.com/image/thumb/Purple116/v4/e8/2f/61/e82f61a5-e4ae-6ac0-3603-f70a68ef013d/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
+    "Ahlan": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/97/90/45/979045ad-f927-4cca-79ab-1c2d4fe6b86a/AppIcon-0-0-1x_U007emarketing-0-6-0-0-sRGB-0-85-220.png/1200x630wa.png",
+    "Saya": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/4c/50/28/4c502826-6482-0304-116e-f1e98b70a9e3/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.png",
+    "Junko": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c6/e3/c2/c6e3c21a-45c2-2874-246d-4b48107b6c00/AppIcon-1x_U007emarketing-0-5-85-220-0.png/1200x630wa.png"
   };
 
   async function importLiveAppCatalog() {

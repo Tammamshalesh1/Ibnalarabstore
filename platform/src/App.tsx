@@ -226,9 +226,11 @@ export default function App() {
     }
     if (!targetValue) { setError("أدخل الرقم أو معرّف الحساب المطلوب شحنه."); return; }
 
+    let orderStage = "بدء العملية";
     setBusy(true); setError(""); setNotice("جارٍ التحقق من بيانات الخدمة والحساب...");
     try {
       // اقرأ أحدث نسخة من مستند الخدمة وملف العميل لتجنب إرسال بيانات قديمة من الواجهة.
+      orderStage = "قراءة بيانات الخدمة وملف العميل";
       const [serviceSnap, userSnap] = await Promise.all([
         getDoc(doc(db, "services", chosen.id)),
         getDoc(doc(db, "users", user.uid))
@@ -254,6 +256,7 @@ export default function App() {
         throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
       }
 
+      orderStage = "حفظ الطلب في مجموعة orders (Firestore Rules)";
       setNotice("جارٍ إرسال طلبك...");
       await addDoc(collection(db, "orders"), {
         userId: user.uid,
@@ -278,7 +281,7 @@ export default function App() {
       const code = err?.code ? String(err.code) : "validation";
       const message = err?.message ? String(err.message) : "حدث خطأ غير معروف";
       setNotice("");
-      setError(`فشل إرسال الطلب [${code}]: ${message}`);
+      setError(`فشل الطلب أثناء مرحلة: ${orderStage} [${code}]: ${message}`);
     } finally {
       setBusy(false);
     }

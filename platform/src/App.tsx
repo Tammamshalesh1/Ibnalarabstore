@@ -80,7 +80,7 @@ export default function App() {
           const fresh = { uid: current.uid, email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
           await setDoc(ref, fresh);
           setProfile(fresh as Profile);
-        } else setProfile(snap.data() as Profile);
+        } else { const data = snap.data(); setProfile({ ...data, role: String(data.role).toLowerCase() === "admin" ? "admin" : "customer" } as Profile); }
       } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب"); }
     }
     setAuthReady(true);

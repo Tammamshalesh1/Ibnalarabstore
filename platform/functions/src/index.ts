@@ -45,6 +45,68 @@ export const adminSetWalletSettings = onCall({ region: "europe-west3" }, async (
   return { ok: true };
 });
 
+export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (request) => {
+  await requireAdmin(request.auth?.uid);
+  const uid = String(request.data?.uid || "");
+  const amount = Number(request.data?.amount);
+  const currency = String(request.data?.currency || "TRY");
+  if (!uid || !Number.isFinite(amount) || amount <= 0 || amount > 100000000 ||
+      !allowedCurrencies.includes(currency as any)) {
+    throw new HttpsError("invalid-argument", "بيانات إضافة الرصيد غير صحيحة.");
+  }
+  const userSnap = await db.collection("users").doc(uid).get();
+  if (!userSnap.exists) throw new HttpsError("not-found", "المستخدم غير موجود.");
+  const walletRef = db.collection("wallets").doc(uid);
+  await db.runTransaction(async (tx) => {
+    const walletSnap = await tx.get(walletRef);
+    const wallet = walletSnap.data() || {};
+    const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+    const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+    let appliedToDebt = 0;
+    if ((wallet.walletType || "prepaid") === "postpaid") {
+      const due = Number(debts[currency as keyof typeof debts] || 0);
+      appliedToDebt = Math.min(due, amount);
+      debts[currency as keyof typeof debts] = due - appliedToDebt;
+    }
+    const available = amount - appliedToDebt;
+    balances[currency as keyof typeof balances] = Number(balances[currency as keyof typeof balances] || 0) + available;
+    tx.set(walletRef, {
+      walletType: wallet.walletType || "prepaid",
+      creditLimit: Number(wallet.creditLimit || 0),
+      creditLimitCurrency: wallet.creditLimitCurrency || "TRY",
+      balances, debts, updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    const ledgerRef = db.collection("walletTransactions").doc();
+    tx.set(ledgerRef, {
+      userId: uid, type: "admin_credit", amount, currency,
+      amountAppliedToDebt: appliedToDebt,
+      description: appliedToDebt > 0 ? `إضافة من الإدارة؛ سداد دين ${appliedToDebt} ${currency} وإضافة المتبقي للرصيد` : "إضافة رصيد من الإدارة",
+      createdAt: FieldValue.serverTimestamp(), createdBy: request.auth!.uid
+    });
+  });
+  return { ok: true };
+});
+
+export const adminSetUserServicePrice = onCall({ region: "europe-west3" }, async (request) => {
+  await requireAdmin(request.auth?.uid);
+  const uid = String(request.data?.uid || "");
+  const serviceId = String(request.data?.serviceId || "");
+  const price = request.data?.price === null ? null : Number(request.data?.price);
+  if (!uid || !serviceId || (price !== null && (!Number.isFinite(price) || price <= 0 || price > 100000000))) {
+    throw new HttpsError("invalid-argument", "بيانات السعر الخاص غير صحيحة.");
+  }
+  const userRef = db.collection("users").doc(uid);
+  const serviceRef = db.collection("services").doc(serviceId);
+  const [userSnap, serviceSnap] = await Promise.all([userRef.get(), serviceRef.get()]);
+  if (!userSnap.exists) throw new HttpsError("not-found", "المستخدم غير موجود.");
+  if (!serviceSnap.exists) throw new HttpsError("not-found", "الخدمة غير موجودة.");
+  const customPrices = { ...(userSnap.data()?.customPrices || {}) } as Record<string, number>;
+  if (price === null) delete customPrices[serviceId];
+  else customPrices[serviceId] = price;
+  await userRef.update({ customPrices, updatedAt: FieldValue.serverTimestamp() });
+  return { ok: true };
+});
+
 export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (request) => {
   await requireAdmin(request.auth?.uid);
   const requestId = String(request.data?.requestId || "");

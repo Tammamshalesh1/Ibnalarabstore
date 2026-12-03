@@ -1,0 +1,6 @@
+{
+  "framework": "vite",
+  "installCommand": "cd platform && npm install",
+  "buildCommand": "cd platform && npm run build",
+  "outputDirectory": "platform/dist"
+}

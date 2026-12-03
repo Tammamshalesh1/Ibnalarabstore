@@ -19,17 +19,25 @@ export const adminSetWalletSettings = onCall({ region: "europe-west3" }, async (
   const uid = String(request.data?.uid || "");
   const walletType = request.data?.walletType;
   const creditLimit = Number(request.data?.creditLimit ?? 0);
+  const creditLimitCurrency = String(request.data?.creditLimitCurrency || "TRY");
   if (!uid || !["prepaid", "postpaid"].includes(walletType) ||
-      !Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > 100000000) {
+      !Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > 100000000 ||
+      !allowedCurrencies.includes(creditLimitCurrency as any)) {
     throw new HttpsError("invalid-argument", "إعدادات المحفظة غير صحيحة.");
   }
   const userSnap = await db.collection("users").doc(uid).get();
   if (!userSnap.exists) throw new HttpsError("not-found", "المستخدم غير موجود.");
-  await db.collection("wallets").doc(uid).set({
-    walletType, creditLimit,
-    balances: { TRY: 0, USD: 0, SYP: 0 },
-    updatedAt: FieldValue.serverTimestamp()
-  }, { merge: true });
+  const walletRef = db.collection("wallets").doc(uid);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(walletRef);
+    const old = snap.data() || {};
+    tx.set(walletRef, {
+      walletType, creditLimit, creditLimitCurrency,
+      balances: old.balances || { TRY: 0, USD: 0, SYP: 0 },
+      debts: old.debts || { TRY: 0, USD: 0, SYP: 0 },
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+  });
   return { ok: true };
 });
 
@@ -75,6 +83,59 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
       reviewedAt: FieldValue.serverTimestamp(),
       reviewedBy: request.auth!.uid
     });
+  });
+  return { ok: true };
+});
+
+export const adminChangeOrderStatus = onCall({ region: "europe-west3" }, async (request) => {
+  await requireAdmin(request.auth?.uid);
+  const orderId = String(request.data?.orderId || "");
+  const status = request.data?.status;
+  if (!orderId || !["pending", "processing", "completed", "rejected"].includes(status)) {
+    throw new HttpsError("invalid-argument", "بيانات الطلب غير صحيحة.");
+  }
+  const orderRef = db.collection("orders").doc(orderId);
+  await db.runTransaction(async (tx) => {
+    const orderSnap = await tx.get(orderRef);
+    if (!orderSnap.exists) throw new HttpsError("not-found", "الطلب غير موجود.");
+    const order = orderSnap.data()!;
+    if (order.status === "completed" && status !== "completed") {
+      throw new HttpsError("failed-precondition", "لا يمكن تغيير حالة طلب مكتمل.");
+    }
+    if (status === "completed" && order.status !== "completed") {
+      const uid = String(order.userId || "");
+      const currency = String(order.currency || "");
+      const amount = Number(order.amount);
+      if (!uid || !allowedCurrencies.includes(currency as any) || !Number.isFinite(amount) || amount <= 0) {
+        throw new HttpsError("failed-precondition", "قيمة الطلب أو عملته غير صالحة.");
+      }
+      const walletRef = db.collection("wallets").doc(uid);
+      const walletSnap = await tx.get(walletRef);
+      const wallet = walletSnap.data() || {};
+      const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+      const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+      if ((wallet.walletType || "prepaid") === "prepaid") {
+        if (Number(balances[currency as keyof typeof balances] || 0) < amount) {
+          throw new HttpsError("failed-precondition", "رصيد المستخدم غير كافٍ لإكمال الطلب.");
+        }
+        balances[currency as keyof typeof balances] = Number(balances[currency as keyof typeof balances] || 0) - amount;
+      } else {
+        const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
+        const limit = Number(wallet.creditLimit || 0);
+        if (limitCurrency !== currency) throw new HttpsError("failed-precondition", "عملة الطلب لا تطابق عملة الحد الائتماني للمحفظة.");
+        const nextDebt = Number(debts[currency as keyof typeof debts] || 0) + amount;
+        if (nextDebt > limit) throw new HttpsError("failed-precondition", "الطلب يتجاوز الحد الائتماني المتاح.");
+        debts[currency as keyof typeof debts] = nextDebt;
+      }
+      tx.set(walletRef, { balances, debts, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      const ledgerRef = db.collection("walletTransactions").doc();
+      tx.set(ledgerRef, {
+        userId: uid, type: "purchase", amount: -amount, currency,
+        description: "خصم مقابل طلب خدمة", relatedOrderId: orderId,
+        createdAt: FieldValue.serverTimestamp(), createdBy: request.auth!.uid
+      });
+    }
+    tx.update(orderRef, { status, reviewedAt: FieldValue.serverTimestamp(), reviewedBy: request.auth!.uid });
   });
   return { ok: true };
 });

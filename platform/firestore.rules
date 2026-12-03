@@ -58,6 +58,27 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /walletTransactions/{transactionId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /depositRequests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['userId','amount','currency','method','reference','status','createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.amount <= 100000000
+        && request.resource.data.currency in ['TRY','USD','SYP']
+        && request.resource.data.method in ['تحويل يدوي','شام كاش - طلب يدوي','نقداً']
+        && request.resource.data.reference is string
+        && request.resource.data.reference.size() <= 300
+        && request.resource.data.status == 'pending';
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update, delete: if false;
+    }
+
     match /settings/{settingId} {
       allow read: if true;
       allow write: if isAdmin();

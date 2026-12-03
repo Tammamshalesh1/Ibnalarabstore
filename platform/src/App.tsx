@@ -388,7 +388,14 @@ export default function App() {
     "StreamKar": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/9c/85/9f/9c859fae-bff1-788a-2fee-01021d181874/AppIcon-1x_U007emarketing-0-6-0-85-220-0.png/1200x630wa.png",
     "HelloYo": "https://is1-ssl.mzstatic.com/image/thumb/Purple126/v4/eb/2a/54/eb2a54b4-991e-8e3a-40c6-de2aff5613e6/AppIcon-0-0-1x_U007emarketing-0-0-0-6-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
     "Taka": "https://img.utdstc.com/icon/b20/a8e/b20a8e77ccc60bd5757a2268982cc5e8f2a77373f4886f725a89c393c3716006:600",
-    "Gemgala": "https://dl.memuplay.com/new_market/img/com.hkjustar.gemgala.icon.2024-12-12-23-03-18.png"
+    "Gemgala": "https://dl.memuplay.com/new_market/img/com.hkjustar.gemgala.icon.2024-12-12-23-03-18.png",
+    "Mango Live": "https://pic.bittopup.com/bitnews/1773631350501.jpg",
+    "SUGO Lite": "https://dl.memuplay.com/new_market/img/com.fiya.android.icon.2024-07-10-17-51-41.png",
+    "Peachat": "https://static.rustore.ru/imgproxy/nhe7uid3yBfLWIWFCo_2tJS3aP6niu8l2GVQS0Ox034/preset%3Avk_og_img/plain/https%3A/static.rustore.ru/2026/2/11/61/apk/2063694979/content/ICON/b20f550d-599d-49cd-bdb8-5f765bb9e834.jpeg%40webp",
+    "Litmatch": "https://img.utdstc.com/icon/232/fa4/232fa466797e1198dc225c1475eea25fa207c4488ea9127c56744cc95479dbf3%3A600",
+    "GOGO LIVE": "https://is3-ssl.mzstatic.com/image/thumb/Purple126/v4/4f/3b/fa/4f3bfa24-b790-6f66-793b-2ec2436ac534/AppIcon-0-0-1x_U007emarketing-0-0-0-5-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/512x512bb.jpg",
+    "Pota Live": "https://fastly.mwm-storage.mwmcdn.com/raw_files/a3b7164a-1737-43a1-8b00-44f77873af7d?format=webp&height=640",
+    "Plamfy": "https://fastly.mwm-storage.mwmcdn.com/raw_files/722afdc5-c3e0-42ff-8a0c-ff51ac2636f8"
   };
 
   async function importLiveAppCatalog() {

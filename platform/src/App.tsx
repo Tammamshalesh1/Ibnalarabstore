@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth, db } from "./firebase";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import {
   addDoc, collection, doc, getDoc, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, updateDoc, deleteDoc, where
@@ -9,6 +10,9 @@ import {
 type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin" };
 type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean };
 type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
+type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; balances?: Record<string, number> };
+type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
+type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
 
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
@@ -36,7 +40,7 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState("");
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const [adminTab, setAdminTab] = useState<"services" | "orders">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "wallets">("services");
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("شحن ألعاب");
   const [newPrice, setNewPrice] = useState("0");
@@ -48,6 +52,17 @@ export default function App() {
   const [editPackageQuantity, setEditPackageQuantity] = useState("500");
   const [editPrice, setEditPrice] = useState("0");
   const [editCurrency, setEditCurrency] = useState("TRY");
+  const [walletData, setWalletData] = useState<Wallet>({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } });
+  const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
+  const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
+  const [walletUsers, setWalletUsers] = useState<Profile[]>([]);
+  const [depositAmount, setDepositAmount] = useState("");
+  const [depositCurrency, setDepositCurrency] = useState("TRY");
+  const [depositMethod, setDepositMethod] = useState("تحويل يدوي");
+  const [depositReference, setDepositReference] = useState("");
+  const [walletTarget, setWalletTarget] = useState("");
+  const [walletTypeEdit, setWalletTypeEdit] = useState<"prepaid" | "postpaid">("prepaid");
+  const [walletCreditLimit, setWalletCreditLimit] = useState("0");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -82,7 +97,23 @@ export default function App() {
     const unsubOrders = onSnapshot(ordersQuery, snap =>
       setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
       e => setError(e.message));
-    return () => { unsubServices(); unsubOrders(); };
+    const unsubWallet = onSnapshot(doc(db, "wallets", user.uid), snap =>
+      setWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } }),
+      e => setError(e.message));
+    const depositQuery = profile?.role === "admin"
+      ? query(collection(db, "depositRequests"), orderBy("createdAt", "desc"))
+      : query(collection(db, "depositRequests"), where("userId", "==", user.uid));
+    const unsubDeposits = onSnapshot(depositQuery, snap =>
+      setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
+      e => setError(e.message));
+    const transactionQuery = query(collection(db, "walletTransactions"), where("userId", "==", user.uid));
+    const unsubTransactions = onSnapshot(transactionQuery, snap =>
+      setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction))),
+      e => setError(e.message));
+    const unsubUsers = profile?.role === "admin"
+      ? onSnapshot(query(collection(db, "users")), snap => setWalletUsers(snap.docs.map(d => d.data() as Profile)), e => setError(e.message))
+      : () => {};
+    return () => { unsubServices(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); };
   }, [user, profile?.role]);
 
   const chosen = useMemo(() => services.find(s => s.id === selected), [services, selected]);
@@ -168,6 +199,43 @@ export default function App() {
     catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
   }
 
+  async function submitDepositRequest(e: React.FormEvent) {
+    e.preventDefault();
+    const amount = Number(depositAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) { setError("أدخل مبلغ إيداع صحيحاً أكبر من الصفر."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await addDoc(collection(db, "depositRequests"), { userId: user!.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
+      setDepositAmount(""); setDepositReference("");
+      setNotice("تم إرسال طلب الإيداع للمراجعة. لن يُضاف الرصيد إلا بعد تأكيد الإدارة.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال طلب الإيداع"); }
+    finally { setBusy(false); }
+  }
+
+  async function reviewDeposit(r: DepositRequest, decision: "approved" | "rejected") {
+    if (!window.confirm(decision === "approved" ? "اعتماد الإيداع وإضافة المبلغ إلى المحفظة؟" : "هل تريد رفض طلب الإيداع؟")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminReviewDeposit");
+      await fn({ requestId: r.id, decision });
+      setNotice(decision === "approved" ? "تم اعتماد الإيداع وتحديث رصيد المستخدم." : "تم رفض طلب الإيداع.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذرت مراجعة طلب الإيداع"); }
+    finally { setBusy(false); }
+  }
+
+  async function saveWalletSettings(e: React.FormEvent) {
+    e.preventDefault();
+    const limit = Number(walletCreditLimit);
+    if (!walletTarget || !Number.isFinite(limit) || limit < 0 || limit > 100000000) { setError("اختر مستخدماً وأدخل حداً ائتمانياً صحيحاً."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminSetWalletSettings");
+      await fn({ uid: walletTarget, walletType: walletTypeEdit, creditLimit: limit });
+      setNotice("تم حفظ إعدادات المحفظة للمستخدم.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ إعدادات المحفظة"); }
+    finally { setBusy(false); }
+  }
+
   async function changeStatus(o: Order, status: string) {
     try { await updateDoc(doc(db, "orders", o.id), { status }); }
     catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
@@ -189,7 +257,7 @@ export default function App() {
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button></nav>}
+      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إعدادات المحافظ</button></nav>}
       {profile?.role === "admin" && adminTab === "services" ? <>
         <h3>إضافة خدمة جديدة</h3>
         <form onSubmit={addService}>

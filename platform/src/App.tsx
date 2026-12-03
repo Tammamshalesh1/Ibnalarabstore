@@ -221,34 +221,52 @@ export default function App() {
     if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
     const qty = Number(quantity);
     const targetValue = target.trim();
-    const packageQuantity = Number(chosen.packageQuantity ?? 1);
-    const packagePrice = Number(profile?.customPrices?.[chosen.id] ?? chosen.price);
     if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000) {
       setError("أدخل كمية صحيحة من 1 إلى 100000000."); return;
     }
     if (!targetValue) { setError("أدخل الرقم أو معرّف الحساب المطلوب شحنه."); return; }
-    if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || !Number.isFinite(packagePrice) || packagePrice <= 0) {
-      setError("بيانات سعر الخدمة أو كمية الباقة غير صحيحة. يرجى إبلاغ الإدارة."); return;
-    }
-    const unitPrice = packagePrice / packageQuantity;
-    const total = unitPrice * qty;
-    if (!Number.isFinite(unitPrice) || !Number.isFinite(total) || total <= 0) {
-      setError("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية."); return;
-    }
-    setBusy(true); setError(""); setNotice("جارٍ إرسال طلبك...");
+
+    setBusy(true); setError(""); setNotice("جارٍ التحقق من بيانات الخدمة والحساب...");
     try {
+      // اقرأ أحدث نسخة من مستند الخدمة وملف العميل لتجنب إرسال بيانات قديمة من الواجهة.
+      const [serviceSnap, userSnap] = await Promise.all([
+        getDoc(doc(db, "services", chosen.id)),
+        getDoc(doc(db, "users", user.uid))
+      ]);
+      if (!serviceSnap.exists()) throw new Error("الخدمة لم تعد موجودة في قاعدة البيانات. حدّث الصفحة واختر خدمة أخرى.");
+      if (!userSnap.exists()) throw new Error("ملف العميل غير موجود في Firestore. سجّل الخروج ثم الدخول، وإذا استمرت المشكلة أخبر الإدارة.");
+      const serviceData = serviceSnap.data();
+      const userData = userSnap.data();
+      if (serviceData.enabled !== true) throw new Error("هذه الخدمة غير مفعّلة حالياً.");
+      const packageQuantity = Number(serviceData.packageQuantity ?? 1);
+      const packagePrice = Number(userData.customPrices?.[chosen.id] ?? serviceData.price);
+      const currency = String(serviceData.currency ?? "");
+      if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) {
+        throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة. راجع إعدادات الخدمة في لوحة الإدارة.");
+      }
+      if (!Number.isFinite(packagePrice) || packagePrice <= 0) {
+        throw new Error("سعر الخدمة أو السعر الخاص بهذا العميل غير صحيح في قاعدة البيانات.");
+      }
+      if (!currency) throw new Error("عملة الخدمة غير محددة في قاعدة البيانات.");
+      const unitPrice = packagePrice / packageQuantity;
+      const total = unitPrice * qty;
+      if (!Number.isFinite(unitPrice) || !Number.isFinite(total) || total <= 0) {
+        throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
+      }
+
+      setNotice("جارٍ إرسال طلبك...");
       await addDoc(collection(db, "orders"), {
         userId: user.uid,
         customerEmail: user.email ?? "",
-        customerName: String(profile?.displayName || profile?.customerName || "").slice(0, 160),
+        customerName: String(userData.displayName || userData.customerName || "").slice(0, 160),
         serviceId: chosen.id,
-        serviceName: chosen.name,
+        serviceName: String(serviceData.name ?? chosen.name),
         target: targetValue,
         quantity: qty,
         packageQuantity,
         unitPrice,
         amount: total,
-        currency: chosen.currency,
+        currency,
         status: "pending",
         createdAt: serverTimestamp()
       });
@@ -257,7 +275,7 @@ export default function App() {
       setNotice("تم إرسال طلبك وحفظه بنجاح. ستجده الآن في صفحة «طلباتي» وهو قيد المراجعة.");
     } catch (e) {
       const err = e as { code?: string; message?: string };
-      const code = err?.code ? String(err.code) : "unknown";
+      const code = err?.code ? String(err.code) : "validation";
       const message = err?.message ? String(err.message) : "حدث خطأ غير معروف";
       setNotice("");
       setError(`فشل إرسال الطلب [${code}]: ${message}`);

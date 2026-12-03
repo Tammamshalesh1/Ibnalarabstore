@@ -7,7 +7,7 @@ import {
 } from "firebase/firestore";
 
 type Profile = { uid: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
-type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number };
+type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number };
 type Order = { id: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };

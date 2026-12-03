@@ -175,6 +175,37 @@ test("account creation binds users/{uid} to that authenticated UID and customer 
 });
 
 
+test("customer can submit a variable-amount utility bill below 500 TRY", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "services", "utility-bill"), {
+      name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
+      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1
+    });
+  });
+  await assertSucceeds(setDoc(doc(customerDb(), "orders", "utility-bill-order"), {
+    ...validOrder(),
+    serviceId: "utility-bill",
+    serviceName: "Electricity bill",
+    quantity: 1,
+    packageQuantity: 1,
+    unitPrice: 175,
+    amount: 175
+  }));
+});
+
+test("customer cannot submit a variable-amount bill below its configured minimum", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "services", "utility-bill"), {
+      name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
+      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 10
+    });
+  });
+  await assertFails(setDoc(doc(customerDb(), "orders", "utility-bill-too-small"), {
+    ...validOrder(), serviceId: "utility-bill", serviceName: "Electricity bill",
+    quantity: 1, packageQuantity: 1, unitPrice: 5, amount: 5
+  }));
+});
+
 test("customer order must respect the 500 TRY minimum", async () => {
   await assertSucceeds(setDoc(doc(customerDb(), "orders", "minimum-order"), validOrder({ amount: 500 })));
   await assertFails(setDoc(doc(customerDb(), "orders", "below-minimum"), validOrder({ amount: 499.99 })));

@@ -8,7 +8,7 @@ import {
 
 type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin" };
 type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean };
-type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; quantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
+type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
 
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
@@ -82,7 +82,7 @@ export default function App() {
   async function createOrder(e: React.FormEvent) {
     e.preventDefault(); if (!user || !chosen) return;
     const qty = Number(quantity);
-    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000) { setError("أدخل كمية صحيحة من 1 إلى 100000000."); return; }
+    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000) { setError("أدخل كمية صحيحة من 1 إلى 100000000."); return; }
     const packageQuantity = chosen.packageQuantity ?? 1;
     const unitPrice = chosen.price / packageQuantity;
     const total = unitPrice * qty;

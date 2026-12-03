@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - ibnalarabstore-platform
-    paths:
-      - "platform/**"
-      - ".github/workflows/firebase-hosting.yml"
   workflow_dispatch:
 
 concurrency:

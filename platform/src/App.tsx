@@ -13,6 +13,7 @@ type Order = { id: string; userId: string; serviceId: string; serviceName: strin
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
+const storeCategories = ["قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب"];
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -27,6 +28,7 @@ export default function App() {
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState("");
+  const [activeCategory, setActiveCategory] = useState("");
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [adminTab, setAdminTab] = useState<"services" | "orders">("services");
@@ -193,10 +195,12 @@ export default function App() {
         <h3>طلبات العملاء</h3>
         {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
       </> : <>
+        <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
+        <div className="category-grid">{storeCategories.map((category, index) => <button type="button" className={activeCategory === category ? "category-card active" : "category-card"} key={category} onClick={() => { setActiveCategory(activeCategory === category ? "" : category); setSelected(""); }}><span className="category-image"><span className="image-placeholder">مكان الصورة</span></span><strong>{category}</strong></button>)}</div>
         <div className="notice">المحفظة: ستُفعّل بعد إعداد آلية الرصيد الآمنة. لا يوجد حالياً إيداع أو خصم آلي.</div>
-        <h3>طلب خدمة</h3>
+        <h3>طلب خدمة {activeCategory ? "— " + activeCategory : ""}</h3>
         <form onSubmit={createOrder}>
-          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(s.price,s.currency)}</option>)}</select></label>
+          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.filter(s => !activeCategory || s.category === activeCategory).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(s.price,s.currency)}</option>)}</select></label>
           {chosen && <p className="muted">سعر الباقة: {money(chosen.price,chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
           {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(chosen.price / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
           <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
@@ -208,6 +212,7 @@ export default function App() {
         {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}
       </>}
     </section>}
+    {user && profile?.role !== "admin" && <nav className="bottom-nav"><button type="button" onClick={() => {setActiveCategory("");setSelected("");}}>⌂<small>الرئيسية</small></button><button type="button" onClick={() => document.querySelector(".dashboard form")?.scrollIntoView({behavior:"smooth"})}>🛒<small>طلباتي</small></button><button type="button" onClick={() => document.querySelector(".notice")?.scrollIntoView({behavior:"smooth"})}>▣<small>محفظتي</small></button><button type="button" onClick={() => signOut(auth)}>♙<small>حسابي</small></button></nav>}
     <footer>© İbnalarabstore · منصة قيد التطوير</footer>
   </main>;
 }

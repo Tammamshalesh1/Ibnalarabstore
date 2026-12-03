@@ -8,7 +8,7 @@ import {
 
 type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin" };
 type Service = { id: string; name: string; category: string; description?: string; price: number; currency: string; enabled: boolean };
-type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; amount: number; currency: string; status: string; createdAt?: any; };
+type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; quantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
 
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
@@ -27,6 +27,7 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState("");
   const [target, setTarget] = useState("");
+  const [quantity, setQuantity] = useState("1");
   const [adminTab, setAdminTab] = useState<"services" | "orders">("services");
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("شحن ألعاب");
@@ -79,14 +80,17 @@ export default function App() {
 
   async function createOrder(e: React.FormEvent) {
     e.preventDefault(); if (!user || !chosen) return;
+    const qty = Number(quantity);
+    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000) { setError("أدخل كمية صحيحة من 1 إلى 100000."); return; }
+    const total = Math.round(chosen.price * qty * 100) / 100;
     setBusy(true); setError(""); setNotice("");
     try {
       await addDoc(collection(db, "orders"), {
         userId: user.uid, serviceId: chosen.id, serviceName: chosen.name,
-        target: target.trim(), amount: chosen.price, currency: chosen.currency,
+        target: target.trim(), quantity: qty, unitPrice: chosen.price, amount: total, currency: chosen.currency,
         status: "pending", createdAt: serverTimestamp()
       });
-      setTarget(""); setSelected(""); setNotice("تم إرسال طلبك بنجاح، وهو الآن قيد المراجعة.");
+      setTarget(""); setQuantity("1"); setSelected(""); setNotice("تم إرسال طلبك بنجاح، وهو الآن قيد المراجعة.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال الطلب"); }
     finally { setBusy(false); }
   }
@@ -139,18 +143,20 @@ export default function App() {
         {services.length ? services.map(s => <div className="service-row" key={s.id}><div><b>{s.name}</b><p className="muted">{s.category} · {money(s.price,s.currency)}</p></div><button className="secondary small" onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
       </> : profile?.role === "admin" ? <>
         <h3>طلبات العملاء</h3>
-        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">البيان: {o.target} · {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
+        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
       </> : <>
         <div className="notice">المحفظة: ستُفعّل بعد إعداد آلية الرصيد الآمنة. لا يوجد حالياً إيداع أو خصم آلي.</div>
         <h3>طلب خدمة</h3>
         <form onSubmit={createOrder}>
           <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.map(s => <option key={s.id} value={s.id}>{s.name} — {money(s.price,s.currency)}</option>)}</select></label>
-          {chosen && <p className="muted">السعر: {money(chosen.price,chosen.currency)}</p>}
+          {chosen && <p className="muted">سعر الوحدة: {money(chosen.price,chosen.currency)}</p>}
+          <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
+          {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money(chosen.price * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
           <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label>
           <button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
         </form>
         <h3>طلباتي</h3>
-        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target} · {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}
+        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}
       </>}
     </section>}
     <footer>© İbnalarabstore · منصة قيد التطوير</footer>

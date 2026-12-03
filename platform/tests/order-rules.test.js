@@ -51,6 +51,7 @@ function validOrder(overrides = {}) {
     quantity: 2,
     packageQuantity: 3,
     unitPrice,
+    serviceFee: 0,
     amount: Math.max(500, unitPrice * 2),
     currency: "TRY",
     status: "pending",
@@ -77,6 +78,7 @@ test("customer can create order using a numeric custom package price", async () 
   });
   await assertSucceeds(setDoc(doc(customerDb(), "orders", "custom-price-order"), validOrder({
     unitPrice: customUnitPrice,
+    serviceFee: 0,
     amount: Math.max(500, customUnitPrice * 2)
   })));
 });
@@ -175,11 +177,11 @@ test("account creation binds users/{uid} to that authenticated UID and customer 
 });
 
 
-test("customer can submit a variable-amount utility bill below 500 TRY", async () => {
+test("customer can submit a variable-amount utility bill with its fixed service fee", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "services", "utility-bill"), {
       name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
-      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1
+      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 75
     });
   });
   await assertSucceeds(setDoc(doc(customerDb(), "orders", "utility-bill-order"), {
@@ -189,20 +191,21 @@ test("customer can submit a variable-amount utility bill below 500 TRY", async (
     quantity: 1,
     packageQuantity: 1,
     unitPrice: 175,
-    amount: 175
+    serviceFee: 75,
+    amount: 250
   }));
 });
 
-test("customer cannot submit a variable-amount bill below its configured minimum", async () => {
+test("customer cannot forge the fixed service fee on a variable-amount bill", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "services", "utility-bill"), {
       name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
-      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 10
+      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 10, serviceFee: 75
     });
   });
-  await assertFails(setDoc(doc(customerDb(), "orders", "utility-bill-too-small"), {
+  await assertFails(setDoc(doc(customerDb(), "orders", "utility-bill-forged-fee"), {
     ...validOrder(), serviceId: "utility-bill", serviceName: "Electricity bill",
-    quantity: 1, packageQuantity: 1, unitPrice: 5, amount: 5
+    quantity: 1, packageQuantity: 1, unitPrice: 175, serviceFee: 0, amount: 175
   }));
 });
 

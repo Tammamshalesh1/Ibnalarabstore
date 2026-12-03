@@ -519,7 +519,7 @@ export default function App() {
     ["HAGO", "Coins"]
   ];
 
-  const telecomUtilityCatalog = [
+  const telecomUtilityCatalog: Array<{ id: string; name: string; category: string; currency: string; serviceFee: number; price?: number; packageQuantity?: number }> = [
     // Turkey mobile operators: prepaid credit and postpaid invoice are separate services.
     { id: "tr-turkcell-prepaid", name: "Turkcell — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - تركيا", currency: "TRY", serviceFee: 75 },
     { id: "tr-turk-telekom-prepaid", name: "Türk Telekom Mobil — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - تركيا", currency: "TRY", serviceFee: 75 },

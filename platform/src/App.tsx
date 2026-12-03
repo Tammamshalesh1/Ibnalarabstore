@@ -624,7 +624,7 @@ export default function App() {
             <label>الصورة الشخصية<input type="file" accept="image/*" onChange={e => chooseProfilePhoto(e.target.files?.[0])} /></label>
             {photoDataUrl && <button type="button" className="secondary small" onClick={() => setPhotoDataUrl("")}>إزالة الصورة</button>}
             <div className="two"><label>اسم العميل<input value={customerName} onChange={e => setCustomerName(e.target.value)} maxLength={80} required /></label><label>الكنية<input value={surname} onChange={e => setSurname(e.target.value)} maxLength={80} required /></label></div>
-            <label>تاريخ الميلاد<input type="date" value={birthDate} onChange={e => setBirthDate(e.target.value} /></label>
+            <label>تاريخ الميلاد<input type="date" value={birthDate} onChange={e => setBirthDate(e.target.value)} /></label>
             <label>أيدي التطبيق<input value={applicationId} onChange={e => setApplicationId(e.target.value)} maxLength={100} placeholder="أدخل أيدي التطبيق" /></label>
             <label>اسم التطبيق<input value={applicationName} onChange={e => setApplicationName(e.target.value)} maxLength={100} placeholder="أدخل اسم التطبيق" /></label>
             <label>البريد الإلكتروني<input value={user.email || ""} readOnly /></label>

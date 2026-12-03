@@ -47,7 +47,10 @@ service cloud.firestore {
         && request.resource.data.currency == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.currency
         && request.resource.data.amount == request.resource.data.unitPrice * request.resource.data.quantity;
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow update: if false;
+      allow update: if isAdmin()
+        && resource.data.status != 'completed'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['pending','processing','rejected'];
       allow delete: if false;
     }
 

@@ -1,59 +1,157 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth, db } from "./firebase";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import {
+  addDoc, collection, doc, getDoc, onSnapshot, orderBy, query,
+  serverTimestamp, setDoc, updateDoc, where
+} from "firebase/firestore";
+
+type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin" };
+type Service = { id: string; name: string; category: string; description?: string; price: number; currency: string; enabled: boolean };
+type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; amount: number; currency: string; status: string; createdAt?: any; };
+
+const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
+const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  useEffect(() => onAuthStateChanged(auth, current => { setUser(current); setAuthReady(true); }), []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"login" | "register">("register");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [services, setServices] = useState<Service[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [selected, setSelected] = useState("");
+  const [target, setTarget] = useState("");
+  const [adminTab, setAdminTab] = useState<"services" | "orders">("services");
+  const [newName, setNewName] = useState("");
+  const [newCategory, setNewCategory] = useState("شحن ألعاب");
+  const [newPrice, setNewPrice] = useState("0");
+  const [newCurrency, setNewCurrency] = useState("TRY");
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true); setError("");
+  useEffect(() => onAuthStateChanged(auth, async current => {
+    setUser(current); setProfile(null);
+    if (current) {
+      try {
+        const ref = doc(db, "users", current.uid);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          const fresh = { uid: current.uid, email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
+          await setDoc(ref, fresh);
+          setProfile(fresh as Profile);
+        } else setProfile(snap.data() as Profile);
+      } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب"); }
+    }
+    setAuthReady(true);
+  }), []);
+
+  useEffect(() => {
+    if (!user) { setServices([]); setOrders([]); return; }
+    const unsubServices = onSnapshot(query(collection(db, "services"), where("enabled", "==", true)), snap =>
+      setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
+      e => setError(e.message));
+    const ordersQuery = profile?.role === "admin"
+      ? query(collection(db, "orders"), orderBy("createdAt", "desc"))
+      : query(collection(db, "orders"), where("userId", "==", user.uid));
+    const unsubOrders = onSnapshot(ordersQuery, snap =>
+      setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
+      e => setError(e.message));
+    return () => { unsubServices(); unsubOrders(); };
+  }, [user, profile?.role]);
+
+  const chosen = useMemo(() => services.find(s => s.id === selected), [services, selected]);
+
+  async function submitAuth(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError("");
     try {
       if (mode === "register") {
-        const credential = await createUserWithEmailAndPassword(auth, email, password);
-        await setDoc(doc(db, "users", credential.user.uid), {
-          uid: credential.user.uid,
-          email: credential.user.email ?? email,
-          displayName: "",
-          role: "customer",
-          createdAt: serverTimestamp()
-        });
-      }
-      else await signInWithEmailAndPassword(auth, email, password);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر إتمام العملية");
-    } finally { setBusy(false); }
+        const c = await createUserWithEmailAndPassword(auth, email, password);
+        await setDoc(doc(db, "users", c.user.uid), { uid: c.user.uid, email: c.user.email ?? email, displayName: "", role: "customer", createdAt: serverTimestamp() });
+      } else await signInWithEmailAndPassword(auth, email, password);
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إتمام العملية"); }
+    finally { setBusy(false); }
   }
 
-  if (!authReady) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
+  async function createOrder(e: React.FormEvent) {
+    e.preventDefault(); if (!user || !chosen) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await addDoc(collection(db, "orders"), {
+        userId: user.uid, serviceId: chosen.id, serviceName: chosen.name,
+        target: target.trim(), amount: chosen.price, currency: chosen.currency,
+        status: "pending", createdAt: serverTimestamp()
+      });
+      setTarget(""); setSelected(""); setNotice("تم إرسال طلبك بنجاح، وهو الآن قيد المراجعة.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال الطلب"); }
+    finally { setBusy(false); }
+  }
+
+  async function addService(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      await addDoc(collection(db, "services"), { name: newName.trim(), category: newCategory, price: Number(newPrice), currency: newCurrency, enabled: true, createdAt: serverTimestamp() });
+      setNewName(""); setNewPrice("0"); setNotice("تمت إضافة الخدمة.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة الخدمة"); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleService(s: Service) {
+    try { await updateDoc(doc(db, "services", s.id), { enabled: !s.enabled }); }
+    catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
+  }
+
+  async function changeStatus(o: Order, status: string) {
+    try { await updateDoc(doc(db, "orders", o.id), { status }); }
+    catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
+  }
+
+  if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
     <header><div className="mark">I</div><div><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div></header>
-    {user ? <section className="panel">
-      <span className="eyebrow">الحساب</span><h2>أهلاً بك في منصتك</h2>
-      <p className="muted">{user.email}</p>
-      <p>تم تسجيل الدخول. ستظهر هنا لوحة الخدمات والمحفظة والطلبات بعد استكمال إعدادات الإدارة.</p>
-      <button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button>
-    </section> : <section className="panel">
-      <span className="eyebrow">ابدأ الآن</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
+    {!user ? <section className="panel">
+      <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
       <p className="muted">أنشئ حسابك للوصول إلى خدمات المنصة.</p>
-      <form onSubmit={submit}>
+      <form onSubmit={submitAuth}>
         <label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
         <label>كلمة المرور<input type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} required /></label>
         {error && <p className="error">{error}</p>}
         <button disabled={busy}>{busy ? "يرجى الانتظار..." : mode === "register" ? "إنشاء الحساب" : "دخول"}</button>
       </form>
-      <button className="link" onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>
-        {mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}
-      </button>
+      <button className="link" onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
+    </section> : <section className="panel dashboard">
+      <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
+      {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
+      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button></nav>}
+      {profile?.role === "admin" && adminTab === "services" ? <>
+        <h3>إضافة خدمة جديدة</h3>
+        <form onSubmit={addService}>
+          <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
+          <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}><option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
+          <div className="two"><label>السعر<input type="number" min="0" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
+          <button disabled={busy}>إضافة الخدمة</button>
+        </form>
+        <h3>الخدمات المفعّلة</h3>
+        {services.length ? services.map(s => <div className="service-row" key={s.id}><div><b>{s.name}</b><p className="muted">{s.category} · {money(s.price,s.currency)}</p></div><button className="secondary small" onClick={() => toggleService(s)}>تعطيل</button></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
+      </> : profile?.role === "admin" ? <>
+        <h3>طلبات العملاء</h3>
+        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">البيان: {o.target} · {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
+      </> : <>
+        <div className="notice">المحفظة: ستُفعّل بعد إعداد آلية الرصيد الآمنة. لا يوجد حالياً إيداع أو خصم آلي.</div>
+        <h3>طلب خدمة</h3>
+        <form onSubmit={createOrder}>
+          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.map(s => <option key={s.id} value={s.id}>{s.name} — {money(s.price,s.currency)}</option>)}</select></label>
+          {chosen && <p className="muted">السعر: {money(chosen.price,chosen.currency)}</p>}
+          <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label>
+          <button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
+        </form>
+        <h3>طلباتي</h3>
+        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target} · {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}
+      </>}
     </section>}
-    <footer>© İbnalarabstore · نسخة تأسيسية قيد الإعداد</footer>
+    <footer>© İbnalarabstore · منصة قيد التطوير</footer>
   </main>;
 }

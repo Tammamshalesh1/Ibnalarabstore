@@ -65,11 +65,20 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
       const walletSnap = await tx.get(walletRef);
       const wallet = walletSnap.data() || {};
       const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-      balances[currency as keyof typeof balances] = Number(balances[currency as keyof typeof balances] || 0) + amount;
+      const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+      if ((wallet.walletType || "prepaid") === "postpaid") {
+        const due = Number(debts[currency as keyof typeof debts] || 0);
+        const paid = Math.min(due, amount);
+        debts[currency as keyof typeof debts] = due - paid;
+        balances[currency as keyof typeof balances] = Number(balances[currency as keyof typeof balances] || 0) + (amount - paid);
+      } else {
+        balances[currency as keyof typeof balances] = Number(balances[currency as keyof typeof balances] || 0) + amount;
+      }
       tx.set(walletRef, {
         walletType: wallet.walletType || "prepaid",
         creditLimit: Number(wallet.creditLimit || 0),
-        balances, updatedAt: FieldValue.serverTimestamp()
+        creditLimitCurrency: wallet.creditLimitCurrency || "TRY",
+        balances, debts, updatedAt: FieldValue.serverTimestamp()
       }, { merge: true });
       const ledgerRef = db.collection("walletTransactions").doc();
       tx.set(ledgerRef, {

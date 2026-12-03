@@ -216,22 +216,54 @@ export default function App() {
   }
 
   async function createOrder(e: React.FormEvent) {
-    e.preventDefault(); if (!user || !chosen) return;
+    e.preventDefault();
+    if (!user) { setError("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً."); return; }
+    if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
     const qty = Number(quantity);
-    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000) { setError("أدخل كمية صحيحة من 1 إلى 100000000."); return; }
-    const packageQuantity = chosen.packageQuantity ?? 1;
-    const unitPrice = chosen.price / packageQuantity;
+    const targetValue = target.trim();
+    const packageQuantity = Number(chosen.packageQuantity ?? 1);
+    const packagePrice = Number(chosen.price);
+    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000) {
+      setError("أدخل كمية صحيحة من 1 إلى 100000000."); return;
+    }
+    if (!targetValue) { setError("أدخل الرقم أو معرّف الحساب المطلوب شحنه."); return; }
+    if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || !Number.isFinite(packagePrice) || packagePrice <= 0) {
+      setError("بيانات سعر الخدمة أو كمية الباقة غير صحيحة. يرجى إبلاغ الإدارة."); return;
+    }
+    const unitPrice = packagePrice / packageQuantity;
     const total = unitPrice * qty;
-    setBusy(true); setError(""); setNotice("");
+    if (!Number.isFinite(unitPrice) || !Number.isFinite(total) || total <= 0) {
+      setError("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية."); return;
+    }
+    setBusy(true); setError(""); setNotice("جارٍ إرسال طلبك...");
     try {
       await addDoc(collection(db, "orders"), {
-        userId: user.uid, customerEmail: user.email ?? "", customerName: profile?.displayName || profile?.customerName || "", serviceId: chosen.id, serviceName: chosen.name,
-        target: target.trim(), quantity: qty, packageQuantity, unitPrice, amount: total, currency: chosen.currency,
-        status: "pending", createdAt: serverTimestamp()
+        userId: user.uid,
+        customerEmail: user.email ?? "",
+        customerName: String(profile?.displayName || profile?.customerName || "").slice(0, 160),
+        serviceId: chosen.id,
+        serviceName: chosen.name,
+        target: targetValue,
+        quantity: qty,
+        packageQuantity,
+        unitPrice,
+        amount: total,
+        currency: chosen.currency,
+        status: "pending",
+        createdAt: serverTimestamp()
       });
-      setTarget(""); setQuantity("1"); setSelected(""); setNotice("تم إرسال طلبك بنجاح، وهو الآن قيد المراجعة.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال الطلب"); }
-    finally { setBusy(false); }
+      setTarget(""); setQuantity("1"); setSelected(""); setActiveCategory("");
+      setCustomerPage("orders");
+      setNotice("تم إرسال طلبك وحفظه بنجاح. ستجده الآن في صفحة «طلباتي» وهو قيد المراجعة.");
+    } catch (e) {
+      const err = e as { code?: string; message?: string };
+      const code = err?.code ? String(err.code) : "unknown";
+      const message = err?.message ? String(err.message) : "حدث خطأ غير معروف";
+      setNotice("");
+      setError(`فشل إرسال الطلب [${code}]: ${message}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function uploadCategoryImage(category: string, file?: File) {

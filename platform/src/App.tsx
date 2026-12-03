@@ -383,7 +383,7 @@ export default function App() {
     setBusy(true); setError(""); setNotice("");
     try {
       const existing = new Set(services.map(s => s.name.trim().toLowerCase()));
-      const missing = gameTopUpCatalog.filter(([name]) => !existing.has((name + " — شحن " + nameCurrency(name)).toLowerCase()));
+      const missing = gameTopUpCatalog.filter(([name, currencyType]) => !existing.has((name + " — شحن " + currencyType).toLowerCase()));
       for (const [name, currencyType] of missing) {
         const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
         await setDoc(doc(db, "services", "game-" + slug), {

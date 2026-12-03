@@ -3,7 +3,7 @@ import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndP
 import { auth, db } from "./firebase";
 import {
   addDoc, collection, doc, getDoc, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, where
+  serverTimestamp, setDoc, updateDoc, deleteDoc, where
 } from "firebase/firestore";
 
 type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin" };
@@ -34,6 +34,12 @@ export default function App() {
   const [newPrice, setNewPrice] = useState("0");
   const [newPackageQuantity, setNewPackageQuantity] = useState("500");
   const [newCurrency, setNewCurrency] = useState("TRY");
+  const [editingService, setEditingService] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState("شحن ألعاب");
+  const [editPackageQuantity, setEditPackageQuantity] = useState("500");
+  const [editPrice, setEditPrice] = useState("0");
+  const [editCurrency, setEditCurrency] = useState("TRY");
 
   useEffect(() => onAuthStateChanged(auth, async current => {
     setUser(current); setProfile(null);
@@ -110,6 +116,40 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  function startEditService(s: Service) {
+    setEditingService(s.id); setEditName(s.name); setEditCategory(s.category);
+    setEditPackageQuantity(String(s.packageQuantity ?? 1)); setEditPrice(String(s.price)); setEditCurrency(s.currency);
+    setError(""); setNotice("");
+  }
+
+  async function saveServiceEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingService) return;
+    const packageQuantity = Number(editPackageQuantity);
+    const price = Number(editPrice);
+    if (!editName.trim() || !Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || packageQuantity > 100000000 || !Number.isFinite(price) || price <= 0) {
+      setError("تحقق من اسم الخدمة وكمية الباقة والسعر؛ يجب أن تكون القيم أكبر من الصفر."); return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await updateDoc(doc(db, "services", editingService), { name: editName.trim(), category: editCategory, packageQuantity, price, currency: editCurrency });
+      setEditingService(null); setNotice("تم حفظ تعديلات الخدمة بنجاح.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
+    finally { setBusy(false); }
+  }
+
+  async function removeService(s: Service) {
+    if (!window.confirm(`هل أنت متأكد من حذف خدمة "${s.name}"؟ لن يتم حذف الطلبات السابقة المرتبطة بها.`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await deleteDoc(doc(db, "services", s.id));
+      if (selected === s.id) setSelected("");
+      if (editingService === s.id) setEditingService(null);
+      setNotice("تم حذف الخدمة. بقيت الطلبات السابقة محفوظة.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حذف الخدمة"); }
+    finally { setBusy(false); }
+  }
+
   async function toggleService(s: Service) {
     try { await updateDoc(doc(db, "services", s.id), { enabled: !s.enabled }); }
     catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
@@ -145,8 +185,9 @@ export default function App() {
           <div className="two"><label>كمية الباقة (مثلاً 500 ماسة)<input type="number" min="1" step="1" value={newPackageQuantity} onChange={e => setNewPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label></div><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label>
           <button disabled={busy}>إضافة الخدمة</button>
         </form>
-        <h3>الخدمات المفعّلة</h3>
-        {services.length ? services.map(s => <div className="service-row" key={s.id}><div><b>{s.name}</b><p className="muted">{s.category} · باقة {s.packageQuantity ?? 1} · {money(s.price,s.currency)}</p></div><button className="secondary small" onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
+        <h3>الخدمات المضافة</h3>
+        {services.length ? services.map(s => <div className="service-row" key={s.id}><div className="service-details"><b>{s.name}</b><p className="muted">{s.category} · باقة {s.packageQuantity ?? 1} · {money(s.price,s.currency)}</p><p className="muted">الحالة: {s.enabled ? "مفعّلة" : "معطّلة"}</p><div className="service-actions"><button className="secondary small" disabled={busy} onClick={() => startEditService(s)}>تعديل</button><button className="secondary small" disabled={busy} onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button><button className="secondary small danger-button" disabled={busy} onClick={() => removeService(s)}>حذف</button></div>
+        {editingService === s.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}><option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}</div></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
       </> : profile?.role === "admin" ? <>
         <h3>طلبات العملاء</h3>
         {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}

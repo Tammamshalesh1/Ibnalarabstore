@@ -12,6 +12,7 @@ type Order = { id: string; userId: string; serviceId: string; serviceName: strin
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
+type CategoryImages = Record<string, string>;
 
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
@@ -37,6 +38,7 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState("");
   const [activeCategory, setActiveCategory] = useState("");
+  const [categoryImages, setCategoryImages] = useState<CategoryImages>({});
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets">("services");
@@ -99,6 +101,7 @@ export default function App() {
     const unsubServices = onSnapshot(serviceQuery, snap =>
       setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
       e => setError(e.message));
+    const unsubCategoryImages = onSnapshot(doc(db, "settings", "categoryImages"), snap => setCategoryImages((snap.exists() ? snap.data().images : {}) || {}), e => setError(e.message));
     const ordersQuery = profile?.role === "admin"
       ? query(collection(db, "orders"), orderBy("createdAt", "desc"))
       : query(collection(db, "orders"), where("userId", "==", user.uid));
@@ -121,7 +124,7 @@ export default function App() {
     const unsubUsers = profile?.role === "admin"
       ? onSnapshot(query(collection(db, "users")), snap => setWalletUsers(snap.docs.map(d => d.data() as Profile)), e => setError(e.message))
       : () => {};
-    return () => { unsubServices(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); };
+    return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); };
   }, [user, profile?.role]);
 
   const chosen = useMemo(() => {
@@ -156,6 +159,48 @@ export default function App() {
       });
       setTarget(""); setQuantity("1"); setSelected(""); setNotice("تم إرسال طلبك بنجاح، وهو الآن قيد المراجعة.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال الطلب"); }
+    finally { setBusy(false); }
+  }
+
+  async function uploadCategoryImage(category: string, file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setError("اختر ملف صورة صالحاً."); return; }
+    if (file.size > 8 * 1024 * 1024) { setError("حجم الصورة كبير. الحد الأقصى قبل الضغط 8 ميغابايت."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const dataUrl: string = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("تعذرت قراءة الصورة."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("صيغة الصورة غير مدعومة."));
+          img.onload = () => {
+            const scale = Math.min(1, 720 / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            if (!ctx) { reject(new Error("تعذر تجهيز الصورة.")); return; }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/webp", 0.72));
+          };
+          img.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+      });
+      if (dataUrl.length > 850000) throw new Error("الصورة كبيرة بعد الضغط؛ جرّب صورة أصغر.");
+      const images = { ...categoryImages, [category]: dataUrl };
+      await setDoc(doc(db, "settings", "categoryImages"), { images, updatedAt: serverTimestamp() }, { merge: true });
+      setNotice("تم رفع صورة القسم بنجاح.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر رفع الصورة"); }
+    finally { setBusy(false); }
+  }
+
+  async function removeCategoryImage(category: string) {
+    const images = { ...categoryImages }; delete images[category];
+    setBusy(true);
+    try { await setDoc(doc(db, "settings", "categoryImages"), { images, updatedAt: serverTimestamp() }, { merge: true }); setNotice("تمت إزالة الصورة."); }
+    catch (e) { setError(e instanceof Error ? e.message : "تعذرت إزالة الصورة"); }
     finally { setBusy(false); }
   }
 
@@ -422,7 +467,15 @@ export default function App() {
           <div className="two"><label>كمية الباقة (مثلاً 500 ماسة)<input type="number" min="1" step="1" value={newPackageQuantity} onChange={e => setNewPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label></div><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label>
           <button disabled={busy}>إضافة الخدمة</button>
         </form>
-        <h3>الخدمات المضافة</h3>
+        <h3>صور الأقسام</h3>
+         <p className="muted">ارفع صورة مخصصة لكل قسم. سيتم ضغط الصورة تلقائياً قبل حفظها.</p>
+         <div className="category-admin-grid">{storeCategories.map(category => <div className="category-admin-card" key={category}>
+           <div className="category-admin-preview">{categoryImages[category] ? <img src={categoryImages[category]} alt={category} /> : <span>لا توجد صورة</span>}</div>
+           <b>{category}</b>
+           <label className="upload-label">رفع / تغيير الصورة<input type="file" accept="image/*" disabled={busy} onChange={e => { const file = e.target.files?.[0]; void uploadCategoryImage(category, file); e.currentTarget.value = ""; }} /></label>
+           {categoryImages[category] && <button type="button" className="secondary small" disabled={busy} onClick={() => removeCategoryImage(category)}>إزالة الصورة</button>}
+         </div>)}</div>
+         <h3>الخدمات المضافة</h3>
         {services.length ? services.map(s => <div className="service-row" key={s.id}><div className="service-details"><b>{s.name}</b><p className="muted">{s.category} · باقة {s.packageQuantity ?? 1} · {money(s.price,s.currency)}</p><p className="muted">الحالة: {s.enabled ? "مفعّلة" : "معطّلة"}</p><div className="service-actions"><button className="secondary small" disabled={busy} onClick={() => startEditService(s)}>تعديل</button><button className="secondary small" disabled={busy} onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button><button className="secondary small danger-button" disabled={busy} onClick={() => removeService(s)}>حذف</button></div>
         {editingService === s.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}><option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}</div></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
@@ -458,19 +511,24 @@ export default function App() {
         </form>
       </> : <>
         {customerPage === "home" && <>
-          <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
-          <div className="category-grid">{storeCategories.map(category => <button type="button" className={activeCategory === category ? "category-card active" : "category-card"} key={category} onClick={() => { setActiveCategory(activeCategory === category ? "" : category); setSelected(""); }}><span className="category-image"><span className="image-placeholder">مكان الصورة</span></span><strong>{category}</strong></button>)}</div>
-          <section className="page-card"><h3>طلب خدمة {activeCategory ? "— " + activeCategory : ""}</h3>
-            <form onSubmit={createOrder}>
-              <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.filter(s => !activeCategory || (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
-              {chosen && <p className="muted">سعر الباقة: {money(chosen.price,chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
-              {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(chosen.price / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
-              <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
-              {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money((chosen.price / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
-              <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label>
-              <button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
-            </form>
-          </section>
+          {!activeCategory ? <>
+            <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
+            <div className="category-grid">{storeCategories.map(category => <button type="button" className="category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
+              <span className="category-image">{categoryImages[category] ? <img src={categoryImages[category]} alt={category} /> : <span className="image-placeholder">صورة القسم</span>}</span><strong>{category}</strong><span className="category-open-hint">عرض الخدمات ←</span>
+            </button>)}</div>
+          </> : <>
+            <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
+            {services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).length ? <section className="page-card">
+              <form onSubmit={createOrder}>
+                <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
+                {chosen && <p className="muted">سعر الباقة: {money(chosen.price,chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
+                {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(chosen.price / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
+                <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
+                {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money((chosen.price / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
+                <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label><button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
+              </form>
+            </section> : <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}
+          </>}
         </>}
         {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
         {customerPage === "wallet" && <section className="wallet-card page-card">

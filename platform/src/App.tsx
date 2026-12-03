@@ -1255,13 +1255,15 @@ export default function App() {
             </button>)}</div>
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
-            {activeCategory === "قسم الدردشة" && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(112px,1fr))",gap:12,marginBottom:16}}>
-              {services.filter(s => (s.enabled || s.catalogVisible === true) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); }} style={{border:"1px solid var(--border)",borderRadius:14,padding:10,background:selected===s.id?"var(--accent-soft)":"var(--card)",color:"var(--text)",display:"flex",flexDirection:"column",alignItems:"center",gap:8,cursor:s.enabled?"pointer":"not-allowed",opacity:s.enabled?1:0.62}}>
-                {s.imageUrl ? <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" style={{width:64,height:64,objectFit:"contain",borderRadius:14,background:"#fff"}} /> : <span style={{width:64,height:64,borderRadius:14,display:"grid",placeItems:"center",background:"var(--surface)",fontSize:22,fontWeight:700}}>{s.name.slice(0,2)}</span>}
-                <span style={{fontSize:12,fontWeight:700,textAlign:"center",lineHeight:1.4}}>{s.name.replace(/ — شحن .+$/,"")}</span>
-                {selected===s.id && <span style={{fontSize:11}}>تم الاختيار</span>}{!s.enabled && <span style={{fontSize:10,color:"var(--muted)"}}>غير متاح حالياً</span>}
+            <div className="service-catalog-grid">
+              {services.filter(s => (s.enabled || s.catalogVisible === true) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); }}>
+                {s.imageUrl ? <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" /> : <span className="service-catalog-placeholder">{s.name.slice(0,2)}</span>}
+                <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
+                {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
+                {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
+                {!s.enabled && <span className="service-catalog-state">غير متاح حالياً</span>}
               </button>)}
-            </div>}
+            </div>
             {services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).length ? <section className="page-card">
               <form onSubmit={createOrder}>
                 <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => s.enabled && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.allowCustomAmount ? s.name + " — مبلغ حسب الفاتورة" : s.name + " — باقة " + (s.packageQuantity ?? 1) + " بـ " + money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>

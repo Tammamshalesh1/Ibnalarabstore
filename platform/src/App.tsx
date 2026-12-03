@@ -6,7 +6,7 @@ import {
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction
 } from "firebase/firestore";
 
-type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
+type Profile = { uid: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
 type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean };
 type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
@@ -73,6 +73,12 @@ export default function App() {
   const [walletAddCurrency, setWalletAddCurrency] = useState("TRY");
   const [customerPage, setCustomerPage] = useState<"home" | "orders" | "wallet" | "deposit" | "account">("home");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [surname, setSurname] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [applicationId, setApplicationId] = useState("");
+  const [applicationName, setApplicationName] = useState("");
+  const [photoDataUrl, setPhotoDataUrl] = useState("");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -127,6 +133,15 @@ export default function App() {
     return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); };
   }, [user, profile?.role]);
 
+  useEffect(() => {
+    setCustomerName(profile?.customerName || profile?.displayName || "");
+    setSurname(profile?.surname || "");
+    setBirthDate(profile?.birthDate || "");
+    setApplicationId(profile?.applicationId || "");
+    setApplicationName(profile?.applicationName || "");
+    setPhotoDataUrl(profile?.photoDataUrl || "");
+  }, [profile?.uid]);
+
   const chosen = useMemo(() => {
     const service = services.find(s => s.id === selected);
     return service ? { ...service, price: Number(profile?.customPrices?.[service.id] ?? service.price) } : undefined;
@@ -140,6 +155,63 @@ export default function App() {
         await setDoc(doc(db, "users", c.user.uid), { uid: c.user.uid, email: c.user.email ?? email, displayName: "", role: "customer", createdAt: serverTimestamp() });
       } else await signInWithEmailAndPassword(auth, email, password);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إتمام العملية"); }
+    finally { setBusy(false); }
+  }
+
+
+  async function saveCustomerProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    if (!customerName.trim() || !surname.trim()) { setError("يرجى إدخال اسم العميل والكنية."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const values = {
+        customerName: customerName.trim(),
+        displayName: customerName.trim() + " " + surname.trim(),
+        surname: surname.trim(),
+        birthDate,
+        applicationId: applicationId.trim(),
+        applicationName: applicationName.trim(),
+        photoDataUrl,
+        updatedAt: serverTimestamp()
+      };
+      await updateDoc(doc(db, "users", user.uid), values);
+      setProfile(previous => previous ? { ...previous, ...values } : previous);
+      setNotice("تم حفظ الملف الشخصي بنجاح.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ الملف الشخصي"); }
+    finally { setBusy(false); }
+  }
+
+  async function chooseProfilePhoto(file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setError("اختر صورة بصيغة صحيحة."); return; }
+    if (file.size > 8 * 1024 * 1024) { setError("حجم الصورة الأصلية يجب ألا يتجاوز 8 ميغابايت."); return; }
+    setBusy(true); setError("");
+    try {
+      const compressed = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("تعذرت قراءة الصورة."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("صيغة الصورة غير مدعومة."));
+          img.onload = () => {
+            const scale = Math.min(1, 320 / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            if (!ctx) { reject(new Error("تعذر تجهيز الصورة.")); return; }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/webp", 0.58));
+          };
+          img.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+      });
+      if (compressed.length > 240000) throw new Error("الصورة ما زالت كبيرة. اختر صورة أصغر أو اضغطها.");
+      setPhotoDataUrl(compressed);
+      setNotice("تم تجهيز الصورة. اضغط حفظ الملف الشخصي لتثبيتها.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تجهيز الصورة"); }
     finally { setBusy(false); }
   }
 
@@ -546,7 +618,20 @@ export default function App() {
           </form>
           <h3>سجل طلبات الإيداع</h3>{depositRequests.length ? depositRequests.map(r => <div className="wallet-history" key={r.id}><span>{r.method} · {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم الاعتماد" : "مرفوض"}</span><b>{money(r.amount,r.currency)}</b></div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
         </section>}
-        {customerPage === "account" && <section className="page-card account-page"><div className="account-avatar">♙</div><h3>{profile?.displayName || "حسابي"}</h3><p className="muted">{user.email}</p><p className="muted">رقم الحساب: {user.uid}</p><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></section>}
+        {customerPage === "account" && <section className="page-card account-page"><div className="account-avatar">{photoDataUrl ? <img src={photoDataUrl} alt="الصورة الشخصية" /> : "♙"}</div>
+          <h3>{profile?.displayName || "ملفي الشخصي"}</h3><p className="muted">{user.email}</p>
+          <form className="profile-form" onSubmit={saveCustomerProfile}>
+            <label>الصورة الشخصية<input type="file" accept="image/*" onChange={e => chooseProfilePhoto(e.target.files?.[0])} /></label>
+            {photoDataUrl && <button type="button" className="secondary small" onClick={() => setPhotoDataUrl("")}>إزالة الصورة</button>}
+            <div className="two"><label>اسم العميل<input value={customerName} onChange={e => setCustomerName(e.target.value)} maxLength={80} required /></label><label>الكنية<input value={surname} onChange={e => setSurname(e.target.value)} maxLength={80} required /></label></div>
+            <label>تاريخ الميلاد<input type="date" value={birthDate} onChange={e => setBirthDate(e.target.value} /></label>
+            <label>أيدي التطبيق<input value={applicationId} onChange={e => setApplicationId(e.target.value)} maxLength={100} placeholder="أدخل أيدي التطبيق" /></label>
+            <label>اسم التطبيق<input value={applicationName} onChange={e => setApplicationName(e.target.value)} maxLength={100} placeholder="أدخل اسم التطبيق" /></label>
+            <label>البريد الإلكتروني<input value={user.email || ""} readOnly /></label>
+            <label>رقم حساب العميل<input value={user.uid} readOnly /></label>
+            <button disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ الملف الشخصي"}</button>
+          </form>
+          <button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></section>}
       </>}
     </section>}
     {user && profile?.role !== "admin" && <nav className="bottom-nav"><button className={customerPage==="home"?"selected":""} type="button" onClick={() => {setCustomerPage("home");setActiveCategory("");setSelected("");}}>⌂<small>الرئيسية</small></button><button className={customerPage==="orders"?"selected":""} type="button" onClick={() => setCustomerPage("orders")}>🛒<small>طلباتي</small></button><button className={customerPage==="wallet"?"selected":""} type="button" onClick={() => setCustomerPage("wallet")}>▣<small>محفظتي</small></button><button className={customerPage==="account"?"selected":""} type="button" onClick={() => setCustomerPage("account")}>♙<small>حسابي</small></button></nav>}

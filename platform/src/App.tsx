@@ -143,6 +143,10 @@ export default function App() {
     setPhotoDataUrl(profile?.photoDataUrl || "");
   }, [profile?.uid]);
 
+  const visibleStoreCategories = storeCategories.filter(category =>
+    services.some(service => service.enabled && (categoryAliases[category] ?? [category]).includes(service.category))
+  );
+
   const chosen = useMemo(() => {
     const service = services.find(s => s.id === selected);
     return service ? { ...service, price: Number(profile?.customPrices?.[service.id] ?? service.price) } : undefined;
@@ -356,9 +360,7 @@ export default function App() {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      const existing = new Set(services.map(s => s.name.trim().toLowerCase()));
-      const missing = liveAppCatalog.filter(([name]) => !existing.has(name.toLowerCase()));
-      for (const [name, currencyType] of missing) {
+      for (const [name, currencyType] of liveAppCatalog) {
         const serviceId = "live-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
         await setDoc(doc(db, "services", serviceId), {
           name: name + " — شحن " + currencyType,
@@ -367,12 +369,14 @@ export default function App() {
           price: 47.3,
           currency: "TRY",
           enabled: true,
+          minimumOrderAmount: 500,
           pricingNote: "47.3 TRY لكل 1000 وحدة؛ الحد الأدنى للطلب 500 TRY",
           fulfillment: "manual",
-          createdAt: serverTimestamp()
-        }, { merge: false });
+          sourceCatalog: "live-apps",
+          updatedAt: serverTimestamp()
+        }, { merge: true });
       }
-      setNotice(`تمت إضافة ${missing.length} خدمة جديدة من كتالوج تطبيقات البث والدردشة. السعر الأساسي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى 500 ليرة. الخدمات التي لا توفر شحناً مباشراً ستحتاج تنفيذ الطلب يدوياً بعد التحقق.`);
+      setNotice(`تم تحديث ${liveAppCatalog.length} خدمة من كتالوج تطبيقات البث والغرف الصوتية والمحادثة دون تكرار. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى 500 ليرة. التنفيذ يدوي بعد التحقق من توفر الشحن.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة كتالوج التطبيقات"); }
     finally { setBusy(false); }
   }
@@ -622,9 +626,7 @@ export default function App() {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      const existing = new Set(services.map(s => s.name.trim().toLowerCase()));
-      const missing = gameTopUpCatalog.filter(([name, currencyType]) => !existing.has((name + " — شحن " + currencyType).toLowerCase()));
-      for (const [name, currencyType] of missing) {
+      for (const [name, currencyType] of gameTopUpCatalog) {
         const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
         await setDoc(doc(db, "services", "game-" + slug), {
           name: name + " — شحن " + currencyType,
@@ -633,12 +635,14 @@ export default function App() {
           price: 47.3,
           currency: "TRY",
           enabled: true,
+          minimumOrderAmount: 500,
           pricingNote: "47.3 TRY لكل 1000 وحدة؛ الحد الأدنى للطلب 500 TRY",
           fulfillment: "manual",
-          createdAt: serverTimestamp()
+          sourceCatalog: "games",
+          updatedAt: serverTimestamp()
         }, { merge: true });
       }
-      setNotice(`تم استيراد ${missing.length} خدمة ألعاب. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى للطلب 500 ليرة. تحقق من نوع العملة وطريقة الشحن لكل لعبة قبل تنفيذ الطلب.`);
+      setNotice(`تم تحديث ${gameTopUpCatalog.length} خدمة من كتالوج شحن الألعاب دون تكرار. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى للطلب 500 ليرة. تحقق من نوع العملة وطريقة الشحن لكل لعبة قبل التنفيذ.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر استيراد كتالوج الألعاب"); }
     finally { setBusy(false); }
   }
@@ -955,7 +959,7 @@ export default function App() {
         {customerPage === "home" && <>
           {!activeCategory ? <>
             <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
-            <div className="category-grid">{storeCategories.map(category => <button type="button" className="category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
+            <div className="category-grid">{visibleStoreCategories.map(category => <button type="button" className="category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
               <span className="category-image">{categoryImages[category] ? <img src={categoryImages[category]} alt={category} /> : <span className="image-placeholder">صورة القسم</span>}</span><strong>{category}</strong><span className="category-open-hint">عرض الخدمات ←</span>
             </button>)}</div>
           </> : <>

@@ -95,3 +95,7 @@ header{position:relative}
 :root[data-theme="light"] .category-admin-card{background:#fff}
 :root[data-theme="light"] .category-admin-preview{background:#edf3fa}
 @media(max-width:380px){.category-admin-grid{grid-template-columns:1fr}}
+
+/* Customer profile page */
+.account-avatar{overflow:hidden}.account-avatar img{width:100%;height:100%;object-fit:cover}.profile-form{max-width:620px;margin:22px auto;text-align:right}.profile-form label{width:100%}.profile-form input[type="file"]{direction:rtl;text-align:right}.profile-form input[readonly]{opacity:.75}
+:root[data-theme="light"] .account-avatar{background:#e8eef5;color:#243b5d}

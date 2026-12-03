@@ -463,6 +463,11 @@ export default function App() {
     "Koko": "https://play-lh.googleusercontent.com/MVQ8cKVY_xX73Wb4uQNURpaQ5MXNsakqOKKL_f8oKscbIEDrklBnNtDQgk3FHwxXU5oCnNmaBu6_E0JpsE4pnA=w240-h480",
     "Wigo Live": "https://play-lh.googleusercontent.com/fwMSEZYKqRTubZ_XM1JK8C1gNpw0z2ehvN6g5kjfyLWkKFWFY8I1GxwS2HyIcry402BofycdClCQgZAMViCs-Q=w240-h480",
     "Spoon": "https://play-lh.googleusercontent.com/MyIESrFI_CiaGGDDFunBqwLEmKMYq9oUHCa9pLQf2QThy0JJsv8EOTI5PRKlH6dozWHEjKr34sR5zhGD7bN-KA=w240-h480",
+    "BIBO": "https://play-lh.googleusercontent.com/pcsb/AEecpha1AxJ191dMi52jZ5gILApl04PXhRYEz3Lc9GpNxTpWBwtXLinB5StRKvUpsxtHfJVNdZYhqKKkfjG7o3iHggt6_9hCWJ0=w240-h480",
+    "Catchii": "https://play-lh.googleusercontent.com/hiGm7IsH1bVqFMzSm14UNzHVlBiH6hSAMA0ywONXQGKaHLB1mjRpViCWkSDuNZYX35BIr60tMVWpnb3ZsiVZFg=w240-h480",
+    "Chatna": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/53/01/9c/53019c3c-af80-445f-a410-64dd0211bf49/AppIcon-0-0-1x_U007ephone-0-11-0-85-220.png/1200x630wa.png",
+    "Uplive": "https://img.tw.my-best.com/product_images/3c60708d536a6f14bc610d3cb65220ea.png?fit=clip&h=800&ixlib=rails-4.3.1&lossless=0&q=70&s=aaf9b25ad058a9bf9e35f25f15966d2f&w=800",
+    "Hakuna": "https://prcdn.freetls.fastly.net/release_image/46978/92/46978-92-dd88c770edd886ed955313f54f1b4bda-1703x1709.png?auto=webp&fit=bounds&format=jpeg&height=1350&quality=85%2C65&width=1950",
   };
 
   async function importLiveAppCatalog() {

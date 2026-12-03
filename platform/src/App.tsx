@@ -257,7 +257,10 @@ export default function App() {
       }
       const packageQuantity = rawPackageQuantity;
       const packagePrice = hasCustomPrice ? rawCustomPrice : rawServicePrice;
-      const currency = String(serviceData.currency ?? "");
+      if (typeof serviceData.currency !== "string" || !serviceData.currency.trim()) {
+        throw new Error("عملة الخدمة يجب أن تكون نصاً صالحاً. افتح الخدمة من لوحة الإدارة واحفظها مجدداً.");
+      }
+      const currency = serviceData.currency;
       if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) {
         throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة. راجع إعدادات الخدمة في لوحة الإدارة.");
       }
@@ -275,7 +278,7 @@ export default function App() {
       setNotice("جارٍ إرسال طلبك...");
       await addDoc(collection(db, "orders"), {
         userId: user.uid,
-        customerEmail: user.email ?? "",
+        customerEmail: (user.email ?? "").slice(0, 254),
         customerName: String(userData.displayName || userData.customerName || "").slice(0, 160),
         serviceId: chosen.id,
         serviceName: String(serviceData.name ?? chosen.name),

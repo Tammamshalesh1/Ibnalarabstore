@@ -14,6 +14,7 @@ const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { max
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
 const storeCategories = ["قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب"];
+const categoryAliases: Record<string,string[]> = { "قسم الأرصدة":["قسم الأرصدة","رصيد هاتف تركي","رصيد هاتف سوري"], "قسم الدردشة":["قسم الدردشة","تطبيقات بث ومحادثة"], "قسم الألعاب":["قسم الألعاب","شحن ألعاب"] };
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -200,7 +201,7 @@ export default function App() {
         <div className="notice">المحفظة: ستُفعّل بعد إعداد آلية الرصيد الآمنة. لا يوجد حالياً إيداع أو خصم آلي.</div>
         <h3>طلب خدمة {activeCategory ? "— " + activeCategory : ""}</h3>
         <form onSubmit={createOrder}>
-          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.filter(s => !activeCategory || s.category === activeCategory).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(s.price,s.currency)}</option>)}</select></label>
+          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.filter(s => !activeCategory || (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(s.price,s.currency)}</option>)}</select></label>
           {chosen && <p className="muted">سعر الباقة: {money(chosen.price,chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
           {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(chosen.price / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
           <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>

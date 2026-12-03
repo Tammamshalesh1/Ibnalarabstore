@@ -455,7 +455,7 @@ export default function App() {
     "Diya": "https://play-lh.googleusercontent.com/N-p3OGiFTb0DMAVAW5WFhuanESNQWBQ3ShJJNxPKwjc3FXDzhMBFOzZ3XZ17iXSJb93hixFla-3G_zvI-vgxbqI=w240-h480",
     "Timo Lite": "https://play-lh.googleusercontent.com/-7Zgi4UEq883GFsKaQwX-jlGWIuyZJkY-DSXNfT0OEsawx8_i5HJOGEISWOpEteLCR1Qr0raJ9UF0LX1VUHX1Jw=w240-h480",
     "TakaLite": "https://play-lh.googleusercontent.com/MVQ8cKVY_xX73Wb4uQNURpaQ5MXNsakqOKKL_f8oKscbIEDrklBnNtDQgk3FHwxXU5oCnNmaBu6_E0JpsE4pnA=w240-h480",
-    "Migu": "https://play-lh.googleusercontent.com/8zQ8pX3s8P3x8X2Gq8J2u4q5y5Xw4v6z9u2e2s4w8z7g5x4r9y6m1n0b7c8d9e0f=w240-h480",
+    "Migu": "https://play-lh.googleusercontent.com/mI1D7rug1KKJAns2k9mQGQih3vK7B32DIgpU8PwaaVmPN0EMzKGG8zKCGlyCqJcbuBXZQMq9Q3jBOuARYv0d-g=w240-h480",
   };
 
   async function importLiveAppCatalog() {

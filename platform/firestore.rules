@@ -44,6 +44,24 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    function orderPricingIsValid() {
+      let servicePath = /databases/$(database)/documents/services/$(request.resource.data.serviceId);
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      let service = get(servicePath).data;
+      let customer = get(userPath).data;
+      let customPrices = customer.get('customPrices', {});
+      let packageQuantity = service.get('packageQuantity', 1);
+      let packagePrice = customPrices.get(request.resource.data.serviceId, service.get('price', 0));
+      return service.enabled == true
+        && packageQuantity is int
+        && packageQuantity >= 1
+        && packagePrice is number
+        && packagePrice > 0
+        && request.resource.data.packageQuantity == packageQuantity
+        && request.resource.data.unitPrice == packagePrice / packageQuantity
+        && request.resource.data.currency == service.currency;
+    }
+
     match /orders/{orderId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','amount','currency','status','createdAt'])
@@ -62,11 +80,10 @@ service cloud.firestore {
         && request.resource.data.packageQuantity >= 1
         && request.resource.data.target is string
         && request.resource.data.target.size() > 0
+        && request.resource.data.serviceId is string
         && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
-        && get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.enabled == true
-        && request.resource.data.packageQuantity == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.get('packageQuantity', 1)
-        && request.resource.data.unitPrice == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('customPrices', {}).get(request.resource.data.serviceId, get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price) / request.resource.data.packageQuantity
-        && request.resource.data.currency == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.currency
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && orderPricingIsValid()
         && request.resource.data.amount == request.resource.data.unitPrice * request.resource.data.quantity;
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isAdmin()

@@ -375,6 +375,34 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+
+  const gameTopUpCatalog: Array<[string, string]> = [["PUBG MOBILE","UC"],["PUBG MOBILE KR","UC"],["PUBG MOBILE VN","UC"],["PUBG MOBILE Taiwan","UC"],["PUBG NEW STATE","NC"],["Free Fire","Diamonds"],["Free Fire MAX","Diamonds"],["Mobile Legends: Bang Bang","Diamonds"],["Mobile Legends Adventure","Diamonds"],["Call of Duty Mobile","CP"],["Call of Duty Warzone Mobile","COD Points"],["Roblox","Robux"],["Fortnite","V-Bucks"],["Standoff 2","Gold"],["Blood Strike","Gold"],["Arena Breakout","Bonds"],["Delta Force","Delta Coins"],["Honor of Kings","Tokens"],["League of Legends: Wild Rift","Wild Cores"],["Brawl Stars","Gems"],["Clash of Clans","Gems"],["Clash Royale","Gems"],["Hay Day","Diamonds"],["Clash Mini","Gems"],["Genshin Impact","Genesis Crystals"],["Honkai: Star Rail","Oneiric Shards"],["Zenless Zone Zero","Monochrome"],["Honkai Impact 3rd","Crystals"],["Wuthering Waves","Lunites"],["Tower of Fantasy","Tanium"],["AFK Journey","Dragon Crystals"],["RAID: Shadow Legends","Gems"],["Rise of Kingdoms","Gems"],["Lords Mobile","Gems"],["Evony: The King's Return","Gems"],["Whiteout Survival","Gems"],["Kingshot","Gems"],["Last War: Survival Game","Gems"],["Top War: Battle Game","Diamonds"],["State of Survival","Biocaps"],["Last Z: Survival Shooter","Diamonds"],["War Robots","Gold"],["World of Tanks Blitz","Gold"],["War Thunder Mobile","Golden Eagles"],["eFootball","Coins"],["EA SPORTS FC Mobile","FC Points"],["Dream League Soccer","Coins"],["8 Ball Pool","Coins"],["Carrom Pool","Coins"],["101 Okey Plus","Chips"],["101 Okey Yalla","Gold"],["Yalla Ludo","Gold"],["Roblox Gift Credit","Gift Credit"],["Coin Master","Spins"],["MONOPOLY GO!","Dice"],["Pokémon GO","PokéCoins"],["Minecraft","Minecoins"],["Candy Crush Saga","Gold Bars"],["Royal Match","Coins"],["Whiteout Survival","Gems"],["Gossip Harbor","Energy/Coins"],["Township","Cash"],["Homescapes","Coins"],["Gardenscapes","Coins"],["RAID: Shadow Legends","Gems"],["Dragon Ball Legends","Chrono Crystals"],["AFK Arena","Diamonds"],["Mobile Legends: Bang Bang (Global)","Diamonds"],["PUBG Mobile Lite","Unknown"]];
+
+  async function importGameTopUpCatalog() {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const existing = new Set(services.map(s => s.name.trim().toLowerCase()));
+      const missing = gameTopUpCatalog.filter(([name]) => !existing.has((name + " — شحن " + nameCurrency(name)).toLowerCase()));
+      for (const [name, currencyType] of missing) {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        await setDoc(doc(db, "services", "game-" + slug), {
+          name: name + " — شحن " + currencyType,
+          category: "قسم الألعاب",
+          packageQuantity: 1000,
+          price: 47.3,
+          currency: "TRY",
+          enabled: true,
+          pricingNote: "47.3 TRY لكل 1000 وحدة؛ الحد الأدنى للطلب 500 TRY",
+          fulfillment: "manual",
+          createdAt: serverTimestamp()
+        }, { merge: true });
+      }
+      setNotice(`تم استيراد ${missing.length} خدمة ألعاب. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى للطلب 500 ليرة. تحقق من نوع العملة وطريقة الشحن لكل لعبة قبل تنفيذ الطلب.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر استيراد كتالوج الألعاب"); }
+    finally { setBusy(false); }
+  }
+
   async function addService(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
@@ -632,6 +660,7 @@ export default function App() {
       {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button></nav>}
       {profile?.role === "admin" && adminTab === "services" ? <>
         <h3>إضافة خدمة جديدة</h3>
+        <section className="page-card"><h4>كتالوج شحن الألعاب</h4><p className="muted">إضافة ألعاب الموبايل والألعاب المشهورة دفعة واحدة. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى للطلب 500 ليرة.</p><button type="button" className="secondary" disabled={busy} onClick={importGameTopUpCatalog}>استيراد كتالوج شحن الألعاب (69 خدمة)</button><p className="muted">الشحن اليدوي افتراضي لحين التحقق من دعم كل لعبة ومزودها وطريقة التسليم. بعض الألعاب لا تملك وحدات قابلة للشحن الخارجي أو قد تمنع الشحن من طرف ثالث.</p></section>
         <section className="page-card"><h4>كتالوج تطبيقات البث المباشر والغرف الصوتية</h4><p className="muted">إضافة التطبيقات دفعة واحدة. السعر الأساسي 47.3 ليرة لكل 1000 ماسة/كوين، والحد الأدنى لكل طلب 500 ليرة.</p><button type="button" className="secondary" disabled={busy} onClick={importLiveAppCatalog}>استيراد كتالوج تطبيقات البث والصوت (60 تطبيقاً)</button><p className="muted">ملاحظة: Google Play لا يعرض دائماً باقات الشحن أو يدعم شحناً خارجياً لكل تطبيق؛ الخدمات التي لا تتيح الشحن المباشر تُعالج يدوياً بعد التحقق من إمكانية التنفيذ.</p></section>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>

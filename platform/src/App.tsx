@@ -354,7 +354,7 @@ export default function App() {
   }
 
 
-  const liveAppCatalog: Array<[string, string]> = [["BIGO LIVE","ماس/Beans"],["Poppo Live","كوينز"],["Likee","Diamonds"],["MICO","Diamonds"],["Tango","Coins"],["TikTok LIVE","Coins"],["StreamKar","Coins"],["LiveMe","Coins"],["Mango Live","Coins"],["JACO","Coins"],["Twitch","Bits"],["YouNow","Coins"],["Yalla","Gold"],["Yalla Ludo","Gold"],["WePlay","Coins"],["TopTop","Coins"],["SUGO","Coins"],["YoYo","Coins"],["YoHo","Coins"],["SoulChill","Coins"],["HelloYo","Coins"],["Hala","Coins"],["StarChat","Coins"],["Taka","Coins"],["PotaLive","Coins"],["Junko","Coins"],["Habi","Coins"],["Saya","Coins"],["Vone","Coins"],["MIGO Live","Coins"],["Amar","Coins"],["Yaahlan","Coins"],["SK Lite","Coins"],["Ligo Live","Coins"],["Tiki","Coins"],["Wyak","Coins"],["Hiya","Coins"],["ChillChat","Coins"],["FunUp","Coins"],["Chamet","Diamonds"],["Azar","Gems"],["LivU","Coins"],["Minichat","Coins"],["OmeTV","Coins"],["BuzzCast","Coins"],["Plamfy","Coins"],["GOGO LIVE","Coins"],["PandaLive","Coins"],["MeetMe","Coins"],["Peachat","Coins"],["Nozy","Coins"],["Veego","Coins"],["Waha","Coins"],["Asha Live","Coins"],["Vava.chat","Coins"],["Gem Space","Coins"],["Hago","Coins"],["Litmatch","Beans"],["Wakie","Coins"],["StarMaker","Coins"]];
+  const liveAppCatalog: Array<[string, string]> = [["BIGO LIVE","ماس/Beans"],["Poppo Live","كوينز"],["Likee","Diamonds"],["MICO","Diamonds"],["Tango","Coins"],["TikTok LIVE","Coins"],["StreamKar","Coins"],["LiveMe","Coins"],["Mango Live","Coins"],["JACO","Coins"],["Twitch","Bits"],["YouNow","Coins"],["Yalla","Gold"],["Yalla Ludo","Gold"],["WePlay","Coins"],["TopTop","Coins"],["SUGO","Coins"],["YoYo","Coins"],["YoHo","Coins"],["SoulChill","Coins"],["HelloYo","Coins"],["Hala","Coins"],["StarChat","Coins"],["Taka","Coins"],["PotaLive","Coins"],["Junko","Coins"],["Habi","Coins"],["Saya","Coins"],["Vone","Coins"],["MIGO Live","Coins"],["Amar","Coins"],["Yaahlan","Coins"],["SK Lite","Coins"],["Ligo Live","Coins"],["Tiki","Coins"],["Wyak","Coins"],["Hiya","Coins"],["ChillChat","Coins"],["FunUp","Coins"],["Chamet","Diamonds"],["Azar","Gems"],["LivU","Coins"],["Minichat","Coins"],["OmeTV","Coins"],["BuzzCast","Coins"],["Plamfy","Coins"],["GOGO LIVE","Coins"],["PandaLive","Coins"],["MeetMe","Coins"],["Peachat","Coins"],["Nozy","Coins"],["Veego","Coins"],["Waha","Coins"],["Asha Live","Coins"],["Vava.chat","Coins"],["Gem Space","Coins"],["Hago","Coins"],["Litmatch","Beans"],["Wakie","Coins"],["StarMaker","Coins"],["SuperLive","Coins"],["Crush Live","Coins"],["Pota Live","Coins"],["Xena Live","Coins"],["Spark Live","Diamonds"],["Ahlan","Coins"],["4Fun","Coins"],["Hawa","Coins"],["HalaMe","Coins"],["Wafa Ludo","Coins"],["Timo","Coins"],["PopUp","Coins"],["Koko","Coins"],["Tigo Live","Coins"],["Wigo Live","Coins"],["Kiko","Coins"],["BIBO","Coins"],["Catchii","Coins"],["Juno","Coins"],["Dana","Coins"],["Yoki","Coins"],["Haza","Coins"],["Chatna","Coins"],["Diya","Coins"],["Fomi Party","Coins"],["Rooh","Coins"],["SoulStar","Coins"],["Yami Star","Coins"],["Waki Star","Coins"],["Nimo TV","Coins"],["Uplive","Diamonds"],["Hakuna","Diamonds"],["Smule","VIP/Coins"],["Spoon","Spoon"],["X Spaces","غير قابل للشحن"]];
 
   async function importLiveAppCatalog() {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
@@ -362,21 +362,27 @@ export default function App() {
     try {
       for (const [name, currencyType] of liveAppCatalog) {
         const serviceId = "live-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-        await setDoc(doc(db, "services", serviceId), {
-          name: name + " — شحن " + currencyType,
+        const serviceRef = doc(db, "services", serviceId);
+        const oldSnap = await getDoc(serviceRef);
+        const oldData = oldSnap.exists() ? oldSnap.data() : null;
+        const wasImportedWithDemoPrice = oldData?.sourceCatalog === "live-apps" && oldData?.pricingNote === "47.3 TRY لكل 1000 وحدة؛ الحد الأدنى للطلب 500 TRY";
+        const hasExistingAdminPrice = !!oldData && Number(oldData.price) > 0 && !wasImportedWithDemoPrice;
+        const isNotRechargeable = currencyType === "غير قابل للشحن";
+        await setDoc(serviceRef, {
+          name: name + (isNotRechargeable ? " — غير قابل للشحن المباشر" : " — شحن " + currencyType),
           category: "تطبيقات بث ومحادثة",
-          packageQuantity: 1000,
-          price: 47.3,
-          currency: "TRY",
-          enabled: true,
-          minimumOrderAmount: 500,
-          pricingNote: "47.3 TRY لكل 1000 وحدة؛ الحد الأدنى للطلب 500 TRY",
+          packageQuantity: oldData?.packageQuantity ?? 1000,
+          price: hasExistingAdminPrice ? Number(oldData.price) : 0,
+          currency: hasExistingAdminPrice ? (oldData.currency ?? "TRY") : "TRY",
+          enabled: hasExistingAdminPrice ? (oldData.enabled === true) : false,
+          minimumOrderAmount: oldData?.minimumOrderAmount ?? 1,
+          pricingNote: hasExistingAdminPrice ? (oldData.pricingNote ?? "سعر محفوظ من إعداد الإدارة") : "بانتظار تأكيد المورّد وسعر الباقة وطريقة الشحن؛ الخدمة غير مفعّلة للبيع حالياً.",
           fulfillment: "manual",
           sourceCatalog: "live-apps",
           updatedAt: serverTimestamp()
         }, { merge: true });
       }
-      setNotice(`تم تحديث ${liveAppCatalog.length} خدمة من كتالوج تطبيقات البث والغرف الصوتية والمحادثة دون تكرار. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى 500 ليرة. التنفيذ يدوي بعد التحقق من توفر الشحن.`);
+      setNotice(`تم تجهيز ${liveAppCatalog.length} تطبيقاً في كتالوج الدردشة والبث دون تكرار. الخدمات الجديدة غير مفعّلة للبيع حتى تضيف الإدارة السعر وتتحقق من المورّد. الأسعار القديمة التجريبية أزيلت من الخدمات المستوردة سابقاً.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة كتالوج التطبيقات"); }
     finally { setBusy(false); }
   }
@@ -906,7 +912,7 @@ export default function App() {
         <h3>إضافة خدمة جديدة</h3>
         <section className="page-card"><h4>كتالوج الاتصالات والفواتير - تركيا وسوريا</h4><p className="muted">إضافة أرصدة شركات الاتصالات وفواتير الكهرباء والمياه والهاتف والإنترنت، مع إدخال مبلغ الفاتورة يدوياً ومن دون حد الـ500 الخاص بالشحن.</p><button type="button" className="secondary" disabled={busy} onClick={importTelecomUtilityCatalog}>استيراد كتالوج الاتصالات والفواتير (${telecomUtilityCatalog.length} خدمة)</button><p className="muted">التحصيل والتنفيذ يدويان بعد التحقق من رقم الاشتراك وقيمة الفاتورة. لا يوجد ربط دفع مباشر مع الشركات حتى الآن.</p></section>
         <section className="page-card"><h4>كتالوج شحن الألعاب</h4><p className="muted">إضافة ألعاب الموبايل والألعاب المشهورة دفعة واحدة. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى للطلب 500 ليرة.</p><button type="button" className="secondary" disabled={busy} onClick={importGameTopUpCatalog}>استيراد كتالوج شحن الألعاب (${gameTopUpCatalog.length} خدمة)</button><p className="muted">الشحن اليدوي افتراضي لحين التحقق من دعم كل لعبة ومزودها وطريقة التسليم. بعض الألعاب لا تملك وحدات قابلة للشحن الخارجي أو قد تمنع الشحن من طرف ثالث.</p></section>
-        <section className="page-card"><h4>كتالوج تطبيقات البث المباشر والغرف الصوتية</h4><p className="muted">إضافة التطبيقات دفعة واحدة. السعر الأساسي 47.3 ليرة لكل 1000 ماسة/كوين، والحد الأدنى لكل طلب 500 ليرة.</p><button type="button" className="secondary" disabled={busy} onClick={importLiveAppCatalog}>استيراد كتالوج تطبيقات البث والصوت (60 تطبيقاً)</button><p className="muted">ملاحظة: Google Play لا يعرض دائماً باقات الشحن أو يدعم شحناً خارجياً لكل تطبيق؛ الخدمات التي لا تتيح الشحن المباشر تُعالج يدوياً بعد التحقق من إمكانية التنفيذ.</p></section>
+        <section className="page-card"><h4>كتالوج تطبيقات البث المباشر والغرف الصوتية</h4><p className="muted">إضافة التطبيقات دفعة واحدة. لا يتم اعتماد سعر موحّد؛ يجب إدخال سعر كل باقة والتحقق من المورّد قبل تفعيلها للعملاء.</p><button type="button" className="secondary" disabled={busy} onClick={importLiveAppCatalog}>استيراد كتالوج تطبيقات البث والصوت</button><p className="muted">ملاحظة: الخدمات الجديدة تُضاف غير مفعّلة حتى يتم تأكيد السعر والمورّد وطريقة التسليم. التطبيقات التي لا تبيع وحدات شحن خارجية لا تُعرض كخدمة قابلة للبيع.</p></section>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
           <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>

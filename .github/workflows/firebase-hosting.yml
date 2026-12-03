@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: firebase-hosting-deploy-v2
+  group: firebase-hosting-deploy-v3
   cancel-in-progress: true
 
 jobs:

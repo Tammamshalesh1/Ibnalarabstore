@@ -51,7 +51,8 @@ export default function App() {
 
   useEffect(() => {
     if (!user) { setServices([]); setOrders([]); return; }
-    const unsubServices = onSnapshot(query(collection(db, "services"), where("enabled", "==", true)), snap =>
+    const serviceQuery = profile?.role === "admin" ? query(collection(db, "services")) : query(collection(db, "services"), where("enabled", "==", true));
+    const unsubServices = onSnapshot(serviceQuery, snap =>
       setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
       e => setError(e.message));
     const ordersQuery = profile?.role === "admin"
@@ -135,7 +136,7 @@ export default function App() {
           <button disabled={busy}>إضافة الخدمة</button>
         </form>
         <h3>الخدمات المفعّلة</h3>
-        {services.length ? services.map(s => <div className="service-row" key={s.id}><div><b>{s.name}</b><p className="muted">{s.category} · {money(s.price,s.currency)}</p></div><button className="secondary small" onClick={() => toggleService(s)}>تعطيل</button></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
+        {services.length ? services.map(s => <div className="service-row" key={s.id}><div><b>{s.name}</b><p className="muted">{s.category} · {money(s.price,s.currency)}</p></div><button className="secondary small" onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
       </> : profile?.role === "admin" ? <>
         <h3>طلبات العملاء</h3>
         {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">البيان: {o.target} · {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}

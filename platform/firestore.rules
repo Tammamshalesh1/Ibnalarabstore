@@ -52,22 +52,38 @@ service cloud.firestore {
       let customPrices = customer.get('customPrices', {});
       let hasCustomPrice = customPrices is map
         && customPrices.keys().hasAny([request.resource.data.serviceId]);
+      let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
+      let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
       let packagePrice = hasCustomPrice
         ? customPrices[request.resource.data.serviceId]
         : serviceDoc.get('price', 0);
       return serviceDoc.enabled == true
-        && packageQuantity is number
-        && packageQuantity >= 1
-        && packageQuantity % 1 == 0
-        && packagePrice is number
-        && packagePrice > 0
-        && packagePrice <= 100000000
-        && request.resource.data.packageQuantity == packageQuantity
+        && minimumOrderAmount is number
+        && minimumOrderAmount >= 0
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.amount <= 100000000
+        && request.resource.data.unitPrice is number
         && request.resource.data.unitPrice > 0
-        // Cross multiplication avoids division rounding differences in fractional unit prices.
-        && request.resource.data.unitPrice * packageQuantity == packagePrice
-        && request.resource.data.currency == serviceDoc.currency;
+        && request.resource.data.currency == serviceDoc.currency
+        && (customAmount
+          ? request.resource.data.quantity == 1
+            && request.resource.data.packageQuantity == 1
+            && request.resource.data.unitPrice == request.resource.data.amount
+            && request.resource.data.amount >= minimumOrderAmount
+          : packageQuantity is number
+            && packageQuantity >= 1
+            && packageQuantity % 1 == 0
+            && packagePrice is number
+            && packagePrice > 0
+            && packagePrice <= 100000000
+            && request.resource.data.packageQuantity == packageQuantity
+            // Cross multiplication avoids division rounding differences in fractional unit prices.
+            && request.resource.data.unitPrice * packageQuantity == packagePrice
+            && request.resource.data.amount == (request.resource.data.unitPrice * request.resource.data.quantity < minimumOrderAmount
+              ? minimumOrderAmount
+              : request.resource.data.unitPrice * request.resource.data.quantity));
     }
 
     match /orders/{orderId} {
@@ -94,8 +110,7 @@ service cloud.firestore {
         && request.resource.data.serviceId is string
         && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && orderPricingIsValid()
-        && request.resource.data.amount == (request.resource.data.unitPrice * request.resource.data.quantity < 500 ? 500 : request.resource.data.unitPrice * request.resource.data.quantity);
+        && orderPricingIsValid();
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isAdmin()
         && resource.data.status != 'completed'

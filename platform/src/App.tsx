@@ -580,15 +580,20 @@ export default function App() {
     { id: "jo-zain-500gb-60d", name: "زين الأردن — 500GB / 60 يوم (عرض أول 3 اشتراكات)", category: "باقات زين - الأردن", currency: "JOD", price: 8.5, serviceFee: 4, packageQuantity: 1 },
     { id: "jo-zain-700gb-30d", name: "زين الأردن — 700GB / 30 يوم (عرض أول 3 اشتراكات)", category: "باقات زين - الأردن", currency: "JOD", price: 9.5, serviceFee: 4, packageQuantity: 1 },
     { id: "jo-zain-500gb-5g-30d", name: "زين الأردن — 5G 500GB / 30 يوم", category: "باقات زين - الأردن", currency: "JOD", price: 12, serviceFee: 4, packageQuantity: 1 },
-    // Zain Iraq KAFOO bundles: listed bundle fees in IQD; fixed service fee is added separately.
-    { id: "iq-zain-kafoo-5", name: "زين العراق — KAFOO 5 / 7 أيام", category: "باقات زين - العراق", currency: "IQD", price: 5000, serviceFee: 4000, packageQuantity: 1 },
-    { id: "iq-zain-kafoo-10", name: "زين العراق — KAFOO 10 / 20 يوم", category: "باقات زين - العراق", currency: "IQD", price: 10000, serviceFee: 4000, packageQuantity: 1 },
-    { id: "iq-zain-kafoo-15", name: "زين العراق — KAFOO 15 / 4 أسابيع", category: "باقات زين - العراق", currency: "IQD", price: 15000, serviceFee: 4000, packageQuantity: 1 },
-    { id: "iq-zain-kafoo-18", name: "زين العراق — KAFOO 18 / 30 يوم", category: "باقات زين - العراق", currency: "IQD", price: 18000, serviceFee: 4000, packageQuantity: 1 },
-    { id: "iq-zain-kafoo-20", name: "زين العراق — KAFOO 20 / 4 أسابيع", category: "باقات زين - العراق", currency: "IQD", price: 20000, serviceFee: 4000, packageQuantity: 1 },
-    { id: "iq-zain-kafoo-25", name: "زين العراق — KAFOO 25 / 4 أسابيع", category: "باقات زين - العراق", currency: "IQD", price: 25000, serviceFee: 4000, packageQuantity: 1 },
-    { id: "iq-zain-kafoo-30", name: "زين العراق — KAFOO 30 / 4 أسابيع", category: "باقات زين - العراق", currency: "IQD", price: 30000, serviceFee: 4000, packageQuantity: 1 },
-    { id: "iq-zain-kafoo-40", name: "زين العراق — KAFOO 40 / 30 يوم", category: "باقات زين - العراق", currency: "IQD", price: 40000, serviceFee: 4000, packageQuantity: 1 }
+    // Zain Iraq: official KAFOO bundle prices in IQD; 4,000 IQD platform fee is added separately.
+    { id: "iq-zain-kafoo-10", name: "زين العراق — KAFOO 10", category: "باقات زين - العراق", currency: "IQD", price: 25000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-15", name: "زين العراق — KAFOO 15", category: "باقات زين - العراق", currency: "IQD", price: 45000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-18", name: "زين العراق — KAFOO 18", category: "باقات زين - العراق", currency: "IQD", price: 50000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-20", name: "زين العراق — KAFOO 20", category: "باقات زين - العراق", currency: "IQD", price: 60000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-25", name: "زين العراق — KAFOO 25", category: "باقات زين - العراق", currency: "IQD", price: 90000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-30", name: "زين العراق — KAFOO 30", category: "باقات زين - العراق", currency: "IQD", price: 120000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-40", name: "زين العراق — KAFOO 40", category: "باقات زين - العراق", currency: "IQD", price: 160000, serviceFee: 4000, packageQuantity: 1 },
+    // Zain Iraq internet data bundles; official listed package prices in IQD.
+    { id: "iq-zain-data-5gb-social", name: "زين العراق — 5GB + سوشيال", category: "باقات زين - العراق", currency: "IQD", price: 10000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-data-10gb", name: "زين العراق — إنترنت 10GB", category: "باقات زين - العراق", currency: "IQD", price: 15000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-data-20gb", name: "زين العراق — إنترنت 20GB", category: "باقات زين - العراق", currency: "IQD", price: 25000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-data-30gb", name: "زين العراق — إنترنت 30GB", category: "باقات زين - العراق", currency: "IQD", price: 30000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-data-50gb", name: "زين العراق — إنترنت 50GB", category: "باقات زين - العراق", currency: "IQD", price: 35000, serviceFee: 4000, packageQuantity: 1 }
   ];
 
   async function importTelecomUtilityCatalog() {
@@ -608,7 +613,7 @@ export default function App() {
           createdAt: serverTimestamp()
         }, { merge: true });
       }
-      setNotice(`تم تحديث ${telecomUtilityCatalog.length} خدمة اتصالات وفواتير وباقات دون تكرار. رسوم زين الأردن 4 JOD ورسوم زين العراق 4,000 IQD فوق سعر كل باقة. جميع الطلبات يدوية حتى تأكيد توفر الخدمة لدى الجهة.`);
+      setNotice(`تم تحديث ${telecomUtilityCatalog.length} خدمة اتصالات وفواتير وباقات دون تكرار. رسوم زين الأردن 4 JOD ورسوم زين العراق 4,000 IQD فوق سعر كل باقة. أسعار الباقات قد تتغير ويجب التحقق من أهلية الخط. جميع الطلبات يدوية حتى تأكيد توفر الخدمة لدى الجهة.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر استيراد خدمات الاتصالات والفواتير"); }
     finally { setBusy(false); }
   }

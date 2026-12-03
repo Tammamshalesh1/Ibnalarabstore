@@ -287,7 +287,23 @@ export default function App() {
       </> : <>
         <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
         <div className="category-grid">{storeCategories.map((category, index) => <button type="button" className={activeCategory === category ? "category-card active" : "category-card"} key={category} onClick={() => { setActiveCategory(activeCategory === category ? "" : category); setSelected(""); }}><span className="category-image"><span className="image-placeholder">مكان الصورة</span></span><strong>{category}</strong></button>)}</div>
-        <div className="notice">المحفظة: ستُفعّل بعد إعداد آلية الرصيد الآمنة. لا يوجد حالياً إيداع أو خصم آلي.</div>
+        <section className="wallet-card">
+          <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
+          <div className="wallet-balances">{["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>{c}</small><strong>{money(Number(walletData.balances?.[c] || 0),c)}</strong></div>)}</div>
+          {walletData.walletType === "postpaid" && <p className="muted">الحد الائتماني: {money(Number(walletData.creditLimit || 0),"TRY")} (يُضبط من الإدارة).</p>}
+          <h3>طلب إيداع رصيد</h3>
+          <form onSubmit={submitDepositRequest}>
+            <div className="two"><label>المبلغ<input type="number" min="0.01" step="0.01" value={depositAmount} onChange={e => setDepositAmount(e.target.value)} required /></label><label>العملة<select value={depositCurrency} onChange={e => setDepositCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
+            <label>طريقة الإيداع<select value={depositMethod} onChange={e => setDepositMethod(e.target.value)}><option>تحويل يدوي</option><option>شام كاش - طلب يدوي</option><option>نقداً</option></select></label>
+            <label>رقم مرجعي أو ملاحظة (اختياري)<input value={depositReference} onChange={e => setDepositReference(e.target.value)} maxLength={300} /></label>
+            <p className="muted">لا ترسل كلمة مرور أو رمز تحقق أو بيانات دخول. هذا طلب مراجعة فقط، ولا يُضاف الرصيد تلقائياً.</p>
+            <button disabled={busy}>إرسال طلب الإيداع</button>
+          </form>
+          <h3>سجل طلبات الإيداع</h3>
+          {depositRequests.length ? depositRequests.map(r => <div className="wallet-history" key={r.id}><span>{r.method} · {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم الاعتماد" : "مرفوض"}</span><b>{money(r.amount,r.currency)}</b></div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
+          <h3>سجل حركات المحفظة</h3>
+          {walletTransactions.length ? walletTransactions.map(t => <div className="wallet-history" key={t.id}><span>{t.description || "حركة رصيد"}</span><b>{money(t.amount,t.currency)}</b></div>) : <p className="muted">لا توجد حركات مالية بعد.</p>}
+        </section>
         <h3>طلب خدمة {activeCategory ? "— " + activeCategory : ""}</h3>
         <form onSubmit={createOrder}>
           <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.filter(s => !activeCategory || (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(s.price,s.currency)}</option>)}</select></label>

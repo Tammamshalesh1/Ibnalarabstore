@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth, db } from "./firebase";
-import { getFunctions, httpsCallable } from "firebase/functions";
 import {
   addDoc, collection, doc, getDoc, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, deleteDoc, where
+  serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction
 } from "firebase/firestore";
 
 type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
@@ -226,14 +225,37 @@ export default function App() {
     if (!window.confirm(decision === "approved" ? "اعتماد الإيداع وإضافة المبلغ إلى المحفظة؟" : "هل تريد رفض طلب الإيداع؟")) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminReviewDeposit");
-      await fn({ requestId: r.id, decision });
+      await runTransaction(db, async tx => {
+        const depositRef = doc(db, "depositRequests", r.id);
+        const depositSnap = await tx.get(depositRef);
+        if (!depositSnap.exists() || depositSnap.data().status !== "pending") throw new Error("تمت مراجعة الطلب مسبقاً أو لم يعد موجوداً.");
+        const deposit = depositSnap.data();
+        if (decision === "approved") {
+          const walletRef = doc(db, "wallets", deposit.userId);
+          const walletSnap = await tx.get(walletRef);
+          const wallet = walletSnap.exists() ? walletSnap.data() : {};
+          const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+          const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+          if ((wallet.walletType || "prepaid") === "postpaid") {
+            const due = Number(debts[deposit.currency] || 0);
+            const paid = Math.min(due, Number(deposit.amount));
+            debts[deposit.currency] = due - paid;
+            balances[deposit.currency] = Number(balances[deposit.currency] || 0) + Number(deposit.amount) - paid;
+          } else {
+            balances[deposit.currency] = Number(balances[deposit.currency] || 0) + Number(deposit.amount);
+          }
+          tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
+          const ledgerRef = doc(collection(db, "walletTransactions"));
+          tx.set(ledgerRef, { userId: deposit.userId, type: "deposit", amount: Number(deposit.amount), currency: deposit.currency, description: "اعتماد طلب إيداع", relatedRequestId: r.id, createdAt: serverTimestamp(), createdBy: user!.uid });
+        }
+        tx.update(depositRef, { status: decision, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+      });
       setNotice(decision === "approved" ? "تم اعتماد الإيداع وتحديث رصيد المستخدم." : "تم رفض طلب الإيداع.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت مراجعة طلب الإيداع"); }
     finally { setBusy(false); }
   }
 
-  async function addWalletBalance(e: React.FormEvent) {
+    async function addWalletBalance(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(walletAddAmount);
     if (!walletTarget || !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
@@ -241,15 +263,32 @@ export default function App() {
     }
     setBusy(true); setError(""); setNotice("");
     try {
-      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminAddWalletBalance");
-      await fn({ uid: walletTarget, amount, currency: walletAddCurrency });
+      await runTransaction(db, async tx => {
+        const userRef = doc(db, "users", walletTarget);
+        const walletRef = doc(db, "wallets", walletTarget);
+        const [userSnap, walletSnap] = await Promise.all([tx.get(userRef), tx.get(walletRef)]);
+        if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
+        const wallet = walletSnap.exists() ? walletSnap.data() : {};
+        const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+        const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+        let appliedToDebt = 0;
+        if ((wallet.walletType || "prepaid") === "postpaid") {
+          const due = Number(debts[walletAddCurrency] || 0);
+          appliedToDebt = Math.min(due, amount);
+          debts[walletAddCurrency] = due - appliedToDebt;
+        }
+        balances[walletAddCurrency] = Number(balances[walletAddCurrency] || 0) + amount - appliedToDebt;
+        tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
+        const ledgerRef = doc(collection(db, "walletTransactions"));
+        tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? `إضافة من الإدارة؛ سداد دين ${appliedToDebt} ${walletAddCurrency} وإضافة المتبقي للرصيد` : "إضافة رصيد من الإدارة", createdAt: serverTimestamp(), createdBy: user!.uid });
+      });
       setWalletAddAmount("");
       setNotice("تمت إضافة الرصيد. إذا كانت المحفظة آجلة فسيُسدد الدين أولاً ثم يضاف المتبقي كرصيد متاح.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة الرصيد"); }
     finally { setBusy(false); }
   }
 
-  async function saveUserServicePrice(e: React.FormEvent) {
+    async function saveUserServicePrice(e: React.FormEvent) {
     e.preventDefault();
     const price = Number(pricingAmount);
     if (!selectedPricingUser || !pricingServiceId || !Number.isFinite(price) || price <= 0 || price > 100000000) {
@@ -257,54 +296,105 @@ export default function App() {
     }
     setBusy(true); setError(""); setNotice("");
     try {
-      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminSetUserServicePrice");
-      await fn({ uid: selectedPricingUser, serviceId: pricingServiceId, price });
+      await runTransaction(db, async tx => {
+        const userRef = doc(db, "users", selectedPricingUser);
+        const serviceRef = doc(db, "services", pricingServiceId);
+        const [userSnap, serviceSnap] = await Promise.all([tx.get(userRef), tx.get(serviceRef)]);
+        if (!userSnap.exists() || !serviceSnap.exists()) throw new Error("المستخدم أو الخدمة غير موجودة.");
+        const customPrices = { ...(userSnap.data().customPrices || {}), [pricingServiceId]: price };
+        tx.update(userRef, { customPrices, updatedAt: serverTimestamp() });
+      });
       setNotice("تم حفظ السعر الخاص لهذا المستخدم لهذه الخدمة.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ السعر الخاص"); }
     finally { setBusy(false); }
   }
 
-  async function resetUserServicePrice() {
+    async function resetUserServicePrice() {
     if (!selectedPricingUser || !pricingServiceId) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminSetUserServicePrice");
-      await fn({ uid: selectedPricingUser, serviceId: pricingServiceId, price: null });
+      await runTransaction(db, async tx => {
+        const userRef = doc(db, "users", selectedPricingUser);
+        const userSnap = await tx.get(userRef);
+        if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
+        const customPrices = { ...(userSnap.data().customPrices || {}) };
+        delete customPrices[pricingServiceId];
+        tx.update(userRef, { customPrices, updatedAt: serverTimestamp() });
+      });
       setPricingAmount("");
       setNotice("تم إلغاء السعر الخاص، وسيعود المستخدم إلى سعر الخدمة العام.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إلغاء السعر الخاص"); }
     finally { setBusy(false); }
   }
 
-  async function saveWalletSettings(e: React.FormEvent) {
+    async function saveWalletSettings(e: React.FormEvent) {
     e.preventDefault();
     const limit = Number(walletCreditLimit);
     if (!walletTarget || !Number.isFinite(limit) || limit < 0 || limit > 100000000) { setError("اختر مستخدماً وأدخل حداً ائتمانياً صحيحاً."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminSetWalletSettings");
-      await fn({ uid: walletTarget, walletType: walletTypeEdit, creditLimit: limit, creditLimitCurrency: walletCreditCurrency });
+      await runTransaction(db, async tx => {
+        const userRef = doc(db, "users", walletTarget);
+        const walletRef = doc(db, "wallets", walletTarget);
+        const [userSnap, walletSnap] = await Promise.all([tx.get(userRef), tx.get(walletRef)]);
+        if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
+        const wallet = walletSnap.exists() ? walletSnap.data() : {};
+        const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+        if (walletTypeEdit === "prepaid" && Object.values(debts).some(value => Number(value) > 0)) {
+          throw new Error("لا يمكن تحويل المحفظة إلى مسبقة الدفع قبل تسوية جميع الديون.");
+        }
+        tx.set(walletRef, { walletType: walletTypeEdit, creditLimit: limit, creditLimitCurrency: walletCreditCurrency, balances: { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) }, debts, updatedAt: serverTimestamp() }, { merge: true });
+      });
       setNotice("تم حفظ إعدادات المحفظة للمستخدم.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ إعدادات المحفظة"); }
     finally { setBusy(false); }
   }
 
-  async function changeStatus(o: Order, status: string) {
+    async function changeStatus(o: Order, status: string) {
     setBusy(true); setError(""); setNotice("");
     try {
       if (status === "completed") {
-        const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminChangeOrderStatus");
-        await fn({ orderId: o.id, status });
+        await runTransaction(db, async tx => {
+          const orderRef = doc(db, "orders", o.id);
+          const orderSnap = await tx.get(orderRef);
+          if (!orderSnap.exists()) throw new Error("الطلب غير موجود.");
+          const order = orderSnap.data();
+          if (order.status === "completed") throw new Error("الطلب مكتمل مسبقاً.");
+          if (order.status === "rejected") throw new Error("لا يمكن إكمال طلب مرفوض.");
+          const walletRef = doc(db, "wallets", order.userId);
+          const walletSnap = await tx.get(walletRef);
+          const wallet = walletSnap.exists() ? walletSnap.data() : {};
+          const currency = String(order.currency);
+          const amount = Number(order.amount);
+          if (!["TRY", "USD", "SYP"].includes(currency) || !Number.isFinite(amount) || amount <= 0) throw new Error("قيمة الطلب أو عملته غير صالحة.");
+          const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+          const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+          if ((wallet.walletType || "prepaid") === "prepaid") {
+            if (Number(balances[currency] || 0) < amount) throw new Error("رصيد المستخدم غير كافٍ لإكمال الطلب.");
+            balances[currency] = Number(balances[currency] || 0) - amount;
+          } else {
+            const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
+            const limit = Number(wallet.creditLimit || 0);
+            if (limitCurrency !== currency) throw new Error("عملة الطلب لا تطابق عملة الحد الائتماني للمحفظة.");
+            const nextDebt = Number(debts[currency] || 0) + amount;
+            if (nextDebt > limit) throw new Error("الطلب يتجاوز الحد الائتماني المتاح.");
+            debts[currency] = nextDebt;
+          }
+          tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
+          const ledgerRef = doc(collection(db, "walletTransactions"));
+          tx.set(ledgerRef, { userId: order.userId, type: "purchase", amount: -amount, currency, description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid });
+          tx.update(orderRef, { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+        });
         setNotice("تم إكمال الطلب وتحديث المحفظة وفق نوعها.");
       } else {
-        await updateDoc(doc(db, "orders", o.id), { status });
+        await updateDoc(doc(db, "orders", o.id), { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
         setNotice("تم تحديث حالة الطلب.");
       }
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
     finally { setBusy(false); }
   }
 
-  if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
+    if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
     <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div><button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن"}</button></header>
     {!user ? <section className="panel">

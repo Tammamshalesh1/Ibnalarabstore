@@ -269,7 +269,7 @@ export default function App() {
       }
       if (!currency) throw new Error("عملة الخدمة غير محددة في قاعدة البيانات.");
       const unitPrice = packagePrice / packageQuantity;
-      const total = unitPrice * qty;
+      const total = Math.max(500, unitPrice * qty);
       if (!Number.isFinite(unitPrice) || !Number.isFinite(total) || total <= 0) {
         throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
       }
@@ -344,6 +344,34 @@ export default function App() {
     setBusy(true);
     try { await setDoc(doc(db, "settings", "categoryImages"), { images, updatedAt: serverTimestamp() }, { merge: true }); setNotice("تمت إزالة الصورة."); }
     catch (e) { setError(e instanceof Error ? e.message : "تعذرت إزالة الصورة"); }
+    finally { setBusy(false); }
+  }
+
+
+  const liveAppCatalog: Array<[string, string]> = [["BIGO LIVE","ماس/Beans"],["Poppo Live","كوينز"],["Likee","Diamonds"],["MICO","Diamonds"],["Tango","Coins"],["TikTok LIVE","Coins"],["StreamKar","Coins"],["LiveMe","Coins"],["Mango Live","Coins"],["JACO","Coins"],["Twitch","Bits"],["YouNow","Coins"],["Yalla","Gold"],["Yalla Ludo","Gold"],["WePlay","Coins"],["TopTop","Coins"],["SUGO","Coins"],["YoYo","Coins"],["YoHo","Coins"],["SoulChill","Coins"],["HelloYo","Coins"],["Hala","Coins"],["StarChat","Coins"],["Taka","Coins"],["PotaLive","Coins"],["Junko","Coins"],["Habi","Coins"],["Saya","Coins"],["Vone","Coins"],["MIGO Live","Coins"],["Amar","Coins"],["Yaahlan","Coins"],["SK Lite","Coins"],["Ligo Live","Coins"],["Tiki","Coins"],["Wyak","Coins"],["Hiya","Coins"],["ChillChat","Coins"],["FunUp","Coins"],["Chamet","Diamonds"],["Azar","Gems"],["LivU","Coins"],["Minichat","Coins"],["OmeTV","Coins"],["BuzzCast","Coins"],["Plamfy","Coins"],["GOGO LIVE","Coins"],["PandaLive","Coins"],["MeetMe","Coins"],["Peachat","Coins"],["Nozy","Coins"],["Veego","Coins"],["Waha","Coins"],["Asha Live","Coins"],["Vava.chat","Coins"],["Gem Space","Coins"],["Hago","Coins"],["Litmatch","Beans"],["Wakie","Coins"],["StarMaker","Coins"]];
+
+  async function importLiveAppCatalog() {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const existing = new Set(services.map(s => s.name.trim().toLowerCase()));
+      const missing = liveAppCatalog.filter(([name]) => !existing.has(name.toLowerCase()));
+      for (const [name, currencyType] of missing) {
+        const serviceId = "live-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        await setDoc(doc(db, "services", serviceId), {
+          name: name + " — شحن " + currencyType,
+          category: "تطبيقات بث ومحادثة",
+          packageQuantity: 1000,
+          price: 47.3,
+          currency: "TRY",
+          enabled: true,
+          pricingNote: "47.3 TRY لكل 1000 وحدة؛ الحد الأدنى للطلب 500 TRY",
+          fulfillment: "manual",
+          createdAt: serverTimestamp()
+        }, { merge: false });
+      }
+      setNotice(`تمت إضافة ${missing.length} خدمة جديدة من كتالوج تطبيقات البث والدردشة. السعر الأساسي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى 500 ليرة. الخدمات التي لا توفر شحناً مباشراً ستحتاج تنفيذ الطلب يدوياً بعد التحقق.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة كتالوج التطبيقات"); }
     finally { setBusy(false); }
   }
 
@@ -604,6 +632,7 @@ export default function App() {
       {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button></nav>}
       {profile?.role === "admin" && adminTab === "services" ? <>
         <h3>إضافة خدمة جديدة</h3>
+        <section className="page-card"><h4>كتالوج تطبيقات البث المباشر والغرف الصوتية</h4><p className="muted">إضافة التطبيقات دفعة واحدة. السعر الأساسي 47.3 ليرة لكل 1000 ماسة/كوين، والحد الأدنى لكل طلب 500 ليرة.</p><button type="button" className="secondary" disabled={busy} onClick={importLiveAppCatalog}>استيراد كتالوج تطبيقات البث والصوت (60 تطبيقاً)</button><p className="muted">ملاحظة: Google Play لا يعرض دائماً باقات الشحن أو يدعم شحناً خارجياً لكل تطبيق؛ الخدمات التي لا تتيح الشحن المباشر تُعالج يدوياً بعد التحقق من إمكانية التنفيذ.</p></section>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
           <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
@@ -667,7 +696,7 @@ export default function App() {
                 {chosen && <p className="muted">سعر الباقة: {money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
                 {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
                 <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
-                {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money((Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
+                {chosen && <div className="total-box"><span>الإجمالي</span><strong>{moneyMath.max(500, (Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
                 <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label><button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
               </form>
             </section> : <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}

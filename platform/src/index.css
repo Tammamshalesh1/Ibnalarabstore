@@ -32,3 +32,15 @@ header{position:relative}
 :root[data-theme="light"] .image-placeholder{color:#8293a6;border-color:#b9c8d8}
 :root[data-theme="light"] .status{background:#e5f0fb;color:#315a83}
 @media(max-width:520px){header{gap:9px}.mark{width:46px;height:46px;flex-basis:46px;font-size:24px}.brand-copy h1{font-size:18px}.brand-copy p{font-size:11px}.theme-toggle{padding:8px 9px;font-size:11px}}
+
+.wallet-card{margin:20px 0;padding:18px;border:1px solid #30464b;border-radius:18px;background:linear-gradient(145deg,#14282c,#111d20)}
+.wallet-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.wallet-heading h3{margin:4px 0 12px}
+.wallet-balances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 18px}
+.wallet-balance{padding:12px 8px;border-radius:12px;background:#1c3035;border:1px solid #30464b;min-width:0}
+.wallet-balance small{display:block;color:#9eb1b5;font-size:12px}.wallet-balance strong{display:block;margin-top:5px;font-size:14px;overflow-wrap:anywhere}
+.wallet-history{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #304044;font-size:13px}
+:root[data-theme="light"] .wallet-card{background:#fff;border-color:#dce5ef}
+:root[data-theme="light"] .wallet-balance{background:#f2f6fb;border-color:#dce5ef}
+:root[data-theme="light"] .wallet-balance small{color:#6d7c8e}
+:root[data-theme="light"] .wallet-history{border-color:#e2e8f0}
+@media(max-width:520px){.wallet-card{padding:14px 11px}.wallet-balances{gap:6px}.wallet-balance{padding:10px 6px}.wallet-balance strong{font-size:12px}.tabs button{font-size:12px;padding:10px 8px}}

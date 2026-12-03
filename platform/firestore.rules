@@ -15,10 +15,22 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.role == 'customer';
       allow update: if (isOwner(uid)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','customerName','surname','birthDate','applicationId','applicationName','photoDataUrl','updatedAt'])
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.role == resource.data.role
-          && request.resource.data.email == resource.data.email)
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.get('customerName', '') is string
+          && request.resource.data.get('customerName', '').size() <= 80
+          && request.resource.data.get('surname', '') is string
+          && request.resource.data.get('surname', '').size() <= 80
+          && request.resource.data.get('birthDate', '') is string
+          && request.resource.data.get('birthDate', '').size() <= 10
+          && request.resource.data.get('applicationId', '') is string
+          && request.resource.data.get('applicationId', '').size() <= 100
+          && request.resource.data.get('applicationName', '') is string
+          && request.resource.data.get('applicationName', '').size() <= 100
+          && request.resource.data.get('photoDataUrl', '') is string
+          && request.resource.data.get('photoDataUrl', '').size() <= 240000)
         || (isAdmin()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customPrices', 'updatedAt'])
           && request.resource.data.uid == resource.data.uid

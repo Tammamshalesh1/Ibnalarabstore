@@ -44,3 +44,5 @@ header{position:relative}
 :root[data-theme="light"] .wallet-balance small{color:#6d7c8e}
 :root[data-theme="light"] .wallet-history{border-color:#e2e8f0}
 @media(max-width:520px){.wallet-card{padding:14px 11px}.wallet-balances{gap:6px}.wallet-balance{padding:10px 6px}.wallet-balance strong{font-size:12px}.tabs button{font-size:12px;padding:10px 8px}}
+
+/* Wallet feature release build */

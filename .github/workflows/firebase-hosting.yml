@@ -43,4 +43,4 @@ jobs:
         run: npm install -g firebase-tools
 
       - name: Deploy Hosting
-        run: firebase deploy --only hosting --project ibnalarabstore-d92cf
+        run: firebase deploy --only hosting,firestore:rules --project ibnalarabstore-d92cf

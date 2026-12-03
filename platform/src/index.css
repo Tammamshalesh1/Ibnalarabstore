@@ -46,3 +46,34 @@ header{position:relative}
 @media(max-width:520px){.wallet-card{padding:14px 11px}.wallet-balances{gap:6px}.wallet-balance{padding:10px 6px}.wallet-balance strong{font-size:12px}.tabs button{font-size:12px;padding:10px 8px}}
 
 /* Wallet feature release build */
+
+
+/* Mobile drawer navigation and independent customer pages */
+.menu-trigger{margin-inline-start:auto;background:transparent;color:var(--text,#f5f7f8);font-size:27px;padding:6px 10px;line-height:1}
+.menu-trigger+.theme-toggle{margin-inline-start:0}
+.menu-backdrop{position:fixed;inset:0;z-index:30;background:#0009;border-radius:0;padding:0}
+.side-menu{position:fixed;z-index:31;inset-block:0;inset-inline-end:0;width:min(86vw,390px);overflow-y:auto;background:#10191c;color:#f5f7f8;border-inline-start:2px solid #39434a;box-shadow:0 0 35px #0008;padding:22px 18px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;animation:drawerIn .18s ease-out}
+@keyframes drawerIn{from{transform:translateX(18px);opacity:.7}to{transform:translateX(0);opacity:1}}
+.side-menu-head{display:flex;align-items:center;gap:12px;padding:8px 2px 22px;margin-bottom:10px;border-bottom:1px solid #2b393d;position:relative;min-width:0}
+.side-menu-head>div:nth-child(2){min-width:0;overflow-wrap:anywhere;flex:1}
+.side-menu-head .mark{width:54px;height:54px;flex-basis:54px}
+.side-menu-head .muted{font-size:11px}
+.menu-close{background:transparent;color:#cbd4d6;font-size:28px;padding:2px 8px}
+.side-menu-item{display:flex;align-items:center;justify-content:space-between;text-align:right;width:100%;padding:15px 16px;background:transparent;color:#f3f6f6;border-radius:12px;font-size:17px}
+.side-menu-item b{color:#43c4dc;font-size:21px}
+.side-menu-item.active{background:#465054}
+.side-menu-bottom{display:grid;gap:10px;margin-top:18px;padding-top:18px;border-top:1px solid #2b393d}
+.page-card{margin:16px 0;padding:18px;border:1px solid var(--line,#293638);border-radius:18px;background:var(--panel,#111d20)}
+.page-card h3:first-child{margin-top:4px}
+.account-page{text-align:center;padding:28px 18px}
+.account-avatar{width:76px;height:76px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;background:#263f50;color:#fff;font-size:34px}
+.account-page .secondary{margin-top:20px}
+.bottom-nav button.selected{color:#4bd6a0}
+.bottom-nav button.selected small{color:#4bd6a0}
+:root[data-theme="light"] .side-menu{background:#fff;color:#1c2938;border-color:#dce4ed}
+:root[data-theme="light"] .side-menu-item{color:#1c2938}
+:root[data-theme="light"] .side-menu-item.active{background:#e8eef5}
+:root[data-theme="light"] .side-menu-head{border-color:#e0e6ed}
+:root[data-theme="light"] .menu-close{color:#34465b}
+:root[data-theme="light"] .side-menu-bottom{border-color:#e0e6ed}
+@media(min-width:760px){.side-menu{width:380px}}

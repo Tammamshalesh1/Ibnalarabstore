@@ -17,7 +17,7 @@ type CategoryImages = Record<string, string>;
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
-const storeCategories = ["قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب", "شحن رصيد الهاتف - تركيا", "شحن رصيد الهاتف - سوريا", "فواتير الكهرباء - تركيا", "فواتير المياه - تركيا", "فواتير الهاتف والإنترنت - تركيا", "فواتير الكهرباء - سوريا", "فواتير المياه - سوريا", "فواتير الهاتف والإنترنت - سوريا"];
+const storeCategories = ["باقات زين - الأردن", "باقات زين - العراق", "قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب", "شحن رصيد الهاتف - تركيا", "شحن رصيد الهاتف - سوريا", "فواتير الكهرباء - تركيا", "فواتير المياه - تركيا", "فواتير الهاتف والإنترنت - تركيا", "فواتير الكهرباء - سوريا", "فواتير المياه - سوريا", "فواتير الهاتف والإنترنت - سوريا"];
 const categoryAliases: Record<string,string[]> = { "قسم الأرصدة":["قسم الأرصدة","رصيد هاتف تركي","رصيد هاتف سوري"], "قسم الدردشة":["قسم الدردشة","تطبيقات بث ومحادثة"], "قسم الألعاب":["قسم الألعاب","شحن ألعاب"] };
 
 export default function App() {
@@ -571,6 +571,23 @@ export default function App() {
     { id: "sy-internet-adsl", name: "فاتورة الإنترنت ADSL — السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
     { id: "sy-syriatel-bill", name: "فاتورة خط Syriatel المفوتر", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
     { id: "sy-mtn-bill", name: "فاتورة خط MTN Syria (مرحلة انتقالية)", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 }
+    // Zain Jordan: published prepaid internet bundles (JOD; promotional prices/eligibility can change).
+    { id: "jo-zain-500mb-30d", name: "زين الأردن — 500MB / 30 يوم", category: "باقات زين - الأردن", currency: "JOD", price: 2, serviceFee: 4, packageQuantity: 1 },
+    { id: "jo-zain-40gb-30d", name: "زين الأردن — 40GB / 30 يوم (عرض أول 3 اشتراكات)", category: "باقات زين - الأردن", currency: "JOD", price: 4, serviceFee: 4, packageQuantity: 1 },
+    { id: "jo-zain-120gb-30d", name: "زين الأردن — 120GB / 30 يوم (عرض أول 3 اشتراكات)", category: "باقات زين - الأردن", currency: "JOD", price: 5.5, serviceFee: 4, packageQuantity: 1 },
+    { id: "jo-zain-250gb-5g-30d", name: "زين الأردن — 5G 250GB / 30 يوم", category: "باقات زين - الأردن", currency: "JOD", price: 10, serviceFee: 4, packageQuantity: 1 },
+    { id: "jo-zain-500gb-60d", name: "زين الأردن — 500GB / 60 يوم (عرض أول 3 اشتراكات)", category: "باقات زين - الأردن", currency: "JOD", price: 8.5, serviceFee: 4, packageQuantity: 1 },
+    { id: "jo-zain-700gb-30d", name: "زين الأردن — 700GB / 30 يوم (عرض أول 3 اشتراكات)", category: "باقات زين - الأردن", currency: "JOD", price: 9.5, serviceFee: 4, packageQuantity: 1 },
+    { id: "jo-zain-500gb-5g-30d", name: "زين الأردن — 5G 500GB / 30 يوم", category: "باقات زين - الأردن", currency: "JOD", price: 12, serviceFee: 4, packageQuantity: 1 },
+    // Zain Iraq KAFOO bundles: listed bundle fees in IQD; fixed service fee is added separately.
+    { id: "iq-zain-kafoo-5", name: "زين العراق — KAFOO 5 / 7 أيام", category: "باقات زين - العراق", currency: "IQD", price: 5000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-10", name: "زين العراق — KAFOO 10 / 20 يوم", category: "باقات زين - العراق", currency: "IQD", price: 10000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-15", name: "زين العراق — KAFOO 15 / 4 أسابيع", category: "باقات زين - العراق", currency: "IQD", price: 15000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-18", name: "زين العراق — KAFOO 18 / 30 يوم", category: "باقات زين - العراق", currency: "IQD", price: 18000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-20", name: "زين العراق — KAFOO 20 / 4 أسابيع", category: "باقات زين - العراق", currency: "IQD", price: 20000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-25", name: "زين العراق — KAFOO 25 / 4 أسابيع", category: "باقات زين - العراق", currency: "IQD", price: 25000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-30", name: "زين العراق — KAFOO 30 / 4 أسابيع", category: "باقات زين - العراق", currency: "IQD", price: 30000, serviceFee: 4000, packageQuantity: 1 },
+    { id: "iq-zain-kafoo-40", name: "زين العراق — KAFOO 40 / 30 يوم", category: "باقات زين - العراق", currency: "IQD", price: 40000, serviceFee: 4000, packageQuantity: 1 }
   ];
 
   async function importTelecomUtilityCatalog() {
@@ -582,15 +599,15 @@ export default function App() {
       await setDoc(doc(db, "services", "tr-water-general"), { enabled: false, category: "مؤرشف - لا تعرض" }, { merge: true });
       for (const item of telecomUtilityCatalog) {
         await setDoc(doc(db, "services", item.id), {
-          name: item.name, category: item.category, packageQuantity: 1, price: 1,
-          currency: item.currency, enabled: true, allowCustomAmount: true,
-          minimumOrderAmount: 1, serviceFee: item.serviceFee, fulfillment: "manual",
-          description: item.id.includes("mtn") ? "خدمة انتقالية لخطوط MTN القائمة فقط؛ وقعت التسوية النهائية لخروج MTN، وفازت زين بالرخصة الجديدة، والإطلاق التجاري مستهدف في الربع الأول من 2027. يجب تأكيد قبول الرقم والشحن يدوياً قبل التحصيل. أدخل مبلغ الرصيد أو الفاتورة كما يظهر لدى الجهة." : "أدخل مبلغ الشحن أو الفاتورة كما يظهر لدى الجهة. تضاف رسوم الخدمة الثابتة بشكل منفصل. تحقق الإدارة من الرقم والمبلغ قبل التنفيذ. الباقات الفعلية تتغير حسب الخط والمنطقة؛ لا نعتمد سعراً أو باقة غير مؤكدة من المصدر.",
-          pricingNote: item.currency === "TRY" ? "رسوم الخدمة المضافة: 75 TRY فوق مبلغ الفاتورة/الشحن" : "رسوم الخدمة المضافة: 300 SYP فوق مبلغ الفاتورة/الشحن",
+          name: item.name, category: item.category, packageQuantity: item.packageQuantity ?? 1, price: item.price ?? 1,
+          currency: item.currency, enabled: true, allowCustomAmount: item.price === undefined,
+          minimumOrderAmount: item.price === undefined ? 1 : 0, serviceFee: item.serviceFee, fulfillment: "manual",
+          description: item.price !== undefined ? "باقة بسعر منشور من موقع الشركة الرسمي. تضاف رسوم منصتنا الثابتة فوق سعر الباقة. قد تتغير الأسعار والعروض وشروط أهلية الخط؛ تتحقق الإدارة يدوياً من إمكانية التفعيل قبل التنفيذ." : item.id.includes("mtn") ? "خدمة انتقالية لخطوط MTN القائمة فقط؛ يجب تأكيد قبول الرقم والشحن يدوياً قبل التحصيل. أدخل مبلغ الرصيد أو الفاتورة كما يظهر لدى الجهة." : "أدخل مبلغ الشحن أو الفاتورة كما يظهر لدى الجهة. تضاف رسوم الخدمة الثابتة بشكل منفصل. تحقق الإدارة من الرقم والمبلغ قبل التنفيذ.",
+          pricingNote: item.price !== undefined ? `سعر الباقة: ${item.price} ${item.currency} + رسوم المنصة: ${item.serviceFee} ${item.currency}` : item.currency === "TRY" ? "رسوم الخدمة المضافة: 75 TRY فوق مبلغ الفاتورة/الشحن" : "رسوم الخدمة المضافة: 300 SYP فوق مبلغ الفاتورة/الشحن",
           createdAt: serverTimestamp()
         }, { merge: true });
       }
-      setNotice(`تم تحديث ${telecomUtilityCatalog.length} خدمة اتصالات وفواتير دون تكرار: رسوم تركيا 75 TRY ورسوم سوريا 300 SYP فوق المبلغ المدخل. جميع الطلبات يدوية حتى تأكيد توفر الخدمة لدى الجهة.`);
+      setNotice(`تم تحديث ${telecomUtilityCatalog.length} خدمة اتصالات وفواتير وباقات دون تكرار. رسوم زين الأردن 4 JOD ورسوم زين العراق 4,000 IQD فوق سعر كل باقة. جميع الطلبات يدوية حتى تأكيد توفر الخدمة لدى الجهة.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر استيراد خدمات الاتصالات والفواتير"); }
     finally { setBusy(false); }
   }
@@ -942,14 +959,15 @@ export default function App() {
                 <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.allowCustomAmount ? s.name + " — مبلغ حسب الفاتورة" : s.name + " — باقة " + (s.packageQuantity ?? 1) + " بـ " + money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
                 {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الباقة: {money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
                 {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الوحدة الواحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
+                {chosen && !chosen.allowCustomAmount && Number(chosen.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة الإضافية: {money(Number(chosen.serviceFee),chosen.currency)}</p>}
                 {chosen?.allowCustomAmount ? <><label>مبلغ الفاتورة / قيمة الرصيد ({chosen.currency})<input type="number" inputMode="decimal" min={chosen.minimumOrderAmount ?? 1} max="100000000" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} required /></label><p className="muted">رسوم الخدمة الإضافية: {money(Number(chosen.serviceFee ?? 0),chosen.currency)}</p></> : <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>}
-                {chosen && <div className="total-box"><span>الإجمالي {chosen.allowCustomAmount ? "(المبلغ + رسوم الخدمة)" : "(حد أدنى 500 TRY)"}</span><strong>{money(chosen.allowCustomAmount ? Math.max(Number(chosen.minimumOrderAmount ?? 1), Number(billingAmount) || 0) + Number(chosen.serviceFee ?? 0) : Math.max(500, (Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0)), chosen.currency)}</strong></div>}
+                {chosen && <div className="total-box"><span>الإجمالي {chosen.allowCustomAmount ? "(المبلغ + رسوم الخدمة)" : "(سعر الباقة + رسوم الخدمة)"}</span><strong>{money(chosen.allowCustomAmount ? Math.max(Number(chosen.minimumOrderAmount ?? 1), Number(billingAmount) || 0) + Number(chosen.serviceFee ?? 0) : Math.max(Number(chosen.minimumOrderAmount ?? 500), (Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0) + Number(chosen.serviceFee ?? 0)), chosen.currency)}</strong></div>}
                 <label>{chosen?.allowCustomAmount ? "رقم الهاتف / رقم الاشتراك أو الفاتورة" : "الرقم أو معرّف الحساب / تفاصيل الطلب"}<input value={target} onChange={e => setTarget(e.target.value)} required /></label><button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
               </form>
             </section> : <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}
           </>}
         </>}
-        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
+        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
         {customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>{c}</small><strong>{money(Number(walletData.balances?.[c] || 0),c)}</strong></div>)}</div>

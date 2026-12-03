@@ -10,7 +10,7 @@ import {
 type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin" };
 type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean };
 type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
-type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; balances?: Record<string, number> };
+type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
 

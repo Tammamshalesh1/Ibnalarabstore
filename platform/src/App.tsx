@@ -354,7 +354,7 @@ export default function App() {
   }
 
 
-  const liveAppCatalog: Array<[string, string]> = [["BIGO LIVE","ماس/Beans"],["Poppo Live","كوينز"],["Likee","Diamonds"],["MICO","Diamonds"],["Tango","Coins"],["TikTok LIVE","Coins"],["StreamKar","Coins"],["LiveMe","Coins"],["Mango Live","Coins"],["JACO","Coins"],["Twitch","Bits"],["YouNow","Coins"],["Yalla","Gold"],["Yalla Ludo","Gold"],["WePlay","Coins"],["TopTop","Coins"],["SUGO","Coins"],["YoYo","Coins"],["YoHo","Coins"],["SoulChill","Coins"],["HelloYo","Coins"],["Hala","Coins"],["StarChat","Coins"],["Taka","Coins"],["PotaLive","Coins"],["Junko","Coins"],["Habi","Coins"],["Saya","Coins"],["Vone","Coins"],["MIGO Live","Coins"],["Amar","Coins"],["Yaahlan","Coins"],["SK Lite","Coins"],["Ligo Live","Coins"],["Tiki","Coins"],["Wyak","Coins"],["Hiya","Coins"],["ChillChat","Coins"],["FunUp","Coins"],["Chamet","Diamonds"],["Azar","Gems"],["LivU","Coins"],["Minichat","غير قابل للشحن"],["OmeTV","غير قابل للشحن"],["BuzzCast","Coins"],["Plamfy","Coins"],["GOGO LIVE","Coins"],["PandaLive","غير قابل للشحن"],["MeetMe","Coins"],["Peachat","Coins"],["Nozy","Coins"],["Veego","Coins"],["Waha","Coins"],["Asha Live","Coins"],["Vava.chat","Coins"],["Gem Space","غير قابل للشحن"],["Hago","Coins"],["Litmatch","Beans"],["Wakie","Coins"],["StarMaker","Coins"],["SuperLive","Coins"],["Crush Live","Coins"],["Pota Live","Coins"],["Xena Live","Coins"],["Spark Live","Diamonds"],["Ahlan","Coins"],["4Fun","Coins"],["Hawa","Coins"],["HalaMe","Coins"],["Wafa Ludo","Coins"],["Timo","Coins"],["PopUp","Coins"],["Koko","Coins"],["Tigo Live","Coins"],["Wigo Live","Coins"],["Kiko","Coins"],["BIBO","Coins"],["Catchii","Coins"],["Juno","Coins"],["Dana","Coins"],["Yoki","Coins"],["Haza","Coins"],["Chatna","Coins"],["Diya","Coins"],["Fomi Party","Coins"],["Rooh","Coins"],["SoulStar","Coins"],["Yami Star","Coins"],["Waki Star","Coins"],["Nimo TV","Coins"],["Uplive","غير قابل للشحن"],["Hakuna","غير قابل للشحن"],["Smule","VIP/Coins"],["Spoon","Spoon"],["SUGO Lite","Coins"],["Migu","Coins"],["Mimi","غير قابل للشحن"],["NiuChat","Coins"],["Waky Pro","Coins"],["Sohha","Coins"],["TanChat","Coins"],["TakaLite","Coins"],["Timo Lite","Coins"],["Timo Club","Coins"],["Layla","Coins"],["DiDO","Coins"],["Qahwat Al Arab","Coins"],["HATO","Coins"],["Mekan","Coins"],["Muhabbo","غير قابل للشحن"],["YallaChat","Coins"],["Amar Lite","Coins"]];
+  const liveAppCatalog: Array<[string, string]> = [["BIGO LIVE","ماس/Beans"],["Poppo Live","كوينز"],["Likee","Diamonds"],["MICO","Diamonds"],["Tango","Coins"],["TikTok LIVE","Coins"],["StreamKar","Coins"],["LiveMe","Coins"],["Mango Live","Coins"],["JACO","Coins"],["Twitch","Bits"],["YouNow","Coins"],["Yalla","Gold"],["WePlay","Coins"],["TopTop","Coins"],["SUGO","Coins"],["YoYo","Coins"],["YoHo","Coins"],["SoulChill","Coins"],["HelloYo","Coins"],["Hala","Coins"],["StarChat","Coins"],["Taka","Coins"],["PotaLive","Coins"],["Junko","Coins"],["Habi","Coins"],["Saya","Coins"],["Vone","Coins"],["MIGO Live","Coins"],["Amar","Coins"],["Yaahlan","Coins"],["SK Lite","Coins"],["Ligo Live","Coins"],["Tiki","Coins"],["Wyak","Coins"],["Hiya","Coins"],["ChillChat","Coins"],["FunUp","Coins"],["Chamet","Diamonds"],["Azar","Gems"],["LivU","Coins"],["Minichat","غير قابل للشحن"],["OmeTV","غير قابل للشحن"],["BuzzCast","Coins"],["Plamfy","Coins"],["GOGO LIVE","Coins"],["PandaLive","غير قابل للشحن"],["MeetMe","Coins"],["Peachat","Coins"],["Nozy","Coins"],["Veego","Coins"],["Waha","Coins"],["Asha Live","Coins"],["Vava.chat","Coins"],["Gem Space","غير قابل للشحن"],["Hago","Coins"],["Litmatch","Beans"],["Wakie","Coins"],["StarMaker","Coins"],["SuperLive","Coins"],["Crush Live","Coins"],["Xena Live","Coins"],["Spark Live","Diamonds"],["Ahlan","Coins"],["4Fun","Coins"],["Hawa","Coins"],["HalaMe","Coins"],["Wafa Ludo","Coins"],["Timo","Coins"],["PopUp","Coins"],["Koko","Coins"],["Tigo Live","Coins"],["Wigo Live","Coins"],["Kiko","Coins"],["BIBO","Coins"],["Catchii","Coins"],["Juno","Coins"],["Dana","Coins"],["Yoki","Coins"],["Haza","Coins"],["Chatna","Coins"],["Diya","Coins"],["Fomi Party","Coins"],["Rooh","Coins"],["SoulStar","Coins"],["Yami Star","Coins"],["Waki Star","Coins"],["Nimo TV","Coins"],["Uplive","غير قابل للشحن"],["Hakuna","غير قابل للشحن"],["Smule","VIP/Coins"],["Spoon","Spoon"],["SUGO Lite","Coins"],["Migu","Coins"],["Mimi","غير قابل للشحن"],["NiuChat","Coins"],["Waky Pro","Coins"],["Sohha","Coins"],["TanChat","Coins"],["TakaLite","Coins"],["Timo Lite","Coins"],["Timo Club","Coins"],["Layla","Coins"],["DiDO","Coins"],["Qahwat Al Arab","Coins"],["HATO","Coins"],["Mekan","Coins"],["Muhabbo","غير قابل للشحن"],["YallaChat","Coins"],["Amar Lite","Coins"]];
 
   const liveAppImageUrls: Record<string, string> = {
     "BIGO LIVE": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/88/0a/e5/880ae53a-131f-de0a-b9e2-fecb52ec57f8/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.jpg",
@@ -469,8 +469,9 @@ export default function App() {
     "Hakuna": "https://prcdn.freetls.fastly.net/release_image/46978/92/46978-92-dd88c770edd886ed955313f54f1b4bda-1703x1709.png?auto=webp&fit=bounds&format=jpeg&height=1350&quality=85%2C65&width=1950",
   };
 
-  async function importLiveAppCatalog() {
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
+  async function importLiveAppCatalog(): Promise<boolean> {
+    let success = false;
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
     setBusy(true); setError(""); setNotice("");
     try {
       for (const [name, currencyType] of liveAppCatalog) {
@@ -497,28 +498,17 @@ export default function App() {
           updatedAt: serverTimestamp()
         }, { merge: true });
       }
-      await setDoc(doc(db, "services", "live-bigo-live"), { catalogImportVersion: 3, catalogImportCompletedAt: serverTimestamp() }, { merge: true });
+      for (const legacyId of ["live-yalla-ludo", "live-pota-live"]) {
+        const legacyRef = doc(db, "services", legacyId);
+        const legacySnap = await getDoc(legacyRef);
+        if (legacySnap.exists()) await updateDoc(legacyRef, { enabled: false, catalogVisible: false, category: "مؤرشف - إزالة تكرار" });
+      }
+      success = true;
       setNotice(`تم استيراد ${liveAppCatalog.length} تطبيقاً إلى كتالوج العملاء، وربط ${liveAppCatalog.filter(([name]) => !!liveAppImageUrls[name]).length} صورة حقيقية من مصادر التطبيقات. ستظهر الخدمات غير المسعّرة للعميل بحالة غير متاحة حالياً، ولن يمكن طلبها حتى تفعيلها بعد التحقق من السعر والمورّد.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة كتالوج التطبيقات"); }
     finally { setBusy(false); }
+    return success;
   }
-
-  useEffect(() => {
-    if (!user || profile?.role !== "admin") return;
-    let active = true;
-    const importIfNeeded = async () => {
-      try {
-        const marker = await getDoc(doc(db, "services", "live-bigo-live"));
-        if (marker.exists() && marker.data().catalogImportVersion === 3) return;
-        if (active) await importLiveAppCatalog();
-      } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : "تعذر استيراد كتالوج تطبيقات الدردشة تلقائياً");
-      }
-    };
-    void importIfNeeded();
-    return () => { active = false; };
-  }, [user?.uid, profile?.role]);
-
   const gameTopUpCatalog: Array<[string, string]> = [
     ["PUBG MOBILE", "UC"],
     ["PUBG MOBILE KR", "UC"],
@@ -660,6 +650,19 @@ export default function App() {
     ["HAGO", "Coins"]
   ];
 
+  const gameTopUpImageUrls: Record<string, string> = {
+    "PUBG MOBILE": "https://play-lh.googleusercontent.com/Se7jR6A5R0Mk9ClaIguf46yi2K3k32JsqKb3gAtrktIh3JwnFfxrQRmG9GLvdMpbxbMrReUOxzDkStxGxNo-5Q=w240-h480",
+    "Free Fire": "https://play-lh.googleusercontent.com/hnnIRd5AAf7T2gWzwki00aA9aWMX9JUbr8N42WjGqSVEq36Ey5_T0GCvyekeBkn_rSknR3vXvF4zTkZh4j-KRw=w240-h480",
+    "Roblox": "https://play-lh.googleusercontent.com/QqZj22aXblAyYDxLQw-Gg0ycW0QkKhrDnwqgERZU9BMRXZnMlgXfq-94sikG5mEpt_I0lzZxcUzfLblmQgwYzUE=w240-h480",
+    "Clash Royale": "https://play-lh.googleusercontent.com/z0rspJKftanEI7MA4WOdypbaaHfeKy4UjoawRGKf4Ys3v6LrrcleZWOfms7XK-J33Oqyfm3DlFd4Z_eKWafVFg=w240-h480",
+    "Standoff 2": "https://play-lh.googleusercontent.com/ZkqAnO0IfcLGSln-tZfFXSrnUPs9aOrjBokhHB6BIEv6_UCfdQISbGnQztK80ceCZ915U3Pkj-ZeLH9xTVUzFw=w240-h480",
+    "Clash of Clans": "https://play-lh.googleusercontent.com/gX_sXesdzLc9C4tancLSiJKZom_gLi7Uc5cMfaC-zaY0gvFbXV_DTRZFNqlVx6USMWkqglYgr-k0NeaUq5zE=w240-h480",
+    "Call of Duty Mobile": "https://play-lh.googleusercontent.com/cKXlbU72_2wSXdjcD_zPWED3EVaaOQVqqHgiA9JoRQMprYen49arNUMTngcRc9UWLnv-ANT9gyQBDQpvAn61lg=w240-h480",
+    "Mobile Legends: Bang Bang": "https://play-lh.googleusercontent.com/r3VU-78TGaJWewvEll8oNl0SF-ESsOiS--jQkdcSOSblzu9fY0j3xWA49pIjsGXOfheldafcPQHV_eegp_Z-MQ=w240-h480",
+    "Genshin Impact": "https://play-lh.googleusercontent.com/YQqyKaXX-63krqsfIzUEJWUWLINxcb5tbS6QVySdxbS7eZV7YB2dUjUvX27xA0TIGtfxQ5v-tQjwlT5tTB-O=w240-h480",
+    "Yalla Ludo": liveAppImageUrls["Yalla Ludo"] ?? ""
+  };
+
   const telecomUtilityCatalog: Array<{ id: string; name: string; category: string; currency: string; serviceFee: number; price?: number; packageQuantity?: number }> = [
     // Turkey mobile operators: prepaid credit and postpaid invoice are separate services.
     { id: "tr-turkcell-prepaid", name: "Turkcell — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - تركيا", currency: "TRY", serviceFee: 75 },
@@ -737,52 +740,202 @@ export default function App() {
     { id: "iq-zain-data-50gb", name: "زين العراق — إنترنت 50GB", category: "باقات زين - العراق", currency: "IQD", price: 35000, serviceFee: 4000, packageQuantity: 1 }
   ];
 
-  async function importTelecomUtilityCatalog() {
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
+  const telecomServiceImageUrls: Record<string, string> = {
+    "tr-turkcell-prepaid": "https://play-lh.googleusercontent.com/DCTRBGIYXgqCzoQyE-zde8dEXWxTk2vgfW_6ui9awo4bTR2dS6V1btX4AtmNlrsDUlncDxGarlkVzYrXShoUmw=w240-h480",
+    "tr-phone-turkcell": "https://play-lh.googleusercontent.com/DCTRBGIYXgqCzoQyE-zde8dEXWxTk2vgfW_6ui9awo4bTR2dS6V1btX4AtmNlrsDUlncDxGarlkVzYrXShoUmw=w240-h480",
+    "tr-turk-telekom-prepaid": "https://play-lh.googleusercontent.com/zsm48UPqJAlPIrYA7sSjzylrLoG-mvDiX_QAB4VQgaTMoLy_KSRywIDQwrfku18wcvLiTg3IL_KjxFfO87j00Q=w240-h480",
+    "tr-phone-turk-telekom": "https://play-lh.googleusercontent.com/zsm48UPqJAlPIrYA7sSjzylrLoG-mvDiX_QAB4VQgaTMoLy_KSRywIDQwrfku18wcvLiTg3IL_KjxFfO87j00Q=w240-h480",
+    "tr-landline-turk-telekom": "https://play-lh.googleusercontent.com/zsm48UPqJAlPIrYA7sSjzylrLoG-mvDiX_QAB4VQgaTMoLy_KSRywIDQwrfku18wcvLiTg3IL_KjxFfO87j00Q=w240-h480",
+    "tr-internet-ttnet": "https://play-lh.googleusercontent.com/zsm48UPqJAlPIrYA7sSjzylrLoG-mvDiX_QAB4VQgaTMoLy_KSRywIDQwrfku18wcvLiTg3IL_KjxFfO87j00Q=w240-h480",
+    "tr-vodafone-prepaid": "https://play-lh.googleusercontent.com/KArbqy5aSo0cq6llP1KsS210bIkVd04DmgAi7Gmin14Alsl18_urXupXVyoMkVFnEwBucvz42w_FWiJyrZ1SOA=w240-h480",
+    "tr-phone-vodafone": "https://play-lh.googleusercontent.com/KArbqy5aSo0cq6llP1KsS210bIkVd04DmgAi7Gmin14Alsl18_urXupXVyoMkVFnEwBucvz42w_FWiJyrZ1SOA=w240-h480",
+    "jo-zain-500mb-30d": "https://play-lh.googleusercontent.com/nggjegSdtNYzedhpG0HV9yO6vuZ80QTP52EK4bD82MFTrEEFL5iN63iViXzaTx7bsnF6sGSzk58NkE8osTxXIao=w240-h480",
+    "jo-zain-40gb-30d": "https://play-lh.googleusercontent.com/nggjegSdtNYzedhpG0HV9yO6vuZ80QTP52EK4bD82MFTrEEFL5iN63iViXzaTx7bsnF6sGSzk58NkE8osTxXIao=w240-h480",
+    "jo-zain-120gb-30d": "https://play-lh.googleusercontent.com/nggjegSdtNYzedhpG0HV9yO6vuZ80QTP52EK4bD82MFTrEEFL5iN63iViXzaTx7bsnF6sGSzk58NkE8osTxXIao=w240-h480",
+    "jo-zain-250gb-5g-30d": "https://play-lh.googleusercontent.com/nggjegSdtNYzedhpG0HV9yO6vuZ80QTP52EK4bD82MFTrEEFL5iN63iViXzaTx7bsnF6sGSzk58NkE8osTxXIao=w240-h480",
+    "jo-zain-500gb-60d": "https://play-lh.googleusercontent.com/nggjegSdtNYzedhpG0HV9yO6vuZ80QTP52EK4bD82MFTrEEFL5iN63iViXzaTx7bsnF6sGSzk58NkE8osTxXIao=w240-h480",
+    "jo-zain-700gb-30d": "https://play-lh.googleusercontent.com/nggjegSdtNYzedhpG0HV9yO6vuZ80QTP52EK4bD82MFTrEEFL5iN63iViXzaTx7bsnF6sGSzk58NkE8osTxXIao=w240-h480",
+    "jo-zain-500gb-5g-30d": "https://play-lh.googleusercontent.com/nggjegSdtNYzedhpG0HV9yO6vuZ80QTP52EK4bD82MFTrEEFL5iN63iViXzaTx7bsnF6sGSzk58NkE8osTxXIao=w240-h480",
+    "iq-zain-kafoo-10": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-kafoo-15": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-kafoo-18": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-kafoo-20": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-kafoo-25": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-kafoo-30": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-kafoo-40": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-data-5gb-social": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-data-10gb": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-data-20gb": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-data-30gb": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480",
+    "iq-zain-data-50gb": "https://play-lh.googleusercontent.com/sno91UssuNT8N2Ogh-Dk90WjAEeY0CUvh8FT1XQRuc38kvOXW8-ORW3OXgrECyi40bbmetPK2mDmM3XHzul6LQ=w240-h480"
+  };
+
+  type DigitalCodeItem = { id: string; name: string; category: string; currency: string; description: string };
+  const digitalCodeCatalog: DigitalCodeItem[] = [
+    { id: "gp-tr-25", name: "Google Play تركيا — بطاقة 25 TRY", category: "Google Play", currency: "TRY", description: "بطاقة تركية؛ لا تُسترد إلا على حساب Google Play التركي." },
+    { id: "gp-tr-50", name: "Google Play تركيا — بطاقة 50 TRY", category: "Google Play", currency: "TRY", description: "بطاقة تركية؛ لا تُسترد إلا على حساب Google Play التركي." },
+    { id: "gp-tr-100", name: "Google Play تركيا — بطاقة 100 TRY", category: "Google Play", currency: "TRY", description: "بطاقة تركية؛ لا تُسترد إلا على حساب Google Play التركي." },
+    { id: "gp-tr-variable", name: "Google Play تركيا — قيمة مرنة 25–250 TRY", category: "Google Play", currency: "TRY", description: "قيمة ضمن نطاق البطاقة الرسمي؛ الحساب التركي فقط." },
+    { id: "gp-iq-2000", name: "Google Play العراق — بطاقة 2,000 IQD", category: "Google Play", currency: "IQD", description: "بطاقة عراقية؛ لا تُسترد إلا على حساب Google Play العراقي." },
+    { id: "gp-iq-5000", name: "Google Play العراق — بطاقة 5,000 IQD", category: "Google Play", currency: "IQD", description: "بطاقة عراقية؛ لا تُسترد إلا على حساب Google Play العراقي." },
+    { id: "gp-iq-10000", name: "Google Play العراق — بطاقة 10,000 IQD", category: "Google Play", currency: "IQD", description: "بطاقة عراقية؛ لا تُسترد إلا على حساب Google Play العراقي." },
+    { id: "gp-iq-25000", name: "Google Play العراق — بطاقة 25,000 IQD", category: "Google Play", currency: "IQD", description: "بطاقة عراقية؛ لا تُسترد إلا على حساب Google Play العراقي." },
+    { id: "gp-iq-50000", name: "Google Play العراق — بطاقة 50,000 IQD", category: "Google Play", currency: "IQD", description: "بطاقة عراقية؛ لا تُسترد إلا على حساب Google Play العراقي." },
+    { id: "gp-iq-100000", name: "Google Play العراق — بطاقة 100,000 IQD", category: "Google Play", currency: "IQD", description: "بطاقة عراقية؛ لا تُسترد إلا على حساب Google Play العراقي." },
+    { id: "gp-iq-150000", name: "Google Play العراق — بطاقة 150,000 IQD", category: "Google Play", currency: "IQD", description: "بطاقة عراقية؛ لا تُسترد إلا على حساب Google Play العراقي." },
+    { id: "gp-sa-20", name: "Google Play السعودية — بطاقة 20 SAR", category: "Google Play", currency: "SAR", description: "بطاقة سعودية؛ لا تُسترد إلا على حساب Google Play السعودي." },
+    { id: "gp-sa-50", name: "Google Play السعودية — بطاقة 50 SAR", category: "Google Play", currency: "SAR", description: "بطاقة سعودية؛ لا تُسترد إلا على حساب Google Play السعودي." },
+    { id: "gp-sa-100", name: "Google Play السعودية — بطاقة 100 SAR", category: "Google Play", currency: "SAR", description: "بطاقة سعودية؛ لا تُسترد إلا على حساب Google Play السعودي." },
+    { id: "gp-sa-300", name: "Google Play السعودية — بطاقة 300 SAR", category: "Google Play", currency: "SAR", description: "بطاقة سعودية؛ لا تُسترد إلا على حساب Google Play السعودي." },
+    { id: "gp-sa-400", name: "Google Play السعودية — بطاقة 400 SAR", category: "Google Play", currency: "SAR", description: "بطاقة سعودية؛ لا تُسترد إلا على حساب Google Play السعودي." },
+    { id: "gp-sa-variable", name: "Google Play السعودية — قيمة مرنة 5–1,000 SAR", category: "Google Play", currency: "SAR", description: "قيمة ضمن نطاق البطاقة الرسمي؛ الحساب السعودي فقط." },
+    { id: "gp-ae-30", name: "Google Play الإمارات — بطاقة 30 AED", category: "Google Play", currency: "AED", description: "بطاقة إماراتية؛ لا تُسترد إلا على حساب Google Play الإماراتي." },
+    { id: "gp-ae-50", name: "Google Play الإمارات — بطاقة 50 AED", category: "Google Play", currency: "AED", description: "بطاقة إماراتية؛ لا تُسترد إلا على حساب Google Play الإماراتي." },
+    { id: "gp-ae-100", name: "Google Play الإمارات — بطاقة 100 AED", category: "Google Play", currency: "AED", description: "بطاقة إماراتية؛ لا تُسترد إلا على حساب Google Play الإماراتي." },
+    { id: "gp-ae-300", name: "Google Play الإمارات — بطاقة 300 AED", category: "Google Play", currency: "AED", description: "بطاقة إماراتية؛ لا تُسترد إلا على حساب Google Play الإماراتي." },
+    { id: "gp-ae-500", name: "Google Play الإمارات — بطاقة 500 AED", category: "Google Play", currency: "AED", description: "بطاقة إماراتية؛ لا تُسترد إلا على حساب Google Play الإماراتي." },
+    { id: "itunes-tr", name: "Apple App Store Card — تركيا", category: "ITUNES", currency: "TRY", description: "رصيد Apple تركي؛ أكواد وبطاقات تركيا تُستخدم على حساب Apple تركي فقط." },
+    { id: "itunes-sa", name: "Apple App Store & iTunes Card — السعودية", category: "ITUNES", currency: "SAR", description: "بطاقة سعودية؛ تُستخدم على حساب Apple سعودي فقط." },
+    { id: "itunes-ae", name: "Apple Gift Card — الإمارات", category: "ITUNES", currency: "AED", description: "بطاقة إماراتية؛ تُستخدم على حساب Apple الإماراتي فقط." }
+  ];
+
+  const digitalCodeImageUrls: Record<string, string> = {
+    "Google Play": "https://s7d9.scene7.com/is/image/dolgen/dg-37393301-1",
+    "ITUNES": "https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/itunes-gift-cards-201809_GEO_TR?.v=MFY4ZHBzaWlaSEoxbHNGN0hFK2htZjhZdlBnQUVXUFk5ZUFRYVRKUVV5eG5EMUtDY3NvOVplZ3JUWUVEamkyVmZaMmlMZGx5eWZpb1IrM2gwMXRuZ2Y0Zlh1ZDVKbjZ3T1pJd3Zoc3RxWGVINUhveGhFc1lXWld4RkQ2dkFBMi8&fmt=jpeg&hei=1472&qlt=90&wid=1998"
+  };
+
+  async function importTelecomUtilityCatalog(): Promise<boolean> {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
+    let success = false;
     setBusy(true); setError(""); setNotice("");
     try {
-      // إيقاف الإدخالات العامة القديمة حتى لا تظهر مع مزودي المناطق المحددين.
-      await setDoc(doc(db, "services", "tr-electricity-general"), { enabled: false, category: "مؤرشف - لا تعرض" }, { merge: true });
-      await setDoc(doc(db, "services", "tr-water-general"), { enabled: false, category: "مؤرشف - لا تعرض" }, { merge: true });
+      await setDoc(doc(db, "services", "tr-electricity-general"), { enabled: false, catalogVisible: false, category: "مؤرشف - لا تعرض" }, { merge: true });
+      await setDoc(doc(db, "services", "tr-water-general"), { enabled: false, catalogVisible: false, category: "مؤرشف - لا تعرض" }, { merge: true });
       for (const item of telecomUtilityCatalog) {
-        await setDoc(doc(db, "services", item.id), {
-          name: item.name, category: item.category, packageQuantity: item.packageQuantity ?? 1, price: item.price ?? 1,
-          currency: item.currency, enabled: true, allowCustomAmount: item.price === undefined,
-          minimumOrderAmount: item.price === undefined ? 1 : 0, serviceFee: item.serviceFee, fulfillment: "manual",
-          description: item.price !== undefined ? "باقة بسعر منشور من موقع الشركة الرسمي. تضاف رسوم منصتنا الثابتة فوق سعر الباقة. قد تتغير الأسعار والعروض وشروط أهلية الخط؛ تتحقق الإدارة يدوياً من إمكانية التفعيل قبل التنفيذ." : item.id.includes("mtn") ? "خدمة انتقالية لخطوط MTN القائمة فقط؛ يجب تأكيد قبول الرقم والشحن يدوياً قبل التحصيل. أدخل مبلغ الرصيد أو الفاتورة كما يظهر لدى الجهة." : "أدخل مبلغ الشحن أو الفاتورة كما يظهر لدى الجهة. تضاف رسوم الخدمة الثابتة بشكل منفصل. تحقق الإدارة من الرقم والمبلغ قبل التنفيذ.",
+        const serviceRef = doc(db, "services", item.id);
+        const oldSnap = await getDoc(serviceRef);
+        const oldData = oldSnap.exists() ? oldSnap.data() : null;
+        await setDoc(serviceRef, {
+          name: item.name, category: item.category, packageQuantity: item.packageQuantity ?? 1,
+          price: item.price ?? 0, currency: item.currency,
+          enabled: oldData ? oldData.enabled !== false : true,
+          catalogVisible: true,
+          imageUrl: telecomServiceImageUrls[item.id] ?? oldData?.imageUrl ?? "",
+          allowCustomAmount: item.price === undefined,
+          minimumOrderAmount: item.price === undefined ? 1 : 0,
+          serviceFee: item.serviceFee, fulfillment: "manual",
+          description: item.price !== undefined ? "سعر باقة منشور سابقاً ويجب تأكيده قبل التنفيذ؛ تضاف رسوم المنصة بشكل منفصل." : item.id.includes("mtn") ? "خدمة انتقالية لخطوط MTN القائمة فقط؛ يجب تأكيد قبول الرقم والشحن يدوياً قبل التحصيل." : "أدخل مبلغ الشحن أو الفاتورة كما يظهر لدى الجهة. التنفيذ يدوي بعد التحقق من الرقم والمبلغ؛ لا يوجد ربط دفع مباشر مع الشركة.",
           pricingNote: item.price !== undefined ? `سعر الباقة: ${item.price} ${item.currency} + رسوم المنصة: ${item.serviceFee} ${item.currency}` : item.currency === "TRY" ? "رسوم الخدمة المضافة: 75 TRY فوق مبلغ الفاتورة/الشحن" : "رسوم الخدمة المضافة: 300 SYP فوق مبلغ الفاتورة/الشحن",
-          createdAt: serverTimestamp()
+          sourceCatalog: "telecom-utilities",
+          updatedAt: serverTimestamp()
         }, { merge: true });
       }
-      setNotice(`تم تحديث ${telecomUtilityCatalog.length} خدمة اتصالات وفواتير وباقات دون تكرار. رسوم زين الأردن 4 JOD ورسوم زين العراق 4,000 IQD فوق سعر كل باقة. أسعار الباقات قد تتغير ويجب التحقق من أهلية الخط. جميع الطلبات يدوية حتى تأكيد توفر الخدمة لدى الجهة.`);
+      setNotice(`تم تحديث ${telecomUtilityCatalog.length} خدمة اتصالات وفواتير وباقات بمعرّفات ثابتة دون تكرار. رسوم زين الأردن 4 JOD ورسوم زين العراق 4,000 IQD فوق سعر كل باقة. التنفيذ يدوي ويجب التحقق من أهلية الخط.`);
+      success = true;
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر استيراد خدمات الاتصالات والفواتير"); }
     finally { setBusy(false); }
+    return success;
   }
 
-  async function importGameTopUpCatalog() {
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
+  async function importGameTopUpCatalog(): Promise<boolean> {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
+    let success = false;
     setBusy(true); setError(""); setNotice("");
     try {
       for (const [name, currencyType] of gameTopUpCatalog) {
-        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-        await setDoc(doc(db, "services", "game-" + slug), {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game";
+        const serviceRef = doc(db, "services", "game-" + slug);
+        const oldSnap = await getDoc(serviceRef);
+        const oldData = oldSnap.exists() ? oldSnap.data() : null;
+        const wasDemoPrice = oldData?.sourceCatalog === "games" && Number(oldData.price) === 47.3 && oldData.pricingNote === "47.3 TRY لكل 1000 وحدة؛ الحد الأدنى للطلب 500 TRY";
+        const hasVerifiedPrice = !!oldData && Number(oldData.price) > 0 && !wasDemoPrice;
+        const imageUrl = gameTopUpImageUrls[name] || (name === "Yalla Ludo" ? liveAppImageUrls[name] : "") || oldData?.imageUrl || "";
+        await setDoc(serviceRef, {
           name: name + " — شحن " + currencyType,
           category: "قسم الألعاب",
-          packageQuantity: 1000,
-          price: 47.3,
-          currency: "TRY",
-          enabled: true,
-          minimumOrderAmount: 500,
-          pricingNote: "47.3 TRY لكل 1000 وحدة؛ الحد الأدنى للطلب 500 TRY",
+          packageQuantity: oldData?.packageQuantity ?? 1000,
+          price: hasVerifiedPrice ? Number(oldData.price) : 0,
+          currency: hasVerifiedPrice ? (oldData.currency ?? "TRY") : "TRY",
+          enabled: hasVerifiedPrice && oldData?.enabled === true,
+          catalogVisible: true,
+          imageUrl,
+          minimumOrderAmount: oldData?.minimumOrderAmount ?? 1,
+          pricingNote: hasVerifiedPrice ? (oldData?.pricingNote ?? "سعر محفوظ من الإدارة") : "بانتظار سعر موثوق ومورّد مؤكد وطريقة شحن قابلة للتنفيذ؛ لن يمكن الطلب قبل تفعيل الخدمة.",
           fulfillment: "manual",
           sourceCatalog: "games",
           updatedAt: serverTimestamp()
         }, { merge: true });
       }
-      setNotice(`تم تحديث ${gameTopUpCatalog.length} خدمة من كتالوج شحن الألعاب دون تكرار. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى للطلب 500 ليرة. تحقق من نوع العملة وطريقة الشحن لكل لعبة قبل التنفيذ.`);
+      setNotice(`تم تحديث ${gameTopUpCatalog.length} لعبة بمعرّفات ثابتة دون تكرار. أزلت السعر التجريبي الموحد وأبقيت الألعاب غير المسعّرة معطّلة حتى إدخال سعر ومورّد صحيحين.`);
+      success = true;
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر استيراد كتالوج الألعاب"); }
     finally { setBusy(false); }
+    return success;
   }
+
+  async function importDigitalCodeCatalog(): Promise<boolean> {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
+    let success = false;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      for (const item of digitalCodeCatalog) {
+        const serviceRef = doc(db, "services", item.id);
+        const oldSnap = await getDoc(serviceRef);
+        const oldData = oldSnap.exists() ? oldSnap.data() : null;
+        const hasVerifiedPrice = !!oldData && Number(oldData.price) > 0 && oldData.sourceCatalog !== "digital-codes";
+        await setDoc(serviceRef, {
+          name: item.name, category: item.category, currency: item.currency, packageQuantity: 1,
+          price: hasVerifiedPrice ? Number(oldData.price) : 0,
+          enabled: hasVerifiedPrice && oldData?.enabled === true,
+          catalogVisible: true, imageUrl: digitalCodeImageUrls[item.category],
+          allowCustomAmount: false, minimumOrderAmount: 0,
+          description: item.description + " يجب تأكيد مورد الأكواد وتوفر المنطقة قبل البيع.",
+          pricingNote: hasVerifiedPrice ? (oldData?.pricingNote ?? "سعر محفوظ من الإدارة") : "بانتظار مورد أكواد موثوق وسعر بيع معتمد؛ الخدمة معروضة للمعرفة فقط وغير متاحة للطلب.",
+          fulfillment: "manual", sourceCatalog: "digital-codes", updatedAt: serverTimestamp()
+        }, { merge: true });
+      }
+      setNotice(`تم تحديث ${digitalCodeCatalog.length} بطاقة Google Play وApple بمعرّفات ثابتة دون تكرار. جميعها غير مفعّلة للبيع حتى تأكيد المورد والسعر.`);
+      success = true;
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر استيراد كتالوج البطاقات الرقمية"); }
+    finally { setBusy(false); }
+    return success;
+  }
+
+  useEffect(() => {
+    if (!user || profile?.role !== "admin") return;
+    let active = true;
+    const runAutomaticImports = async () => {
+      const markerRef = doc(db, "settings", "catalogImportState");
+      try {
+        const markerSnap = await getDoc(markerRef);
+        const versions = markerSnap.exists() ? markerSnap.data() : {};
+        if (versions.liveAppsVersion !== 4) {
+          const ok = await importLiveAppCatalog();
+          if (!ok || !active) return;
+          await setDoc(markerRef, { liveAppsVersion: 4, updatedAt: serverTimestamp() }, { merge: true });
+        }
+        if (versions.telecomVersion !== 2) {
+          const ok = await importTelecomUtilityCatalog();
+          if (!ok || !active) return;
+          await setDoc(markerRef, { telecomVersion: 2, updatedAt: serverTimestamp() }, { merge: true });
+        }
+        if (versions.gamesVersion !== 2) {
+          const ok = await importGameTopUpCatalog();
+          if (!ok || !active) return;
+          await setDoc(markerRef, { gamesVersion: 2, updatedAt: serverTimestamp() }, { merge: true });
+        }
+        if (versions.digitalCodesVersion !== 1) {
+          const ok = await importDigitalCodeCatalog();
+          if (!ok || !active) return;
+          await setDoc(markerRef, { digitalCodesVersion: 1, updatedAt: serverTimestamp() }, { merge: true });
+        }
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "تعذر استيراد بعض الكتالوجات تلقائياً");
+      }
+    };
+    void runAutomaticImports();
+    return () => { active = false; };
+  }, [user?.uid, profile?.role]);
 
   async function addService(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
@@ -1041,8 +1194,9 @@ export default function App() {
       {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button></nav>}
       {profile?.role === "admin" && adminTab === "services" ? <>
         <h3>إضافة خدمة جديدة</h3>
+        <section className="page-card"><h4>كتالوج البطاقات الرقمية</h4><p className="muted">بطاقات Google Play لتركيا والعراق والسعودية والإمارات، وبطاقات Apple للمناطق المدعومة. المنتجات معروضة حتى تأكيد المورد والسعر.</p><button type="button" className="secondary" disabled={busy} onClick={importDigitalCodeCatalog}>استيراد كتالوج Google Play وApple ({digitalCodeCatalog.length} بطاقة)</button></section>
         <section className="page-card"><h4>كتالوج الاتصالات والفواتير - تركيا وسوريا</h4><p className="muted">إضافة أرصدة شركات الاتصالات وفواتير الكهرباء والمياه والهاتف والإنترنت، مع إدخال مبلغ الفاتورة يدوياً ومن دون حد الـ500 الخاص بالشحن.</p><button type="button" className="secondary" disabled={busy} onClick={importTelecomUtilityCatalog}>استيراد كتالوج الاتصالات والفواتير (${telecomUtilityCatalog.length} خدمة)</button><p className="muted">التحصيل والتنفيذ يدويان بعد التحقق من رقم الاشتراك وقيمة الفاتورة. لا يوجد ربط دفع مباشر مع الشركات حتى الآن.</p></section>
-        <section className="page-card"><h4>كتالوج شحن الألعاب</h4><p className="muted">إضافة ألعاب الموبايل والألعاب المشهورة دفعة واحدة. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى للطلب 500 ليرة.</p><button type="button" className="secondary" disabled={busy} onClick={importGameTopUpCatalog}>استيراد كتالوج شحن الألعاب (${gameTopUpCatalog.length} خدمة)</button><p className="muted">الشحن اليدوي افتراضي لحين التحقق من دعم كل لعبة ومزودها وطريقة التسليم. بعض الألعاب لا تملك وحدات قابلة للشحن الخارجي أو قد تمنع الشحن من طرف ثالث.</p></section>
+        <section className="page-card"><h4>كتالوج شحن الألعاب</h4><p className="muted">إضافة ألعاب الموبايل والألعاب المشهورة دفعة واحدة. لا يوجد سعر موحد للألعاب؛ يتم تفعيل كل لعبة بعد اعتماد سعرها وموردها.</p><button type="button" className="secondary" disabled={busy} onClick={importGameTopUpCatalog}>استيراد كتالوج شحن الألعاب (${gameTopUpCatalog.length} خدمة)</button><p className="muted">الشحن اليدوي افتراضي لحين التحقق من دعم كل لعبة ومزودها وطريقة التسليم. بعض الألعاب لا تملك وحدات قابلة للشحن الخارجي أو قد تمنع الشحن من طرف ثالث.</p></section>
         <section className="page-card"><h4>كتالوج تطبيقات البث المباشر والغرف الصوتية</h4><p className="muted">يتم استيراد الكتالوج تلقائياً مرة واحدة عند دخول الإدارة بعد تحديث الموقع، ويمكن استخدام الزر لإعادة الاستيراد. لا يتم اعتماد سعر موحّد؛ يجب إدخال سعر كل باقة والتحقق من المورّد قبل تفعيلها للعملاء.</p><button type="button" className="secondary" disabled={busy} onClick={importLiveAppCatalog}>استيراد كتالوج تطبيقات البث والصوت ({liveAppCatalog.length} تطبيقاً)</button><p className="muted">ملاحظة: الخدمات الجديدة تُضاف غير مفعّلة حتى يتم تأكيد السعر والمورّد وطريقة التسليم. التطبيقات التي لا تبيع وحدات شحن خارجية لا تُعرض كخدمة قابلة للبيع.</p></section>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>

@@ -7,7 +7,7 @@ import {
 } from "firebase/firestore";
 
 type Profile = { uid: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
-type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number };
+type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number };
 type Order = { id: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
@@ -356,6 +356,41 @@ export default function App() {
 
   const liveAppCatalog: Array<[string, string]> = [["BIGO LIVE","ماس/Beans"],["Poppo Live","كوينز"],["Likee","Diamonds"],["MICO","Diamonds"],["Tango","Coins"],["TikTok LIVE","Coins"],["StreamKar","Coins"],["LiveMe","Coins"],["Mango Live","Coins"],["JACO","Coins"],["Twitch","Bits"],["YouNow","Coins"],["Yalla","Gold"],["Yalla Ludo","Gold"],["WePlay","Coins"],["TopTop","Coins"],["SUGO","Coins"],["YoYo","Coins"],["YoHo","Coins"],["SoulChill","Coins"],["HelloYo","Coins"],["Hala","Coins"],["StarChat","Coins"],["Taka","Coins"],["PotaLive","Coins"],["Junko","Coins"],["Habi","Coins"],["Saya","Coins"],["Vone","Coins"],["MIGO Live","Coins"],["Amar","Coins"],["Yaahlan","Coins"],["SK Lite","Coins"],["Ligo Live","Coins"],["Tiki","Coins"],["Wyak","Coins"],["Hiya","Coins"],["ChillChat","Coins"],["FunUp","Coins"],["Chamet","Diamonds"],["Azar","Gems"],["LivU","Coins"],["Minichat","Coins"],["OmeTV","Coins"],["BuzzCast","Coins"],["Plamfy","Coins"],["GOGO LIVE","Coins"],["PandaLive","Coins"],["MeetMe","Coins"],["Peachat","Coins"],["Nozy","Coins"],["Veego","Coins"],["Waha","Coins"],["Asha Live","Coins"],["Vava.chat","Coins"],["Gem Space","Coins"],["Hago","Coins"],["Litmatch","Beans"],["Wakie","Coins"],["StarMaker","Coins"],["SuperLive","Coins"],["Crush Live","Coins"],["Pota Live","Coins"],["Xena Live","Coins"],["Spark Live","Diamonds"],["Ahlan","Coins"],["4Fun","Coins"],["Hawa","Coins"],["HalaMe","Coins"],["Wafa Ludo","Coins"],["Timo","Coins"],["PopUp","Coins"],["Koko","Coins"],["Tigo Live","Coins"],["Wigo Live","Coins"],["Kiko","Coins"],["BIBO","Coins"],["Catchii","Coins"],["Juno","Coins"],["Dana","Coins"],["Yoki","Coins"],["Haza","Coins"],["Chatna","Coins"],["Diya","Coins"],["Fomi Party","Coins"],["Rooh","Coins"],["SoulStar","Coins"],["Yami Star","Coins"],["Waki Star","Coins"],["Nimo TV","Coins"],["Uplive","Diamonds"],["Hakuna","Diamonds"],["Smule","VIP/Coins"],["Spoon","Spoon"],["SUGO Lite","Coins"],["Migu","Coins"],["Mimi","Coins"],["NiuChat","Coins"],["Waky Pro","Coins"],["Sohha","Coins"],["TanChat","Coins"],["TakaLite","Coins"],["Timo Lite","Coins"],["Timo Club","Coins"],["Layla","Coins"],["DiDO","Coins"],["Qahwat Al Arab","Coins"],["HATO","Coins"],["Mekan","Coins"],["Muhabbo","Coins"],["YallaChat","Coins"],["Amar Lite","Coins"]];
 
+  const liveAppImageUrls: Record<string, string> = {
+    "BIGO LIVE": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/88/0a/e5/880ae53a-131f-de0a-b9e2-fecb52ec57f8/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.jpg",
+    "Poppo Live": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/71/12/81/71128129-ffd5-3a09-be9e-fae0170d4a13/Placeholder.mill/1200x630wa.jpg",
+    "Yalla": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/a2/00/9e/a2009e68-2d3c-b86e-0b56-2a53e2fadbb7/AppIcon-Yalla-0-0-1x_U007ephone-0-1-0-sRGB-85-220.png/1200x630wa.png",
+    "SoulChill": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cb/0b/b2/cb0bb2f6-b966-4d12-13d1-dcf509058aec/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/1200x630wa.png",
+    "SUGO": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/29/13/e8/2913e8bd-3106-6bd7-cd10-34366fae53ad/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/0x0ss-85.png",
+    "Hala": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/5e/3a/08/5e3a0888-20ec-30b7-cc6d-cf1912a270cf/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.png",
+    "DiDO": "https://play-lh.googleusercontent.com/ghQqcMLz63G-DCXOFqcKzfh7QKIc0YZRaecjmztsOKsnZg42GlDU9oQSpWcJzGzIfUw9VNghMmyvm4A0uoKn=w240-h480",
+    "YallaChat": "https://play-lh.googleusercontent.com/YAY-iboURsyUx6zsfahyhipS7Q139Zhx5IwShLjMPuJqZQJsya_DHvQlTbX-zkZAU7PaIWjT4V2ADGo7q4GYHQ=w240-h480",
+    "Tango": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/Tango_live_logo.svg/3840px-Tango_live_logo.svg.png",
+    "Haza": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/d4/6f/39/d46f3950-8a05-1afd-85d3-dcc4a55e5d14/Placeholder.mill/1200x630wa.jpg",
+    "YoYo": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ab/60/d3/ab60d3fa-f86c-bb15-2967-061ebed071a7/AppIcon-1x_U007emarketing-0-6-0-0-0-85-220-0.png/1200x630wa.png",
+    "StarChat": "https://is2-ssl.mzstatic.com/image/thumb/Purple116/v4/75/22/96/75229692-4ab2-40bc-3e2a-5038331bc7e5/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
+    "TopTop": "https://is1-ssl.mzstatic.com/image/thumb/Purple116/v4/0c/06/8f/0c068ff4-afca-2788-a3c4-603ca0f678dc/AppIcon-0-0-1x_U007emarketing-0-0-0-5-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
+    "Vone": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e7/03/cb/e703cb2d-4133-a2c5-4592-45946e6de514/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.png",
+    "FunUp": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ee/ea/66/eeea662a-fa8c-1a42-6326-abae8273656a/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/1200x630wa.png",
+    "Wyak": "https://is1-ssl.mzstatic.com/image/thumb/Purple126/v4/6e/62/3d/6e623d29-3c04-9f4e-564c-deab3752c3cc/AppIcon-0-0-1x_U007emarketing-0-2-0-85-220.png/1200x630wa.png",
+    "MIGO Live": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e5/b7/86/e5b786c3-9aa8-363a-2c25-a6970f524ad7/AppIcon-1x_U007ephone-0-1-0-0-85-220-0.png/1200x630wa.png",
+    "Nimo TV": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8e/58/73/8e587318-5da4-ca9a-db6d-8c5c547b2589/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/1200x630wa.png",
+    "Hago": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/2f/5c/98/2f5c98a9-467a-816e-45f8-01b7873523a7/AppIcon-0-0-1x_U007ephone-0-1-0-0-85-220.png/1200x630wa.png",
+    "Wakie": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/89/c0/02/89c00235-a234-94df-edbf-ddd50c37d074/AppIcon-0-0-1x_U007emarketing-0-6-0-0-85-220.png/1200x630wa.png",
+    "Amar Lite": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/e4/16/3d/e4163d00-e3ce-a003-1ed5-56db2864b896/AppIcon-0-0-1x_U007epad-0-1-85-220.png/1200x630wa.png",
+    "Asha Live": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a9/7a/35/a97a35a9-ade6-739d-6b53-cfbd9b509f70/AppIcon-1x_U007ephone-0-1-0-sRGB-0-85-220-0.png/1200x630wa.png",
+    "Likee": "https://is3-ssl.mzstatic.com/image/thumb/Purple112/v4/df/65/b6/df65b6e6-46a5-00ca-dcd7-31a6e1d3db6a/AppIcon-0-0-1x_U007emarketing-0-0-0-10-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
+    "LiveMe": "https://miro.medium.com/v2/resize%3Afit%3A1024/1%2ADbf9tERjqxY0kDnj4eEy0w.png",
+    "JACO": "https://fastly.mwm-storage.mwmcdn.com/raw_files/d9b1ea4c-d3b9-4901-ad54-f4a0899f5a57",
+    "MICO": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/8b/8c/d9/8b8cd992-d40c-f00a-fd75-845cae0e8f80/AppIcon-0-0-1x_U007emarketing-0-4-0-0-85-220.png/1200x630wa.png",
+    "YouNow": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/46/35/b4/4635b420-de93-a8a1-8e02-c3c61c05dc59/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/1200x630wa.png",
+    "Chamet": "https://dl.memuplay.com/new_market/img/com.hkfuliao.chamet.icon.2024-01-17-01-22-25.png",
+    "StreamKar": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/9c/85/9f/9c859fae-bff1-788a-2fee-01021d181874/AppIcon-1x_U007emarketing-0-6-0-85-220-0.png/1200x630wa.png",
+    "HelloYo": "https://is1-ssl.mzstatic.com/image/thumb/Purple126/v4/eb/2a/54/eb2a54b4-991e-8e3a-40c6-de2aff5613e6/AppIcon-0-0-1x_U007emarketing-0-0-0-6-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
+    "Taka": "https://img.utdstc.com/icon/b20/a8e/b20a8e77ccc60bd5757a2268982cc5e8f2a77373f4886f725a89c393c3716006:600",
+    "Gemgala": "https://dl.memuplay.com/new_market/img/com.hkjustar.gemgala.icon.2024-12-12-23-03-18.png"
+  };
+
   async function importLiveAppCatalog() {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
     setBusy(true); setError(""); setNotice("");
@@ -371,6 +406,7 @@ export default function App() {
         await setDoc(serviceRef, {
           name: name + (isNotRechargeable ? " — غير قابل للشحن المباشر" : " — شحن " + currencyType),
           category: "تطبيقات بث ومحادثة",
+          imageUrl: liveAppImageUrls[name] ?? oldData?.imageUrl ?? "",
           packageQuantity: oldData?.packageQuantity ?? 1000,
           price: hasExistingAdminPrice ? Number(oldData.price) : 0,
           currency: hasExistingAdminPrice ? (oldData.currency ?? "TRY") : "TRY",
@@ -928,7 +964,7 @@ export default function App() {
            {categoryImages[category] && <button type="button" className="secondary small" disabled={busy} onClick={() => removeCategoryImage(category)}>إزالة الصورة</button>}
          </div>)}</div>
          <h3>الخدمات المضافة</h3>
-        {services.length ? services.map(s => <div className="service-row" key={s.id}><div className="service-details"><b>{s.name}</b><p className="muted">{s.category} · باقة {s.packageQuantity ?? 1} · {money(s.price,s.currency)}</p><p className="muted">الحالة: {s.enabled ? "مفعّلة" : "معطّلة"}</p><div className="service-actions"><button className="secondary small" disabled={busy} onClick={() => startEditService(s)}>تعديل</button><button className="secondary small" disabled={busy} onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button><button className="secondary small danger-button" disabled={busy} onClick={() => removeService(s)}>حذف</button></div>
+        {services.length ? services.map(s => <div className="service-row" key={s.id}>{s.imageUrl && <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" style={{width:54,height:54,objectFit:"contain",borderRadius:10,background:"#fff",marginInlineEnd:10}} />}<div className="service-details"><b>{s.name}</b><p className="muted">{s.category} · باقة {s.packageQuantity ?? 1} · {money(s.price,s.currency)}</p><p className="muted">الحالة: {s.enabled ? "مفعّلة" : "معطّلة"}</p><div className="service-actions"><button className="secondary small" disabled={busy} onClick={() => startEditService(s)}>تعديل</button><button className="secondary small" disabled={busy} onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button><button className="secondary small danger-button" disabled={busy} onClick={() => removeService(s)}>حذف</button></div>
         {editingService === s.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}</div></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>طلبات العملاء</h3>
@@ -970,6 +1006,13 @@ export default function App() {
             </button>)}</div>
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
+            {activeCategory === "قسم الدردشة" && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(112px,1fr))",gap:12,marginBottom:16}}>
+              {services.filter(s => s.enabled && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" key={s.id} onClick={() => { setSelected(s.id); setQuantity("1"); }} style={{border:"1px solid var(--border)",borderRadius:14,padding:10,background:selected===s.id?"var(--accent-soft)":"var(--card)",color:"var(--text)",display:"flex",flexDirection:"column",alignItems:"center",gap:8,cursor:"pointer"}}>
+                {s.imageUrl ? <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" style={{width:64,height:64,objectFit:"contain",borderRadius:14,background:"#fff"}} /> : <span style={{width:64,height:64,borderRadius:14,display:"grid",placeItems:"center",background:"var(--surface)",fontSize:22,fontWeight:700}}>{s.name.slice(0,2)}</span>}
+                <span style={{fontSize:12,fontWeight:700,textAlign:"center",lineHeight:1.4}}>{s.name.replace(/ — شحن .+$/,"")}</span>
+                {selected===s.id && <span style={{fontSize:11}}>تم الاختيار</span>}
+              </button>)}
+            </div>}
             {services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).length ? <section className="page-card">
               <form onSubmit={createOrder}>
                 <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.allowCustomAmount ? s.name + " — مبلغ حسب الفاتورة" : s.name + " — باقة " + (s.packageQuantity ?? 1) + " بـ " + money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>

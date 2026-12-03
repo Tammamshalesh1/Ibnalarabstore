@@ -69,6 +69,8 @@ export default function App() {
   const [pricingAmount, setPricingAmount] = useState("");
   const [walletAddAmount, setWalletAddAmount] = useState("");
   const [walletAddCurrency, setWalletAddCurrency] = useState("TRY");
+  const [customerPage, setCustomerPage] = useState<"home" | "orders" | "wallet" | "deposit" | "account">("home");
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -396,7 +398,8 @@ export default function App() {
 
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
-    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div><button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن"}</button></header>
+    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && profile?.role !== "admin" && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
+    {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
       <p className="muted">أنشئ حسابك للوصول إلى خدمات المنصة.</p>
@@ -454,40 +457,41 @@ export default function App() {
           <button disabled={busy || !walletTarget}>إضافة الرصيد إلى المحفظة</button>
         </form>
       </> : <>
-        <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
-        <div className="category-grid">{storeCategories.map((category, index) => <button type="button" className={activeCategory === category ? "category-card active" : "category-card"} key={category} onClick={() => { setActiveCategory(activeCategory === category ? "" : category); setSelected(""); }}><span className="category-image"><span className="image-placeholder">مكان الصورة</span></span><strong>{category}</strong></button>)}</div>
-        <section className="wallet-card">
+        {customerPage === "home" && <>
+          <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
+          <div className="category-grid">{storeCategories.map(category => <button type="button" className={activeCategory === category ? "category-card active" : "category-card"} key={category} onClick={() => { setActiveCategory(activeCategory === category ? "" : category); setSelected(""); }}><span className="category-image"><span className="image-placeholder">مكان الصورة</span></span><strong>{category}</strong></button>)}</div>
+          <section className="page-card"><h3>طلب خدمة {activeCategory ? "— " + activeCategory : ""}</h3>
+            <form onSubmit={createOrder}>
+              <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.filter(s => !activeCategory || (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
+              {chosen && <p className="muted">سعر الباقة: {money(chosen.price,chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
+              {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(chosen.price / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
+              <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
+              {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money((chosen.price / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
+              <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label>
+              <button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
+            </form>
+          </section>
+        </>}
+        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
+        {customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>{c}</small><strong>{money(Number(walletData.balances?.[c] || 0),c)}</strong></div>)}</div>
           {walletData.walletType === "postpaid" && <p className="muted">الحد الائتماني: {money(Number(walletData.creditLimit || 0), walletData.creditLimitCurrency || "TRY")} · المستحق: {money(Number(walletData.debts?.[walletData.creditLimitCurrency || "TRY"] || 0), walletData.creditLimitCurrency || "TRY")}</p>}
-          <h3>طلب إيداع رصيد</h3>
+          <h3>سجل حركات المحفظة</h3>{walletTransactions.length ? walletTransactions.map(t => <div className="wallet-history" key={t.id}><span>{t.description || "حركة رصيد"}</span><b>{money(t.amount,t.currency)}</b></div>) : <p className="muted">لا توجد حركات مالية بعد.</p>}
+        </section>}
+        {customerPage === "deposit" && <section className="page-card"><h3>إضافة رصيد</h3><p className="muted">أرسل طلب الإيداع وسيتم مراجعته من الإدارة قبل إضافة الرصيد.</p>
           <form onSubmit={submitDepositRequest}>
             <div className="two"><label>المبلغ<input type="number" min="0.01" step="0.01" value={depositAmount} onChange={e => setDepositAmount(e.target.value)} required /></label><label>العملة<select value={depositCurrency} onChange={e => setDepositCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
             <label>طريقة الإيداع<select value={depositMethod} onChange={e => setDepositMethod(e.target.value)}><option>تحويل يدوي</option><option>شام كاش - طلب يدوي</option><option>نقداً</option></select></label>
             <label>رقم مرجعي أو ملاحظة (اختياري)<input value={depositReference} onChange={e => setDepositReference(e.target.value)} maxLength={300} /></label>
-            <p className="muted">لا ترسل كلمة مرور أو رمز تحقق أو بيانات دخول. هذا طلب مراجعة فقط، ولا يُضاف الرصيد تلقائياً.</p>
-            <button disabled={busy}>إرسال طلب الإيداع</button>
+            <p className="muted">لا ترسل كلمة مرور أو رمز تحقق أو بيانات دخول. هذا طلب مراجعة فقط.</p><button disabled={busy}>إرسال طلب الإيداع</button>
           </form>
-          <h3>سجل طلبات الإيداع</h3>
-          {depositRequests.length ? depositRequests.map(r => <div className="wallet-history" key={r.id}><span>{r.method} · {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم الاعتماد" : "مرفوض"}</span><b>{money(r.amount,r.currency)}</b></div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
-          <h3>سجل حركات المحفظة</h3>
-          {walletTransactions.length ? walletTransactions.map(t => <div className="wallet-history" key={t.id}><span>{t.description || "حركة رصيد"}</span><b>{money(t.amount,t.currency)}</b></div>) : <p className="muted">لا توجد حركات مالية بعد.</p>}
-        </section>
-        <h3>طلب خدمة {activeCategory ? "— " + activeCategory : ""}</h3>
-        <form onSubmit={createOrder}>
-          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.filter(s => !activeCategory || (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
-          {chosen && <p className="muted">سعر الباقة: {money(chosen.price,chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
-          {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(chosen.price / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
-          <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
-          {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money((chosen.price / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
-          <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label>
-          <button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
-        </form>
-        <h3>طلباتي</h3>
-        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}
+          <h3>سجل طلبات الإيداع</h3>{depositRequests.length ? depositRequests.map(r => <div className="wallet-history" key={r.id}><span>{r.method} · {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم الاعتماد" : "مرفوض"}</span><b>{money(r.amount,r.currency)}</b></div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
+        </section>}
+        {customerPage === "account" && <section className="page-card account-page"><div className="account-avatar">♙</div><h3>{profile?.displayName || "حسابي"}</h3><p className="muted">{user.email}</p><p className="muted">رقم الحساب: {user.uid}</p><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></section>}
       </>}
     </section>}
-    {user && profile?.role !== "admin" && <nav className="bottom-nav"><button type="button" onClick={() => {setActiveCategory("");setSelected("");}}>⌂<small>الرئيسية</small></button><button type="button" onClick={() => document.querySelector(".dashboard form")?.scrollIntoView({behavior:"smooth"})}>🛒<small>طلباتي</small></button><button type="button" onClick={() => document.querySelector(".wallet-card")?.scrollIntoView({behavior:"smooth"})}>▣<small>محفظتي</small></button><button type="button" onClick={() => signOut(auth)}>♙<small>حسابي</small></button></nav>}
+    {user && profile?.role !== "admin" && <nav className="bottom-nav"><button className={customerPage==="home"?"selected":""} type="button" onClick={() => {setCustomerPage("home");setActiveCategory("");setSelected("");}}>⌂<small>الرئيسية</small></button><button className={customerPage==="orders"?"selected":""} type="button" onClick={() => setCustomerPage("orders")}>🛒<small>طلباتي</small></button><button className={customerPage==="wallet"?"selected":""} type="button" onClick={() => setCustomerPage("wallet")}>▣<small>محفظتي</small></button><button className={customerPage==="account"?"selected":""} type="button" onClick={() => setCustomerPage("account")}>♙<small>حسابي</small></button></nav>}
     <footer>© İbnalarabstore · منصة قيد التطوير</footer>
   </main>;
 }

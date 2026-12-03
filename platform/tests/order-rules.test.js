@@ -51,7 +51,7 @@ function validOrder(overrides = {}) {
     quantity: 2,
     packageQuantity: 3,
     unitPrice,
-    amount: unitPrice * 2,
+    amount: Math.max(500, unitPrice * 2),
     currency: "TRY",
     status: "pending",
     createdAt: serverTimestamp(),
@@ -77,7 +77,7 @@ test("customer can create order using a numeric custom package price", async () 
   });
   await assertSucceeds(setDoc(doc(customerDb(), "orders", "custom-price-order"), validOrder({
     unitPrice: customUnitPrice,
-    amount: customUnitPrice * 2
+    amount: Math.max(500, customUnitPrice * 2)
   })));
 });
 
@@ -172,4 +172,10 @@ test("account creation binds users/{uid} to that authenticated UID and customer 
   await assertFails(setDoc(doc(db, "users", "other-customer"), {
     uid: "other-customer", email: "other@example.com", role: "customer", createdAt: serverTimestamp()
   }));
+});
+
+
+test("customer order must respect the 500 TRY minimum", async () => {
+  await assertSucceeds(setDoc(doc(customerDb(), "orders", "minimum-order"), validOrder({ amount: 500 })));
+  await assertFails(setDoc(doc(customerDb(), "orders", "below-minimum"), validOrder({ amount: 499.99 })));
 });

@@ -15,6 +15,7 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.role == 'customer';
       allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.role == resource.data.role
         && request.resource.data.email == resource.data.email;
@@ -43,7 +44,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
         && get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.enabled == true
         && request.resource.data.packageQuantity == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.get('packageQuantity', 1)
-        && request.resource.data.unitPrice == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price / request.resource.data.packageQuantity
+        && request.resource.data.unitPrice == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('customPrices', {}).get(request.resource.data.serviceId, get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price) / request.resource.data.packageQuantity
         && request.resource.data.currency == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.currency
         && request.resource.data.amount == request.resource.data.unitPrice * request.resource.data.quantity;
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());

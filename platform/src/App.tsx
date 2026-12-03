@@ -324,7 +324,7 @@ export default function App() {
         {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}
       </>}
     </section>}
-    {user && profile?.role !== "admin" && <nav className="bottom-nav"><button type="button" onClick={() => {setActiveCategory("");setSelected("");}}>⌂<small>الرئيسية</small></button><button type="button" onClick={() => document.querySelector(".dashboard form")?.scrollIntoView({behavior:"smooth"})}>🛒<small>طلباتي</small></button><button type="button" onClick={() => document.querySelector(".notice")?.scrollIntoView({behavior:"smooth"})}>▣<small>محفظتي</small></button><button type="button" onClick={() => signOut(auth)}>♙<small>حسابي</small></button></nav>}
+    {user && profile?.role !== "admin" && <nav className="bottom-nav"><button type="button" onClick={() => {setActiveCategory("");setSelected("");}}>⌂<small>الرئيسية</small></button><button type="button" onClick={() => document.querySelector(".dashboard form")?.scrollIntoView({behavior:"smooth"})}>🛒<small>طلباتي</small></button><button type="button" onClick={() => document.querySelector(".wallet-card")?.scrollIntoView({behavior:"smooth"})}>▣<small>محفظتي</small></button><button type="button" onClick={() => signOut(auth)}>♙<small>حسابي</small></button></nav>}
     <footer>© İbnalarabstore · منصة قيد التطوير</footer>
   </main>;
 }

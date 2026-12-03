@@ -34,6 +34,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [globalSearch, setGlobalSearch] = useState("");
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState("");
@@ -146,6 +147,35 @@ export default function App() {
   const visibleStoreCategories = storeCategories.filter(category =>
     services.some(service => (service.enabled || service.catalogVisible === true) && (categoryAliases[category] ?? [category]).includes(service.category))
   );
+
+  const globalSearchResults = useMemo(() => {
+    const term = globalSearch.trim().toLocaleLowerCase("ar");
+    if (!term) return [] as { kind: string; title: string; detail: string; id: string }[];
+    const matches = (value: unknown) => String(value ?? "").toLocaleLowerCase("ar").includes(term);
+    const results: { kind: string; title: string; detail: string; id: string }[] = [];
+    for (const s of services) {
+      if (matches(s.name) || matches(s.id) || matches(s.category)) {
+        results.push({ kind: "خدمة / تطبيق", title: s.name, detail: "معرّف التطبيق: " + s.id + " · " + s.category, id: s.id });
+      }
+    }
+    const searchableProfiles = profile?.role === "admin" ? walletUsers : (profile ? [profile] : []);
+    for (const u of searchableProfiles) {
+      if (matches(u.applicationName) || matches(u.applicationId)) {
+        results.push({ kind: "بيانات التطبيق لدى العميل", title: u.applicationName || "تطبيق غير مسمّى", detail: "أيدي التطبيق: " + (u.applicationId || "غير مسجل") + " · الحساب: " + (u.displayName || u.email || u.uid), id: u.uid });
+      }
+    }
+    for (const o of orders) {
+      if (matches(o.id) || matches(o.serviceName) || matches(o.serviceId) || matches(o.target) || matches(o.customerName) || matches(o.customerEmail)) {
+        results.push({ kind: "عملية شحن", title: o.serviceName, detail: "رقم العملية: " + o.id + " · " + (o.customerName || o.customerEmail || "طلب العميل") + " · " + (statusName[o.status] || o.status), id: o.id });
+      }
+    }
+    for (const d of depositRequests) {
+      if (matches(d.id) || matches(d.reference) || matches(d.method) || matches(d.userId)) {
+        results.push({ kind: "عملية إيداع", title: money(d.amount, d.currency), detail: "رقم العملية: " + d.id + " · المرجع: " + (d.reference || "بدون مرجع") + " · " + (d.status === "pending" ? "قيد المراجعة" : d.status === "approved" ? "مقبول" : "مرفوض"), id: d.id });
+      }
+    }
+    return results.slice(0, 60);
+  }, [globalSearch, services, profile, walletUsers, orders, depositRequests]);
 
   const chosen = useMemo(() => {
     const service = services.find(s => s.id === selected);
@@ -1190,6 +1220,17 @@ export default function App() {
       <button className="link" onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
+      <section className="global-search-panel" aria-label="البحث العام">
+        <label htmlFor="global-site-search">البحث العام في الموقع</label>
+        <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder="اسم التطبيق، أيدي التطبيق، رقم عملية الشحن أو الإيداع..." />
+        {globalSearch.trim() && <div className="global-search-results">
+          <p className="muted">نتائج البحث: {globalSearchResults.length}</p>
+          {globalSearchResults.length ? globalSearchResults.map((item, index) => <div className="global-search-result" key={item.kind + item.id + index}>
+            <div><span className="global-search-kind">{item.kind}</span><b>{item.title}</b><p className="muted">{item.detail}</p></div>
+          </div>) : <p className="muted">لا توجد نتائج مطابقة ضمن البيانات المتاحة لحسابك.</p>}
+          {globalSearchResults.length === 60 && <p className="muted">تم عرض أول 60 نتيجة فقط. أضف تفاصيل أكثر لتضييق البحث.</p>}
+        </div>}
+      </section>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
       {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button></nav>}
       {profile?.role === "admin" && adminTab === "services" ? <>

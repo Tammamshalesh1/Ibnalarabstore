@@ -63,6 +63,7 @@ export default function App() {
   const [walletTarget, setWalletTarget] = useState("");
   const [walletTypeEdit, setWalletTypeEdit] = useState<"prepaid" | "postpaid">("prepaid");
   const [walletCreditLimit, setWalletCreditLimit] = useState("0");
+  const [walletCreditCurrency, setWalletCreditCurrency] = useState("TRY");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -230,15 +231,20 @@ export default function App() {
     setBusy(true); setError(""); setNotice("");
     try {
       const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminSetWalletSettings");
-      await fn({ uid: walletTarget, walletType: walletTypeEdit, creditLimit: limit });
+      await fn({ uid: walletTarget, walletType: walletTypeEdit, creditLimit: limit, creditLimitCurrency: walletCreditCurrency });
       setNotice("تم حفظ إعدادات المحفظة للمستخدم.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ إعدادات المحفظة"); }
     finally { setBusy(false); }
   }
 
   async function changeStatus(o: Order, status: string) {
-    try { await updateDoc(doc(db, "orders", o.id), { status }); }
-    catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminChangeOrderStatus");
+      await fn({ orderId: o.id, status });
+      setNotice(status === "completed" ? "تم إكمال الطلب وتحديث المحفظة وفق نوعها." : "تم تحديث حالة الطلب.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
+    finally { setBusy(false); }
   }
 
   if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
@@ -280,7 +286,7 @@ export default function App() {
         <form onSubmit={saveWalletSettings}>
           <label>اختر المستخدم<select value={walletTarget} onChange={e => setWalletTarget(e.target.value)} required><option value="">اختر حساباً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
           <label>نوع المحفظة<select value={walletTypeEdit} onChange={e => setWalletTypeEdit(e.target.value as "prepaid" | "postpaid")}><option value="prepaid">مسبقة الدفع</option><option value="postpaid">آجلة الدفع</option></select></label>
-          {walletTypeEdit === "postpaid" && <label>الحد الائتماني المسموح به<input type="number" min="0" step="0.01" value={walletCreditLimit} onChange={e => setWalletCreditLimit(e.target.value)} /></label>}
+          {walletTypeEdit === "postpaid" && <><label>الحد الائتماني<input type="number" min="0" step="0.01" value={walletCreditLimit} onChange={e => setWalletCreditLimit(e.target.value)} /></label><label>عملة الحد الائتماني<select value={walletCreditCurrency} onChange={e => setWalletCreditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></>}
           <button disabled={busy || !walletTarget}>حفظ إعدادات المحفظة</button>
         </form>
         <p className="notice">تغيير نوع المحفظة لا يضيف أموالاً ولا يخصمها. الأرصدة تبقى منفصلة حسب العملة.</p>
@@ -290,7 +296,7 @@ export default function App() {
         <section className="wallet-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>{c}</small><strong>{money(Number(walletData.balances?.[c] || 0),c)}</strong></div>)}</div>
-          {walletData.walletType === "postpaid" && <p className="muted">الحد الائتماني: {money(Number(walletData.creditLimit || 0),"TRY")} (يُضبط من الإدارة).</p>}
+          {walletData.walletType === "postpaid" && <p className="muted">الحد الائتماني: {money(Number(walletData.creditLimit || 0), walletData.creditLimitCurrency || "TRY")} · المستحق: {money(Number(walletData.debts?.[walletData.creditLimitCurrency || "TRY"] || 0), walletData.creditLimitCurrency || "TRY")}</p>}
           <h3>طلب إيداع رصيد</h3>
           <form onSubmit={submitDepositRequest}>
             <div className="two"><label>المبلغ<input type="number" min="0.01" step="0.01" value={depositAmount} onChange={e => setDepositAmount(e.target.value)} required /></label><label>العملة<select value={depositCurrency} onChange={e => setDepositCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>

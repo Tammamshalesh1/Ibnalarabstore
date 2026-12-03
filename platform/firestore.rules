@@ -54,6 +54,7 @@ service cloud.firestore {
         && customPrices.keys().hasAny([request.resource.data.serviceId]);
       let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
       let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
+      let serviceFee = serviceDoc.get('serviceFee', 0);
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
       let packagePrice = hasCustomPrice
         ? customPrices[request.resource.data.serviceId]
@@ -61,6 +62,9 @@ service cloud.firestore {
       return serviceDoc.enabled == true
         && minimumOrderAmount is number
         && minimumOrderAmount >= 0
+        && serviceFee is number
+        && serviceFee >= 0
+        && request.resource.data.serviceFee == serviceFee
         && request.resource.data.amount is number
         && request.resource.data.amount > 0
         && request.resource.data.amount <= 100000000
@@ -70,7 +74,7 @@ service cloud.firestore {
         && (customAmount
           ? request.resource.data.quantity == 1
             && request.resource.data.packageQuantity == 1
-            && request.resource.data.unitPrice == request.resource.data.amount
+            && request.resource.data.amount == request.resource.data.unitPrice + serviceFee
             && request.resource.data.amount >= minimumOrderAmount
           : packageQuantity is number
             && packageQuantity >= 1
@@ -81,14 +85,14 @@ service cloud.firestore {
             && request.resource.data.packageQuantity == packageQuantity
             // Cross multiplication avoids division rounding differences in fractional unit prices.
             && request.resource.data.unitPrice * packageQuantity == packagePrice
-            && request.resource.data.amount == (request.resource.data.unitPrice * request.resource.data.quantity < minimumOrderAmount
+            && request.resource.data.amount == (request.resource.data.unitPrice * request.resource.data.quantity + serviceFee < minimumOrderAmount
               ? minimumOrderAmount
-              : request.resource.data.unitPrice * request.resource.data.quantity));
+              : request.resource.data.unitPrice * request.resource.data.quantity + serviceFee));
     }
 
     match /orders/{orderId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','amount','currency','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','currency','status','createdAt'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.get('customerEmail', '') is string
         && request.resource.data.get('customerEmail', '').size() <= 254

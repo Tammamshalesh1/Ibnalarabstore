@@ -1,8 +1,11 @@
-import { useState } from "react";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { useEffect, useState } from "react";
+import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth } from "./firebase";
 
 export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  useEffect(() => onAuthStateChanged(auth, current => { setUser(current); setAuthReady(true); }), []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"login" | "register">("register");
@@ -20,11 +23,12 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
+  if (!authReady) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
     <header><div className="mark">I</div><div><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div></header>
-    {auth.currentUser ? <section className="panel">
+    {user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>أهلاً بك في منصتك</h2>
-      <p className="muted">{auth.currentUser.email}</p>
+      <p className="muted">{user.email}</p>
       <p>تم تسجيل الدخول. ستظهر هنا لوحة الخدمات والمحفظة والطلبات بعد استكمال إعدادات الإدارة.</p>
       <button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button>
     </section> : <section className="panel">

@@ -7,7 +7,7 @@ import {
 } from "firebase/firestore";
 
 type Profile = { uid: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
-type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean };
+type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number };
 type Order = { id: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
@@ -17,7 +17,7 @@ type CategoryImages = Record<string, string>;
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
-const storeCategories = ["قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب"];
+const storeCategories = ["قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب", "شحن رصيد الهاتف - تركيا", "شحن رصيد الهاتف - سوريا", "فواتير الكهرباء - تركيا", "فواتير المياه - تركيا", "فواتير الهاتف والإنترنت - تركيا", "فواتير الكهرباء - سوريا", "فواتير المياه - سوريا", "فواتير الهاتف والإنترنت - سوريا"];
 const categoryAliases: Record<string,string[]> = { "قسم الأرصدة":["قسم الأرصدة","رصيد هاتف تركي","رصيد هاتف سوري"], "قسم الدردشة":["قسم الدردشة","تطبيقات بث ومحادثة"], "قسم الألعاب":["قسم الألعاب","شحن ألعاب"] };
 
 export default function App() {
@@ -41,6 +41,7 @@ export default function App() {
   const [categoryImages, setCategoryImages] = useState<CategoryImages>({});
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
+  const [billingAmount, setBillingAmount] = useState("");
   const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets">("services");
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("شحن ألعاب");
@@ -219,12 +220,14 @@ export default function App() {
     e.preventDefault();
     if (!user) { setError("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً."); return; }
     if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
-    const qty = Number(quantity);
     const targetValue = target.trim();
-    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000) {
-      setError("أدخل كمية صحيحة من 1 إلى 100000000."); return;
+    const isCustomAmount = chosen.allowCustomAmount === true;
+    const qty = isCustomAmount ? 1 : Number(quantity);
+    const requestedAmount = Number(billingAmount);
+    if (isCustomAmount ? (!Number.isFinite(requestedAmount) || requestedAmount < Number(chosen.minimumOrderAmount ?? 1) || requestedAmount > 100000000) : (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000)) {
+      setError(isCustomAmount ? "أدخل مبلغاً صحيحاً لا يقل عن الحد الأدنى المعروض." : "أدخل كمية صحيحة من 1 إلى 100000000."); return;
     }
-    if (!targetValue) { setError("أدخل الرقم أو معرّف الحساب المطلوب شحنه."); return; }
+    if (!targetValue) { setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب."); return; }
 
     let orderStage = "بدء العملية";
     setBusy(true); setError(""); setNotice("جارٍ التحقق من بيانات الخدمة والحساب...");
@@ -255,21 +258,17 @@ export default function App() {
       if (hasCustomPrice && (typeof rawCustomPrice !== "number" || !Number.isFinite(rawCustomPrice) || rawCustomPrice <= 0)) {
         throw new Error("السعر الخاص بهذا العميل ليس رقماً صالحاً. أعد حفظ السعر الخاص من لوحة الإدارة أو ألغِ السعر الخاص مؤقتاً.");
       }
-      const packageQuantity = rawPackageQuantity;
-      const packagePrice = hasCustomPrice ? rawCustomPrice : rawServicePrice;
-      if (typeof serviceData.currency !== "string" || !serviceData.currency.trim()) {
-        throw new Error("عملة الخدمة يجب أن تكون نصاً صالحاً. افتح الخدمة من لوحة الإدارة واحفظها مجدداً.");
-      }
+      const customAmountService = serviceData.allowCustomAmount === true;
+      const packageQuantity = customAmountService ? 1 : rawPackageQuantity;
+      const packagePrice = customAmountService ? requestedAmount : (hasCustomPrice ? rawCustomPrice : rawServicePrice);
+      if (typeof serviceData.currency !== "string" || !serviceData.currency.trim()) throw new Error("عملة الخدمة غير محددة.");
       const currency = serviceData.currency;
-      if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) {
-        throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة. راجع إعدادات الخدمة في لوحة الإدارة.");
-      }
-      if (!Number.isFinite(packagePrice) || packagePrice <= 0) {
-        throw new Error("سعر الخدمة أو السعر الخاص بهذا العميل غير صحيح في قاعدة البيانات.");
-      }
+      if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة.");
+      if (!Number.isFinite(packagePrice) || packagePrice <= 0) throw new Error("سعر الخدمة أو المبلغ المطلوب غير صحيح.");
       if (!currency) throw new Error("عملة الخدمة غير محددة في قاعدة البيانات.");
-      const unitPrice = packagePrice / packageQuantity;
-      const total = Math.max(500, unitPrice * qty);
+      const unitPrice = customAmountService ? requestedAmount : packagePrice / packageQuantity;
+      const minimumOrderAmount = Number(serviceData.minimumOrderAmount ?? 500);
+      const total = Math.max(minimumOrderAmount, customAmountService ? requestedAmount : unitPrice * qty);
       if (!Number.isFinite(unitPrice) || !Number.isFinite(total) || total <= 0) {
         throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
       }
@@ -291,7 +290,7 @@ export default function App() {
         status: "pending",
         createdAt: serverTimestamp()
       });
-      setTarget(""); setQuantity("1"); setSelected(""); setActiveCategory("");
+      setTarget(""); setQuantity("1"); setBillingAmount(""); setSelected(""); setActiveCategory("");
       setCustomerPage("orders");
       setNotice("تم إرسال طلبك وحفظه بنجاح. ستجده الآن في صفحة «طلباتي» وهو قيد المراجعة.");
     } catch (e) {
@@ -516,6 +515,64 @@ export default function App() {
     ["Play Together", "Gems"],
     ["HAGO", "Coins"]
   ];
+
+  const telecomUtilityCatalog = [
+    { id: "tr-turkcell-prepaid", name: "شحن رصيد Turkcell (تركيا)", category: "شحن رصيد الهاتف - تركيا", currency: "TRY" },
+    { id: "tr-turk-telekom-prepaid", name: "شحن رصيد Türk Telekom Mobil (تركيا)", category: "شحن رصيد الهاتف - تركيا", currency: "TRY" },
+    { id: "tr-vodafone-prepaid", name: "شحن رصيد Vodafone Türkiye (تركيا)", category: "شحن رصيد الهاتف - تركيا", currency: "TRY" },
+    { id: "sy-syriatel-prepaid", name: "شحن رصيد Syriatel (سوريا)", category: "شحن رصيد الهاتف - سوريا", currency: "SYP" },
+    { id: "sy-mtn-prepaid", name: "شحن رصيد MTN Syria (سوريا)", category: "شحن رصيد الهاتف - سوريا", currency: "SYP" },
+    { id: "tr-electricity-general", name: "فاتورة الكهرباء - شركة التوزيع حسب المنطقة", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
+    { id: "tr-electricity-bedas", name: "فاتورة كهرباء BEDAŞ (إسطنبول الأوروبية)", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
+    { id: "tr-electricity-ayedas", name: "فاتورة كهرباء AYEDAŞ (إسطنبول الآسيوية)", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
+    { id: "tr-electricity-baskent", name: "فاتورة كهرباء Başkent EDAŞ", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
+    { id: "tr-electricity-toroslar", name: "فاتورة كهرباء Toroslar EDAŞ", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
+    { id: "tr-electricity-gediz", name: "فاتورة كهرباء Gediz Elektrik", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
+    { id: "tr-electricity-aydem", name: "فاتورة كهرباء Aydem", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
+    { id: "tr-electricity-aras", name: "فاتورة كهرباء Aras EDAŞ", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
+    { id: "tr-electricity-dicle", name: "فاتورة كهرباء Dicle EDAŞ", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
+    { id: "tr-water-general", name: "فاتورة المياه - مؤسسة المياه حسب المدينة", category: "فواتير المياه - تركيا", currency: "TRY" },
+    { id: "tr-water-iski", name: "فاتورة مياه İSKİ (إسطنبول)", category: "فواتير المياه - تركيا", currency: "TRY" },
+    { id: "tr-water-aski", name: "فاتورة مياه ASKİ (أنقرة)", category: "فواتير المياه - تركيا", currency: "TRY" },
+    { id: "tr-water-izsu", name: "فاتورة مياه İZSU (إزمير)", category: "فواتير المياه - تركيا", currency: "TRY" },
+    { id: "tr-water-buski", name: "فاتورة مياه BUSKİ (بورصة)", category: "فواتير المياه - تركيا", currency: "TRY" },
+    { id: "tr-water-hatsu", name: "فاتورة مياه HATSU (هاتاي)", category: "فواتير المياه - تركيا", currency: "TRY" },
+    { id: "tr-water-gaski", name: "فاتورة مياه GASKİ (غازي عنتاب)", category: "فواتير المياه - تركيا", currency: "TRY" },
+    { id: "tr-water-isu", name: "فاتورة مياه İSU (كوجالي)", category: "فواتير المياه - تركيا", currency: "TRY" },
+    { id: "tr-phone-turkcell", name: "فاتورة خط Turkcell (مفوتر)", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
+    { id: "tr-phone-turk-telekom", name: "فاتورة Türk Telekom Mobil", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
+    { id: "tr-phone-vodafone", name: "فاتورة خط Vodafone Türkiye", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
+    { id: "tr-landline-turk-telekom", name: "فاتورة الهاتف الأرضي Türk Telekom", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
+    { id: "tr-internet-ttnet", name: "فاتورة الإنترنت المنزلي TTNET / Türk Telekom", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
+    { id: "tr-internet-superonline", name: "فاتورة Turkcell Superonline", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
+    { id: "tr-internet-vodafone-net", name: "فاتورة Vodafone Net", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
+    { id: "tr-internet-turksat", name: "فاتورة Türksat Kablo", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
+    { id: "tr-internet-turknet", name: "فاتورة TurkNet", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
+    { id: "sy-electricity", name: "فاتورة الكهرباء - سوريا", category: "فواتير الكهرباء - سوريا", currency: "SYP" },
+    { id: "sy-water", name: "فاتورة المياه - مؤسسة المياه حسب المحافظة", category: "فواتير المياه - سوريا", currency: "SYP" },
+    { id: "sy-landline", name: "فاتورة الهاتف الأرضي - السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP" },
+    { id: "sy-internet-adsl", name: "فاتورة الإنترنت ADSL / السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP" },
+    { id: "sy-syriatel-bill", name: "فاتورة خط Syriatel", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP" },
+    { id: "sy-mtn-bill", name: "فاتورة خط MTN Syria", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP" }
+  ];
+
+  async function importTelecomUtilityCatalog() {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      for (const item of telecomUtilityCatalog) {
+        await setDoc(doc(db, "services", item.id), {
+          name: item.name, category: item.category, packageQuantity: 1, price: 1,
+          currency: item.currency, enabled: true, allowCustomAmount: true,
+          minimumOrderAmount: 1, fulfillment: "manual",
+          description: "طلب يدوي: أدخل مبلغ الفاتورة أو قيمة الرصيد بدقة، وسيتم التحقق من رقم الاشتراك وإمكانية التنفيذ قبل التحصيل.",
+          createdAt: serverTimestamp()
+        }, { merge: true });
+      }
+      setNotice("تم تجهيز 36 خدمة للاتصالات والفواتير في تركيا وسوريا. المبالغ يحددها العميل، ولا يطبق حد 500 على هذه الخدمات. التنفيذ يدوي بعد التحقق من الفاتورة والجهة.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر استيراد خدمات الاتصالات والفواتير"); }
+    finally { setBusy(false); }
+  }
 
   async function importGameTopUpCatalog() {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
@@ -799,6 +856,7 @@ export default function App() {
       {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button></nav>}
       {profile?.role === "admin" && adminTab === "services" ? <>
         <h3>إضافة خدمة جديدة</h3>
+        <section className="page-card"><h4>كتالوج الاتصالات والفواتير - تركيا وسوريا</h4><p className="muted">إضافة أرصدة شركات الاتصالات وفواتير الكهرباء والمياه والهاتف والإنترنت، مع إدخال مبلغ الفاتورة يدوياً ومن دون حد الـ500 الخاص بالشحن.</p><button type="button" className="secondary" disabled={busy} onClick={importTelecomUtilityCatalog}>استيراد كتالوج الاتصالات والفواتير (36 خدمة)</button><p className="muted">التحصيل والتنفيذ يدويان بعد التحقق من رقم الاشتراك وقيمة الفاتورة. لا يوجد ربط دفع مباشر مع الشركات حتى الآن.</p></section>
         <section className="page-card"><h4>كتالوج شحن الألعاب</h4><p className="muted">إضافة ألعاب الموبايل والألعاب المشهورة دفعة واحدة. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى للطلب 500 ليرة.</p><button type="button" className="secondary" disabled={busy} onClick={importGameTopUpCatalog}>استيراد كتالوج شحن الألعاب (${gameTopUpCatalog.length} خدمة)</button><p className="muted">الشحن اليدوي افتراضي لحين التحقق من دعم كل لعبة ومزودها وطريقة التسليم. بعض الألعاب لا تملك وحدات قابلة للشحن الخارجي أو قد تمنع الشحن من طرف ثالث.</p></section>
         <section className="page-card"><h4>كتالوج تطبيقات البث المباشر والغرف الصوتية</h4><p className="muted">إضافة التطبيقات دفعة واحدة. السعر الأساسي 47.3 ليرة لكل 1000 ماسة/كوين، والحد الأدنى لكل طلب 500 ليرة.</p><button type="button" className="secondary" disabled={busy} onClick={importLiveAppCatalog}>استيراد كتالوج تطبيقات البث والصوت (60 تطبيقاً)</button><p className="muted">ملاحظة: Google Play لا يعرض دائماً باقات الشحن أو يدعم شحناً خارجياً لكل تطبيق؛ الخدمات التي لا تتيح الشحن المباشر تُعالج يدوياً بعد التحقق من إمكانية التنفيذ.</p></section>
         <form onSubmit={addService}>
@@ -863,9 +921,9 @@ export default function App() {
                 <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
                 {chosen && <p className="muted">سعر الباقة: {money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
                 {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
-                <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
-                {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money(Math.max(500, (Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0)), chosen.currency)}</strong></div>}
-                <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label><button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
+                {chosen?.allowCustomAmount ? <label>مبلغ الفاتورة / قيمة الرصيد ({chosen.currency})<input type="number" inputMode="decimal" min={chosen.minimumOrderAmount ?? 1} max="100000000" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} required /></label> : <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>}
+                {chosen && <div className="total-box"><span>الإجمالي {chosen.allowCustomAmount ? "(حسب مبلغ الفاتورة)" : "(حد أدنى 500 TRY)"}</span><strong>{money(chosen.allowCustomAmount ? Math.max(Number(chosen.minimumOrderAmount ?? 1), Number(billingAmount) || 0) : Math.max(500, (Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0)), chosen.currency)}</strong></div>}
+                <label>{chosen?.allowCustomAmount ? "رقم الهاتف / رقم الاشتراك أو الفاتورة" : "الرقم أو معرّف الحساب / تفاصيل الطلب"}<input value={target} onChange={e => setTarget(e.target.value)} required /></label><button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
               </form>
             </section> : <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}
           </>}

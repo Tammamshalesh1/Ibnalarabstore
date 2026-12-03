@@ -240,9 +240,14 @@ export default function App() {
   async function changeStatus(o: Order, status: string) {
     setBusy(true); setError(""); setNotice("");
     try {
-      const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminChangeOrderStatus");
-      await fn({ orderId: o.id, status });
-      setNotice(status === "completed" ? "تم إكمال الطلب وتحديث المحفظة وفق نوعها." : "تم تحديث حالة الطلب.");
+      if (status === "completed") {
+        const fn = httpsCallable(getFunctions(undefined, "europe-west3"), "adminChangeOrderStatus");
+        await fn({ orderId: o.id, status });
+        setNotice("تم إكمال الطلب وتحديث المحفظة وفق نوعها.");
+      } else {
+        await updateDoc(doc(db, "orders", o.id), { status });
+        setNotice("تم تحديث حالة الطلب.");
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
     finally { setBusy(false); }
   }

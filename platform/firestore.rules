@@ -57,8 +57,9 @@ service cloud.firestore {
         ? customPrices[request.resource.data.serviceId]
         : serviceDoc.get('price', 0);
       return serviceDoc.enabled == true
-        && packageQuantity is int
+        && packageQuantity is number
         && packageQuantity >= 1
+        && packageQuantity % 1 == 0
         && packagePrice is number
         && packagePrice > 0
         && request.resource.data.packageQuantity == packageQuantity
@@ -77,10 +78,12 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.amount is number
         && request.resource.data.unitPrice is number
-        && request.resource.data.quantity is int
+        && request.resource.data.quantity is number
+        && request.resource.data.quantity % 1 == 0
         && request.resource.data.quantity >= 1
         && request.resource.data.quantity <= 100000000
-        && request.resource.data.packageQuantity is int
+        && request.resource.data.packageQuantity is number
+        && request.resource.data.packageQuantity % 1 == 0
         && request.resource.data.packageQuantity >= 1
         && request.resource.data.target is string
         && request.resource.data.target.size() > 0

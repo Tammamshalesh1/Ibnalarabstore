@@ -17,6 +17,10 @@ const storeCategories = ["قسم الأرصدة", "قسم الدردشة", "قس
 const categoryAliases: Record<string,string[]> = { "قسم الأرصدة":["قسم الأرصدة","رصيد هاتف تركي","رصيد هاتف سوري"], "قسم الدردشة":["قسم الدردشة","تطبيقات بث ومحادثة"], "قسم الألعاب":["قسم الألعاب","شحن ألعاب"] };
 
 export default function App() {
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    try { return (localStorage.getItem("ibnalarabstore-theme") as "dark" | "light") || "dark"; }
+    catch { return "dark"; }
+  });
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -44,6 +48,11 @@ export default function App() {
   const [editPackageQuantity, setEditPackageQuantity] = useState("500");
   const [editPrice, setEditPrice] = useState("0");
   const [editCurrency, setEditCurrency] = useState("TRY");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("ibnalarabstore-theme", theme); } catch {}
+  }, [theme]);
 
   useEffect(() => onAuthStateChanged(auth, async current => {
     setUser(current); setProfile(null);
@@ -166,7 +175,7 @@ export default function App() {
 
   if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
-    <header><div className="mark">I</div><div><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div></header>
+    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div><button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن"}</button></header>
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
       <p className="muted">أنشئ حسابك للوصول إلى خدمات المنصة.</p>

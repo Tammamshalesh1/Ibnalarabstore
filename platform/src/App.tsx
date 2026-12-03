@@ -497,11 +497,27 @@ export default function App() {
           updatedAt: serverTimestamp()
         }, { merge: true });
       }
+      await setDoc(doc(db, "services", "live-bigo-live"), { catalogImportVersion: 3, catalogImportCompletedAt: serverTimestamp() }, { merge: true });
       setNotice(`تم استيراد ${liveAppCatalog.length} تطبيقاً إلى كتالوج العملاء، وربط ${liveAppCatalog.filter(([name]) => !!liveAppImageUrls[name]).length} صورة حقيقية من مصادر التطبيقات. ستظهر الخدمات غير المسعّرة للعميل بحالة غير متاحة حالياً، ولن يمكن طلبها حتى تفعيلها بعد التحقق من السعر والمورّد.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة كتالوج التطبيقات"); }
     finally { setBusy(false); }
   }
 
+  useEffect(() => {
+    if (!user || profile?.role !== "admin") return;
+    let active = true;
+    const importIfNeeded = async () => {
+      try {
+        const marker = await getDoc(doc(db, "services", "live-bigo-live"));
+        if (marker.exists() && marker.data().catalogImportVersion === 3) return;
+        if (active) await importLiveAppCatalog();
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "تعذر استيراد كتالوج تطبيقات الدردشة تلقائياً");
+      }
+    };
+    void importIfNeeded();
+    return () => { active = false; };
+  }, [user?.uid, profile?.role]);
 
   const gameTopUpCatalog: Array<[string, string]> = [
     ["PUBG MOBILE", "UC"],
@@ -1027,7 +1043,7 @@ export default function App() {
         <h3>إضافة خدمة جديدة</h3>
         <section className="page-card"><h4>كتالوج الاتصالات والفواتير - تركيا وسوريا</h4><p className="muted">إضافة أرصدة شركات الاتصالات وفواتير الكهرباء والمياه والهاتف والإنترنت، مع إدخال مبلغ الفاتورة يدوياً ومن دون حد الـ500 الخاص بالشحن.</p><button type="button" className="secondary" disabled={busy} onClick={importTelecomUtilityCatalog}>استيراد كتالوج الاتصالات والفواتير (${telecomUtilityCatalog.length} خدمة)</button><p className="muted">التحصيل والتنفيذ يدويان بعد التحقق من رقم الاشتراك وقيمة الفاتورة. لا يوجد ربط دفع مباشر مع الشركات حتى الآن.</p></section>
         <section className="page-card"><h4>كتالوج شحن الألعاب</h4><p className="muted">إضافة ألعاب الموبايل والألعاب المشهورة دفعة واحدة. السعر المرجعي 47.3 ليرة لكل 1000 وحدة، والحد الأدنى للطلب 500 ليرة.</p><button type="button" className="secondary" disabled={busy} onClick={importGameTopUpCatalog}>استيراد كتالوج شحن الألعاب (${gameTopUpCatalog.length} خدمة)</button><p className="muted">الشحن اليدوي افتراضي لحين التحقق من دعم كل لعبة ومزودها وطريقة التسليم. بعض الألعاب لا تملك وحدات قابلة للشحن الخارجي أو قد تمنع الشحن من طرف ثالث.</p></section>
-        <section className="page-card"><h4>كتالوج تطبيقات البث المباشر والغرف الصوتية</h4><p className="muted">إضافة التطبيقات دفعة واحدة. لا يتم اعتماد سعر موحّد؛ يجب إدخال سعر كل باقة والتحقق من المورّد قبل تفعيلها للعملاء.</p><button type="button" className="secondary" disabled={busy} onClick={importLiveAppCatalog}>استيراد كتالوج تطبيقات البث والصوت ({liveAppCatalog.length} تطبيقاً)</button><p className="muted">ملاحظة: الخدمات الجديدة تُضاف غير مفعّلة حتى يتم تأكيد السعر والمورّد وطريقة التسليم. التطبيقات التي لا تبيع وحدات شحن خارجية لا تُعرض كخدمة قابلة للبيع.</p></section>
+        <section className="page-card"><h4>كتالوج تطبيقات البث المباشر والغرف الصوتية</h4><p className="muted">يتم استيراد الكتالوج تلقائياً مرة واحدة عند دخول الإدارة بعد تحديث الموقع، ويمكن استخدام الزر لإعادة الاستيراد. لا يتم اعتماد سعر موحّد؛ يجب إدخال سعر كل باقة والتحقق من المورّد قبل تفعيلها للعملاء.</p><button type="button" className="secondary" disabled={busy} onClick={importLiveAppCatalog}>استيراد كتالوج تطبيقات البث والصوت ({liveAppCatalog.length} تطبيقاً)</button><p className="muted">ملاحظة: الخدمات الجديدة تُضاف غير مفعّلة حتى يتم تأكيد السعر والمورّد وطريقة التسليم. التطبيقات التي لا تبيع وحدات شحن خارجية لا تُعرض كخدمة قابلة للبيع.</p></section>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
           <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>

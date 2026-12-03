@@ -8,7 +8,7 @@ import {
 
 type Profile = { uid: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
 type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean };
-type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
+type Order = { id: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
@@ -106,29 +106,29 @@ export default function App() {
     const serviceQuery = profile?.role === "admin" ? query(collection(db, "services")) : query(collection(db, "services"), where("enabled", "==", true));
     const unsubServices = onSnapshot(serviceQuery, snap =>
       setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
-      e => setError(e.message));
-    const unsubCategoryImages = onSnapshot(doc(db, "settings", "categoryImages"), snap => setCategoryImages((snap.exists() ? snap.data().images : {}) || {}), e => setError(e.message));
+      e => setError("تعذر تحميل الخدمات: " + e.message));
+    const unsubCategoryImages = onSnapshot(doc(db, "settings", "categoryImages"), snap => setCategoryImages((snap.exists() ? snap.data().images : {}) || {}), e => setError("تعذر تحميل صور الأقسام: " + e.message));
     const ordersQuery = profile?.role === "admin"
       ? query(collection(db, "orders"), orderBy("createdAt", "desc"))
       : query(collection(db, "orders"), where("userId", "==", user.uid));
     const unsubOrders = onSnapshot(ordersQuery, snap =>
       setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
-      e => setError(e.message));
+      e => setError("تعذر تحميل الطلبات: " + e.message));
     const unsubWallet = onSnapshot(doc(db, "wallets", user.uid), snap =>
       setWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } }),
-      e => setError(e.message));
+      e => setError("تعذر تحميل المحفظة: " + e.message));
     const depositQuery = profile?.role === "admin"
       ? query(collection(db, "depositRequests"), orderBy("createdAt", "desc"))
       : query(collection(db, "depositRequests"), where("userId", "==", user.uid));
     const unsubDeposits = onSnapshot(depositQuery, snap =>
       setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
-      e => setError(e.message));
+      e => setError("تعذر تحميل طلبات الإيداع: " + e.message));
     const transactionQuery = query(collection(db, "walletTransactions"), where("userId", "==", user.uid));
     const unsubTransactions = onSnapshot(transactionQuery, snap =>
       setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction))),
-      e => setError(e.message));
+      e => setError("تعذر تحميل سجل المحفظة: " + e.message));
     const unsubUsers = profile?.role === "admin"
-      ? onSnapshot(query(collection(db, "users")), snap => setWalletUsers(snap.docs.map(d => d.data() as Profile)), e => setError(e.message))
+      ? onSnapshot(query(collection(db, "users")), snap => setWalletUsers(snap.docs.map(d => d.data() as Profile)), e => setError("تعذر تحميل قائمة المستخدمين: " + e.message))
       : () => {};
     return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); };
   }, [user, profile?.role]);
@@ -225,7 +225,7 @@ export default function App() {
     setBusy(true); setError(""); setNotice("");
     try {
       await addDoc(collection(db, "orders"), {
-        userId: user.uid, serviceId: chosen.id, serviceName: chosen.name,
+        userId: user.uid, customerEmail: user.email ?? "", customerName: profile?.displayName || profile?.customerName || "", serviceId: chosen.id, serviceName: chosen.name,
         target: target.trim(), quantity: qty, packageQuantity, unitPrice, amount: total, currency: chosen.currency,
         status: "pending", createdAt: serverTimestamp()
       });
@@ -552,7 +552,7 @@ export default function App() {
         {editingService === s.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}><option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}</div></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>طلبات العملاء</h3>
-        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
+        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</b><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}

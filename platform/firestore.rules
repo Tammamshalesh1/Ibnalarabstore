@@ -28,13 +28,21 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['userId','serviceId','serviceName','target','amount','currency','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['userId','serviceId','serviceName','target','quantity','unitPrice','amount','currency','status','createdAt'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.amount is number
-        && request.resource.data.amount >= 0
+        && request.resource.data.unitPrice is number
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity >= 1
+        && request.resource.data.quantity <= 100000
         && request.resource.data.target is string
-        && request.resource.data.target.size() > 0;
+        && request.resource.data.target.size() > 0
+        && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
+        && get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.enabled == true
+        && request.resource.data.unitPrice == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price
+        && request.resource.data.currency == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.currency
+        && request.resource.data.amount == request.resource.data.unitPrice * request.resource.data.quantity;
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])

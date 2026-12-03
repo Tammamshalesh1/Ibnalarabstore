@@ -9,7 +9,7 @@ const allowedCurrencies = ["TRY", "USD", "SYP"] as const;
 async function requireAdmin(uid?: string) {
   if (!uid) throw new HttpsError("unauthenticated", "يجب تسجيل الدخول.");
   const snap = await db.collection("users").doc(uid).get();
-  if (!snap.exists || snap.data()?.role !== "admin") {
+  if (!snap.exists || !['admin', 'Admin'].includes(String(snap.data()?.role || ''))) {
     throw new HttpsError("permission-denied", "هذه العملية متاحة للإدارة فقط.");
   }
 }

@@ -222,7 +222,7 @@ export default function App() {
     const qty = Number(quantity);
     const targetValue = target.trim();
     const packageQuantity = Number(chosen.packageQuantity ?? 1);
-    const packagePrice = Number(chosen.price);
+    const packagePrice = Number(profile?.customPrices?.[chosen.id] ?? chosen.price);
     if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000) {
       setError("أدخل كمية صحيحة من 1 إلى 100000000."); return;
     }
@@ -625,10 +625,10 @@ export default function App() {
             {services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).length ? <section className="page-card">
               <form onSubmit={createOrder}>
                 <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
-                {chosen && <p className="muted">سعر الباقة: {money(chosen.price,chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
-                {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(chosen.price / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
+                {chosen && <p className="muted">سعر الباقة: {money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
+                {chosen && <p className="muted">سعر الوحدة الواحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
                 <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
-                {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money((chosen.price / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
+                {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money((Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
                 <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label><button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
               </form>
             </section> : <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}

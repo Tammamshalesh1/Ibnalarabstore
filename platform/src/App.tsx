@@ -7,7 +7,7 @@ import {
 } from "firebase/firestore";
 
 type Profile = { uid: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
-type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number };
+type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number };
 type Order = { id: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
@@ -268,7 +268,9 @@ export default function App() {
       if (!currency) throw new Error("عملة الخدمة غير محددة في قاعدة البيانات.");
       const unitPrice = customAmountService ? requestedAmount : packagePrice / packageQuantity;
       const minimumOrderAmount = Number(serviceData.minimumOrderAmount ?? 500);
-      const total = Math.max(minimumOrderAmount, customAmountService ? requestedAmount : unitPrice * qty);
+      const serviceFee = Number(serviceData.serviceFee ?? 0);
+      if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة المحفوظة غير صحيحة.");
+      const total = Math.max(minimumOrderAmount, customAmountService ? requestedAmount + serviceFee : unitPrice * qty + serviceFee);
       if (!Number.isFinite(unitPrice) || !Number.isFinite(total) || total <= 0) {
         throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
       }
@@ -285,6 +287,7 @@ export default function App() {
         quantity: qty,
         packageQuantity,
         unitPrice,
+        serviceFee,
         amount: total,
         currency,
         status: "pending",
@@ -517,43 +520,57 @@ export default function App() {
   ];
 
   const telecomUtilityCatalog = [
-    { id: "tr-turkcell-prepaid", name: "شحن رصيد Turkcell (تركيا)", category: "شحن رصيد الهاتف - تركيا", currency: "TRY" },
-    { id: "tr-turk-telekom-prepaid", name: "شحن رصيد Türk Telekom Mobil (تركيا)", category: "شحن رصيد الهاتف - تركيا", currency: "TRY" },
-    { id: "tr-vodafone-prepaid", name: "شحن رصيد Vodafone Türkiye (تركيا)", category: "شحن رصيد الهاتف - تركيا", currency: "TRY" },
-    { id: "sy-syriatel-prepaid", name: "شحن رصيد Syriatel (سوريا)", category: "شحن رصيد الهاتف - سوريا", currency: "SYP" },
-    { id: "sy-mtn-prepaid", name: "شحن رصيد MTN Syria (سوريا)", category: "شحن رصيد الهاتف - سوريا", currency: "SYP" },
-    { id: "tr-electricity-general", name: "فاتورة الكهرباء - شركة التوزيع حسب المنطقة", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
-    { id: "tr-electricity-bedas", name: "فاتورة كهرباء BEDAŞ (إسطنبول الأوروبية)", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
-    { id: "tr-electricity-ayedas", name: "فاتورة كهرباء AYEDAŞ (إسطنبول الآسيوية)", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
-    { id: "tr-electricity-baskent", name: "فاتورة كهرباء Başkent EDAŞ", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
-    { id: "tr-electricity-toroslar", name: "فاتورة كهرباء Toroslar EDAŞ", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
-    { id: "tr-electricity-gediz", name: "فاتورة كهرباء Gediz Elektrik", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
-    { id: "tr-electricity-aydem", name: "فاتورة كهرباء Aydem", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
-    { id: "tr-electricity-aras", name: "فاتورة كهرباء Aras EDAŞ", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
-    { id: "tr-electricity-dicle", name: "فاتورة كهرباء Dicle EDAŞ", category: "فواتير الكهرباء - تركيا", currency: "TRY" },
-    { id: "tr-water-general", name: "فاتورة المياه - مؤسسة المياه حسب المدينة", category: "فواتير المياه - تركيا", currency: "TRY" },
-    { id: "tr-water-iski", name: "فاتورة مياه İSKİ (إسطنبول)", category: "فواتير المياه - تركيا", currency: "TRY" },
-    { id: "tr-water-aski", name: "فاتورة مياه ASKİ (أنقرة)", category: "فواتير المياه - تركيا", currency: "TRY" },
-    { id: "tr-water-izsu", name: "فاتورة مياه İZSU (إزمير)", category: "فواتير المياه - تركيا", currency: "TRY" },
-    { id: "tr-water-buski", name: "فاتورة مياه BUSKİ (بورصة)", category: "فواتير المياه - تركيا", currency: "TRY" },
-    { id: "tr-water-hatsu", name: "فاتورة مياه HATSU (هاتاي)", category: "فواتير المياه - تركيا", currency: "TRY" },
-    { id: "tr-water-gaski", name: "فاتورة مياه GASKİ (غازي عنتاب)", category: "فواتير المياه - تركيا", currency: "TRY" },
-    { id: "tr-water-isu", name: "فاتورة مياه İSU (كوجالي)", category: "فواتير المياه - تركيا", currency: "TRY" },
-    { id: "tr-phone-turkcell", name: "فاتورة خط Turkcell (مفوتر)", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
-    { id: "tr-phone-turk-telekom", name: "فاتورة Türk Telekom Mobil", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
-    { id: "tr-phone-vodafone", name: "فاتورة خط Vodafone Türkiye", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
-    { id: "tr-landline-turk-telekom", name: "فاتورة الهاتف الأرضي Türk Telekom", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
-    { id: "tr-internet-ttnet", name: "فاتورة الإنترنت المنزلي TTNET / Türk Telekom", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
-    { id: "tr-internet-superonline", name: "فاتورة Turkcell Superonline", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
-    { id: "tr-internet-vodafone-net", name: "فاتورة Vodafone Net", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
-    { id: "tr-internet-turksat", name: "فاتورة Türksat Kablo", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
-    { id: "tr-internet-turknet", name: "فاتورة TurkNet", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY" },
-    { id: "sy-electricity", name: "فاتورة الكهرباء - سوريا", category: "فواتير الكهرباء - سوريا", currency: "SYP" },
-    { id: "sy-water", name: "فاتورة المياه - مؤسسة المياه حسب المحافظة", category: "فواتير المياه - سوريا", currency: "SYP" },
-    { id: "sy-landline", name: "فاتورة الهاتف الأرضي - السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP" },
-    { id: "sy-internet-adsl", name: "فاتورة الإنترنت ADSL / السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP" },
-    { id: "sy-syriatel-bill", name: "فاتورة خط Syriatel", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP" },
-    { id: "sy-mtn-bill", name: "فاتورة خط MTN Syria", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP" }
+    // Turkey mobile operators: prepaid credit and postpaid invoice are separate services.
+    { id: "tr-turkcell-prepaid", name: "Turkcell — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-turk-telekom-prepaid", name: "Türk Telekom Mobil — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-vodafone-prepaid", name: "Vodafone Türkiye — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "sy-syriatel-prepaid", name: "Syriatel — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - سوريا", currency: "SYP", serviceFee: 300 },
+    { id: "sy-mtn-prepaid", name: "MTN Syria — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - سوريا", currency: "SYP", serviceFee: 300 },
+
+    // Turkey electricity distributors. No generic duplicate service: choose the distributor printed on the bill.
+    { id: "tr-electricity-bedas", name: "كهرباء BEDAŞ — إسطنبول الأوروبية", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-ayedas", name: "كهرباء AYEDAŞ — إسطنبول الآسيوية", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-baskent", name: "كهرباء Başkent EDAŞ — أنقرة ومناطقها", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-toroslar", name: "كهرباء Toroslar EDAŞ — مرسين وأضنة وهاتاي", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-gediz", name: "كهرباء Gediz Elektrik — إزمير ومانيسا", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-aydem", name: "كهرباء Aydem — دنيزلي وأيدين وموغلا", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-aras", name: "كهرباء Aras EDAŞ — شرق الأناضول", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-dicle", name: "كهرباء Dicle EDAŞ — جنوب شرق تركيا", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-firat", name: "كهرباء Aksa Fırat — إيلازيغ وملاطيا وبينغول وتونجلي", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-akdeniz", name: "كهرباء CK Akdeniz — أنطاليا وبوردور وإسبرطة", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-uludag", name: "كهرباء Uludağ — بورصة وباليكسير ويالوفا وجناق قلعة", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-electricity-yepas", name: "كهرباء Yeşilırmak — سامسون وتوكات وأوردو وأماسيا", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
+
+    // Turkey water authorities.
+    { id: "tr-water-iski", name: "مياه İSKİ — إسطنبول", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-aski", name: "مياه ASKİ — أنقرة", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-izsu", name: "مياه İZSU — إزمير", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-buski", name: "مياه BUSKİ — بورصة", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-hatsu", name: "مياه HATSU — هاتاي", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-gaski", name: "مياه GASKİ — غازي عنتاب", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-isu", name: "مياه İSU — كوجالي", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-asat", name: "مياه ASAT — أنطاليا", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-aski-izmir", name: "مياه ASKİ — أيدن", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-saski", name: "مياه SASKİ — صقاريا", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+
+    // Turkey mobile, fixed-line and home internet invoices.
+    { id: "tr-phone-turkcell", name: "فاتورة خط Turkcell المفوتر", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-phone-turk-telekom", name: "فاتورة خط Türk Telekom Mobil", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-phone-vodafone", name: "فاتورة خط Vodafone Türkiye", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-landline-turk-telekom", name: "فاتورة الهاتف الأرضي Türk Telekom", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-internet-ttnet", name: "إنترنت TTNET / Türk Telekom Ev İnterneti", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-internet-superonline", name: "إنترنت Turkcell Superonline", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-internet-vodafone-net", name: "إنترنت Vodafone Net", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-internet-turksat", name: "إنترنت Türksat Kablo", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-internet-turknet", name: "إنترنت TurkNet", category: "فواتير الهاتف والإنترنت - تركيا", currency: "TRY", serviceFee: 75 },
+
+    // Syria: provider names are confirmed; bill settlement remains manual until provider access is contracted.
+    { id: "sy-electricity", name: "فاتورة الكهرباء — الشركة العامة للكهرباء حسب المحافظة", category: "فواتير الكهرباء - سوريا", currency: "SYP", serviceFee: 300 },
+    { id: "sy-water", name: "فاتورة المياه — مؤسسة المياه حسب المحافظة", category: "فواتير المياه - سوريا", currency: "SYP", serviceFee: 300 },
+    { id: "sy-landline", name: "فاتورة الهاتف الأرضي — السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
+    { id: "sy-internet-adsl", name: "فاتورة الإنترنت ADSL — السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
+    { id: "sy-syriatel-bill", name: "فاتورة خط Syriatel المفوتر", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
+    { id: "sy-mtn-bill", name: "فاتورة خط MTN Syria", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 }
   ];
 
   async function importTelecomUtilityCatalog() {
@@ -564,12 +581,13 @@ export default function App() {
         await setDoc(doc(db, "services", item.id), {
           name: item.name, category: item.category, packageQuantity: 1, price: 1,
           currency: item.currency, enabled: true, allowCustomAmount: true,
-          minimumOrderAmount: 1, fulfillment: "manual",
-          description: "طلب يدوي: أدخل مبلغ الفاتورة أو قيمة الرصيد بدقة، وسيتم التحقق من رقم الاشتراك وإمكانية التنفيذ قبل التحصيل.",
+          minimumOrderAmount: 1, serviceFee: item.serviceFee, fulfillment: "manual",
+          description: "أدخل مبلغ الشحن أو الفاتورة كما يظهر لدى الجهة. تضاف رسوم الخدمة الثابتة بشكل منفصل. تحقق الإدارة من الرقم والمبلغ قبل التنفيذ. أسماء الباقات وعروض المشغل تتغير؛ لا يتم اعتماد باقة غير متاحة لدى المصدر.",
+          pricingNote: item.currency === "TRY" ? "رسوم الخدمة المضافة: 75 TRY فوق مبلغ الفاتورة/الشحن" : "رسوم الخدمة المضافة: 300 SYP فوق مبلغ الفاتورة/الشحن",
           createdAt: serverTimestamp()
         }, { merge: true });
       }
-      setNotice("تم تجهيز 37 خدمة للاتصالات والفواتير في تركيا وسوريا. المبالغ يحددها العميل، ولا يطبق حد 500 على هذه الخدمات. التنفيذ يدوي بعد التحقق من الفاتورة والجهة.");
+      setNotice(`تم تحديث ${telecomUtilityCatalog.length} خدمة اتصالات وفواتير دون تكرار: رسوم تركيا 75 TRY ورسوم سوريا 300 SYP فوق المبلغ المدخل. جميع الطلبات يدوية حتى تأكيد توفر الخدمة لدى الجهة.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر استيراد خدمات الاتصالات والفواتير"); }
     finally { setBusy(false); }
   }
@@ -922,7 +940,7 @@ export default function App() {
                 {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الباقة: {money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
                 {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الوحدة الواحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
                 {chosen?.allowCustomAmount ? <label>مبلغ الفاتورة / قيمة الرصيد ({chosen.currency})<input type="number" inputMode="decimal" min={chosen.minimumOrderAmount ?? 1} max="100000000" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} required /></label> : <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>}
-                {chosen && <div className="total-box"><span>الإجمالي {chosen.allowCustomAmount ? "(حسب مبلغ الفاتورة)" : "(حد أدنى 500 TRY)"}</span><strong>{money(chosen.allowCustomAmount ? Math.max(Number(chosen.minimumOrderAmount ?? 1), Number(billingAmount) || 0) : Math.max(500, (Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0)), chosen.currency)}</strong></div>}
+                {chosen && <div className="total-box"><span>الإجمالي {chosen.allowCustomAmount ? "(المبلغ + رسوم الخدمة)" : "(حد أدنى 500 TRY)"}</span><strong>{money(chosen.allowCustomAmount ? Math.max(Number(chosen.minimumOrderAmount ?? 1), Number(billingAmount) || 0) + Number(chosen.serviceFee ?? 0) : Math.max(500, (Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0)), chosen.currency)}</strong></div>}
                 <label>{chosen?.allowCustomAmount ? "رقم الهاتف / رقم الاشتراك أو الفاتورة" : "الرقم أو معرّف الحساب / تفاصيل الطلب"}<input value={target} onChange={e => setTarget(e.target.value)} required /></label><button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
               </form>
             </section> : <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}

@@ -354,7 +354,7 @@ export default function App() {
   }
 
 
-  const liveAppCatalog: Array<[string, string]> = [["BIGO LIVE","ماس/Beans"],["Poppo Live","كوينز"],["Likee","Diamonds"],["MICO","Diamonds"],["Tango","Coins"],["TikTok LIVE","Coins"],["StreamKar","Coins"],["LiveMe","Coins"],["Mango Live","Coins"],["JACO","Coins"],["Twitch","Bits"],["YouNow","Coins"],["Yalla","Gold"],["Yalla Ludo","Gold"],["WePlay","Coins"],["TopTop","Coins"],["SUGO","Coins"],["YoYo","Coins"],["YoHo","Coins"],["SoulChill","Coins"],["HelloYo","Coins"],["Hala","Coins"],["StarChat","Coins"],["Taka","Coins"],["PotaLive","Coins"],["Junko","Coins"],["Habi","Coins"],["Saya","Coins"],["Vone","Coins"],["MIGO Live","Coins"],["Amar","Coins"],["Yaahlan","Coins"],["SK Lite","Coins"],["Ligo Live","Coins"],["Tiki","Coins"],["Wyak","Coins"],["Hiya","Coins"],["ChillChat","Coins"],["FunUp","Coins"],["Chamet","Diamonds"],["Azar","Gems"],["LivU","Coins"],["Minichat","Coins"],["OmeTV","Coins"],["BuzzCast","Coins"],["Plamfy","Coins"],["GOGO LIVE","Coins"],["PandaLive","Coins"],["MeetMe","Coins"],["Peachat","Coins"],["Nozy","Coins"],["Veego","Coins"],["Waha","Coins"],["Asha Live","Coins"],["Vava.chat","Coins"],["Gem Space","Coins"],["Hago","Coins"],["Litmatch","Beans"],["Wakie","Coins"],["StarMaker","Coins"],["SuperLive","Coins"],["Crush Live","Coins"],["Pota Live","Coins"],["Xena Live","Coins"],["Spark Live","Diamonds"],["Ahlan","Coins"],["4Fun","Coins"],["Hawa","Coins"],["HalaMe","Coins"],["Wafa Ludo","Coins"],["Timo","Coins"],["PopUp","Coins"],["Koko","Coins"],["Tigo Live","Coins"],["Wigo Live","Coins"],["Kiko","Coins"],["BIBO","Coins"],["Catchii","Coins"],["Juno","Coins"],["Dana","Coins"],["Yoki","Coins"],["Haza","Coins"],["Chatna","Coins"],["Diya","Coins"],["Fomi Party","Coins"],["Rooh","Coins"],["SoulStar","Coins"],["Yami Star","Coins"],["Waki Star","Coins"],["Nimo TV","Coins"],["Uplive","Diamonds"],["Hakuna","Diamonds"],["Smule","VIP/Coins"],["Spoon","Spoon"],["SUGO Lite","Coins"],["Migu","Coins"],["Mimi","Coins"],["NiuChat","Coins"],["Waky Pro","Coins"],["Sohha","Coins"],["TanChat","Coins"],["TakaLite","Coins"],["Timo Lite","Coins"],["Timo Club","Coins"],["Layla","Coins"],["DiDO","Coins"],["Qahwat Al Arab","Coins"],["HATO","Coins"],["Mekan","Coins"],["Muhabbo","Coins"],["YallaChat","Coins"],["Amar Lite","Coins"]];
+  const liveAppCatalog: Array<[string, string]> = [["BIGO LIVE","ماس/Beans"],["Poppo Live","كوينز"],["Likee","Diamonds"],["MICO","Diamonds"],["Tango","Coins"],["TikTok LIVE","Coins"],["StreamKar","Coins"],["LiveMe","Coins"],["Mango Live","Coins"],["JACO","Coins"],["Twitch","Bits"],["YouNow","Coins"],["Yalla","Gold"],["Yalla Ludo","Gold"],["WePlay","Coins"],["TopTop","Coins"],["SUGO","Coins"],["YoYo","Coins"],["YoHo","Coins"],["SoulChill","Coins"],["HelloYo","Coins"],["Hala","Coins"],["StarChat","Coins"],["Taka","Coins"],["PotaLive","Coins"],["Junko","Coins"],["Habi","Coins"],["Saya","Coins"],["Vone","Coins"],["MIGO Live","Coins"],["Amar","Coins"],["Yaahlan","Coins"],["SK Lite","Coins"],["Ligo Live","Coins"],["Tiki","Coins"],["Wyak","Coins"],["Hiya","Coins"],["ChillChat","Coins"],["FunUp","Coins"],["Chamet","Diamonds"],["Azar","Gems"],["LivU","Coins"],["Minichat","غير قابل للشحن"],["OmeTV","غير قابل للشحن"],["BuzzCast","Coins"],["Plamfy","Coins"],["GOGO LIVE","Coins"],["PandaLive","غير قابل للشحن"],["MeetMe","Coins"],["Peachat","Coins"],["Nozy","Coins"],["Veego","Coins"],["Waha","Coins"],["Asha Live","Coins"],["Vava.chat","Coins"],["Gem Space","غير قابل للشحن"],["Hago","Coins"],["Litmatch","Beans"],["Wakie","Coins"],["StarMaker","Coins"],["SuperLive","Coins"],["Crush Live","Coins"],["Pota Live","Coins"],["Xena Live","Coins"],["Spark Live","Diamonds"],["Ahlan","Coins"],["4Fun","Coins"],["Hawa","Coins"],["HalaMe","Coins"],["Wafa Ludo","Coins"],["Timo","Coins"],["PopUp","Coins"],["Koko","Coins"],["Tigo Live","Coins"],["Wigo Live","Coins"],["Kiko","Coins"],["BIBO","Coins"],["Catchii","Coins"],["Juno","Coins"],["Dana","Coins"],["Yoki","Coins"],["Haza","Coins"],["Chatna","Coins"],["Diya","Coins"],["Fomi Party","Coins"],["Rooh","Coins"],["SoulStar","Coins"],["Yami Star","Coins"],["Waki Star","Coins"],["Nimo TV","Coins"],["Uplive","Diamonds"],["Hakuna","غير قابل للشحن"],["Smule","VIP/Coins"],["Spoon","Spoon"],["SUGO Lite","Coins"],["Migu","Coins"],["Mimi","Coins"],["NiuChat","Coins"],["Waky Pro","Coins"],["Sohha","Coins"],["TanChat","Coins"],["TakaLite","Coins"],["Timo Lite","Coins"],["Timo Club","Coins"],["Layla","Coins"],["DiDO","Coins"],["Qahwat Al Arab","Coins"],["HATO","Coins"],["Mekan","Coins"],["Muhabbo","Coins"],["YallaChat","Coins"],["Amar Lite","Coins"]];
 
   const liveAppImageUrls: Record<string, string> = {
     "BIGO LIVE": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/88/0a/e5/880ae53a-131f-de0a-b9e2-fecb52ec57f8/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.jpg",
@@ -407,7 +407,6 @@ export default function App() {
     "Yami Star": "https://aslan.lol/uploads/service/1RTVwuNOXuOcl0637966131776369803_2306173.png",
     "Amar": "https://aslan.lol/uploads/service/c25kuZ2xsiLYXsm98288081735917667_6811417.jpg",
     "Layla": "https://aslan.lol/uploads/service/QQFfaXpaeqJFr9653466541716295707_2597725.jpg",
-    "Taka": "https://aslan.lol/uploads/service/eW5JB2ssDnsyjaV53658421701275612_4822824.jpg",
     "Waha": "https://aslan.lol/uploads/service/iINPOk0PH77q51a85871331706908760_5519572.jpeg",
     "Rooh": "https://aslan.lol/uploads/service/pu69DBH8d5FUIAY40403761766242480_8983890.jpeg",
     "Dana": "https://aslan.lol/uploads/service/p3rZZsXw5XMU1wG47929061763986238_1041178.jpg",
@@ -424,6 +423,18 @@ export default function App() {
     "StarMaker": "https://aslan.lol/uploads/service/Q2JLYzqHHRK1QZJ41411591706913913_6168667.png",
     "SoulStar": "https://aslan.lol/uploads/service/YsHu6OytW2EtnnW90681271738003502_9503116.jpg",
     "PotaLive": "https://aslan.lol/uploads/service/YOericjzncZx3YI88453991767872455_4458740.png",
+    "TikTok LIVE": "https://play-lh.googleusercontent.com/2o7iuqPe-0msP3DvNhzoOgNo4eZ6GkL_RtGVeKyBn5UBQAW5cw-GW5V3wDOHB1yTQuqWzrFLFOv2u4_5ea1uhg=w240-h480",
+    "Tiki": "https://play-lh.googleusercontent.com/6GhudAMgbdIOXg2wNda9R0xtp3THom7n0vO48ZpF6m7UYrMNxt0miUF8kbaIBL7rE-6bwQ6nOH09MUG9bdz5QOE=w240-h480",
+    "Minichat": "https://play-lh.googleusercontent.com/JkPn_Px-pLRf36Q_P0zWxrMAxp0VM-dfLPjmZnDVleaKxrG3fgBWHMmpIQahJdstAmpESvbWOtTIgp5-1c27gzo=w240-h480",
+    "ChillChat": "https://play-lh.googleusercontent.com/8w9Ype_aF_PIa31rVfSV0O9c5CZJp9RiSkKWnNdOvZKRp6VSeZzrgejdTPYMC7-46RB6Pb8FzwSQTH8r5AHr=w240-h480",
+    "MeetMe": "https://play-lh.googleusercontent.com/timZGctUBFh09V6LFxYLpOJvfQHi1J-0td_7FAUzAAFAuxoSYQ0FW3NeNGw3dbWky0AZCExQyRlReZiy5-pg=w240-h480",
+    "Gem Space": "https://play-lh.googleusercontent.com/UAvProivIQLALkB9xUSd7WH5hUBty_xIy7Z_qrcbhcKA-A6K811JgKPVr6ne_I8jCvXAVeHtyLGu8TQv7T9eBA=w240-h480",
+    "PandaLive": "https://play-lh.googleusercontent.com/HdFQmHog_nhbKJKqnxhyBVDoFeWGDSc5k6Tm_jynSQLvOJ_JQxyRq1otzFK26oTAv5_jz7luQ9vPgD6Sv7nrUw=w240-h480",
+    "Xena Live": "https://play-lh.googleusercontent.com/4nlW3UjzWlyTcD_20H8SWWefoNgonQvp2MsODMu9KQITlJdcRS-oMsIgXqGYsgRLrtb-AzTu52wmjKIK55kuvQ=w240-h480",
+    "Yalla Ludo": "https://play-lh.googleusercontent.com/_B8WTUQVNhy4frnK0ekTvxNUpYDL-HYfeJvM8jo7Zw58N-RoAWD2gC4ksVp5KDNdtiYDGBMo3DVBo8bcBkxBLw=w240-h480",
+    "Hawa": "https://aslan.lol/uploads/service/2fDSh9XlH1Qx8oa42606961679086513_7346106.png",
+    "SuperLive": "https://aslan.lol/uploads/service/1IPf7egeJx8j8ZN15284501685226358_2771893.png",
+    "Timo": "https://play-lh.googleusercontent.com/YEY8E2urQyB7PctD5YyZLa6TFqcHcI-7uUL_jZTfGOgKkxSSGUBbzhfZ7fezeS2eY1a2wQhol-9GSXir8-2jfQ=w240-h480",
   };
 
   async function importLiveAppCatalog() {
@@ -444,11 +455,11 @@ export default function App() {
           imageUrl: liveAppImageUrls[name] ?? oldData?.imageUrl ?? "",
           catalogVisible: true,
           packageQuantity: oldData?.packageQuantity ?? 1000,
-          price: hasExistingAdminPrice ? Number(oldData.price) : 0,
+          price: hasExistingAdminPrice && !isNotRechargeable ? Number(oldData.price) : 0,
           currency: hasExistingAdminPrice ? (oldData.currency ?? "TRY") : "TRY",
-          enabled: hasExistingAdminPrice ? (oldData.enabled === true) : false,
+          enabled: hasExistingAdminPrice && !isNotRechargeable ? (oldData.enabled === true) : false,
           minimumOrderAmount: oldData?.minimumOrderAmount ?? 1,
-          pricingNote: hasExistingAdminPrice ? (oldData.pricingNote ?? "سعر محفوظ من إعداد الإدارة") : "بانتظار تأكيد المورّد وسعر الباقة وطريقة الشحن؛ الخدمة غير مفعّلة للبيع حالياً.",
+          pricingNote: isNotRechargeable ? "لا توجد خدمة شحن خارجي مؤكدة أو التطبيق متوقف؛ العرض للمعرفة فقط ولا يمكن الطلب." : hasExistingAdminPrice ? (oldData.pricingNote ?? "سعر محفوظ من إعداد الإدارة") : "بانتظار تأكيد المورّد وسعر الباقة وطريقة الشحن؛ الخدمة غير مفعّلة للبيع حالياً.",
           fulfillment: "manual",
           sourceCatalog: "live-apps",
           updatedAt: serverTimestamp()

@@ -50,8 +50,12 @@ service cloud.firestore {
       let serviceDoc = get(servicePath).data;
       let customer = get(userPath).data;
       let customPrices = customer.get('customPrices', {});
+      let hasCustomPrice = customPrices is map
+        && customPrices.keys().hasAny([request.resource.data.serviceId]);
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
-      let packagePrice = customPrices.get(request.resource.data.serviceId, serviceDoc.get('price', 0));
+      let packagePrice = hasCustomPrice
+        ? customPrices[request.resource.data.serviceId]
+        : serviceDoc.get('price', 0);
       return serviceDoc.enabled == true
         && packageQuantity is int
         && packageQuantity >= 1

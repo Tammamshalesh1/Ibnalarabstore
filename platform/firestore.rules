@@ -62,8 +62,11 @@ service cloud.firestore {
         && packageQuantity % 1 == 0
         && packagePrice is number
         && packagePrice > 0
+        && packagePrice <= 100000000
         && request.resource.data.packageQuantity == packageQuantity
-        && request.resource.data.unitPrice == packagePrice / packageQuantity
+        && request.resource.data.unitPrice > 0
+        // Cross multiplication avoids division rounding differences in fractional unit prices.
+        && request.resource.data.unitPrice * packageQuantity == packagePrice
         && request.resource.data.currency == serviceDoc.currency;
     }
 
@@ -77,6 +80,7 @@ service cloud.firestore {
         && request.resource.data.get('customerName', '').size() <= 160
         && request.resource.data.status == 'pending'
         && request.resource.data.amount is number
+        && request.resource.data.amount > 0
         && request.resource.data.unitPrice is number
         && request.resource.data.quantity is number
         && request.resource.data.quantity % 1 == 0

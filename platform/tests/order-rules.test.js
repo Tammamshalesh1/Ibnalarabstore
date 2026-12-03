@@ -2,7 +2,7 @@ import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 
 const projectId = "demo-ibnalarabstore-rules";
 let testEnv;
@@ -25,19 +25,22 @@ beforeEach(async () => {
     await setDoc(doc(db, "users", "customer-1"), {
       uid: "customer-1",
       email: "customer@example.com",
+      displayName: "Test Customer",
       role: "customer"
     });
     await setDoc(doc(db, "services", "service-1"), {
       name: "Test top-up",
       enabled: true,
-      packageQuantity: 1,
+      packageQuantity: 3,
       price: 10,
       currency: "TRY"
     });
   });
 });
 
+// Matches the object passed to addDoc() by createOrder() in src/App.tsx.
 function validOrder(overrides = {}) {
+  const unitPrice = 10 / 3;
   return {
     userId: "customer-1",
     customerEmail: "customer@example.com",
@@ -46,9 +49,9 @@ function validOrder(overrides = {}) {
     serviceName: "Test top-up",
     target: "905555555555",
     quantity: 2,
-    packageQuantity: 1,
-    unitPrice: 10,
-    amount: 20,
+    packageQuantity: 3,
+    unitPrice,
+    amount: unitPrice * 2,
     currency: "TRY",
     status: "pending",
     createdAt: serverTimestamp(),
@@ -56,34 +59,117 @@ function validOrder(overrides = {}) {
   };
 }
 
-test("customer can create a valid order for an enabled service", async () => {
-  const db = testEnv.authenticatedContext("customer-1").firestore();
-  await assertSucceeds(setDoc(doc(db, "orders", "valid-order"), validOrder()));
+function customerDb(uid = "customer-1") {
+  return testEnv.authenticatedContext(uid).firestore();
+}
+
+test("customer can create the exact app order payload for an enabled packaged service", async () => {
+  await assertSucceeds(setDoc(doc(customerDb(), "orders", "valid-order"), validOrder()));
 });
 
-test("customer cannot create an order with a forged price or amount", async () => {
-  const db = testEnv.authenticatedContext("customer-1").firestore();
-  await assertFails(setDoc(doc(db, "orders", "forged-price"), validOrder({ unitPrice: 1, amount: 2 })));
+test("customer can create order using a numeric custom package price", async () => {
+  const customUnitPrice = 9.99 / 3;
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "customer-1"), {
+      uid: "customer-1", email: "customer@example.com", role: "customer",
+      customPrices: { "service-1": 9.99 }
+    });
+  });
+  await assertSucceeds(setDoc(doc(customerDb(), "orders", "custom-price-order"), validOrder({
+    unitPrice: customUnitPrice,
+    amount: customUnitPrice * 2
+  })));
+});
+
+test("customer can use public price when customPrices is absent", async () => {
+  await assertSucceeds(setDoc(doc(customerDb(), "orders", "public-price-order"), validOrder()));
+});
+
+test("customer cannot forge the unit price or amount", async () => {
+  await assertFails(setDoc(doc(customerDb(), "orders", "forged-price"), validOrder({
+    unitPrice: 1,
+    amount: 2
+  })));
+});
+
+test("customer cannot submit an amount inconsistent with price times quantity", async () => {
+  await assertFails(setDoc(doc(customerDb(), "orders", "forged-amount"), validOrder({ amount: 1 })));
+});
+
+test("customer cannot change service currency or package quantity", async () => {
+  await assertFails(setDoc(doc(customerDb(), "orders", "forged-currency"), validOrder({ currency: "USD" })));
+  await assertFails(setDoc(doc(customerDb(), "orders", "forged-package"), validOrder({ packageQuantity: 1 })));
 });
 
 test("customer cannot create an order for another user", async () => {
-  const db = testEnv.authenticatedContext("customer-1").firestore();
-  await assertFails(setDoc(doc(db, "orders", "other-user"), validOrder({ userId: "customer-2" })));
+  await assertFails(setDoc(doc(customerDb(), "orders", "other-user"), validOrder({ userId: "customer-2" })));
 });
 
 test("customer cannot order a disabled service", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "services", "service-1"), {
-      name: "Test top-up", enabled: false, packageQuantity: 1, price: 10, currency: "TRY"
+      name: "Test top-up", enabled: false, packageQuantity: 3, price: 10, currency: "TRY"
     });
   });
-  const db = testEnv.authenticatedContext("customer-1").firestore();
-  await assertFails(setDoc(doc(db, "orders", "disabled-service"), validOrder()));
+  await assertFails(setDoc(doc(customerDb(), "orders", "disabled-service"), validOrder()));
 });
 
-test("customer cannot create an order without a profile document", async () => {
-  const db = testEnv.authenticatedContext("customer-without-profile").firestore();
-  await assertFails(setDoc(doc(db, "orders", "missing-profile"), validOrder({
+test("customer cannot create an order without a matching profile document", async () => {
+  await assertFails(setDoc(doc(customerDb("customer-without-profile"), "orders", "missing-profile"), validOrder({
     userId: "customer-without-profile"
   })));
+});
+
+test("customer cannot add fields outside the order contract", async () => {
+  await assertFails(setDoc(doc(customerDb(), "orders", "extra-field"), validOrder({ role: "admin" })));
+});
+
+test("customer can read their own order but another customer cannot", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "orders", "private-order"), validOrder());
+  });
+  await assertSucceeds(getDoc(doc(customerDb(), "orders", "private-order")));
+  await assertFails(getDoc(doc(customerDb("customer-2"), "orders", "private-order")));
+});
+
+test("admin can read customer orders", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "admin-visible-order"), validOrder());
+  });
+  await assertSucceeds(getDoc(doc(customerDb("admin-1"), "orders", "admin-visible-order")));
+});
+
+test("customer orders query returns only the signed-in customer's orders", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "orders", "own-order"), validOrder());
+    await setDoc(doc(db, "orders", "other-order"), validOrder({ userId: "customer-2" }));
+  });
+  const db = customerDb();
+  const result = await assertSucceeds(getDocs(query(collection(db, "orders"), where("userId", "==", "customer-1"))));
+  assert.equal(result.size, 1);
+  assert.equal(result.docs[0].id, "own-order");
+});
+
+test("admin orders query supports the dashboard's newest-first ordering", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "admin-list-order"), validOrder());
+  });
+  const db = customerDb("admin-1");
+  const result = await assertSucceeds(getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc"))));
+  assert.equal(result.size, 1);
+});
+
+test("account creation binds users/{uid} to that authenticated UID and customer role", async () => {
+  const db = customerDb("new-customer");
+  await assertSucceeds(setDoc(doc(db, "users", "new-customer"), {
+    uid: "new-customer", email: "new@example.com", displayName: "", role: "customer", createdAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "users", "other-customer"), {
+    uid: "other-customer", email: "other@example.com", role: "customer", createdAt: serverTimestamp()
+  }));
 });

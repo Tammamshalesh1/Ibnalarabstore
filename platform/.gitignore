@@ -3,3 +3,6 @@ dist
 .env
 .env.local
 .firebase
+firestore-debug.log
+functions/lib/
+*.tsbuildinfo

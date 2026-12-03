@@ -112,3 +112,17 @@ header{position:relative}
 .service-catalog-price{font-size:10px;color:var(--muted);line-height:1.3}
 .service-catalog-state{font-size:9px;color:var(--muted);line-height:1.2}
 @media(max-width:380px){.service-catalog-grid{gap:7px}.service-catalog-card{min-height:120px;padding:8px 4px}.service-catalog-card img,.service-catalog-placeholder{width:44px;height:44px}.service-catalog-name{font-size:10px}}
+
+
+/* Global site search */
+.global-search-panel{margin:18px 0;padding:16px;border:1px solid var(--line,#293638);border-radius:16px;background:var(--panel,#111d20)}
+.global-search-panel>label{display:block;margin-bottom:8px;font-weight:800}
+.global-search-panel input{direction:rtl;text-align:right;background:var(--field,#172427);color:var(--text,#f5f7f8);border-color:var(--field-line,#354448)}
+.global-search-results{margin-top:12px;display:grid;gap:8px}
+.global-search-result{padding:11px 12px;border:1px solid var(--line,#293638);border-radius:11px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.global-search-result>div{min-width:0;overflow-wrap:anywhere}
+.global-search-result b{display:block;margin-top:4px}
+.global-search-result .muted{font-size:12px;overflow-wrap:anywhere}
+.global-search-kind{display:inline-block;font-size:11px;color:#55bfd2;font-weight:800}
+:root[data-theme="light"] .global-search-panel{background:#fff;border-color:#dce5ef}
+:root[data-theme="light"] .global-search-result{border-color:#e1e6ef}

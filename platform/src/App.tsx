@@ -144,7 +144,7 @@ export default function App() {
   }, [profile?.uid]);
 
   const visibleStoreCategories = storeCategories.filter(category =>
-    services.some(service => service.enabled && (categoryAliases[category] ?? [category]).includes(service.category))
+    services.some(service => (service.enabled || service.catalogVisible === true) && (categoryAliases[category] ?? [category]).includes(service.category))
   );
 
   const chosen = useMemo(() => {
@@ -358,7 +358,7 @@ export default function App() {
 
   const liveAppImageUrls: Record<string, string> = {
     "BIGO LIVE": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/88/0a/e5/880ae53a-131f-de0a-b9e2-fecb52ec57f8/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.jpg",
-    "Poppo Live": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/71/12/81/71128129-ffd5-3a09-be9e-fae0170d4a13/Placeholder.mill/1200x630wa.jpg",
+    "Poppo Live": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/f8/60/fa/f860fa6b-8855-cd9e-8ab2-cc4fac9937d1/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.jpg",
     "Yalla": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/a2/00/9e/a2009e68-2d3c-b86e-0b56-2a53e2fadbb7/AppIcon-Yalla-0-0-1x_U007ephone-0-1-0-sRGB-85-220.png/1200x630wa.png",
     "SoulChill": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/cb/0b/b2/cb0bb2f6-b966-4d12-13d1-dcf509058aec/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/1200x630wa.png",
     "SUGO": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/29/13/e8/2913e8bd-3106-6bd7-cd10-34366fae53ad/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/0x0ss-85.png",
@@ -366,7 +366,6 @@ export default function App() {
     "DiDO": "https://play-lh.googleusercontent.com/ghQqcMLz63G-DCXOFqcKzfh7QKIc0YZRaecjmztsOKsnZg42GlDU9oQSpWcJzGzIfUw9VNghMmyvm4A0uoKn=w240-h480",
     "YallaChat": "https://play-lh.googleusercontent.com/YAY-iboURsyUx6zsfahyhipS7Q139Zhx5IwShLjMPuJqZQJsya_DHvQlTbX-zkZAU7PaIWjT4V2ADGo7q4GYHQ=w240-h480",
     "Tango": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/Tango_live_logo.svg/3840px-Tango_live_logo.svg.png",
-    "Haza": "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/d4/6f/39/d46f3950-8a05-1afd-85d3-dcc4a55e5d14/Placeholder.mill/1200x630wa.jpg",
     "YoYo": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ab/60/d3/ab60d3fa-f86c-bb15-2967-061ebed071a7/AppIcon-1x_U007emarketing-0-6-0-0-0-85-220-0.png/1200x630wa.png",
     "StarChat": "https://is2-ssl.mzstatic.com/image/thumb/Purple116/v4/75/22/96/75229692-4ab2-40bc-3e2a-5038331bc7e5/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
     "TopTop": "https://is1-ssl.mzstatic.com/image/thumb/Purple116/v4/0c/06/8f/0c068ff4-afca-2788-a3c4-603ca0f678dc/AppIcon-0-0-1x_U007emarketing-0-0-0-5-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/1200x630wa.png",
@@ -402,6 +401,17 @@ export default function App() {
     "Ahlan": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/97/90/45/979045ad-f927-4cca-79ab-1c2d4fe6b86a/AppIcon-0-0-1x_U007emarketing-0-6-0-0-sRGB-0-85-220.png/1200x630wa.png",
     "Saya": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/4c/50/28/4c502826-6482-0304-116e-f1e98b70a9e3/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/1200x630wa.png",
     "Junko": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c6/e3/c2/c6e3c21a-45c2-2874-246d-4b48107b6c00/AppIcon-1x_U007emarketing-0-5-85-220-0.png/1200x630wa.png"
+    "YoHo": "https://media.zid.store/34b13695-12b9-48e8-a540-4dd908e060da/e7ecc392-3c5f-45f2-88ed-41d08f97b73c.png",
+    "Habi": "https://aslan.lol/uploads/service/44f3NcyrhdY4rrG91338611729196873_1471503.jpg",
+    "Waki Star": "https://aslan.lol/uploads/service/3IrBIxzoHg6qAuW11428031776178050_7853480.jpeg",
+    "Yami Star": "https://aslan.lol/uploads/service/1RTVwuNOXuOcl0637966131776369803_2306173.png",
+    "Amar": "https://aslan.lol/uploads/service/c25kuZ2xsiLYXsm98288081735917667_6811417.jpg",
+    "Layla": "https://aslan.lol/uploads/service/QQFfaXpaeqJFr9653466541716295707_2597725.jpg",
+    "Taka": "https://aslan.lol/uploads/service/eW5JB2ssDnsyjaV53658421701275612_4822824.jpg",
+    "Waha": "https://aslan.lol/uploads/service/iINPOk0PH77q51a85871331706908760_5519572.jpeg",
+    "Rooh": "https://aslan.lol/uploads/service/pu69DBH8d5FUIAY40403761766242480_8983890.jpeg",
+    "Dana": "https://aslan.lol/uploads/service/p3rZZsXw5XMU1wG47929061763986238_1041178.jpg",
+    "4Fun": "https://aslan.lol/uploads/service/9i4Pcnmydz26wa890225621694432370_8526367.jpeg",
   };
 
   async function importLiveAppCatalog() {
@@ -420,6 +430,7 @@ export default function App() {
           name: name + (isNotRechargeable ? " — غير قابل للشحن المباشر" : " — شحن " + currencyType),
           category: "تطبيقات بث ومحادثة",
           imageUrl: liveAppImageUrls[name] ?? oldData?.imageUrl ?? "",
+          catalogVisible: true,
           packageQuantity: oldData?.packageQuantity ?? 1000,
           price: hasExistingAdminPrice ? Number(oldData.price) : 0,
           currency: hasExistingAdminPrice ? (oldData.currency ?? "TRY") : "TRY",
@@ -431,7 +442,7 @@ export default function App() {
           updatedAt: serverTimestamp()
         }, { merge: true });
       }
-      setNotice(`تم تجهيز ${liveAppCatalog.length} تطبيقاً، وربط ${Object.keys(liveAppImageUrls).length} صورة أصلية موثقة. الخدمات التي لا تتوفر لها صورة مؤكدة ستظهر باسمها دون شعار بديل. الخدمات الجديدة غير مفعّلة للبيع حتى تضيف الإدارة السعر وتتحقق من المورّد.`);
+      setNotice(`تم استيراد ${liveAppCatalog.length} تطبيقاً إلى كتالوج العملاء، وربط ${Object.keys(liveAppImageUrls).length} صورة متاحة. ستظهر الخدمات غير المسعّرة للعميل بحالة غير متاحة حالياً، ولن يمكن طلبها حتى تفعيلها بعد التحقق من السعر والمورّد.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة كتالوج التطبيقات"); }
     finally { setBusy(false); }
   }
@@ -1020,15 +1031,15 @@ export default function App() {
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             {activeCategory === "قسم الدردشة" && <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(112px,1fr))",gap:12,marginBottom:16}}>
-              {services.filter(s => s.enabled && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" key={s.id} onClick={() => { setSelected(s.id); setQuantity("1"); }} style={{border:"1px solid var(--border)",borderRadius:14,padding:10,background:selected===s.id?"var(--accent-soft)":"var(--card)",color:"var(--text)",display:"flex",flexDirection:"column",alignItems:"center",gap:8,cursor:"pointer"}}>
+              {services.filter(s => (s.enabled || s.catalogVisible === true) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); }} style={{border:"1px solid var(--border)",borderRadius:14,padding:10,background:selected===s.id?"var(--accent-soft)":"var(--card)",color:"var(--text)",display:"flex",flexDirection:"column",alignItems:"center",gap:8,cursor:s.enabled?"pointer":"not-allowed",opacity:s.enabled?1:0.62}}>
                 {s.imageUrl ? <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" style={{width:64,height:64,objectFit:"contain",borderRadius:14,background:"#fff"}} /> : <span style={{width:64,height:64,borderRadius:14,display:"grid",placeItems:"center",background:"var(--surface)",fontSize:22,fontWeight:700}}>{s.name.slice(0,2)}</span>}
                 <span style={{fontSize:12,fontWeight:700,textAlign:"center",lineHeight:1.4}}>{s.name.replace(/ — شحن .+$/,"")}</span>
-                {selected===s.id && <span style={{fontSize:11}}>تم الاختيار</span>}
+                {selected===s.id && <span style={{fontSize:11}}>تم الاختيار</span>}{!s.enabled && <span style={{fontSize:10,color:"var(--muted)"}}>غير متاح حالياً</span>}
               </button>)}
             </div>}
             {services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).length ? <section className="page-card">
               <form onSubmit={createOrder}>
-                <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.allowCustomAmount ? s.name + " — مبلغ حسب الفاتورة" : s.name + " — باقة " + (s.packageQuantity ?? 1) + " بـ " + money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
+                <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => s.enabled && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.allowCustomAmount ? s.name + " — مبلغ حسب الفاتورة" : s.name + " — باقة " + (s.packageQuantity ?? 1) + " بـ " + money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
                 {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الباقة: {money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
                 {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الوحدة الواحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
                 {chosen && !chosen.allowCustomAmount && Number(chosen.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة الإضافية: {money(Number(chosen.serviceFee),chosen.currency)}</p>}

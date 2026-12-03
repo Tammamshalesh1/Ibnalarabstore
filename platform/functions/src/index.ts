@@ -111,6 +111,9 @@ export const adminChangeOrderStatus = onCall({ region: "europe-west3" }, async (
     if (order.status === "completed" && status !== "completed") {
       throw new HttpsError("failed-precondition", "لا يمكن تغيير حالة طلب مكتمل.");
     }
+    if (order.status === "rejected" && status === "completed") {
+      throw new HttpsError("failed-precondition", "لا يمكن إكمال طلب مرفوض؛ أنشئ طلباً جديداً بعد المراجعة.");
+    }
     if (status === "completed" && order.status !== "completed") {
       const uid = String(order.userId || "");
       const currency = String(order.currency || "");

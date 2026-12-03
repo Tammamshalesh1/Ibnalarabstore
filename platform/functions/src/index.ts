@@ -31,6 +31,10 @@ export const adminSetWalletSettings = onCall({ region: "europe-west3" }, async (
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(walletRef);
     const old = snap.data() || {};
+    const existingDebts = old.debts || {};
+    if (walletType === "prepaid" && Object.values(existingDebts).some((value) => Number(value) > 0)) {
+      throw new HttpsError("failed-precondition", "لا يمكن تحويل المحفظة إلى مسبقة الدفع قبل تسوية جميع الديون.");
+    }
     tx.set(walletRef, {
       walletType, creditLimit, creditLimitCurrency,
       balances: old.balances || { TRY: 0, USD: 0, SYP: 0 },

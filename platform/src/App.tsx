@@ -570,7 +570,8 @@ export default function App() {
     { id: "sy-landline", name: "فاتورة الهاتف الأرضي — السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
     { id: "sy-internet-adsl", name: "فاتورة الإنترنت ADSL — السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
     { id: "sy-syriatel-bill", name: "فاتورة خط Syriatel المفوتر", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
-    { id: "sy-mtn-bill", name: "فاتورة خط MTN Syria (مرحلة انتقالية)", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 }
+    { id: "sy-mtn-bill", name: "فاتورة خط MTN Syria (مرحلة انتقالية)", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
+
     // Zain Jordan: published prepaid internet bundles (JOD; promotional prices/eligibility can change).
     { id: "jo-zain-500mb-30d", name: "زين الأردن — 500MB / 30 يوم", category: "باقات زين - الأردن", currency: "JOD", price: 2, serviceFee: 4, packageQuantity: 1 },
     { id: "jo-zain-40gb-30d", name: "زين الأردن — 40GB / 30 يوم (عرض أول 3 اشتراكات)", category: "باقات زين - الأردن", currency: "JOD", price: 4, serviceFee: 4, packageQuantity: 1 },

@@ -175,21 +175,21 @@ export default function App() {
           const img = new Image();
           img.onerror = () => reject(new Error("صيغة الصورة غير مدعومة."));
           img.onload = () => {
-            const scale = Math.min(1, 720 / Math.max(img.width, img.height));
+            const scale = Math.min(1, 480 / Math.max(img.width, img.height));
             const canvas = document.createElement("canvas");
             canvas.width = Math.max(1, Math.round(img.width * scale));
             canvas.height = Math.max(1, Math.round(img.height * scale));
             const ctx = canvas.getContext("2d");
             if (!ctx) { reject(new Error("تعذر تجهيز الصورة.")); return; }
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL("image/webp", 0.72));
+            resolve(canvas.toDataURL("image/webp", 0.55));
           };
           img.src = String(reader.result);
         };
         reader.readAsDataURL(file);
       });
-      if (dataUrl.length > 850000) throw new Error("الصورة كبيرة بعد الضغط؛ جرّب صورة أصغر.");
       const images = { ...categoryImages, [category]: dataUrl };
+      if (Object.values(images).reduce((sum, image) => sum + image.length, 0) > 850000) throw new Error("وصلت صور الأقسام إلى الحد المجاني المتاح لهذا الملف. قلّل حجم الصور أو أزل صورة قديمة أولاً.");
       await setDoc(doc(db, "settings", "categoryImages"), { images, updatedAt: serverTimestamp() }, { merge: true });
       setNotice("تم رفع صورة القسم بنجاح.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر رفع الصورة"); }
@@ -463,7 +463,7 @@ export default function App() {
         <h3>إضافة خدمة جديدة</h3>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
-          <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}><option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
+          <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
           <div className="two"><label>كمية الباقة (مثلاً 500 ماسة)<input type="number" min="1" step="1" value={newPackageQuantity} onChange={e => setNewPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label></div><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label>
           <button disabled={busy}>إضافة الخدمة</button>
         </form>

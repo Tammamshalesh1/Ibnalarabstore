@@ -104,7 +104,7 @@ export default function App() {
 
   useEffect(() => {
     if (!user) { setServices([]); setOrders([]); return; }
-    const serviceQuery = profile?.role === "admin" ? query(collection(db, "services")) : query(collection(db, "services"), where("enabled", "==", true));
+    const serviceQuery = query(collection(db, "services"));
     const unsubServices = onSnapshot(serviceQuery, snap =>
       setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
       e => setError("تعذر تحميل الخدمات: " + e.message));

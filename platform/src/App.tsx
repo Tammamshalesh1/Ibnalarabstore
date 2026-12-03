@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
-import { auth } from "./firebase";
+import { auth, db } from "./firebase";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -16,7 +17,16 @@ export default function App() {
     e.preventDefault();
     setBusy(true); setError("");
     try {
-      if (mode === "register") await createUserWithEmailAndPassword(auth, email, password);
+      if (mode === "register") {
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        await setDoc(doc(db, "users", credential.user.uid), {
+          uid: credential.user.uid,
+          email: credential.user.email ?? email,
+          displayName: "",
+          role: "customer",
+          createdAt: serverTimestamp()
+        });
+      }
       else await signInWithEmailAndPassword(auth, email, password);
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر إتمام العملية");

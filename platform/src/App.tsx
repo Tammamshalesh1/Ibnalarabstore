@@ -7,7 +7,7 @@ import {
 } from "firebase/firestore";
 
 type Profile = { uid: string; email: string; displayName?: string; role: "customer" | "admin" };
-type Service = { id: string; name: string; category: string; description?: string; price: number; currency: string; enabled: boolean };
+type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean };
 type Order = { id: string; userId: string; serviceId: string; serviceName: string; target: string; quantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
 
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
@@ -32,6 +32,7 @@ export default function App() {
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("شحن ألعاب");
   const [newPrice, setNewPrice] = useState("0");
+  const [newPackageQuantity, setNewPackageQuantity] = useState("500");
   const [newCurrency, setNewCurrency] = useState("TRY");
 
   useEffect(() => onAuthStateChanged(auth, async current => {
@@ -81,13 +82,15 @@ export default function App() {
   async function createOrder(e: React.FormEvent) {
     e.preventDefault(); if (!user || !chosen) return;
     const qty = Number(quantity);
-    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000) { setError("أدخل كمية صحيحة من 1 إلى 100000."); return; }
-    const total = Math.round(chosen.price * qty * 100) / 100;
+    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000) { setError("أدخل كمية صحيحة من 1 إلى 100000000."); return; }
+    const packageQuantity = chosen.packageQuantity ?? 1;
+    const unitPrice = chosen.price / packageQuantity;
+    const total = unitPrice * qty;
     setBusy(true); setError(""); setNotice("");
     try {
       await addDoc(collection(db, "orders"), {
         userId: user.uid, serviceId: chosen.id, serviceName: chosen.name,
-        target: target.trim(), quantity: qty, unitPrice: chosen.price, amount: total, currency: chosen.currency,
+        target: target.trim(), quantity: qty, packageQuantity, unitPrice, amount: total, currency: chosen.currency,
         status: "pending", createdAt: serverTimestamp()
       });
       setTarget(""); setQuantity("1"); setSelected(""); setNotice("تم إرسال طلبك بنجاح، وهو الآن قيد المراجعة.");
@@ -98,8 +101,11 @@ export default function App() {
   async function addService(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
-      await addDoc(collection(db, "services"), { name: newName.trim(), category: newCategory, price: Number(newPrice), currency: newCurrency, enabled: true, createdAt: serverTimestamp() });
-      setNewName(""); setNewPrice("0"); setNotice("تمت إضافة الخدمة.");
+      const packageQuantity = Number(newPackageQuantity);
+      const packagePrice = Number(newPrice);
+      if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || packageQuantity > 100000000 || !Number.isFinite(packagePrice) || packagePrice <= 0) { setError("أدخل كمية باقة وسعراً صحيحين أكبر من الصفر."); setBusy(false); return; }
+      await addDoc(collection(db, "services"), { name: newName.trim(), category: newCategory, packageQuantity, price: packagePrice, currency: newCurrency, enabled: true, createdAt: serverTimestamp() });
+      setNewName(""); setNewPrice("0"); setNewPackageQuantity("500"); setNotice("تمت إضافة الخدمة.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة الخدمة"); }
     finally { setBusy(false); }
   }
@@ -136,11 +142,11 @@ export default function App() {
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
           <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}><option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
-          <div className="two"><label>السعر<input type="number" min="0" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
+          <div className="two"><label>كمية الباقة (مثلاً 500 ماسة)<input type="number" min="1" step="1" value={newPackageQuantity} onChange={e => setNewPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label></div><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label>
           <button disabled={busy}>إضافة الخدمة</button>
         </form>
         <h3>الخدمات المفعّلة</h3>
-        {services.length ? services.map(s => <div className="service-row" key={s.id}><div><b>{s.name}</b><p className="muted">{s.category} · {money(s.price,s.currency)}</p></div><button className="secondary small" onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
+        {services.length ? services.map(s => <div className="service-row" key={s.id}><div><b>{s.name}</b><p className="muted">{s.category} · باقة {s.packageQuantity ?? 1} · {money(s.price,s.currency)}</p></div><button className="secondary small" onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
       </> : profile?.role === "admin" ? <>
         <h3>طلبات العملاء</h3>
         {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
@@ -148,9 +154,10 @@ export default function App() {
         <div className="notice">المحفظة: ستُفعّل بعد إعداد آلية الرصيد الآمنة. لا يوجد حالياً إيداع أو خصم آلي.</div>
         <h3>طلب خدمة</h3>
         <form onSubmit={createOrder}>
-          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.map(s => <option key={s.id} value={s.id}>{s.name} — {money(s.price,s.currency)}</option>)}</select></label>
-          {chosen && <p className="muted">سعر الوحدة: {money(chosen.price,chosen.currency)}</p>}
-          <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
+          <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر من الخدمات المتاحة</option>{services.map(s => <option key={s.id} value={s.id}>{s.name} — باقة {s.packageQuantity ?? 1} بـ {money(s.price,s.currency)}</option>)}</select></label>
+          {chosen && <p className="muted">سعر الباقة: {money(chosen.price,chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
+          {chosen && <p className="muted">سعر الوحدة الواحدة: {money(chosen.price / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
+          <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>
           {chosen && <div className="total-box"><span>الإجمالي</span><strong>{money(chosen.price * Math.max(0, Number(quantity) || 0), chosen.currency)}</strong></div>}
           <label>الرقم أو معرّف الحساب / تفاصيل الطلب<input value={target} onChange={e => setTarget(e.target.value)} required /></label>
           <button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>

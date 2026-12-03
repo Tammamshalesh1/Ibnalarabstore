@@ -40,7 +40,7 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState("");
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "wallets">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets">("services");
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("شحن ألعاب");
   const [newPrice, setNewPrice] = useState("0");
@@ -64,6 +64,7 @@ export default function App() {
   const [walletTypeEdit, setWalletTypeEdit] = useState<"prepaid" | "postpaid">("prepaid");
   const [walletCreditLimit, setWalletCreditLimit] = useState("0");
   const [walletCreditCurrency, setWalletCreditCurrency] = useState("TRY");
+  const [userSearch, setUserSearch] = useState("");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -268,7 +269,7 @@ export default function App() {
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إعدادات المحافظ</button></nav>}
+      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button></nav>}
       {profile?.role === "admin" && adminTab === "services" ? <>
         <h3>إضافة خدمة جديدة</h3>
         <form onSubmit={addService}>
@@ -286,8 +287,13 @@ export default function App() {
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</b><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
+      </> : profile?.role === "admin" && adminTab === "users" ? <>
+        <h3>إدارة المستخدمين</h3>
+        <p className="muted">عرض حسابات المسجلين في المنصة والانتقال مباشرة إلى إدارة محفظة كل مستخدم.</p>
+        <label>بحث بالبريد الإلكتروني أو الاسم أو رقم الحساب<input value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="اكتب للبحث..." /></label>
+        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.uid}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><button className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}
       </> : profile?.role === "admin" && adminTab === "wallets" ? <>
-        <h3>إعداد نوع المحفظة والحد الائتماني</h3>
+        <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته وحده الائتماني.</p>
         <form onSubmit={saveWalletSettings}>
           <label>اختر المستخدم<select value={walletTarget} onChange={e => setWalletTarget(e.target.value)} required><option value="">اختر حساباً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
           <label>نوع المحفظة<select value={walletTypeEdit} onChange={e => setWalletTypeEdit(e.target.value as "prepaid" | "postpaid")}><option value="prepaid">مسبقة الدفع</option><option value="postpaid">آجلة الدفع</option></select></label>

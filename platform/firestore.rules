@@ -47,19 +47,19 @@ service cloud.firestore {
     function orderPricingIsValid() {
       let servicePath = /databases/$(database)/documents/services/$(request.resource.data.serviceId);
       let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
-      let service = get(servicePath).data;
+      let serviceDoc = get(servicePath).data;
       let customer = get(userPath).data;
       let customPrices = customer.get('customPrices', {});
-      let packageQuantity = service.get('packageQuantity', 1);
-      let packagePrice = customPrices.get(request.resource.data.serviceId, service.get('price', 0));
-      return service.enabled == true
+      let packageQuantity = serviceDoc.get('packageQuantity', 1);
+      let packagePrice = customPrices.get(request.resource.data.serviceId, serviceDoc.get('price', 0));
+      return serviceDoc.enabled == true
         && packageQuantity is int
         && packageQuantity >= 1
         && packagePrice is number
         && packagePrice > 0
         && request.resource.data.packageQuantity == packageQuantity
         && request.resource.data.unitPrice == packagePrice / packageQuantity
-        && request.resource.data.currency == service.currency;
+        && request.resource.data.currency == serviceDoc.currency;
     }
 
     match /orders/{orderId} {

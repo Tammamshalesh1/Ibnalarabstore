@@ -8,7 +8,7 @@ import {
 
 type Profile = { uid: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
 type Service = { id: string; name: string; category: string; description?: string; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number };
-type Order = { id: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; amount: number; currency: string; status: string; createdAt?: any; };
+type Order = { id: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
@@ -525,7 +525,7 @@ export default function App() {
     { id: "tr-turk-telekom-prepaid", name: "Türk Telekom Mobil — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - تركيا", currency: "TRY", serviceFee: 75 },
     { id: "tr-vodafone-prepaid", name: "Vodafone Türkiye — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - تركيا", currency: "TRY", serviceFee: 75 },
     { id: "sy-syriatel-prepaid", name: "Syriatel — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - سوريا", currency: "SYP", serviceFee: 300 },
-    { id: "sy-mtn-prepaid", name: "MTN Syria — شحن رصيد وباقات مسبقة الدفع", category: "شحن رصيد الهاتف - سوريا", currency: "SYP", serviceFee: 300 },
+    { id: "sy-mtn-prepaid", name: "MTN Syria — شحن رصيد (مرحلة انتقالية)", category: "شحن رصيد الهاتف - سوريا", currency: "SYP", serviceFee: 300 },
 
     // Turkey electricity distributors. No generic duplicate service: choose the distributor printed on the bill.
     { id: "tr-electricity-bedas", name: "كهرباء BEDAŞ — إسطنبول الأوروبية", category: "فواتير الكهرباء - تركيا", currency: "TRY", serviceFee: 75 },
@@ -550,7 +550,7 @@ export default function App() {
     { id: "tr-water-gaski", name: "مياه GASKİ — غازي عنتاب", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
     { id: "tr-water-isu", name: "مياه İSU — كوجالي", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
     { id: "tr-water-asat", name: "مياه ASAT — أنطاليا", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
-    { id: "tr-water-aski-izmir", name: "مياه ASKİ — أيدن", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
+    { id: "tr-water-aski-aydin", name: "مياه ASKİ — أيدن", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
     { id: "tr-water-saski", name: "مياه SASKİ — صقاريا", category: "فواتير المياه - تركيا", currency: "TRY", serviceFee: 75 },
 
     // Turkey mobile, fixed-line and home internet invoices.
@@ -570,19 +570,22 @@ export default function App() {
     { id: "sy-landline", name: "فاتورة الهاتف الأرضي — السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
     { id: "sy-internet-adsl", name: "فاتورة الإنترنت ADSL — السورية للاتصالات", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
     { id: "sy-syriatel-bill", name: "فاتورة خط Syriatel المفوتر", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 },
-    { id: "sy-mtn-bill", name: "فاتورة خط MTN Syria", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 }
+    { id: "sy-mtn-bill", name: "فاتورة خط MTN Syria (مرحلة انتقالية)", category: "فواتير الهاتف والإنترنت - سوريا", currency: "SYP", serviceFee: 300 }
   ];
 
   async function importTelecomUtilityCatalog() {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
+      // إيقاف الإدخالات العامة القديمة حتى لا تظهر مع مزودي المناطق المحددين.
+      await setDoc(doc(db, "services", "tr-electricity-general"), { enabled: false, category: "مؤرشف - لا تعرض" }, { merge: true });
+      await setDoc(doc(db, "services", "tr-water-general"), { enabled: false, category: "مؤرشف - لا تعرض" }, { merge: true });
       for (const item of telecomUtilityCatalog) {
         await setDoc(doc(db, "services", item.id), {
           name: item.name, category: item.category, packageQuantity: 1, price: 1,
           currency: item.currency, enabled: true, allowCustomAmount: true,
           minimumOrderAmount: 1, serviceFee: item.serviceFee, fulfillment: "manual",
-          description: "أدخل مبلغ الشحن أو الفاتورة كما يظهر لدى الجهة. تضاف رسوم الخدمة الثابتة بشكل منفصل. تحقق الإدارة من الرقم والمبلغ قبل التنفيذ. أسماء الباقات وعروض المشغل تتغير؛ لا يتم اعتماد باقة غير متاحة لدى المصدر.",
+          description: item.id.includes("mtn") ? "خدمة انتقالية لخطوط MTN القائمة فقط؛ وقعت التسوية النهائية لخروج MTN، وفازت زين بالرخصة الجديدة، والإطلاق التجاري مستهدف في الربع الأول من 2027. يجب تأكيد قبول الرقم والشحن يدوياً قبل التحصيل. أدخل مبلغ الرصيد أو الفاتورة كما يظهر لدى الجهة." : "أدخل مبلغ الشحن أو الفاتورة كما يظهر لدى الجهة. تضاف رسوم الخدمة الثابتة بشكل منفصل. تحقق الإدارة من الرقم والمبلغ قبل التنفيذ. الباقات الفعلية تتغير حسب الخط والمنطقة؛ لا نعتمد سعراً أو باقة غير مؤكدة من المصدر.",
           pricingNote: item.currency === "TRY" ? "رسوم الخدمة المضافة: 75 TRY فوق مبلغ الفاتورة/الشحن" : "رسوم الخدمة المضافة: 300 SYP فوق مبلغ الفاتورة/الشحن",
           createdAt: serverTimestamp()
         }, { merge: true });
@@ -896,7 +899,7 @@ export default function App() {
         {editingService === s.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}</div></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>طلبات العملاء</h3>
-        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p><p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
+        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</b><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
@@ -939,7 +942,7 @@ export default function App() {
                 <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.allowCustomAmount ? s.name + " — مبلغ حسب الفاتورة" : s.name + " — باقة " + (s.packageQuantity ?? 1) + " بـ " + money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
                 {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الباقة: {money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
                 {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الوحدة الواحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
-                {chosen?.allowCustomAmount ? <label>مبلغ الفاتورة / قيمة الرصيد ({chosen.currency})<input type="number" inputMode="decimal" min={chosen.minimumOrderAmount ?? 1} max="100000000" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} required /></label> : <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>}
+                {chosen?.allowCustomAmount ? <><label>مبلغ الفاتورة / قيمة الرصيد ({chosen.currency})<input type="number" inputMode="decimal" min={chosen.minimumOrderAmount ?? 1} max="100000000" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} required /></label><p className="muted">رسوم الخدمة الإضافية: {money(Number(chosen.serviceFee ?? 0),chosen.currency)}</p></> : <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>}
                 {chosen && <div className="total-box"><span>الإجمالي {chosen.allowCustomAmount ? "(المبلغ + رسوم الخدمة)" : "(حد أدنى 500 TRY)"}</span><strong>{money(chosen.allowCustomAmount ? Math.max(Number(chosen.minimumOrderAmount ?? 1), Number(billingAmount) || 0) + Number(chosen.serviceFee ?? 0) : Math.max(500, (Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0)), chosen.currency)}</strong></div>}
                 <label>{chosen?.allowCustomAmount ? "رقم الهاتف / رقم الاشتراك أو الفاتورة" : "الرقم أو معرّف الحساب / تفاصيل الطلب"}<input value={target} onChange={e => setTarget(e.target.value)} required /></label><button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
               </form>

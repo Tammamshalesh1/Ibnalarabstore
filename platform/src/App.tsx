@@ -418,7 +418,7 @@ export default function App() {
           updatedAt: serverTimestamp()
         }, { merge: true });
       }
-      setNotice(`تم تجهيز ${liveAppCatalog.length} تطبيقاً في كتالوج الدردشة والبث دون تكرار. الخدمات الجديدة غير مفعّلة للبيع حتى تضيف الإدارة السعر وتتحقق من المورّد. الأسعار القديمة التجريبية أزيلت من الخدمات المستوردة سابقاً.`);
+      setNotice(`تم تجهيز ${liveAppCatalog.length} تطبيقاً، وربط ${Object.keys(liveAppImageUrls).length} صورة أصلية موثقة. الخدمات التي لا تتوفر لها صورة مؤكدة ستظهر باسمها دون شعار بديل. الخدمات الجديدة غير مفعّلة للبيع حتى تضيف الإدارة السعر وتتحقق من المورّد.`);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة كتالوج التطبيقات"); }
     finally { setBusy(false); }
   }

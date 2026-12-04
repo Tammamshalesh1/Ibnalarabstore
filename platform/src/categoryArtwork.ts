@@ -1,57 +1,57 @@
-const palettes: Record<string, [string, string, string]> = {
-  "باقات زين - الأردن": ["#0b8f83", "#63e6be", "#063f49"],
-  "باقات زين - العراق": ["#b87922", "#ffd166", "#633b12"],
-  "قسم الأرصدة": ["#1677d2", "#75c7ff", "#123b78"],
-  "قسم الدردشة": ["#8b5cf6", "#d8b4fe", "#43217e"],
-  "قسم الألعاب": ["#e34b77", "#ffb4c8", "#721d4b"],
-  "Google Play": ["#168b82", "#8be4cf", "#07534f"],
-  "ITUNES": ["#7956d8", "#c7b4ff", "#38216f"],
-  "العملات الرقمية والبطاقات الإلكترونية": ["#bd8a2c", "#ffe08a", "#624315"],
-  "عالم اشتراكات الـ TV": ["#3868c8", "#9cbcff", "#1c3472"],
-  "MTC & ALFA": ["#bd3d43", "#ff9b9f", "#681e2a"],
-  "دعم السوشيال ميديا": ["#267bc2", "#8bd5ff", "#123f70"],
-  "متابعين تيك توك": ["#333344", "#9ea0b8", "#101018"],
-  "أرقام مغربية مكفولة": ["#bd4545", "#ffc1a6", "#672326"],
-  "فك حظر واتساب": ["#169c69", "#8be6b1", "#07583d"],
-  "شحن رصيد الهاتف - تركيا": ["#df4b4b", "#ffaaa0", "#792525"],
-  "شحن رصيد الهاتف - سوريا": ["#238b62", "#9be3a7", "#145236"],
-  "فواتير الكهرباء - تركيا": ["#d99a25", "#ffe28a", "#71450d"],
-  "فواتير المياه - تركيا": ["#258ac6", "#a3e4ff", "#16496e"],
-  "فواتير الهاتف والإنترنت - تركيا": ["#5866c9", "#b7c1ff", "#292e75"],
-  "فواتير الكهرباء - سوريا": ["#c58b28", "#ffe09a", "#6b4813"],
-  "فواتير المياه - سوريا": ["#2589a8", "#a4eaff", "#164d63"],
-  "فواتير الهاتف والإنترنت - سوريا": ["#5570ba", "#b6c9ff", "#293b75"]
+type Art = { colors: [string,string,string,string]; icon: string; accent: string };
+
+const designs: Record<string, Art> = {
+  "باقات زين - الأردن": { colors:["#052e35","#087e78","#3df0c2","#b5fff0"], accent:"#63f4d1", icon:'<path d="M200 74 285 111v77c0 66-38 111-85 139-47-28-85-73-85-139v-77z"/><path d="m157 195 29 29 59-66"/><path d="M200 32v25M70 200h25M305 200h25"/>' },
+  "باقات زين - العراق": { colors:["#38220a","#9a5a13","#ffca63","#fff0c2"], accent:"#ffd16e", icon:'<path d="M200 74 285 111v77c0 66-38 111-85 139-47-28-85-73-85-139v-77z"/><path d="M200 128v88M157 172h86M168 245l32 29 32-29"/><path d="M88 93 66 71M312 93l22-22"/>' },
+  "قسم الأرصدة": { colors:["#08264b","#126fc2","#72d5ff","#c7efff"], accent:"#83dcff", icon:'<rect x="116" y="66" width="168" height="268" rx="28"/><path d="M143 111h114v145H143z"/><path d="M166 145h68M166 177h42M166 210h56M177 294h46"/><circle cx="200" cy="282" r="7"/>' },
+  "قسم الدردشة": { colors:["#28104e","#7441c6","#d6a7ff","#f3dcff"], accent:"#d9b4ff", icon:'<path d="M78 105q0-25 25-25h194q25 0 25 25v133q0 25-25 25H174l-72 55v-55q-24-2-24-25z"/><path d="M130 148h140M130 190h96"/><circle cx="142" cy="235" r="8"/><circle cx="200" cy="235" r="8"/><circle cx="258" cy="235" r="8"/>' },
+  "قسم الألعاب": { colors:["#3a103b","#ad276e","#ff83b7","#ffd4e7"], accent:"#ff91c4", icon:'<path d="M102 130q0-35 35-35h126q35 0 35 35l25 115q8 38-24 48-24 8-42-16l-22-30h-70l-22 30q-18 24-42 16-32-10-24-48z"/><path d="M142 170v64M110 202h64"/><circle cx="252" cy="185" r="12"/><circle cx="280" cy="220" r="12"/>' },
+  "Google Play": { colors:["#073c3a","#078c7a","#70f0cb","#d1fff0"], accent:"#76f3d0", icon:'<path d="M130 82 282 185q19 13 0 26L130 318q-18 12-18-10V92q0-22 18-10z"/><path d="m112 92 132 108M112 308l132-108"/><path d="m244 200 55-31M244 200l55 31"/>' },
+  "ITUNES": { colors:["#25134b","#6b42bd","#c6a3ff","#f1e3ff"], accent:"#c9a7ff", icon:'<path d="M226 90v171q0 28-36 37-31 8-42-12-12-23 20-37 20-9 39-5V123l99-21v132q0 28-36 37-31 8-42-12-12-23 20-37 20-9 39-5V90z"/><path d="M114 105q-24 22-24 54M286 65q24 22 24 54"/>' },
+  "العملات الرقمية والبطاقات الإلكترونية": { colors:["#382609","#9a681b","#ffd36e","#fff0bc"], accent:"#ffdc83", icon:'<path d="m200 68 105 61v122l-105 61-105-61V129z"/><path d="m200 68 0 244M95 129l210 122M305 129 95 251"/><circle cx="200" cy="190" r="42"/><path d="M218 170q-8-12-25-8-23 5-14 23 4 9 25 13 27 6 19 27-8 20-35 14-13-3-19-13M200 146v94"/>' },
+  "عالم اشتراكات الـ TV": { colors:["#101d49","#315dc0","#91b9ff","#e1eaff"], accent:"#9cc2ff", icon:'<rect x="72" y="105" width="256" height="178" rx="24"/><path d="m162 70 38 35 38-35M104 316h192"/><path d="m174 151 76 43-76 43z"/><circle cx="294" cy="132" r="6"/>' },
+  "MTC & ALFA": { colors:["#42111c","#b52f43","#ff9aa2","#ffe1e2"], accent:"#ff9da4", icon:'<path d="M110 110h180v180H110z"/><path d="M145 255V145l55 65 55-65v110"/><path d="M80 200h30M290 200h30"/><circle cx="200" cy="200" r="137"/>' },
+  "دعم السوشيال ميديا": { colors:["#0a294a","#1676b9","#73d5ff","#d7f3ff"], accent:"#7bdbff", icon:'<circle cx="122" cy="123" r="35"/><circle cx="278" cy="123" r="35"/><circle cx="200" cy="270" r="35"/><path d="m151 143 31 94M249 143l-31 94M157 123h86"/><path d="M90 200q110-95 220 0"/>' },
+  "متابعين تيك توك": { colors:["#171724","#4c4b67","#c6c7e4","#f6f5ff"], accent:"#d1d1f2", icon:'<path d="M218 82v151q0 42-42 49-37 6-48-24-10-28 20-44 18-10 42-4V82z"/><path d="M218 105q20 47 68 51v-43q-28-5-40-34M102 300q98 40 196-8"/>' },
+  "أرقام مغربية مكفولة": { colors:["#43121b","#a92e43","#ffaaa0","#ffe0d4"], accent:"#ffb6a9", icon:'<path d="M110 76h180v248H110z"/><path d="M145 126h110M145 170h70M145 214h110"/><path d="M170 264h60"/><circle cx="260" cy="270" r="34"/><path d="m244 270 11 11 22-25"/>' },
+  "فك حظر واتساب": { colors:["#063b2a","#138b5b","#7af0ac","#d7ffe6"], accent:"#8cf4b3", icon:'<path d="M200 72a126 126 0 0 0-108 191l-18 64 66-17A126 126 0 1 0 200 72z"/><path d="M158 145q-15 15 6 50t55 43q16 5 27-12l-25-19-18 13q-22-11-32-34l13-17z"/>' },
+  "شحن رصيد الهاتف - تركيا": { colors:["#45151b","#b62d39","#ff9d9d","#ffe1e1"], accent:"#ffa5a5", icon:'<rect x="126" y="65" width="148" height="270" rx="28"/><path d="M151 112h98v166h-98z"/><path d="m203 140-29 57h29l-8 42 35-62h-29z"/><path d="M180 302h40"/>' },
+  "شحن رصيد الهاتف - سوريا": { colors:["#0a3828","#18774c","#8ce8a4","#e1ffe5"], accent:"#9cf0b1", icon:'<rect x="126" y="65" width="148" height="270" rx="28"/><path d="M151 112h98v166h-98z"/><path d="m203 140-29 57h29l-8 42 35-62h-29z"/><path d="M180 302h40"/>' },
+  "فواتير الكهرباء - تركيا": { colors:["#402b08","#a7771b","#ffdb70","#fff2c2"], accent:"#ffdf84", icon:'<path d="M217 55 106 220h78l-15 125 115-181h-78z"/><path d="M80 300q120-40 240 0"/>' },
+  "فواتير المياه - تركيا": { colors:["#082e4b","#1478a9","#79d8ff","#d7f5ff"], accent:"#85e1ff", icon:'<path d="M200 55S98 178 98 237a102 102 0 0 0 204 0C302 178 200 55 200 55z"/><path d="M145 247q5 48 55 51"/><path d="M164 184q18-24 36-40"/>' },
+  "فواتير الهاتف والإنترنت - تركيا": { colors:["#171d4b","#4c5dc0","#a6b7ff","#e6eaff"], accent:"#b5c2ff", icon:'<path d="M88 165q112-104 224 0M126 205q74-69 148 0M164 246q36-34 72 0"/><circle cx="200" cy="290" r="10"/><path d="M200 70v38"/>' },
+  "فواتير الكهرباء - سوريا": { colors:["#3b2a0b","#98701e","#ffdc81","#fff2c9"], accent:"#ffe08e", icon:'<path d="M217 55 106 220h78l-15 125 115-181h-78z"/><path d="M80 300q120-40 240 0"/>' },
+  "فواتير المياه - سوريا": { colors:["#082f45","#167b92","#8ceaff","#d9fbff"], accent:"#9aeeff", icon:'<path d="M200 55S98 178 98 237a102 102 0 0 0 204 0C302 178 200 55 200 55z"/><path d="M145 247q5 48 55 51"/><path d="M164 184q18-24 36-40"/>' },
+  "فواتير الهاتف والإنترنت - سوريا": { colors:["#171d45","#5267a8","#b4c8ff","#e5edff"], accent:"#bdceff", icon:'<path d="M88 165q112-104 224 0M126 205q74-69 148 0M164 246q36-34 72 0"/><circle cx="200" cy="290" r="10"/><path d="M200 70v38"/>' }
 };
 
-const symbols = [
-  '<path d="M36 74h48M44 74V49l16-12 16 12v25M53 58h14v16H53" />',
-  '<path d="M60 25v70M25 60h70M35 35l50 50M85 35 35 85" />',
-  '<rect x="37" y="27" width="46" height="66" rx="9"/><path d="M51 38h18M54 80h12"/>',
-  '<path d="M29 39h62v39H57L42 91V78H29z"/><path d="M43 52h34M43 65h22"/>',
-  '<path d="M60 24 94 60 60 96 26 60z"/><path d="m48 60 8 8 17-19"/>',
-  '<path d="M34 35h52v50H34z"/><path d="m43 52 11 10 23-22"/>',
-  '<path d="M60 25c-19 0-31 14-31 32 0 22 31 39 31 39s31-17 31-39c0-18-12-32-31-32z"/><circle cx="60" cy="57" r="11"/>',
-  '<path d="M60 23 91 40v40L60 97 29 80V40z"/><path d="m43 60 11 11 24-25"/>',
-  '<rect x="24" y="34" width="72" height="52" rx="8"/><path d="m51 47 23 13-23 13z"/>',
-  '<path d="M60 25v70M25 60h70"/><circle cx="60" cy="60" r="27"/>',
-  '<circle cx="43" cy="45" r="12"/><circle cx="77" cy="45" r="12"/><circle cx="60" cy="78" r="12"/><path d="m52 51 8 17 9-17"/>',
-  '<path d="M32 76V47l28-19 28 19v29H32z"/><path d="M48 76V58h24v18"/>',
-  '<path d="M60 23 92 38v24c0 19-14 30-32 39-18-9-32-20-32-39V38z"/><path d="m45 60 10 10 21-23"/>',
-  '<path d="M60 23c-20 0-36 16-36 36s16 36 36 36 36-16 36-36S80 23 60 23z"/><path d="M42 60h36M60 42v36"/>',
-  '<path d="M35 34h50v52H35z"/><path d="M45 45h30M45 57h30M45 69h18"/>',
-  '<path d="M28 42h64v37H28z"/><path d="m48 52 24 17M72 52 48 69"/>',
-  '<path d="M60 22 82 42 60 62 38 42z"/><path d="M38 60 60 80 82 60M60 62v31"/>',
-  '<path d="M34 80 50 48l12 18 10-29 16 43z"/><path d="M32 88h56"/>',
-  '<path d="M30 45h60v42H30z"/><path d="M45 45V32h30v13M45 60h30M45 73h18"/>',
-  '<path d="M60 22v76M22 60h76"/><path d="m42 42 36 36M78 42 42 78"/>',
-  '<path d="M33 37h54v48H33z"/><path d="M43 48h34M43 60h34M43 72h20"/>',
-  '<path d="M30 35h60v50H30z"/><path d="M40 48h40M40 60h25M40 72h32"/>'
-];
-
 export function getCategoryArtwork(category: string): string {
-  const [a, b, dark] = palettes[category] || ["#526b9c", "#b7c9ef", "#263b67"];
-  const index = Object.keys(palettes).indexOf(category);
-  const symbol = symbols[(index < 0 ? 0 : index) % symbols.length];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${dark}"/></linearGradient><radialGradient id="glow"><stop stop-color="${b}" stop-opacity=".9"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient></defs><rect width="120" height="120" rx="22" fill="url(#g)"/><circle cx="91" cy="24" r="48" fill="url(#glow)"/><circle cx="18" cy="102" r="34" fill="${b}" opacity=".12"/><path d="M12 91Q58 65 108 91" fill="none" stroke="${b}" stroke-opacity=".22" stroke-width="2"/><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".96">${symbol}</g><circle cx="91" cy="91" r="4" fill="${b}"/><circle cx="24" cy="23" r="2.5" fill="#fff" opacity=".7"/></svg>`;
+  const design = designs[category] || { colors:["#142b3a","#416b8c","#a6d9f4","#e4f6ff"], accent:"#b7e4ff", icon:'<rect x="112" y="112" width="176" height="176" rx="42"/><path d="M150 200h100M200 150v100"/>' };
+  const [deep, mid, glow, pale] = design.colors;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${deep}"/><stop offset=".56" stop-color="${mid}"/><stop offset="1" stop-color="${deep}"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="${glow}" stop-opacity=".8"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="1" stop-color="${glow}"/></linearGradient>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0V34" fill="none" stroke="#fff" stroke-opacity=".055" stroke-width="1"/></pattern>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="400" height="400" rx="42" fill="url(#bg)"/>
+  <rect width="400" height="400" rx="42" fill="url(#grid)"/>
+  <circle cx="310" cy="80" r="160" fill="url(#halo)"/>
+  <circle cx="75" cy="335" r="125" fill="url(#halo)" opacity=".55"/>
+  <path d="M-20 290Q120 210 230 300T430 265" fill="none" stroke="${glow}" stroke-opacity=".25" stroke-width="3"/>
+  <path d="M-10 320Q125 245 245 330T420 300" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="2"/>
+  <circle cx="200" cy="196" r="132" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="1.5" stroke-dasharray="3 12"/>
+  <circle cx="200" cy="196" r="111" fill="none" stroke="${glow}" stroke-opacity=".25" stroke-width="2"/>
+  <ellipse cx="200" cy="324" rx="90" ry="18" fill="#000" opacity=".22" filter="url(#shadow)"/>
+  <rect x="91" y="86" width="218" height="218" rx="58" fill="url(#glass)" stroke="#fff" stroke-opacity=".32" stroke-width="2"/>
+  <rect x="101" y="96" width="198" height="198" rx="50" fill="none" stroke="${pale}" stroke-opacity=".23" stroke-width="1.5"/>
+  <g fill="none" stroke="url(#metal)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">${design.icon}</g>
+  <g fill="${pale}"><circle cx="70" cy="102" r="5"/><circle cx="327" cy="257" r="4"/><circle cx="307" cy="65" r="3"/><path d="M326 119v18m-9-9h18M68 246v14m-7-7h14" stroke="${pale}" stroke-width="3" stroke-linecap="round"/></g>
+  <path d="M120 350h160" stroke="#fff" stroke-opacity=".25" stroke-width="2" stroke-linecap="round"/>
+  <path d="M145 350h110" stroke="${glow}" stroke-width="4" stroke-linecap="round"/>
+</svg>`;
   return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
 }

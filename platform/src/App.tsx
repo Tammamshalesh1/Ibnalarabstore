@@ -404,25 +404,54 @@ export default function App() {
         throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
       }
 
-      orderStage = "حفظ الطلب في مجموعة orders (Firestore Rules)";
-      setNotice("جارٍ إرسال طلبك...");
-      const orderRef = await addDoc(collection(db, "orders"), {
-        userId: user.uid,
-        customerEmail: (user.email ?? "").slice(0, 254),
-        customerName: String(userData.displayName || userData.customerName || "").slice(0, 160),
-        serviceId: chosen.id,
-        serviceName: String(serviceData.name ?? chosen.name),
-        target: targetValue,
-        quantity: qty,
-        packageQuantity,
-        unitPrice,
-        serviceFee,
-        amount: total,
-        currency,
-        status: "pending",
-        createdAt: serverTimestamp()
+      orderStage = "حجز المبلغ وحفظ الطلب بمعاملة ذرية";
+      setNotice("جارٍ التحقق من الرصيد المتاح وحجز قيمة الطلب...");
+      const orderRef = doc(collection(db, "orders"));
+      await runTransaction(db, async tx => {
+        const walletRef = doc(db, "wallets", user.uid);
+        const walletSnap = await tx.get(walletRef);
+        if (!walletSnap.exists()) throw new Error("لا توجد محفظة مفعّلة لهذا الحساب. تواصل مع الإدارة لتفعيل المحفظة.");
+        const wallet = walletSnap.data();
+        const currencyBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+        const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+        const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+        const reservedBefore = Number(reservedBalances[currency] || 0);
+        if (!Number.isFinite(reservedBefore) || reservedBefore < 0) throw new Error("بيانات المبالغ المحجوزة في المحفظة غير سليمة. تواصل مع الإدارة.");
+        if ((wallet.walletType || "prepaid") === "prepaid") {
+          const available = Number(currencyBalances[currency] || 0) - reservedBefore;
+          if (!Number.isFinite(available) || available + 0.000001 < total) {
+            throw new Error("رصيدك المتاح غير كافٍ. الرصيد: " + money(Number(currencyBalances[currency] || 0), currency) + "، المحجوز: " + money(reservedBefore, currency) + "، المتاح: " + money(Math.max(0, available), currency) + "، المطلوب: " + money(total, currency));
+          }
+        } else if (wallet.walletType === "postpaid") {
+          const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
+          const limit = Number(wallet.creditLimit || 0);
+          if (limitCurrency !== currency) throw new Error("عملة الطلب لا تطابق عملة الحد الائتماني للمحفظة.");
+          const creditAvailable = limit - Number(debts[currency] || 0) - reservedBefore;
+          if (!Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < total) throw new Error("الحد الائتماني المتاح غير كافٍ بعد احتساب الطلبات المحجوزة.");
+        } else {
+          throw new Error("نوع المحفظة غير معروف. أوقفنا الطلب لحماية الرصيد.");
+        }
+        reservedBalances[currency] = reservedBefore + total;
+        tx.update(walletRef, { reservedBalances, lastReservationOrderId: orderRef.id, updatedAt: serverTimestamp() });
+        tx.set(orderRef, {
+          userId: user.uid,
+          customerEmail: (user.email ?? "").slice(0, 254),
+          customerName: String(userData.displayName || userData.customerName || "").slice(0, 160),
+          serviceId: chosen.id,
+          serviceName: String(serviceData.name ?? chosen.name),
+          target: targetValue,
+          quantity: qty,
+          packageQuantity,
+          unitPrice,
+          serviceFee,
+          amount: total,
+          reservedAmount: total,
+          reservationStatus: "held",
+          currency,
+          status: "pending",
+          createdAt: serverTimestamp()
+        });
       });
-      await addDoc(collection(db, "adminInbox"), { title: "طلب خدمة جديد", message: "طلب " + String(serviceData.name ?? chosen.name) + " بقيمة " + money(total, currency) + " بانتظار المراجعة. رقم الطلب: " + orderRef.id, kind: "order_new", read: false, createdAt: serverTimestamp() });
       setTarget(""); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
       setCustomerPage("orders");
       setNotice("تم إرسال طلبك وحفظه بنجاح. ستجده الآن في صفحة «طلباتي» وهو قيد المراجعة.");
@@ -1285,60 +1314,73 @@ export default function App() {
   }
 
   async function changeStatus(o: Order, status: string) {
+    if (!["pending", "processing", "completed", "rejected"].includes(status)) { setError("حالة الطلب غير صالحة."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      if (status === "completed") {
-        await runTransaction(db, async tx => {
-          const orderRef = doc(db, "orders", o.id);
-          const orderSnap = await tx.get(orderRef);
-          if (!orderSnap.exists()) throw new Error("الطلب غير موجود.");
-          const order = orderSnap.data();
-          if (order.status === "completed") throw new Error("الطلب مكتمل مسبقاً.");
-          if (order.status === "rejected") throw new Error("لا يمكن إكمال طلب مرفوض.");
-          const walletRef = doc(db, "wallets", order.userId);
-          const walletSnap = await tx.get(walletRef);
-          const statsRef = doc(db, "publicStats", "daily");
-          const statsSnap = await tx.get(statsRef);
-          const wallet = walletSnap.exists() ? walletSnap.data() : {};
+      await runTransaction(db, async tx => {
+        const orderRef = doc(db, "orders", o.id);
+        const orderSnap = await tx.get(orderRef);
+        if (!orderSnap.exists()) throw new Error("الطلب غير موجود.");
+        const order = orderSnap.data();
+        if (["completed", "rejected"].includes(String(order.status))) throw new Error("تم إغلاق هذا الطلب مسبقاً ولا يمكن تغيير حالته.");
+        if (order.status === status) throw new Error("الطلب يحمل هذه الحالة بالفعل.");
+        const walletRef = doc(db, "wallets", order.userId);
+        const walletSnap = (status === "completed" || status === "rejected") ? await tx.get(walletRef) : null;
+        const statsRef = doc(db, "publicStats", "daily");
+        const statsSnap = status === "completed" ? await tx.get(statsRef) : null;
+        if (status === "completed" || status === "rejected") {
+          const wallet = walletSnap?.exists() ? walletSnap.data() : {};
           const currency = String(order.currency);
           const amount = Number(order.amount);
           if (!["TRY", "USD", "SYP"].includes(currency) || !Number.isFinite(amount) || amount <= 0) throw new Error("قيمة الطلب أو عملته غير صالحة.");
           const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
           const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-          if ((wallet.walletType || "prepaid") === "prepaid") {
-            if (Number(balances[currency] || 0) < amount) throw new Error("رصيد المستخدم غير كافٍ لإكمال الطلب.");
-            balances[currency] = Number(balances[currency] || 0) - amount;
-          } else {
-            const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
-            const limit = Number(wallet.creditLimit || 0);
-            if (limitCurrency !== currency) throw new Error("عملة الطلب لا تطابق عملة الحد الائتماني للمحفظة.");
-            const nextDebt = Number(debts[currency] || 0) + amount;
-            if (nextDebt > limit) throw new Error("الطلب يتجاوز الحد الائتماني المتاح.");
-            debts[currency] = nextDebt;
+          const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+          if (order.reservationStatus === "held") {
+            const held = Number(order.reservedAmount ?? amount);
+            const currentReserved = Number(reservedBalances[currency] || 0);
+            if (!Number.isFinite(held) || held !== amount || currentReserved + 0.000001 < held) throw new Error("تعذر مطابقة الحجز مع المحفظة. لم يتم تغيير الطلب أو الرصيد.");
+            reservedBalances[currency] = Math.max(0, currentReserved - held);
+            if (status === "completed") {
+              if ((wallet.walletType || "prepaid") === "prepaid") {
+                if (Number(balances[currency] || 0) + 0.000001 < amount) throw new Error("الرصيد الفعلي لا يغطي المبلغ المحجوز. أوقفنا الإكمال لحماية الحساب.");
+                balances[currency] = Number(balances[currency] || 0) - amount;
+              } else if (wallet.walletType === "postpaid") {
+                const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
+                const limit = Number(wallet.creditLimit || 0);
+                const nextDebt = Number(debts[currency] || 0) + amount;
+                if (limitCurrency !== currency || nextDebt > limit + 0.000001) throw new Error("إكمال الطلب يتجاوز الحد الائتماني.");
+                debts[currency] = nextDebt;
+              } else throw new Error("نوع المحفظة غير معروف.");
+            }
+            tx.update(walletRef, { balances, debts, reservedBalances, updatedAt: serverTimestamp() });
+          } else if (status === "completed") {
+            // Legacy orders created before wallet reservations were introduced.
+            if ((wallet.walletType || "prepaid") === "prepaid") {
+              if (Number(balances[currency] || 0) + 0.000001 < amount) throw new Error("رصيد المستخدم غير كافٍ لإكمال الطلب القديم.");
+              balances[currency] = Number(balances[currency] || 0) - amount;
+            } else {
+              const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
+              const limit = Number(wallet.creditLimit || 0);
+              const nextDebt = Number(debts[currency] || 0) + amount;
+              if (limitCurrency !== currency || nextDebt > limit + 0.000001) throw new Error("الطلب القديم يتجاوز الحد الائتماني المتاح.");
+              debts[currency] = nextDebt;
+            }
+            tx.update(walletRef, { balances, debts, updatedAt: serverTimestamp() });
           }
-          const previousStats = statsSnap.exists() ? statsSnap.data() : {};
-          const sameDay = previousStats.dateKey === istanbulDayKey();
-          tx.set(statsRef, { dateKey: istanbulDayKey(), deposits: sameDay ? Number(previousStats.deposits || 0) : 0, shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1 });
-          tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
-          const ledgerRef = doc(collection(db, "walletTransactions"));
-          tx.set(ledgerRef, { userId: order.userId, type: "purchase", amount: -amount, currency, description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid });
+          if (status === "completed") {
+            const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
+            const sameDay = previousStats.dateKey === istanbulDayKey();
+            tx.set(statsRef, { dateKey: istanbulDayKey(), deposits: sameDay ? Number(previousStats.deposits || 0) : 0, shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1 });
+          }
+          tx.update(orderRef, { status, reservationStatus: status === "completed" ? "captured" : "released", reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+        } else {
           tx.update(orderRef, { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
-          const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
-          tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
-        });
-        setNotice("تم إكمال الطلب وتحديث المحفظة وفق نوعها.");
-      } else {
-        await runTransaction(db, async tx => {
-          const orderRef = doc(db, "orders", o.id);
-          const orderSnap = await tx.get(orderRef);
-          if (!orderSnap.exists()) throw new Error("الطلب غير موجود.");
-          const order = orderSnap.data();
-          tx.update(orderRef, { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
-          const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
-          tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
-        });
-        setNotice("تم تحديث حالة الطلب وإرسال إشعار للعميل.");
-      }
+        }
+        const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
+        tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status) + (status === "rejected" ? " وتم تحرير المبلغ المحجوز." : ""), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
+      });
+      setNotice(status === "completed" ? "تم إكمال الطلب وتثبيت الخصم دون تكرار." : status === "rejected" ? "تم رفض الطلب وإعادة المبلغ المحجوز إلى الرصيد المتاح." : "تم تحديث حالة الطلب وإرسال إشعار للعميل.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
     finally { setBusy(false); }
   }

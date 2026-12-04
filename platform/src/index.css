@@ -214,3 +214,7 @@ header{position:relative}
 .daily-counter-card small{font-size:11px;color:#d3e2e2;line-height:1.4}
 @media(max-width:380px){.daily-counter-strip{padding:11px}.daily-counter-grid{gap:7px}.daily-counter-card{gap:8px;padding:9px}.daily-counter-icon{flex-basis:31px;height:31px;font-size:18px}.daily-counter-card small{font-size:10px}}
 :root[data-theme="light"] .daily-counter-strip{border-color:#bfd5d8}
+
+.push-enable-row{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px 0 12px;border-bottom:1px solid var(--line,#293638);margin-bottom:8px}
+.push-enable-row button{font-weight:800}
+.push-status{font-size:12px;line-height:1.6;margin:0}

@@ -85,6 +85,7 @@ export default function App() {
   const [applicationName, setApplicationName] = useState("");
   const [photoDataUrl, setPhotoDataUrl] = useState("");
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [adminInbox, setAdminInbox] = useState<UserNotification[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [announcementTitle, setAnnouncementTitle] = useState("");
@@ -173,8 +174,9 @@ export default function App() {
       ? onSnapshot(query(collection(db, "users")), snap => setWalletUsers(snap.docs.map(d => d.data() as Profile)), e => setError("تعذر تحميل قائمة المستخدمين: " + e.message))
       : () => {};
     const unsubNotifications = onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc")), snap => setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)), e => setError("تعذر تحميل الإشعارات: " + e.message));
+    const unsubAdminInbox = profile?.role === "admin" ? onSnapshot(query(collection(db, "adminInbox"), orderBy("createdAt", "desc")), snap => setAdminInbox(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)), e => setError("تعذر تحميل تنبيهات الإدارة: " + e.message)) : () => {};
     const unsubAnnouncements = onSnapshot(query(collection(db, "announcements"), orderBy("createdAt", "desc")), snap => setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)).slice(0, 20)), e => setError("تعذر تحميل الإعلانات: " + e.message));
-    return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); unsubNotifications(); unsubAnnouncements(); };
+    return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); unsubNotifications(); unsubAdminInbox(); unsubAnnouncements(); };
   }, [user, profile?.role]);
 
   useEffect(() => {
@@ -369,8 +371,7 @@ export default function App() {
         status: "pending",
         createdAt: serverTimestamp()
       });
-      const adminUsers = walletUsers.filter(u => String(u.role).toLowerCase() === "admin");
-      await Promise.all(adminUsers.map(admin => addDoc(collection(db, "users", admin.uid, "notifications"), { title: "طلب خدمة جديد", message: "طلب " + String(serviceData.name ?? chosen.name) + " بقيمة " + money(total, currency) + " بانتظار المراجعة. رقم الطلب: " + orderRef.id, kind: "order_new", read: false, createdAt: serverTimestamp() })));
+      await addDoc(collection(db, "adminInbox"), { title: "طلب خدمة جديد", message: "طلب " + String(serviceData.name ?? chosen.name) + " بقيمة " + money(total, currency) + " بانتظار المراجعة. رقم الطلب: " + orderRef.id, kind: "order_new", read: false, createdAt: serverTimestamp() });
       setTarget(""); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
       setCustomerPage("orders");
       setNotice("تم إرسال طلبك وحفظه بنجاح. ستجده الآن في صفحة «طلباتي» وهو قيد المراجعة.");
@@ -1069,8 +1070,7 @@ export default function App() {
     setBusy(true); setError(""); setNotice("");
     try {
       const requestRef = await addDoc(collection(db, "depositRequests"), { userId: user!.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
-      const adminUsers = walletUsers.filter(u => String(u.role).toLowerCase() === "admin");
-      await Promise.all(adminUsers.map(admin => addDoc(collection(db, "users", admin.uid, "notifications"), { title: "طلب إيداع جديد", message: "طلب إيداع بقيمة " + money(amount, depositCurrency) + " بانتظار المراجعة. رقم الطلب: " + requestRef.id, kind: "deposit_new", read: false, createdAt: serverTimestamp() })));
+      await addDoc(collection(db, "adminInbox"), { title: "طلب إيداع جديد", message: "طلب إيداع بقيمة " + money(amount, depositCurrency) + " بانتظار المراجعة. رقم الطلب: " + requestRef.id, kind: "deposit_new", read: false, createdAt: serverTimestamp() });
       setDepositAmount(""); setDepositReference("");
       setNotice("تم إرسال طلب الإيداع للمراجعة. لن يُضاف الرصيد إلا بعد تأكيد الإدارة.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال طلب الإيداع"); }
@@ -1284,8 +1284,8 @@ export default function App() {
 
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
-    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{notifications.filter(n => !n.read).length > 0 && <i>{notifications.filter(n => !n.read).length}</i>}</button>}{user && profile?.role !== "admin" && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
-    {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{!announcements.length && !notifications.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
+    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && profile?.role !== "admin" && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
+    {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{profile?.role === "admin" && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>

@@ -9,7 +9,10 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
+      // A signed-in user may always fetch only their own profile.
+      // Admins may list profiles for the management dashboard.
+      allow get: if isOwner(uid);
+      allow list: if isAdmin();
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt'])
         && request.resource.data.uid == uid

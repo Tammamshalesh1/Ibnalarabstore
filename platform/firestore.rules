@@ -43,7 +43,7 @@ service cloud.firestore {
 
       match /notifications/{notificationId} {
         allow read: if isOwner(uid) || isAdmin();
-        allow create: if isAdmin()
+        allow create: if (isAdmin() || (signedIn() && get(/databases/$(database)/documents/users/$(uid)).data.role in ['admin','Admin']))
           && request.resource.data.keys().hasOnly(['title','message','kind','read','createdAt'])
           && request.resource.data.title is string
           && request.resource.data.title.size() <= 120

@@ -1,15 +1,19 @@
 {
-  "name": "alyalina-catalog-bot",
+  "name": "ibnalarabstore-telegram-notifier",
   "version": "1.0.0",
-  "description": "Telegram Bot for Alyalina Products with 15% Markup",
+  "private": true,
+  "description": "Private Telegram notifications for Ibn Al Arab Store deposits and shipping orders",
   "main": "bot.js",
   "scripts": {
-    "start": "node bot.js"
+    "start": "node bot.js",
+    "check": "node --check bot.js"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
-    "axios": "^1.7.0",
-    "cheerio": "^1.0.0",
-    "express": "^4.19.0",
-    "telegraf": "^4.16.0"
+    "express": "^4.21.2",
+    "firebase-admin": "^13.0.2",
+    "telegraf": "^4.16.3"
   }
 }

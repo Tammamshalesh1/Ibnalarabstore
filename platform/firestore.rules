@@ -9,8 +9,6 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      // A signed-in user may always fetch only their own profile.
-      // Admins may list profiles for the management dashboard.
       allow get: if isOwner(uid);
       allow list: if isAdmin();
       allow create: if isOwner(uid)
@@ -54,7 +52,7 @@ service cloud.firestore {
 
       match /notifications/{notificationId} {
         allow read: if isOwner(uid) || isAdmin();
-        allow create: if (isAdmin() || (signedIn() && get(/databases/$(database)/documents/users/$(uid)).data.role in ['admin','Admin']))
+        allow create: if isAdmin()
           && request.resource.data.keys().hasOnly(['title','message','kind','read','createdAt'])
           && request.resource.data.title is string
           && request.resource.data.title.size() <= 120
@@ -140,7 +138,6 @@ service cloud.firestore {
             && packagePrice > 0
             && packagePrice <= 100000000
             && request.resource.data.packageQuantity == packageQuantity
-            // Cross multiplication avoids division rounding differences in fractional unit prices.
             && request.resource.data.unitPrice * packageQuantity == packagePrice
             && request.resource.data.amount == (request.resource.data.unitPrice * request.resource.data.quantity + serviceFee < minimumOrderAmount
               ? minimumOrderAmount
@@ -219,17 +216,7 @@ service cloud.firestore {
         && statsId == 'daily'
         && request.resource.data.keys().hasOnly(['dateKey','deposits','shipments'])
         && request.resource.data.dateKey is string
-        && request.resource.data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-}
-)
+        && request.resource.data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.deposits is int
         && request.resource.data.deposits >= 0
         && request.resource.data.shipments is int

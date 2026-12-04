@@ -202,6 +202,30 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /publicStats/{statsId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && statsId == 'daily'
+        && request.resource.data.keys().hasOnly(['dateKey','deposits','shipments'])
+        && request.resource.data.dateKey is string
+        && request.resource.data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+)
+        && request.resource.data.deposits is int
+        && request.resource.data.deposits >= 0
+        && request.resource.data.shipments is int
+        && request.resource.data.shipments >= 0;
+      allow delete: if false;
+    }
+
     match /settings/{settingId} {
       allow read: if true;
       allow write: if isAdmin();

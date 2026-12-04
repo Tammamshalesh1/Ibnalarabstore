@@ -104,7 +104,8 @@ export default function App() {
   }), []);
 
   useEffect(() => {
-    if (!user) { setServices([]); setOrders([]); return; }
+    // Wait for the authenticated user's Firestore profile before starting listeners.
+    if (!user || !profile) { setServices([]); setOrders([]); return; }
     const serviceQuery = query(collection(db, "services"));
     const unsubServices = onSnapshot(serviceQuery, snap =>
       setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
@@ -186,8 +187,8 @@ export default function App() {
     e.preventDefault(); setBusy(true); setError("");
     try {
       if (mode === "register") {
-        const c = await createUserWithEmailAndPassword(auth, email, password);
-        await setDoc(doc(db, "users", c.user.uid), { uid: c.user.uid, email: c.user.email ?? email, displayName: "", role: "customer", createdAt: serverTimestamp() });
+        // onAuthStateChanged owns profile bootstrap; avoid a duplicate create race.
+        await createUserWithEmailAndPassword(auth, email, password);
       } else await signInWithEmailAndPassword(auth, email, password);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إتمام العملية"); }
     finally { setBusy(false); }

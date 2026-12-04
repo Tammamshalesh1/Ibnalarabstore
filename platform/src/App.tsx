@@ -52,7 +52,10 @@ export default function App() {
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange">("services");
+  const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
+  const [rateTry, setRateTry] = useState("40");
+  const [rateSyp, setRateSyp] = useState("12000");
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("شحن ألعاب");
   const [newPrice, setNewPrice] = useState("0");
@@ -106,6 +109,11 @@ export default function App() {
     const timer = window.setInterval(refreshDay, 30000);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => onSnapshot(doc(db, "settings", "exchangeRates"), snap => {
+    const data = snap.exists() ? snap.data() : null;
+    if (data && Number(data.usdToTry) > 0 && Number(data.usdToSyp) > 0) { setExchangeRates(data as any); setRateTry(String(data.usdToTry)); setRateSyp(String(data.usdToSyp)); }
+    else setExchangeRates(null);
+  }, e => console.warn("تعذر تحميل أسعار الصرف:", e.message)), []);
   useEffect(() => onSnapshot(doc(db, "publicStats", "daily"), snap => {
     const data = snap.exists() ? snap.data() : {};
     setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
@@ -1299,7 +1307,20 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-    async function sendAnnouncement(e: React.FormEvent) {
+    async function saveExchangeRates(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user || profile?.role !== "admin") { setError("تعديل أسعار الصرف متاح للإدارة فقط."); return; }
+    const usdToTry = Number(rateTry), usdToSyp = Number(rateSyp);
+    if (!Number.isFinite(usdToTry) || !Number.isFinite(usdToSyp) || usdToTry <= 0 || usdToSyp <= 0 || usdToTry > 100000000 || usdToSyp > 100000000) { setError("أدخل أسعار صرف صحيحة وأكبر من الصفر."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await setDoc(doc(db, "settings", "exchangeRates"), { baseCurrency: "USD", usdToTry, usdToSyp, updatedAt: serverTimestamp(), updatedBy: user.uid });
+      setNotice("تم حفظ أسعار الصرف. الأسعار الجديدة ستُستخدم للتحويلات الجديدة بعد ربطها بعملية الشراء.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ أسعار الصرف"); }
+    finally { setBusy(false); }
+  }
+
+  async function sendAnnouncement(e: React.FormEvent) {
     e.preventDefault();
     const title = announcementTitle.trim(), message = announcementMessage.trim();
     if (!title || !message) { setError("اكتب عنوان الرسالة ونصها."); return; }
@@ -1425,8 +1446,19 @@ export default function App() {
         </div>}
       </section>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
-      {profile?.role === "admin" && adminTab === "announcements" ? <>
+      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
+      {profile?.role === "admin" && adminTab === "exchange" ? <>
+         <h3>إدارة أسعار صرف العملات</h3>
+         <section className="page-card"><p className="muted">أدخل قيمة العملات مقابل دولار أمريكي واحد. مثال توضيحي فقط؛ أدخل أسعارك الفعلية قبل تفعيل التحويلات.</p>
+           <form onSubmit={saveExchangeRates}>
+             <label>كل 1 دولار أمريكي يساوي كم ليرة تركية؟<input type="number" min="0.000001" max="100000000" step="0.000001" value={rateTry} onChange={e=>setRateTry(e.target.value)} required /></label>
+             <label>كل 1 دولار أمريكي يساوي كم ليرة سورية؟<input type="number" min="0.000001" max="100000000" step="0.000001" value={rateSyp} onChange={e=>setRateSyp(e.target.value)} required /></label>
+             <p className="muted">سعر 1 USD = {rateTry || "—"} TRY · {rateSyp || "—"} SYP. ويمكن حساب سعر الليرة التركية مقابل السورية من هذين السعرين.</p>
+             {exchangeRates?.updatedAt && <p className="muted">آخر تحديث محفوظ. لن تتغير سجلات العمليات السابقة عند تعديل الأسعار.</p>}
+             <button disabled={busy}>حفظ أسعار الصرف</button>
+           </form>
+         </section>
+       </> : profile?.role === "admin" && adminTab === "announcements" ? <>
         <h3>إرسال رسالة عامة لجميع المستخدمين</h3>
         <section className="page-card"><p className="muted">ستظهر الرسالة فوراً في مركز الإشعارات لدى جميع المستخدمين المسجلين، ويمكن استخدامها للإعلانات والتنبيهات والصيانة.</p>
           <form onSubmit={sendAnnouncement}><label>عنوان الرسالة<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={100} required /></label><label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label><button disabled={busy}>إرسال للجميع</button></form>

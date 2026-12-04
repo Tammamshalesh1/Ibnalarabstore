@@ -1426,7 +1426,7 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-    const legalPath = window.location.pathname.replace(/\\/+$/, "") || "/";
+    const legalPath = window.location.pathname.endsWith("/") && window.location.pathname !== "/" ? window.location.pathname.slice(0, -1) : window.location.pathname;
     if (legalPath === "/privacy-policy") return <LegalPage kind="privacy" />;
     if (legalPath === "/terms") return <LegalPage kind="terms" />;
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;

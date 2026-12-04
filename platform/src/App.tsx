@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
-import { auth, db, firebaseConfig } from "./firebase";
+import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import {
   addDoc, collection, doc, getDoc, onSnapshot, orderBy, query,
@@ -251,8 +251,8 @@ export default function App() {
     try {
       if (!("Notification" in window) || !("serviceWorker" in navigator)) throw new Error("المتصفح لا يدعم إشعارات الويب. جرّب Chrome على Android.");
       if (!(await isSupported())) throw new Error("خدمة Firebase Push غير مدعومة في هذا المتصفح أو هذا الوضع.");
-      const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined;
-      if (!vapidKey || vapidKey.length < 80) throw new Error("لم يُضف مفتاح VAPID العام بعد. أضفه في إعدادات Firebase ثم في متغير VITE_FIREBASE_VAPID_KEY.");
+      const vapidKey = firebaseVapidKey;
+      if (!vapidKey || vapidKey.length < 80) throw new Error("مفتاح VAPID غير مضبوط. تحقق من إعدادات Web Push في Firebase.");
       const permission = await Notification.requestPermission();
       if (permission !== "granted") throw new Error("لم تمنح إذن الإشعارات. اسمح للموقع بالإشعارات من إعدادات المتصفح.");
       const workerUrl = new URL("/firebase-messaging-sw.js", window.location.origin);

@@ -46,7 +46,7 @@ export default function App() {
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements">("services");
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("شحن ألعاب");
   const [newPrice, setNewPrice] = useState("0");
@@ -353,7 +353,7 @@ export default function App() {
 
       orderStage = "حفظ الطلب في مجموعة orders (Firestore Rules)";
       setNotice("جارٍ إرسال طلبك...");
-      await addDoc(collection(db, "orders"), {
+      const orderRef = await addDoc(collection(db, "orders"), {
         userId: user.uid,
         customerEmail: (user.email ?? "").slice(0, 254),
         customerName: String(userData.displayName || userData.customerName || "").slice(0, 160),
@@ -369,6 +369,8 @@ export default function App() {
         status: "pending",
         createdAt: serverTimestamp()
       });
+      const adminUsers = walletUsers.filter(u => String(u.role).toLowerCase() === "admin");
+      await Promise.all(adminUsers.map(admin => addDoc(collection(db, "users", admin.uid, "notifications"), { title: "طلب خدمة جديد", message: "طلب " + String(serviceData.name ?? chosen.name) + " بقيمة " + money(total, currency) + " بانتظار المراجعة. رقم الطلب: " + orderRef.id, kind: "order_new", read: false, createdAt: serverTimestamp() })));
       setTarget(""); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
       setCustomerPage("orders");
       setNotice("تم إرسال طلبك وحفظه بنجاح. ستجده الآن في صفحة «طلباتي» وهو قيد المراجعة.");
@@ -1206,7 +1208,27 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-    async function changeStatus(o: Order, status: string) {
+    async function sendAnnouncement(e: React.FormEvent) {
+    e.preventDefault();
+    const title = announcementTitle.trim(), message = announcementMessage.trim();
+    if (!title || !message) { setError("اكتب عنوان الرسالة ونصها."); return; }
+    if (title.length > 100 || message.length > 1200) { setError("العنوان حتى 100 حرف والرسالة حتى 1200 حرف."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await addDoc(collection(db, "announcements"), { title, message, createdAt: serverTimestamp(), createdBy: user!.uid });
+      setAnnouncementTitle(""); setAnnouncementMessage("");
+      setNotice("تم إرسال الرسالة وستظهر فوراً لجميع المستخدمين المسجلين.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال الرسالة العامة"); }
+    finally { setBusy(false); }
+  }
+
+  async function markNotificationRead(n: UserNotification) {
+    if (!user || n.read) return;
+    try { await updateDoc(doc(db, "users", user.uid, "notifications", n.id), { read: true }); }
+    catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الإشعار"); }
+  }
+
+  async function changeStatus(o: Order, status: string) {
     setBusy(true); setError(""); setNotice("");
     try {
       if (status === "completed") {
@@ -1262,7 +1284,8 @@ export default function App() {
 
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
-    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && profile?.role !== "admin" && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
+    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{notifications.filter(n => !n.read).length > 0 && <i>{notifications.filter(n => !n.read).length}</i>}</button>}{user && profile?.role !== "admin" && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
+    {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{!announcements.length && !notifications.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
@@ -1288,8 +1311,13 @@ export default function App() {
         </div>}
       </section>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button></nav>}
-      {profile?.role === "admin" && adminTab === "services" ? <>
+      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
+      {profile?.role === "admin" && adminTab === "announcements" ? <>
+        <h3>إرسال رسالة عامة لجميع المستخدمين</h3>
+        <section className="page-card"><p className="muted">ستظهر الرسالة فوراً في مركز الإشعارات لدى جميع المستخدمين المسجلين، ويمكن استخدامها للإعلانات والتنبيهات والصيانة.</p>
+          <form onSubmit={sendAnnouncement}><label>عنوان الرسالة<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={100} required /></label><label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label><button disabled={busy}>إرسال للجميع</button></form>
+        </section>
+      </> : profile?.role === "admin" && adminTab === "services" ? <>
         <h3>إضافة خدمة جديدة</h3>
         <section className="page-card"><h4>كتالوج البطاقات الرقمية</h4><p className="muted">بطاقات Google Play لتركيا والعراق والسعودية والإمارات، وبطاقات Apple للمناطق المدعومة. المنتجات معروضة حتى تأكيد المورد والسعر.</p><button type="button" className="secondary" disabled={busy} onClick={importDigitalCodeCatalog}>استيراد كتالوج Google Play وApple ({digitalCodeCatalog.length} بطاقة)</button></section>
         <section className="page-card"><h4>كتالوج الاتصالات والفواتير - تركيا وسوريا</h4><p className="muted">إضافة أرصدة شركات الاتصالات وفواتير الكهرباء والمياه والهاتف والإنترنت، مع إدخال مبلغ الفاتورة يدوياً ومن دون حد الـ500 الخاص بالشحن.</p><button type="button" className="secondary" disabled={busy} onClick={importTelecomUtilityCatalog}>استيراد كتالوج الاتصالات والفواتير (${telecomUtilityCatalog.length} خدمة)</button><p className="muted">التحصيل والتنفيذ يدويان بعد التحقق من رقم الاشتراك وقيمة الفاتورة. لا يوجد ربط دفع مباشر مع الشركات حتى الآن.</p></section>

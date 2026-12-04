@@ -12,6 +12,8 @@ type Order = { id: string; userId: string; customerEmail?: string; customerName?
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
+type UserNotification = { id: string; title: string; message: string; kind: string; read?: boolean; createdAt?: any };
+type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 type CategoryImages = Record<string, string>;
 
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
@@ -82,6 +84,11 @@ export default function App() {
   const [applicationId, setApplicationId] = useState("");
   const [applicationName, setApplicationName] = useState("");
   const [photoDataUrl, setPhotoDataUrl] = useState("");
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [announcementTitle, setAnnouncementTitle] = useState("");
+  const [announcementMessage, setAnnouncementMessage] = useState("");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -165,7 +172,9 @@ export default function App() {
     const unsubUsers = profile?.role === "admin"
       ? onSnapshot(query(collection(db, "users")), snap => setWalletUsers(snap.docs.map(d => d.data() as Profile)), e => setError("تعذر تحميل قائمة المستخدمين: " + e.message))
       : () => {};
-    return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); };
+    const unsubNotifications = onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc")), snap => setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)), e => setError("تعذر تحميل الإشعارات: " + e.message));
+    const unsubAnnouncements = onSnapshot(query(collection(db, "announcements"), orderBy("createdAt", "desc")), snap => setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)).slice(0, 20)), e => setError("تعذر تحميل الإعلانات: " + e.message));
+    return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); unsubNotifications(); unsubAnnouncements(); };
   }, [user, profile?.role]);
 
   useEffect(() => {
@@ -1057,7 +1066,9 @@ export default function App() {
     if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) { setError("أدخل مبلغ إيداع صحيحاً أكبر من الصفر."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      await addDoc(collection(db, "depositRequests"), { userId: user!.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
+      const requestRef = await addDoc(collection(db, "depositRequests"), { userId: user!.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
+      const adminUsers = walletUsers.filter(u => String(u.role).toLowerCase() === "admin");
+      await Promise.all(adminUsers.map(admin => addDoc(collection(db, "users", admin.uid, "notifications"), { title: "طلب إيداع جديد", message: "طلب إيداع بقيمة " + money(amount, depositCurrency) + " بانتظار المراجعة. رقم الطلب: " + requestRef.id, kind: "deposit_new", read: false, createdAt: serverTimestamp() })));
       setDepositAmount(""); setDepositReference("");
       setNotice("تم إرسال طلب الإيداع للمراجعة. لن يُضاف الرصيد إلا بعد تأكيد الإدارة.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال طلب الإيداع"); }
@@ -1092,6 +1103,8 @@ export default function App() {
           tx.set(ledgerRef, { userId: deposit.userId, type: "deposit", amount: Number(deposit.amount), currency: deposit.currency, description: "اعتماد طلب إيداع", relatedRequestId: r.id, createdAt: serverTimestamp(), createdBy: user!.uid });
         }
         tx.update(depositRef, { status: decision, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+        const notificationRef = doc(collection(db, "users", deposit.userId, "notifications"));
+        tx.set(notificationRef, { title: decision === "approved" ? "تمت الموافقة على الإيداع" : "تم رفض طلب الإيداع", message: "طلب الإيداع " + r.id + " بقيمة " + money(Number(deposit.amount), String(deposit.currency)) + (decision === "approved" ? " تمت الموافقة عليه وتحديث المحفظة." : " تم رفضه. راجع الإدارة عند الحاجة."), kind: "deposit_" + decision, read: false, createdAt: serverTimestamp() });
       });
       setNotice(decision === "approved" ? "تم اعتماد الإيداع وتحديث رصيد المستخدم." : "تم رفض طلب الإيداع.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت مراجعة طلب الإيداع"); }
@@ -1227,11 +1240,21 @@ export default function App() {
           const ledgerRef = doc(collection(db, "walletTransactions"));
           tx.set(ledgerRef, { userId: order.userId, type: "purchase", amount: -amount, currency, description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid });
           tx.update(orderRef, { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+          const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
+          tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
         });
         setNotice("تم إكمال الطلب وتحديث المحفظة وفق نوعها.");
       } else {
-        await updateDoc(doc(db, "orders", o.id), { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
-        setNotice("تم تحديث حالة الطلب.");
+        await runTransaction(db, async tx => {
+          const orderRef = doc(db, "orders", o.id);
+          const orderSnap = await tx.get(orderRef);
+          if (!orderSnap.exists()) throw new Error("الطلب غير موجود.");
+          const order = orderSnap.data();
+          tx.update(orderRef, { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+          const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
+          tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
+        });
+        setNotice("تم تحديث حالة الطلب وإرسال إشعار للعميل.");
       }
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
     finally { setBusy(false); }

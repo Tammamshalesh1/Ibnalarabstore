@@ -16,6 +16,11 @@ type UserNotification = { id: string; title: string; message: string; kind: stri
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 type CategoryImages = Record<string, string>;
 
+const istanbulDayKey = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const value = (type: string) => parts.find(part => part.type === type)?.value || "00";
+  return value("year") + "-" + value("month") + "-" + value("day");
+};
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
@@ -90,7 +95,19 @@ export default function App() {
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementMessage, setAnnouncementMessage] = useState("");
+  const [dailyCounters, setDailyCounters] = useState({ dateKey: "", deposits: 0, shipments: 0 });
+  const [istanbulToday, setIstanbulToday] = useState(() => istanbulDayKey());
 
+  useEffect(() => {
+    const refreshDay = () => setIstanbulToday(istanbulDayKey());
+    refreshDay();
+    const timer = window.setInterval(refreshDay, 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => onSnapshot(doc(db, "publicStats", "daily"), snap => {
+    const data = snap.exists() ? snap.data() : {};
+    setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
+  }, e => console.warn("تعذر تحميل العدادات العامة:", e.message)), []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("ibnalarabstore-theme", theme); } catch {}
@@ -1086,6 +1103,8 @@ export default function App() {
         const depositSnap = await tx.get(depositRef);
         if (!depositSnap.exists() || depositSnap.data().status !== "pending") throw new Error("تمت مراجعة الطلب مسبقاً أو لم يعد موجوداً.");
         const deposit = depositSnap.data();
+        const statsRef = doc(db, "publicStats", "daily");
+        const statsSnap = decision === "approved" ? await tx.get(statsRef) : null;
         if (decision === "approved") {
           const walletRef = doc(db, "wallets", deposit.userId);
           const walletSnap = await tx.get(walletRef);
@@ -1100,6 +1119,9 @@ export default function App() {
           } else {
             balances[deposit.currency] = Number(balances[deposit.currency] || 0) + Number(deposit.amount);
           }
+          const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
+          const sameDay = previousStats.dateKey === istanbulDayKey();
+          tx.set(statsRef, { dateKey: istanbulDayKey(), deposits: (sameDay ? Number(previousStats.deposits || 0) : 0) + 1, shipments: sameDay ? Number(previousStats.shipments || 0) : 0 });
           tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
           const ledgerRef = doc(collection(db, "walletTransactions"));
           tx.set(ledgerRef, { userId: deposit.userId, type: "deposit", amount: Number(deposit.amount), currency: deposit.currency, description: "اعتماد طلب إيداع", relatedRequestId: r.id, createdAt: serverTimestamp(), createdBy: user!.uid });
@@ -1241,6 +1263,8 @@ export default function App() {
           if (order.status === "rejected") throw new Error("لا يمكن إكمال طلب مرفوض.");
           const walletRef = doc(db, "wallets", order.userId);
           const walletSnap = await tx.get(walletRef);
+          const statsRef = doc(db, "publicStats", "daily");
+          const statsSnap = await tx.get(statsRef);
           const wallet = walletSnap.exists() ? walletSnap.data() : {};
           const currency = String(order.currency);
           const amount = Number(order.amount);
@@ -1258,6 +1282,9 @@ export default function App() {
             if (nextDebt > limit) throw new Error("الطلب يتجاوز الحد الائتماني المتاح.");
             debts[currency] = nextDebt;
           }
+          const previousStats = statsSnap.exists() ? statsSnap.data() : {};
+          const sameDay = previousStats.dateKey === istanbulDayKey();
+          tx.set(statsRef, { dateKey: istanbulDayKey(), deposits: sameDay ? Number(previousStats.deposits || 0) : 0, shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1 });
           tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
           const ledgerRef = doc(collection(db, "walletTransactions"));
           tx.set(ledgerRef, { userId: order.userId, type: "purchase", amount: -amount, currency, description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid });
@@ -1285,6 +1312,7 @@ export default function App() {
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
     <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && profile?.role !== "admin" && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
+    <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.deposits.toLocaleString("ar") : "٠"}</strong><small>عملية إيداع معتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.shipments.toLocaleString("ar") : "٠"}</strong><small>عملية شحن مكتملة</small></div></article></div></section>
     <div className="shipping-marquee" role="region" aria-label="إعلان التواصل والطلب"><div className="shipping-marquee-track"><span>وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">+905366303897</a></span><span aria-hidden="true">وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس +905366303897</span></div></div>
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{profile?.role === "admin" && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}

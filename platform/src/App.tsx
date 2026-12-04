@@ -1330,6 +1330,7 @@ export default function App() {
         const order = orderSnap.data();
         if (["completed", "rejected"].includes(String(order.status))) throw new Error("تم إغلاق هذا الطلب مسبقاً ولا يمكن تغيير حالته.");
         if (order.status === status) throw new Error("الطلب يحمل هذه الحالة بالفعل.");
+        if (order.status === "processing" && status === "pending") throw new Error("لا يمكن إعادة الطلب من قيد التنفيذ إلى قيد المراجعة.");
         const walletRef = doc(db, "wallets", order.userId);
         const walletSnap = (status === "completed" || status === "rejected") ? await tx.get(walletRef) : null;
         const statsRef = doc(db, "publicStats", "daily");
@@ -1375,6 +1376,8 @@ export default function App() {
             tx.update(walletRef, { balances, debts, updatedAt: serverTimestamp() });
           }
           if (status === "completed") {
+            const ledgerRef = doc(collection(db, "walletTransactions"));
+            tx.set(ledgerRef, { userId: order.userId, type: "purchase", amount: -amount, currency, description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid });
             const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
             const sameDay = previousStats.dateKey === istanbulDayKey();
             tx.set(statsRef, { dateKey: istanbulDayKey(), deposits: sameDay ? Number(previousStats.deposits || 0) : 0, shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1 });

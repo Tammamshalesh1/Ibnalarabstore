@@ -199,3 +199,18 @@ header{position:relative}
 
 .shipping-marquee-track a{color:#7ff0dc;font-weight:1000;text-decoration:underline;text-underline-offset:3px}
 .shipping-marquee-track a:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:4px}
+
+
+/* Public daily activity counters */
+.daily-counter-strip{margin:12px 0 16px;padding:14px;border:1px solid var(--line,#293638);border-radius:16px;background:linear-gradient(125deg,#102936,#153e43 58%,#203d35);color:#fff;box-shadow:0 8px 24px #001b241f}
+.daily-counter-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.daily-counter-heading span{font-size:15px;font-weight:900;color:#f3d58b}
+.daily-counter-heading small{font-size:10px;color:#c5d8d8}
+.daily-counter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.daily-counter-card{display:flex;align-items:center;gap:12px;min-width:0;padding:12px;border:1px solid #ffffff20;border-radius:13px;background:#ffffff0d}
+.daily-counter-icon{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:#12a6a14a;color:#80f0d5;font-size:22px;font-weight:900}
+.daily-counter-card div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.daily-counter-card strong{font-size:clamp(21px,5vw,29px);font-weight:1000;line-height:1.15;color:#fff;font-variant-numeric:tabular-nums}
+.daily-counter-card small{font-size:11px;color:#d3e2e2;line-height:1.4}
+@media(max-width:380px){.daily-counter-strip{padding:11px}.daily-counter-grid{gap:7px}.daily-counter-card{gap:8px;padding:9px}.daily-counter-icon{flex-basis:31px;height:31px;font-size:18px}.daily-counter-card small{font-size:10px}}
+:root[data-theme="light"] .daily-counter-strip{border-color:#bfd5d8}

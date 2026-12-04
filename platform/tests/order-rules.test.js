@@ -24,6 +24,7 @@ beforeEach(async () => {
     const db = context.firestore();
     await setDoc(doc(db, "users", "customer-1"), {
       uid: "customer-1",
+      accountNumber: "100000000000000000000",
       email: "customer@example.com",
       displayName: "Test Customer",
       role: "customer"
@@ -46,6 +47,7 @@ beforeEach(async () => {
 function validOrder(overrides = {}) {
   const unitPrice = 10 / 3;
   return {
+    displayId: "300000000000000000000",
     userId: "customer-1",
     customerEmail: "customer@example.com",
     customerName: "Test Customer",
@@ -92,7 +94,7 @@ test("customer can create order using a numeric custom package price", async () 
   const customUnitPrice = 9.99 / 3;
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "customer-1"), {
-      uid: "customer-1", email: "customer@example.com", role: "customer",
+      uid: "customer-1", accountNumber: "100000000000000000000", email: "customer@example.com", role: "customer",
       customPrices: { "service-1": 9.99 }
     });
   });
@@ -211,7 +213,7 @@ test("admin orders query supports the dashboard's newest-first ordering", async 
 test("account creation binds users/{uid} to that authenticated UID and customer role", async () => {
   const db = customerDb("new-customer");
   await assertSucceeds(setDoc(doc(db, "users", "new-customer"), {
-    uid: "new-customer", email: "new@example.com", displayName: "", role: "customer", createdAt: serverTimestamp()
+    uid: "new-customer", accountNumber: "100000000000000000001", email: "new@example.com", displayName: "", role: "customer", createdAt: serverTimestamp()
   }));
   await assertFails(setDoc(doc(db, "users", "other-customer"), {
     uid: "other-customer", email: "other@example.com", role: "customer", createdAt: serverTimestamp()

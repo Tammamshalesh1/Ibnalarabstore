@@ -243,7 +243,7 @@ export default function App() {
     }
     for (const o of orders) {
       if (matches(o.displayId) || matches(o.id) || matches(o.serviceName) || matches(o.serviceId) || matches(o.target) || matches(o.customerName) || matches(o.customerEmail)) {
-        results.push({ kind: "عملية شحن", title: o.serviceName, detail:  "رقم العملية: " + (o.displayId || o.id) + " ·  + (o.customerName || o.customerEmail || "طلب العميل") + " · " + (statusName[o.status] || o.status), id: o.id });
+        results.push({ kind: "عملية شحن", title: o.serviceName, detail: "رقم العملية: " + (o.displayId || o.id) + " · " + (o.customerName || o.customerEmail || "طلب العميل") + " · " + (statusName[o.status] || o.status), id: o.id });
       }
     }
     for (const d of depositRequests) {

@@ -2,7 +2,7 @@ import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, orderBy, query, runTransaction, serverTimestamp, setDoc, where } from "firebase/firestore";
 
 const projectId = "demo-ibnalarabstore-rules";
 let testEnv;
@@ -27,6 +27,10 @@ beforeEach(async () => {
       email: "customer@example.com",
       displayName: "Test Customer",
       role: "customer"
+    });
+    await setDoc(doc(db, "wallets", "customer-1"), {
+      walletType: "prepaid", balances: { TRY: 10000, USD: 0, SYP: 0 },
+      reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 }
     });
     await setDoc(doc(db, "services", "service-1"), {
       name: "Test top-up",
@@ -55,17 +59,33 @@ function validOrder(overrides = {}) {
     amount: Math.max(500, unitPrice * 2),
     currency: "TRY",
     status: "pending",
+    reservedAmount: Math.max(500, unitPrice * 2),
+    reservationStatus: "held",
     createdAt: serverTimestamp(),
     ...overrides
   };
 }
 
+async function createReservedOrder(orderId, order) {
+  const db = customerDb(order.userId);
+  const walletRef = doc(db, "wallets", order.userId);
+  const orderRef = doc(db, "orders", orderId);
+  await runTransaction(db, async (tx) => {
+    const walletSnap = await tx.get(walletRef);
+    if (!walletSnap.exists()) throw new Error("wallet missing");
+    const wallet = walletSnap.data();
+    const reserved = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+    reserved[order.currency] = Number(reserved[order.currency] || 0) + order.amount;
+    tx.update(walletRef, { reservedBalances: reserved, lastReservationOrderId: orderId });
+    tx.set(orderRef, { ...order, reservedAmount: order.amount, reservationStatus: "held" });
+  });
+}
 function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
 
 test("customer can create the exact app order payload for an enabled packaged service", async () => {
-  await assertSucceeds(setDoc(doc(customerDb(), "orders", "valid-order"), validOrder()));
+  await createReservedOrder("valid-order", validOrder());
 });
 
 test("customer can create order using a numeric custom package price", async () => {
@@ -76,15 +96,15 @@ test("customer can create order using a numeric custom package price", async () 
       customPrices: { "service-1": 9.99 }
     });
   });
-  await assertSucceeds(setDoc(doc(customerDb(), "orders", "custom-price-order"), validOrder({
+  await createReservedOrder("custom-price-order", validOrder({
     unitPrice: customUnitPrice,
     serviceFee: 0,
     amount: Math.max(500, customUnitPrice * 2)
-  })));
+  }));
 });
 
 test("customer can use public price when customPrices is absent", async () => {
-  await assertSucceeds(setDoc(doc(customerDb(), "orders", "public-price-order"), validOrder()));
+  await createReservedOrder("public-price-order", validOrder());
 });
 
 test("customer cannot forge the unit price or amount", async () => {
@@ -184,7 +204,7 @@ test("customer can submit a variable-amount utility bill with its fixed service 
       currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 75
     });
   });
-  await assertSucceeds(setDoc(doc(customerDb(), "orders", "utility-bill-order"), {
+  await createReservedOrder("utility-bill-order", {
     ...validOrder(),
     serviceId: "utility-bill",
     serviceName: "Electricity bill",
@@ -192,8 +212,8 @@ test("customer can submit a variable-amount utility bill with its fixed service 
     packageQuantity: 1,
     unitPrice: 175,
     serviceFee: 75,
-    amount: 250
-  }));
+    amount: 250, reservedAmount: 250
+  });
 });
 
 test("customer cannot forge the fixed service fee on a variable-amount bill", async () => {
@@ -210,6 +230,6 @@ test("customer cannot forge the fixed service fee on a variable-amount bill", as
 });
 
 test("customer order must respect the 500 TRY minimum", async () => {
-  await assertSucceeds(setDoc(doc(customerDb(), "orders", "minimum-order"), validOrder({ amount: 500 })));
+  await createReservedOrder("minimum-order", validOrder({ amount: 500, reservedAmount: 500 }));
   await assertFails(setDoc(doc(customerDb(), "orders", "below-minimum"), validOrder({ amount: 499.99 })));
 });

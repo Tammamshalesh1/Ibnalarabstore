@@ -2,7 +2,7 @@ import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { collection, doc, getDoc, getDocs, orderBy, query, runTransaction, serverTimestamp, setDoc, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 
 const projectId = "demo-ibnalarabstore-rules";
 let testEnv;
@@ -105,6 +105,28 @@ test("customer can create order using a numeric custom package price", async () 
 
 test("customer can use public price when customPrices is absent", async () => {
   await createReservedOrder("public-price-order", validOrder());
+});
+
+test("customer cannot reserve more than the prepaid balance", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 100, USD: 0, SYP: 0 } });
+  });
+  await assertFails(createReservedOrder("overdraft-order", validOrder()));
+});
+
+test("customer cannot increase wallet reservations without creating a matching order", async () => {
+  await assertFails(updateDoc(doc(customerDb(), "wallets", "customer-1"), {
+    reservedBalances: { TRY: 500, USD: 0, SYP: 0 },
+    lastReservationOrderId: "missing-order"
+  }));
+});
+
+test("two concurrent-style orders cannot reuse the same available balance", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 600, USD: 0, SYP: 0 } });
+  });
+  await createReservedOrder("first-order", validOrder());
+  await assertFails(createReservedOrder("second-order", validOrder()));
 });
 
 test("customer cannot forge the unit price or amount", async () => {

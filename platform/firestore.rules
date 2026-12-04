@@ -58,6 +58,19 @@ service cloud.firestore {
       }
     }
 
+    match /adminInbox/{notificationId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['title','message','kind','read','createdAt'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 1500
+        && request.resource.data.kind is string
+        && request.resource.data.read == false;
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
     match /announcements/{announcementId} {
       allow read: if signedIn();
       allow create: if isAdmin()

@@ -3,6 +3,7 @@ import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndP
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
+import LegalPage from "./LegalPage";
 import {
   addDoc, collection, doc, getDoc, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction
@@ -1425,6 +1426,9 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+    const legalPath = window.location.pathname.replace(/\\/+$/, "") || "/";
+    if (legalPath === "/privacy-policy") return <LegalPage kind="privacy" />;
+    if (legalPath === "/terms") return <LegalPage kind="terms" />;
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
     <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && profile?.role !== "admin" && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
@@ -1601,6 +1605,6 @@ export default function App() {
       </>}
     </section>}
     {user && profile?.role !== "admin" && <nav className="bottom-nav"><button className={customerPage==="home"?"selected":""} type="button" onClick={() => {setCustomerPage("home");setActiveCategory("");setSelected("");}}>⌂<small>الرئيسية</small></button><button className={customerPage==="orders"?"selected":""} type="button" onClick={() => setCustomerPage("orders")}>🛒<small>طلباتي</small></button><button className={customerPage==="wallet"?"selected":""} type="button" onClick={() => setCustomerPage("wallet")}>▣<small>محفظتي</small></button><button className={customerPage==="account"?"selected":""} type="button" onClick={() => setCustomerPage("account")}>♙<small>حسابي</small></button></nav>}
-    <footer>© İbnalarabstore · منصة قيد التطوير</footer>
+    <footer>© İbnalarabstore · منصة الشحن والخدمات الرقمية · <a href="/terms">شروط الاستخدام</a> · <a href="/privacy-policy">سياسة الخصوصية</a></footer>
   </main>;
 }

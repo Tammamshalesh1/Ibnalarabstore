@@ -38,6 +38,7 @@ export default function App() {
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState("");
+  const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState("");
   const [categoryImages, setCategoryImages] = useState<CategoryImages>({});
   const [target, setTarget] = useState("");
@@ -328,7 +329,7 @@ export default function App() {
         status: "pending",
         createdAt: serverTimestamp()
       });
-      setTarget(""); setQuantity("1"); setBillingAmount(""); setSelected(""); setActiveCategory("");
+      setTarget(""); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
       setCustomerPage("orders");
       setNotice("تم إرسال طلبك وحفظه بنجاح. ستجده الآن في صفحة «طلباتي» وهو قيد المراجعة.");
     } catch (e) {
@@ -1298,7 +1299,7 @@ export default function App() {
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             <div className="service-catalog-grid">
-              {services.filter(s => (s.enabled || s.catalogVisible === true) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); }}>
+              {services.filter(s => (s.enabled || s.catalogVisible === true) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); setBillingAmount(""); setTarget(""); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 {s.imageUrl ? <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" /> : <span className="service-catalog-placeholder">{s.name.slice(0,2)}</span>}
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
@@ -1306,17 +1307,23 @@ export default function App() {
                 {!s.enabled && <span className="service-catalog-state">غير متاح حالياً</span>}
               </button>)}
             </div>
-            {services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).length ? <section className="page-card">
-              <form onSubmit={createOrder}>
-                <label>اختر الخدمة<select value={selected} onChange={e => setSelected(e.target.value)} required><option value="">اختر خدمة من {activeCategory}</option>{services.filter(s => s.enabled && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <option key={s.id} value={s.id}>{s.allowCustomAmount ? s.name + " — مبلغ حسب الفاتورة" : s.name + " — باقة " + (s.packageQuantity ?? 1) + " بـ " + money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</option>)}</select></label>
-                {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الباقة: {money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)} مقابل {chosen.packageQuantity ?? 1} وحدة</p>}
-                {chosen && !chosen.allowCustomAmount && <p className="muted">سعر الوحدة الواحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1),chosen.currency)}</p>}
-                {chosen && !chosen.allowCustomAmount && Number(chosen.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة الإضافية: {money(Number(chosen.serviceFee),chosen.currency)}</p>}
-                {chosen?.allowCustomAmount ? <><label>مبلغ الفاتورة / قيمة الرصيد ({chosen.currency})<input type="number" inputMode="decimal" min={chosen.minimumOrderAmount ?? 1} max="100000000" step="0.01" value={billingAmount} onChange={e => setBillingAmount(e.target.value)} required /></label><p className="muted">رسوم الخدمة الإضافية: {money(Number(chosen.serviceFee ?? 0),chosen.currency)}</p></> : <label>الكمية المطلوبة<input type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} required /></label>}
-                {chosen && <div className="total-box"><span>الإجمالي {chosen.allowCustomAmount ? "(المبلغ + رسوم الخدمة)" : "(سعر الباقة + رسوم الخدمة)"}</span><strong>{money(chosen.allowCustomAmount ? Math.max(Number(chosen.minimumOrderAmount ?? 1), Number(billingAmount) || 0) + Number(chosen.serviceFee ?? 0) : Math.max(Number(chosen.minimumOrderAmount ?? 500), (Number(profile?.customPrices?.[chosen.id] ?? chosen.price) / (chosen.packageQuantity ?? 1)) * Math.max(0, Number(quantity) || 0) + Number(chosen.serviceFee ?? 0)), chosen.currency)}</strong></div>}
-                <label>{chosen?.allowCustomAmount ? "رقم الهاتف / رقم الاشتراك أو الفاتورة" : "الرقم أو معرّف الحساب / تفاصيل الطلب"}<input value={target} onChange={e => setTarget(e.target.value)} required /></label><button disabled={busy || !chosen}>إرسال الطلب للمراجعة</button>
-              </form>
-            </section> : <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}
+            {services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category) && s.enabled).length === 0 && <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}
+            {orderModalOpen && chosen && <div className="order-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setOrderModalOpen(false); setSelected(""); } }}>
+              <section className="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
+                <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)}</span><div className="order-modal-service"><span className="order-heart">♥</span><b id="order-modal-title">{chosen.name}</b></div></div>
+                <form onSubmit={createOrder} className="order-modal-form">
+                  <div className="order-modal-summary">
+                    <label><span>الإجمالي</span><strong>{money(chosen.allowCustomAmount ? (Number(billingAmount)||0)+Number(chosen.serviceFee??0) : Math.max(Number(chosen.minimumOrderAmount??500),(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1))*Math.max(0,Number(quantity)||0)+Number(chosen.serviceFee??0)),chosen.currency)}</strong></label>
+                    {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??1} max="100000000" step="0.01" value={billingAmount} onChange={e=>setBillingAmount(e.target.value)} required /></label> : <label><span>العدد</span><input className="modal-number" type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required /></label>}
+                  </div>
+                  {!chosen.allowCustomAmount && <p className="order-modal-hint">سعر الوحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1),chosen.currency)} · رسوم الخدمة: {money(Number(chosen.serviceFee??0),chosen.currency)}</p>}
+                  <label className="order-target-field"><input value={target} onChange={e=>setTarget(e.target.value)} placeholder={chosen.allowCustomAmount?"أدخل رقم الهاتف أو رقم الاشتراك / الفاتورة":"يرجى إدخال معرّف الـ ID المستخدم"} required /></label>
+                  {error && <p className="error">{error}</p>}
+                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy}>{busy?"جارٍ الإرسال...":"شراء"}</button></div>
+                  <div className="order-modal-foot"><span className="order-auto-dot">●</span><b>يعمل بشكل أوتوماتيك</b></div>
+                </form>
+              </section>
+            </div>}
           </>}
         </>}
         {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p></div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}

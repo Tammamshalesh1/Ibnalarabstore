@@ -8,11 +8,11 @@ import {
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction
 } from "firebase/firestore";
 
-type Profile = { uid: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
+type Profile = { uid: string; accountNumber?: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
 type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number };
-type Order = { id: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; createdAt?: any; };
+type Order = { id: string; displayId?: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
-type DepositRequest = { id: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
+type DepositRequest = { id: string; displayId?: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
 type UserNotification = { id: string; title: string; message: string; kind: string; read?: boolean; createdAt?: any };
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
@@ -23,6 +23,11 @@ const istanbulDayKey = (date = new Date()) => {
   const value = (type: string) => parts.find(part => part.type === type)?.value || "00";
   return value("year") + "-" + value("month") + "-" + value("day");
 };
+async function numericReference(prefix: "1" | "2" | "3", seed: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
+  const value = new DataView(digest).getBigUint64(0, false).toString().padStart(20, "0");
+  return prefix + value;
+}
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
@@ -162,10 +167,10 @@ export default function App() {
         const ref = doc(db, "users", current.uid);
         const snap = await getDoc(ref);
         if (!snap.exists()) {
-          const fresh = { uid: current.uid, email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
+          const fresh = { uid: current.uid, accountNumber: await numericReference("1", current.uid), email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
           await setDoc(ref, fresh);
           setProfile(fresh as Profile);
-        } else { const data = snap.data(); setProfile({ ...data, role: String(data.role).toLowerCase() === "admin" ? "admin" : "customer" } as Profile); }
+        } else { const data = snap.data(); if (!data.accountNumber) { data.accountNumber = await numericReference("1", current.uid); await updateDoc(ref, { accountNumber: data.accountNumber }); } setProfile({ ...data, role: String(data.role).toLowerCase() === "admin" ? "admin" : "customer" } as Profile); }
       } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب"); }
     }
     setAuthReady(true);
@@ -232,18 +237,18 @@ export default function App() {
     }
     const searchableProfiles = profile?.role === "admin" ? walletUsers : (profile ? [profile] : []);
     for (const u of searchableProfiles) {
-      if (matches(u.applicationName) || matches(u.applicationId)) {
-        results.push({ kind: "بيانات التطبيق لدى العميل", title: u.applicationName || "تطبيق غير مسمّى", detail: "أيدي التطبيق: " + (u.applicationId || "غير مسجل") + " · الحساب: " + (u.displayName || u.email || u.uid), id: u.uid });
+      if (matches(u.accountNumber) || matches(u.applicationName) || matches(u.applicationId) || matches(u.email) || matches(u.displayName)) {
+        results.push({ kind: "حساب عميل", title: u.displayName || u.email || "عميل", detail: "رقم الحساب: " + (u.accountNumber || "قيد الإنشاء") + " · أيدي التطبيق: " + (u.applicationId || "غير مسجل") + " · " + (u.email || ""), id: u.uid });
       }
     }
     for (const o of orders) {
-      if (matches(o.id) || matches(o.serviceName) || matches(o.serviceId) || matches(o.target) || matches(o.customerName) || matches(o.customerEmail)) {
-        results.push({ kind: "عملية شحن", title: o.serviceName, detail: "رقم العملية: " + o.id + " · " + (o.customerName || o.customerEmail || "طلب العميل") + " · " + (statusName[o.status] || o.status), id: o.id });
+      if (matches(o.displayId) || matches(o.id) || matches(o.serviceName) || matches(o.serviceId) || matches(o.target) || matches(o.customerName) || matches(o.customerEmail)) {
+        results.push({ kind: "عملية شحن", title: o.serviceName, detail:  "رقم العملية: " + (o.displayId || o.id) + " ·  + (o.customerName || o.customerEmail || "طلب العميل") + " · " + (statusName[o.status] || o.status), id: o.id });
       }
     }
     for (const d of depositRequests) {
-      if (matches(d.id) || matches(d.reference) || matches(d.method) || matches(d.userId)) {
-        results.push({ kind: "عملية إيداع", title: money(d.amount, d.currency), detail: "رقم العملية: " + d.id + " · المرجع: " + (d.reference || "بدون مرجع") + " · " + (d.status === "pending" ? "قيد المراجعة" : d.status === "approved" ? "مقبول" : "مرفوض"), id: d.id });
+      if (matches(d.displayId) || matches(d.id) || matches(d.reference) || matches(d.method) || matches(d.userId)) {
+        results.push({ kind: "عملية إيداع", title: money(d.amount, d.currency), detail: "رقم العملية: " + (d.displayId || d.id) + " · المرجع:  + (d.reference || "بدون مرجع") + " · " + (d.status === "pending" ? "قيد المراجعة" : d.status === "approved" ? "مقبول" : "مرفوض"), id: d.id });
       }
     }
     return results.slice(0, 60);
@@ -416,6 +421,7 @@ export default function App() {
       orderStage = "حجز المبلغ وحفظ الطلب بمعاملة ذرية";
       setNotice("جارٍ التحقق من الرصيد المتاح وحجز قيمة الطلب...");
       const orderRef = doc(collection(db, "orders"));
+      const displayId = await numericReference("3", orderRef.id);
       await runTransaction(db, async tx => {
         const walletRef = doc(db, "wallets", user.uid);
         const walletSnap = await tx.get(walletRef);
@@ -443,6 +449,7 @@ export default function App() {
         reservedBalances[currency] = reservedBefore + total;
         tx.update(walletRef, { reservedBalances, lastReservationOrderId: orderRef.id, updatedAt: serverTimestamp() });
         tx.set(orderRef, {
+          displayId,
           userId: user.uid,
           customerEmail: (user.email ?? "").slice(0, 254),
           customerName: String(userData.displayName || userData.customerName || "").slice(0, 160),
@@ -1158,8 +1165,10 @@ export default function App() {
     if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) { setError("أدخل مبلغ إيداع صحيحاً أكبر من الصفر."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      const requestRef = await addDoc(collection(db, "depositRequests"), { userId: user!.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
-      await addDoc(collection(db, "adminInbox"), { title: "طلب إيداع جديد", message: "طلب إيداع بقيمة " + money(amount, depositCurrency) + " بانتظار المراجعة. رقم الطلب: " + requestRef.id, kind: "deposit_new", read: false, createdAt: serverTimestamp() });
+      const requestRef = doc(collection(db, "depositRequests"));
+      const displayId = await numericReference("2", requestRef.id);
+      await setDoc(requestRef, { displayId, userId: user!.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
+      await addDoc(collection(db, "adminInbox"), { title: "طلب إيداع جديد", message: "طلب إيداع بقيمة " + money(amount, depositCurrency) + " بانتظار المراجعة. رقم الطلب: " + displayId, kind: "deposit_new", read: false, createdAt: serverTimestamp() });
       setDepositAmount(""); setDepositReference("");
       setNotice("تم إرسال طلب الإيداع للمراجعة. لن يُضاف الرصيد إلا بعد تأكيد الإدارة.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال طلب الإيداع"); }
@@ -1489,15 +1498,15 @@ export default function App() {
         {editingService === s.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}</div></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>طلبات العملاء</h3>
-        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
+        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>رقم الشحن: {o.displayId || o.id}</b><p className="muted">{o.serviceName}</p><p className="muted">رقم عملية الشحن: {o.displayId || o.id}</p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
-        {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</b><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
+        {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
       </> : profile?.role === "admin" && adminTab === "users" ? <>
         <h3>إدارة المستخدمين</h3>
         <p className="muted">عرض حسابات المسجلين في المنصة والانتقال مباشرة إلى إدارة محفظة كل مستخدم.</p>
         <label>بحث بالبريد الإلكتروني أو الاسم أو رقم الحساب<input value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="اكتب للبحث..." /></label>
-        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.uid}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button className="secondary small" onClick={() => { setSelectedPricingUser(u.uid); setPricingServiceId(services[0]?.id || ""); setPricingAmount(services[0] ? String(u.customPrices?.[services[0].id] ?? "") : ""); }}>تحديد أسعار الخدمات</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}
+        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button className="secondary small" onClick={() => { setSelectedPricingUser(u.uid); setPricingServiceId(services[0]?.id || ""); setPricingAmount(services[0] ? String(u.customPrices?.[services[0].id] ?? "") : ""); }}>تحديد أسعار الخدمات</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}
         {selectedPricingUser && <section className="panel"><h3>تحديد سعر خاص للمستخدم</h3><p className="muted">السعر المدخل هو سعر الباقة بالكامل، ويُطبق لهذا المستخدم فقط. اترك السعر العام لبقية المستخدمين دون تغيير.</p>
           <label>المستخدم<select value={selectedPricingUser} onChange={e => { setSelectedPricingUser(e.target.value); const u = walletUsers.find(x => x.uid === e.target.value); setPricingAmount(pricingServiceId ? String(u?.customPrices?.[pricingServiceId] ?? "") : ""); }}><option value="">اختر مستخدماً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
           <label>الخدمة<select value={pricingServiceId} onChange={e => { setPricingServiceId(e.target.value); const u = walletUsers.find(x => x.uid === selectedPricingUser); setPricingAmount(String(u?.customPrices?.[e.target.value] ?? "")); }}><option value="">اختر خدمة</option>{services.map(s => <option key={s.id} value={s.id}>{s.name} — السعر العام {money(s.price,s.currency)}</option>)}</select></label>
@@ -1573,10 +1582,10 @@ export default function App() {
             <label>رقم مرجعي أو ملاحظة (اختياري)<input value={depositReference} onChange={e => setDepositReference(e.target.value)} maxLength={300} /></label>
             <p className="muted">لا ترسل كلمة مرور أو رمز تحقق أو بيانات دخول. هذا طلب مراجعة فقط.</p><button disabled={busy}>إرسال طلب الإيداع</button>
           </form>
-          <h3>سجل طلبات الإيداع</h3>{depositRequests.length ? depositRequests.map(r => <div className="wallet-history" key={r.id}><span>{r.method} · {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم الاعتماد" : "مرفوض"}</span><b>{money(r.amount,r.currency)}</b></div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
+          <h3>سجل طلبات الإيداع</h3>{depositRequests.length ? depositRequests.map(r => <div className="wallet-history" key={r.id}><span>رقم الإيداع: {r.displayId || r.id} · {r.method} · {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم الاعتماد" : "مرفوض"}</span><b>{money(r.amount,r.currency)}</b></div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
         </section>}
         {customerPage === "account" && <section className="page-card account-page"><div className="account-avatar">{photoDataUrl ? <img src={photoDataUrl} alt="الصورة الشخصية" /> : "♙"}</div>
-          <h3>{profile?.displayName || "ملفي الشخصي"}</h3><p className="muted">{user.email}</p>
+          <h3>{profile?.displayName || "ملفي الشخصي"}</h3><p className="muted">{user.email}</p><p className="status">رقم حسابك: {profile?.accountNumber || "جارٍ التجهيز..."}</p>
           <form className="profile-form" onSubmit={saveCustomerProfile}>
             <label>الصورة الشخصية<input type="file" accept="image/*" onChange={e => chooseProfilePhoto(e.target.files?.[0])} /></label>
             {photoDataUrl && <button type="button" className="secondary small" onClick={() => setPhotoDataUrl("")}>إزالة الصورة</button>}

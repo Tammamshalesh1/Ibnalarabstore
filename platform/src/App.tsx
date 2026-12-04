@@ -87,6 +87,37 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("ibnalarabstore-theme", theme); } catch {}
   }, [theme]);
+  useEffect(() => {
+    const viewport = document.querySelector('meta[name="viewport"]') as HTMLMetaElement | null;
+    if (!viewport) return;
+    const setZoom = (scale: number) => {
+      viewport.content = `width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover`;
+      if (scale !== 1) viewport.content = `width=device-width, initial-scale=${scale}, minimum-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover`;
+    };
+    let lastTap = 0;
+    let zoomed = false;
+    const toggleZoom = () => { zoomed = !zoomed; setZoom(zoomed ? 1.6 : 1); };
+    const onTouchEnd = (event: TouchEvent) => {
+      if (event.changedTouches.length !== 1) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, button, a")) { lastTap = 0; return; }
+      const now = Date.now();
+      if (now - lastTap < 320) { toggleZoom(); lastTap = 0; }
+      else lastTap = now;
+    };
+    const onDoubleClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest("input, textarea, select, button, a")) toggleZoom();
+    };
+    setZoom(1);
+    document.addEventListener("touchend", onTouchEnd, { passive: true });
+    document.addEventListener("dblclick", onDoubleClick);
+    return () => {
+      document.removeEventListener("touchend", onTouchEnd);
+      document.removeEventListener("dblclick", onDoubleClick);
+    };
+  }, []);
+
 
   useEffect(() => onAuthStateChanged(auth, async current => {
     setUser(current); setProfile(null);

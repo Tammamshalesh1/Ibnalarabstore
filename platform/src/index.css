@@ -196,3 +196,6 @@ header{position:relative}
 @keyframes ibnArabTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){.shipping-marquee-track{animation:none;transform:none;justify-content:center;width:100%;padding:0 12px}.shipping-marquee-track span:nth-child(2){display:none}.shipping-marquee{overflow-x:auto}}
 @media(max-width:480px){.shipping-marquee{margin:9px 0 14px;padding:11px 0}.shipping-marquee-track{gap:38px;animation-duration:19s}.shipping-marquee-track span{font-size:15px}}
+
+.shipping-marquee-track a{color:#7ff0dc;font-weight:1000;text-decoration:underline;text-underline-offset:3px}
+.shipping-marquee-track a:focus-visible{outline:2px solid #fff;outline-offset:4px;border-radius:4px}

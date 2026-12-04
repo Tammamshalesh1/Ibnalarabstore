@@ -7,30 +7,30 @@ const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
 const pollIntervalMs = Math.max(5000, Number(process.env.POLL_INTERVAL_MS || 15000));
 
-if (!token) throw new Error("Missing TELEGRAM_BOT_TOKEN environment variable.");
-if (!serviceAccountText) throw new Error("Missing FIREBASE_SERVICE_ACCOUNT environment variable.");
-
-let serviceAccount;
-try {
-  serviceAccount = JSON.parse(serviceAccountText);
-} catch {
-  throw new Error("FIREBASE_SERVICE_ACCOUNT must contain valid service-account JSON.");
+let db = null;
+if (serviceAccountText) {
+  try {
+    const serviceAccount = JSON.parse(serviceAccountText);
+    admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+    db = admin.firestore();
+  } catch (err) {
+    console.error("Firebase credentials are missing or invalid:", err.message);
+  }
 }
-
-admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
-const db = admin.firestore();
-const bot = new Telegraf(token);
+const bot = token ? new Telegraf(token) : null;
 const app = express();
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram" }));
 
-bot.start(async (ctx) => {
-  await ctx.reply("أهلاً بك في بوت إشعارات ابن العرب ستور.");
-  await ctx.reply("رقم المحادثة الخاص بك (Chat ID): " + ctx.chat.id + "\nأضِفه في Render ضمن المتغير TELEGRAM_CHAT_ID لتصلك إشعارات الإيداع وطلبات الشحن.");
-});
-bot.command("id", async (ctx) => ctx.reply("Chat ID: " + ctx.chat.id));
-bot.help(async (ctx) => ctx.reply("أرسل /id لمعرفة رقم المحادثة. هذا البوت مخصص لإشعارات إدارة ابن العرب ستور."));
+if (bot) {
+  bot.start(async (ctx) => {
+    await ctx.reply("أهلاً بك في بوت إشعارات ابن العرب ستور.");
+    await ctx.reply("رقم المحادثة الخاص بك (Chat ID): " + ctx.chat.id + "\nأضِفه في إعدادات الخدمة ضمن TELEGRAM_CHAT_ID لتصلك إشعارات الإيداع وطلبات الشحن.");
+  });
+  bot.command("id", async (ctx) => ctx.reply("Chat ID: " + ctx.chat.id));
+  bot.help(async (ctx) => ctx.reply("أرسل /id لمعرفة رقم المحادثة. هذا البوت مخصص لإشعارات إدارة ابن العرب ستور."));
+}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
@@ -40,7 +40,7 @@ function formatMoney(amount, currency) {
   return (Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—") + " " + escapeHtml(currency || "");
 }
 async function sendAdminMessage(message) {
-  if (!chatId) throw new Error("TELEGRAM_CHAT_ID is not configured.");
+  if (!chatId || !bot) throw new Error("Telegram token or chat ID is not configured.");
   await bot.telegram.sendMessage(chatId, message, { parse_mode: "HTML", disable_web_page_preview: true });
 }
 function makeMessage(data, documentId, kind) {
@@ -125,20 +125,28 @@ async function pollNewRequests() {
   }
 }
 
-bot.catch(err => console.error("Telegram bot error:", err.message));
+if (bot) bot.catch(err => console.error("Telegram bot error:", err.message));
 const port = Number(process.env.PORT || 10000);
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
 
 async function start() {
-  await Promise.all(collections.map(item => initializeCursor(item.name)));
+  if (!bot) {
+    console.warn("TELEGRAM_BOT_TOKEN is not configured yet; health endpoint is active, but Telegram bot is waiting for its token.");
+    return;
+  }
   await bot.launch();
   console.log("Telegram bot started.");
-  if (chatId) {
-    await pollNewRequests();
-    pollTimer = setInterval(pollNewRequests, pollIntervalMs);
-  } else {
-    console.warn("TELEGRAM_CHAT_ID is missing. Send /start to the bot, then configure the ID in Render.");
+  if (!db) {
+    console.warn("FIREBASE_SERVICE_ACCOUNT is not configured or invalid; /start and /id work, but Firestore notifications are waiting.");
+    return;
   }
+  if (!chatId) {
+    console.warn("TELEGRAM_CHAT_ID is missing. Send /start to the bot, then configure the ID in the service environment.");
+    return;
+  }
+  await Promise.all(collections.map(item => initializeCursor(item.name)));
+  await pollNewRequests();
+  pollTimer = setInterval(pollNewRequests, pollIntervalMs);
 }
 start().catch(err => {
   console.error("Startup failed:", err);
@@ -148,7 +156,7 @@ start().catch(err => {
 async function shutdown(signal) {
   console.log("Received " + signal + ", shutting down.");
   if (pollTimer) clearInterval(pollTimer);
-  bot.stop(signal);
+  if (bot) bot.stop(signal);
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 8000).unref();
 }

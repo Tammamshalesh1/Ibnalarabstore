@@ -77,7 +77,17 @@ async function initializeCursor(collectionName) {
   const stateRef = db.collection("telegramBotState").doc(collectionName);
   const state = await stateRef.get();
   if (!state.exists) {
-    await stateRef.create({ lastCreatedAt: admin.firestore.Timestamp.now(), lastDocumentId: "", initializedAt: admin.firestore.FieldValue.serverTimestamp() });
+    const latest = await db.collection(collectionName)
+      .orderBy("createdAt", "desc")
+      .orderBy(admin.firestore.FieldPath.documentId(), "desc")
+      .limit(1)
+      .get();
+    const last = latest.docs[0];
+    await stateRef.create({
+      lastCreatedAt: last?.data().createdAt || admin.firestore.Timestamp.fromMillis(0),
+      lastDocumentId: last?.id || "",
+      initializedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
     console.log("Initialized notification cursor for " + collectionName + "; existing requests will not be replayed.");
   }
 }
@@ -100,9 +110,7 @@ async function processCollection(collectionName, kind) {
 
   for (const doc of snapshot.docs) {
     const data = doc.data();
-    if (data.status === "pending") {
-      await sendAdminMessage(makeMessage(data, doc.id, kind));
-    }
+    await sendAdminMessage(makeMessage(data, doc.id, kind));
     await stateRef.set({
       lastCreatedAt: data.createdAt || admin.firestore.Timestamp.now(),
       lastDocumentId: doc.id,

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
-import { auth, db } from "./firebase";
+import { auth, db, firebaseConfig } from "./firebase";
+import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import {
   addDoc, collection, doc, getDoc, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction
@@ -93,6 +94,7 @@ export default function App() {
   const [adminInbox, setAdminInbox] = useState<UserNotification[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const [pushStatus, setPushStatus] = useState("");
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementMessage, setAnnouncementMessage] = useState("");
   const [dailyCounters, setDailyCounters] = useState({ dateKey: "", deposits: 0, shipments: 0 });
@@ -242,6 +244,38 @@ export default function App() {
     const service = services.find(s => s.id === selected);
     return service ? { ...service, price: Number(profile?.customPrices?.[service.id] ?? service.price) } : undefined;
   }, [services, selected, profile?.customPrices]);
+
+  async function enablePushNotifications() {
+    if (!user) { setPushStatus("سجّل الدخول أولاً لتفعيل إشعارات الهاتف."); return; }
+    setBusy(true); setPushStatus("");
+    try {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) throw new Error("المتصفح لا يدعم إشعارات الويب. جرّب Chrome على Android.");
+      if (!(await isSupported())) throw new Error("خدمة Firebase Push غير مدعومة في هذا المتصفح أو هذا الوضع.");
+      const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY as string | undefined;
+      if (!vapidKey || vapidKey.length < 80) throw new Error("لم يُضف مفتاح VAPID العام بعد. أضفه في إعدادات Firebase ثم في متغير VITE_FIREBASE_VAPID_KEY.");
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error("لم تمنح إذن الإشعارات. اسمح للموقع بالإشعارات من إعدادات المتصفح.");
+      const workerUrl = new URL("/firebase-messaging-sw.js", window.location.origin);
+      Object.entries(firebaseConfig).forEach(([key, value]) => { if (value) workerUrl.searchParams.set(key, String(value)); });
+      const registration = await navigator.serviceWorker.register(workerUrl.toString(), { scope: "/" });
+      const messaging = getMessaging();
+      const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration });
+      if (!token) throw new Error("لم يصدر Firebase رمز تسجيل لهذا الجهاز.");
+      await setDoc(doc(db, "users", user.uid, "pushTokens", encodeURIComponent(token)), {
+        token, platform: "web", updatedAt: serverTimestamp(), createdAt: serverTimestamp()
+      }, { merge: true });
+      onMessage(messaging, payload => {
+        const title = payload.notification?.title || payload.data?.title || "İbnalarabstore";
+        const body = payload.notification?.body || payload.data?.body || "لديك إشعار جديد";
+        setNotice(title + " — " + body);
+        if (Notification.permission === "granted") new Notification(title, { body, icon: "/favicon.ico" });
+      });
+      setPushStatus("تم تفعيل إشعارات هذا الجهاز وحفظ تسجيله في Firebase.");
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "تعذر تفعيل إشعارات الهاتف";
+      setPushStatus(message);
+    } finally { setBusy(false); }
+  }
 
   async function submitAuth(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
@@ -1314,7 +1348,7 @@ export default function App() {
     <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && profile?.role !== "admin" && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
     <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.deposits.toLocaleString("ar") : "٠"}</strong><small>عملية إيداع معتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.shipments.toLocaleString("ar") : "٠"}</strong><small>عملية شحن مكتملة</small></div></article></div></section>
     <div className="shipping-marquee" role="region" aria-label="إعلان التواصل والطلب"><div className="shipping-marquee-track"><span>وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">+905366303897</a></span><span aria-hidden="true">وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس +905366303897</span></div></div>
-    {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{profile?.role === "admin" && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
+    {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{profile?.role === "admin" && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>

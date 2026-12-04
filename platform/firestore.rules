@@ -68,7 +68,7 @@ service cloud.firestore {
     }
 
     match /adminInbox/{notificationId} {
-      allow create: if signedIn()
+      allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['title','message','kind','read','createdAt'])
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 120
@@ -144,15 +144,31 @@ service cloud.firestore {
               : request.resource.data.unitPrice * request.resource.data.quantity + serviceFee));
     }
 
+    function orderWalletReservationIsValid(orderId) {
+      let walletPath = /databases/$(database)/documents/wallets/$(request.auth.uid);
+      let oldWallet = get(walletPath).data;
+      let newWallet = getAfter(walletPath).data;
+      let currency = request.resource.data.currency;
+      let oldReserved = oldWallet.get('reservedBalances', {});
+      let newReserved = newWallet.get('reservedBalances', {});
+      return exists(walletPath)
+        && request.resource.data.reservationStatus == 'held'
+        && request.resource.data.reservedAmount == request.resource.data.amount
+        && currency in ['TRY','USD','SYP']
+        && newWallet.get('lastReservationOrderId', '') == orderId
+        && newReserved.get(currency, 0) == oldReserved.get(currency, 0) + request.resource.data.amount;
+    }
+
     match /orders/{orderId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','currency','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','currency','status','createdAt'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.get('customerEmail', '') is string
         && request.resource.data.get('customerEmail', '').size() <= 254
         && request.resource.data.get('customerName', '') is string
         && request.resource.data.get('customerName', '').size() <= 160
         && request.resource.data.status == 'pending'
+        && orderWalletReservationIsValid(orderId)
         && request.resource.data.amount is number
         && request.resource.data.amount > 0
         && request.resource.data.unitPrice is number
@@ -171,16 +187,52 @@ service cloud.firestore {
         && orderPricingIsValid();
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isAdmin()
-        && resource.data.status != 'completed'
-        && !(resource.data.status == 'rejected' && request.resource.data.status == 'completed')
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
-        && request.resource.data.status in ['pending','processing','completed','rejected'];
+        && resource.data.status in ['pending','processing']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reservationStatus','reviewedAt','reviewedBy'])
+        && request.resource.data.status in ['pending','processing','completed','rejected']
+        && request.resource.data.status != resource.data.status
+        && request.resource.data.reviewedBy == request.auth.uid
+        && (request.resource.data.status in ['completed','rejected']
+          ? request.resource.data.reservationStatus in ['captured','released']
+          : request.resource.data.reservationStatus == resource.data.reservationStatus);
       allow delete: if false;
+    }
+
+    function validOwnerWalletReservation(uid) {
+      let orderId = request.resource.data.get('lastReservationOrderId', '');
+      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+      let orderAfter = getAfter(orderPath).data;
+      let oldReserved = resource.data.get('reservedBalances', {});
+      let newReserved = request.resource.data.get('reservedBalances', {});
+      return orderId is string
+        && orderId.size() > 0
+        && !exists(orderPath)
+        && orderAfter.userId == uid
+        && orderAfter.status == 'pending'
+        && orderAfter.reservationStatus == 'held'
+        && orderAfter.reservedAmount == orderAfter.amount
+        && orderAfter.amount is number
+        && orderAfter.amount > 0
+        && orderAfter.currency in ['TRY','USD','SYP']
+        && newReserved[orderAfter.currency] == oldReserved.get(orderAfter.currency, 0) + orderAfter.amount
+        && newReserved.get('TRY', 0) == oldReserved.get('TRY', 0) + (orderAfter.currency == 'TRY' ? orderAfter.amount : 0)
+        && newReserved.get('USD', 0) == oldReserved.get('USD', 0) + (orderAfter.currency == 'USD' ? orderAfter.amount : 0)
+        && newReserved.get('SYP', 0) == oldReserved.get('SYP', 0) + (orderAfter.currency == 'SYP' ? orderAfter.amount : 0)
+        && newReserved.get('TRY', 0) is number
+        && newReserved.get('USD', 0) is number
+        && newReserved.get('SYP', 0) is number
+        && newReserved.get('TRY', 0) >= 0
+        && newReserved.get('USD', 0) >= 0
+        && newReserved.get('SYP', 0) >= 0;
     }
 
     match /wallets/{uid} {
       allow read: if isOwner(uid) || isAdmin();
-      allow create, update: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin()
+        || (isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservedBalances','lastReservationOrderId','updatedAt'])
+          && validOwnerWalletReservation(uid));
       allow delete: if false;
     }
 

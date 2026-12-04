@@ -1169,7 +1169,6 @@ export default function App() {
       const requestRef = doc(collection(db, "depositRequests"));
       const displayId = await numericReference("2", requestRef.id);
       await setDoc(requestRef, { displayId, userId: user!.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
-      await addDoc(collection(db, "adminInbox"), { title: "طلب إيداع جديد", message: "طلب إيداع بقيمة " + money(amount, depositCurrency) + " بانتظار المراجعة. رقم الطلب: " + displayId, kind: "deposit_new", read: false, createdAt: serverTimestamp() });
       setDepositAmount(""); setDepositReference("");
       setNotice("تم إرسال طلب الإيداع للمراجعة. لن يُضاف الرصيد إلا بعد تأكيد الإدارة.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال طلب الإيداع"); }

@@ -15,11 +15,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid', 'accountNumber', 'email', 'displayName', 'role', 'createdAt'])
         && request.resource.data.uid == uid
         && request.resource.data.accountNumber is string
-        && request.resource.data.accountNumber.matches('^1[0-9]{20}
+        && request.resource.data.accountNumber.matches('^1[0-9]{20}$')
+        && request.resource.data.role == 'customer';
       allow update: if (isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountNumber','displayName','customerName','surname','birthDate','applicationId','applicationName','photoDataUrl','updatedAt'])
           && request.resource.data.uid == resource.data.uid
-          && (!('accountNumber' in resource.data) ? request.resource.data.accountNumber.matches('^1[0-9]{20}
+          && ((!('accountNumber' in resource.data) && request.resource.data.accountNumber.matches('^1[0-9]{20}$'))
+            || ('accountNumber' in resource.data && request.resource.data.accountNumber == resource.data.accountNumber))
+          && request.resource.data.role == resource.data.role
           && request.resource.data.email == resource.data.email
           && request.resource.data.get('customerName', '') is string
           && request.resource.data.get('customerName', '').size() <= 80
@@ -164,7 +167,9 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','currency','status','createdAt'])
         && request.resource.data.displayId is string
-        && request.resource.data.displayId.matches('^3[0-9]{20}, '') is string
+        && request.resource.data.displayId.matches('^3[0-9]{20}$')
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.get('customerEmail', '') is string
         && request.resource.data.get('customerEmail', '').size() <= 254
         && request.resource.data.get('customerName', '') is string
         && request.resource.data.get('customerName', '').size() <= 160
@@ -255,7 +260,9 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['displayId','userId','amount','currency','method','reference','status','createdAt'])
         && request.resource.data.displayId is string
-        && request.resource.data.displayId.matches('^2[0-9]{20}
+        && request.resource.data.displayId.matches('^2[0-9]{20}$')
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.amount is number
         && request.resource.data.amount > 0
         && request.resource.data.amount <= 100000000
         && request.resource.data.currency in ['TRY','USD','SYP']

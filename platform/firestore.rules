@@ -41,6 +41,17 @@ service cloud.firestore {
           && request.resource.data.role == resource.data.role);
       allow delete: if false;
 
+      match /pushTokens/{tokenId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['token','platform','createdAt','updatedAt'])
+          && request.resource.data.token is string
+          && request.resource.data.token.size() >= 80
+          && request.resource.data.token.size() <= 4096
+          && request.resource.data.platform == 'web';
+        allow delete: if isOwner(uid);
+      }
+
       match /notifications/{notificationId} {
         allow read: if isOwner(uid) || isAdmin();
         allow create: if (isAdmin() || (signedIn() && get(/databases/$(database)/documents/users/$(uid)).data.role in ['admin','Admin']))

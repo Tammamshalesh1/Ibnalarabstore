@@ -132,6 +132,8 @@ export default function App() {
   const [savedSamacardSearch, setSavedSamacardSearch] = useState("");
   const [savedSamacardPage, setSavedSamacardPage] = useState(1);
   const [savedSamacardCategory, setSavedSamacardCategory] = useState("all");
+  const [savedArabicDrafts, setSavedArabicDrafts] = useState<Record<string, { nameAr: string; categoryNameAr: string }>>({});
+  const [savedArabicBusyId, setSavedArabicBusyId] = useState<string | null>(null);
 
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
@@ -1656,6 +1658,26 @@ export default function App() {
     setSamacardNotice("تم تجهيز ملف CSV لجميع المنتجات المحفوظة وعددها " + savedSamacardProducts.length.toLocaleString("ar") + ". لم يتم تعديل قاعدة البيانات.");
   }
 
+  async function saveSavedSamacardArabic(item: any) {
+    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
+    const draft = savedArabicDrafts[item.id] || { nameAr: item.nameAr || "", categoryNameAr: item.categoryNameAr || "" };
+    if (!draft.nameAr.trim()) { setSamacardError("اكتب الاسم العربي للمنتج قبل الحفظ."); return; }
+    setSavedArabicBusyId(item.id); setSamacardError(""); setSamacardNotice("");
+    try {
+      await updateDoc(doc(db, "supplierCatalogStaging", item.id), {
+        nameAr: draft.nameAr.trim(),
+        categoryNameAr: draft.categoryNameAr.trim(),
+        reviewStatus: "arabic_reviewed",
+        arabicReviewedAt: serverTimestamp(),
+        arabicReviewedBy: user.uid
+      });
+      setSavedSamacardProducts(current => current.map(product => product.id === item.id ? { ...product, nameAr: draft.nameAr.trim(), categoryNameAr: draft.categoryNameAr.trim(), reviewStatus: "arabic_reviewed" } : product));
+      setSamacardNotice("تم حفظ التعريب ضمن قائمة المراجعة فقط. لم يتم نشر المنتج للعملاء.");
+    } catch (err) {
+      setSamacardError(err instanceof Error ? err.message : "تعذر حفظ الاسم العربي.");
+    } finally { setSavedArabicBusyId(null); }
+  }
+
   async function loadSavedSamacardProducts() {
     if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
     setSavedSamacardBusy(true); setSamacardError(""); setSamacardNotice("");
@@ -1866,7 +1888,7 @@ export default function App() {
           {samacardError && <p className="error">{samacardError}</p>}
           {samacardNotice && <p className="notice">{samacardNotice}</p>}
           {samacardProfile && <div className="page-card"><b>بيانات حساب المورد</b><p>الرصيد: {samacardProfile.balance ?? "غير متوفر"} USD</p><p>البريد: {samacardProfile.email ?? "غير متوفر"}</p></div>}
-          {samacardProducts.length > 0 && <div className="page-card"><b>المنتجات المسترجعة: {samacardProducts.length}</b><div className="table-wrap"><table><thead><tr><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد USD</th><th>الحالة</th></tr></thead><tbody>{samacardProducts.slice(0, 100).map((item: any, index: number) => <tr key={String(item.id ?? index)}><td>{item.id ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.category_name ?? "—"}</td><td>{item.price ?? "—"}</td><td>{item.available === false ? "غير متاح" : "متاح"}</td></tr>)}</tbody></table></div>{samacardProducts.length > 100 && <p className="muted">يعرض أول 100 منتج فقط في هذه الشاشة.</p>}</div>}
+          {samacardProducts.length > 0 && <div className="page-card"><b>المنتجات المسترجعة: {samacardProducts.length}</b><div className="table-wrap"><table><thead><tr><th>معرّف المورد</th><th>اسم المنتج الأصلي</th><th>الاسم العربي</th><th>القسم الأصلي</th><th>القسم بالعربية</th><th>حفظ التعريب</th><th>سعر المورد USD</th><th>الحالة</th></tr></thead><tbody>{samacardProducts.slice(0, 100).map((item: any, index: number) => <tr key={String(item.id ?? index)}><td>{item.id ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.category_name ?? "—"}</td><td>{item.price ?? "—"}</td><td>{item.available === false ? "غير متاح" : "متاح"}</td></tr>)}</tbody></table></div>{samacardProducts.length > 100 && <p className="muted">يعرض أول 100 منتج فقط في هذه الشاشة.</p>}</div>}
         </section>
 
         <section className="page-card">
@@ -1992,7 +2014,12 @@ export default function App() {
                   const term = savedSamacardSearch.trim().toLowerCase();
                   return (savedSamacardCategory === "all" || String(item.categoryName || "غير مصنف") === savedSamacardCategory) && (!term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
                 }).slice((savedSamacardPage - 1) * 50, savedSamacardPage * 50).map((item: any) => <tr key={item.id}>
-                  <td>{item.providerProductId ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.categoryName ?? "غير مصنف"}</td><td>{item.supplierPriceUsd ?? "—"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry, "TRY") : "أدخل سعر الصرف"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry * (1 + Math.max(0, Number(apiMarkupPercent) || 0) / 100), "TRY") : "غير محسوب"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
+                  <td>{item.providerProductId ?? "—"}</td><td>{item.name ?? "—"}</td>
+                  <td><input aria-label={"الاسم العربي للمنتج " + item.name} value={(savedArabicDrafts[item.id]?.nameAr ?? item.nameAr ?? "")} onChange={e => setSavedArabicDrafts(current => ({ ...current, [item.id]: { nameAr: e.target.value, categoryNameAr: current[item.id]?.categoryNameAr ?? item.categoryNameAr ?? "" } }))} placeholder="أدخل الاسم العربي" /></td>
+                  <td>{item.categoryName ?? "غير مصنف"}</td>
+                  <td><input aria-label={"اسم القسم بالعربية " + item.categoryName} value={(savedArabicDrafts[item.id]?.categoryNameAr ?? item.categoryNameAr ?? "")} onChange={e => setSavedArabicDrafts(current => ({ ...current, [item.id]: { nameAr: current[item.id]?.nameAr ?? item.nameAr ?? "", categoryNameAr: e.target.value } }))} placeholder="اسم القسم بالعربية" /></td>
+                  <td><button type="button" className="secondary small" disabled={savedArabicBusyId === item.id} onClick={() => saveSavedSamacardArabic(item)}>{savedArabicBusyId === item.id ? "جارٍ الحفظ..." : item.reviewStatus === "arabic_reviewed" ? "تحديث التعريب" : "حفظ التعريب"}</button></td>
+                  <td>{item.supplierPriceUsd ?? "—"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry, "TRY") : "أدخل سعر الصرف"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry * (1 + Math.max(0, Number(apiMarkupPercent) || 0) / 100), "TRY") : "غير محسوب"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
                 </tr>)}</tbody>
               </table>
             </div>

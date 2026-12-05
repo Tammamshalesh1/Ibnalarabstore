@@ -1905,6 +1905,7 @@ export default function App() {
         <section className="page-card">
           <h4>المنتجات المحفوظة في قائمة المراجعة</h4>
           <p className="muted">هذه القراءة من قاعدة بيانات المتجر نفسها، وليست من قائمة المورد المباشرة. لا يتم تعديل المنتجات أو نشرها عند عرضها.</p>
+          <p className="muted">معاينة الأسعار أدناه للمدير فقط: تكلفة المورد بالدولار تُحوّل بسعر الصرف المحفوظ، ثم تُعرض زيادة النسبة العامة الحالية. إذا لم يكن سعر الصرف محفوظاً فلن نحسب سعراً. هذه أرقام تقديرية للمعاينة فقط ولا تُحفظ ولا تُنشر للعملاء.</p>
           <div className="service-actions">
             <button type="button" disabled={savedSamacardBusy} onClick={loadSavedSamacardProducts}>{savedSamacardBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
           </div>
@@ -1949,12 +1950,12 @@ export default function App() {
             <label>تصفية حسب القسم<select value={savedSamacardCategory} onChange={e => { setSavedSamacardCategory(e.target.value); setSavedSamacardPage(1); }}><option value="all">كل الأقسام</option>{Array.from(new Set(savedSamacardProducts.map((item: any) => String(item.categoryName || "غير مصنف")))).sort((a: string, b: string) => a.localeCompare(b, "ar")).map((category: string) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>بحث في المنتجات المحفوظة<input type="search" value={savedSamacardSearch} onChange={e => { setSavedSamacardSearch(e.target.value); setSavedSamacardPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
             <div className="table-wrap">
-              <table><thead><tr><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد USD</th><th>التوفر</th><th>حالة المراجعة</th></tr></thead>
+              <table><thead><tr><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد USD</th><th>التكلفة TRY</th><th>تقديري مع زيادة {apiMarkupPercent}%</th><th>التوفر</th><th>حالة المراجعة</th></tr></thead>
                 <tbody>{savedSamacardProducts.filter((item: any) => {
                   const term = savedSamacardSearch.trim().toLowerCase();
                   return (savedSamacardCategory === "all" || String(item.categoryName || "غير مصنف") === savedSamacardCategory) && (!term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
                 }).slice((savedSamacardPage - 1) * 50, savedSamacardPage * 50).map((item: any) => <tr key={item.id}>
-                  <td>{item.providerProductId ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.categoryName ?? "غير مصنف"}</td><td>{item.supplierPriceUsd ?? "—"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
+                  <td>{item.providerProductId ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.categoryName ?? "غير مصنف"}</td><td>{item.supplierPriceUsd ?? "—"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry, "TRY") : "أدخل سعر الصرف"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry * (1 + Math.max(0, Number(apiMarkupPercent) || 0) / 100), "TRY") : "غير محسوب"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
                 </tr>)}</tbody>
               </table>
             </div>

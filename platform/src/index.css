@@ -62,6 +62,12 @@ header{position:relative}
 .side-menu-item{display:flex;align-items:center;justify-content:space-between;text-align:right;width:100%;padding:15px 16px;background:transparent;color:#f3f6f6;border-radius:12px;font-size:17px}
 .side-menu-item b{color:#43c4dc;font-size:21px}
 .side-menu-item.active{background:#465054}
+.side-menu-link{text-decoration:none;box-sizing:border-box}
+.whatsapp-menu-link{color:#b9f5d0;background:#123c2c}
+.whatsapp-menu-link b{color:#35d07f}
+:root[data-theme="light"] .whatsapp-menu-link{color:#12623b;background:#e2f7ea}
+.about-page{line-height:1.9}
+.about-page p{margin:10px 0}
 .side-menu-bottom{display:grid;gap:10px;margin-top:18px;padding-top:18px;border-top:1px solid #2b393d}
 .page-card{margin:16px 0;padding:18px;border:1px solid var(--line,#293638);border-radius:18px;background:var(--panel,#111d20)}
 .page-card h3:first-child{margin-top:4px}

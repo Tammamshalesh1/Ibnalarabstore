@@ -55,7 +55,10 @@ export default function App() {
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing">("services");
+  const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
+  const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
+  const [apiPricingUpdatedAt, setApiPricingUpdatedAt] = useState<any>(null);
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
   const [rateSyp, setRateSyp] = useState("12000");
@@ -116,6 +119,14 @@ export default function App() {
     const timer = window.setInterval(refreshDay, 30000);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => onSnapshot(doc(db, "settings", "apiPricing"), snap => {
+    const data = snap.exists() ? snap.data() : {};
+    const margin = Number(data.defaultMarkupPercent);
+    setApiMarkupPercent(String(Number.isFinite(margin) && margin >= 0 && margin <= 500 ? margin : 20));
+    setAllowApiForMappedServices(data.allowApiForMappedServices === true);
+    setApiPricingUpdatedAt(data.updatedAt ?? null);
+  }, e => console.warn("تعذر تحميل إعدادات تسعير API:", e.message)), []);
+
   useEffect(() => onSnapshot(doc(db, "settings", "exchangeRates"), snap => {
     const data = snap.exists() ? snap.data() : null;
     if (data && Number(data.usdToTry) > 0 && Number(data.usdToSyp) > 0) { setExchangeRates(data as any); setRateTry(String(data.usdToTry)); setRateSyp(String(data.usdToSyp)); }
@@ -1386,6 +1397,24 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  async function saveApiPricingSettings(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user || profile?.role !== "admin") { setError("إعدادات API متاحة للمدير فقط."); return; }
+    const margin = Number(apiMarkupPercent);
+    if (!Number.isFinite(margin) || margin < 0 || margin > 500) { setError("أدخل هامش ربح من 0 إلى 500%."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await setDoc(doc(db, "settings", "apiPricing"), {
+        defaultMarkupPercent: margin,
+        allowApiForMappedServices,
+        updatedAt: serverTimestamp(),
+        updatedBy: user.uid
+      }, { merge: true });
+      setNotice("تم حفظ هامش ربح API الافتراضي وإعداد السماح بالخدمات المرتبطة. لم يتم إرسال أي طلب للمزوّد؛ الربط الفعلي ينتظر بيانات API الرسمية.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ إعدادات API"); }
+    finally { setBusy(false); }
+  }
+
   async function sendAnnouncement(e: React.FormEvent) {
     e.preventDefault();
     const title = announcementTitle.trim(), message = announcementMessage.trim();
@@ -1516,8 +1545,21 @@ export default function App() {
         </div>}
       </section>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
-      {profile?.role === "admin" && adminTab === "exchange" ? <>
+      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "apiPricing" ? "" : "secondary"} onClick={() => setAdminTab("apiPricing")}>تسعير API والأرباح</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
+      {profile?.role === "admin" && adminTab === "apiPricing" ? <>
+        <h3>تسعير API وهامش الربح</h3>
+        <section className="page-card">
+          <p className="muted">الهامش الافتراضي المعتمد هو 20%. عند اكتمال الربط، تُحسب أسعار البيع من تكلفة المزوّد في الخادم فقط، ثم يُعرض سعر البيع النهائي للعميل دون كشف التكلفة أو مفتاح API.</p>
+          <form onSubmit={saveApiPricingSettings}>
+            <label>هامش الربح الافتراضي (%)<input type="number" min="0" max="500" step="0.01" value={apiMarkupPercent} onChange={e => setApiMarkupPercent(e.target.value)} required /></label>
+            <label className="checkbox-label"><input type="checkbox" checked={allowApiForMappedServices} onChange={e => setAllowApiForMappedServices(e.target.checked)} /> السماح باستخدام API للخدمات التي يكتمل ربطها فقط</label>
+            <p className="muted">مثال: تكلفة 100 TRY × (1 + 20 ÷ 100) = سعر بيع 120 TRY، والربح الإجمالي 20 TRY.</p>
+            <p className="muted">حالة الربط: بانتظار وثائق API الرسمية من المزوّد. هذا الإعداد لا يفعّل إرسال الطلبات تلقائياً ولا يغيّر أسعار الخدمات الحالية.</p>
+            {apiPricingUpdatedAt && <p className="muted">تم حفظ إعدادات التسعير مسبقاً.</p>}
+            <button disabled={busy}>حفظ إعدادات تسعير API</button>
+          </form>
+        </section>
+      </> : profile?.role === "admin" && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>
          <section className="page-card"><p className="muted">أدخل قيمة العملات مقابل دولار أمريكي واحد. مثال توضيحي فقط؛ أدخل أسعارك الفعلية قبل تفعيل التحويلات.</p>
            <form onSubmit={saveExchangeRates}>

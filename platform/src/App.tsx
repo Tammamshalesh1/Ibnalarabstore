@@ -262,38 +262,59 @@ export default function App() {
 
 
   useEffect(() => onAuthStateChanged(auth, async current => {
-    setUser(current); setProfile(null);
+    setUser(current); setProfile(null); setError("");
     if (current) {
       try {
         const ref = doc(db, "users", current.uid);
-        let resolvedProfile: Profile | null = null;
-        await runTransaction(db, async tx => {
-          const snap = await tx.get(ref);
-          if (snap.exists()) {
-            const data = snap.data();
-            const role = String(data.role || "customer").toLowerCase();
-            if (role === "admin" || data.accountNumber !== undefined) {
-              resolvedProfile = { ...data, role: role === "admin" ? "admin" : "customer" } as Profile;
+        // Existing accounts (especially admin) need only a read, not a transaction.
+        const existing = await getDoc(ref);
+        if (existing.exists()) {
+          const data = existing.data();
+          const role = String(data.role || "customer").toLowerCase();
+          if (role === "admin" || data.accountNumber !== undefined) {
+            setProfile({ ...data, role: role === "admin" ? "admin" : "customer" } as Profile);
+          } else {
+            let resolvedProfile: Profile | null = null;
+            await runTransaction(db, async tx => {
+              const latest = await tx.get(ref);
+              if (!latest.exists()) throw new Error("ملف الحساب غير موجود؛ أعد تسجيل الدخول.");
+              const latestData = latest.data();
+              if (latestData.accountNumber !== undefined) {
+                resolvedProfile = { ...latestData, role: "customer" } as Profile;
+                return;
+              }
+              const counterRef = doc(db, "counters", "accounts");
+              const counterSnap = await tx.get(counterRef);
+              const accountNumber = (counterSnap.exists() ? Number(counterSnap.data().value) : 99) + 1;
+              tx.set(counterRef, { value: accountNumber, lastDocumentId: current.uid, updatedAt: serverTimestamp() });
+              tx.update(ref, { accountNumber });
+              resolvedProfile = { ...latestData, accountNumber, role: "customer" } as Profile;
+            });
+            if (resolvedProfile) setProfile(resolvedProfile);
+          }
+        } else {
+          let resolvedProfile: Profile | null = null;
+          await runTransaction(db, async tx => {
+            const latest = await tx.get(ref);
+            if (latest.exists()) {
+              const data = latest.data();
+              resolvedProfile = { ...data, role: String(data.role || "customer").toLowerCase() === "admin" ? "admin" : "customer" } as Profile;
               return;
             }
             const counterRef = doc(db, "counters", "accounts");
             const counterSnap = await tx.get(counterRef);
             const accountNumber = (counterSnap.exists() ? Number(counterSnap.data().value) : 99) + 1;
+            const fresh = { uid: current.uid, accountNumber, email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
             tx.set(counterRef, { value: accountNumber, lastDocumentId: current.uid, updatedAt: serverTimestamp() });
-            tx.update(ref, { accountNumber });
-            resolvedProfile = { ...data, accountNumber, role: "customer" } as Profile;
-            return;
-          }
-          const counterRef = doc(db, "counters", "accounts");
-          const counterSnap = await tx.get(counterRef);
-          const accountNumber = (counterSnap.exists() ? Number(counterSnap.data().value) : 99) + 1;
-          const fresh = { uid: current.uid, accountNumber, email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
-          tx.set(counterRef, { value: accountNumber, lastDocumentId: current.uid, updatedAt: serverTimestamp() });
-          tx.set(ref, fresh);
-          resolvedProfile = fresh as Profile;
-        });
-        if (resolvedProfile) setProfile(resolvedProfile);
-      } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب"); }
+            tx.set(ref, fresh);
+            resolvedProfile = fresh as Profile;
+          });
+          if (resolvedProfile) setProfile(resolvedProfile);
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب");
+        console.error("تعذر تحميل ملف الحساب:", e);
+      }
     }
     setAuthReady(true);
   }), []);

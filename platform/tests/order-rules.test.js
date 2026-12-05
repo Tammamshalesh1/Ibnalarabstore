@@ -241,7 +241,8 @@ test("customer can submit a variable-amount utility bill with its fixed service 
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "services", "utility-bill"), {
       name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
-      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 75
+      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 75,
+      estimatedTime: "15-30 دقيقة", refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون."
     });
   });
   await createReservedOrder("utility-bill-order", {
@@ -260,7 +261,8 @@ test("customer cannot forge the fixed service fee on a variable-amount bill", as
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "services", "utility-bill"), {
       name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
-      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 10, serviceFee: 75
+      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 10, serviceFee: 75,
+      estimatedTime: "15-30 دقيقة", refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون."
     });
   });
   await assertFails(setDoc(doc(customerDb(), "orders", "utility-bill-forged-fee"), {

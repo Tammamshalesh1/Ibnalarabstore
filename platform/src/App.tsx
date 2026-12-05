@@ -1913,6 +1913,26 @@ export default function App() {
               <strong>إجمالي المحفوظ: {savedSamacardProducts.length.toLocaleString("ar")} · المتاح: {savedSamacardProducts.filter((item: any) => item.available === true).length.toLocaleString("ar")} · غير المتاح: {savedSamacardProducts.filter((item: any) => item.available !== true).length.toLocaleString("ar")}</strong>
             </div>
             <section className="page-card">
+              <h4>تدقيق جاهزية الكتالوج</h4>
+              <p className="muted">فحص آلي للحقول المحفوظة فقط؛ لا يغيّر المنتجات ولا يحوّلها إلى خدمات.</p>
+              <div className="admin-orders-total">
+                <strong>بدون سعر: {savedSamacardProducts.filter((item: any) => item.supplierPriceUsd === null || item.supplierPriceUsd === undefined || String(item.supplierPriceUsd).trim() === "" || !Number.isFinite(Number(item.supplierPriceUsd)) || Number(item.supplierPriceUsd) <= 0).length.toLocaleString("ar")}</strong>
+                <strong>لديها معاملات: {savedSamacardProducts.filter((item: any) => item.params !== null && item.params !== undefined && item.params !== "" && (typeof item.params !== "object" || Object.keys(item.params).length > 0)).length.toLocaleString("ar")}</strong>
+                <strong>لديها كميات محددة: {savedSamacardProducts.filter((item: any) => item.qtyValues !== null && item.qtyValues !== undefined && item.qtyValues !== "" && (!Array.isArray(item.qtyValues) || item.qtyValues.length > 0)).length.toLocaleString("ar")}</strong>
+                <strong>منتجات فرعية: {savedSamacardProducts.filter((item: any) => item.parentId !== null && item.parentId !== undefined && String(item.parentId).trim() !== "").length.toLocaleString("ar")}</strong>
+              </div>
+              <div className="table-wrap"><table><thead><tr><th>نوع المنتج لدى المورد</th><th>العدد</th><th>المتاح</th></tr></thead>
+                <tbody>{Array.from(savedSamacardProducts.reduce((map: Map<string, any>, item: any) => {
+                  const type = String(item.productType || "نوع غير محدد");
+                  const row = map.get(type) || { total: 0, available: 0 };
+                  row.total += 1;
+                  if (item.available === true) row.available += 1;
+                  map.set(type, row);
+                  return map;
+                }, new Map<string, any>()).entries()).sort((a: any, b: any) => b[1].total - a[1].total).map(([type, counts]: any) => <tr key={type}><td>{type}</td><td>{counts.total.toLocaleString("ar")}</td><td>{counts.available.toLocaleString("ar")}</td></tr>)}</tbody>
+              </table></div>
+            </section>
+            <section className="page-card">
               <h4>توزيع المنتجات حسب أقسام المورد</h4>
               <p className="muted">ملخص تلقائي من المنتجات المحفوظة. نحتفظ باسم القسم الأصلي كما أرسله المورد إلى أن نعتمد أسماء العرض العربية.</p>
               <div className="table-wrap"><table><thead><tr><th>القسم الأصلي</th><th>عدد المنتجات</th><th>المتاح</th><th>غير المتاح</th></tr></thead>

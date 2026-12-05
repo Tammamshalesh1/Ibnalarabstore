@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
@@ -19,6 +19,42 @@ type WalletTransaction = { id: string; type: string; amount: number; currency: s
 type UserNotification = { id: string; title: string; message: string; kind: string; read?: boolean; createdAt?: any };
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 type CategoryImages = Record<string, string>;
+
+type ServiceArtworkProps = { name: string; imageUrl?: string; className?: string };
+function ServiceArtwork({ name, imageUrl, className = "" }: ServiceArtworkProps) {
+  const host = useRef<HTMLSpanElement>(null);
+  const [resolved, setResolved] = useState(imageUrl || "");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setResolved(imageUrl || ""); setFailed(false); }, [imageUrl, name]);
+  useEffect(() => {
+    if (imageUrl || !name || !/(قسم الألعاب|شحن ألعاب)/.test("قسم الألعاب")) return;
+    const node = host.current;
+    if (!node) return;
+    let active = true;
+    const load = async () => {
+      const cleanName = name.replace(/\\s+(KR|VN|Taiwan)$/i, "").replace(/\\s*\\([^)]*\\)$/, "").trim();
+      const titles = [cleanName, cleanName.replace(/:.*$/, "").trim()];
+      for (const title of [...new Set(titles)]) {
+        try {
+          const response = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title), { headers: { Accept: "application/json" } });
+          if (!response.ok) continue;
+          const data = await response.json();
+          const source = data?.thumbnail?.source || data?.originalimage?.source;
+          if (source && active) { setResolved(source); return; }
+        } catch { /* Keep the local placeholder when a public image is unavailable. */ }
+      }
+      if (active) setFailed(true);
+    };
+    if (typeof IntersectionObserver === "undefined") { void load(); return () => { active = false; }; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); void load(); }
+    }, { rootMargin: "180px" });
+    observer.observe(node);
+    return () => { active = false; observer.disconnect(); };
+  }, [imageUrl, name]);
+  if (resolved) return <img className={className} src={resolved} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => { setResolved(""); setFailed(true); }} />;
+  return <span ref={host} className={className || "service-catalog-placeholder"} aria-label={name}>{name.slice(0, 2)}</span>;
+}
 
 const istanbulDayKey = (date = new Date()) => {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
@@ -1612,7 +1648,7 @@ export default function App() {
             <p className="muted">{adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).reduce((total, group) => total + group.services.length, 0)} خدمة ضمن هذا العرض. اختر خدمة لفتح نافذتها.</p>
             <div className="admin-modal-service-list">
               {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => <button type="button" className="admin-modal-service-item" key={service.id} onClick={() => setAdminServiceModalId(service.id)}>
-                {service.imageUrl ? <img src={service.imageUrl} alt={service.name} loading="lazy" referrerPolicy="no-referrer" /> : <span className="service-catalog-placeholder">{service.name.slice(0,2)}</span>}
+                <ServiceArtwork name={service.name} imageUrl={service.imageUrl} />
                 <span><b>{service.name}</b><small>{service.category} · {money(service.price,service.currency)}</small><small>{service.enabled ? "مفعّلة" : "متوقفة"}</small></span><strong>فتح ←</strong>
               </button>)}
               {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).every(group => group.services.length === 0) && <p className="muted">لا توجد خدمات في هذا القسم.</p>}
@@ -1623,7 +1659,7 @@ export default function App() {
           <section className="order-modal admin-service-modal" role="dialog" aria-modal="true" aria-labelledby="admin-service-modal-title">
             <div className="order-modal-head">
               <span className="order-price-badge">{money(adminModalService.price,adminModalService.currency)}</span>
-              <div className="order-modal-service">{adminModalService.imageUrl ? <img src={adminModalService.imageUrl} alt={adminModalService.name} /> : <span className="order-heart">◇</span>}<b id="admin-service-modal-title">{adminModalService.name}</b></div>
+              <div className="order-modal-service"><ServiceArtwork name={adminModalService.name} imageUrl={adminModalService.imageUrl} className="admin-service-artwork" /><b id="admin-service-modal-title">{adminModalService.name}</b></div>
             </div>
             <div className="order-modal-summary">
               <label><span>القسم</span><strong>{adminModalService.category}</strong></label>
@@ -1684,7 +1720,7 @@ export default function App() {
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             <div className="service-catalog-grid">
               {services.filter(s => (s.enabled || s.catalogVisible === true) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); setBillingAmount(""); setTarget(""); setError(""); setNotice(""); setOrderModalOpen(true); }}>
-                {s.imageUrl ? <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" /> : <span className="service-catalog-placeholder">{s.name.slice(0,2)}</span>}
+                <ServiceArtwork name={s.name} imageUrl={s.imageUrl} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}

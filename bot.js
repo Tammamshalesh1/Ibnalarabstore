@@ -380,8 +380,35 @@ if (bot) {
     }
   });
 
-  // Destructive customer-data cleanup was intentionally removed after the one-time migration.
-  // Do not reintroduce a production deletion command without a fresh backup and explicit approval.
+  bot.command("clearsamacardstaging", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    if (!db) return ctx.reply("Firebase غير متصل.");
+    const confirmation = String(ctx.message?.text || "").trim().split(/\\s+/).slice(1).join(" ");
+    if (confirmation !== "CONFIRM") {
+      return ctx.reply("هذا الأمر يحذف كتالوج SamaCard التجريبي فقط من supplierCatalogStaging. للتأكيد أرسل:\n/clearsamacardstaging CONFIRM");
+    }
+    try {
+      const collectionRef = db.collection("supplierCatalogStaging");
+      let deleted = 0;
+      while (true) {
+        const snapshot = await collectionRef.limit(400).get();
+        if (snapshot.empty) break;
+        const batch = db.batch();
+        for (const doc of snapshot.docs) batch.delete(doc.ref);
+        await batch.commit();
+        deleted += snapshot.size;
+        console.log("SAMACARD_STAGING_DELETE_BATCH: deleted=" + snapshot.size + "; total=" + deleted);
+      }
+      const remaining = await collectionRef.limit(1).get();
+      if (!remaining.empty) throw new Error("Verification failed: documents remain.");
+      console.log("SAMACARD_STAGING_DELETE_COMPLETE: deleted=" + deleted + "; remaining=0");
+      await ctx.reply("تم حذف كتالوج SamaCard التجريبي فقط. عدد السجلات المحذوفة: " + deleted + ". المتبقي: 0. لم يتم لمس الخدمات أو الطلبات أو الأرصدة.");
+    } catch (err) {
+      console.error("SamaCard staging deletion failed:", err.stack || err.message);
+      await ctx.reply("تعذر إكمال حذف كتالوج SamaCard: " + String(err.code || err.message).slice(0, 220) + ". راجع السجلات قبل إعادة المحاولة.");
+    }
+  });
+
 
   bot.command("storebackup", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;

@@ -390,16 +390,34 @@ if (bot) {
     try {
       const collectionRef = db.collection("supplierCatalogStaging");
       let deleted = 0;
+      const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const withQuotaRetry = async (operation, label) => {
+        let attempt = 0;
+        while (true) {
+          try {
+            return await operation();
+          } catch (err) {
+            const code = String(err.code || "");
+            const quotaError = code.includes("RESOURCE_EXHAUSTED") || /quota|rate.?limit/i.test(String(err.message || ""));
+            if (!quotaError || attempt >= 8) throw err;
+            const delayMs = Math.min(60000, 2000 * Math.pow(2, attempt));
+            attempt++;
+            console.warn("SAMACARD_STAGING_QUOTA_RETRY: operation=" + label + "; attempt=" + attempt + "; waitMs=" + delayMs);
+            await sleep(delayMs);
+          }
+        }
+      };
       while (true) {
-        const snapshot = await collectionRef.limit(400).get();
+        const snapshot = await withQuotaRetry(() => collectionRef.limit(100).get(), "read");
         if (snapshot.empty) break;
         const batch = db.batch();
         for (const doc of snapshot.docs) batch.delete(doc.ref);
-        await batch.commit();
+        await withQuotaRetry(() => batch.commit(), "delete");
         deleted += snapshot.size;
-        console.log("SAMACARD_STAGING_DELETE_BATCH: deleted=" + snapshot.size + "; total=" + deleted);
+        console.log("SAMACARD_STAGING_DELETE_BATCH: deleted=" + snapshot.size + "; total_this_run=" + deleted);
+        await sleep(500);
       }
-      const remaining = await collectionRef.limit(1).get();
+      const remaining = await withQuotaRetry(() => collectionRef.limit(1).get(), "verify");
       if (!remaining.empty) throw new Error("Verification failed: documents remain.");
       console.log("SAMACARD_STAGING_DELETE_COMPLETE: deleted=" + deleted + "; remaining=0");
       await ctx.reply("تم حذف كتالوج SamaCard التجريبي فقط. عدد السجلات المحذوفة: " + deleted + ". المتبقي: 0. لم يتم لمس الخدمات أو الطلبات أو الأرصدة.");

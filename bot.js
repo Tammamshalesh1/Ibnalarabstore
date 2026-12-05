@@ -28,6 +28,20 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId) }));
 
+const backupDownloadSessions = new Map();
+app.get("/backup-download/:key/:filename", (req, res) => {
+  const session = backupDownloadSessions.get(req.params.key);
+  const file = session && session.files.get(req.params.filename);
+  if (!file || session.expiresAt < Date.now()) {
+    if (session && session.expiresAt < Date.now()) backupDownloadSessions.delete(req.params.key);
+    return res.status(404).send("رابط النسخة الاحتياطية غير صالح أو انتهت صلاحيته.");
+  }
+  res.setHeader("Content-Type", "application/gzip");
+  res.setHeader("Content-Disposition", 'attachment; filename="' + file.filename + '"');
+  res.setHeader("Cache-Control", "no-store");
+  return res.status(200).send(file.buffer);
+});
+
 async function requireAdminChat(ctx) {
   if (!chatId || String(ctx.chat?.id) !== String(chatId)) {
     await ctx.reply("هذا الأمر متاح لحساب الإدارة فقط.");
@@ -159,21 +173,28 @@ async function createStoreBackup() {
   return { files, authCount: authUsers.length, collectionCounts };
 }
 
-async function sendBackupFileWithRetry(ctx, file, index, total) {
-  let lastError;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      await ctx.replyWithDocument(Input.fromBuffer(file.buffer, file.filename), {
-        caption: "نسخة ابن العرب ستور — الملف " + index + " من " + total + "\n" + file.filename + "\nالحجم: " + (file.buffer.length / 1024 / 1024).toFixed(2) + " MB"
-      });
-      return;
-    } catch (err) {
-      lastError = err;
-      console.error("Backup file upload failed: " + file.filename + "; attempt=" + attempt + "; error=" + (err.code || err.message));
-      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 2500));
-    }
+async function sendBackupDownloadLinks(ctx, backup) {
+  const key = crypto.randomBytes(24).toString("hex");
+  const expiresAt = Date.now() + 30 * 60 * 1000;
+  const files = new Map(backup.files.map(file => [file.filename, file]));
+  backupDownloadSessions.set(key, { files, expiresAt });
+  const expiryTimer = setTimeout(() => backupDownloadSessions.delete(key), 30 * 60 * 1000);
+  if (expiryTimer.unref) expiryTimer.unref();
+
+  const baseUrl = (process.env.RENDER_EXTERNAL_URL || "https://ibnalarabstore-telegram.onrender.com").replace(/\/$/, "");
+  const batches = [];
+  for (let i = 0; i < backup.files.length; i += 5) batches.push(backup.files.slice(i, i + 5));
+  for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+    const lines = batches[batchIndex].map((file, offset) => {
+      const index = batchIndex * 5 + offset + 1;
+      const url = baseUrl + "/backup-download/" + key + "/" + encodeURIComponent(file.filename);
+      return index + ". " + file.filename + "\n" + url;
+    });
+    await bot.telegram.sendMessage(ctx.chat.id, "روابط تنزيل النسخة الاحتياطية (الملفات " +
+      (batchIndex * 5 + 1) + "–" + Math.min((batchIndex + 1) * 5, backup.files.length) +
+      " من " + backup.files.length + "):\n\n" + lines.join("\n\n"), { disable_web_page_preview: true });
   }
-  throw lastError || new Error("Backup upload failed: " + file.filename);
+  return expiresAt;
 }
 
 if (bot) {
@@ -203,12 +224,10 @@ if (bot) {
     try {
       const backup = await createStoreBackup();
       const total = backup.files.length;
-      await ctx.reply("اكتمل تجهيز " + total + " ملفاً مضغوطاً. بدأ الإرسال الآن...");
-      for (let i = 0; i < backup.files.length; i++) {
-        await sendBackupFileWithRetry(ctx, backup.files[i], i + 1, total);
-      }
-      console.log("STORE_BACKUP_SENT: files=" + total + "; authUsers=" + backup.authCount + "; collectionCounts=" + JSON.stringify(backup.collectionCounts));
-      await ctx.reply("اكتمل إرسال النسخة الاحتياطية بنجاح. عدد الملفات: " + total + ". احتفظ بجميع الملفات، وابدأ بملف manifest. لم يتم حذف أو تعديل أي بيانات.");
+      await ctx.reply("اكتمل تجهيز " + total + " ملفاً مضغوطاً. بدلاً من رفع المرفقات عبر تيليجرام (الذي قطع الاتصال)، سأرسل روابط تنزيل مباشرة وآمنة صالحة لمدة 30 دقيقة.");
+      const expiresAt = await sendBackupDownloadLinks(ctx, backup);
+      console.log("STORE_BACKUP_DOWNLOAD_LINKS_SENT: files=" + total + "; expiresAt=" + new Date(expiresAt).toISOString() + "; authUsers=" + backup.authCount + "; collectionCounts=" + JSON.stringify(backup.collectionCounts));
+      await ctx.reply("تم إنشاء روابط تنزيل جميع ملفات النسخة الاحتياطية وعددها " + total + ". افتح كل رابط واحفظ الملف على هاتفك خلال 30 دقيقة. لا تحذف أي بيانات حتى نتأكد من اكتمال تنزيل الملفات كلها. ملاحظة: Firebase لا يتيح تصدير كلمات مرور المستخدمين بهذه الطريقة.");
     } catch (err) {
       console.error("Store backup failed:", err.stack || err.message);
       await ctx.reply("تعذر إكمال إرسال النسخة الاحتياطية: " + String(err.code || err.message).slice(0, 250) + ". قد تكون بعض الأجزاء وصلت؛ لا تحذف أي بيانات وسنستكمل الأجزاء الناقصة بعد فحص السجلات.");

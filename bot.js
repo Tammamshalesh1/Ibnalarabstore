@@ -92,22 +92,88 @@ async function createStoreBackup() {
     "walletTransactions", "settings", "announcements", "adminInbox",
     "publicStats", "depositLocks", "telegramBotState"
   ];
-  const firestore = {};
-  for (const name of collectionNames) {
-    firestore[name] = await collectCollection(db.collection(name), name === "users");
-    console.log("Backup collection exported: " + name + " documents=" + firestore[name].length);
+  const files = [];
+  const collectionCounts = {};
+  const MAX_PART_BYTES = 40 * 1024 * 1024;
+
+  function addCompressedJson(filename, value) {
+    const buffer = zlib.gzipSync(Buffer.from(JSON.stringify(value)), { level: 6 });
+    if (buffer.length > MAX_PART_BYTES) {
+      if (Array.isArray(value) && value.length > 1) {
+        const midpoint = Math.ceil(value.length / 2);
+        return [
+          addCompressedJson(filename.replace(/\.json\.gz$/, "-a.json.gz"), value.slice(0, midpoint)),
+          addCompressedJson(filename.replace(/\.json\.gz$/, "-b.json.gz"), value.slice(midpoint))
+        ].flat();
+      }
+      throw new Error("Backup part exceeds Telegram safe upload size: " + filename);
+    }
+    files.push({ filename, buffer });
+    return [filename];
   }
+
+  for (const name of collectionNames) {
+    const records = await collectCollection(db.collection(name), name === "users");
+    collectionCounts[name] = records.length;
+    console.log("Backup collection exported: " + name + " documents=" + records.length);
+    const chunkSize = 25;
+    for (let i = 0; i < records.length || (i === 0 && records.length === 0); i += chunkSize) {
+      const chunk = records.slice(i, i + chunkSize);
+      const part = String(Math.floor(i / chunkSize) + 1).padStart(3, "0");
+      addCompressedJson("ibnalarabstore-" + name + "-" + part + ".json.gz", {
+        format: "ibnalarabstore-backup-part-v1",
+        collection: name,
+        part: Number(part),
+        records: chunk
+      });
+      if (records.length === 0) break;
+    }
+  }
+
   const authUsers = await collectAuthUsers();
-  const payload = {
-    format: "ibnalarabstore-backup-v1",
+  for (let i = 0; i < authUsers.length || (i === 0 && authUsers.length === 0); i += 100) {
+    const chunk = authUsers.slice(i, i + 100);
+    const part = String(Math.floor(i / 100) + 1).padStart(3, "0");
+    addCompressedJson("ibnalarabstore-auth-" + part + ".json.gz", {
+      format: "ibnalarabstore-auth-part-v1",
+      records: chunk
+    });
+    if (authUsers.length === 0) break;
+  }
+
+  const manifest = {
+    format: "ibnalarabstore-backup-manifest-v1",
     createdAt: new Date().toISOString(),
     projectId: admin.app().options.projectId || null,
-    firestore,
-    firebaseAuthUsers: authUsers,
-    notes: ["Firebase Auth password hashes are not exportable through listUsers.", "Firestore timestamps are represented as ISO-8601 strings."]
+    firestoreCollectionCounts: collectionCounts,
+    firebaseAuthUserCount: authUsers.length,
+    files: files.map(file => ({ filename: file.filename, bytes: file.buffer.length })),
+    notes: [
+      "Each JSON.GZ file is an independent compressed JSON backup part.",
+      "Firebase Auth password hashes are not exportable through listUsers.",
+      "Firestore timestamps are represented as ISO-8601 strings.",
+      "Restore requires importing Firestore documents and subcollections; Auth users require separate recreation."
+    ]
   };
-  const compressed = zlib.gzipSync(Buffer.from(JSON.stringify(payload)), { level: 9 });
-  return { buffer: compressed, authCount: authUsers.length, collectionCounts: Object.fromEntries(Object.entries(firestore).map(([k,v]) => [k,v.length])) };
+  addCompressedJson("ibnalarabstore-backup-manifest.json.gz", manifest);
+  return { files, authCount: authUsers.length, collectionCounts };
+}
+
+async function sendBackupFileWithRetry(ctx, file, index, total) {
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await ctx.replyWithDocument(Input.fromBuffer(file.buffer, file.filename), {
+        caption: "نسخة ابن العرب ستور — الملف " + index + " من " + total + "\n" + file.filename + "\nالحجم: " + (file.buffer.length / 1024 / 1024).toFixed(2) + " MB"
+      });
+      return;
+    } catch (err) {
+      lastError = err;
+      console.error("Backup file upload failed: " + file.filename + "; attempt=" + attempt + "; error=" + (err.code || err.message));
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 2500));
+    }
+  }
+  throw lastError || new Error("Backup upload failed: " + file.filename);
 }
 
 if (bot) {
@@ -133,21 +199,19 @@ if (bot) {
   bot.command("storebackup", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
     if (!db) return ctx.reply("Firebase غير متصل.");
-    await ctx.reply("بدأ إنشاء نسخة احتياطية للبيانات والسجلات. قد يستغرق ذلك بعض الوقت...");
+    await ctx.reply("بدأ إنشاء النسخة الاحتياطية المجزأة. سأرسل الملفات واحداً تلو الآخر مع إعادة المحاولة عند انقطاع الاتصال. لا يتم تعديل أو حذف أي بيانات.");
     try {
       const backup = await createStoreBackup();
-      if (backup.buffer.length > 45 * 1024 * 1024) {
-        await ctx.reply("تم إنشاء النسخة لكن حجمها المضغوط تجاوز حد الإرسال الآمن عبر تيليجرام. الحجم: " + (backup.buffer.length / 1024 / 1024).toFixed(1) + " MB. لم يتم حذف أي بيانات.");
-        return;
+      const total = backup.files.length;
+      await ctx.reply("اكتمل تجهيز " + total + " ملفاً مضغوطاً. بدأ الإرسال الآن...");
+      for (let i = 0; i < backup.files.length; i++) {
+        await sendBackupFileWithRetry(ctx, backup.files[i], i + 1, total);
       }
-      const filename = "ibnalarabstore-backup-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json.gz";
-      await ctx.replyWithDocument(Input.fromBuffer(backup.buffer, filename), {
-        caption: "نسخة احتياطية مضغوطة لابن العرب ستور. Auth users: " + backup.authCount + ". Firestore collection counts: " + JSON.stringify(backup.collectionCounts)
-      });
-      console.log("STORE_BACKUP_SENT: bytes=" + backup.buffer.length + "; authUsers=" + backup.authCount);
+      console.log("STORE_BACKUP_SENT: files=" + total + "; authUsers=" + backup.authCount + "; collectionCounts=" + JSON.stringify(backup.collectionCounts));
+      await ctx.reply("اكتمل إرسال النسخة الاحتياطية بنجاح. عدد الملفات: " + total + ". احتفظ بجميع الملفات، وابدأ بملف manifest. لم يتم حذف أو تعديل أي بيانات.");
     } catch (err) {
       console.error("Store backup failed:", err.stack || err.message);
-      await ctx.reply("فشل إنشاء/إرسال النسخة الاحتياطية: " + String(err.code || err.message).slice(0, 300) + ". لم يتم حذف أي بيانات.");
+      await ctx.reply("تعذر إكمال إرسال النسخة الاحتياطية: " + String(err.code || err.message).slice(0, 250) + ". قد تكون بعض الأجزاء وصلت؛ لا تحذف أي بيانات وسنستكمل الأجزاء الناقصة بعد فحص السجلات.");
     }
   });
 

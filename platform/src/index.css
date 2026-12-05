@@ -290,3 +290,172 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .admin-modal-service-item:hover { border-color: var(--accent, #8b7cff); transform: translateY(-1px); }
 .admin-modal-service-item:focus-visible { outline: 2px solid var(--accent, #8b7cff); outline-offset: 2px; }
 .admin-service-modal-actions button { min-height: 40px; }
+
+/* Compact, consistent admin dialogs across desktop and mobile */
+.order-modal-backdrop.admin-catalog-backdrop,
+.order-modal-backdrop.admin-service-backdrop {
+  padding: 12px;
+  align-items: center;
+  justify-items: center;
+  overscroll-behavior: contain;
+}
+.order-modal.admin-catalog-modal,
+.order-modal.admin-service-modal {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px));
+  max-width: 560px;
+  max-height: min(80dvh, 760px);
+  padding: clamp(14px, 2.8vw, 22px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 18px;
+}
+.admin-catalog-modal .order-modal-head,
+.admin-service-modal .order-modal-head {
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.admin-catalog-modal > p {
+  margin: 6px 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.admin-modal-service-list {
+  max-height: min(48dvh, 430px);
+  gap: 8px;
+}
+.admin-modal-service-item {
+  padding: 9px 10px;
+  border-radius: 12px;
+}
+.admin-modal-service-item img,
+.admin-modal-service-item .service-catalog-placeholder {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+}
+.admin-modal-service-item > span:nth-child(2) {
+  gap: 2px;
+}
+.admin-modal-service-item b {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.admin-modal-service-item small {
+  font-size: 10px;
+}
+.admin-modal-service-item > strong {
+  font-size: 11px;
+}
+.admin-service-modal .order-price-badge {
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.admin-service-modal .order-modal-service {
+  gap: 8px;
+}
+.admin-service-modal .order-modal-service img {
+  width: 38px;
+  height: 38px;
+}
+.admin-service-modal .order-modal-service b {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.admin-service-modal .order-modal-summary {
+  gap: 8px;
+}
+.admin-service-modal .order-modal-summary label {
+  min-height: 62px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  gap: 2px;
+}
+.admin-service-modal .order-modal-summary label span {
+  font-size: 11px;
+}
+.admin-service-modal .order-modal-summary label strong {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.admin-service-modal .service-terms-inline {
+  margin: 9px 0;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.admin-service-modal .service-terms-inline p {
+  margin: 3px 0;
+}
+.admin-service-modal .admin-shipping-preview {
+  gap: 9px;
+  margin-top: 8px;
+}
+.admin-service-modal .admin-shipping-preview h4 {
+  margin: 2px 0;
+  font-size: 14px;
+}
+.admin-service-modal .order-target-field input {
+  height: 52px;
+  padding: 0 15px;
+  font-size: 13px;
+}
+.admin-service-modal .admin-shipping-preview .muted {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.admin-service-modal-actions {
+  gap: 8px;
+  margin: 12px 0;
+}
+.admin-service-modal-actions button {
+  min-height: 36px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  font-size: 12px;
+}
+.admin-service-modal .edit-service-form {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line, #293638);
+}
+.admin-service-modal .edit-service-form label {
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .order-modal-backdrop.admin-catalog-backdrop,
+  .order-modal-backdrop.admin-service-backdrop {
+    padding: 10px;
+  }
+  .order-modal.admin-catalog-modal,
+  .order-modal.admin-service-modal {
+    width: calc(100vw - 20px);
+    max-height: 78dvh;
+    padding: 13px;
+    border-radius: 15px;
+  }
+  .admin-modal-service-list {
+    max-height: 43dvh;
+  }
+  .admin-service-modal .order-modal-head {
+    margin-bottom: 10px;
+  }
+  .admin-service-modal .order-modal-summary label {
+    min-height: 56px;
+    padding: 7px 8px;
+  }
+  .admin-service-modal .service-terms-inline {
+    font-size: 11px;
+    line-height: 1.55;
+  }
+  .admin-service-modal-actions button {
+    min-height: 34px;
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+}
+

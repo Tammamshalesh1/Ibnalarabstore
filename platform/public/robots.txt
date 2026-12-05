@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ibnalarabstore-d92cf.web.app/sitemap.xml

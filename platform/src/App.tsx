@@ -1567,6 +1567,54 @@ export default function App() {
     } finally { setSamacardImportBusy(false); }
   }
 
+
+  async function importAllSamacardProducts() {
+    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
+    if (!samacardProducts.length) { setSamacardError("حدّث كتالوج المورد أولاً."); return; }
+    const ids = samacardProducts.map((item, index) => {
+      if (item.id === undefined || item.id === null || String(item.id).trim() === "") throw new Error("المنتج رقم " + (index + 1) + " لا يحتوي على معرّف مورد؛ أوقفنا الاستيراد لحماية البيانات.");
+      return String(item.id);
+    });
+    if (new Set(ids).size !== ids.length) { setSamacardError("توجد معرّفات مكررة في استجابة المورد؛ لم يبدأ الاستيراد."); return; }
+    setSamacardImportBusy(true); setSamacardError(""); setSamacardNotice("");
+    let imported = 0;
+    try {
+      for (let offset = 0; offset < samacardProducts.length; offset += 400) {
+        const chunk = samacardProducts.slice(offset, offset + 400);
+        const batch = writeBatch(db);
+        for (const item of chunk) {
+          const supplierId = String(item.id);
+          const safeId = supplierId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+          if (!safeId) throw new Error("أحد المنتجات لا يحتوي على معرّف مورد صالح.");
+          const ref = doc(db, "supplierCatalogStaging", "samacard-" + safeId);
+          batch.set(ref, {
+            provider: "samacard",
+            providerProductId: supplierId,
+            name: String(item.name || "منتج بدون اسم"),
+            categoryName: String(item.category_name || "غير مصنف"),
+            supplierPriceUsd: item.price === undefined || item.price === null ? null : String(item.price),
+            supplierCurrency: "USD",
+            available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
+            productType: item.product_type === undefined ? null : String(item.product_type),
+            parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
+            params: item.params ?? null,
+            qtyValues: item.qty_values ?? null,
+            reviewStatus: "pending_review",
+            importedAt: serverTimestamp(),
+            importedBy: user.uid
+          }, { merge: true });
+        }
+        await batch.commit();
+        imported += chunk.length;
+        setSamacardNotice("جارٍ حفظ الكتالوج في قائمة المراجعة: " + imported + " من " + samacardProducts.length + "...");
+      }
+      setSamacardSelectedIds([]);
+      setSamacardNotice("اكتمل استيراد " + imported + " منتجاً إلى قائمة مراجعة سما كارد. لم تُنشأ خدمات في المتجر ولم تتغير الخدمات الحالية أو الأسعار، ولم يتم تنفيذ أي طلب شراء.");
+    } catch (err) {
+      setSamacardError((err instanceof Error ? err.message : "تعذر حفظ المنتجات.") + " تم حفظ " + imported + " منتجاً قبل التوقف؛ يمكن إعادة المحاولة بأمان.");
+    } finally { setSamacardImportBusy(false); }
+  }
+
   async function saveApiPricingSettings(e: React.FormEvent) {
     e.preventDefault();
     if (!user || profile?.role !== "admin") { setError("إعدادات API متاحة للمدير فقط."); return; }
@@ -1796,6 +1844,7 @@ export default function App() {
           <div className="service-actions">
             <button type="button" disabled={samacardBusy} onClick={() => loadSamacardData("products")}>{samacardBusy ? "جارٍ جلب الكتالوج..." : "تحديث كتالوج المورد"}</button>
             <button type="button" className="secondary" disabled={!samacardSelectedIds.length || samacardImportBusy} onClick={importSelectedSamacardProducts}>{samacardImportBusy ? "جارٍ حفظ المنتجات..." : "حفظ المحدد في قائمة المراجعة (" + samacardSelectedIds.length + ")"}</button>
+            <button type="button" disabled={!samacardProducts.length || samacardImportBusy} onClick={importAllSamacardProducts}>{samacardImportBusy ? "جارٍ استيراد الكتالوج..." : "استيراد جميع المنتجات (" + samacardProducts.length + ")"}</button>
             <button type="button" className="secondary" disabled={!samacardSelectedIds.length} onClick={() => setSamacardSelectedIds([])}>إلغاء التحديد</button>
           </div>
           {samacardError && <p className="error">{samacardError}</p>}

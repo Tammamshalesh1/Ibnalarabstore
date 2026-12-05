@@ -550,49 +550,6 @@ export default function App() {
     }
   }
 
-  async function uploadCategoryImage(category: string, file?: File) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) { setError("اختر ملف صورة صالحاً."); return; }
-    if (file.size > 8 * 1024 * 1024) { setError("حجم الصورة كبير. الحد الأقصى قبل الضغط 8 ميغابايت."); return; }
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const dataUrl: string = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error("تعذرت قراءة الصورة."));
-        reader.onload = () => {
-          const img = new Image();
-          img.onerror = () => reject(new Error("صيغة الصورة غير مدعومة."));
-          img.onload = () => {
-            const scale = Math.min(1, 480 / Math.max(img.width, img.height));
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(img.width * scale));
-            canvas.height = Math.max(1, Math.round(img.height * scale));
-            const ctx = canvas.getContext("2d");
-            if (!ctx) { reject(new Error("تعذر تجهيز الصورة.")); return; }
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL("image/webp", 0.55));
-          };
-          img.src = String(reader.result);
-        };
-        reader.readAsDataURL(file);
-      });
-      const images = { ...categoryImages, [category]: dataUrl };
-      if (Object.values(images).reduce((sum, image) => sum + image.length, 0) > 850000) throw new Error("وصلت صور الأقسام إلى الحد المجاني المتاح لهذا الملف. قلّل حجم الصور أو أزل صورة قديمة أولاً.");
-      await setDoc(doc(db, "settings", "categoryImages"), { images, updatedAt: serverTimestamp() }, { merge: true });
-      setNotice("تم رفع صورة القسم بنجاح.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر رفع الصورة"); }
-    finally { setBusy(false); }
-  }
-
-  async function removeCategoryImage(category: string) {
-    const images = { ...categoryImages }; delete images[category];
-    setBusy(true);
-    try { await setDoc(doc(db, "settings", "categoryImages"), { images, updatedAt: serverTimestamp() }, { merge: true }); setNotice("تمت إزالة الصورة."); }
-    catch (e) { setError(e instanceof Error ? e.message : "تعذرت إزالة الصورة"); }
-    finally { setBusy(false); }
-  }
-
-
   const liveAppCatalog: Array<[string, string]> = [["BIGO LIVE","ماس/Beans"],["Poppo Live","كوينز"],["Likee","Diamonds"],["MICO","Diamonds"],["Tango","Coins"],["TikTok LIVE","Coins"],["StreamKar","Coins"],["LiveMe","Coins"],["Mango Live","Coins"],["JACO","Coins"],["Twitch","Bits"],["YouNow","Coins"],["Yalla","Gold"],["WePlay","Coins"],["TopTop","Coins"],["SUGO","Coins"],["YoYo","Coins"],["YoHo","Coins"],["SoulChill","Coins"],["HelloYo","Coins"],["Hala","Coins"],["StarChat","Coins"],["Taka","Coins"],["PotaLive","Coins"],["Junko","Coins"],["Habi","Coins"],["Saya","Coins"],["Vone","Coins"],["MIGO Live","Coins"],["Amar","Coins"],["Yaahlan","Coins"],["SK Lite","Coins"],["Ligo Live","Coins"],["Tiki","Coins"],["Wyak","Coins"],["Hiya","Coins"],["ChillChat","Coins"],["FunUp","Coins"],["Chamet","Diamonds"],["Azar","Gems"],["LivU","Coins"],["Minichat","غير قابل للشحن"],["OmeTV","غير قابل للشحن"],["BuzzCast","Coins"],["Plamfy","Coins"],["GOGO LIVE","Coins"],["PandaLive","غير قابل للشحن"],["MeetMe","Coins"],["Peachat","Coins"],["Nozy","Coins"],["Veego","Coins"],["Waha","Coins"],["Asha Live","Coins"],["Vava.chat","Coins"],["Gem Space","غير قابل للشحن"],["Hago","Coins"],["Litmatch","Beans"],["Wakie","Coins"],["StarMaker","Coins"],["SuperLive","Coins"],["Crush Live","Coins"],["Xena Live","Coins"],["Spark Live","Diamonds"],["Ahlan","Coins"],["4Fun","Coins"],["Hawa","Coins"],["HalaMe","Coins"],["Wafa Ludo","Coins"],["Timo","Coins"],["PopUp","Coins"],["Koko","Coins"],["Tigo Live","Coins"],["Wigo Live","Coins"],["Kiko","Coins"],["BIBO","Coins"],["Catchii","Coins"],["Juno","Coins"],["Dana","Coins"],["Yoki","Coins"],["Haza","Coins"],["Chatna","Coins"],["Diya","Coins"],["Fomi Party","Coins"],["Rooh","Coins"],["SoulStar","Coins"],["Yami Star","Coins"],["Waki Star","Coins"],["Nimo TV","Coins"],["Uplive","غير قابل للشحن"],["Hakuna","غير قابل للشحن"],["Smule","VIP/Coins"],["Spoon","Spoon"],["SUGO Lite","Coins"],["Migu","Coins"],["Mimi","غير قابل للشحن"],["NiuChat","Coins"],["Waky Pro","Coins"],["Sohha","Coins"],["TanChat","Coins"],["TakaLite","Coins"],["Timo Lite","Coins"],["Timo Club","Coins"],["Layla","Coins"],["DiDO","Coins"],["Qahwat Al Arab","Coins"],["HATO","Coins"],["Mekan","Coins"],["Muhabbo","غير قابل للشحن"],["YallaChat","Coins"],["Amar Lite","Coins"]];
 
   const liveAppImageUrls: Record<string, string> = {
@@ -1639,15 +1596,7 @@ export default function App() {
           <label>سياسة الاسترداد لهذه الخدمة<textarea value={newRefundPolicy} onChange={e=>setNewRefundPolicy(e.target.value)} maxLength={500} rows={3} placeholder="وضح متى يمكن الإلغاء أو الاسترداد وفق طبيعة الخدمة" /></label>
           <button disabled={busy}>إضافة الخدمة</button>
         </form>
-        <h3>صور الأقسام</h3>
-         <p className="muted">ارفع صورة مخصصة لكل قسم. سيتم ضغط الصورة تلقائياً قبل حفظها.</p>
-         <div className="category-admin-grid">{storeCategories.map(category => <div className="category-admin-card" key={category}>
-           <div className="category-admin-preview">{categoryImages[category] ? <img src={categoryImages[category]} alt={category} /> : <span>لا توجد صورة</span>}</div>
-           <b>{category}</b>
-           <label className="upload-label">رفع / تغيير الصورة<input type="file" accept="image/*" disabled={busy} onChange={e => { const file = e.target.files?.[0]; void uploadCategoryImage(category, file); e.currentTarget.value = ""; }} /></label>
-           {categoryImages[category] && <button type="button" className="secondary small" disabled={busy} onClick={() => removeCategoryImage(category)}>إزالة الصورة</button>}
-         </div>)}</div>
-         <h3>الخدمات المضافة</h3>
+        <h3>الخدمات المضافة</h3>
         <h3>الخدمات المضافة</h3>
         <p className="muted">اضغط على أي قسم لفتح نافذة خدماته، ثم اضغط على الخدمة لفتح نافذة الشحن والتفاصيل الخاصة بها وإجراءات إدارتها.</p>
         <div className="category-grid admin-category-grid">

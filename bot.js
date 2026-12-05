@@ -217,6 +217,63 @@ if (bot) {
     }
   });
 
+  bot.command("storeusers", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    if (!db) return ctx.reply("Firebase غير متصل.");
+    try {
+      const [userSnapshot, authUsers] = await Promise.all([
+        db.collection("users").get(),
+        collectAuthUsers()
+      ]);
+      const authByUid = new Map(authUsers.map(user => [user.uid, user]));
+      const maskEmail = (email) => {
+        if (!email || typeof email !== "string") return "غير متوفر";
+        const at = email.indexOf("@");
+        if (at < 1) return "***";
+        return email.slice(0, 1) + "***" + email.slice(at);
+      };
+      const compact = (value) => {
+        let rendered;
+        try { rendered = typeof value === "string" ? value : JSON.stringify(value); }
+        catch (_) { rendered = String(value); }
+        return String(rendered ?? "غير موجود").slice(0, 180);
+      };
+      const lines = [
+        "👥 فحص حسابات المستخدمين — قراءة فقط",
+        "Firestore users: " + userSnapshot.size,
+        "Firebase Auth users: " + authUsers.length,
+        ""
+      ];
+      let index = 0;
+      for (const doc of userSnapshot.docs) {
+        index++;
+        const data = doc.data();
+        const uid = data.uid || data.authUid || data.userId || doc.id;
+        const auth = authByUid.get(uid) || authByUid.get(doc.id);
+        lines.push("مستخدم Firestore #" + index);
+        lines.push("Document ID: " + doc.id);
+        lines.push("UID المرتبط: " + (auth ? auth.uid : String(uid)));
+        lines.push("حقول المستند: " + Object.keys(data).join(", ").slice(0, 500));
+        for (const key of Object.keys(data).filter(key => /^(role|isAdmin|admin|isOwner|owner|accountType|permissions|uid|authUid|userId|email|username|displayName)$/i.test(key))) {
+          const value = /email/i.test(key) ? maskEmail(data[key]) : compact(data[key]);
+          lines.push(key + ": " + value);
+        }
+        lines.push("Auth email: " + maskEmail(auth && auth.email));
+        lines.push("Auth displayName: " + (auth && auth.displayName ? auth.displayName : "غير متوفر"));
+        lines.push("Auth disabled: " + (auth ? String(auth.disabled) : "لا يوجد تطابق"));
+        lines.push("");
+      }
+      lines.push("لم يتم تعديل أو حذف أي بيانات.");
+      const message = lines.join("\\n");
+      for (let i = 0; i < message.length; i += 3500) {
+        await ctx.reply(message.slice(i, i + 3500));
+      }
+    } catch (err) {
+      console.error("Store users inspection failed:", err.stack || err.message);
+      await ctx.reply("فشل فحص المستخدمين: " + String(err.code || err.message).slice(0, 250));
+    }
+  });
+
   bot.command("storebackup", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
     if (!db) return ctx.reply("Firebase غير متصل.");

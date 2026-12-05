@@ -131,6 +131,7 @@ export default function App() {
   const [savedSamacardBusy, setSavedSamacardBusy] = useState(false);
   const [savedSamacardSearch, setSavedSamacardSearch] = useState("");
   const [savedSamacardPage, setSavedSamacardPage] = useState(1);
+  const [savedSamacardCategory, setSavedSamacardCategory] = useState("all");
 
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
@@ -1911,12 +1912,27 @@ export default function App() {
             <div className="admin-orders-total">
               <strong>إجمالي المحفوظ: {savedSamacardProducts.length.toLocaleString("ar")} · المتاح: {savedSamacardProducts.filter((item: any) => item.available === true).length.toLocaleString("ar")} · غير المتاح: {savedSamacardProducts.filter((item: any) => item.available !== true).length.toLocaleString("ar")}</strong>
             </div>
+            <section className="page-card">
+              <h4>توزيع المنتجات حسب أقسام المورد</h4>
+              <p className="muted">ملخص تلقائي من المنتجات المحفوظة. نحتفظ باسم القسم الأصلي كما أرسله المورد إلى أن نعتمد أسماء العرض العربية.</p>
+              <div className="table-wrap"><table><thead><tr><th>القسم الأصلي</th><th>عدد المنتجات</th><th>المتاح</th><th>غير المتاح</th></tr></thead>
+                <tbody>{Array.from(savedSamacardProducts.reduce((map: Map<string, any>, item: any) => {
+                  const category = String(item.categoryName || "غير مصنف");
+                  const row = map.get(category) || { total: 0, available: 0, unavailable: 0 };
+                  row.total += 1;
+                  if (item.available === true) row.available += 1; else row.unavailable += 1;
+                  map.set(category, row);
+                  return map;
+                }, new Map<string, any>()).entries()).sort((a: any, b: any) => b[1].total - a[1].total).map(([category, counts]: any) => <tr key={category}><td>{category}</td><td>{counts.total.toLocaleString("ar")}</td><td>{counts.available.toLocaleString("ar")}</td><td>{counts.unavailable.toLocaleString("ar")}</td></tr>)}</tbody>
+              </table></div>
+            </section>
+            <label>تصفية حسب القسم<select value={savedSamacardCategory} onChange={e => { setSavedSamacardCategory(e.target.value); setSavedSamacardPage(1); }}><option value="all">كل الأقسام</option>{Array.from(new Set(savedSamacardProducts.map((item: any) => String(item.categoryName || "غير مصنف")))).sort((a: string, b: string) => a.localeCompare(b, "ar")).map((category: string) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>بحث في المنتجات المحفوظة<input type="search" value={savedSamacardSearch} onChange={e => { setSavedSamacardSearch(e.target.value); setSavedSamacardPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
             <div className="table-wrap">
               <table><thead><tr><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد USD</th><th>التوفر</th><th>حالة المراجعة</th></tr></thead>
                 <tbody>{savedSamacardProducts.filter((item: any) => {
                   const term = savedSamacardSearch.trim().toLowerCase();
-                  return !term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term));
+                  return (savedSamacardCategory === "all" || String(item.categoryName || "غير مصنف") === savedSamacardCategory) && (!term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
                 }).slice((savedSamacardPage - 1) * 50, savedSamacardPage * 50).map((item: any) => <tr key={item.id}>
                   <td>{item.providerProductId ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.categoryName ?? "غير مصنف"}</td><td>{item.supplierPriceUsd ?? "—"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
                 </tr>)}</tbody>
@@ -1924,8 +1940,8 @@ export default function App() {
             </div>
             <div className="service-actions">
               <button type="button" className="secondary" disabled={savedSamacardPage <= 1} onClick={() => setSavedSamacardPage(page => Math.max(1, page - 1))}>السابق</button>
-              <span className="muted">صفحة {savedSamacardPage} من {Math.max(1, Math.ceil(savedSamacardProducts.filter((item: any) => { const term = savedSamacardSearch.trim().toLowerCase(); return !term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)); }).length / 50))}</span>
-              <button type="button" className="secondary" disabled={savedSamacardPage >= Math.max(1, Math.ceil(savedSamacardProducts.filter((item: any) => { const term = savedSamacardSearch.trim().toLowerCase(); return !term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)); }).length / 50))} onClick={() => setSavedSamacardPage(page => page + 1)}>التالي</button>
+              <span className="muted">صفحة {savedSamacardPage} من {Math.max(1, Math.ceil(savedSamacardProducts.filter((item: any) => { const term = savedSamacardSearch.trim().toLowerCase(); return (savedSamacardCategory === "all" || String(item.categoryName || "غير مصنف") === savedSamacardCategory) && (!term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term))); }).length / 50))}</span>
+              <button type="button" className="secondary" disabled={savedSamacardPage >= Math.max(1, Math.ceil(savedSamacardProducts.filter((item: any) => { const term = savedSamacardSearch.trim().toLowerCase(); return (savedSamacardCategory === "all" || String(item.categoryName || "غير مصنف") === savedSamacardCategory) && (!term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term))); }).length / 50))} onClick={() => setSavedSamacardPage(page => page + 1)}>التالي</button>
             </div>
           </>}
         </section>

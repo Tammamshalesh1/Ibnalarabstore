@@ -57,6 +57,7 @@ export default function App() {
   const [billingAmount, setBillingAmount] = useState("");
   const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing">("services");
   const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
+  const [apiServiceMarkupOverrides, setApiServiceMarkupOverrides] = useState<Record<string, string>>({});
   const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
   const [apiPricingUpdatedAt, setApiPricingUpdatedAt] = useState<any>(null);
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
@@ -124,6 +125,8 @@ export default function App() {
     const margin = Number(data.defaultMarkupPercent);
     setApiMarkupPercent(String(Number.isFinite(margin) && margin >= 0 && margin <= 500 ? margin : 20));
     setAllowApiForMappedServices(data.allowApiForMappedServices === true);
+    const overrides = data.serviceMarkupPercentages && typeof data.serviceMarkupPercentages === "object" ? data.serviceMarkupPercentages : {};
+    setApiServiceMarkupOverrides(Object.fromEntries(Object.entries(overrides).map(([id, value]) => [id, String(value)])));
     setApiPricingUpdatedAt(data.updatedAt ?? null);
   }, e => console.warn("تعذر تحميل إعدادات تسعير API:", e.message)), []);
 
@@ -1401,11 +1404,19 @@ export default function App() {
     e.preventDefault();
     if (!user || profile?.role !== "admin") { setError("إعدادات API متاحة للمدير فقط."); return; }
     const margin = Number(apiMarkupPercent);
-    if (!Number.isFinite(margin) || margin < 0 || margin > 500) { setError("أدخل هامش ربح من 0 إلى 500%."); return; }
+    if (!Number.isFinite(margin) || margin < 0 || margin > 500) { setError("أدخل هامش ربح عام من 0 إلى 500%."); return; }
+    const serviceMarkupPercentages: Record<string, number> = {};
+    for (const [serviceId, rawValue] of Object.entries(apiServiceMarkupOverrides)) {
+      if (rawValue.trim() === "") continue;
+      const value = Number(rawValue);
+      if (!Number.isFinite(value) || value < 0 || value > 500) { setError("تحقق من نسب الربح الخاصة بالخدمات؛ يجب أن تكون بين 0 و500% أو فارغة لاستخدام النسبة العامة."); return; }
+      serviceMarkupPercentages[serviceId] = value;
+    }
     setBusy(true); setError(""); setNotice("");
     try {
       await setDoc(doc(db, "settings", "apiPricing"), {
         defaultMarkupPercent: margin,
+        serviceMarkupPercentages,
         allowApiForMappedServices,
         updatedAt: serverTimestamp(),
         updatedBy: user.uid
@@ -1551,7 +1562,9 @@ export default function App() {
         <section className="page-card">
           <p className="muted">الهامش الافتراضي المعتمد هو 20%. عند اكتمال الربط، تُحسب أسعار البيع من تكلفة المزوّد في الخادم فقط، ثم يُعرض سعر البيع النهائي للعميل دون كشف التكلفة أو مفتاح API.</p>
           <form onSubmit={saveApiPricingSettings}>
-            <label>هامش الربح الافتراضي (%)<input type="number" min="0" max="500" step="0.01" value={apiMarkupPercent} onChange={e => setApiMarkupPercent(e.target.value)} required /></label>
+            <label>هامش الربح العام الافتراضي لجميع خدمات API (%)<input type="number" min="0" max="500" step="0.01" value={apiMarkupPercent} onChange={e => setApiMarkupPercent(e.target.value)} required /></label>
+            <p className="muted">يمكنك تخصيص نسبة مستقلة لأي خدمة أدناه. اترك الحقل فارغاً لتستخدم الخدمة النسبة العامة ({apiMarkupPercent || "20"}%). النسبة الخاصة تتقدم على النسبة العامة.</p>
+            <div className="api-service-markups">{services.length === 0 ? <p className="muted">لا توجد خدمات محمّلة حالياً.</p> : services.map(service => <div className="api-service-markup-row" key={service.id}><div><b>{service.name}</b><p className="muted">{service.category} · {service.currency}</p></div><label>نسبة هذه الخدمة (%)<input aria-label={`نسبة ربح ${service.name}`} type="number" min="0" max="500" step="0.01" placeholder={`عام: ${apiMarkupPercent || "20"}%`} value={apiServiceMarkupOverrides[service.id] ?? ""} onChange={e => setApiServiceMarkupOverrides(current => ({ ...current, [service.id]: e.target.value }))} /></label><button type="button" className="secondary small" disabled={!apiServiceMarkupOverrides[service.id]} onClick={() => setApiServiceMarkupOverrides(current => { const next = { ...current }; delete next[service.id]; return next; })}>استخدام العام</button></div>)}</div>
             <label className="checkbox-label"><input type="checkbox" checked={allowApiForMappedServices} onChange={e => setAllowApiForMappedServices(e.target.checked)} /> السماح باستخدام API للخدمات التي يكتمل ربطها فقط</label>
             <p className="muted">مثال: تكلفة 100 TRY × (1 + 20 ÷ 100) = سعر بيع 120 TRY، والربح الإجمالي 20 TRY.</p>
             <p className="muted">حالة الربط: بانتظار وثائق API الرسمية من المزوّد. هذا الإعداد لا يفعّل إرسال الطلبات تلقائياً ولا يغيّر أسعار الخدمات الحالية.</p>

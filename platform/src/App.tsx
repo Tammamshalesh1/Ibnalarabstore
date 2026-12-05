@@ -116,6 +116,12 @@ export default function App() {
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [orderSourceFilter, setOrderSourceFilter] = useState("all");
   const [apiPricingUpdatedAt, setApiPricingUpdatedAt] = useState<any>(null);
+  const [samacardBusy, setSamacardBusy] = useState(false);
+  const [samacardProfile, setSamacardProfile] = useState<any>(null);
+  const [samacardProducts, setSamacardProducts] = useState<any[]>([]);
+  const [samacardError, setSamacardError] = useState("");
+  const [samacardNotice, setSamacardNotice] = useState("");
+
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
   const [rateSyp, setRateSyp] = useState("12000");
@@ -1470,6 +1476,25 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  async function loadSamacardData(kind: "profile" | "products") {
+    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
+    setSamacardBusy(true); setSamacardError(""); setSamacardNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(`https://ibnalarabstore-telegram.onrender.com/api/samacard/${kind}`, {
+        method: "GET",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر قراءة بيانات سما كارد.");
+      if (kind === "profile") setSamacardProfile(result.data);
+      else setSamacardProducts(Array.isArray(result.data) ? result.data : []);
+      setSamacardNotice(kind === "profile" ? "تم جلب بيانات الحساب والرصيد بنجاح." : "تم جلب كتالوج المورد للعرض فقط. لم يتم استيراد الخدمات أو تنفيذ أي طلب.");
+    } catch (err) {
+      setSamacardError(err instanceof Error ? err.message : "تعذر الاتصال بسما كارد.");
+    } finally { setSamacardBusy(false); }
+  }
+
   async function saveApiPricingSettings(e: React.FormEvent) {
     e.preventDefault();
     if (!user || profile?.role !== "admin") { setError("إعدادات API متاحة للمدير فقط."); return; }
@@ -1652,6 +1677,19 @@ export default function App() {
       {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "apiPricing" ? "" : "secondary"} onClick={() => setAdminTab("apiPricing")}>تسعير API والأرباح</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
       {profile?.role === "admin" && adminTab === "apiPricing" ? <>
         <h3>تسعير API وهامش الربح</h3>
+        <section className="page-card">
+          <h4>اتصال سما كارد — قراءة فقط</h4>
+          <p className="muted">يستخدم المفتاح السري المحفوظ على Render. هذه الأزرار تقرأ بيانات الحساب والمنتجات فقط؛ لا تنشئ طلبات شراء ولا تخصم رصيداً.</p>
+          <div className="service-actions">
+            <button type="button" disabled={samacardBusy} onClick={() => loadSamacardData("profile")}>{samacardBusy ? "جارٍ الاتصال..." : "فحص الاتصال وقراءة الرصيد"}</button>
+            <button type="button" className="secondary" disabled={samacardBusy} onClick={() => loadSamacardData("products")}>جلب كتالوج المنتجات</button>
+          </div>
+          {samacardError && <p className="error">{samacardError}</p>}
+          {samacardNotice && <p className="notice">{samacardNotice}</p>}
+          {samacardProfile && <div className="page-card"><b>بيانات حساب المورد</b><p>الرصيد: {samacardProfile.balance ?? "غير متوفر"} USD</p><p>البريد: {samacardProfile.email ?? "غير متوفر"}</p></div>}
+          {samacardProducts.length > 0 && <div className="page-card"><b>المنتجات المسترجعة: {samacardProducts.length}</b><div className="table-wrap"><table><thead><tr><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد USD</th><th>الحالة</th></tr></thead><tbody>{samacardProducts.slice(0, 100).map((item: any, index: number) => <tr key={String(item.id ?? index)}><td>{item.id ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.category_name ?? "—"}</td><td>{item.price ?? "—"}</td><td>{item.available === false ? "غير متاح" : "متاح"}</td></tr>)}</tbody></table></div>{samacardProducts.length > 100 && <p className="muted">يعرض أول 100 منتج فقط في هذه الشاشة.</p>}</div>}
+        </section>
+
         <section className="page-card">
           <p className="muted">الهامش الافتراضي المعتمد هو 20%. عند اكتمال الربط، تُحسب أسعار البيع من تكلفة المزوّد في الخادم فقط، ثم يُعرض سعر البيع النهائي للعميل دون كشف التكلفة أو مفتاح API.</p>
           <form onSubmit={saveApiPricingSettings}>

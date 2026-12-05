@@ -8,7 +8,7 @@ on:
 
 concurrency:
   group: firebase-hosting-deploy-v3
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build_and_deploy:

@@ -28,7 +28,7 @@ const istanbulDayKey = (date = new Date()) => {
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
-const storeCategories = ["باقات زين - الأردن", "باقات زين - العراق", "قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب", "شحن رصيد الهاتف - تركيا", "شحن رصيد الهاتف - سوريا", "فواتير الكهرباء - تركيا", "فواتير المياه - تركيا", "فواتير الهاتف والإنترنت - تركيا", "فواتير الكهرباء - سوريا", "فواتير المياه - سوريا", "فواتير الهاتف والإنترنت - سوريا"];
+const storeCategories = ["باقات زين - الأردن", "باقات زين - العراق", "قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب", "شحن رصيد الهاتف - تركيا", "شحن رصيد الهاتف - سوريا", "فواتير الكهرباء - تركيا"];
 const categoryAliases: Record<string,string[]> = { "قسم الأرصدة":["قسم الأرصدة","رصيد هاتف تركي","رصيد هاتف سوري"], "قسم الدردشة":["قسم الدردشة","تطبيقات بث ومحادثة"], "قسم الألعاب":["قسم الألعاب","شحن ألعاب"] };
 
 export default function App() {

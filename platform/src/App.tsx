@@ -7,7 +7,7 @@ import LegalPage from "./LegalPage";
 import FaqPage from "./FaqPage";
 import {
   addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction
+  serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction, writeBatch
 } from "firebase/firestore";
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
@@ -104,7 +104,7 @@ export default function App() {
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "samacardCatalog">("services");
   const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
   const [apiServiceMarkupOverrides, setApiServiceMarkupOverrides] = useState<Record<string, string>>({});
   const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
@@ -121,6 +121,12 @@ export default function App() {
   const [samacardProducts, setSamacardProducts] = useState<any[]>([]);
   const [samacardError, setSamacardError] = useState("");
   const [samacardNotice, setSamacardNotice] = useState("");
+  const [samacardSearch, setSamacardSearch] = useState("");
+  const [samacardCategory, setSamacardCategory] = useState("all");
+  const [samacardShowUnavailable, setSamacardShowUnavailable] = useState(false);
+  const [samacardSelectedIds, setSamacardSelectedIds] = useState<string[]>([]);
+  const [samacardPage, setSamacardPage] = useState(1);
+  const [samacardImportBusy, setSamacardImportBusy] = useState(false);
 
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
@@ -383,6 +389,24 @@ export default function App() {
     }
     return results.slice(0, 60);
   }, [globalSearch, services, profile, walletUsers, orders, depositRequests]);
+
+  const samacardCategories = useMemo(() => Array.from(new Set(samacardProducts.map(item => String(item.category_name || "غير مصنف")))).sort((a, b) => a.localeCompare(b, "ar")), [samacardProducts]);
+  const samacardFilteredProducts = useMemo(() => {
+    const term = samacardSearch.trim().toLocaleLowerCase("ar");
+    return samacardProducts.filter(item => {
+      const unavailable = item.available === false || item.available === 0 || item.available === "0" || item.available === "false";
+      if (!samacardShowUnavailable && unavailable) return false;
+      if (samacardCategory !== "all" && String(item.category_name || "غير مصنف") !== samacardCategory) return false;
+      if (term) {
+        const searchable = [item.id, item.name, item.category_name, item.product_type, item.parent_id, JSON.stringify(item.params ?? ""), JSON.stringify(item.qty_values ?? "")].join(" ").toLocaleLowerCase("ar");
+        if (!searchable.includes(term)) return false;
+      }
+      return true;
+    });
+  }, [samacardProducts, samacardSearch, samacardCategory, samacardShowUnavailable]);
+  const samacardPageSize = 50;
+  const samacardPageCount = Math.max(1, Math.ceil(samacardFilteredProducts.length / samacardPageSize));
+  const samacardVisibleProducts = samacardFilteredProducts.slice((samacardPage - 1) * samacardPageSize, samacardPage * samacardPageSize);
 
   const adminModalService = useMemo(() => services.find(service => service.id === adminServiceModalId), [services, adminServiceModalId]);
 
@@ -1488,11 +1512,56 @@ export default function App() {
       const result = await response.json();
       if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر قراءة بيانات سما كارد.");
       if (kind === "profile") setSamacardProfile(result.data);
-      else setSamacardProducts(Array.isArray(result.data) ? result.data : []);
+      else {
+        const payload = result.data;
+        const products = Array.isArray(payload) ? payload : Array.isArray(payload?.products) ? payload.products : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.items) ? payload.items : [];
+        setSamacardProducts(products);
+        setSamacardSelectedIds([]);
+        setSamacardPage(1);
+        if (!products.length) setSamacardNotice("تم الاتصال، لكن استجابة المورد لم تتضمن قائمة منتجات مفهومة. راجع الاستجابة قبل الاستيراد.");
+      }
       setSamacardNotice(kind === "profile" ? "تم جلب بيانات الحساب والرصيد بنجاح." : "تم جلب كتالوج المورد للعرض فقط. لم يتم استيراد الخدمات أو تنفيذ أي طلب.");
     } catch (err) {
       setSamacardError(err instanceof Error ? err.message : "تعذر الاتصال بسما كارد.");
     } finally { setSamacardBusy(false); }
+  }
+
+  async function importSelectedSamacardProducts() {
+    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
+    const selectedProducts = samacardProducts.filter(item => samacardSelectedIds.includes(String(item.id)));
+    if (!selectedProducts.length) { setSamacardError("حدد منتجاً واحداً على الأقل قبل الاستيراد."); return; }
+    if (selectedProducts.length > 400) { setSamacardError("يمكن استيراد 400 منتج كحد أقصى في الدفعة الواحدة."); return; }
+    setSamacardImportBusy(true); setSamacardError(""); setSamacardNotice("");
+    try {
+      const batch = writeBatch(db);
+      for (const item of selectedProducts) {
+        const supplierId = String(item.id);
+        const safeId = supplierId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+        if (!safeId) throw new Error("أحد المنتجات لا يحتوي على معرّف مورد صالح.");
+        const ref = doc(db, "supplierCatalogStaging", "samacard-" + safeId);
+        batch.set(ref, {
+          provider: "samacard",
+          providerProductId: supplierId,
+          name: String(item.name || "منتج بدون اسم"),
+          categoryName: String(item.category_name || "غير مصنف"),
+          supplierPriceUsd: item.price === undefined || item.price === null ? null : String(item.price),
+          supplierCurrency: "USD",
+          available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
+          productType: item.product_type === undefined ? null : String(item.product_type),
+          parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
+          params: item.params ?? null,
+          qtyValues: item.qty_values ?? null,
+          reviewStatus: "pending_review",
+          importedAt: serverTimestamp(),
+          importedBy: user.uid
+        }, { merge: true });
+      }
+      await batch.commit();
+      setSamacardSelectedIds([]);
+      setSamacardNotice("تم حفظ " + selectedProducts.length + " منتجاً في قائمة مراجعة سما كارد المنفصلة. لم تُنشأ خدمات في المتجر ولم تتغير الخدمات الحالية أو الأسعار.");
+    } catch (err) {
+      setSamacardError(err instanceof Error ? err.message : "تعذر حفظ المنتجات في قائمة المراجعة.");
+    } finally { setSamacardImportBusy(false); }
   }
 
   async function saveApiPricingSettings(e: React.FormEvent) {
@@ -1674,7 +1743,7 @@ export default function App() {
         </div>}
       </section>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "apiPricing" ? "" : "secondary"} onClick={() => setAdminTab("apiPricing")}>تسعير API والأرباح</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
+      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "apiPricing" ? "" : "secondary"} onClick={() => setAdminTab("apiPricing")}>تسعير API والأرباح</button><button className={adminTab === "samacardCatalog" ? "" : "secondary"} onClick={() => { setAdminTab("samacardCatalog"); setSamacardPage(1); }}>كتالوج سما كارد</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
       {profile?.role === "admin" && adminTab === "apiPricing" ? <>
         <h3>تسعير API وهامش الربح</h3>
         <section className="page-card">
@@ -1716,6 +1785,47 @@ export default function App() {
             {apiPricingUpdatedAt && <p className="muted">تم حفظ إعدادات التسعير مسبقاً.</p>}
             <button disabled={busy}>حفظ إعدادات تسعير API</button>
           </form>
+        </section>
+      </> : profile?.role === "admin" && adminTab === "samacardCatalog" ? <>
+        <h3>كتالوج سما كارد</h3>
+        <section className="page-card">
+          <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. المنتجات هنا لا تظهر للعملاء ولا تتحول إلى خدمات قابلة للشراء تلقائياً.</p>
+          <div className="service-actions">
+            <button type="button" disabled={samacardBusy} onClick={() => loadSamacardData("products")}>{samacardBusy ? "جارٍ جلب الكتالوج..." : "تحديث كتالوج المورد"}</button>
+            <button type="button" className="secondary" disabled={!samacardSelectedIds.length || samacardImportBusy} onClick={importSelectedSamacardProducts}>{samacardImportBusy ? "جارٍ حفظ المنتجات..." : "حفظ المحدد في قائمة المراجعة (" + samacardSelectedIds.length + ")"}</button>
+            <button type="button" className="secondary" disabled={!samacardSelectedIds.length} onClick={() => setSamacardSelectedIds([])}>إلغاء التحديد</button>
+          </div>
+          {samacardError && <p className="error">{samacardError}</p>}
+          {samacardNotice && <p className="notice">{samacardNotice}</p>}
+          {samacardProducts.length > 0 ? <>
+            <div className="two">
+              <label>بحث بالاسم أو المعرّف أو النوع<input type="search" value={samacardSearch} onChange={e => { setSamacardSearch(e.target.value); setSamacardPage(1); }} placeholder="اكتب اسم المنتج أو رقمه..." /></label>
+              <label>القسم<select value={samacardCategory} onChange={e => { setSamacardCategory(e.target.value); setSamacardPage(1); }}><option value="all">كل الأقسام</option>{samacardCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+            </div>
+            <label className="checkbox-label"><input type="checkbox" checked={samacardShowUnavailable} onChange={e => { setSamacardShowUnavailable(e.target.checked); setSamacardPage(1); }} /> عرض المنتجات غير المتاحة أيضاً</label>
+            <div className="admin-orders-total">
+              <strong>المعروض: {samacardFilteredProducts.length.toLocaleString("ar")} من أصل {samacardProducts.length.toLocaleString("ar")} · المحدد: {samacardSelectedIds.length.toLocaleString("ar")}</strong>
+              <button type="button" className="secondary small" disabled={!samacardVisibleProducts.length} onClick={() => setSamacardSelectedIds(current => Array.from(new Set([...current, ...samacardVisibleProducts.map(item => String(item.id))])))}>تحديد الصفحة الحالية</button>
+            </div>
+            <div className="table-wrap">
+              <table><thead><tr><th>اختيار</th><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد USD</th><th>النوع</th><th>التوفر</th><th>المعاملات / الكميات</th></tr></thead>
+                <tbody>{samacardVisibleProducts.map((item: any, index: number) => {
+                  const id = String(item.id ?? "missing-" + index);
+                  const unavailable = item.available === false || item.available === 0 || item.available === "0" || item.available === "false";
+                  return <tr key={id}>
+                    <td><input aria-label={"تحديد المنتج " + id} type="checkbox" checked={samacardSelectedIds.includes(id)} onChange={e => setSamacardSelectedIds(current => e.target.checked ? Array.from(new Set([...current, id])) : current.filter(value => value !== id))} /></td>
+                    <td>{item.id ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.category_name ?? "غير مصنف"}</td><td>{item.price ?? "—"}</td><td>{item.product_type ?? "—"}</td><td>{unavailable ? "غير متاح" : "متاح"}</td>
+                    <td><details><summary>عرض التفاصيل</summary><small>params: {JSON.stringify(item.params ?? {})}</small><br /><small>qty_values: {JSON.stringify(item.qty_values ?? [])}</small></details></td>
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div>
+            <div className="service-actions">
+              <button type="button" className="secondary" disabled={samacardPage <= 1} onClick={() => setSamacardPage(page => Math.max(1, page - 1))}>السابق</button>
+              <span className="muted">صفحة {samacardPage} من {samacardPageCount}</span>
+              <button type="button" className="secondary" disabled={samacardPage >= samacardPageCount} onClick={() => setSamacardPage(page => Math.min(samacardPageCount, page + 1))}>التالي</button>
+            </div>
+          </> : <p className="muted">لم يتم تحميل كتالوج المورد بعد. اضغط «تحديث كتالوج المورد» لقراءته.</p>}
         </section>
       </> : profile?.role === "admin" && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>

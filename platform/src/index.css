@@ -260,3 +260,5 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 :root[data-theme="light"] .legal-switch a{background:#edf3f5;color:#31454a}
 :root[data-theme="light"] .legal-switch a.active{background:#176b78;color:#fff}
 @media(max-width:560px){.legal-shell{padding:12px 12px 26px}.legal-header{align-items:flex-start}.legal-brand{font-size:17px}.legal-back{font-size:12px}.legal-document{margin:16px auto;padding:17px;border-radius:16px}.legal-section h2{font-size:16px}.legal-section div{font-size:13px}}
+
+.service-terms-inline{margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft,rgba(127,127,127,.08));font-size:.9rem;line-height:1.7}.service-terms-inline p{margin:4px 0}.service-terms-inline b{color:var(--text)}

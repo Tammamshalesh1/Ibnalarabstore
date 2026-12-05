@@ -106,6 +106,8 @@ export default function App() {
   const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
   const [apiServiceMarkupOverrides, setApiServiceMarkupOverrides] = useState<Record<string, string>>({});
   const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
+  const [supplierApiEnabled, setSupplierApiEnabled] = useState(false);
+  const [supplierApiEndpoints, setSupplierApiEndpoints] = useState<Record<string, string>>({ catalog: "", balance: "", submitOrder: "", orderStatus: "", cancelOrder: "", accountInfo: "" });
   const [apiPricingUpdatedAt, setApiPricingUpdatedAt] = useState<any>(null);
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
@@ -175,6 +177,9 @@ export default function App() {
     const margin = Number(data.defaultMarkupPercent);
     setApiMarkupPercent(String(Number.isFinite(margin) && margin >= 0 && margin <= 500 ? margin : 20));
     setAllowApiForMappedServices(data.allowApiForMappedServices === true);
+    setSupplierApiEnabled(data.supplierApiEnabled === true);
+    const savedEndpoints = data.supplierApiEndpoints && typeof data.supplierApiEndpoints === "object" ? data.supplierApiEndpoints : {};
+    setSupplierApiEndpoints({ catalog: String(savedEndpoints.catalog || ""), balance: String(savedEndpoints.balance || ""), submitOrder: String(savedEndpoints.submitOrder || ""), orderStatus: String(savedEndpoints.orderStatus || ""), cancelOrder: String(savedEndpoints.cancelOrder || ""), accountInfo: String(savedEndpoints.accountInfo || "") });
     const overrides = data.serviceMarkupPercentages && typeof data.serviceMarkupPercentages === "object" ? data.serviceMarkupPercentages : {};
     setApiServiceMarkupOverrides(Object.fromEntries(Object.entries(overrides).map(([id, value]) => [id, String(value)])));
     setApiPricingUpdatedAt(data.updatedAt ?? null);
@@ -1455,16 +1460,28 @@ export default function App() {
       if (!Number.isFinite(value) || value < 0 || value > 500) { setError("تحقق من نسب الربح الخاصة بالخدمات؛ يجب أن تكون بين 0 و500% أو فارغة لاستخدام النسبة العامة."); return; }
       serviceMarkupPercentages[serviceId] = value;
     }
+    const endpointLabels: Record<string, string> = { catalog: "كتالوج الخدمات", balance: "الاستعلام عن الرصيد", submitOrder: "إرسال طلب شحن", orderStatus: "الاستعلام عن حالة الطلب", cancelOrder: "إلغاء الطلب", accountInfo: "معلومات الحساب" };
+    for (const [key, rawUrl] of Object.entries(supplierApiEndpoints)) {
+      const value = rawUrl.trim();
+      if (!value) continue;
+      try {
+        const parsed = new URL(value);
+        if (parsed.protocol !== "https:" || parsed.username || parsed.password || /token|api[_-]?key|password|secret|authorization/i.test(parsed.search)) throw new Error();
+      } catch { setError(`رابط API غير آمن أو غير صحيح في خانة ${endpointLabels[key] || key}. استخدم رابط HTTPS دون وضع كلمة مرور أو مفتاح سري داخله.`); return; }
+    }
+    if (supplierApiEnabled && !Object.values(supplierApiEndpoints).some(value => value.trim())) { setError("أدخل رابط API واحداً على الأقل قبل تفعيل الربط."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
       await setDoc(doc(db, "settings", "apiPricing"), {
         defaultMarkupPercent: margin,
         serviceMarkupPercentages,
         allowApiForMappedServices,
+        supplierApiEnabled,
+        supplierApiEndpoints: Object.fromEntries(Object.entries(supplierApiEndpoints).map(([key, value]) => [key, value.trim()])),
         updatedAt: serverTimestamp(),
         updatedBy: user.uid
       }, { merge: true });
-      setNotice("تم حفظ هامش ربح API الافتراضي وإعداد السماح بالخدمات المرتبطة. لم يتم إرسال أي طلب للمزوّد؛ الربط الفعلي ينتظر بيانات API الرسمية.");
+      setNotice("تم حفظ إعدادات API وروابط المورد. زر التفعيل يحفظ اختيارك فقط؛ لن تُرسل طلبات حقيقية حتى نكمل مطابقة طريقة الاتصال والحقول والاستجابات مع وثائق المورد ونختبرها.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ إعدادات API"); }
     finally { setBusy(false); }
   }
@@ -1607,6 +1624,20 @@ export default function App() {
         <section className="page-card">
           <p className="muted">الهامش الافتراضي المعتمد هو 20%. عند اكتمال الربط، تُحسب أسعار البيع من تكلفة المزوّد في الخادم فقط، ثم يُعرض سعر البيع النهائي للعميل دون كشف التكلفة أو مفتاح API.</p>
           <form onSubmit={saveApiPricingSettings}>
+            <section className="page-card">
+              <h4>اتصال المورد API</h4>
+              <label className="checkbox-label"><input type="checkbox" checked={supplierApiEnabled} onChange={e => setSupplierApiEnabled(e.target.checked)} /> تفعيل ربط API الرئيسي</label>
+              <p className="muted">اتركه متوقفاً إلى أن تُدخل الروابط ونكمل إعداد طريقة المصادقة والطلبات. إيقافه يمنع اعتماد الربط الآلي عند اكتمال التكامل.</p>
+              {([
+                ["catalog", "1. رابط كتالوج الخدمات"],
+                ["balance", "2. رابط الاستعلام عن الرصيد"],
+                ["submitOrder", "3. رابط إرسال طلب الشحن"],
+                ["orderStatus", "4. رابط الاستعلام عن حالة الطلب"],
+                ["cancelOrder", "5. رابط إلغاء الطلب (إن كان مدعوماً)"],
+                ["accountInfo", "6. رابط معلومات الحساب (إن كان مدعوماً)"]
+              ] as [string, string][]).map(([key, label]) => <label key={key}>{label}<input type="url" inputMode="url" autoComplete="off" placeholder="https://..." value={supplierApiEndpoints[key] || ""} onChange={e => setSupplierApiEndpoints(current => ({ ...current, [key]: e.target.value }))} /></label>)}
+              <p className="muted">أدخل الروابط بالترتيب الذي يرسله لك المورد. اترك أي رابط غير متوفر فارغاً. لا تضع مفتاح API أو كلمة المرور داخل الرابط؛ سنضيف بيانات المصادقة لاحقاً في الخادم بشكل سري.</p>
+            </section>
             <label>هامش الربح العام الافتراضي لجميع خدمات API (%)<input type="number" min="0" max="500" step="0.01" value={apiMarkupPercent} onChange={e => setApiMarkupPercent(e.target.value)} required /></label>
             <p className="muted">يمكنك تخصيص نسبة مستقلة لأي خدمة أدناه. اترك الحقل فارغاً لتستخدم الخدمة النسبة العامة ({apiMarkupPercent || "20"}%). النسبة الخاصة تتقدم على النسبة العامة.</p>
             <div className="api-service-markups">{services.length === 0 ? <p className="muted">لا توجد خدمات محمّلة حالياً.</p> : services.map(service => <div className="api-service-markup-row" key={service.id}><div><b>{service.name}</b><p className="muted">{service.category} · {service.currency}</p></div><label>نسبة هذه الخدمة (%)<input aria-label={`نسبة ربح ${service.name}`} type="number" min="0" max="500" step="0.01" placeholder={`عام: ${apiMarkupPercent || "20"}%`} value={apiServiceMarkupOverrides[service.id] ?? ""} onChange={e => setApiServiceMarkupOverrides(current => ({ ...current, [service.id]: e.target.value }))} /></label><button type="button" className="secondary small" disabled={!apiServiceMarkupOverrides[service.id]} onClick={() => setApiServiceMarkupOverrides(current => { const next = { ...current }; delete next[service.id]; return next; })}>استخدام العام</button></div>)}</div>

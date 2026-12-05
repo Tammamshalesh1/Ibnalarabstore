@@ -428,8 +428,36 @@ async function sendAdminMessage(message) {
   if (!chatId || !bot) throw new Error("Telegram token or chat ID is not configured.");
   await bot.telegram.sendMessage(chatId, message, { parse_mode: "HTML", disable_web_page_preview: true });
 }
-function makeMessage(data, documentId, kind) {
+async function getCustomerAccountNumber(data) {
+  if (data.accountNumber !== undefined && data.accountNumber !== null && data.accountNumber !== "") {
+    return String(data.accountNumber);
+  }
+  const uid = String(data.userId || data.uid || "");
+  if (!uid || !db) return "غير متوفر";
+  try {
+    const userDoc = await db.collection("users").doc(uid).get();
+    if (userDoc.exists) {
+      const accountNumber = userDoc.get("accountNumber");
+      if (accountNumber !== undefined && accountNumber !== null && accountNumber !== "") {
+        return String(accountNumber);
+      }
+    }
+    const matchingUsers = await db.collection("users").where("uid", "==", uid).limit(1).get();
+    if (!matchingUsers.empty) {
+      const accountNumber = matchingUsers.docs[0].get("accountNumber");
+      if (accountNumber !== undefined && accountNumber !== null && accountNumber !== "") {
+        return String(accountNumber);
+      }
+    }
+  } catch (err) {
+    console.error("Customer account number lookup failed:", err.code || err.message);
+  }
+  return "غير متوفر";
+}
+
+async function makeMessage(data, documentId, kind) {
   const id = escapeHtml(data.displayId || documentId);
+  const accountNumber = escapeHtml(await getCustomerAccountNumber(data));
   if (kind === "deposit") {
     return [
       "💰 <b>طلب إيداع جديد</b>",
@@ -437,7 +465,7 @@ function makeMessage(data, documentId, kind) {
       "المبلغ: <b>" + formatMoney(data.amount, data.currency) + "</b>",
       "الطريقة: " + escapeHtml(data.method || "—"),
       "مرجع التحويل: " + escapeHtml(data.reference || "—"),
-      "معرّف العميل: <code>" + escapeHtml(data.userId || "—") + "</code>"
+      "رقم العميل: <code>" + accountNumber + "</code>"
     ].join("\n");
   }
   return [
@@ -447,7 +475,8 @@ function makeMessage(data, documentId, kind) {
     "المبلغ: <b>" + formatMoney(data.amount, data.currency) + "</b>",
     "الكمية: " + escapeHtml(data.quantity ?? "—"),
     "الوجهة / الحساب: " + escapeHtml(data.target || "—"),
-    "العميل: " + escapeHtml(data.customerName || data.customerEmail || data.userId || "—")
+    "رقم العميل: <code>" + accountNumber + "</code>",
+    "العميل: " + escapeHtml(data.customerName || data.customerEmail || "—")
   ].join("\n");
 }
 
@@ -474,7 +503,7 @@ async function initializeCursor(collectionName) {
 async function notifyDocument(doc, kind) {
   const data = doc.data();
   if (data.telegramNotifiedAt) return false;
-  await sendAdminMessage(makeMessage(data, doc.id, kind));
+  await sendAdminMessage(await makeMessage(data, doc.id, kind));
   await doc.ref.update({ telegramNotifiedAt: admin.firestore.FieldValue.serverTimestamp() });
   console.log("Telegram notification sent: collection=" + doc.ref.parent.id + ", document=" + doc.id);
   return true;

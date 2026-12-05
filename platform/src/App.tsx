@@ -2045,6 +2045,10 @@ export default function App() {
           {savedSamacardProducts.length > 0 && <>
             <div className="admin-orders-total">
               <strong>إجمالي المحفوظ: {savedSamacardProducts.length.toLocaleString("ar")} · المتاح: {savedSamacardProducts.filter((item: any) => item.available === true).length.toLocaleString("ar")} · غير المتاح: {savedSamacardProducts.filter((item: any) => item.available !== true).length.toLocaleString("ar")}</strong>
+              <strong>اسم عربي جاهز: {savedSamacardProducts.filter((item: any) => String(item.nameAr || "").trim()).length.toLocaleString("ar")}</strong>
+              <strong>قسم عربي جاهز: {savedSamacardProducts.filter((item: any) => String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
+              <strong>مكتمل التعريب: {savedSamacardProducts.filter((item: any) => String(item.nameAr || "").trim() && String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
+              <strong>يحتاج تعريب: {savedSamacardProducts.filter((item: any) => !String(item.nameAr || "").trim() || !String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
             </div>
             <section className="page-card">
               <h4>تدقيق جاهزية الكتالوج</h4>

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 
 const questions = [
   { q: "كيف أنشئ حساباً؟", a: "افتح الموقع واختر إنشاء حساب جديد، ثم أدخل بريدك الإلكتروني وكلمة مرورك. بعد تسجيل الدخول يظهر رقم حسابك داخل صفحة حسابي." },
@@ -14,6 +14,14 @@ const questions = [
 ];
 
 export default function FaqPage() {
+  useEffect(() => {
+    document.title = "الأسئلة الشائعة | ابن العرب ستور";
+    const description = document.querySelector('meta[name="description"]');
+    description?.setAttribute("content", "إجابات عن إنشاء الحساب والإيداع والمحفظة وطلبات الشحن ومتابعتها في ابن العرب ستور.");
+    let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
+    canonical.href = "https://ibnalarabstore-d92cf.web.app/faq";
+  }, []);
   return <main className="legal-shell" dir="rtl" lang="ar">
     <header className="legal-header"><a className="legal-brand" href="/">İbnalarabstore</a><a className="legal-back" href="/">العودة إلى الموقع</a></header>
     <article className="legal-document">

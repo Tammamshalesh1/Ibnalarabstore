@@ -138,6 +138,12 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Supplier products are staged for admin review only; they are not store services.
+    match /supplierCatalogStaging/{productId} {
+      allow read, create, update: if isAdmin();
+      allow delete: if false;
+    }
+
     function orderPricingIsValid() {
       let servicePath = /databases/$(database)/documents/services/$(request.resource.data.serviceId);
       let userPath = /databases/$(database)/documents/users/$(request.auth.uid);

@@ -20,14 +20,14 @@ type UserNotification = { id: string; title: string; message: string; kind: stri
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 type CategoryImages = Record<string, string>;
 
-type ServiceArtworkProps = { name: string; imageUrl?: string; className?: string };
-function ServiceArtwork({ name, imageUrl, className = "" }: ServiceArtworkProps) {
+type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string; className?: string };
+function ServiceArtwork({ name, imageUrl, category = "", className = "" }: ServiceArtworkProps) {
   const host = useRef<HTMLSpanElement>(null);
   const [resolved, setResolved] = useState(imageUrl || "");
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setResolved(imageUrl || ""); setFailed(false); }, [imageUrl, name]);
+  useEffect(() => { setResolved(imageUrl || ""); setFailed(false); }, [imageUrl, name, category]);
   useEffect(() => {
-    if (imageUrl || !name || !/(قسم الألعاب|شحن ألعاب)/.test("قسم الألعاب")) return;
+    if (imageUrl || !name || !(category.includes("الألعاب") || category.includes("ألعاب"))) return;
     const node = host.current;
     if (!node) return;
     let active = true;
@@ -1648,7 +1648,7 @@ export default function App() {
             <p className="muted">{adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).reduce((total, group) => total + group.services.length, 0)} خدمة ضمن هذا العرض. اختر خدمة لفتح نافذتها.</p>
             <div className="admin-modal-service-list">
               {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => <button type="button" className="admin-modal-service-item" key={service.id} onClick={() => setAdminServiceModalId(service.id)}>
-                <ServiceArtwork name={service.name} imageUrl={service.imageUrl} />
+                <ServiceArtwork name={service.name} imageUrl={service.imageUrl} category={service.category} />
                 <span><b>{service.name}</b><small>{service.category} · {money(service.price,service.currency)}</small><small>{service.enabled ? "مفعّلة" : "متوقفة"}</small></span><strong>فتح ←</strong>
               </button>)}
               {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).every(group => group.services.length === 0) && <p className="muted">لا توجد خدمات في هذا القسم.</p>}
@@ -1659,7 +1659,7 @@ export default function App() {
           <section className="order-modal admin-service-modal" role="dialog" aria-modal="true" aria-labelledby="admin-service-modal-title">
             <div className="order-modal-head">
               <span className="order-price-badge">{money(adminModalService.price,adminModalService.currency)}</span>
-              <div className="order-modal-service"><ServiceArtwork name={adminModalService.name} imageUrl={adminModalService.imageUrl} className="admin-service-artwork" /><b id="admin-service-modal-title">{adminModalService.name}</b></div>
+              <div className="order-modal-service"><ServiceArtwork name={adminModalService.name} imageUrl={adminModalService.imageUrl} category={adminModalService.category} className="admin-service-artwork" /><b id="admin-service-modal-title">{adminModalService.name}</b></div>
             </div>
             <div className="order-modal-summary">
               <label><span>القسم</span><strong>{adminModalService.category}</strong></label>
@@ -1720,7 +1720,7 @@ export default function App() {
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             <div className="service-catalog-grid">
               {services.filter(s => (s.enabled || s.catalogVisible === true) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); setBillingAmount(""); setTarget(""); setError(""); setNotice(""); setOrderModalOpen(true); }}>
-                <ServiceArtwork name={s.name} imageUrl={s.imageUrl} />
+                <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}

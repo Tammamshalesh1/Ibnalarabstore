@@ -121,7 +121,10 @@ async function processCollection(collectionName, kind) {
     .orderBy("createdAt", "asc")
     .orderBy(admin.firestore.FieldPath.documentId(), "asc")
     .limit(100);
-  if (cursorTime) query = query.startAfter(cursorTime, cursorId);
+  if (cursorTime) {
+    if (cursorId) query = query.startAfter(cursorTime, db.collection(collectionName).doc(cursorId));
+    else query = query.startAfter(cursorTime);
+  }
   const snapshot = await query.get();
   let sent = 0;
 

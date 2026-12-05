@@ -459,3 +459,38 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
   }
 }
 
+
+
+/* Admin orders dashboard */
+.admin-orders-toolbar{display:grid;gap:12px;margin:14px 0}
+.admin-orders-dates{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 54px;gap:10px;align-items:end}
+.admin-orders-dates label,.admin-orders-search{display:grid;gap:5px;font-size:12px;font-weight:800;min-width:0}
+.admin-orders-dates input,.admin-orders-search input{box-sizing:border-box;width:100%;min-width:0;min-height:52px;border:1.5px solid var(--line,#536064);border-radius:28px;background:var(--field,#202a2d);color:var(--text,#f5f7f8);padding:0 14px;text-align:center}
+.admin-orders-search input{text-align:right}
+.admin-orders-search-button{height:52px;border-radius:50%;background:#159fc2;color:#fff;font-size:27px}
+.admin-order-filter-row{display:flex;gap:9px;overflow-x:auto;padding:8px 0;margin:12px 0;scrollbar-width:thin}
+.admin-order-filter-row button{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:8px 13px;border-radius:28px;background:#050708;color:#fff;white-space:nowrap;font-size:13px}
+.admin-order-filter-row button span{display:grid;place-items:center;min-width:34px;height:30px;padding:0 8px;border-radius:20px;background:#555;color:#fff;font-variant-numeric:tabular-nums}
+.admin-order-filter-row button.active{background:#398f88}
+.admin-order-source-row{justify-content:flex-start}
+.admin-orders-total{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 5px}
+.admin-orders-total strong{color:#f2c21a;font-size:17px}
+.admin-orders-total button{border-radius:30px;padding:12px 20px;background:#159fc2;color:#fff;font-weight:800}
+.admin-orders-total button:disabled{opacity:.45}
+.admin-orders-count{font-size:11px}
+.admin-order-card{align-items:flex-start;margin:10px 0;padding:15px;border:1px solid var(--line,#293638);border-radius:16px;background:var(--panel,#111d20)}
+.admin-order-main{flex:1;min-width:0}
+.admin-order-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.admin-order-title>b{font-size:16px}
+.admin-order-status{display:inline-flex;padding:6px 12px;border-radius:20px;background:#30383b;color:#fff;font-size:12px;font-weight:800}
+.admin-order-status.status-pending{background:#745d12}
+.admin-order-status.status-processing{background:#155d78}
+.admin-order-status.status-completed{background:#18745b}
+.admin-order-status.status-rejected{background:#843d45}
+.admin-order-card p{overflow-wrap:anywhere;line-height:1.6}
+.admin-order-card .admin-order-amount{font-size:15px;font-weight:900;color:#f0c329}
+.admin-order-card>select{max-width:155px;min-width:120px}
+@media(max-width:560px){.admin-orders-dates{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 46px;gap:6px}.admin-orders-dates input,.admin-orders-search input{min-height:46px;padding:0 8px;font-size:12px}.admin-orders-search-button{height:46px}.admin-order-card{display:grid;gap:10px}.admin-order-card>select{width:100%;max-width:none}.admin-orders-total strong{font-size:14px}}
+:root[data-theme="light"] .admin-order-card{background:#fff}
+:root[data-theme="light"] .admin-order-filter-row button{background:#27363a}
+:root[data-theme="light"] .admin-order-filter-row button.active{background:#398f88}

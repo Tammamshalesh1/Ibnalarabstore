@@ -9,9 +9,9 @@ import {
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction
 } from "firebase/firestore";
 
-type Profile = { uid: string; accountNumber?: string; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
+type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
 type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number };
-type Order = { id: string; displayId?: string; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; createdAt?: any; };
+type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: string; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
@@ -24,11 +24,6 @@ const istanbulDayKey = (date = new Date()) => {
   const value = (type: string) => parts.find(part => part.type === type)?.value || "00";
   return value("year") + "-" + value("month") + "-" + value("day");
 };
-async function numericReference(prefix: "1" | "2" | "3", seed: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
-  const value = new DataView(digest).getBigUint64(0, false).toString().padStart(20, "0");
-  return prefix + value;
-}
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
@@ -166,12 +161,31 @@ export default function App() {
     if (current) {
       try {
         const ref = doc(db, "users", current.uid);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
-          const fresh = { uid: current.uid, accountNumber: await numericReference("1", current.uid), email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
-          await setDoc(ref, fresh);
+        await runTransaction(db, async tx => {
+          const snap = await tx.get(ref);
+          if (snap.exists()) {
+            const data = snap.data();
+            const role = String(data.role || "customer").toLowerCase();
+            if (role === "admin" || data.accountNumber !== undefined) {
+              setProfile({ ...data, role: role === "admin" ? "admin" : "customer" } as Profile);
+              return;
+            }
+            const counterRef = doc(db, "counters", "accounts");
+            const counterSnap = await tx.get(counterRef);
+            const accountNumber = (counterSnap.exists() ? Number(counterSnap.data().value) : 99) + 1;
+            tx.set(counterRef, { value: accountNumber, lastDocumentId: current.uid, updatedAt: serverTimestamp() });
+            tx.update(ref, { accountNumber });
+            setProfile({ ...data, accountNumber, role: "customer" } as Profile);
+            return;
+          }
+          const counterRef = doc(db, "counters", "accounts");
+          const counterSnap = await tx.get(counterRef);
+          const accountNumber = (counterSnap.exists() ? Number(counterSnap.data().value) : 99) + 1;
+          const fresh = { uid: current.uid, accountNumber, email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
+          tx.set(counterRef, { value: accountNumber, lastDocumentId: current.uid, updatedAt: serverTimestamp() });
+          tx.set(ref, fresh);
           setProfile(fresh as Profile);
-        } else { const data = snap.data(); if (!data.accountNumber) { data.accountNumber = await numericReference("1", current.uid); await updateDoc(ref, { accountNumber: data.accountNumber }); } setProfile({ ...data, role: String(data.role).toLowerCase() === "admin" ? "admin" : "customer" } as Profile); }
+        });
       } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب"); }
     }
     setAuthReady(true);
@@ -422,10 +436,12 @@ export default function App() {
       orderStage = "حجز المبلغ وحفظ الطلب بمعاملة ذرية";
       setNotice("جارٍ التحقق من الرصيد المتاح وحجز قيمة الطلب...");
       const orderRef = doc(collection(db, "orders"));
-      const displayId = await numericReference("3", orderRef.id);
       await runTransaction(db, async tx => {
         const walletRef = doc(db, "wallets", user.uid);
+        const counterRef = doc(db, "counters", "orders");
         const walletSnap = await tx.get(walletRef);
+        const counterSnap = await tx.get(counterRef);
+        const displayId = (counterSnap.exists() ? Number(counterSnap.data().value) : 499) + 1;
         if (!walletSnap.exists()) throw new Error("لا توجد محفظة مفعّلة لهذا الحساب. تواصل مع الإدارة لتفعيل المحفظة.");
         const wallet = walletSnap.data();
         const currencyBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
@@ -449,6 +465,7 @@ export default function App() {
         }
         reservedBalances[currency] = reservedBefore + total;
         tx.update(walletRef, { reservedBalances, lastReservationOrderId: orderRef.id, updatedAt: serverTimestamp() });
+        tx.set(counterRef, { value: displayId, lastDocumentId: orderRef.id, updatedAt: serverTimestamp() });
         tx.set(orderRef, {
           displayId,
           userId: user.uid,
@@ -1173,10 +1190,13 @@ export default function App() {
       if (pendingSnapshot.docs.some(d => d.data().status === "pending")) throw new Error("لديك طلب إيداع قيد المراجعة بالفعل. انتظر قبول الطلب أو رفضه قبل إرسال طلب جديد.");
       const requestRef = doc(collection(db, "depositRequests"));
       const lockRef = doc(db, "depositLocks", user.uid);
-      const displayId = await numericReference("2", requestRef.id);
       await runTransaction(db, async tx => {
+        const counterRef = doc(db, "counters", "deposits");
         const lockSnap = await tx.get(lockRef);
+        const counterSnap = await tx.get(counterRef);
         if (lockSnap.exists()) throw new Error("لديك طلب إيداع قيد المراجعة بالفعل. انتظر قبول الطلب أو رفضه قبل إرسال طلب جديد.");
+        const displayId = (counterSnap.exists() ? Number(counterSnap.data().value) : 999) + 1;
+        tx.set(counterRef, { value: displayId, lastDocumentId: requestRef.id, updatedAt: serverTimestamp() });
         tx.set(lockRef, { requestId: requestRef.id, userId: user.uid, createdAt: serverTimestamp() });
         tx.set(requestRef, { displayId, userId: user.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
       });

@@ -165,6 +165,8 @@ service cloud.firestore {
         && request.resource.data.unitPrice is number
         && request.resource.data.unitPrice > 0
         && request.resource.data.currency == serviceDoc.currency
+        && request.resource.data.get('estimatedTime', '') == serviceDoc.get('estimatedTime', '')
+        && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '')
         && (customAmount
           ? request.resource.data.quantity == 1
             && request.resource.data.packageQuantity == 1
@@ -200,7 +202,7 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','currency','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','currency','estimatedTime','refundPolicy','status','createdAt'])
         && request.resource.data.displayId is int
         && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
         && getAfter(/databases/$(database)/documents/counters/orders).data.lastDocumentId == orderId

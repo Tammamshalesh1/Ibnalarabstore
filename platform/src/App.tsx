@@ -134,6 +134,7 @@ export default function App() {
   const [savedSamacardCategory, setSavedSamacardCategory] = useState("all");
   const [savedArabicDrafts, setSavedArabicDrafts] = useState<Record<string, { nameAr: string; categoryNameAr: string }>>({});
   const [savedArabicBusyId, setSavedArabicBusyId] = useState<string | null>(null);
+  const [savedArabicImportBusy, setSavedArabicImportBusy] = useState(false);
 
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
@@ -1660,6 +1661,76 @@ export default function App() {
     setSamacardNotice("تم تجهيز ملف CSV لجميع المنتجات المحفوظة وعددها " + savedSamacardProducts.length.toLocaleString("ar") + ". لم يتم تعديل قاعدة البيانات.");
   }
 
+  async function importSavedArabicCsv(file: File) {
+    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
+    if (!savedSamacardProducts.length) { setSamacardError("اعرض المنتجات المحفوظة أولاً قبل استيراد التعريب."); return; }
+    setSavedArabicImportBusy(true); setSamacardError(""); setSamacardNotice("");
+    try {
+      const source = (await file.text()).replace(/^\\uFEFF/, "");
+      const rows: string[][] = [];
+      let row: string[] = [], field = "", quoted = false;
+      for (let i = 0; i < source.length; i++) {
+        const ch = source[i];
+        if (quoted) {
+          if (ch === '"' && source[i + 1] === '"') { field += '"'; i++; }
+          else if (ch === '"') quoted = false;
+          else field += ch;
+        } else if (ch === '"') quoted = true;
+        else if (ch === ",") { row.push(field); field = ""; }
+        else if (ch === "\\n" || ch === "\\r") {
+          if (ch === "\\r" && source[i + 1] === "\\n") i++;
+          row.push(field); field = "";
+          if (row.some(value => value.trim() !== "")) rows.push(row);
+          row = [];
+        } else field += ch;
+      }
+      row.push(field);
+      if (row.some(value => value.trim() !== "")) rows.push(row);
+      if (quoted || rows.length < 2) throw new Error("ملف CSV غير مكتمل أو لا يحتوي على صفوف منتجات.");
+      const headers = rows[0].map(value => value.trim());
+      const idIndex = headers.indexOf("معرّف المورد");
+      const nameIndex = headers.indexOf("الاسم العربي");
+      const categoryIndex = headers.indexOf("القسم بالعربية");
+      if (idIndex < 0 || nameIndex < 0 || categoryIndex < 0) throw new Error("عناوين الأعمدة غير مطابقة. استخدم ملف CSV الذي صدر من لوحة المتجر ولا تغيّر أسماء الأعمدة.");
+      const bySupplierId = new Map(savedSamacardProducts.map((item: any) => [String(item.providerProductId), item]));
+      const updates = new Map<string, { item: any; nameAr: string; categoryNameAr: string }>();
+      for (let index = 1; index < rows.length; index++) {
+        const values = rows[index];
+        const supplierId = String(values[idIndex] ?? "").trim();
+        if (!supplierId) continue;
+        const item = bySupplierId.get(supplierId);
+        if (!item) throw new Error("معرّف المورد " + supplierId + " غير موجود في قائمة المنتجات المحفوظة. لم يتم حفظ أي تعديل.");
+        const nameAr = String(values[nameIndex] ?? "").trim().replace(/^'/, "");
+        const categoryNameAr = String(values[categoryIndex] ?? "").trim().replace(/^'/, "");
+        if (!nameAr) throw new Error("الاسم العربي فارغ للمنتج ذي معرّف المورد " + supplierId + ". لم يتم حفظ أي تعديل.");
+        if (updates.has(item.id)) throw new Error("يوجد معرّف مورد مكرر في الملف: " + supplierId + ". لم يتم حفظ أي تعديل.");
+        updates.set(item.id, { item, nameAr, categoryNameAr });
+      }
+      if (!updates.size) throw new Error("لم أجد صفوفاً تحتوي على أسماء عربية.");
+      const entries = Array.from(updates.values());
+      for (let offset = 0; offset < entries.length; offset += 400) {
+        const batch = writeBatch(db);
+        for (const entry of entries.slice(offset, offset + 400)) {
+          batch.update(doc(db, "supplierCatalogStaging", entry.item.id), {
+            nameAr: entry.nameAr,
+            categoryNameAr: entry.categoryNameAr,
+            reviewStatus: "arabic_reviewed",
+            arabicReviewedAt: serverTimestamp(),
+            arabicReviewedBy: user.uid
+          });
+        }
+        await batch.commit();
+      }
+      setSavedSamacardProducts(current => current.map((item: any) => {
+        const update = updates.get(item.id);
+        return update ? { ...item, nameAr: update.nameAr, categoryNameAr: update.categoryNameAr, reviewStatus: "arabic_reviewed" } : item;
+      }));
+      setSamacardNotice("تم استيراد التعريب وحفظه لـ " + entries.length.toLocaleString("ar") + " منتجاً في قائمة المراجعة فقط. لم يتم نشر الخدمات للعملاء.");
+    } catch (err) {
+      setSamacardError(err instanceof Error ? err.message : "تعذر استيراد ملف التعريب.");
+    } finally { setSavedArabicImportBusy(false); }
+  }
+
   async function saveSavedSamacardArabic(item: any) {
     if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
     const draft = savedArabicDrafts[item.id] || { nameAr: item.nameAr || "", categoryNameAr: item.categoryNameAr || "" };
@@ -1969,6 +2040,7 @@ export default function App() {
           <div className="service-actions">
             <button type="button" disabled={savedSamacardBusy} onClick={loadSavedSamacardProducts}>{savedSamacardBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
             <button type="button" className="secondary" disabled={!savedSamacardProducts.length || savedSamacardBusy} onClick={exportSavedSamacardCsv}>تصدير كل المنتجات المحفوظة CSV</button>
+            <label className="secondary">استيراد ملف التعريب CSV<input type="file" accept=".csv,text/csv" disabled={!savedSamacardProducts.length || savedArabicImportBusy || savedSamacardBusy} onChange={e => { const file = e.target.files?.[0]; if (file) void importSavedArabicCsv(file); e.currentTarget.value = ""; }} /></label>
           </div>
           {savedSamacardProducts.length > 0 && <>
             <div className="admin-orders-total">

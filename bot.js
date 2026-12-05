@@ -13,6 +13,7 @@ if (serviceAccountText) {
     const serviceAccount = JSON.parse(serviceAccountText);
     admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
     db = admin.firestore();
+    console.log("Firebase Admin initialized successfully.");
   } catch (err) {
     console.error("Firebase credentials are missing or invalid:", err.message);
   }
@@ -21,7 +22,7 @@ const bot = token ? new Telegraf(token) : null;
 const app = express();
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram" }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId) }));
 
 if (bot) {
   bot.start(async (ctx) => {
@@ -77,19 +78,33 @@ async function initializeCursor(collectionName) {
   const stateRef = db.collection("telegramBotState").doc(collectionName);
   const state = await stateRef.get();
   if (!state.exists) {
-    const latest = await db.collection(collectionName)
-      .orderBy("createdAt", "desc")
-      .orderBy(admin.firestore.FieldPath.documentId(), "desc")
-      .limit(1)
-      .get();
-    const last = latest.docs[0];
     await stateRef.create({
-      lastCreatedAt: last?.data().createdAt || admin.firestore.Timestamp.fromMillis(0),
-      lastDocumentId: last?.id || "",
+      lastCreatedAt: admin.firestore.Timestamp.fromMillis(0),
+      lastDocumentId: "",
       initializedAt: admin.firestore.FieldValue.serverTimestamp()
     });
-    console.log("Initialized notification cursor for " + collectionName + "; existing requests will not be replayed.");
+    console.log("Initialized notification cursor from the beginning for " + collectionName + ".");
   }
+}
+
+async function notifyDocument(doc, kind) {
+  const data = doc.data();
+  if (data.telegramNotifiedAt) return false;
+  await sendAdminMessage(makeMessage(data, doc.id, kind));
+  await doc.ref.update({ telegramNotifiedAt: admin.firestore.FieldValue.serverTimestamp() });
+  console.log("Telegram notification sent: collection=" + doc.ref.parent.id + ", document=" + doc.id);
+  return true;
+}
+
+async function processPendingDeposits() {
+  const snapshot = await db.collection("depositRequests").where("status", "==", "pending").get();
+  let sent = 0;
+  for (const doc of snapshot.docs) {
+    if (doc.data().telegramNotifiedAt) continue;
+    await notifyDocument(doc, "deposit");
+    sent++;
+  }
+  console.log("Pending deposit scan complete: found=" + snapshot.size + ", sent=" + sent);
 }
 
 async function processCollection(collectionName, kind) {
@@ -104,30 +119,33 @@ async function processCollection(collectionName, kind) {
     .orderBy("createdAt", "asc")
     .orderBy(admin.firestore.FieldPath.documentId(), "asc")
     .limit(100);
-
   if (cursorTime) query = query.startAfter(cursorTime, cursorId);
   const snapshot = await query.get();
+  let sent = 0;
 
   for (const doc of snapshot.docs) {
     const data = doc.data();
-    await sendAdminMessage(makeMessage(data, doc.id, kind));
+    if (!data.telegramNotifiedAt) {
+      await notifyDocument(doc, kind);
+      sent++;
+    }
     await stateRef.set({
       lastCreatedAt: data.createdAt || admin.firestore.Timestamp.now(),
       lastDocumentId: doc.id,
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
   }
+  if (snapshot.size) console.log("Collection scan complete: collection=" + collectionName + ", fetched=" + snapshot.size + ", sent=" + sent);
 }
 
 async function pollNewRequests() {
-  if (polling || !chatId) return;
+  if (polling || !chatId || !db || !bot) return;
   polling = true;
   try {
-    for (const item of collections) {
-      await processCollection(item.name, item.kind);
-    }
+    await processPendingDeposits();
+    for (const item of collections) await processCollection(item.name, item.kind);
   } catch (err) {
-    console.error("Notification polling failed:", err.message);
+    console.error("Notification polling failed:", err.stack || err.message);
   } finally {
     polling = false;
   }
@@ -139,25 +157,27 @@ const server = app.listen(port, "0.0.0.0", () => console.log("Health server list
 
 async function start() {
   if (!bot) {
-    console.warn("TELEGRAM_BOT_TOKEN is not configured yet; health endpoint is active, but Telegram bot is waiting for its token.");
+    console.warn("TELEGRAM_BOT_TOKEN is not configured; health endpoint is active but Telegram is disabled.");
     return;
   }
   await bot.launch();
   console.log("Telegram bot started.");
   if (!db) {
-    console.warn("FIREBASE_SERVICE_ACCOUNT is not configured or invalid; /start and /id work, but Firestore notifications are waiting.");
+    console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
     return;
   }
   if (!chatId) {
-    console.warn("TELEGRAM_CHAT_ID is missing. Send /start to the bot, then configure the ID in the service environment.");
+    console.warn("TELEGRAM_CHAT_ID is missing; configure the administrator chat ID.");
     return;
   }
+  console.log("Notification watcher starting. Collections: depositRequests, orders. Poll interval: " + pollIntervalMs + "ms.");
   await Promise.all(collections.map(item => initializeCursor(item.name)));
   await pollNewRequests();
   pollTimer = setInterval(pollNewRequests, pollIntervalMs);
 }
+
 start().catch(err => {
-  console.error("Startup failed:", err);
+  console.error("Startup failed:", err.stack || err);
   process.exit(1);
 });
 

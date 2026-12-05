@@ -24,11 +24,13 @@ beforeEach(async () => {
     const db = context.firestore();
     await setDoc(doc(db, "users", "customer-1"), {
       uid: "customer-1",
-      accountNumber: "100000000000000000000",
+      accountNumber: 100,
       email: "customer@example.com",
       displayName: "Test Customer",
       role: "customer"
     });
+    await setDoc(doc(db, "counters", "accounts"), { value: 100, lastDocumentId: "customer-1" });
+    await setDoc(doc(db, "counters", "orders"), { value: 499, lastDocumentId: "legacy-order" });
     await setDoc(doc(db, "wallets", "customer-1"), {
       walletType: "prepaid", balances: { TRY: 10000, USD: 0, SYP: 0 },
       reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 }
@@ -47,7 +49,7 @@ beforeEach(async () => {
 function validOrder(overrides = {}) {
   const unitPrice = 10 / 3;
   return {
-    displayId: "300000000000000000000",
+    displayId: 500,
     userId: "customer-1",
     customerEmail: "customer@example.com",
     customerName: "Test Customer",
@@ -72,14 +74,18 @@ async function createReservedOrder(orderId, order) {
   const db = customerDb(order.userId);
   const walletRef = doc(db, "wallets", order.userId);
   const orderRef = doc(db, "orders", orderId);
+  const counterRef = doc(db, "counters", "orders");
   await runTransaction(db, async (tx) => {
     const walletSnap = await tx.get(walletRef);
+    const counterSnap = await tx.get(counterRef);
     if (!walletSnap.exists()) throw new Error("wallet missing");
     const wallet = walletSnap.data();
+    const displayId = (counterSnap.exists() ? counterSnap.data().value : 499) + 1;
     const reserved = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
     reserved[order.currency] = Number(reserved[order.currency] || 0) + order.amount;
     tx.update(walletRef, { reservedBalances: reserved, lastReservationOrderId: orderId });
-    tx.set(orderRef, { ...order, reservedAmount: order.amount, reservationStatus: "held" });
+    tx.set(counterRef, { value: displayId, lastDocumentId: orderId, updatedAt: serverTimestamp() });
+    tx.set(orderRef, { ...order, displayId, reservedAmount: order.amount, reservationStatus: "held" });
   });
 }
 function customerDb(uid = "customer-1") {
@@ -210,13 +216,19 @@ test("admin orders query supports the dashboard's newest-first ordering", async 
   assert.equal(result.size, 1);
 });
 
-test("account creation binds users/{uid} to that authenticated UID and customer role", async () => {
+test("account creation receives the next sequential number in the same transaction", async () => {
   const db = customerDb("new-customer");
-  await assertSucceeds(setDoc(doc(db, "users", "new-customer"), {
-    uid: "new-customer", accountNumber: "100000000000000000001", email: "new@example.com", displayName: "", role: "customer", createdAt: serverTimestamp()
+  await assertSucceeds(runTransaction(db, async tx => {
+    const counterRef = doc(db, "counters", "accounts");
+    const counterSnap = await tx.get(counterRef);
+    const accountNumber = counterSnap.data().value + 1;
+    tx.set(counterRef, { value: accountNumber, lastDocumentId: "new-customer", updatedAt: serverTimestamp() });
+    tx.set(doc(db, "users", "new-customer"), {
+      uid: "new-customer", accountNumber, email: "new@example.com", displayName: "", role: "customer", createdAt: serverTimestamp()
+    });
   }));
   await assertFails(setDoc(doc(db, "users", "other-customer"), {
-    uid: "other-customer", email: "other@example.com", role: "customer", createdAt: serverTimestamp()
+    uid: "other-customer", accountNumber: 102, email: "other@example.com", role: "customer", createdAt: serverTimestamp()
   }));
 });
 
@@ -256,4 +268,29 @@ test("customer cannot forge the fixed service fee on a variable-amount bill", as
 test("customer order must respect the 500 TRY minimum", async () => {
   await createReservedOrder("minimum-order", validOrder({ amount: 500, reservedAmount: 500 }));
   await assertFails(setDoc(doc(customerDb(), "orders", "below-minimum"), validOrder({ amount: 499.99 })));
+});
+
+
+test("deposit request receives the next sequential number and matching lock atomically", async () => {
+  const db = customerDb();
+  const requestRef = doc(collection(db, "depositRequests"));
+  const lockRef = doc(db, "depositLocks", "customer-1");
+  const counterRef = doc(db, "counters", "deposits");
+  await assertSucceeds(runTransaction(db, async tx => {
+    const lockSnap = await tx.get(lockRef);
+    const counterSnap = await tx.get(counterRef);
+    assert.equal(lockSnap.exists(), false);
+    const displayId = (counterSnap.exists() ? counterSnap.data().value : 999) + 1;
+    tx.set(counterRef, { value: displayId, lastDocumentId: requestRef.id, updatedAt: serverTimestamp() });
+    tx.set(lockRef, { requestId: requestRef.id, userId: "customer-1", createdAt: serverTimestamp() });
+    tx.set(requestRef, { displayId, userId: "customer-1", amount: 100, currency: "TRY", method: "تحويل يدوي", reference: "", status: "pending", createdAt: serverTimestamp() });
+  }));
+  const saved = await getDoc(requestRef);
+  assert.equal(saved.data().displayId, 1000);
+});
+
+test("customer cannot change a sequential counter without its matching record", async () => {
+  await assertFails(setDoc(doc(customerDb(), "counters", "orders"), {
+    value: 500, lastDocumentId: "not-created", updatedAt: serverTimestamp()
+  }));
 });

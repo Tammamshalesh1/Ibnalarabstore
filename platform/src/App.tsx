@@ -388,6 +388,12 @@ export default function App() {
       setError(isCustomAmount ? "أدخل مبلغاً صحيحاً لا يقل عن الحد الأدنى المعروض." : "أدخل كمية صحيحة من 1 إلى 100000000."); return;
     }
     if (!targetValue) { setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب."); return; }
+    // طلب الإيداع المعلّق لا يُعد رصيداً متاحاً للشحن.
+    if (depositRequests.some(request => request.userId === user.uid && request.status === "pending")) {
+      setError("لا يوجد رصيد كافي");
+      setNotice("");
+      return;
+    }
 
     let orderStage = "بدء العملية";
     setBusy(true); setError(""); setNotice("جارٍ التحقق من بيانات الخدمة والحساب...");
@@ -496,7 +502,12 @@ export default function App() {
       const code = err?.code ? String(err.code) : "validation";
       const message = err?.message ? String(err.message) : "حدث خطأ غير معروف";
       setNotice("");
-      setError(`فشل الطلب أثناء مرحلة: ${orderStage} [${code}]: ${message}`);
+      const insufficientFunds =
+        message.includes("رصيدك المتاح غير كافٍ") ||
+        message.includes("الحد الائتماني المتاح غير كافٍ") ||
+        message.includes("لا توجد محفظة مفعّلة") ||
+        message.includes("طلب إيداع قيد المراجعة");
+      setError(insufficientFunds ? "لا يوجد رصيد كافي" : `فشل الطلب أثناء مرحلة: ${orderStage} [${code}]: ${message}`);
     } finally {
       setBusy(false);
     }

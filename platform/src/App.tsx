@@ -1666,7 +1666,7 @@ export default function App() {
     if (!savedSamacardProducts.length) { setSamacardError("اعرض المنتجات المحفوظة أولاً قبل استيراد التعريب."); return; }
     setSavedArabicImportBusy(true); setSamacardError(""); setSamacardNotice("");
     try {
-      const source = (await file.text()).replace(/^\\uFEFF/, "");
+      const source = (await file.text()).replace(/^\uFEFF/, "");
       const rows: string[][] = [];
       let row: string[] = [], field = "", quoted = false;
       for (let i = 0; i < source.length; i++) {
@@ -1677,8 +1677,8 @@ export default function App() {
           else field += ch;
         } else if (ch === '"') quoted = true;
         else if (ch === ",") { row.push(field); field = ""; }
-        else if (ch === "\\n" || ch === "\\r") {
-          if (ch === "\\r" && source[i + 1] === "\\n") i++;
+        else if (ch === "\n" || ch === "\r") {
+          if (ch === "\r" && source[i + 1] === "\n") i++;
           row.push(field); field = "";
           if (row.some(value => value.trim() !== "")) rows.push(row);
           row = [];

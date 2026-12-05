@@ -294,3 +294,17 @@ test("customer cannot change a sequential counter without its matching record", 
     value: 500, lastDocumentId: "not-created", updatedAt: serverTimestamp()
   }));
 });
+
+
+test("admin can directly read a customer's profile for wallet and pricing administration", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), {
+      uid: "admin-1", role: "admin", email: "admin@example.com"
+    });
+  });
+  await assertSucceeds(getDoc(doc(customerDb("admin-1"), "users", "customer-1")));
+});
+
+test("customer cannot directly read another customer's profile", async () => {
+  await assertFails(getDoc(doc(customerDb("customer-2"), "users", "customer-1")));
+});

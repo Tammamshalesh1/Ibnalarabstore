@@ -200,18 +200,21 @@ export default function App() {
     const timer = window.setInterval(refreshDay, 30000);
     return () => window.clearInterval(timer);
   }, []);
-  useEffect(() => onSnapshot(doc(db, "settings", "apiPricing"), snap => {
-    const data = snap.exists() ? snap.data() : {};
-    const margin = Number(data.defaultMarkupPercent);
-    setApiMarkupPercent(String(Number.isFinite(margin) && margin >= 0 && margin <= 500 ? margin : 20));
-    setAllowApiForMappedServices(data.allowApiForMappedServices === true);
-    setSupplierApiEnabled(data.supplierApiEnabled === true);
-    const savedEndpoints = data.supplierApiEndpoints && typeof data.supplierApiEndpoints === "object" ? data.supplierApiEndpoints : {};
-    setSupplierApiEndpoints({ catalog: String(savedEndpoints.catalog || ""), balance: String(savedEndpoints.balance || ""), submitOrder: String(savedEndpoints.submitOrder || ""), orderStatus: String(savedEndpoints.orderStatus || ""), cancelOrder: String(savedEndpoints.cancelOrder || ""), accountInfo: String(savedEndpoints.accountInfo || "") });
-    const overrides = data.serviceMarkupPercentages && typeof data.serviceMarkupPercentages === "object" ? data.serviceMarkupPercentages : {};
-    setApiServiceMarkupOverrides(Object.fromEntries(Object.entries(overrides).map(([id, value]) => [id, String(value)])));
-    setApiPricingUpdatedAt(data.updatedAt ?? null);
-  }, e => console.warn("تعذر تحميل إعدادات تسعير API:", e.message)), []);
+  useEffect(() => {
+    if (profile?.role !== "admin") return;
+    return onSnapshot(doc(db, "settings", "apiPricing"), snap => {
+      const data = snap.exists() ? snap.data() : {};
+      const margin = Number(data.defaultMarkupPercent);
+      setApiMarkupPercent(String(Number.isFinite(margin) && margin >= 0 && margin <= 500 ? margin : 20));
+      setAllowApiForMappedServices(data.allowApiForMappedServices === true);
+      setSupplierApiEnabled(data.supplierApiEnabled === true);
+      const savedEndpoints = data.supplierApiEndpoints && typeof data.supplierApiEndpoints === "object" ? data.supplierApiEndpoints : {};
+      setSupplierApiEndpoints({ catalog: String(savedEndpoints.catalog || ""), balance: String(savedEndpoints.balance || ""), submitOrder: String(savedEndpoints.submitOrder || ""), orderStatus: String(savedEndpoints.orderStatus || ""), cancelOrder: String(savedEndpoints.cancelOrder || ""), accountInfo: String(savedEndpoints.accountInfo || "") });
+      const overrides = data.serviceMarkupPercentages && typeof data.serviceMarkupPercentages === "object" ? data.serviceMarkupPercentages : {};
+      setApiServiceMarkupOverrides(Object.fromEntries(Object.entries(overrides).map(([id, value]) => [id, String(value)])));
+      setApiPricingUpdatedAt(data.updatedAt ?? null);
+    }, e => console.warn("تعذر تحميل إعدادات تسعير API:", e.message));
+  }, [profile?.role]);
 
   useEffect(() => onSnapshot(doc(db, "settings", "exchangeRates"), snap => {
     const data = snap.exists() ? snap.data() : null;
@@ -296,46 +299,62 @@ export default function App() {
   }), []);
 
   useEffect(() => {
-    // Shared live data required by both the storefront and admin service management.
-    if (!user || !profile) { setServices([]); setOrders([]); return; }
-    const unsubServices = onSnapshot(query(collection(db, "services")), snap =>
-      setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
-      e => setError("تعذر تحميل الخدمات: " + e.message));
-    const unsubCategoryImages = onSnapshot(doc(db, "settings", "categoryImages"), snap =>
-      setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
-      e => setError("تعذر تحميل صور الأقسام: " + e.message));
-
-    // Customer-only personal records stay subscribed for the signed-in customer.
+    if (!user || !profile) {
+      setServices([]); setOrders([]); setDepositRequests([]); setWalletTransactions([]);
+      return;
+    }
     const isAdmin = profile.role === "admin";
-    const unsubOrders = !isAdmin
-      ? onSnapshot(query(collection(db, "orders"), where("userId", "==", user.uid)), snap =>
-          setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
-          e => setError("تعذر تحميل الطلبات: " + e.message))
-      : () => {};
-    const unsubWallet = onSnapshot(doc(db, "wallets", user.uid), snap =>
-      setWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } }),
-      e => setError("تعذر تحميل المحفظة: " + e.message));
-    const unsubDeposits = !isAdmin
-      ? onSnapshot(query(collection(db, "depositRequests"), where("userId", "==", user.uid)), snap =>
-          setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
-          e => setError("تعذر تحميل طلبات الإيداع: " + e.message))
-      : () => {};
-    const unsubTransactions = onSnapshot(query(collection(db, "walletTransactions"), where("userId", "==", user.uid)), snap =>
-      setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction))),
-      e => setError("تعذر تحميل سجل المحفظة: " + e.message));
-    const unsubNotifications = onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc")), snap =>
-      setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)),
-      e => setError("تعذر تحميل الإشعارات: " + e.message));
-    const unsubAdminInbox = isAdmin
-      ? onSnapshot(query(collection(db, "adminInbox"), orderBy("createdAt", "desc")), snap =>
-          setAdminInbox(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)),
-          e => setError("تعذر تحميل تنبيهات الإدارة: " + e.message))
-      : () => {};
-    const unsubAnnouncements = onSnapshot(query(collection(db, "announcements"), orderBy("createdAt", "desc")), snap =>
-      setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)).slice(0, 20)),
-      e => setError("تعذر تحميل الإعلانات: " + e.message));
-    return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubNotifications(); unsubAdminInbox(); unsubAnnouncements(); };
-  }, [user, profile?.role]);
+    const cleanups: Array<() => void> = [];
+
+    // Keep the service catalog live only where it is actually needed.
+    if (isAdmin || customerPage === "home") {
+      cleanups.push(onSnapshot(query(collection(db, "services")), snap =>
+        setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
+        e => setError("تعذر تحميل الخدمات: " + e.message)));
+      cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
+        setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
+        e => setError("تعذر تحميل صور الأقسام: " + e.message)));
+    }
+
+    // Customer pages load their own records only when opened.
+    if (!isAdmin && customerPage === "orders") {
+      cleanups.push(onSnapshot(query(collection(db, "orders"), where("userId", "==", user.uid)), snap =>
+        setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
+        e => setError("تعذر تحميل الطلبات: " + e.message)));
+    } else if (customerPage !== "orders") setOrders([]);
+
+    // Keep pending-deposit state live for order validation; this query is scoped to this customer.
+    if (!isAdmin) {
+      cleanups.push(onSnapshot(query(collection(db, "depositRequests"), where("userId", "==", user.uid)), snap =>
+        setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
+        e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));
+    } else setDepositRequests([]);
+
+    if (!isAdmin && customerPage === "wallet") {
+      cleanups.push(onSnapshot(doc(db, "wallets", user.uid), snap =>
+        setWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } }),
+        e => setError("تعذر تحميل المحفظة: " + e.message)));
+      cleanups.push(onSnapshot(query(collection(db, "walletTransactions"), where("userId", "==", user.uid)), snap =>
+        setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction))),
+        e => setError("تعذر تحميل سجل المحفظة: " + e.message)));
+    } else setWalletTransactions([]);
+
+    if (notificationOpen) {
+      cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc")), snap =>
+        setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)),
+        e => setError("تعذر تحميل الإشعارات: " + e.message)));
+      cleanups.push(onSnapshot(query(collection(db, "announcements"), orderBy("createdAt", "desc")), snap =>
+        setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)).slice(0, 20)),
+        e => setError("تعذر تحميل الإعلانات: " + e.message)));
+      if (isAdmin) cleanups.push(onSnapshot(query(collection(db, "adminInbox"), orderBy("createdAt", "desc")), snap =>
+        setAdminInbox(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)),
+        e => setError("تعذر تحميل تنبيهات الإدارة: " + e.message)));
+    } else {
+      setNotifications([]); setAnnouncements([]); setAdminInbox([]);
+    }
+
+    return () => cleanups.forEach(unsubscribe => unsubscribe());
+  }, [user, profile?.role, customerPage, notificationOpen]);
 
   useEffect(() => {
     // Heavy admin collections are live-loaded only while their section is open.

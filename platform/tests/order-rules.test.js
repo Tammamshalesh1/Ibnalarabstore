@@ -100,7 +100,7 @@ test("customer can create order using a numeric custom package price", async () 
   const customUnitPrice = 9.99 / 3;
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "customer-1"), {
-      uid: "customer-1", accountNumber: "100000000000000000000", email: "customer@example.com", role: "customer",
+      uid: "customer-1", accountNumber: 100, email: "customer@example.com", role: "customer",
       customPrices: { "service-1": 9.99 }
     });
   });

@@ -254,7 +254,7 @@ if (bot) {
         lines.push("Document ID: " + doc.id);
         lines.push("UID المرتبط: " + (auth ? auth.uid : String(uid)));
         lines.push("حقول المستند: " + Object.keys(data).join(", ").slice(0, 500));
-        for (const key of Object.keys(data).filter(key => /^(role|isAdmin|admin|isOwner|owner|accountType|permissions|uid|authUid|userId|email|username|displayName)$/i.test(key))) {
+        for (const key of Object.keys(data).filter(key => /^(role|isAdmin|admin|isOwner|owner|accountType|permissions|uid|authUid|userId|email|username|displayName|accountNumber)$/i.test(key))) {
           const value = /email/i.test(key) ? maskEmail(data[key]) : compact(data[key]);
           lines.push(key + ": " + value);
         }

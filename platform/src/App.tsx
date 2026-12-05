@@ -295,40 +295,71 @@ export default function App() {
   }), []);
 
   useEffect(() => {
-    // Wait for the authenticated user's Firestore profile before starting listeners.
+    // Shared live data required by both the storefront and admin service management.
     if (!user || !profile) { setServices([]); setOrders([]); return; }
-    const serviceQuery = query(collection(db, "services"));
-    const unsubServices = onSnapshot(serviceQuery, snap =>
+    const unsubServices = onSnapshot(query(collection(db, "services")), snap =>
       setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
       e => setError("تعذر تحميل الخدمات: " + e.message));
-    const unsubCategoryImages = onSnapshot(doc(db, "settings", "categoryImages"), snap => setCategoryImages((snap.exists() ? snap.data().images : {}) || {}), e => setError("تعذر تحميل صور الأقسام: " + e.message));
-    const ordersQuery = profile?.role === "admin"
-      ? query(collection(db, "orders"), orderBy("createdAt", "desc"))
-      : query(collection(db, "orders"), where("userId", "==", user.uid));
-    const unsubOrders = onSnapshot(ordersQuery, snap =>
-      setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
-      e => setError("تعذر تحميل الطلبات: " + e.message));
+    const unsubCategoryImages = onSnapshot(doc(db, "settings", "categoryImages"), snap =>
+      setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
+      e => setError("تعذر تحميل صور الأقسام: " + e.message));
+
+    // Customer-only personal records stay subscribed for the signed-in customer.
+    const isAdmin = profile.role === "admin";
+    const unsubOrders = !isAdmin
+      ? onSnapshot(query(collection(db, "orders"), where("userId", "==", user.uid)), snap =>
+          setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
+          e => setError("تعذر تحميل الطلبات: " + e.message))
+      : () => {};
     const unsubWallet = onSnapshot(doc(db, "wallets", user.uid), snap =>
       setWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } }),
       e => setError("تعذر تحميل المحفظة: " + e.message));
-    const depositQuery = profile?.role === "admin"
-      ? query(collection(db, "depositRequests"), orderBy("createdAt", "desc"))
-      : query(collection(db, "depositRequests"), where("userId", "==", user.uid));
-    const unsubDeposits = onSnapshot(depositQuery, snap =>
-      setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
-      e => setError("تعذر تحميل طلبات الإيداع: " + e.message));
-    const transactionQuery = query(collection(db, "walletTransactions"), where("userId", "==", user.uid));
-    const unsubTransactions = onSnapshot(transactionQuery, snap =>
+    const unsubDeposits = !isAdmin
+      ? onSnapshot(query(collection(db, "depositRequests"), where("userId", "==", user.uid)), snap =>
+          setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
+          e => setError("تعذر تحميل طلبات الإيداع: " + e.message))
+      : () => {};
+    const unsubTransactions = onSnapshot(query(collection(db, "walletTransactions"), where("userId", "==", user.uid)), snap =>
       setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction))),
       e => setError("تعذر تحميل سجل المحفظة: " + e.message));
-    const unsubUsers = profile?.role === "admin"
-      ? onSnapshot(query(collection(db, "users")), snap => setWalletUsers(snap.docs.map(d => d.data() as Profile)), e => setError("تعذر تحميل قائمة المستخدمين: " + e.message))
+    const unsubNotifications = onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc")), snap =>
+      setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)),
+      e => setError("تعذر تحميل الإشعارات: " + e.message));
+    const unsubAdminInbox = isAdmin
+      ? onSnapshot(query(collection(db, "adminInbox"), orderBy("createdAt", "desc")), snap =>
+          setAdminInbox(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)),
+          e => setError("تعذر تحميل تنبيهات الإدارة: " + e.message))
       : () => {};
-    const unsubNotifications = onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc")), snap => setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)), e => setError("تعذر تحميل الإشعارات: " + e.message));
-    const unsubAdminInbox = profile?.role === "admin" ? onSnapshot(query(collection(db, "adminInbox"), orderBy("createdAt", "desc")), snap => setAdminInbox(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)), e => setError("تعذر تحميل تنبيهات الإدارة: " + e.message)) : () => {};
-    const unsubAnnouncements = onSnapshot(query(collection(db, "announcements"), orderBy("createdAt", "desc")), snap => setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)).slice(0, 20)), e => setError("تعذر تحميل الإعلانات: " + e.message));
-    return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubUsers(); unsubNotifications(); unsubAdminInbox(); unsubAnnouncements(); };
+    const unsubAnnouncements = onSnapshot(query(collection(db, "announcements"), orderBy("createdAt", "desc")), snap =>
+      setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)).slice(0, 20)),
+      e => setError("تعذر تحميل الإعلانات: " + e.message));
+    return () => { unsubServices(); unsubCategoryImages(); unsubOrders(); unsubWallet(); unsubDeposits(); unsubTransactions(); unsubNotifications(); unsubAdminInbox(); unsubAnnouncements(); };
   }, [user, profile?.role]);
+
+  useEffect(() => {
+    // Heavy admin collections are live-loaded only while their section is open.
+    if (!user || profile?.role !== "admin") return;
+    const cleanups: Array<() => void> = [];
+    if (adminTab === "orders") {
+      cleanups.push(onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), snap =>
+        setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
+        e => setError("تعذر تحميل الطلبات: " + e.message)));
+    }
+    if (adminTab === "deposits") {
+      cleanups.push(onSnapshot(query(collection(db, "depositRequests"), orderBy("createdAt", "desc")), snap =>
+        setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
+        e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));
+      cleanups.push(onSnapshot(query(collection(db, "users")), snap =>
+        setWalletUsers(snap.docs.map(d => d.data() as Profile)),
+        e => setError("تعذر تحميل بيانات أصحاب الإيداعات: " + e.message)));
+    }
+    if (adminTab === "users" || adminTab === "wallets") {
+      cleanups.push(onSnapshot(query(collection(db, "users")), snap =>
+        setWalletUsers(snap.docs.map(d => d.data() as Profile)),
+        e => setError("تعذر تحميل قائمة المستخدمين: " + e.message)));
+    }
+    return () => cleanups.forEach(unsubscribe => unsubscribe());
+  }, [user, profile?.role, adminTab]);
 
   useEffect(() => {
     setCustomerName(profile?.customerName || profile?.displayName || "");
@@ -1948,7 +1979,7 @@ export default function App() {
         </div>}
       </section>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات ({orders.length})</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع ({depositRequests.filter(r => r.status === "pending").length})</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين ({walletUsers.length})</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "apiPricing" ? "" : "secondary"} onClick={() => setAdminTab("apiPricing")}>تسعير API والأرباح</button><button className={adminTab === "samacardCatalog" ? "" : "secondary"} onClick={() => { setAdminTab("samacardCatalog"); setSamacardPage(1); }}>كتالوج سما كارد</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
+      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "apiPricing" ? "" : "secondary"} onClick={() => setAdminTab("apiPricing")}>تسعير API والأرباح</button><button className={adminTab === "samacardCatalog" ? "" : "secondary"} onClick={() => { setAdminTab("samacardCatalog"); setSamacardPage(1); }}>كتالوج سما كارد</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
       {profile?.role === "admin" && adminTab === "apiPricing" ? <>
         <h3>تسعير API وهامش الربح</h3>
         <section className="page-card">

@@ -5,7 +5,7 @@ import { getMessaging, getToken, isSupported, onMessage } from "firebase/messagi
 import { getCategoryArtwork } from "./categoryArtwork";
 import LegalPage from "./LegalPage";
 import {
-  addDoc, collection, doc, getDoc, onSnapshot, orderBy, query,
+  addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction
 } from "firebase/firestore";
 
@@ -1163,14 +1163,25 @@ export default function App() {
   async function submitDepositRequest(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(depositAmount);
+    if (!user) { setError("سجّل الدخول أولاً لإرسال طلب الإيداع."); return; }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) { setError("أدخل مبلغ إيداع صحيحاً أكبر من الصفر."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
+      // Check legacy requests as well as the transactional lock used for all new requests.
+      const pendingQuery = query(collection(db, "depositRequests"), where("userId", "==", user.uid), where("status", "==", "pending"));
+      const pendingSnapshot = await getDocs(pendingQuery);
+      if (!pendingSnapshot.empty) throw new Error("لديك طلب إيداع قيد المراجعة بالفعل. انتظر قبول الطلب أو رفضه قبل إرسال طلب جديد.");
       const requestRef = doc(collection(db, "depositRequests"));
+      const lockRef = doc(db, "depositLocks", user.uid);
       const displayId = await numericReference("2", requestRef.id);
-      await setDoc(requestRef, { displayId, userId: user!.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
+      await runTransaction(db, async tx => {
+        const lockSnap = await tx.get(lockRef);
+        if (lockSnap.exists()) throw new Error("لديك طلب إيداع قيد المراجعة بالفعل. انتظر قبول الطلب أو رفضه قبل إرسال طلب جديد.");
+        tx.set(lockRef, { requestId: requestRef.id, userId: user.uid, createdAt: serverTimestamp() });
+        tx.set(requestRef, { displayId, userId: user.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
+      });
       setDepositAmount(""); setDepositReference("");
-      setNotice("تم إرسال طلب الإيداع للمراجعة. لن يُضاف الرصيد إلا بعد تأكيد الإدارة.");
+      setNotice("تم إرسال طلب الإيداع للمراجعة. لا يمكنك إرسال طلب آخر حتى تتم مراجعة هذا الطلب.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال طلب الإيداع"); }
     finally { setBusy(false); }
   }
@@ -1182,6 +1193,8 @@ export default function App() {
       await runTransaction(db, async tx => {
         const depositRef = doc(db, "depositRequests", r.id);
         const depositSnap = await tx.get(depositRef);
+        const lockRef = doc(db, "depositLocks", r.userId);
+        const lockSnap = await tx.get(lockRef);
         if (!depositSnap.exists() || depositSnap.data().status !== "pending") throw new Error("تمت مراجعة الطلب مسبقاً أو لم يعد موجوداً.");
         const deposit = depositSnap.data();
         const statsRef = doc(db, "publicStats", "daily");
@@ -1208,6 +1221,7 @@ export default function App() {
           tx.set(ledgerRef, { userId: deposit.userId, type: "deposit", amount: Number(deposit.amount), currency: deposit.currency, description: "اعتماد طلب إيداع", relatedRequestId: r.id, createdAt: serverTimestamp(), createdBy: user!.uid });
         }
         tx.update(depositRef, { status: decision, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+        if (lockSnap.exists() && lockSnap.data().requestId === r.id) tx.delete(lockRef);
         const notificationRef = doc(collection(db, "users", deposit.userId, "notifications"));
         tx.set(notificationRef, { title: decision === "approved" ? "تمت الموافقة على الإيداع" : "تم رفض طلب الإيداع", message: "طلب الإيداع " + r.id + " بقيمة " + money(Number(deposit.amount), String(deposit.currency)) + (decision === "approved" ? " تمت الموافقة عليه وتحديث المحفظة." : " تم رفضه. راجع الإدارة عند الحاجة."), kind: "deposit_" + decision, read: false, createdAt: serverTimestamp() });
       });
@@ -1579,12 +1593,12 @@ export default function App() {
           <h3>سجل حركات المحفظة</h3>{walletTransactions.length ? walletTransactions.map(t => <div className="wallet-history" key={t.id}><span>{t.description || "حركة رصيد"}</span><b>{money(t.amount,t.currency)}</b></div>) : <p className="muted">لا توجد حركات مالية بعد.</p>}
         </section>}
         {customerPage === "deposit" && <section className="page-card"><h3>إضافة رصيد</h3><p className="muted">أرسل طلب الإيداع وسيتم مراجعته من الإدارة قبل إضافة الرصيد.</p>
-          <form onSubmit={submitDepositRequest}>
+          {depositRequests.some(r => r.status === "pending") ? <div className="notice"><strong>لديك طلب إيداع قيد المراجعة.</strong><p>لا يمكنك إرسال طلب جديد قبل أن تقبل الإدارة طلبك الحالي أو ترفضه. تابع حالة طلبك أدناه.</p></div> : <form onSubmit={submitDepositRequest}>
             <div className="two"><label>المبلغ<input type="number" min="0.01" step="0.01" value={depositAmount} onChange={e => setDepositAmount(e.target.value)} required /></label><label>العملة<select value={depositCurrency} onChange={e => setDepositCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
             <label>طريقة الإيداع<select value={depositMethod} onChange={e => setDepositMethod(e.target.value)}><option>تحويل يدوي</option><option>شام كاش - طلب يدوي</option><option>نقداً</option></select></label>
             <label>رقم مرجعي أو ملاحظة (اختياري)<input value={depositReference} onChange={e => setDepositReference(e.target.value)} maxLength={300} /></label>
             <p className="muted">لا ترسل كلمة مرور أو رمز تحقق أو بيانات دخول. هذا طلب مراجعة فقط.</p><button disabled={busy}>إرسال طلب الإيداع</button>
-          </form>
+          </form>}
           <h3>سجل طلبات الإيداع</h3>{depositRequests.length ? depositRequests.map(r => <div className="wallet-history" key={r.id}><span>رقم الإيداع: {r.displayId || r.id} · {r.method} · {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم الاعتماد" : "مرفوض"}</span><b>{money(r.amount,r.currency)}</b></div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
         </section>}
         {customerPage === "account" && <section className="page-card account-page"><div className="account-avatar">{photoDataUrl ? <img src={photoDataUrl} alt="الصورة الشخصية" /> : "♙"}</div>

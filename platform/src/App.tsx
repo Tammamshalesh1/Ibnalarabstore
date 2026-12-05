@@ -135,6 +135,7 @@ export default function App() {
   const [savedArabicDrafts, setSavedArabicDrafts] = useState<Record<string, { nameAr: string; categoryNameAr: string }>>({});
   const [savedArabicBusyId, setSavedArabicBusyId] = useState<string | null>(null);
   const [savedArabicImportBusy, setSavedArabicImportBusy] = useState(false);
+  const arabicCsvInputRef = useRef<HTMLInputElement | null>(null);
 
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
@@ -2071,7 +2072,7 @@ export default function App() {
           <div className="service-actions">
             <button type="button" disabled={savedSamacardBusy} onClick={loadSavedSamacardProducts}>{savedSamacardBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
             <button type="button" className="secondary" disabled={!savedSamacardProducts.length || savedSamacardBusy} onClick={exportSavedSamacardCsv}>تصدير كل المنتجات المحفوظة CSV</button>
-            <label className="secondary">استيراد ملف التعريب CSV<input type="file" accept=".csv,text/csv" disabled={!savedSamacardProducts.length || savedArabicImportBusy || savedSamacardBusy} onChange={e => { const file = e.target.files?.[0]; if (file) void importSavedArabicCsv(file); e.currentTarget.value = ""; }} /></label>
+            <button type="button" className="secondary" disabled={!savedSamacardProducts.length || savedArabicImportBusy || savedSamacardBusy} onClick={() => arabicCsvInputRef.current?.click()}>{savedArabicImportBusy ? "جارٍ استيراد التعريب..." : "استيراد ملف التعريب CSV"}</button><input ref={arabicCsvInputRef} type="file" accept=".csv,text/csv,application/vnd.ms-excel" style={{ display: "none" }} disabled={!savedSamacardProducts.length || savedArabicImportBusy || savedSamacardBusy} onChange={e => { const file = e.currentTarget.files?.[0]; if (file) void importSavedArabicCsv(file); e.currentTarget.value = ""; }} />
           </div>
           {savedSamacardProducts.length > 0 && <>
             <div className="admin-orders-total">

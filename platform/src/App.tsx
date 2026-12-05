@@ -70,6 +70,8 @@ export default function App() {
   const [newCurrency, setNewCurrency] = useState("TRY");
   const [editingService, setEditingService] = useState<string | null>(null);
   const [adminCategoryFilter, setAdminCategoryFilter] = useState("الكل");
+  const [adminCategoryModal, setAdminCategoryModal] = useState<string | null>(null);
+  const [adminServiceModalId, setAdminServiceModalId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState("شحن ألعاب");
   const [editPackageQuantity, setEditPackageQuantity] = useState("500");
@@ -301,6 +303,8 @@ export default function App() {
     }
     return results.slice(0, 60);
   }, [globalSearch, services, profile, walletUsers, orders, depositRequests]);
+
+  const adminModalService = useMemo(() => services.find(service => service.id === adminServiceModalId), [services, adminServiceModalId]);
 
   const chosen = useMemo(() => {
     const service = services.find(s => s.id === selected);
@@ -1644,23 +1648,50 @@ export default function App() {
            {categoryImages[category] && <button type="button" className="secondary small" disabled={busy} onClick={() => removeCategoryImage(category)}>إزالة الصورة</button>}
          </div>)}</div>
          <h3>الخدمات المضافة</h3>
+        <h3>الخدمات المضافة</h3>
+        <p className="muted">اضغط على أي قسم لفتح نافذة خدماته، ثم اضغط على الخدمة لفتح نافذة الشحن والتفاصيل الخاصة بها وإجراءات إدارتها.</p>
         <div className="category-grid admin-category-grid">
-          <button type="button" className={adminCategoryFilter === "الكل" ? "category-card selected" : "category-card"} onClick={() => setAdminCategoryFilter("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة</span></button>
-          {storeCategories.map(category => {
-            const count = services.filter(service => (categoryAliases[category] ?? [category]).includes(service.category)).length;
-            return <button type="button" className={adminCategoryFilter === category ? "category-card selected" : "category-card"} key={category} onClick={() => setAdminCategoryFilter(category)}><span className="category-image"><img src={categoryImages[category] || getCategoryArtwork(category)} alt={category} loading="lazy" /></span><strong>{category}</strong><span className="category-open-hint">{count} خدمة · عرض الخدمات</span></button>;
-          })}
-          {adminServiceGroups.some(group => group.category === "غير مصنف") && <button type="button" className={adminCategoryFilter === "غير مصنف" ? "category-card selected" : "category-card"} onClick={() => setAdminCategoryFilter("غير مصنف")}><span className="category-image">?</span><strong>غير مصنف</strong><span className="category-open-hint">{adminServiceGroups.find(group => group.category === "غير مصنف")?.services.length || 0} خدمة</span></button>}
+          <button type="button" className="category-card" onClick={() => setAdminCategoryModal("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة · فتح الخدمات</span></button>
+          {adminServiceGroups.map(group => <button type="button" className="category-card" key={group.category} onClick={() => setAdminCategoryModal(group.category)}>
+            <span className="category-image">{group.category === "غير مصنف" ? "?" : <img src={categoryImages[group.category] || getCategoryArtwork(group.category)} alt={group.category} loading="lazy" />}</span>
+            <strong>{group.category}</strong><span className="category-open-hint">{group.services.length} خدمة · فتح الخدمات</span>
+          </button>)}
         </div>
-        <div className="admin-service-category-list">
-          {adminServiceGroups.filter(group => adminCategoryFilter === "الكل" || group.category === adminCategoryFilter).map(group => <section className="page-card service-category-group" key={group.category}>
-            <h4>{group.category} <span className="muted">({group.services.length} خدمة)</span></h4>
-            {group.services.map(s => <div className="service-row" key={s.id}>{s.imageUrl && <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" style={{width:54,height:54,objectFit:"contain",borderRadius:10,background:"#fff",marginInlineEnd:10}} />}<div className="service-details"><b>{s.name}</b><p className="muted">{s.category} · باقة {s.packageQuantity ?? 1} · {money(s.price,s.currency)}</p><p className="muted">الحالة: {s.enabled ? "مفعّلة" : "معطّلة"}</p><p className="muted">وقت التنفيذ: {s.estimatedTime || "غير محدد بعد"}</p><p className="muted">الاسترداد: {s.refundPolicy || "تواصل مع الإدارة قبل الطلب"}</p><div className="service-actions"><button className="secondary small" disabled={busy} onClick={() => startEditService(s)}>تعديل</button><button className="secondary small" disabled={busy} onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button><button className="secondary small danger-button" disabled={busy} onClick={() => removeService(s)}>حذف</button></div>
-        {editingService === s.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}</div></div> )}
-          </section>)}
-          {adminServiceGroups.length === 0 && <p className="muted">لا توجد خدمات بعد.</p>}
-          {adminCategoryFilter !== "الكل" && !adminServiceGroups.some(group => group.category === adminCategoryFilter) && <p className="muted">لا توجد خدمات ضمن هذا القسم حالياً.</p>}
-        </div>
+        {adminCategoryModal && <div className="order-modal-backdrop admin-catalog-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setAdminCategoryModal(null); }}>
+          <section className="order-modal admin-catalog-modal" role="dialog" aria-modal="true" aria-labelledby="admin-category-modal-title">
+            <div className="order-modal-head"><div className="order-modal-service"><b id="admin-category-modal-title">{adminCategoryModal === "الكل" ? "جميع الخدمات" : adminCategoryModal}</b></div><button type="button" className="secondary small" onClick={() => setAdminCategoryModal(null)}>إغلاق</button></div>
+            <p className="muted">{adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).reduce((total, group) => total + group.services.length, 0)} خدمة ضمن هذا العرض. اختر خدمة لفتح نافذتها.</p>
+            <div className="admin-modal-service-list">
+              {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => <button type="button" className="admin-modal-service-item" key={service.id} onClick={() => setAdminServiceModalId(service.id)}>
+                {service.imageUrl ? <img src={service.imageUrl} alt={service.name} loading="lazy" referrerPolicy="no-referrer" /> : <span className="service-catalog-placeholder">{service.name.slice(0,2)}</span>}
+                <span><b>{service.name}</b><small>{service.category} · {money(service.price,service.currency)}</small><small>{service.enabled ? "مفعّلة" : "متوقفة"}</small></span><strong>فتح ←</strong>
+              </button>)}
+              {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).every(group => group.services.length === 0) && <p className="muted">لا توجد خدمات في هذا القسم.</p>}
+            </div>
+          </section>
+        </div>}
+        {adminModalService && <div className="order-modal-backdrop admin-service-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setAdminServiceModalId(null); setEditingService(null); } }}>
+          <section className="order-modal admin-service-modal" role="dialog" aria-modal="true" aria-labelledby="admin-service-modal-title">
+            <div className="order-modal-head">
+              <span className="order-price-badge">{money(adminModalService.price,adminModalService.currency)}</span>
+              <div className="order-modal-service">{adminModalService.imageUrl ? <img src={adminModalService.imageUrl} alt={adminModalService.name} /> : <span className="order-heart">◇</span>}<b id="admin-service-modal-title">{adminModalService.name}</b></div>
+            </div>
+            <div className="order-modal-summary">
+              <label><span>القسم</span><strong>{adminModalService.category}</strong></label>
+              <label><span>حالة الخدمة</span><strong>{adminModalService.enabled ? "مفعّلة" : "متوقفة"}</strong></label>
+              <label><span>كمية الباقة</span><strong>{adminModalService.packageQuantity ?? 1}</strong></label>
+              <label><span>رسوم الخدمة</span><strong>{money(Number(adminModalService.serviceFee ?? 0),adminModalService.currency)}</strong></label>
+            </div>
+            <div className="service-terms-inline"><p><b>نافذة الشحن:</b> هذه هي معلومات الخدمة التي تظهر للعميل عند فتح نافذة الشحن.</p><p><b>بيانات مطلوبة:</b> رقم الهاتف أو معرّف الحساب أو الاشتراك/الفاتورة بحسب نوع الخدمة.</p><p><b>وقت التنفيذ المتوقع:</b> {adminModalService.estimatedTime || "غير محدد بعد"}</p><p><b>سياسة الاسترداد:</b> {adminModalService.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة."}</p></div>
+            <div className="service-actions admin-service-modal-actions">
+              <button type="button" className="secondary small" disabled={busy} onClick={() => startEditService(adminModalService)}>تعديل الخدمة</button>
+              <button type="button" className="secondary small" disabled={busy} onClick={() => toggleService(adminModalService)}>{adminModalService.enabled ? "إيقاف الخدمة" : "تفعيل الخدمة"}</button>
+              <button type="button" className="secondary small danger-button" disabled={busy} onClick={() => removeService(adminModalService)}>حذف الخدمة</button>
+              <button type="button" className="secondary small" onClick={() => { setAdminServiceModalId(null); setEditingService(null); }}>إغلاق</button>
+            </div>
+            {editingService === adminModalService.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}
+          </section>
+        </div>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>طلبات العملاء</h3>
         {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>رقم الشحن: {o.displayId || o.id}</b><p className="muted">{o.serviceName}</p><p className="muted">رقم عملية الشحن: {o.displayId || o.id}</p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}

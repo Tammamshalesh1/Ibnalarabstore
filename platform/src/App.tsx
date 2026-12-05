@@ -37,11 +37,22 @@ function ServiceArtwork({ name, imageUrl, category = "", className = "" }: Servi
       for (const title of [...new Set(titles)]) {
         try {
           const response = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title), { headers: { Accept: "application/json" } });
+          if (response.ok) {
+            const data = await response.json();
+            const source = data?.thumbnail?.source || data?.originalimage?.source;
+            if (source && active) { setResolved(source); return; }
+          }
+        } catch { /* Try Wikimedia Commons next. */ }
+        try {
+          const params = new URLSearchParams({ action: "query", generator: "search", gsrsearch: title + " video game", gsrnamespace: "6", gsrlimit: "5", prop: "imageinfo", iiprop: "url", iiurlwidth: "420", format: "json", origin: "*" });
+          const response = await fetch("https://commons.wikimedia.org/w/api.php?" + params.toString(), { headers: { Accept: "application/json" } });
           if (!response.ok) continue;
           const data = await response.json();
-          const source = data?.thumbnail?.source || data?.originalimage?.source;
+          const pages = Object.values(data?.query?.pages || {}) as any[];
+          const match = pages.find(page => page?.imageinfo?.[0]?.thumburl || page?.imageinfo?.[0]?.url);
+          const source = match?.imageinfo?.[0]?.thumburl || match?.imageinfo?.[0]?.url;
           if (source && active) { setResolved(source); return; }
-        } catch { /* Keep the local placeholder when a public image is unavailable. */ }
+        } catch { /* Keep searching other title variants. */ }
       }
       if (active) setFailed(true);
     };
@@ -296,8 +307,9 @@ export default function App() {
     setPhotoDataUrl(profile?.photoDataUrl || "");
   }, [profile?.uid]);
 
+  const isGameCategory = (category: string) => category === "قسم الألعاب" || category === "شحن ألعاب";
   const visibleStoreCategories = storeCategories.filter(category =>
-    services.some(service => (service.enabled || service.catalogVisible === true) && (categoryAliases[category] ?? [category]).includes(service.category))
+    services.some(service => ((service.enabled || service.catalogVisible === true) || (isGameCategory(category) && isGameCategory(service.category))) && (categoryAliases[category] ?? [category]).includes(service.category))
   );
 
   const adminServiceGroups = useMemo(() => {
@@ -1719,7 +1731,7 @@ export default function App() {
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             <div className="service-catalog-grid">
-              {services.filter(s => (s.enabled || s.catalogVisible === true) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); setBillingAmount(""); setTarget(""); setError(""); setNotice(""); setOrderModalOpen(true); }}>
+              {services.filter(s => ((s.enabled || s.catalogVisible === true) || (isGameCategory(activeCategory) && isGameCategory(s.category))) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); setBillingAmount(""); setTarget(""); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}

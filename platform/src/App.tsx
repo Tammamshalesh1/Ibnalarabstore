@@ -1511,16 +1511,19 @@ export default function App() {
       });
       const result = await response.json();
       if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر قراءة بيانات سما كارد.");
-      if (kind === "profile") setSamacardProfile(result.data);
-      else {
+      if (kind === "profile") {
+        setSamacardProfile(result.data);
+        setSamacardNotice("تم جلب بيانات الحساب والرصيد بنجاح.");
+      } else {
         const payload = result.data;
         const products = Array.isArray(payload) ? payload : Array.isArray(payload?.products) ? payload.products : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.items) ? payload.items : [];
         setSamacardProducts(products);
         setSamacardSelectedIds([]);
         setSamacardPage(1);
-        if (!products.length) setSamacardNotice("تم الاتصال، لكن استجابة المورد لم تتضمن قائمة منتجات مفهومة. راجع الاستجابة قبل الاستيراد.");
+        setSamacardNotice(products.length
+          ? "تم جلب " + products.length + " منتجاً للعرض والمراجعة فقط. لم يتم إنشاء خدمات أو تنفيذ أي طلب."
+          : "تم الاتصال، لكن استجابة المورد لم تتضمن قائمة منتجات مفهومة. راجع الاستجابة قبل الاستيراد.");
       }
-      setSamacardNotice(kind === "profile" ? "تم جلب بيانات الحساب والرصيد بنجاح." : "تم جلب كتالوج المورد للعرض فقط. لم يتم استيراد الخدمات أو تنفيذ أي طلب.");
     } catch (err) {
       setSamacardError(err instanceof Error ? err.message : "تعذر الاتصال بسما كارد.");
     } finally { setSamacardBusy(false); }

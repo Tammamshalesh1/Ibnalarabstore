@@ -12,7 +12,7 @@ import {
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
 type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string };
-type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
+type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; fulfillment?: "manual" | "api"; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
@@ -74,6 +74,8 @@ const istanbulDayKey = (date = new Date()) => {
 };
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
+const orderDateKey = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(date) : ""; } catch { return ""; } };
+const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
 const storeCategories = ["باقات زين - الأردن", "باقات زين - العراق", "قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب", "شحن رصيد الهاتف - تركيا", "شحن رصيد الهاتف - سوريا", "فواتير الكهرباء - تركيا"];
 const categoryAliases: Record<string,string[]> = { "قسم الأرصدة":["قسم الأرصدة","رصيد هاتف تركي","رصيد هاتف سوري"], "قسم الدردشة":["قسم الدردشة","تطبيقات بث ومحادثة"], "قسم الألعاب":["قسم الألعاب","شحن ألعاب"] };
@@ -108,6 +110,11 @@ export default function App() {
   const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
   const [supplierApiEnabled, setSupplierApiEnabled] = useState(false);
   const [supplierApiEndpoints, setSupplierApiEndpoints] = useState<Record<string, string>>({ catalog: "", balance: "", submitOrder: "", orderStatus: "", cancelOrder: "", accountInfo: "" });
+  const [orderDateFrom, setOrderDateFrom] = useState(() => istanbulDayKey());
+  const [orderDateTo, setOrderDateTo] = useState(() => istanbulDayKey());
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [orderSourceFilter, setOrderSourceFilter] = useState("all");
   const [apiPricingUpdatedAt, setApiPricingUpdatedAt] = useState<any>(null);
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
@@ -327,6 +334,20 @@ export default function App() {
     if (unassigned.length) groups.push({ category: "غير مصنف", services: unassigned });
     return groups;
   }, [services]);
+
+  const adminOrdersFiltered = useMemo(() => {
+    const term = orderSearch.trim().toLocaleLowerCase("ar");
+    return orders.filter(order => {
+      const day = orderDateKey(order.createdAt);
+      if (orderDateFrom && day && day < orderDateFrom) return false;
+      if (orderDateTo && day && day > orderDateTo) return false;
+      if (orderStatusFilter !== "all" && order.status !== orderStatusFilter) return false;
+      const source = order.fulfillment === "api" ? "api" : "manual";
+      if (orderSourceFilter !== "all" && source !== orderSourceFilter) return false;
+      if (term && ![order.displayId, order.id, order.customerName, order.customerEmail, order.userId, order.serviceName, order.serviceId, order.target, statusName[order.status], source === "api" ? "api" : "يدوي"].some(value => String(value ?? "").toLocaleLowerCase("ar").includes(term))) return false;
+      return true;
+    });
+  }, [orders, orderDateFrom, orderDateTo, orderSearch, orderStatusFilter, orderSourceFilter]);
 
   const globalSearchResults = useMemo(() => {
     const term = globalSearch.trim().toLocaleLowerCase("ar");
@@ -577,6 +598,7 @@ export default function App() {
           amount: total,
           reservedAmount: total,
           reservationStatus: "held",
+          fulfillment: "manual",
           currency,
           estimatedTime: String(serviceData.estimatedTime || ""),
           refundPolicy: String(serviceData.refundPolicy || ""),
@@ -1506,6 +1528,15 @@ export default function App() {
     catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الإشعار"); }
   }
 
+  function exportOrdersCsv() {
+    const headers = ["رقم الطلب","التاريخ والوقت (إسطنبول)","العميل","البريد الإلكتروني","الخدمة","البيان","الكمية","الإجمالي","العملة","المصدر","الحالة"];
+    const rows = adminOrdersFiltered.map(o => [o.displayId || o.id, orderDateTime(o.createdAt), o.customerName || "", o.customerEmail || "", o.serviceName, o.target, o.quantity ?? 1, o.amount, o.currency, o.fulfillment === "api" ? "API" : "يدوي", statusName[o.status] || o.status]);
+    const csv = "\uFEFF" + [headers, ...rows].map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')} "`).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = "طلبات-ابن-العرب.csv"; link.click(); URL.revokeObjectURL(url);
+  }
+
   async function changeStatus(o: Order, status: string) {
     if (!["pending", "processing", "completed", "rejected"].includes(status)) { setError("حالة الطلب غير صالحة."); return; }
     setBusy(true); setError(""); setNotice("");
@@ -1721,8 +1752,16 @@ export default function App() {
           </section>
         </div>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
-        <h3>طلبات العملاء</h3>
-        {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>رقم الشحن: {o.displayId || o.id}</b><p className="muted">{o.serviceName}</p><p className="muted">رقم عملية الشحن: {o.displayId || o.id}</p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}
+        <h3>الطلبات</h3>
+        <section className="admin-orders-toolbar">
+          <div className="admin-orders-dates"><label>من تاريخ<input type="date" value={orderDateFrom} onChange={e=>setOrderDateFrom(e.target.value)} /></label><label>إلى تاريخ<input type="date" value={orderDateTo} onChange={e=>setOrderDateTo(e.target.value)} /></label><button type="button" className="admin-orders-search-button" aria-label="بحث" onClick={()=>setOrderSearch(value=>value.trim())}>⌕</button></div>
+          <label className="admin-orders-search">بحث<input type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="رقم الطلب أو العميل أو الخدمة أو البيان..." /></label>
+        </section>
+        <div className="admin-order-filter-row">{[["all","الكل"],["pending","انتظار"],["processing","قيد التنفيذ"],["completed","مقبول"],["rejected","مرفوض"]].map(([value,label])=><button type="button" key={value} className={orderStatusFilter===value?"active":""} onClick={()=>setOrderStatusFilter(value)}><span>{value==="all"?orders.length:orders.filter(o=>o.status===value).length}</span>{label}</button>)}</div>
+        <div className="admin-order-filter-row admin-order-source-row">{[["all","الكل"],["manual","يدوي"],["api","API"]].map(([value,label])=><button type="button" key={value} className={orderSourceFilter===value?"active":""} onClick={()=>setOrderSourceFilter(value)}><span>{value==="all"?orders.length:orders.filter(o=>(o.fulfillment==="api"?"api":"manual")===value).length}</span>{label}</button>)}</div>
+        <div className="admin-orders-total"><strong>إجمالي المعروض: {money(adminOrdersFiltered.reduce((sum,o)=>sum+Number(o.amount||0),0), "TRY")}</strong><button type="button" onClick={exportOrdersCsv} disabled={!adminOrdersFiltered.length}>تصدير Excel</button></div>
+        <p className="muted admin-orders-count">عرض {adminOrdersFiltered.length} من أصل {orders.length} طلب · الأوقات بتوقيت إسطنبول</p>
+        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>طلب رقم {o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p><p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"API":"يدوي"}</p></div><select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}

@@ -256,9 +256,25 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /depositLocks/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['requestId','userId','createdAt'])
+        && request.resource.data.userId == uid
+        && request.resource.data.requestId is string
+        && getAfter(/databases/$(database)/documents/depositRequests/$(request.resource.data.requestId)).data.userId == uid
+        && getAfter(/databases/$(database)/documents/depositRequests/$(request.resource.data.requestId)).data.status == 'pending';
+      allow delete: if isAdmin()
+        && resource.data.userId is string
+        && getAfter(/databases/$(database)/documents/depositRequests/$(resource.data.requestId)).data.status in ['approved','rejected'];
+      allow update: if false;
+    }
+
     match /depositRequests/{requestId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['displayId','userId','amount','currency','method','reference','status','createdAt'])
+        && getAfter(/databases/$(database)/documents/depositLocks/$(request.auth.uid)).data.requestId == requestId
+        && getAfter(/databases/$(database)/documents/depositLocks/$(request.auth.uid)).data.userId == request.auth.uid
         && request.resource.data.displayId is string
         && request.resource.data.displayId.matches('^2[0-9]{20}$')
         && request.resource.data.userId == request.auth.uid
@@ -273,6 +289,7 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isAdmin()
         && resource.data.status == 'pending'
+        && !existsAfter(/databases/$(database)/documents/depositLocks/$(resource.data.userId))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
         && request.resource.data.status in ['approved','rejected'];
       allow delete: if false;

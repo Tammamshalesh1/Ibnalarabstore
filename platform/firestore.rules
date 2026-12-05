@@ -40,7 +40,7 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow get: if isOwner(uid);
+      allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['uid', 'accountNumber', 'email', 'displayName', 'role', 'createdAt'])

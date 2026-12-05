@@ -69,6 +69,7 @@ export default function App() {
   const [newPackageQuantity, setNewPackageQuantity] = useState("500");
   const [newCurrency, setNewCurrency] = useState("TRY");
   const [editingService, setEditingService] = useState<string | null>(null);
+  const [adminCategoryFilter, setAdminCategoryFilter] = useState("الكل");
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState("شحن ألعاب");
   const [editPackageQuantity, setEditPackageQuantity] = useState("500");
@@ -260,6 +261,17 @@ export default function App() {
   const visibleStoreCategories = storeCategories.filter(category =>
     services.some(service => (service.enabled || service.catalogVisible === true) && (categoryAliases[category] ?? [category]).includes(service.category))
   );
+
+  const adminServiceGroups = useMemo(() => {
+    const groups = storeCategories.map(category => ({
+      category,
+      services: services.filter(service => (categoryAliases[category] ?? [category]).includes(service.category))
+    })).filter(group => group.services.length > 0);
+    const assignedIds = new Set(groups.flatMap(group => group.services.map(service => service.id)));
+    const unassigned = services.filter(service => !assignedIds.has(service.id));
+    if (unassigned.length) groups.push({ category: "غير مصنف", services: unassigned });
+    return groups;
+  }, [services]);
 
   const globalSearchResults = useMemo(() => {
     const term = globalSearch.trim().toLocaleLowerCase("ar");
@@ -1124,6 +1136,28 @@ export default function App() {
     return success;
   }
 
+  async function importAllCatalogs(): Promise<boolean> {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
+    setError(""); setNotice("");
+    const importers: Array<() => Promise<boolean>> = [
+      importDigitalCodeCatalog,
+      importTelecomUtilityCatalog,
+      importGameTopUpCatalog,
+      importLiveAppCatalog
+    ];
+    let completed = 0;
+    for (const importer of importers) {
+      const ok = await importer();
+      if (!ok) {
+        setNotice(`اكتملت ${completed} من 4 كتالوجات؛ راجع رسالة الخطأ ثم أعد المحاولة. لم نحذف أي خدمة موجودة.`);
+        return false;
+      }
+      completed += 1;
+    }
+    setNotice("تم تحديث جميع الكتالوجات الأربعة بنجاح: البطاقات الرقمية، الاتصالات والفواتير، الألعاب، وتطبيقات البث والدردشة. لم يتم حذف الخدمات أو الطلبات السابقة.");
+    return true;
+  }
+
   useEffect(() => {
     if (!user || profile?.role !== "admin") return;
     let active = true;
@@ -1590,10 +1624,7 @@ export default function App() {
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
         <h3>إضافة خدمة جديدة</h3>
-        <section className="page-card"><h4>كتالوج البطاقات الرقمية</h4><p className="muted">بطاقات Google Play لتركيا والعراق والسعودية والإمارات، وبطاقات Apple للمناطق المدعومة. المنتجات معروضة حتى تأكيد المورد والسعر.</p><button type="button" className="secondary" disabled={busy} onClick={importDigitalCodeCatalog}>استيراد كتالوج Google Play وApple ({digitalCodeCatalog.length} بطاقة)</button></section>
-        <section className="page-card"><h4>كتالوج الاتصالات والفواتير - تركيا وسوريا</h4><p className="muted">إضافة أرصدة شركات الاتصالات وفواتير الكهرباء والمياه والهاتف والإنترنت، مع إدخال مبلغ الفاتورة يدوياً ومن دون حد الـ500 الخاص بالشحن.</p><button type="button" className="secondary" disabled={busy} onClick={importTelecomUtilityCatalog}>استيراد كتالوج الاتصالات والفواتير (${telecomUtilityCatalog.length} خدمة)</button><p className="muted">التحصيل والتنفيذ يدويان بعد التحقق من رقم الاشتراك وقيمة الفاتورة. لا يوجد ربط دفع مباشر مع الشركات حتى الآن.</p></section>
-        <section className="page-card"><h4>كتالوج شحن الألعاب</h4><p className="muted">إضافة ألعاب الموبايل والألعاب المشهورة دفعة واحدة. لا يوجد سعر موحد للألعاب؛ يتم تفعيل كل لعبة بعد اعتماد سعرها وموردها.</p><button type="button" className="secondary" disabled={busy} onClick={importGameTopUpCatalog}>استيراد كتالوج شحن الألعاب (${gameTopUpCatalog.length} خدمة)</button><p className="muted">الشحن اليدوي افتراضي لحين التحقق من دعم كل لعبة ومزودها وطريقة التسليم. بعض الألعاب لا تملك وحدات قابلة للشحن الخارجي أو قد تمنع الشحن من طرف ثالث.</p></section>
-        <section className="page-card"><h4>كتالوج تطبيقات البث المباشر والغرف الصوتية</h4><p className="muted">يتم استيراد الكتالوج تلقائياً مرة واحدة عند دخول الإدارة بعد تحديث الموقع، ويمكن استخدام الزر لإعادة الاستيراد. لا يتم اعتماد سعر موحّد؛ يجب إدخال سعر كل باقة والتحقق من المورّد قبل تفعيلها للعملاء.</p><button type="button" className="secondary" disabled={busy} onClick={importLiveAppCatalog}>استيراد كتالوج تطبيقات البث والصوت ({liveAppCatalog.length} تطبيقاً)</button><p className="muted">ملاحظة: الخدمات الجديدة تُضاف غير مفعّلة حتى يتم تأكيد السعر والمورّد وطريقة التسليم. التطبيقات التي لا تبيع وحدات شحن خارجية لا تُعرض كخدمة قابلة للبيع.</p></section>
+        <section className="page-card catalog-import-panel"><h4>استيراد الكتالوجات الموحد</h4><p className="muted">زر واحد لتحديث جميع كتالوجات المنصة: Google Play وApple، الاتصالات والفواتير، شحن الألعاب، وتطبيقات البث والدردشة. الاستيراد يستخدم معرّفات ثابتة ويحدّث الخدمات الموجودة دون إنشاء نسخ مكررة أو حذف الخدمات.</p><div className="service-actions"><button type="button" disabled={busy} onClick={importAllCatalogs}>{busy ? "جارٍ استيراد الكتالوجات..." : "استيراد جميع الكتالوجات الآن"}</button></div><p className="muted">الأسعار المعتمدة يدوياً تبقى محفوظة وفق قواعد كل كتالوج، والخدمات غير المسعّرة لا تُفعّل تلقائياً للبيع.</p></section>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
           <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
@@ -1611,8 +1642,23 @@ export default function App() {
            {categoryImages[category] && <button type="button" className="secondary small" disabled={busy} onClick={() => removeCategoryImage(category)}>إزالة الصورة</button>}
          </div>)}</div>
          <h3>الخدمات المضافة</h3>
-        {services.length ? services.map(s => <div className="service-row" key={s.id}>{s.imageUrl && <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" style={{width:54,height:54,objectFit:"contain",borderRadius:10,background:"#fff",marginInlineEnd:10}} />}<div className="service-details"><b>{s.name}</b><p className="muted">{s.category} · باقة {s.packageQuantity ?? 1} · {money(s.price,s.currency)}</p><p className="muted">الحالة: {s.enabled ? "مفعّلة" : "معطّلة"}</p><p className="muted">وقت التنفيذ: {s.estimatedTime || "غير محدد بعد"}</p><p className="muted">الاسترداد: {s.refundPolicy || "تواصل مع الإدارة قبل الطلب"}</p><div className="service-actions"><button className="secondary small" disabled={busy} onClick={() => startEditService(s)}>تعديل</button><button className="secondary small" disabled={busy} onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button><button className="secondary small danger-button" disabled={busy} onClick={() => removeService(s)}>حذف</button></div>
-        {editingService === s.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}</div></div>) : <p className="muted">لا توجد خدمات بعد.</p>}
+        <div className="category-grid admin-category-grid">
+          <button type="button" className={adminCategoryFilter === "الكل" ? "category-card selected" : "category-card"} onClick={() => setAdminCategoryFilter("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة</span></button>
+          {storeCategories.map(category => {
+            const count = services.filter(service => (categoryAliases[category] ?? [category]).includes(service.category)).length;
+            return <button type="button" className={adminCategoryFilter === category ? "category-card selected" : "category-card"} key={category} onClick={() => setAdminCategoryFilter(category)}><span className="category-image"><img src={categoryImages[category] || getCategoryArtwork(category)} alt={category} loading="lazy" /></span><strong>{category}</strong><span className="category-open-hint">{count} خدمة · عرض الخدمات</span></button>;
+          })}
+          {adminServiceGroups.some(group => group.category === "غير مصنف") && <button type="button" className={adminCategoryFilter === "غير مصنف" ? "category-card selected" : "category-card"} onClick={() => setAdminCategoryFilter("غير مصنف")}><span className="category-image">?</span><strong>غير مصنف</strong><span className="category-open-hint">{adminServiceGroups.find(group => group.category === "غير مصنف")?.services.length || 0} خدمة</span></button>}
+        </div>
+        <div className="admin-service-category-list">
+          {adminServiceGroups.filter(group => adminCategoryFilter === "الكل" || group.category === adminCategoryFilter).map(group => <section className="page-card service-category-group" key={group.category}>
+            <h4>{group.category} <span className="muted">({group.services.length} خدمة)</span></h4>
+            {group.services.map(s => <div className="service-row" key={s.id}>{s.imageUrl && <img src={s.imageUrl} alt={s.name} loading="lazy" referrerPolicy="no-referrer" style={{width:54,height:54,objectFit:"contain",borderRadius:10,background:"#fff",marginInlineEnd:10}} />}<div className="service-details"><b>{s.name}</b><p className="muted">{s.category} · باقة {s.packageQuantity ?? 1} · {money(s.price,s.currency)}</p><p className="muted">الحالة: {s.enabled ? "مفعّلة" : "معطّلة"}</p><p className="muted">وقت التنفيذ: {s.estimatedTime || "غير محدد بعد"}</p><p className="muted">الاسترداد: {s.refundPolicy || "تواصل مع الإدارة قبل الطلب"}</p><div className="service-actions"><button className="secondary small" disabled={busy} onClick={() => startEditService(s)}>تعديل</button><button className="secondary small" disabled={busy} onClick={() => toggleService(s)}>{s.enabled ? "تعطيل" : "تفعيل"}</button><button className="secondary small danger-button" disabled={busy} onClick={() => removeService(s)}>حذف</button></div>
+        {editingService === s.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}</div></div> )}
+          </section>)}
+          {adminServiceGroups.length === 0 && <p className="muted">لا توجد خدمات بعد.</p>}
+          {adminCategoryFilter !== "الكل" && !adminServiceGroups.some(group => group.category === adminCategoryFilter) && <p className="muted">لا توجد خدمات ضمن هذا القسم حالياً.</p>}
+        </div>
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>طلبات العملاء</h3>
         {orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>رقم الشحن: {o.displayId || o.id}</b><p className="muted">{o.serviceName}</p><p className="muted">رقم عملية الشحن: {o.displayId || o.id}</p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">الحالة: {statusName[o.status] ?? o.status}</p></div><select value={o.status} onChange={e => changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></div>) : <p className="muted">لا توجد طلبات حتى الآن.</p>}

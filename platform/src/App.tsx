@@ -1620,6 +1620,42 @@ export default function App() {
     } finally { setSamacardImportBusy(false); }
   }
 
+  function exportSavedSamacardCsv() {
+    if (!savedSamacardProducts.length) { setSamacardError("لا توجد منتجات محفوظة لتصديرها. اعرض المنتجات المحفوظة أولاً."); return; }
+    const columns = [
+      ["معرّف المورد", "providerProductId"],
+      ["اسم المنتج الأصلي", "name"],
+      ["القسم الأصلي", "categoryName"],
+      ["سعر المورد USD", "supplierPriceUsd"],
+      ["العملة", "supplierCurrency"],
+      ["متاح", "available"],
+      ["نوع المنتج", "productType"],
+      ["معرّف المنتج الأب", "parentId"],
+      ["المعاملات params", "params"],
+      ["الكميات qty_values", "qtyValues"],
+      ["حالة المراجعة", "reviewStatus"]
+    ];
+    const cell = (value: any) => {
+      let raw = value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
+      if (/^[=+\-@\t\r]/.test(raw)) raw = "'" + raw;
+      return '"' + raw.replace(/"/g, '""') + '"';
+    };
+    const rows = [columns.map(([label]) => cell(label)).join(",")];
+    for (const item of savedSamacardProducts) {
+      rows.push(columns.map(([, key]) => cell((item as any)[key])).join(","));
+    }
+    const blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "samacard-catalog-review-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setSamacardNotice("تم تجهيز ملف CSV لجميع المنتجات المحفوظة وعددها " + savedSamacardProducts.length.toLocaleString("ar") + ". لم يتم تعديل قاعدة البيانات.");
+  }
+
   async function loadSavedSamacardProducts() {
     if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
     setSavedSamacardBusy(true); setSamacardError(""); setSamacardNotice("");
@@ -1908,6 +1944,7 @@ export default function App() {
           <p className="muted">معاينة الأسعار أدناه للمدير فقط: تكلفة المورد بالدولار تُحوّل بسعر الصرف المحفوظ، ثم تُعرض زيادة النسبة العامة الحالية. إذا لم يكن سعر الصرف محفوظاً فلن نحسب سعراً. هذه أرقام تقديرية للمعاينة فقط ولا تُحفظ ولا تُنشر للعملاء.</p>
           <div className="service-actions">
             <button type="button" disabled={savedSamacardBusy} onClick={loadSavedSamacardProducts}>{savedSamacardBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
+            <button type="button" className="secondary" disabled={!savedSamacardProducts.length || savedSamacardBusy} onClick={exportSavedSamacardCsv}>تصدير كل المنتجات المحفوظة CSV</button>
           </div>
           {savedSamacardProducts.length > 0 && <>
             <div className="admin-orders-total">

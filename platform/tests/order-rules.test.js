@@ -322,3 +322,23 @@ test("customer cannot forge the execution estimate or refund policy copied from 
     refundPolicy: "استرداد مضمون دائماً"
   })));
 });
+
+
+test("admin cannot mark an order completed while releasing rather than capturing its reservation", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "settlement-mismatch"), validOrder({
+      userId: "customer-1", status: "pending", reservationStatus: "held"
+    }));
+  });
+  await assertFails(updateDoc(doc(customerDb("admin-1"), "orders", "settlement-mismatch"), {
+    status: "completed", reservationStatus: "released", reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+  }));
+});
+
+test("customer cannot change wallet balance directly", async () => {
+  await assertFails(updateDoc(doc(customerDb(), "wallets", "customer-1"), {
+    balances: { TRY: 999999, USD: 0, SYP: 0 }
+  }));
+});

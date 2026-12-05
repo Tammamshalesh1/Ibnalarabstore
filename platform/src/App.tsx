@@ -161,13 +161,14 @@ export default function App() {
     if (current) {
       try {
         const ref = doc(db, "users", current.uid);
+        let resolvedProfile: Profile | null = null;
         await runTransaction(db, async tx => {
           const snap = await tx.get(ref);
           if (snap.exists()) {
             const data = snap.data();
             const role = String(data.role || "customer").toLowerCase();
             if (role === "admin" || data.accountNumber !== undefined) {
-              setProfile({ ...data, role: role === "admin" ? "admin" : "customer" } as Profile);
+              resolvedProfile = { ...data, role: role === "admin" ? "admin" : "customer" } as Profile;
               return;
             }
             const counterRef = doc(db, "counters", "accounts");
@@ -175,7 +176,7 @@ export default function App() {
             const accountNumber = (counterSnap.exists() ? Number(counterSnap.data().value) : 99) + 1;
             tx.set(counterRef, { value: accountNumber, lastDocumentId: current.uid, updatedAt: serverTimestamp() });
             tx.update(ref, { accountNumber });
-            setProfile({ ...data, accountNumber, role: "customer" } as Profile);
+            resolvedProfile = { ...data, accountNumber, role: "customer" } as Profile;
             return;
           }
           const counterRef = doc(db, "counters", "accounts");
@@ -184,8 +185,9 @@ export default function App() {
           const fresh = { uid: current.uid, accountNumber, email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
           tx.set(counterRef, { value: accountNumber, lastDocumentId: current.uid, updatedAt: serverTimestamp() });
           tx.set(ref, fresh);
-          setProfile(fresh as Profile);
+          resolvedProfile = fresh as Profile;
         });
+        if (resolvedProfile) setProfile(resolvedProfile);
       } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب"); }
     }
     setAuthReady(true);

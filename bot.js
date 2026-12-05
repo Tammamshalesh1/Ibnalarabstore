@@ -166,6 +166,17 @@ if (bot) {
 const port = Number(process.env.PORT || 10000);
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
 
+async function verifyFirebaseAuthReadAccess() {
+  try {
+    const result = await admin.auth().listUsers(1);
+    console.log("FIREBASE_AUTH_READ_CHECK_OK: listUsers succeeded; returned=" + result.users.length + "; pageToken=" + Boolean(result.pageToken));
+    return true;
+  } catch (err) {
+    console.error("FIREBASE_AUTH_READ_CHECK_FAILED: " + (err.code || err.name || "Error") + ": " + err.message);
+    return false;
+  }
+}
+
 async function start() {
   if (!bot) {
     console.warn("TELEGRAM_BOT_TOKEN is not configured; health endpoint is active but Telegram is disabled.");
@@ -188,6 +199,7 @@ async function start() {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
     return;
   }
+  await verifyFirebaseAuthReadAccess();
   if (!chatId) {
     console.warn("TELEGRAM_CHAT_ID is missing; configure the administrator chat ID.");
     return;

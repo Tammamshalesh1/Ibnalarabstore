@@ -40,7 +40,9 @@ beforeEach(async () => {
       enabled: true,
       packageQuantity: 3,
       price: 10,
-      currency: "TRY"
+      currency: "TRY",
+      estimatedTime: "15-30 دقيقة",
+      refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون."
     });
   });
 });
@@ -62,6 +64,8 @@ function validOrder(overrides = {}) {
     serviceFee: 0,
     amount: Math.max(500, unitPrice * 2),
     currency: "TRY",
+    estimatedTime: "15-30 دقيقة",
+    refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون.",
     status: "pending",
     reservedAmount: Math.max(500, unitPrice * 2),
     reservationStatus: "held",
@@ -307,4 +311,12 @@ test("admin can directly read a customer's profile for wallet and pricing admini
 
 test("customer cannot directly read another customer's profile", async () => {
   await assertFails(getDoc(doc(customerDb("customer-2"), "users", "customer-1")));
+});
+
+
+test("customer cannot forge the execution estimate or refund policy copied from the service", async () => {
+  await assertFails(createReservedOrder("forged-service-terms", validOrder({
+    estimatedTime: "فوري",
+    refundPolicy: "استرداد مضمون دائماً"
+  })));
 });

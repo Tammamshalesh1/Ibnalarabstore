@@ -286,3 +286,7 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
   .admin-modal-service-item { padding: 9px; gap: 8px; }
   .admin-modal-service-item img, .admin-modal-service-item .service-catalog-placeholder { width: 42px; height: 42px; flex-basis: 42px; }
 }
+
+.admin-modal-service-item:hover { border-color: var(--accent, #8b7cff); transform: translateY(-1px); }
+.admin-modal-service-item:focus-visible { outline: 2px solid var(--accent, #8b7cff); outline-offset: 2px; }
+.admin-service-modal-actions button { min-height: 40px; }

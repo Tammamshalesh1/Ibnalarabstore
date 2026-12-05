@@ -28,6 +28,112 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId) }));
 
+/*
+ * SamaCard read-only integration.
+ * Deliberately no newOrder route exists here: supplier purchases must never be
+ * triggered by a browser-facing endpoint or by a connection test.
+ */
+const SAMACARD_API_BASE = "https://api.samacard.com/client/api";
+const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
+const samacardReadLimits = new Map();
+
+app.use("/api/samacard", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (req.method !== "GET") return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
+});
+
+async function requireStoreAdmin(req, res, next) {
+  try {
+    if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+    const authorization = String(req.headers.authorization || "");
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
+    if (!match) return res.status(401).json({ ok: false, error: "Authentication required." });
+    const decoded = await admin.auth().verifyIdToken(match[1]);
+    const userDoc = await db.collection("users").doc(decoded.uid).get();
+    if (!userDoc.exists || !["admin", "Admin"].includes(userDoc.get("role"))) {
+      return res.status(403).json({ ok: false, error: "Administrator access required." });
+    }
+    const now = Date.now();
+    const previous = samacardReadLimits.get(decoded.uid) || 0;
+    if (now - previous < 1500) return res.status(429).json({ ok: false, error: "Please wait before trying again." });
+    samacardReadLimits.set(decoded.uid, now);
+    req.storeAdminUid = decoded.uid;
+    next();
+  } catch (err) {
+    console.warn("SamaCard admin authentication failed:", err.code || err.name || "Error");
+    return res.status(401).json({ ok: false, error: "Authentication failed." });
+  }
+}
+
+async function samacardGet(path) {
+  const apiToken = process.env.SAMACARD_API_TOKEN;
+  if (!apiToken) {
+    const error = new Error("SAMACARD_API_TOKEN is not configured on the server.");
+    error.statusCode = 503;
+    throw error;
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(SAMACARD_API_BASE + path, {
+      method: "GET",
+      headers: { "api-token": apiToken, "Accept": "application/json" },
+      signal: controller.signal
+    });
+    const bodyText = await response.text();
+    let data;
+    try { data = JSON.parse(bodyText); }
+    catch (_) { throw new Error("SamaCard returned a non-JSON response (HTTP " + response.status + ")."); }
+    if (!response.ok) {
+      const error = new Error("SamaCard API request failed (HTTP " + response.status + ").");
+      error.statusCode = response.status >= 500 ? 502 : 400;
+      throw error;
+    }
+    return data;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function handleSamacardError(res, err) {
+  const status = Number(err.statusCode) || (err.name === "AbortError" ? 504 : 502);
+  console.error("SamaCard read-only request failed:", status, err.name || "Error");
+  return res.status(status).json({
+    ok: false,
+    error: err.name === "AbortError" ? "انتهت مهلة الاتصال بمورد سما كارد." : String(err.message || "تعذر الاتصال بمورد سما كارد.").slice(0, 180)
+  });
+}
+
+app.get("/api/samacard/profile", requireStoreAdmin, async (_req, res) => {
+  try {
+    const data = await samacardGet("/profile");
+    return res.status(200).json({ ok: true, data });
+  } catch (err) { return handleSamacardError(res, err); }
+});
+
+app.get("/api/samacard/products", requireStoreAdmin, async (_req, res) => {
+  try {
+    const data = await samacardGet("/products");
+    return res.status(200).json({ ok: true, data });
+  } catch (err) { return handleSamacardError(res, err); }
+});
+
+app.get("/api/samacard/content/:categoryId", requireStoreAdmin, async (req, res) => {
+  const categoryId = String(req.params.categoryId || "");
+  if (!/^\\d{1,12}$/.test(categoryId)) return res.status(400).json({ ok: false, error: "Invalid category ID." });
+  try {
+    const data = await samacardGet("/content/" + categoryId);
+    return res.status(200).json({ ok: true, data });
+  } catch (err) { return handleSamacardError(res, err); }
+});
+
+
 const backupDownloadSessions = new Map();
 app.get("/backup-download/:key/:filename", (req, res) => {
   const session = backupDownloadSessions.get(req.params.key);

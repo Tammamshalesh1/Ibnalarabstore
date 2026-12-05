@@ -1627,7 +1627,9 @@ export default function App() {
     const columns = [
       ["معرّف المورد", "providerProductId"],
       ["اسم المنتج الأصلي", "name"],
+      ["الاسم العربي", "nameAr"],
       ["القسم الأصلي", "categoryName"],
+      ["القسم بالعربية", "categoryNameAr"],
       ["سعر المورد USD", "supplierPriceUsd"],
       ["العملة", "supplierCurrency"],
       ["متاح", "available"],

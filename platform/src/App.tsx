@@ -1168,9 +1168,9 @@ export default function App() {
     setBusy(true); setError(""); setNotice("");
     try {
       // Check legacy requests as well as the transactional lock used for all new requests.
-      const pendingQuery = query(collection(db, "depositRequests"), where("userId", "==", user.uid), where("status", "==", "pending"));
+      const pendingQuery = query(collection(db, "depositRequests"), where("userId", "==", user.uid));
       const pendingSnapshot = await getDocs(pendingQuery);
-      if (!pendingSnapshot.empty) throw new Error("لديك طلب إيداع قيد المراجعة بالفعل. انتظر قبول الطلب أو رفضه قبل إرسال طلب جديد.");
+      if (pendingSnapshot.docs.some(d => d.data().status === "pending")) throw new Error("لديك طلب إيداع قيد المراجعة بالفعل. انتظر قبول الطلب أو رفضه قبل إرسال طلب جديد.");
       const requestRef = doc(collection(db, "depositRequests"));
       const lockRef = doc(db, "depositLocks", user.uid);
       const displayId = await numericReference("2", requestRef.id);

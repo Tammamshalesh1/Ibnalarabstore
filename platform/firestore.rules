@@ -278,7 +278,7 @@ service cloud.firestore {
         && newReserved.get('SYP', 0) >= 0
         && (resource.data.get('walletType', 'prepaid') == 'prepaid'
           ? newReserved.get(orderAfter.currency, 0) <= resource.data.get('balances', {}).get(orderAfter.currency, 0)
-          : resource.data.get('walletType') == 'postpaid'
+          : resource.data.get('walletType', '') == 'postpaid'
             && orderAfter.currency == resource.data.get('creditLimitCurrency', 'TRY')
             && newReserved.get(orderAfter.currency, 0) + resource.data.get('debts', {}).get(orderAfter.currency, 0) <= resource.data.get('creditLimit', 0));
     }

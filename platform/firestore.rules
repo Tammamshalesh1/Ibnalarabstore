@@ -8,19 +8,54 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'Admin'];
     }
 
+    function counterTargetMatches(counterId, counterData) {
+      return counterId == 'accounts'
+        ? getAfter(/databases/$(database)/documents/users/$(counterData.lastDocumentId)).data.accountNumber == counterData.value
+        : counterId == 'deposits'
+          ? getAfter(/databases/$(database)/documents/depositRequests/$(counterData.lastDocumentId)).data.displayId == counterData.value
+            && getAfter(/databases/$(database)/documents/depositRequests/$(counterData.lastDocumentId)).data.userId == request.auth.uid
+          : counterId == 'orders'
+            && getAfter(/databases/$(database)/documents/orders/$(counterData.lastDocumentId)).data.displayId == counterData.value
+            && getAfter(/databases/$(database)/documents/orders/$(counterData.lastDocumentId)).data.userId == request.auth.uid;
+    }
+
+    match /counters/{counterId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && counterId in ['accounts','deposits','orders']
+        && request.resource.data.keys().hasOnly(['value','lastDocumentId','updatedAt'])
+        && request.resource.data.value is int
+        && request.resource.data.value == (counterId == 'accounts' ? 100 : counterId == 'deposits' ? 1000 : 500)
+        && request.resource.data.lastDocumentId is string
+        && counterTargetMatches(counterId, request.resource.data);
+      allow update: if signedIn()
+        && counterId in ['accounts','deposits','orders']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value','lastDocumentId','updatedAt'])
+        && request.resource.data.keys().hasOnly(['value','lastDocumentId','updatedAt'])
+        && request.resource.data.value is int
+        && request.resource.data.value == resource.data.value + 1
+        && request.resource.data.lastDocumentId is string
+        && counterTargetMatches(counterId, request.resource.data);
+      allow delete: if false;
+    }
+
     match /users/{uid} {
       allow get: if isOwner(uid);
       allow list: if isAdmin();
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['uid', 'accountNumber', 'email', 'displayName', 'role', 'createdAt'])
         && request.resource.data.uid == uid
-        && request.resource.data.accountNumber is string
-        && request.resource.data.accountNumber.matches('^1[0-9]{20}$')
+        && request.resource.data.accountNumber is int
+        && getAfter(/databases/$(database)/documents/counters/accounts).data.value == request.resource.data.accountNumber
+        && getAfter(/databases/$(database)/documents/counters/accounts).data.lastDocumentId == uid
         && request.resource.data.role == 'customer';
       allow update: if (isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountNumber','displayName','customerName','surname','birthDate','applicationId','applicationName','photoDataUrl','updatedAt'])
           && request.resource.data.uid == resource.data.uid
-          && ((!('accountNumber' in resource.data) && request.resource.data.accountNumber.matches('^1[0-9]{20}$'))
+          && ((!('accountNumber' in resource.data)
+              && request.resource.data.accountNumber is int
+              && getAfter(/databases/$(database)/documents/counters/accounts).data.value == request.resource.data.accountNumber
+              && getAfter(/databases/$(database)/documents/counters/accounts).data.lastDocumentId == uid)
             || ('accountNumber' in resource.data && request.resource.data.accountNumber == resource.data.accountNumber))
           && request.resource.data.role == resource.data.role
           && request.resource.data.email == resource.data.email
@@ -166,8 +201,9 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','currency','status','createdAt'])
-        && request.resource.data.displayId is string
-        && request.resource.data.displayId.matches('^3[0-9]{20}$')
+        && request.resource.data.displayId is int
+        && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
+        && getAfter(/databases/$(database)/documents/counters/orders).data.lastDocumentId == orderId
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.get('customerEmail', '') is string
         && request.resource.data.get('customerEmail', '').size() <= 254
@@ -275,8 +311,9 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['displayId','userId','amount','currency','method','reference','status','createdAt'])
         && getAfter(/databases/$(database)/documents/depositLocks/$(request.auth.uid)).data.requestId == requestId
         && getAfter(/databases/$(database)/documents/depositLocks/$(request.auth.uid)).data.userId == request.auth.uid
-        && request.resource.data.displayId is string
-        && request.resource.data.displayId.matches('^2[0-9]{20}$')
+        && request.resource.data.displayId is int
+        && getAfter(/databases/$(database)/documents/counters/deposits).data.value == request.resource.data.displayId
+        && getAfter(/databases/$(database)/documents/counters/deposits).data.lastDocumentId == requestId
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.amount is number
         && request.resource.data.amount > 0

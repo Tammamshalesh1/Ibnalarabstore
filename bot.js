@@ -8,7 +8,7 @@ const admin = require("firebase-admin");
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
-const pollIntervalMs = Math.max(5000, Number(process.env.POLL_INTERVAL_MS || 15000));
+const pollIntervalMs = Math.max(60000, Number(process.env.POLL_INTERVAL_MS || 60000));
 
 let db = null;
 if (serviceAccountText) {
@@ -549,7 +549,8 @@ async function pollNewRequests() {
   if (polling || !chatId || !db || !bot) return;
   polling = true;
   try {
-    await processPendingDeposits();
+    // Use the incremental per-collection cursor only. Avoid rescanning the entire
+    // pending-deposits collection on every cycle, which multiplies Firestore reads.
     for (const item of collections) await processCollection(item.name, item.kind);
   } catch (err) {
     console.error("Notification polling failed:", err.stack || err.message);
@@ -607,9 +608,24 @@ async function start() {
     return;
   }
   console.log("Notification watcher starting. Collections: depositRequests, orders. Poll interval: " + pollIntervalMs + "ms.");
-  await Promise.all(collections.map(item => initializeCursor(item.name)));
-  await pollNewRequests();
-  pollTimer = setInterval(pollNewRequests, pollIntervalMs);
+
+  // Firestore quota exhaustion must not take down the Telegram webhook or health server.
+  // Cursor initialization and polling are retried on the normal, rate-limited interval.
+  try {
+    await Promise.all(collections.map(item => initializeCursor(item.name)));
+    await pollNewRequests();
+  } catch (err) {
+    console.error("Notification watcher initial setup failed; service remains online and will retry:", err.code || err.message);
+  }
+  pollTimer = setInterval(async () => {
+    if (polling) return;
+    try {
+      await Promise.all(collections.map(item => initializeCursor(item.name)));
+      await pollNewRequests();
+    } catch (err) {
+      console.error("Notification watcher retry failed; will retry later:", err.code || err.message);
+    }
+  }, pollIntervalMs);
 }
 
 start().catch(err => {

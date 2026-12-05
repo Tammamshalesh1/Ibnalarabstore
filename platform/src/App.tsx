@@ -2081,6 +2081,7 @@ export default function App() {
               <strong>قسم عربي جاهز: {savedSamacardProducts.filter((item: any) => String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
               <strong>مكتمل التعريب: {savedSamacardProducts.filter((item: any) => String(item.nameAr || "").trim() && String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
               <strong>يحتاج تعريب: {savedSamacardProducts.filter((item: any) => !String(item.nameAr || "").trim() || !String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
+              <strong>يحتاج تدقيق جودة: {savedSamacardProducts.filter((item: any) => { const n = String(item.nameAr || "").trim(); const c = String(item.categoryNameAr || "").trim(); const genericName = n.startsWith("منتج ") || n.startsWith("خدمة ") || (n.length > 0 && !/[\u0600-\u06FF]/.test(n) && /[A-Za-z]/.test(n)); const genericCategory = c.startsWith("قسم ") && /[A-Za-z]/.test(String(item.categoryName || "")); return genericName || genericCategory; }).length.toLocaleString("ar")}</strong>
             </div>
             <section className="page-card">
               <h4>تدقيق جاهزية الكتالوج</h4>
@@ -2119,7 +2120,7 @@ export default function App() {
             <label>تصفية حسب القسم<select value={savedSamacardCategory} onChange={e => { setSavedSamacardCategory(e.target.value); setSavedSamacardPage(1); }}><option value="all">كل الأقسام</option>{Array.from(new Set(savedSamacardProducts.map((item: any) => String(item.categoryName || "غير مصنف")))).sort((a: string, b: string) => a.localeCompare(b, "ar")).map((category: string) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>بحث في المنتجات المحفوظة<input type="search" value={savedSamacardSearch} onChange={e => { setSavedSamacardSearch(e.target.value); setSavedSamacardPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
             <div className="table-wrap">
-              <table><thead><tr><th>معرّف المورد</th><th>الاسم الأصلي</th><th>الاسم العربي</th><th>القسم الأصلي</th><th>القسم بالعربية</th><th>إجراء</th><th>سعر المورد USD</th><th>التكلفة TRY</th><th>تقديري مع زيادة {apiMarkupPercent}%</th><th>التوفر</th><th>حالة المراجعة</th></tr></thead>
+              <table><thead><tr><th>معرّف المورد</th><th>الاسم الأصلي</th><th>الاسم العربي</th><th>القسم الأصلي</th><th>القسم بالعربية</th><th>إجراء</th><th>سعر المورد USD</th><th>التكلفة TRY</th><th>تقديري مع زيادة {apiMarkupPercent}%</th><th>التوفر</th><th>حالة المراجعة</th><th>فحص الترجمة</th></tr></thead>
                 <tbody>{savedSamacardProducts.filter((item: any) => {
                   const term = savedSamacardSearch.trim().toLowerCase();
                   return (savedSamacardCategory === "all" || String(item.categoryName || "غير مصنف") === savedSamacardCategory) && (!term || [item.providerProductId, item.name, item.nameAr, item.categoryName, item.categoryNameAr, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
@@ -2130,6 +2131,7 @@ export default function App() {
                   <td><input aria-label={"اسم القسم بالعربية " + item.categoryName} value={(savedArabicDrafts[item.id]?.categoryNameAr ?? item.categoryNameAr ?? "")} onChange={e => setSavedArabicDrafts(current => ({ ...current, [item.id]: { nameAr: current[item.id]?.nameAr ?? item.nameAr ?? "", categoryNameAr: e.target.value } }))} placeholder="اسم القسم بالعربية" /></td>
                   <td><button type="button" className="secondary small" disabled={savedArabicBusyId === item.id} onClick={() => saveSavedSamacardArabic(item)}>{savedArabicBusyId === item.id ? "جارٍ الحفظ..." : item.reviewStatus === "arabic_reviewed" ? "تحديث التعريب" : "حفظ التعريب"}</button></td>
                   <td>{item.supplierPriceUsd ?? "—"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry, "TRY") : "أدخل سعر الصرف"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry * (1 + Math.max(0, Number(apiMarkupPercent) || 0) / 100), "TRY") : "غير محسوب"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
+                  <td>{(String(item.nameAr || "").trim().startsWith("منتج ") || String(item.nameAr || "").trim().startsWith("خدمة ") || (!!String(item.nameAr || "").trim() && !/[\u0600-\u06FF]/.test(String(item.nameAr || "")) && /[A-Za-z]/.test(String(item.nameAr || ""))) || (String(item.categoryNameAr || "").trim().startsWith("قسم ") && /[A-Za-z]/.test(String(item.categoryName || "")))) ? "يحتاج تدقيق" : "اجتاز الفحص الأولي"}</td>
                 </tr>)}</tbody>
               </table>
             </div>

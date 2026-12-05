@@ -127,6 +127,10 @@ export default function App() {
   const [samacardSelectedIds, setSamacardSelectedIds] = useState<string[]>([]);
   const [samacardPage, setSamacardPage] = useState(1);
   const [samacardImportBusy, setSamacardImportBusy] = useState(false);
+  const [savedSamacardProducts, setSavedSamacardProducts] = useState<any[]>([]);
+  const [savedSamacardBusy, setSavedSamacardBusy] = useState(false);
+  const [savedSamacardSearch, setSavedSamacardSearch] = useState("");
+  const [savedSamacardPage, setSavedSamacardPage] = useState(1);
 
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
@@ -1615,6 +1619,24 @@ export default function App() {
     } finally { setSamacardImportBusy(false); }
   }
 
+  async function loadSavedSamacardProducts() {
+    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
+    setSavedSamacardBusy(true); setSamacardError(""); setSamacardNotice("");
+    try {
+      const snapshot = await getDocs(collection(db, "supplierCatalogStaging"));
+      const products = snapshot.docs
+        .map(item => ({ id: item.id, ...item.data() }))
+        .filter((item: any) => item.provider === "samacard")
+        .sort((a: any, b: any) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
+      setSavedSamacardProducts(products);
+      setSavedSamacardPage(1);
+      setSamacardNotice("تمت قراءة المنتجات المحفوظة فعلياً من قاعدة البيانات: " + products.length.toLocaleString("ar") + " منتجاً.");
+    } catch (err) {
+      setSamacardError(err instanceof Error ? err.message : "تعذرت قراءة قائمة المنتجات المحفوظة.");
+    } finally { setSavedSamacardBusy(false); }
+  }
+
+
   async function saveApiPricingSettings(e: React.FormEvent) {
     e.preventDefault();
     if (!user || profile?.role !== "admin") { setError("إعدادات API متاحة للمدير فقط."); return; }
@@ -1878,6 +1900,34 @@ export default function App() {
               <button type="button" className="secondary" disabled={samacardPage >= samacardPageCount} onClick={() => setSamacardPage(page => Math.min(samacardPageCount, page + 1))}>التالي</button>
             </div>
           </> : <p className="muted">لم يتم تحميل كتالوج المورد بعد. اضغط «تحديث كتالوج المورد» لقراءته.</p>}
+        </section>
+        <section className="page-card">
+          <h4>المنتجات المحفوظة في قائمة المراجعة</h4>
+          <p className="muted">هذه القراءة من قاعدة بيانات المتجر نفسها، وليست من قائمة المورد المباشرة. لا يتم تعديل المنتجات أو نشرها عند عرضها.</p>
+          <div className="service-actions">
+            <button type="button" disabled={savedSamacardBusy} onClick={loadSavedSamacardProducts}>{savedSamacardBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
+          </div>
+          {savedSamacardProducts.length > 0 && <>
+            <div className="admin-orders-total">
+              <strong>إجمالي المحفوظ: {savedSamacardProducts.length.toLocaleString("ar")} · المتاح: {savedSamacardProducts.filter((item: any) => item.available === true).length.toLocaleString("ar")} · غير المتاح: {savedSamacardProducts.filter((item: any) => item.available !== true).length.toLocaleString("ar")}</strong>
+            </div>
+            <label>بحث في المنتجات المحفوظة<input type="search" value={savedSamacardSearch} onChange={e => { setSavedSamacardSearch(e.target.value); setSavedSamacardPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
+            <div className="table-wrap">
+              <table><thead><tr><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد USD</th><th>التوفر</th><th>حالة المراجعة</th></tr></thead>
+                <tbody>{savedSamacardProducts.filter((item: any) => {
+                  const term = savedSamacardSearch.trim().toLowerCase();
+                  return !term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term));
+                }).slice((savedSamacardPage - 1) * 50, savedSamacardPage * 50).map((item: any) => <tr key={item.id}>
+                  <td>{item.providerProductId ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.categoryName ?? "غير مصنف"}</td><td>{item.supplierPriceUsd ?? "—"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+            <div className="service-actions">
+              <button type="button" className="secondary" disabled={savedSamacardPage <= 1} onClick={() => setSavedSamacardPage(page => Math.max(1, page - 1))}>السابق</button>
+              <span className="muted">صفحة {savedSamacardPage} من {Math.max(1, Math.ceil(savedSamacardProducts.filter((item: any) => { const term = savedSamacardSearch.trim().toLowerCase(); return !term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)); }).length / 50))}</span>
+              <button type="button" className="secondary" disabled={savedSamacardPage >= Math.max(1, Math.ceil(savedSamacardProducts.filter((item: any) => { const term = savedSamacardSearch.trim().toLowerCase(); return !term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)); }).length / 50))} onClick={() => setSavedSamacardPage(page => page + 1)}>التالي</button>
+            </div>
+          </>}
         </section>
       </> : profile?.role === "admin" && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>

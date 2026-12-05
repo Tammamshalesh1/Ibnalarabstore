@@ -383,7 +383,7 @@ if (bot) {
   bot.command("clearsamacardstaging", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
     if (!db) return ctx.reply("Firebase غير متصل.");
-    const confirmation = String(ctx.message?.text || "").trim().replace(/^\\/clearsamacardstaging(?:@\\w+)?\\s*/i, "");
+    const confirmation = String(ctx.message?.text || "").trim().toUpperCase().endsWith(" CONFIRM") ? "CONFIRM" : "";
     if (confirmation !== "CONFIRM") {
       return ctx.reply("هذا الأمر يحذف كتالوج SamaCard التجريبي فقط من supplierCatalogStaging. للتأكيد أرسل:\n/clearsamacardstaging CONFIRM");
     }

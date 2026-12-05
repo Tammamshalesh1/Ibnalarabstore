@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 
 type LegalKind = "privacy" | "terms";
 
@@ -33,6 +33,16 @@ const termsSections = [
 export default function LegalPage({ kind }: { kind: LegalKind }) {
   const isPrivacy = kind === "privacy";
   const sections = isPrivacy ? privacySections : termsSections;
+  useEffect(() => {
+    document.title = isPrivacy ? "سياسة الخصوصية | ابن العرب ستور" : "شروط الاستخدام | ابن العرب ستور";
+    const description = document.querySelector('meta[name="description"]');
+    description?.setAttribute("content", isPrivacy
+      ? "سياسة الخصوصية في ابن العرب ستور: البيانات التي نعالجها وأسباب استخدامها وحقوق المستخدم."
+      : "شروط استخدام ابن العرب ستور وطلبات الشحن والإيداع والمحفظة والإلغاء والاسترداد.");
+    let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
+    canonical.href = "https://ibnalarabstore-d92cf.web.app/" + (isPrivacy ? "privacy-policy" : "terms");
+  }, [isPrivacy]);
   return <main className="legal-shell" dir="rtl" lang="ar">
     <header className="legal-header"><a className="legal-brand" href="/">İbnalarabstore</a><a className="legal-back" href="/">العودة إلى الموقع</a></header>
     <article className="legal-document">

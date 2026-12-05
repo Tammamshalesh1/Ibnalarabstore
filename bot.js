@@ -1,6 +1,8 @@
 const { Telegraf } = require("telegraf");
 const express = require("express");
 const crypto = require("crypto");
+const zlib = require("zlib");
+const { Input } = require("telegraf");
 const admin = require("firebase-admin");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -26,7 +28,129 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId) }));
 
+async function requireAdminChat(ctx) {
+  if (!chatId || String(ctx.chat?.id) !== String(chatId)) {
+    await ctx.reply("هذا الأمر متاح لحساب الإدارة فقط.");
+    return false;
+  }
+  return true;
+}
+
+function backupSafeValue(value) {
+  if (value && typeof value.toDate === "function") return value.toDate().toISOString();
+  if (Array.isArray(value)) return value.map(backupSafeValue);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [key, child] of Object.entries(value)) out[key] = backupSafeValue(child);
+    return out;
+  }
+  return value;
+}
+
+async function collectCollection(collectionRef, includeSubcollections = false) {
+  const snapshot = await collectionRef.get();
+  const records = [];
+  for (const doc of snapshot.docs) {
+    const record = { id: doc.id, data: backupSafeValue(doc.data()) };
+    if (includeSubcollections) {
+      record.subcollections = {};
+      for (const sub of await doc.ref.listCollections()) {
+        record.subcollections[sub.id] = await collectCollection(sub, true);
+      }
+    }
+    records.push(record);
+  }
+  return records;
+}
+
+async function collectAuthUsers() {
+  const users = [];
+  let pageToken;
+  do {
+    const page = await admin.auth().listUsers(1000, pageToken);
+    for (const user of page.users) {
+      users.push({
+        uid: user.uid, email: user.email || null, emailVerified: user.emailVerified,
+        displayName: user.displayName || null, disabled: user.disabled,
+        phoneNumber: user.phoneNumber || null, photoURL: user.photoURL || null,
+        providerData: user.providerData, customClaims: user.customClaims || {},
+        metadata: {
+          creationTime: user.metadata.creationTime || null,
+          lastSignInTime: user.metadata.lastSignInTime || null,
+          lastRefreshTime: user.metadata.lastRefreshTime || null
+        }
+      });
+    }
+    pageToken = page.pageToken;
+  } while (pageToken);
+  return users;
+}
+
+async function createStoreBackup() {
+  const collectionNames = [
+    "users", "services", "orders", "depositRequests", "wallets",
+    "walletTransactions", "settings", "announcements", "adminInbox",
+    "publicStats", "depositLocks", "telegramBotState"
+  ];
+  const firestore = {};
+  for (const name of collectionNames) {
+    firestore[name] = await collectCollection(db.collection(name), name === "users");
+    console.log("Backup collection exported: " + name + " documents=" + firestore[name].length);
+  }
+  const authUsers = await collectAuthUsers();
+  const payload = {
+    format: "ibnalarabstore-backup-v1",
+    createdAt: new Date().toISOString(),
+    projectId: admin.app().options.projectId || null,
+    firestore,
+    firebaseAuthUsers: authUsers,
+    notes: ["Firebase Auth password hashes are not exportable through listUsers.", "Firestore timestamps are represented as ISO-8601 strings."]
+  };
+  const compressed = zlib.gzipSync(Buffer.from(JSON.stringify(payload)), { level: 9 });
+  return { buffer: compressed, authCount: authUsers.length, collectionCounts: Object.fromEntries(Object.entries(firestore).map(([k,v]) => [k,v.length])) };
+}
+
 if (bot) {
+  bot.command("storeaudit", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    if (!db) return ctx.reply("Firebase غير متصل.");
+    try {
+      const lines = ["📋 جرد قاعدة بيانات ابن العرب ستور"];
+      for (const name of ["users","services","orders","depositRequests","wallets","walletTransactions","settings","announcements","adminInbox","publicStats","depositLocks","telegramBotState"]) {
+        const snap = await db.collection(name).get();
+        lines.push(name + ": " + snap.size);
+      }
+      const authUsers = await collectAuthUsers();
+      lines.push("Firebase Auth users: " + authUsers.length);
+      lines.push("لم يتم تعديل أو حذف أي بيانات.");
+      await ctx.reply(lines.join("\\n"));
+    } catch (err) {
+      console.error("Store audit failed:", err.stack || err.message);
+      await ctx.reply("فشل الجرد: " + String(err.code || err.message).slice(0, 300));
+    }
+  });
+
+  bot.command("storebackup", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    if (!db) return ctx.reply("Firebase غير متصل.");
+    await ctx.reply("بدأ إنشاء نسخة احتياطية للبيانات والسجلات. قد يستغرق ذلك بعض الوقت...");
+    try {
+      const backup = await createStoreBackup();
+      if (backup.buffer.length > 45 * 1024 * 1024) {
+        await ctx.reply("تم إنشاء النسخة لكن حجمها المضغوط تجاوز حد الإرسال الآمن عبر تيليجرام. الحجم: " + (backup.buffer.length / 1024 / 1024).toFixed(1) + " MB. لم يتم حذف أي بيانات.");
+        return;
+      }
+      const filename = "ibnalarabstore-backup-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json.gz";
+      await ctx.replyWithDocument(Input.fromBuffer(backup.buffer, filename), {
+        caption: "نسخة احتياطية مضغوطة لابن العرب ستور. Auth users: " + backup.authCount + ". Firestore collection counts: " + JSON.stringify(backup.collectionCounts)
+      });
+      console.log("STORE_BACKUP_SENT: bytes=" + backup.buffer.length + "; authUsers=" + backup.authCount);
+    } catch (err) {
+      console.error("Store backup failed:", err.stack || err.message);
+      await ctx.reply("فشل إنشاء/إرسال النسخة الاحتياطية: " + String(err.code || err.message).slice(0, 300) + ". لم يتم حذف أي بيانات.");
+    }
+  });
+
   bot.start(async (ctx) => {
     await ctx.reply("أهلاً بك في بوت إشعارات ابن العرب ستور.");
     await ctx.reply("رقم المحادثة الخاص بك (Chat ID): " + ctx.chat.id + "\nأضِفه في إعدادات الخدمة ضمن TELEGRAM_CHAT_ID لتصلك إشعارات الإيداع وطلبات الشحن.");

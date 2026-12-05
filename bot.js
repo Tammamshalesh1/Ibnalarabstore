@@ -1,5 +1,6 @@
 const { Telegraf } = require("telegraf");
 const express = require("express");
+const crypto = require("crypto");
 const admin = require("firebase-admin");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -20,6 +21,7 @@ if (serviceAccountText) {
 }
 const bot = token ? new Telegraf(token) : null;
 const app = express();
+app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId) }));
@@ -151,7 +153,13 @@ async function pollNewRequests() {
   }
 }
 
-if (bot) bot.catch(err => console.error("Telegram bot error:", err.message));
+if (bot) {
+  bot.catch(err => console.error("Telegram bot error:", err.message));
+  // A deterministic secret keeps overlapping Render instances on the same webhook URL.
+  const webhookSecret = crypto.createHash("sha256").update(token).digest("hex");
+  const webhookPath = "/telegram-webhook/" + webhookSecret;
+  app.use(bot.webhookCallback(webhookPath, { secretToken: webhookSecret }));
+}
 const port = Number(process.env.PORT || 10000);
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
 
@@ -160,8 +168,18 @@ async function start() {
     console.warn("TELEGRAM_BOT_TOKEN is not configured; health endpoint is active but Telegram is disabled.");
     return;
   }
-  await bot.launch();
-  console.log("Telegram bot started.");
+  const publicUrl = (process.env.RENDER_EXTERNAL_URL || "https://ibnalarabstore-telegram.onrender.com").replace(/\\/$/, "");
+  const webhookSecret = crypto.createHash("sha256").update(token).digest("hex");
+  const webhookPath = "/telegram-webhook/" + webhookSecret;
+  const webhookUrl = publicUrl + webhookPath;
+  await bot.telegram.setWebhook(webhookUrl, {
+    secret_token: webhookSecret,
+    allowed_updates: ["message", "callback_query"]
+  });
+  const webhookInfo = await bot.telegram.getWebhookInfo();
+  if (webhookInfo.url !== webhookUrl) throw new Error("Telegram webhook URL verification failed.");
+  console.log("Telegram webhook registered and verified: " + publicUrl + webhookPath);
+  console.log("Telegram bot started in webhook mode (long polling disabled).");
   if (!db) {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
     return;

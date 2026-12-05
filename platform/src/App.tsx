@@ -1645,7 +1645,7 @@ export default function App() {
             <label>أيدي التطبيق<input value={applicationId} onChange={e => setApplicationId(e.target.value)} maxLength={100} placeholder="أدخل أيدي التطبيق" /></label>
             <label>اسم التطبيق<input value={applicationName} onChange={e => setApplicationName(e.target.value)} maxLength={100} placeholder="أدخل اسم التطبيق" /></label>
             <label>البريد الإلكتروني<input value={user.email || ""} readOnly /></label>
-            <label>رقم حساب العميل<input value={user.uid} readOnly /></label>
+            <label>رقم حساب العميل<input value={profile?.accountNumber ?? "جارٍ التجهيز..."} readOnly /></label>
             <button disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ الملف الشخصي"}</button>
           </form>
           <button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></section>}

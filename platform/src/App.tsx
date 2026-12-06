@@ -89,7 +89,7 @@ const orderDateTime = (value: any) => { try { const date = value?.toDate ? value
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
 const mainStoreCategories = ["شحن الألعاب", "الاتصالات وشحن الرصيد", "البطاقات والمتاجر الرقمية", "الاشتراكات والتطبيقات", "المحافظ والمدفوعات الإلكترونية", "خدمات السوشيال ميديا", "تطبيقات الدردشة"];
 const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string }) => {
-  if (service.storeCategory && mainStoreCategories.includes(service.storeCategory)) return service.storeCategory;
+  if (service.storeCategory && String(service.storeCategory).trim()) return String(service.storeCategory).trim();
   const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
   if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
@@ -178,6 +178,11 @@ export default function App() {
   const [categoryRenameBase, setCategoryRenameBase] = useState(mainStoreCategories[0]);
   const [categoryRenameValue, setCategoryRenameValue] = useState("");
   const [storeCategoryNames, setStoreCategoryNames] = useState<Record<string, string>>({});
+  const [customStoreCategories, setCustomStoreCategories] = useState<string[]>([]);
+  const [hiddenStoreCategories, setHiddenStoreCategories] = useState<string[]>([]);
+  const [storeCategoryOrder, setStoreCategoryOrder] = useState<string[]>([]);
+  const [newStoreCategoryName, setNewStoreCategoryName] = useState("");
+  const [deleteCategoryTarget, setDeleteCategoryTarget] = useState(mainStoreCategories[0]);
   const [favoriteServiceIds, setFavoriteServiceIds] = useState<string[]>([]);
   const [adminServiceModalId, setAdminServiceModalId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -413,9 +418,13 @@ export default function App() {
         setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
         e => setError("تعذر تحميل صور الأقسام: " + e.message)));
     }
-    cleanups.push(onSnapshot(doc(db, "settings", "storeCategories"), snap =>
-      setStoreCategoryNames((snap.exists() ? snap.data().names : {}) || {}),
-      e => setError("تعذر تحميل أسماء الأقسام: " + e.message)));
+    cleanups.push(onSnapshot(doc(db, "settings", "storeCategories"), snap => {
+      const data = snap.exists() ? snap.data() : {};
+      setStoreCategoryNames(data.names || {});
+      setCustomStoreCategories(Array.isArray(data.custom) ? data.custom.filter((v: any) => typeof v === "string" && v.trim()) : []);
+      setHiddenStoreCategories(Array.isArray(data.hidden) ? data.hidden.filter((v: any) => typeof v === "string") : []);
+      setStoreCategoryOrder(Array.isArray(data.order) ? data.order.filter((v: any) => typeof v === "string") : []);
+    }, e => setError("تعذر تحميل إعدادات الأقسام: " + e.message)));
     if (!isAdmin) {
       cleanups.push(onSnapshot(collection(db, "users", user.uid, "favorites"), snap =>
         setFavoriteServiceIds(snap.docs.map(item => item.id)),
@@ -501,6 +510,11 @@ export default function App() {
     : (service.enabled || service.catalogVisible === true);
 
   const categoryLabel = (category: string) => storeCategoryNames[category] || category;
+  const storeCategories = useMemo(() => {
+    const available = [...storeCategories.filter(category => !hiddenStoreCategories.includes(category)), ...customStoreCategories.filter(category => !hiddenStoreCategories.includes(category) && !mainStoreCategories.includes(category))];
+    const ordered = storeCategoryOrder.filter(category => available.includes(category));
+    return [...ordered, ...available.filter(category => !ordered.includes(category))];
+  }, [customStoreCategories, hiddenStoreCategories, storeCategoryOrder]);
   const toggleFavorite = async (serviceId: string) => {
     if (!user || profile?.role === "admin") return;
     try {
@@ -521,6 +535,44 @@ export default function App() {
     } catch (err: any) { setError("تعذر تعديل اسم القسم: " + (err?.message || "خطأ غير معروف")); }
     finally { setBusy(false); }
   };
+  const addStoreCategory = async (event: any) => {
+    event.preventDefault();
+    const name = newStoreCategoryName.trim();
+    if (!name || name.length > 60 || storeCategories.includes(name)) return;
+    setBusy(true);
+    try {
+      await setDoc(doc(db, "settings", "storeCategories"), { custom: [...customStoreCategories, name], hidden: hiddenStoreCategories.filter(value => value !== name), order: [...storeCategories, name], updatedAt: serverTimestamp() }, { merge: true });
+      setNewStoreCategoryName("");
+      setNotice("تمت إضافة القسم. يمكنك الآن نقل الخدمات إليه من إدارة الكتالوج.");
+    } catch (err: any) { setError("تعذرت إضافة القسم: " + (err?.message || "خطأ غير معروف")); }
+    finally { setBusy(false); }
+  };
+  const deleteStoreCategory = async () => {
+    const target = deleteCategoryTarget;
+    if (!target || target === moveServicesToCategory) { setError("اختر قسماً آخر لنقل الخدمات إليه قبل حذف القسم."); return; }
+    const affected = services.filter(service => getMainServiceCategory(service) === target);
+    setBusy(true);
+    try {
+      for (let i = 0; i < affected.length; i += 400) {
+        const batch = writeBatch(db);
+        affected.slice(i, i + 400).forEach(service => batch.update(doc(db, "services", service.id), { storeCategory: moveServicesToCategory, updatedAt: serverTimestamp() }));
+        await batch.commit();
+      }
+      await setDoc(doc(db, "settings", "storeCategories"), { custom: customStoreCategories.filter(value => value !== target), hidden: [...new Set([...hiddenStoreCategories, target])], order: storeCategories.filter(value => value !== target), names: Object.fromEntries(Object.entries(storeCategoryNames).filter(([key]) => key !== target)), updatedAt: serverTimestamp() }, { merge: true });
+      setNotice("تم حذف القسم ونقل " + affected.length + " خدمة إلى " + categoryLabel(moveServicesToCategory) + ". لم تُحذف أي خدمة أو طلب.");
+    } catch (err: any) { setError("تعذر حذف القسم: " + (err?.message || "خطأ غير معروف")); }
+    finally { setBusy(false); }
+  };
+  const moveStoreCategory = async (category: string, direction: -1 | 1) => {
+    const index = storeCategories.indexOf(category), next = index + direction;
+    if (index < 0 || next < 0 || next >= storeCategories.length) return;
+    const reordered = [...storeCategories];
+    [reordered[index], reordered[next]] = [reordered[next], reordered[index]];
+    setBusy(true);
+    try { await setDoc(doc(db, "settings", "storeCategories"), { order: reordered, updatedAt: serverTimestamp() }, { merge: true }); setNotice("تم تحديث ترتيب الأقسام في المتجر."); }
+    catch (err: any) { setError("تعذر نقل القسم: " + (err?.message || "خطأ غير معروف")); }
+    finally { setBusy(false); }
+  };
   const moveSelectedServices = async () => {
     if (!selectedAdminServiceIds.length) return;
     setBusy(true);
@@ -539,7 +591,7 @@ export default function App() {
     services.some(service => getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service))
   );
 
-  const adminServiceGroups = useMemo(() => mainStoreCategories.map(category => ({
+  const adminServiceGroups = useMemo(() => storeCategories.map(category => ({
     category,
     services: services.filter(service => getMainServiceCategory(service) === category)
   })).filter(group => group.services.length > 0), [services]);
@@ -2572,7 +2624,13 @@ export default function App() {
           <form onSubmit={sendAnnouncement}><label>عنوان الرسالة<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={100} required /></label><label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label><button disabled={busy}>إرسال للجميع</button></form>
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
-        <section className="page-card"><h3>إدارة أقسام المتجر</h3><p className="muted">يمكنك تغيير الاسم الظاهر لأي قسم دون تغيير معرّفه أو فقدان خدماته.</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{mainStoreCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form></section><h3>إضافة خدمة جديدة</h3>
+        <section className="page-card"><h3>إدارة أقسام المتجر</h3><p className="muted">أضف الأقسام واحذفها أو غيّر ترتيب ظهورها. حذف القسم ينقل خدماته إلى القسم الذي تختاره ولا يحذف المنتجات أو الطلبات.</p>
+          <form onSubmit={addStoreCategory}><label>اسم القسم الجديد<input value={newStoreCategoryName} onChange={e=>setNewStoreCategoryName(e.target.value)} maxLength={60} placeholder="مثال: بطاقات الألعاب" required /></label><button disabled={busy || !newStoreCategoryName.trim()}>إضافة قسم</button></form>
+          <div className="admin-modal-service-list">{storeCategories.map((category,index)=><div className="admin-modal-service-item" key={category}><span><b>{categoryLabel(category)}</b><small>{services.filter(service=>getMainServiceCategory(service)===category).length} خدمة</small></span><button type="button" className="secondary small" disabled={busy || index===0} onClick={()=>moveStoreCategory(category,-1)}>↑</button><button type="button" className="secondary small" disabled={busy || index===storeCategories.length-1} onClick={()=>moveStoreCategory(category,1)}>↓</button></div>)}</div>
+          <label>القسم المراد حذفه<select value={deleteCategoryTarget} onChange={e=>setDeleteCategoryTarget(e.target.value)}>{storeCategories.map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
+          <label>نقل خدماته إلى<select value={moveServicesToCategory} onChange={e=>setMoveServicesToCategory(e.target.value)}>{storeCategories.filter(category=>category!==deleteCategoryTarget).map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
+          <button type="button" className="danger" disabled={busy || storeCategories.length<2} onClick={deleteStoreCategory}>حذف القسم ونقل خدماته</button>
+          <hr /><p className="muted">تعديل اسم قسم موجود:</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form></section><h3>إضافة خدمة جديدة</h3>
         <p className="muted">الكتالوج الأساسي للمتجر هو AlayhamCell. استخدم شاشة كتالوج AlayhamCell لنشر المنتجات المحفوظة وإدارة أسعارها.</p>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>

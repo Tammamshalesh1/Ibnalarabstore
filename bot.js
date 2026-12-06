@@ -39,7 +39,7 @@ const publicServicesCache = { expiresAt: 0, data: null, pending: null };
 const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
 const PUBLIC_CATALOG_CHUNK_SIZE = 200;
 const PUBLIC_SERVICE_FIELDS = [
-  "name", "category", "description", "imageUrl", "catalogVisible",
+  "name", "category", "storeCategory", "description", "imageUrl", "catalogVisible",
   "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
   "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
   "provider", "supplierProductId", "supplierProductType", "supplierParams",

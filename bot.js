@@ -209,6 +209,9 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
     if (["completed", "rejected"].includes(String(order.status))) return { status: order.status, terminal: true };
     const normalized = ["accept", "reject", "wait"].includes(supplierStatus) ? supplierStatus : "unknown";
     if (normalized === "reject") {
+      const lockId = crypto.createHash("sha256").update(String(order.userId) + ":" + String(order.serviceId)).digest("hex");
+      const lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const lockSnap = await tx.get(lockRef);
       const walletRef = db.collection("wallets").doc(String(order.userId));
       const walletSnap = await tx.get(walletRef);
       const wallet = walletSnap.exists ? walletSnap.data() : {};
@@ -229,9 +232,6 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
         reservationStatus: order.reservationStatus === "held" ? "released" : order.reservationStatus,
         supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
-      const lockId = crypto.createHash("sha256").update(String(order.userId) + ":" + String(order.serviceId)).digest("hex");
-      const lockRef = db.collection("supplierOrderLocks").doc(lockId);
-      const lockSnap = await tx.get(lockRef);
       if (lockSnap.exists && String(lockSnap.get("activeOrderId")) === orderId) tx.delete(lockRef);
       const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
       tx.set(notificationRef, {

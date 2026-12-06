@@ -117,7 +117,7 @@ export default function App() {
   const [orderSourceFilter, setOrderSourceFilter] = useState("all");
   const [apiPricingUpdatedAt, setApiPricingUpdatedAt] = useState<any>(null);
   const [alayhamcellBusy, setAlayhamcellBusy] = useState(false);
-  const [alayhamcellCurrency, setAlayhamcellCurrency] = useState("");
+  const [alayhamcellCurrency, setAlayhamcellCurrency] = useState("TRY");
   const [alayhamcellProfile, setAlayhamcellProfile] = useState<any>(null);
   const [alayhamcellProducts, setAlayhamcellProducts] = useState<any[]>([]);
   const [alayhamcellError, setAlayhamcellError] = useState("");
@@ -1594,12 +1594,12 @@ export default function App() {
       if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر قراءة بيانات AlayhamCell.");
       if (kind === "profile") {
         setAlayhamcellProfile(result.data);
-        setAlayhamcellCurrency(String(result.currency || result.data?.currency || result.data?.currency_code || ""));
-        setAlayhamcellNotice("تم جلب بيانات الحساب والرصيد بنجاح. عملة الحساب: " + String(result.currency || result.data?.currency || result.data?.currency_code || "غير محددة") + ".");
+        setAlayhamcellCurrency("TRY");
+        setAlayhamcellNotice("تم جلب بيانات الحساب والرصيد بنجاح. العملة المعتمدة للمتجر: TRY.");
       } else {
         const payload = result.data;
-        const products = (Array.isArray(payload) ? payload : Array.isArray(payload?.products) ? payload.products : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.items) ? payload.items : []).map((item: any) => ({ ...item, currency: item.currency || result.currency || alayhamcellCurrency || "" }));
-        setAlayhamcellCurrency(String(result.currency || alayhamcellCurrency || ""));
+        const products = (Array.isArray(payload) ? payload : Array.isArray(payload?.products) ? payload.products : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.items) ? payload.items : []) .map((item: any) => ({ ...item, currency: "TRY" }));
+        setAlayhamcellCurrency("TRY");
         setAlayhamcellProducts(products);
         setAlayhamcellSelectedIds([]);
         setAlayhamcellPage(1);
@@ -1631,7 +1631,7 @@ export default function App() {
           name: String(item.name || "منتج بدون اسم"),
           categoryName: String(item.category_name || item.categor_name || "غير مصنف"),
           supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
-          supplierCurrency: String(item.currency || alayhamcellCurrency || "غير محددة"),
+          supplierCurrency: "TRY",
           available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
           productType: item.product_type === undefined ? null : String(item.product_type),
           parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
@@ -1676,7 +1676,7 @@ export default function App() {
             name: String(item.name || "منتج بدون اسم"),
             categoryName: String(item.category_name || item.categor_name || "غير مصنف"),
             supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
-            supplierCurrency: String(item.currency || alayhamcellCurrency || "غير محددة"),
+            supplierCurrency: "TRY",
             available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
             productType: item.product_type === undefined ? null : String(item.product_type),
             parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),

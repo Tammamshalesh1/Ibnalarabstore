@@ -8,8 +8,8 @@ const admin = require("firebase-admin");
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
-// Reduce Firestore polling pressure: default 10 minutes, never less than 5 minutes.
-const pollIntervalMs = Math.max(5 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 10 * 60 * 1000));
+// Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
+const pollIntervalMs = Math.max(10 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 15 * 60 * 1000));
 
 let db = null;
 if (serviceAccountText) {
@@ -560,7 +560,7 @@ function startAlayhamOrderReconciliation() {
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamOrderCheckTimer = setInterval(() => {
     reconcileAlayhamOrdersBatch().catch(err => console.warn("AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
-  }, 10 * 60 * 1000);
+  }, 15 * 60 * 1000);
   const initialCheck = setTimeout(() => {
     reconcileAlayhamOrdersBatch().catch(err => console.warn("Initial AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
   }, 45000);
@@ -1133,6 +1133,7 @@ const collections = [
 ];
 let polling = false;
 let pollTimer;
+let notificationCursorsReady = false;
 
 async function initializeCursor(collectionName) {
   const stateRef = db.collection("telegramBotState").doc(collectionName);
@@ -1232,7 +1233,7 @@ if (bot) {
  */
 // Poll supplier availability frequently, while caching Firestore catalog snapshots
 // in memory so each poll does not reread all 6k+ catalog documents.
-const alayhamSyncIntervalMs = Math.max(5 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 10 * 60 * 1000));
+const alayhamSyncIntervalMs = Math.max(15 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 30 * 60 * 1000));
 let alayhamSyncRunning = false;
 let alayhamSyncTimer = null;
 let alayhamCatalogState = null;
@@ -1455,6 +1456,15 @@ async function syncAlayhamcellCatalog() {
     }
 
     if (writes) await batch.commit();
+    // Publish a durable customer-facing snapshot only after all service writes
+    // have committed. Existing sale prices in serviceById are preserved.
+    const publicCatalogMeta = await db.collection("system").doc("publicStoreCatalog").get();
+    if (created > 0 || refreshed > 0 || disabled > 0 || reenabled > 0 || missing > 0 || !publicCatalogMeta.exists) {
+      const publishedCount = await publishPublicServicesCatalog(
+        [...serviceById.values()].map(entry => [entry.ref.id, entry.data])
+      );
+      console.log("PUBLIC_STOREFRONT_CATALOG_PUBLISHED " + JSON.stringify({ services: publishedCount }));
+    }
     const summary = { total: products.length, staged, created, refreshed, disabled, reenabled, missing, unchanged, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
     if (created > 0 || disabled > 0 || reenabled > 0 || missing > 0) {
       publicServicesCache.expiresAt = 0;
@@ -1544,6 +1554,7 @@ async function start() {
   // Cursor initialization and polling are retried on the normal, rate-limited interval.
   try {
     await Promise.all(collections.map(item => initializeCursor(item.name)));
+    notificationCursorsReady = true;
     await pollNewRequests();
   } catch (err) {
     console.error("Notification watcher initial setup failed; service remains online and will retry:", err.code || err.message);
@@ -1554,7 +1565,10 @@ async function start() {
       // Re-check/create cursor documents on every scheduled retry. If quota
       // exhaustion blocked startup initialization, the watcher can recover
       // automatically once Firestore permits reads and writes again.
-      await Promise.all(collections.map(item => initializeCursor(item.name)));
+      if (!notificationCursorsReady) {
+        await Promise.all(collections.map(item => initializeCursor(item.name)));
+        notificationCursorsReady = true;
+      }
       await pollNewRequests();
     } catch (err) {
       console.error("Notification watcher retry failed; will retry later:", err.code || err.message);

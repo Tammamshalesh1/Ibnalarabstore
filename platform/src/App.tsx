@@ -2140,11 +2140,10 @@ export default function App() {
     if (!window.confirm("سيتم وضع المنتجات المحددة والمتاحة ذات السعر الصالح ضمن قسم «" + categoryLabel(savedProductsTargetCategory) + "». المنتجات المنشورة ستُنقل للقسم، وغير المنشورة سيتم إنشاء خدمات لها. لن تُحذف أي خدمة أو طلب أو رصيد، ولن يُرسل أي طلب للمورّد. متابعة؟")) return;
     setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
-      const ids = selectedItems.map((item: any) => String(item.id));
       const existing = new Set<string>();
-      for (let i = 0; i < ids.length; i += 400) {
-        const snap = await getDocs(query(collection(db, "services"), where(documentId(), "in", ids.slice(i, i + 400))));
-        snap.docs.forEach(d => existing.add(d.id));
+      for (const item of selectedItems) {
+        const serviceSnap = await getDoc(doc(db, "services", String(item.id)));
+        if (serviceSnap.exists()) existing.add(String(item.id));
       }
       let moved = 0, created = 0, skipped = 0;
       for (let offset = 0; offset < selectedItems.length; offset += 400) {

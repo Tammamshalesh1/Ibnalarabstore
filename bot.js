@@ -32,6 +32,51 @@ app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibn
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
 
+// Share one cached public catalog response across customer sessions instead of
+// making every customer download thousands of Firestore documents independently.
+const publicServicesCache = { expiresAt: 0, data: null, pending: null };
+const PUBLIC_SERVICES_CACHE_MS = 10 * 60 * 1000;
+const PUBLIC_SERVICE_FIELDS = [
+  "name", "category", "description", "imageUrl", "catalogVisible",
+  "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
+  "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
+  "provider", "supplierProductId", "supplierProductType", "supplierParams",
+  "supplierQtyValues"
+];
+app.get("/api/store/services", async (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Cache-Control", "public, max-age=60");
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  try {
+    if (publicServicesCache.data && Date.now() < publicServicesCache.expiresAt) {
+      return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true });
+    }
+    if (!publicServicesCache.pending) {
+      publicServicesCache.pending = (async () => {
+        const snapshot = await db.collection("services").get();
+        return snapshot.docs.map(item => {
+          const source = item.data();
+          const safe = { id: item.id };
+          for (const field of PUBLIC_SERVICE_FIELDS) {
+            if (source[field] !== undefined) safe[field] = source[field];
+          }
+          return safe;
+        });
+      })();
+    }
+    const data = await publicServicesCache.pending;
+    publicServicesCache.data = data;
+    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
+    return res.status(200).json({ ok: true, data, cached: false });
+  } catch (err) {
+    console.error("Public storefront catalog read failed:", err.code || err.message);
+    return res.status(503).json({ ok: false, error: "تعذر تحميل كتالوج الخدمات مؤقتاً. حاول بعد قليل." });
+  } finally {
+    publicServicesCache.pending = null;
+  }
+});
+
 async function requireStoreAdmin(req, res, next) {
   try {
     if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });

@@ -131,7 +131,10 @@ app.get("/api/alayhamcell/profile", requireStoreAdmin, async (_req, res) => {
 app.get("/api/alayhamcell/products", requireStoreAdmin, async (_req, res) => {
   try {
     const data = await alayhamGet("/client/api/products");
-    const currency = alayhamCurrency();
+    // Prefer an explicit server-side override; otherwise detect the supplier account currency.
+    // Product-level currency fields remain authoritative in the admin UI when present.
+    const profile = await alayhamGet("/client/api/profile").catch(() => null);
+    const currency = alayhamCurrency() || profile?.currency || profile?.currency_code || "";
     const products = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : [];
     return res.status(200).json({ ok: true, data: products, currency });
   } catch (err) { return handleAlayhamError(res, err); }

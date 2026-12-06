@@ -133,6 +133,130 @@ app.get("/api/samacard/content/:categoryId", requireStoreAdmin, async (req, res)
   } catch (err) { return handleSamacardError(res, err); }
 });
 
+/*
+ * AlayhamCell catalog/profile integration.
+ * This is intentionally read-only: no newOrder endpoint is exposed here.
+ * Supplier purchases must be wired to the store's wallet reservation/settlement
+ * flow before any order can be sent upstream.
+ */
+const ALAYHAMCELL_API_BASE = "https://api.alayhamcell.net";
+app.use("/api/alayhamcell", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
+});
+
+function alayhamCurrency() {
+  const value = String(process.env.ALAYHAMCELL_CURRENCY || "").trim().toUpperCase();
+  return ["TRY", "USD", "SYP"].includes(value) ? value : "";
+}
+
+async function alayhamGet(path) {
+  const apiToken = process.env.ALAYHAMCELL_API_TOKEN;
+  if (!apiToken) {
+    const error = new Error("ALAYHAMCELL_API_TOKEN is not configured on the server.");
+    error.statusCode = 503;
+    throw error;
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(ALAYHAMCELL_API_BASE + path, {
+      method: "GET",
+      headers: { "api-token": apiToken, "Accept": "application/json" },
+      signal: controller.signal
+    });
+    const bodyText = await response.text();
+    let data;
+    try { data = JSON.parse(bodyText); }
+    catch (_) {
+      const error = new Error("AlayhamCell returned a non-JSON response (HTTP " + response.status + ").");
+      error.statusCode = response.status >= 500 ? 502 : 502;
+      throw error;
+    }
+    if (!response.ok || data?.status === "ERROR") {
+      const code = data?.code ?? data?.error_code ?? "";
+      const error = new Error("AlayhamCell API request failed" + (code ? " (code " + code + ")" : "") + " (HTTP " + response.status + ").");
+      error.statusCode = response.status >= 500 ? 502 : 400;
+      throw error;
+    }
+    return data;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function handleAlayhamError(res, err) {
+  const status = Number(err.statusCode) || (err.name === "AbortError" ? 504 : 502);
+  console.error("AlayhamCell read request failed:", status, err.name || "Error");
+  return res.status(status).json({
+    ok: false,
+    error: err.name === "AbortError" ? "انتهت مهلة الاتصال بمورّد AlayhamCell." : String(err.message || "تعذر الاتصال بمورّد AlayhamCell.").slice(0, 180)
+  });
+}
+
+app.get("/api/alayhamcell/profile", requireStoreAdmin, async (_req, res) => {
+  try {
+    const data = await alayhamGet("/client/api/profile");
+    return res.status(200).json({ ok: true, data, currency: alayhamCurrency() || data?.currency || data?.currency_code || "" });
+  } catch (err) { return handleAlayhamError(res, err); }
+});
+
+app.get("/api/alayhamcell/products", requireStoreAdmin, async (_req, res) => {
+  try {
+    const data = await alayhamGet("/client/api/products");
+    const currency = alayhamCurrency();
+    const products = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : [];
+    return res.status(200).json({ ok: true, data: products, currency });
+  } catch (err) { return handleAlayhamError(res, err); }
+});
+
+app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, res) => {
+  const categoryId = String(req.params.categoryId || "");
+  if (!/^\\d{1,12}$/.test(categoryId)) return res.status(400).json({ ok: false, error: "Invalid category ID." });
+  try {
+    const data = await alayhamGet("/client/api/content/" + encodeURIComponent(categoryId));
+    return res.status(200).json({ ok: true, data, currency: alayhamCurrency() });
+  } catch (err) { return handleAlayhamError(res, err); }
+});
+
+/*
+ * Replace only legacy SamaCard staging records after at least one AlayhamCell
+ * record has been imported. Services, orders, wallets and customer data remain untouched.
+ */
+app.post("/api/alayhamcell/replace-legacy-catalog", requireStoreAdmin, async (req, res) => {
+  if (req.body?.confirmation !== "REPLACE_OLD_SAMACARD_CATALOG") {
+    return res.status(400).json({ ok: false, error: "Explicit catalog replacement confirmation is required." });
+  }
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  try {
+    const collectionRef = db.collection("supplierCatalogStaging");
+    const newCatalog = await collectionRef.where("provider", "==", "alayhamcell").limit(1).get();
+    if (newCatalog.empty) return res.status(409).json({ ok: false, error: "AlayhamCell catalog is empty; legacy catalog was not deleted." });
+    let deleted = 0;
+    while (true) {
+      const oldCatalog = await collectionRef.where("provider", "==", "samacard").limit(400).get();
+      if (oldCatalog.empty) break;
+      const batch = db.batch();
+      for (const item of oldCatalog.docs) batch.delete(item.ref);
+      await batch.commit();
+      deleted += oldCatalog.size;
+    }
+    const remaining = await collectionRef.where("provider", "==", "samacard").limit(1).get();
+    if (!remaining.empty) throw new Error("Legacy catalog cleanup verification failed.");
+    console.log("LEGACY_SAMACARD_CATALOG_REPLACED: deleted=" + deleted + "; provider=alayhamcell");
+    return res.status(200).json({ ok: true, deleted, remaining: 0, keptProvider: "alayhamcell" });
+  } catch (err) {
+    console.error("Legacy catalog replacement failed:", err.stack || err.message);
+    return res.status(500).json({ ok: false, error: "تعذر حذف كتالوج SamaCard القديم؛ بقيت البيانات الجديدة محفوظة ولم تُلمس الطلبات أو الخدمات أو الأرصدة." });
+  }
+});
+
 
 const backupDownloadSessions = new Map();
 app.get("/backup-download/:key/:filename", (req, res) => {

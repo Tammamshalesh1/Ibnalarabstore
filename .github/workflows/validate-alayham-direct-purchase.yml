@@ -36,4 +36,4 @@ jobs:
       - name: Build storefront
         working-directory: platform
         run: npm run build
-# Validate the final server and storefront changes in this branch.
+# Validate the final server and storefront changes in this branch (latest revision).

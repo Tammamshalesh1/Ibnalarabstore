@@ -206,8 +206,12 @@ async function requireStoreCustomer(req, res, next) {
     req.storeUid = decoded.uid;
     next();
   } catch (err) {
-    console.warn("Store customer authentication failed:", err.code || err.name || "Error");
-    return res.status(401).json({ ok: false, error: "تعذر التحقق من جلسة الدخول." });
+    const code = String(err.code || err.name || "Error").toLowerCase();
+    console.warn("Store customer authentication failed:", code);
+    if (code === "8" || code.includes("resource-exhausted") || code.includes("quota")) {
+      return res.status(503).json({ ok: false, error: "خدمة الطلبات متوقفة مؤقتاً بسبب بلوغ حد استخدام قاعدة البيانات. لم يتم إنشاء الطلب أو حجز أي مبلغ؛ يرجى المحاولة بعد استعادة الخدمة." });
+    }
+    return res.status(401).json({ ok: false, error: "انتهت جلسة الدخول أو تعذر التحقق منها. سجّل الخروج ثم ادخل مجدداً." });
   }
 }
 
@@ -489,7 +493,12 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
   } catch (err) {
     const message = String(err.message || "تعذر إنشاء الطلب.");
     const knownValidation = /غير متاحة|غير مكتملة|غير صالح|غير مدعوم|غير موجودة|خارج حدود|يقبل كمية|أدخل|إدخال|المبلغ|الكمية|بيانات العميل|رصيدك|الحد الائتماني|نوع المحفظة|معرّف مرتبط/.test(message);
-    console.error("AlayhamCell customer order failed:", err.code || err.name || "Error", message.slice(0, 180));
+    const errorCode = String(err.code || err.name || "Error").toLowerCase();
+    const quotaExceeded = errorCode === "8" || errorCode.includes("resource-exhausted") || errorCode.includes("quota");
+    console.error("AlayhamCell customer order failed:", errorCode, message.slice(0, 180));
+    if (quotaExceeded) {
+      return res.status(503).json({ ok: false, error: "خدمة الطلبات متوقفة مؤقتاً بسبب بلوغ حد استخدام قاعدة البيانات. لم يتم إنشاء الطلب أو حجز أي مبلغ؛ يرجى المحاولة بعد استعادة الخدمة." });
+    }
     return res.status(knownValidation ? 400 : 503).json({ ok: false, error: message.slice(0, 220) });
   }
 });

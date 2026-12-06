@@ -2335,7 +2335,6 @@ export default function App() {
           <button disabled={busy}>إضافة الخدمة</button>
         </form>
         <h3>الخدمات المضافة</h3>
-        <h3>الخدمات المضافة</h3>
         <p className="muted">اضغط على أي قسم لفتح نافذة خدماته، ثم اضغط على الخدمة لفتح نافذة الشحن والتفاصيل الخاصة بها وإجراءات إدارتها.</p>
         <div className="category-grid admin-category-grid">
           <button type="button" className="category-card" onClick={() => setAdminCategoryModal("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة · فتح الخدمات</span></button>

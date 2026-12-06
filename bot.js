@@ -923,9 +923,14 @@ async function syncAlayhamcellCatalog() {
         };
         if (imageUrl) update.imageUrl = imageUrl;
         if (!orderable) {
-          if (previous.enabled === true) disabled++;
-          update.enabled = false;
-          update.supplierAutoDisabled = true;
+          if (previous.enabled === true) {
+            disabled++;
+            update.enabled = false;
+            update.supplierAutoDisabled = true;
+          } else {
+            // Preserve an administrator's pre-existing manual disable.
+            update.supplierAutoDisabled = wasAutoDisabled;
+          }
         } else if (wasAutoDisabled) {
           // Re-read only this returning service to honor a manual admin override
           // made after the in-memory catalog snapshot was loaded.
@@ -986,7 +991,8 @@ async function syncAlayhamcellCatalog() {
       if (seenIds.has(supplierId) || existing.data.supplierUnavailable === true) continue;
       const update = {
         enabled: false, supplierAvailable: false, supplierUnavailable: true,
-        supplierOrderable: false, supplierAutoDisabled: true,
+        supplierOrderable: false,
+        supplierAutoDisabled: existing.data.enabled === true || existing.data.supplierAutoDisabled === true || existing.data.supplierUnavailable === true,
         supplierStatus: "missing_from_supplier_catalog",
         supplierSyncedAt: now, updatedAt: now
       };

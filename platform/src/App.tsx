@@ -351,11 +351,29 @@ export default function App() {
     const isAdmin = profile.role === "admin";
     const cleanups: Array<() => void> = [];
 
-    // Keep the service catalog live only where it is actually needed.
-    if (isAdmin || customerPage === "home") {
+    // Admin keeps a live Firestore view. Customer sessions share the cached
+    // public catalog endpoint so each visitor does not read all 6k+ service docs.
+    if (isAdmin) {
       cleanups.push(onSnapshot(query(collection(db, "services")), snap =>
         setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
         e => setError("تعذر تحميل الخدمات: " + e.message)));
+    } else if (customerPage === "home" && services.length === 0) {
+      let active = true;
+      const controller = new AbortController();
+      fetch("https://ibnalarabstore-telegram.onrender.com/api/store/services", {
+        method: "GET", headers: { Accept: "application/json" }, signal: controller.signal
+      }).then(async response => {
+        const result = await response.json();
+        if (!response.ok || result?.ok !== true || !Array.isArray(result.data)) {
+          throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
+        }
+        if (active) setServices(result.data as Service[]);
+      }).catch(err => {
+        if (active && err?.name !== "AbortError") setError("تعذر تحميل الخدمات: " + (err?.message || "خطأ غير معروف"));
+      });
+      cleanups.push(() => { active = false; controller.abort(); });
+    }
+    if (isAdmin || customerPage === "home") {
       cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
         setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
         e => setError("تعذر تحميل صور الأقسام: " + e.message)));

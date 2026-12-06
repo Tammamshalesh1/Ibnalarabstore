@@ -136,6 +136,8 @@ export default function App() {
   const [savedArabicDrafts, setSavedArabicDrafts] = useState<Record<string, { nameAr: string; categoryNameAr: string }>>({});
   const [savedArabicBusyId, setSavedArabicBusyId] = useState<string | null>(null);
   const [savedArabicImportBusy, setSavedArabicImportBusy] = useState(false);
+  const [catalogAudit, setCatalogAudit] = useState<any>(null);
+  const [catalogAuditBusy, setCatalogAuditBusy] = useState(false);
   const arabicCsvInputRef = useRef<HTMLInputElement | null>(null);
 
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
@@ -1854,6 +1856,24 @@ export default function App() {
   }
 
 
+  async function runAlayhamcellCatalogAudit() {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    setCatalogAuditBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/catalog-audit", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || result?.readOnly !== true) throw new Error(result?.error || "تعذر تدقيق كتالوج AlayhamCell.");
+      setCatalogAudit(result);
+      setAlayhamcellNotice("اكتمل تدقيق الكتالوج المحفوظ. التقرير للقراءة فقط ولم يتم تعديل أي منتج أو خدمة أو رصيد.");
+    } catch (err) {
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر تنفيذ تدقيق الكتالوج.");
+    } finally { setCatalogAuditBusy(false); }
+  }
+
   async function saveApiPricingSettings(e: React.FormEvent) {
     e.preventDefault();
     if (!user || profile?.role !== "admin") { setError("إعدادات API متاحة للمدير فقط."); return; }
@@ -2078,6 +2098,34 @@ export default function App() {
         </section>
       </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <>
         <h3>كتالوج AlayhamCell</h3>
+        <section className="page-card">
+          <h4>تدقيق أنواع المنتجات وحقول المورد</h4>
+          <p className="muted">يقرأ التقرير المنتجات المحفوظة في قاعدة البيانات ويعرض أنواعها وحقول params وqty_values لتهيئة الربط. التدقيق للقراءة فقط ولا ينشر منتجات أو ينفذ طلبات شراء.</p>
+          <div className="service-actions">
+            <button type="button" disabled={catalogAuditBusy} onClick={runAlayhamcellCatalogAudit}>{catalogAuditBusy ? "جارٍ تدقيق الكتالوج..." : "تشغيل تدقيق أنواع المنتجات"}</button>
+          </div>
+          {catalogAudit && <>
+            <div className="admin-orders-total">
+              <strong>إجمالي المنتجات: {Number(catalogAudit.total || 0).toLocaleString("ar")}</strong>
+              <strong>المتاح: {Number(catalogAudit.available || 0).toLocaleString("ar")}</strong>
+              <strong>غير المتاح: {Number(catalogAudit.unavailable || 0).toLocaleString("ar")}</strong>
+              <strong>بدون سعر صالح: {Number(catalogAudit.missingPrice || 0).toLocaleString("ar")}</strong>
+              <strong>لديها معاملات: {Number(catalogAudit.withParams || 0).toLocaleString("ar")}</strong>
+              <strong>لديها كميات: {Number(catalogAudit.withQtyValues || 0).toLocaleString("ar")}</strong>
+              <strong>لديها منتج أب: {Number(catalogAudit.withParent || 0).toLocaleString("ar")}</strong>
+            </div>
+            {(Array.isArray(catalogAudit.types) ? catalogAudit.types : []).map((type: any) => <section className="page-card" key={String(type.productType)}>
+              <h4>النوع: {String(type.productType || "غير محدد")} · {Number(type.total || 0).toLocaleString("ar")} منتج</h4>
+              <p className="muted">متاح: {Number(type.available || 0)} · بدون سعر: {Number(type.missingPrice || 0)} · معاملات: {Number(type.withParams || 0)} · كميات: {Number(type.withQtyValues || 0)} · منتجات فرعية: {Number(type.withParent || 0)}</p>
+              {(Array.isArray(type.samples) ? type.samples : []).map((sample: any, index: number) => <details key={String(sample.providerProductId || index)}>
+                <summary>{String(sample.name || "منتج بدون اسم")} · ID: {String(sample.providerProductId || "—")}</summary>
+                <p className="muted">القسم: {String(sample.categoryName || "—")} · السعر: {String(sample.supplierPrice ?? "—")} {String(sample.supplierCurrency || "TRY")} · {sample.available ? "متاح" : "غير متاح"} · الأب: {String(sample.parentId ?? "—")}</p>
+                <p><b>params</b></p><pre className="audit-json">{JSON.stringify(sample.params ?? null, null, 2)}</pre>
+                <p><b>qty_values</b></p><pre className="audit-json">{JSON.stringify(sample.qtyValues ?? null, null, 2)}</pre>
+              </details>)}
+            </section>)}
+          </>}
+        </section>
         <section className="page-card">
           <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. المنتجات هنا لا تظهر للعملاء ولا تتحول إلى خدمات قابلة للشراء تلقائياً.</p>
           <div className="service-actions">

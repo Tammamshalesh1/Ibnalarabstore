@@ -357,21 +357,29 @@ export default function App() {
       cleanups.push(onSnapshot(query(collection(db, "services")), snap =>
         setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
         e => setError("تعذر تحميل الخدمات: " + e.message)));
-    } else if (customerPage === "home" && services.length === 0) {
+    } else if (customerPage === "home") {
       let active = true;
+      let loading = false;
       const controller = new AbortController();
-      fetch("https://ibnalarabstore-telegram.onrender.com/api/store/services", {
-        method: "GET", headers: { Accept: "application/json" }, signal: controller.signal
-      }).then(async response => {
-        const result = await response.json();
-        if (!response.ok || result?.ok !== true || !Array.isArray(result.data)) {
-          throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
-        }
-        if (active) setServices(result.data as Service[]);
-      }).catch(err => {
-        if (active && err?.name !== "AbortError") setError("تعذر تحميل الخدمات: " + (err?.message || "خطأ غير معروف"));
-      });
-      cleanups.push(() => { active = false; controller.abort(); });
+      const loadPublicServices = async () => {
+        if (loading) return;
+        loading = true;
+        try {
+          const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/services", {
+            method: "GET", headers: { Accept: "application/json" }, signal: controller.signal
+          });
+          const result = await response.json();
+          if (!response.ok || result?.ok !== true || !Array.isArray(result.data)) {
+            throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
+          }
+          if (active) setServices(result.data as Service[]);
+        } catch (err: any) {
+          if (active && err?.name !== "AbortError") setError("تعذر تحديث الخدمات: " + (err?.message || "خطأ غير معروف"));
+        } finally { loading = false; }
+      };
+      void loadPublicServices();
+      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 60_000);
+      cleanups.push(() => { active = false; controller.abort(); window.clearInterval(refreshTimer); });
     }
     if (isAdmin || customerPage === "home") {
       cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>

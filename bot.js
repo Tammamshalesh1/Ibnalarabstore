@@ -32,6 +32,52 @@ app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibn
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
 
+// Share one cached public catalog response across customer sessions instead of
+// making every customer download thousands of Firestore documents independently.
+const publicServicesCache = { expiresAt: 0, data: null, pending: null };
+const PUBLIC_SERVICES_CACHE_MS = 10 * 60 * 1000;
+const PUBLIC_SERVICE_FIELDS = [
+  "name", "category", "description", "imageUrl", "catalogVisible",
+  "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
+  "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
+  "provider", "supplierProductId", "supplierProductType", "supplierParams",
+  "supplierQtyValues", "supplierAvailable", "supplierUnavailable",
+  "supplierOrderable", "supplierStatus"
+];
+app.get("/api/store/services", async (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Cache-Control", "public, max-age=60");
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  try {
+    if (publicServicesCache.data && Date.now() < publicServicesCache.expiresAt) {
+      return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true });
+    }
+    if (!publicServicesCache.pending) {
+      publicServicesCache.pending = (async () => {
+        const snapshot = await db.collection("services").get();
+        return snapshot.docs.map(item => {
+          const source = item.data();
+          const safe = { id: item.id };
+          for (const field of PUBLIC_SERVICE_FIELDS) {
+            if (source[field] !== undefined) safe[field] = source[field];
+          }
+          return safe;
+        });
+      })();
+    }
+    const data = await publicServicesCache.pending;
+    publicServicesCache.data = data;
+    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
+    return res.status(200).json({ ok: true, data, cached: false });
+  } catch (err) {
+    console.error("Public storefront catalog read failed:", err.code || err.message);
+    return res.status(503).json({ ok: false, error: "تعذر تحميل كتالوج الخدمات مؤقتاً. حاول بعد قليل." });
+  } finally {
+    publicServicesCache.pending = null;
+  }
+});
+
 async function requireStoreAdmin(req, res, next) {
   try {
     if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
@@ -740,13 +786,34 @@ if (bot) {
  * overwritten; only supplierPrice is refreshed for existing services.
  * No supplier order endpoint is called.
  */
-// Catalog sync is intentionally daily to avoid large Firestore write bursts.
-const alayhamSyncIntervalMs = Math.max(12 * 60 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 24 * 60 * 60 * 1000));
+// Poll supplier availability frequently, while caching Firestore catalog snapshots
+// in memory so each poll does not reread all 6k+ catalog documents.
+const alayhamSyncIntervalMs = Math.max(5 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 10 * 60 * 1000));
 let alayhamSyncRunning = false;
 let alayhamSyncTimer = null;
+let alayhamCatalogState = null;
+let alayhamCatalogStateLoading = null;
+
+async function loadAlayhamCatalogState() {
+  if (alayhamCatalogState) return alayhamCatalogState;
+  if (alayhamCatalogStateLoading) return alayhamCatalogStateLoading;
+  alayhamCatalogStateLoading = (async () => {
+    const [stagingSnapshot, serviceSnapshot] = await Promise.all([
+      db.collection("supplierCatalogStaging").where("provider", "==", "alayhamcell").get(),
+      db.collection("services").where("provider", "==", "alayhamcell").get()
+    ]);
+    const stagingById = new Map(stagingSnapshot.docs.map(doc => [String(doc.get("providerProductId") || ""), { ref: doc.ref, data: doc.data() }]));
+    const serviceById = new Map(serviceSnapshot.docs.map(doc => [String(doc.get("supplierProductId") || ""), { ref: doc.ref, data: doc.data() }]));
+    alayhamCatalogState = { stagingById, serviceById };
+    console.log("ALAYHAMCATALOG_STATE_LOADED " + JSON.stringify({ staging: stagingById.size, services: serviceById.size }));
+    return alayhamCatalogState;
+  })();
+  try { return await alayhamCatalogStateLoading; }
+  finally { alayhamCatalogStateLoading = null; }
+}
 
 function alayhamProductAvailable(item) {
-  return !(item?.available === false || item?.available === 0 || item?.available === "0" || item?.available === "false");
+  return item?.available === true || item?.available === 1 || item?.available === "1" || item?.available === "true";
 }
 function alayhamSafeServiceId(value) {
   return String(value).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
@@ -783,24 +850,40 @@ async function syncAlayhamcellCatalog() {
     if (!products.length) throw new Error("Supplier returned an empty or unrecognized catalog; sync skipped.");
     const ids = products.map(item => item?.id == null ? "" : String(item.id).trim());
     if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Supplier catalog has missing or duplicate product IDs; sync skipped.");
+
+    const state = await loadAlayhamCatalogState();
+    const { stagingById, serviceById } = state;
+    // A suspiciously truncated feed must never hide most of the live catalog.
+    if (stagingById.size && products.length < Math.floor(stagingById.size * 0.8)) {
+      throw new Error("Supplier catalog is unexpectedly smaller than the saved catalog; automatic availability changes were skipped for safety.");
+    }
+
     const staging = db.collection("supplierCatalogStaging");
     const services = db.collection("services");
-    const [stagingSnapshot, serviceSnapshot] = await Promise.all([staging.where("provider", "==", "alayhamcell").get(), services.where("provider", "==", "alayhamcell").get()]);
-    const stagingById = new Map(stagingSnapshot.docs.map(d => [String(d.get("providerProductId") || ""), d]));
-    const serviceById = new Map(serviceSnapshot.docs.map(d => [String(d.get("supplierProductId") || ""), d]));
+    const seenIds = new Set(ids);
     const now = admin.firestore.FieldValue.serverTimestamp();
-    let staged = 0, created = 0, refreshed = 0, disabled = 0, noImage = 0, unchanged = 0;
+    let staged = 0, created = 0, refreshed = 0, disabled = 0, reenabled = 0, missing = 0, noImage = 0, unchanged = 0;
     let batch = db.batch(), writes = 0;
     const commitIfFull = async () => {
       if (writes >= 150) {
         await batch.commit();
         batch = db.batch(); writes = 0;
-        await new Promise(resolve => setTimeout(resolve, 350));
+        await new Promise(resolve => setTimeout(resolve, 250));
       }
     };
     const valuesDiffer = (previous, next) => JSON.stringify(previous ?? null) !== JSON.stringify(next ?? null);
+    const queueStaging = async (ref, id, previous, patch) => {
+      const changed = Object.entries(patch).some(([key, value]) => key !== "lastSupplierSyncAt" && valuesDiffer(previous?.data?.[key], value));
+      if (!changed) { unchanged++; return; }
+      const fields = { ...patch, lastSupplierSyncAt: now };
+      batch.set(ref, fields, { merge: true });
+      stagingById.set(id, { ref, data: { ...(previous?.data || {}), ...fields } });
+      writes++; staged++;
+      await commitIfFull();
+    };
+
     for (const item of products) {
-      const supplierId = String(item.id);
+      const supplierId = String(item.id).trim();
       const safeId = alayhamSafeServiceId(supplierId);
       if (!safeId) continue;
       const available = alayhamProductAvailable(item);
@@ -810,45 +893,67 @@ async function syncAlayhamcellCatalog() {
       const productType = String(item.product_type || "").toLowerCase();
       const rawPrice = item.price == null ? "" : String(item.price).trim();
       const supplierPrice = Number(rawPrice);
+      const priceIsValid = rawPrice !== "" && Number.isFinite(supplierPrice) && supplierPrice > 0 && supplierPrice <= 100000000;
+      const validType = ["package", "amount", "specificpackage"].includes(productType);
       const qtyValues = item.qty_values ?? null;
+      const orderable = available && validType && priceIsValid && alayhamValidQtyValues(qtyValues);
+      const status = !available ? "supplier_unavailable" : !validType ? "unsupported_product_type" : !priceIsValid ? "invalid_supplier_price" : !alayhamValidQtyValues(qtyValues) ? "invalid_quantity_options" : "available";
+
       const stagingRef = staging.doc("alayhamcell-" + safeId);
-      const stagingFields = {
+      const stagingPatch = {
         provider: "alayhamcell", providerProductId: supplierId, name, categoryName,
-        supplierPrice: rawPrice || null, supplierCurrency: "TRY", available,
+        supplierPrice: rawPrice || null, supplierCurrency: "TRY", available: orderable,
+        supplierAvailable: available, orderable, supplierStatus: status,
         productType: productType || null, parentId: item.parent_id == null ? null : String(item.parent_id),
-        params: item.params ?? null, qtyValues, lastSupplierSyncAt: now,
+        params: item.params ?? null, qtyValues,
         ...(imageUrl ? { supplierImageUrl: imageUrl } : {})
       };
-      const previousStaging = stagingById.get(supplierId)?.data();
-      const stagingChanged = !previousStaging || Object.entries(stagingFields).some(([key, value]) => key !== "lastSupplierSyncAt" && valuesDiffer(previousStaging[key], value));
-      if (stagingChanged) {
-        stagingFields.lastSupplierSyncAt = now;
-        batch.set(stagingRef, stagingFields, { merge: true });
-        writes++; staged++;
-        await commitIfFull();
-      } else unchanged++;
+      await queueStaging(stagingRef, supplierId, stagingById.get(supplierId), stagingPatch);
 
       const existing = serviceById.get(supplierId);
       if (existing) {
-        const previous = existing.data();
-        const wasSupplierUnavailable = previous.supplierUnavailable === true;
-        const priceIsValid = Number.isFinite(supplierPrice) && supplierPrice > 0 && supplierPrice <= 100000000;
+        const previous = existing.data;
+        const wasAutoDisabled = previous.supplierAutoDisabled === true || previous.supplierUnavailable === true;
         const update = {
           name, category: categoryName, supplierPrice: rawPrice || previous.supplierPrice || null,
           supplierCurrency: "TRY", supplierProductType: productType || previous.supplierProductType || null,
           supplierParams: alayhamProductParams(item.params), supplierQtyValues: qtyValues,
-          supplierAvailable: available, supplierUnavailable: !available,
-          ...(imageUrl ? { imageUrl } : {})
+          supplierAvailable: available, supplierUnavailable: !orderable, supplierOrderable: orderable,
+          supplierStatus: status
         };
-        // Re-enable only products that this sync itself previously disabled for supplier availability.
-        if (!available) { update.enabled = false; disabled++; }
-        else if (wasSupplierUnavailable && priceIsValid) update.enabled = true;
-        const serviceChanged = Object.entries(update).some(([key, value]) => valuesDiffer(previous[key], value));
-        if (serviceChanged) {
+        if (imageUrl) update.imageUrl = imageUrl;
+        if (!orderable) {
+          if (previous.enabled === true) {
+            disabled++;
+            update.enabled = false;
+            update.supplierAutoDisabled = true;
+          } else {
+            // Preserve an administrator's pre-existing manual disable.
+            update.supplierAutoDisabled = wasAutoDisabled;
+          }
+        } else if (wasAutoDisabled) {
+          // Re-read only this returning service to honor a manual admin override
+          // made after the in-memory catalog snapshot was loaded.
+          const latest = await existing.ref.get();
+          const latestData = latest.exists ? latest.data() : null;
+          if (latestData && (latestData.supplierAutoDisabled === true || latestData.supplierUnavailable === true)) {
+            update.enabled = true;
+            update.supplierAutoDisabled = false;
+            reenabled++;
+          } else if (!latestData) {
+            serviceById.delete(supplierId);
+            continue;
+          } else {
+            update.supplierAutoDisabled = false;
+          }
+        }
+        const changed = Object.entries(update).some(([key, value]) => valuesDiffer(previous[key], value));
+        if (changed) {
           update.supplierSyncedAt = now;
           update.updatedAt = now;
           if (imageUrl && valuesDiffer(previous.imageUrl, imageUrl)) update.imageSyncedAt = now;
           batch.set(existing.ref, update, { merge: true });
+          existing.data = { ...previous, ...update };
           writes++; refreshed++;
           await commitIfFull();
         } else unchanged++;
@@ -856,17 +961,16 @@ async function syncAlayhamcellCatalog() {
         continue;
       }
 
-      // New storefront services are created only for available, orderable catalog products.
-      const validType = ["package", "amount", "specificpackage"].includes(productType);
-      const priceIsValid = rawPrice && Number.isFinite(supplierPrice) && supplierPrice > 0 && supplierPrice <= 100000000;
-      if (!available || !validType || !priceIsValid || !alayhamValidQtyValues(qtyValues)) continue;
+      // Automatically publish new supplier products only when they are currently orderable.
+      if (!orderable) continue;
       const serviceId = safeId;
       const serviceRef = services.doc(serviceId);
       const serviceData = {
         provider: "alayhamcell", supplierProductId: supplierId,
         supplierPrice: rawPrice, supplierCurrency: "TRY", supplierProductType: productType,
         supplierParams: alayhamProductParams(item.params), supplierQtyValues: qtyValues,
-        supplierAvailable: true, supplierUnavailable: false,
+        supplierAvailable: true, supplierUnavailable: false, supplierOrderable: true,
+        supplierStatus: "available", supplierAutoDisabled: false,
         name, category: categoryName, ...(imageUrl ? { imageUrl, imageSyncedAt: now } : {}),
         packageQuantity: 1, price: supplierPrice, currency: "TRY",
         minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: true,
@@ -875,17 +979,51 @@ async function syncAlayhamcellCatalog() {
         createdAt: now, updatedAt: now, supplierSyncedAt: now
       };
       batch.set(serviceRef, serviceData, { merge: false });
+      serviceById.set(supplierId, { ref: serviceRef, data: serviceData });
       writes++; created++;
       await commitIfFull();
       if (!imageUrl) noImage++;
     }
+
+    // If a previously published supplier product disappears from a complete feed,
+    // stop selling it until it returns in a later successful sync.
+    for (const [supplierId, existing] of serviceById) {
+      if (seenIds.has(supplierId) || existing.data.supplierUnavailable === true) continue;
+      const update = {
+        enabled: false, supplierAvailable: false, supplierUnavailable: true,
+        supplierOrderable: false,
+        supplierAutoDisabled: existing.data.enabled === true || existing.data.supplierAutoDisabled === true || existing.data.supplierUnavailable === true,
+        supplierStatus: "missing_from_supplier_catalog",
+        supplierSyncedAt: now, updatedAt: now
+      };
+      batch.set(existing.ref, update, { merge: true });
+      existing.data = { ...existing.data, ...update };
+      writes++; disabled++; missing++;
+      await commitIfFull();
+    }
+    for (const [supplierId, existing] of stagingById) {
+      if (seenIds.has(supplierId) || existing.data.available === false) continue;
+      const update = { available: false, supplierAvailable: false, orderable: false, supplierStatus: "missing_from_supplier_catalog", lastSupplierSyncAt: now };
+      batch.set(existing.ref, update, { merge: true });
+      existing.data = { ...existing.data, ...update };
+      writes++; missing++;
+      await commitIfFull();
+    }
+
     if (writes) await batch.commit();
-    const summary = { total: products.length, staged, created, refreshed, disabled, unchanged, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
+    const summary = { total: products.length, staged, created, refreshed, disabled, reenabled, missing, unchanged, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
+    if (created > 0 || disabled > 0 || reenabled > 0 || missing > 0) {
+      publicServicesCache.expiresAt = 0;
+      publicServicesCache.data = null;
+    }
     await db.collection("system").doc("alayhamcellCatalogSync").set({
       status: "success", ...summary, lastSuccessAt: now, lastError: null
     }, { merge: true });
     console.log("ALAYHAMCELL_AUTOSYNC_OK " + JSON.stringify(summary));
   } catch (err) {
+    // Discard in-memory state after a failed/partial batch so the next attempt
+    // reloads the committed Firestore state before making availability decisions.
+    alayhamCatalogState = null;
     console.error("ALAYHAMCELL_AUTOSYNC_FAILED:", err.stack || err.message);
     try {
       await db.collection("system").doc("alayhamcellCatalogSync").set({
@@ -902,9 +1040,12 @@ function startAutomaticAlayhamcellSync() {
     console.warn("AlayhamCell automatic catalog sync is disabled: Firebase or supplier API token is not configured.");
     return;
   }
-  console.log("AlayhamCell automatic catalog sync enabled. Interval: " + alayhamSyncIntervalMs + "ms.");
-  // Do not launch a 6k-product write burst on every Render restart.
-  // The first automatic sync runs after the configured interval.
+  console.log("AlayhamCell automatic availability sync enabled. Interval: " + alayhamSyncIntervalMs + "ms.");
+  // Refresh availability shortly after startup, then keep polling on a safe cadence.
+  const initialSync = setTimeout(() => {
+    syncAlayhamcellCatalog().catch(err => console.error("Initial AlayhamCell sync failed:", err.message));
+  }, 30000);
+  if (typeof initialSync.unref === "function") initialSync.unref();
   alayhamSyncTimer = setInterval(() => {
     syncAlayhamcellCatalog().catch(err => console.error("Scheduled AlayhamCell sync failed:", err.message));
   }, alayhamSyncIntervalMs);
@@ -965,6 +1106,10 @@ async function start() {
   pollTimer = setInterval(async () => {
     if (polling) return;
     try {
+      // Re-check/create cursor documents on every scheduled retry. If quota
+      // exhaustion blocked startup initialization, the watcher can recover
+      // automatically once Firestore permits reads and writes again.
+      await Promise.all(collections.map(item => initializeCursor(item.name)));
       await pollNewRequests();
     } catch (err) {
       console.error("Notification watcher retry failed; will retry later:", err.code || err.message);

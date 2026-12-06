@@ -812,7 +812,7 @@ async function loadAlayhamCatalogState() {
 }
 
 function alayhamProductAvailable(item) {
-  return !(item?.available === false || item?.available === 0 || item?.available === "0" || item?.available === "false");
+  return item?.available === true || item?.available === 1 || item?.available === "1" || item?.available === "true";
 }
 function alayhamSafeServiceId(value) {
   return String(value).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
@@ -926,9 +926,20 @@ async function syncAlayhamcellCatalog() {
           update.enabled = false;
           update.supplierAutoDisabled = true;
         } else if (wasAutoDisabled) {
-          update.enabled = true;
-          update.supplierAutoDisabled = false;
-          reenabled++;
+          // Re-read only this returning service to honor a manual admin override
+          // made after the in-memory catalog snapshot was loaded.
+          const latest = await existing.ref.get();
+          const latestData = latest.exists ? latest.data() : null;
+          if (latestData && (latestData.supplierAutoDisabled === true || latestData.supplierUnavailable === true)) {
+            update.enabled = true;
+            update.supplierAutoDisabled = false;
+            reenabled++;
+          } else if (!latestData) {
+            serviceById.delete(supplierId);
+            continue;
+          } else {
+            update.supplierAutoDisabled = false;
+          }
         }
         const changed = Object.entries(update).some(([key, value]) => valuesDiffer(previous[key], value));
         if (changed) {

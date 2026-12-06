@@ -229,6 +229,10 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
         reservationStatus: order.reservationStatus === "held" ? "released" : order.reservationStatus,
         supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
+      const lockId = crypto.createHash("sha256").update(String(order.userId) + ":" + String(order.serviceId)).digest("hex");
+      const lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const lockSnap = await tx.get(lockRef);
+      if (lockSnap.exists && String(lockSnap.get("activeOrderId")) === orderId) tx.delete(lockRef);
       const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
       tx.set(notificationRef, {
         title: "تم رفض طلب الشحن من المورد",
@@ -303,9 +307,18 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const userRef = db.collection("users").doc(uid);
       const walletRef = db.collection("wallets").doc(uid);
       const counterRef = db.collection("counters").doc("orders");
-      const [serviceSnap, userSnap, walletSnap, counterSnap] = await Promise.all([
-        tx.get(serviceRef), tx.get(userRef), tx.get(walletRef), tx.get(counterRef)
+      const lockId = crypto.createHash("sha256").update(uid + ":" + serviceId).digest("hex");
+      const lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const [serviceSnap, userSnap, walletSnap, counterSnap, lockSnap] = await Promise.all([
+        tx.get(serviceRef), tx.get(userRef), tx.get(walletRef), tx.get(counterRef), tx.get(lockRef)
       ]);
+      if (lockSnap.exists && lockSnap.get("activeOrderId")) {
+        const activeOrderRef = db.collection("orders").doc(String(lockSnap.get("activeOrderId")));
+        const activeOrderSnap = await tx.get(activeOrderRef);
+        if (activeOrderSnap.exists && !["completed", "rejected"].includes(String(activeOrderSnap.get("status")))) {
+          throw new Error("لديك طلب سابق لهذه الخدمة ما زال قيد المعالجة أو لم تتأكد نتيجته. لن نكرر الشراء؛ انتظر تحديث حالة الطلب.");
+        }
+      }
       if (!serviceSnap.exists || !userSnap.exists || !walletSnap.exists) throw new Error("بيانات الخدمة أو العميل أو المحفظة غير مكتملة.");
       const service = serviceSnap.data(), user = userSnap.data(), wallet = walletSnap.data();
       if (service.provider !== "alayhamcell" || service.enabled !== true ||
@@ -392,6 +405,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         : (target || "لا يتطلب بيانات إضافية");
       tx.update(walletRef, { reservedBalances, lastReservationOrderId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
       tx.set(counterRef, { value: displayId, lastDocumentId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.set(lockRef, { userId: uid, serviceId, activeOrderId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
       tx.set(orderRef, {
         displayId, userId: uid, customerEmail: String(user.email || "").slice(0, 254),
         customerName: String(user.displayName || user.customerName || "").slice(0, 160),

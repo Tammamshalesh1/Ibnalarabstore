@@ -21,7 +21,7 @@ const getAlayhamcellImageUrl = (item: any): string => {
   return "";
 };
 
-type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any };
+type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; fulfillment?: "manual" | "api"; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
@@ -1411,11 +1411,16 @@ export default function App() {
   }
 
   async function toggleService(s: Service) {
+    if (!s.enabled && s.provider === "alayhamcell" && (s.supplierAvailable === false || s.supplierOrderable === false || s.supplierUnavailable === true)) {
+      setError("لا يمكن تفعيل هذه الخدمة لأنها غير متاحة حالياً لدى المورد. ستعود تلقائياً عند توفرها.");
+      return;
+    }
     if (!s.enabled && (!Number.isFinite(Number(s.price)) || Number(s.price) <= 0 || Number(s.price) > 100000000)) {
       setError("لا يمكن تفعيل الخدمة قبل إدخال سعر بيع صالح لا يتجاوز 100,000,000 TRY."); return;
     }
-    try { await updateDoc(doc(db, "services", s.id), { enabled: !s.enabled }); }
-    catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
+    try {
+      await updateDoc(doc(db, "services", s.id), { enabled: !s.enabled, supplierAutoDisabled: false });
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
   }
 
   async function submitDepositRequest(e: React.FormEvent) {

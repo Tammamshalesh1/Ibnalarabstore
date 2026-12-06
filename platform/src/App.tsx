@@ -408,7 +408,7 @@ export default function App() {
       const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 5 * 60_000);
       cleanups.push(() => { active = false; controller.abort(); window.clearInterval(refreshTimer); });
     }
-    if (isAdmin || customerPage === "home") {
+    if (isAdmin || customerPage === "home" || customerPage === "favorites") {
       cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
         setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
         e => setError("تعذر تحميل صور الأقسام: " + e.message)));
@@ -2680,7 +2680,7 @@ export default function App() {
           {!activeCategory ? <>
             <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
             <div className="category-grid">{visibleStoreCategories.map(category => <button type="button" className="category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
-              <span className="category-image"><img src={categoryImages[category] || getCategoryArtwork(category)} alt={category} loading="lazy" /></span><strong>{category}</strong><span className="category-open-hint">عرض الخدمات ←</span>
+              <span className="category-image"><img src={categoryImages[category] || getCategoryArtwork(category)} alt={category} loading="lazy" /></span><strong>{categoryLabel(category)}</strong><span className="category-open-hint">عرض الخدمات ←</span>
             </button>)}</div>
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{categoryLabel(activeCategory)}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>

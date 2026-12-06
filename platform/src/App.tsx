@@ -376,13 +376,24 @@ export default function App() {
           if (active) {
             setServices(result.data as Service[]);
             hasLoadedServices = true;
+            // Best-effort browser backup lets this device keep showing the last
+            // valid catalog even if Render restarts while Firestore is exhausted.
+            try { window.localStorage.setItem("ibnalarabstore:public-services:v1", JSON.stringify(result.data)); } catch (_) {}
             if (result.stale !== true) setError("");
           }
         } catch (err: any) {
-          // Keep the last successful catalog visible during temporary Firestore
-          // quota/network failures; show an error only when no usable copy exists.
+          // Fall back to this device's last successful catalog before showing an error.
           if (active && !hasLoadedServices && err?.name !== "AbortError") {
-            setError("تعذر تحميل كتالوج الخدمات حالياً. ستتم إعادة المحاولة تلقائياً.");
+            try {
+              const saved = window.localStorage.getItem("ibnalarabstore:public-services:v1");
+              const cached = saved ? JSON.parse(saved) : null;
+              if (Array.isArray(cached) && cached.length > 0) {
+                setServices(cached as Service[]);
+                hasLoadedServices = true;
+                setError("");
+              }
+            } catch (_) {}
+            if (!hasLoadedServices) setError("تعذر تحميل كتالوج الخدمات حالياً. ستتم إعادة المحاولة تلقائياً.");
           }
         } finally { loading = false; }
       };

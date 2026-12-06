@@ -1010,6 +1010,10 @@ async function start() {
   pollTimer = setInterval(async () => {
     if (polling) return;
     try {
+      // Re-check/create cursor documents on every scheduled retry. If quota
+      // exhaustion blocked startup initialization, the watcher can recover
+      // automatically once Firestore permits reads and writes again.
+      await Promise.all(collections.map(item => initializeCursor(item.name)));
       await pollNewRequests();
     } catch (err) {
       console.error("Notification watcher retry failed; will retry later:", err.code || err.message);

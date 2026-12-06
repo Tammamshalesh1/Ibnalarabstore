@@ -48,3 +48,4 @@ jobs:
 
       - name: Deploy Hosting
         run: firebase deploy --only hosting,firestore:rules --project ibnalarabstore-d92cf
+# Rebuild Hosting after the secure AlayhamCell checkout update.

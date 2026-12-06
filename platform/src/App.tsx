@@ -697,7 +697,7 @@ export default function App() {
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result?.ok !== true) {
-          if (response.status >= 400 && response.status < 500) {
+          if ([400, 401, 403].includes(response.status)) {
             try { sessionStorage.removeItem(storageKey); sessionStorage.removeItem(storageKey + ":fingerprint"); } catch {}
           }
           throw new Error(result?.error || "تعذر إرسال طلب الشراء إلى الخادم.");

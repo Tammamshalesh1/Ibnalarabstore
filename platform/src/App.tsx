@@ -104,7 +104,7 @@ export default function App() {
   const [target, setTarget] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "samacardCatalog">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog">("services");
   const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
   const [apiServiceMarkupOverrides, setApiServiceMarkupOverrides] = useState<Record<string, string>>({});
   const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
@@ -116,22 +116,23 @@ export default function App() {
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [orderSourceFilter, setOrderSourceFilter] = useState("all");
   const [apiPricingUpdatedAt, setApiPricingUpdatedAt] = useState<any>(null);
-  const [samacardBusy, setSamacardBusy] = useState(false);
-  const [samacardProfile, setSamacardProfile] = useState<any>(null);
-  const [samacardProducts, setSamacardProducts] = useState<any[]>([]);
-  const [samacardError, setSamacardError] = useState("");
-  const [samacardNotice, setSamacardNotice] = useState("");
-  const [samacardSearch, setSamacardSearch] = useState("");
-  const [samacardCategory, setSamacardCategory] = useState("all");
-  const [samacardShowUnavailable, setSamacardShowUnavailable] = useState(false);
-  const [samacardSelectedIds, setSamacardSelectedIds] = useState<string[]>([]);
-  const [samacardPage, setSamacardPage] = useState(1);
-  const [samacardImportBusy, setSamacardImportBusy] = useState(false);
-  const [savedSamacardProducts, setSavedSamacardProducts] = useState<any[]>([]);
-  const [savedSamacardBusy, setSavedSamacardBusy] = useState(false);
-  const [savedSamacardSearch, setSavedSamacardSearch] = useState("");
-  const [savedSamacardPage, setSavedSamacardPage] = useState(1);
-  const [savedSamacardCategory, setSavedSamacardCategory] = useState("all");
+  const [alayhamcellBusy, setAlayhamcellBusy] = useState(false);
+  const [alayhamcellCurrency, setAlayhamcellCurrency] = useState("");
+  const [alayhamcellProfile, setAlayhamcellProfile] = useState<any>(null);
+  const [alayhamcellProducts, setAlayhamcellProducts] = useState<any[]>([]);
+  const [alayhamcellError, setAlayhamcellError] = useState("");
+  const [alayhamcellNotice, setAlayhamcellNotice] = useState("");
+  const [alayhamcellSearch, setAlayhamcellSearch] = useState("");
+  const [alayhamcellCategory, setAlayhamcellCategory] = useState("all");
+  const [alayhamcellShowUnavailable, setAlayhamcellShowUnavailable] = useState(false);
+  const [alayhamcellSelectedIds, setAlayhamcellSelectedIds] = useState<string[]>([]);
+  const [alayhamcellPage, setAlayhamcellPage] = useState(1);
+  const [alayhamcellImportBusy, setAlayhamcellImportBusy] = useState(false);
+  const [savedAlayhamcellProducts, setSavedAlayhamcellProducts] = useState<any[]>([]);
+  const [savedAlayhamcellBusy, setSavedAlayhamcellBusy] = useState(false);
+  const [savedAlayhamcellSearch, setSavedAlayhamcellSearch] = useState("");
+  const [savedAlayhamcellPage, setSavedAlayhamcellPage] = useState(1);
+  const [savedAlayhamcellCategory, setSavedAlayhamcellCategory] = useState("all");
   const [savedArabicDrafts, setSavedArabicDrafts] = useState<Record<string, { nameAr: string; categoryNameAr: string }>>({});
   const [savedArabicBusyId, setSavedArabicBusyId] = useState<string | null>(null);
   const [savedArabicImportBusy, setSavedArabicImportBusy] = useState(false);
@@ -470,23 +471,23 @@ export default function App() {
     return results.slice(0, 60);
   }, [globalSearch, services, profile, walletUsers, orders, depositRequests]);
 
-  const samacardCategories = useMemo(() => Array.from(new Set(samacardProducts.map(item => String(item.category_name || "غير مصنف")))).sort((a, b) => a.localeCompare(b, "ar")), [samacardProducts]);
-  const samacardFilteredProducts = useMemo(() => {
-    const term = samacardSearch.trim().toLocaleLowerCase("ar");
-    return samacardProducts.filter(item => {
+  const alayhamcellCategories = useMemo(() => Array.from(new Set(alayhamcellProducts.map(item => String(item.category_name || item.categor_name || "غير مصنف")))).sort((a, b) => a.localeCompare(b, "ar")), [alayhamcellProducts]);
+  const alayhamcellFilteredProducts = useMemo(() => {
+    const term = alayhamcellSearch.trim().toLocaleLowerCase("ar");
+    return alayhamcellProducts.filter(item => {
       const unavailable = item.available === false || item.available === 0 || item.available === "0" || item.available === "false";
-      if (!samacardShowUnavailable && unavailable) return false;
-      if (samacardCategory !== "all" && String(item.category_name || "غير مصنف") !== samacardCategory) return false;
+      if (!alayhamcellShowUnavailable && unavailable) return false;
+      if (alayhamcellCategory !== "all" && String(item.category_name || item.categor_name || "غير مصنف") !== alayhamcellCategory) return false;
       if (term) {
         const searchable = [item.id, item.name, item.category_name, item.product_type, item.parent_id, JSON.stringify(item.params ?? ""), JSON.stringify(item.qty_values ?? "")].join(" ").toLocaleLowerCase("ar");
         if (!searchable.includes(term)) return false;
       }
       return true;
     });
-  }, [samacardProducts, samacardSearch, samacardCategory, samacardShowUnavailable]);
-  const samacardPageSize = 50;
-  const samacardPageCount = Math.max(1, Math.ceil(samacardFilteredProducts.length / samacardPageSize));
-  const samacardVisibleProducts = samacardFilteredProducts.slice((samacardPage - 1) * samacardPageSize, samacardPage * samacardPageSize);
+  }, [alayhamcellProducts, alayhamcellSearch, alayhamcellCategory, alayhamcellShowUnavailable]);
+  const alayhamcellPageSize = 50;
+  const alayhamcellPageCount = Math.max(1, Math.ceil(alayhamcellFilteredProducts.length / alayhamcellPageSize));
+  const alayhamcellVisibleProducts = alayhamcellFilteredProducts.slice((alayhamcellPage - 1) * alayhamcellPageSize, alayhamcellPage * alayhamcellPageSize);
 
   const adminModalService = useMemo(() => services.find(service => service.id === adminServiceModalId), [services, adminServiceModalId]);
 
@@ -1580,55 +1581,57 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function loadSamacardData(kind: "profile" | "products") {
-    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
-    setSamacardBusy(true); setSamacardError(""); setSamacardNotice("");
+  async function loadAlayhamcellData(kind: "profile" | "products") {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    setAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
       const idToken = await user.getIdToken();
-      const response = await fetch(`https://ibnalarabstore-telegram.onrender.com/api/samacard/${kind}`, {
+      const response = await fetch(`https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/${kind}`, {
         method: "GET",
         headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
       });
       const result = await response.json();
-      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر قراءة بيانات سما كارد.");
+      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر قراءة بيانات AlayhamCell.");
       if (kind === "profile") {
-        setSamacardProfile(result.data);
-        setSamacardNotice("تم جلب بيانات الحساب والرصيد بنجاح.");
+        setAlayhamcellProfile(result.data);
+        setAlayhamcellCurrency(String(result.currency || result.data?.currency || result.data?.currency_code || ""));
+        setAlayhamcellNotice("تم جلب بيانات الحساب والرصيد بنجاح. عملة الحساب: " + String(result.currency || result.data?.currency || result.data?.currency_code || "غير محددة") + ".");
       } else {
         const payload = result.data;
-        const products = Array.isArray(payload) ? payload : Array.isArray(payload?.products) ? payload.products : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.items) ? payload.items : [];
-        setSamacardProducts(products);
-        setSamacardSelectedIds([]);
-        setSamacardPage(1);
-        setSamacardNotice(products.length
+        const products = (Array.isArray(payload) ? payload : Array.isArray(payload?.products) ? payload.products : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.items) ? payload.items : []).map((item: any) => ({ ...item, currency: item.currency || result.currency || alayhamcellCurrency || "" }));
+        setAlayhamcellCurrency(String(result.currency || alayhamcellCurrency || ""));
+        setAlayhamcellProducts(products);
+        setAlayhamcellSelectedIds([]);
+        setAlayhamcellPage(1);
+        setAlayhamcellNotice(products.length
           ? "تم جلب " + products.length + " منتجاً للعرض والمراجعة فقط. لم يتم إنشاء خدمات أو تنفيذ أي طلب."
           : "تم الاتصال، لكن استجابة المورد لم تتضمن قائمة منتجات مفهومة. راجع الاستجابة قبل الاستيراد.");
       }
     } catch (err) {
-      setSamacardError(err instanceof Error ? err.message : "تعذر الاتصال بسما كارد.");
-    } finally { setSamacardBusy(false); }
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر الاتصال بAlayhamCell.");
+    } finally { setAlayhamcellBusy(false); }
   }
 
-  async function importSelectedSamacardProducts() {
-    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
-    const selectedProducts = samacardProducts.filter(item => samacardSelectedIds.includes(String(item.id)));
-    if (!selectedProducts.length) { setSamacardError("حدد منتجاً واحداً على الأقل قبل الاستيراد."); return; }
-    if (selectedProducts.length > 400) { setSamacardError("يمكن استيراد 400 منتج كحد أقصى في الدفعة الواحدة."); return; }
-    setSamacardImportBusy(true); setSamacardError(""); setSamacardNotice("");
+  async function importSelectedAlayhamcellProducts() {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    const selectedProducts = alayhamcellProducts.filter(item => alayhamcellSelectedIds.includes(String(item.id)));
+    if (!selectedProducts.length) { setAlayhamcellError("حدد منتجاً واحداً على الأقل قبل الاستيراد."); return; }
+    if (selectedProducts.length > 400) { setAlayhamcellError("يمكن استيراد 400 منتج كحد أقصى في الدفعة الواحدة."); return; }
+    setAlayhamcellImportBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
       const batch = writeBatch(db);
       for (const item of selectedProducts) {
         const supplierId = String(item.id);
         const safeId = supplierId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
         if (!safeId) throw new Error("أحد المنتجات لا يحتوي على معرّف مورد صالح.");
-        const ref = doc(db, "supplierCatalogStaging", "samacard-" + safeId);
+        const ref = doc(db, "supplierCatalogStaging", "alayhamcell-" + safeId);
         batch.set(ref, {
-          provider: "samacard",
+          provider: "alayhamcell",
           providerProductId: supplierId,
           name: String(item.name || "منتج بدون اسم"),
-          categoryName: String(item.category_name || "غير مصنف"),
-          supplierPriceUsd: item.price === undefined || item.price === null ? null : String(item.price),
-          supplierCurrency: "USD",
+          categoryName: String(item.category_name || item.categor_name || "غير مصنف"),
+          supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
+          supplierCurrency: String(item.currency || alayhamcellCurrency || "غير محددة"),
           available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
           productType: item.product_type === undefined ? null : String(item.product_type),
           parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
@@ -1640,40 +1643,40 @@ export default function App() {
         }, { merge: true });
       }
       await batch.commit();
-      setSamacardSelectedIds([]);
-      setSamacardNotice("تم حفظ " + selectedProducts.length + " منتجاً في قائمة مراجعة سما كارد المنفصلة. لم تُنشأ خدمات في المتجر ولم تتغير الخدمات الحالية أو الأسعار.");
+      setAlayhamcellSelectedIds([]);
+      setAlayhamcellNotice("تم حفظ " + selectedProducts.length + " منتجاً في قائمة مراجعة AlayhamCell المنفصلة. لم تُنشأ خدمات في المتجر ولم تتغير الخدمات الحالية أو الأسعار.");
     } catch (err) {
-      setSamacardError(err instanceof Error ? err.message : "تعذر حفظ المنتجات في قائمة المراجعة.");
-    } finally { setSamacardImportBusy(false); }
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر حفظ المنتجات في قائمة المراجعة.");
+    } finally { setAlayhamcellImportBusy(false); }
   }
 
 
-  async function importAllSamacardProducts() {
-    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
-    if (!samacardProducts.length) { setSamacardError("حدّث كتالوج المورد أولاً."); return; }
-    const ids = samacardProducts.map((item, index) => {
+  async function importAllAlayhamcellProducts() {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (!alayhamcellProducts.length) { setAlayhamcellError("حدّث كتالوج المورد أولاً."); return; }
+    const ids = alayhamcellProducts.map((item, index) => {
       if (item.id === undefined || item.id === null || String(item.id).trim() === "") throw new Error("المنتج رقم " + (index + 1) + " لا يحتوي على معرّف مورد؛ أوقفنا الاستيراد لحماية البيانات.");
       return String(item.id);
     });
-    if (new Set(ids).size !== ids.length) { setSamacardError("توجد معرّفات مكررة في استجابة المورد؛ لم يبدأ الاستيراد."); return; }
-    setSamacardImportBusy(true); setSamacardError(""); setSamacardNotice("");
+    if (new Set(ids).size !== ids.length) { setAlayhamcellError("توجد معرّفات مكررة في استجابة المورد؛ لم يبدأ الاستيراد."); return; }
+    setAlayhamcellImportBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     let imported = 0;
     try {
-      for (let offset = 0; offset < samacardProducts.length; offset += 400) {
-        const chunk = samacardProducts.slice(offset, offset + 400);
+      for (let offset = 0; offset < alayhamcellProducts.length; offset += 400) {
+        const chunk = alayhamcellProducts.slice(offset, offset + 400);
         const batch = writeBatch(db);
         for (const item of chunk) {
           const supplierId = String(item.id);
           const safeId = supplierId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
           if (!safeId) throw new Error("أحد المنتجات لا يحتوي على معرّف مورد صالح.");
-          const ref = doc(db, "supplierCatalogStaging", "samacard-" + safeId);
+          const ref = doc(db, "supplierCatalogStaging", "alayhamcell-" + safeId);
           batch.set(ref, {
-            provider: "samacard",
+            provider: "alayhamcell",
             providerProductId: supplierId,
             name: String(item.name || "منتج بدون اسم"),
-            categoryName: String(item.category_name || "غير مصنف"),
-            supplierPriceUsd: item.price === undefined || item.price === null ? null : String(item.price),
-            supplierCurrency: "USD",
+            categoryName: String(item.category_name || item.categor_name || "غير مصنف"),
+            supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
+            supplierCurrency: String(item.currency || alayhamcellCurrency || "غير محددة"),
             available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
             productType: item.product_type === undefined ? null : String(item.product_type),
             parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
@@ -1686,24 +1689,34 @@ export default function App() {
         }
         await batch.commit();
         imported += chunk.length;
-        setSamacardNotice("جارٍ حفظ الكتالوج في قائمة المراجعة: " + imported + " من " + samacardProducts.length + "...");
+        setAlayhamcellNotice("جارٍ حفظ الكتالوج في قائمة المراجعة: " + imported + " من " + alayhamcellProducts.length + "...");
       }
-      setSamacardSelectedIds([]);
-      setSamacardNotice("اكتمل استيراد " + imported + " منتجاً إلى قائمة مراجعة سما كارد. لم تُنشأ خدمات في المتجر ولم تتغير الخدمات الحالية أو الأسعار، ولم يتم تنفيذ أي طلب شراء.");
+      const idToken = await user.getIdToken();
+      const cleanupResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/replace-legacy-catalog", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ confirmation: "REPLACE_OLD_SAMACARD_CATALOG" })
+      });
+      const cleanupResult = await cleanupResponse.json();
+      if (!cleanupResponse.ok || cleanupResult?.ok !== true) {
+        throw new Error("تم حفظ كتالوج AlayhamCell (" + imported + " منتجاً)، لكن لم يكتمل حذف كتالوج SamaCard القديم: " + String(cleanupResult?.error || "خطأ غير معروف"));
+      }
+      setAlayhamcellSelectedIds([]);
+      setAlayhamcellNotice("اكتمل استيراد " + imported + " منتجاً إلى كتالوج AlayhamCell، وتم حذف " + Number(cleanupResult.deleted || 0) + " سجلاً قديماً من SamaCard. لم يتم لمس الخدمات أو الطلبات أو الأرصدة.");
     } catch (err) {
-      setSamacardError((err instanceof Error ? err.message : "تعذر حفظ المنتجات.") + " تم حفظ " + imported + " منتجاً قبل التوقف؛ يمكن إعادة المحاولة بأمان.");
-    } finally { setSamacardImportBusy(false); }
+      setAlayhamcellError((err instanceof Error ? err.message : "تعذر حفظ المنتجات.") + " تم حفظ " + imported + " منتجاً قبل التوقف؛ يمكن إعادة المحاولة بأمان.");
+    } finally { setAlayhamcellImportBusy(false); }
   }
 
-  function exportSavedSamacardCsv() {
-    if (!savedSamacardProducts.length) { setSamacardError("لا توجد منتجات محفوظة لتصديرها. اعرض المنتجات المحفوظة أولاً."); return; }
+  function exportSavedAlayhamcellCsv() {
+    if (!savedAlayhamcellProducts.length) { setAlayhamcellError("لا توجد منتجات محفوظة لتصديرها. اعرض المنتجات المحفوظة أولاً."); return; }
     const columns = [
       ["معرّف المورد", "providerProductId"],
       ["اسم المنتج الأصلي", "name"],
       ["الاسم العربي", "nameAr"],
       ["القسم الأصلي", "categoryName"],
       ["القسم بالعربية", "categoryNameAr"],
-      ["سعر المورد USD", "supplierPriceUsd"],
+      ["سعر المورد", "supplierPrice"],
       ["العملة", "supplierCurrency"],
       ["متاح", "available"],
       ["نوع المنتج", "productType"],
@@ -1718,25 +1731,25 @@ export default function App() {
       return '"' + raw.replace(/"/g, '""') + '"';
     };
     const rows = [columns.map(([label]) => cell(label)).join(",")];
-    for (const item of savedSamacardProducts) {
+    for (const item of savedAlayhamcellProducts) {
       rows.push(columns.map(([, key]) => cell((item as any)[key])).join(","));
     }
     const blob = new Blob(["\uFEFF" + rows.join("\r\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "samacard-catalog-review-" + new Date().toISOString().slice(0, 10) + ".csv";
+    link.download = "alayhamcell-catalog-review-" + new Date().toISOString().slice(0, 10) + ".csv";
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    setSamacardNotice("تم تجهيز ملف CSV لجميع المنتجات المحفوظة وعددها " + savedSamacardProducts.length.toLocaleString("ar") + ". لم يتم تعديل قاعدة البيانات.");
+    setAlayhamcellNotice("تم تجهيز ملف CSV لجميع المنتجات المحفوظة وعددها " + savedAlayhamcellProducts.length.toLocaleString("ar") + ". لم يتم تعديل قاعدة البيانات.");
   }
 
   async function importSavedArabicCsv(file: File) {
-    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
-    if (!savedSamacardProducts.length) { setSamacardError("اعرض المنتجات المحفوظة أولاً قبل استيراد التعريب."); return; }
-    setSavedArabicImportBusy(true); setSamacardError(""); setSamacardNotice("");
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (!savedAlayhamcellProducts.length) { setAlayhamcellError("اعرض المنتجات المحفوظة أولاً قبل استيراد التعريب."); return; }
+    setSavedArabicImportBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
       const source = (await file.text()).replace(/^\uFEFF/, "");
       const rows: string[][] = [];
@@ -1764,7 +1777,7 @@ export default function App() {
       const nameIndex = headers.indexOf("الاسم العربي");
       const categoryIndex = headers.indexOf("القسم بالعربية");
       if (idIndex < 0 || nameIndex < 0 || categoryIndex < 0) throw new Error("عناوين الأعمدة غير مطابقة. استخدم ملف CSV الذي صدر من لوحة المتجر ولا تغيّر أسماء الأعمدة.");
-      const bySupplierId = new Map(savedSamacardProducts.map((item: any) => [String(item.providerProductId), item]));
+      const bySupplierId = new Map(savedAlayhamcellProducts.map((item: any) => [String(item.providerProductId), item]));
       const updates = new Map<string, { item: any; nameAr: string; categoryNameAr: string }>();
       for (let index = 1; index < rows.length; index++) {
         const values = rows[index];
@@ -1793,21 +1806,21 @@ export default function App() {
         }
         await batch.commit();
       }
-      setSavedSamacardProducts(current => current.map((item: any) => {
+      setSavedAlayhamcellProducts(current => current.map((item: any) => {
         const update = updates.get(item.id);
         return update ? { ...item, nameAr: update.nameAr, categoryNameAr: update.categoryNameAr, reviewStatus: "arabic_reviewed" } : item;
       }));
-      setSamacardNotice("تم استيراد التعريب وحفظه لـ " + entries.length.toLocaleString("ar") + " منتجاً في قائمة المراجعة فقط. لم يتم نشر الخدمات للعملاء.");
+      setAlayhamcellNotice("تم استيراد التعريب وحفظه لـ " + entries.length.toLocaleString("ar") + " منتجاً في قائمة المراجعة فقط. لم يتم نشر الخدمات للعملاء.");
     } catch (err) {
-      setSamacardError(err instanceof Error ? err.message : "تعذر استيراد ملف التعريب.");
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر استيراد ملف التعريب.");
     } finally { setSavedArabicImportBusy(false); }
   }
 
-  async function saveSavedSamacardArabic(item: any) {
-    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
+  async function saveSavedAlayhamcellArabic(item: any) {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
     const draft = savedArabicDrafts[item.id] || { nameAr: item.nameAr || "", categoryNameAr: item.categoryNameAr || "" };
-    if (!draft.nameAr.trim()) { setSamacardError("اكتب الاسم العربي للمنتج قبل الحفظ."); return; }
-    setSavedArabicBusyId(item.id); setSamacardError(""); setSamacardNotice("");
+    if (!draft.nameAr.trim()) { setAlayhamcellError("اكتب الاسم العربي للمنتج قبل الحفظ."); return; }
+    setSavedArabicBusyId(item.id); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
       await updateDoc(doc(db, "supplierCatalogStaging", item.id), {
         nameAr: draft.nameAr.trim(),
@@ -1816,28 +1829,28 @@ export default function App() {
         arabicReviewedAt: serverTimestamp(),
         arabicReviewedBy: user.uid
       });
-      setSavedSamacardProducts(current => current.map(product => product.id === item.id ? { ...product, nameAr: draft.nameAr.trim(), categoryNameAr: draft.categoryNameAr.trim(), reviewStatus: "arabic_reviewed" } : product));
-      setSamacardNotice("تم حفظ التعريب ضمن قائمة المراجعة فقط. لم يتم نشر المنتج للعملاء.");
+      setSavedAlayhamcellProducts(current => current.map(product => product.id === item.id ? { ...product, nameAr: draft.nameAr.trim(), categoryNameAr: draft.categoryNameAr.trim(), reviewStatus: "arabic_reviewed" } : product));
+      setAlayhamcellNotice("تم حفظ التعريب ضمن قائمة المراجعة فقط. لم يتم نشر المنتج للعملاء.");
     } catch (err) {
-      setSamacardError(err instanceof Error ? err.message : "تعذر حفظ الاسم العربي.");
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر حفظ الاسم العربي.");
     } finally { setSavedArabicBusyId(null); }
   }
 
-  async function loadSavedSamacardProducts() {
-    if (!user || profile?.role !== "admin") { setSamacardError("هذه العملية متاحة للمدير فقط."); return; }
-    setSavedSamacardBusy(true); setSamacardError(""); setSamacardNotice("");
+  async function loadSavedAlayhamcellProducts() {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    setSavedAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
       const snapshot = await getDocs(collection(db, "supplierCatalogStaging"));
       const products = snapshot.docs
         .map(item => ({ id: item.id, ...item.data() }))
-        .filter((item: any) => item.provider === "samacard")
+        .filter((item: any) => item.provider === "alayhamcell")
         .sort((a: any, b: any) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
-      setSavedSamacardProducts(products);
-      setSavedSamacardPage(1);
-      setSamacardNotice("تمت قراءة المنتجات المحفوظة فعلياً من قاعدة البيانات: " + products.length.toLocaleString("ar") + " منتجاً.");
+      setSavedAlayhamcellProducts(products);
+      setSavedAlayhamcellPage(1);
+      setAlayhamcellNotice("تمت قراءة المنتجات المحفوظة فعلياً من قاعدة البيانات: " + products.length.toLocaleString("ar") + " منتجاً.");
     } catch (err) {
-      setSamacardError(err instanceof Error ? err.message : "تعذرت قراءة قائمة المنتجات المحفوظة.");
-    } finally { setSavedSamacardBusy(false); }
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذرت قراءة قائمة المنتجات المحفوظة.");
+    } finally { setSavedAlayhamcellBusy(false); }
   }
 
 
@@ -2020,20 +2033,20 @@ export default function App() {
         </div>}
       </section>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "apiPricing" ? "" : "secondary"} onClick={() => setAdminTab("apiPricing")}>تسعير API والأرباح</button><button className={adminTab === "samacardCatalog" ? "" : "secondary"} onClick={() => { setAdminTab("samacardCatalog"); setSamacardPage(1); }}>كتالوج سما كارد</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
+      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "apiPricing" ? "" : "secondary"} onClick={() => setAdminTab("apiPricing")}>تسعير API والأرباح</button><button className={adminTab === "alayhamcellCatalog" ? "" : "secondary"} onClick={() => { setAdminTab("alayhamcellCatalog"); setAlayhamcellPage(1); }}>كتالوج AlayhamCell</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
       {profile?.role === "admin" && adminTab === "apiPricing" ? <>
         <h3>تسعير API وهامش الربح</h3>
         <section className="page-card">
-          <h4>اتصال سما كارد — قراءة فقط</h4>
+          <h4>اتصال AlayhamCell — قراءة فقط</h4>
           <p className="muted">يستخدم المفتاح السري المحفوظ على Render. هذه الأزرار تقرأ بيانات الحساب والمنتجات فقط؛ لا تنشئ طلبات شراء ولا تخصم رصيداً.</p>
           <div className="service-actions">
-            <button type="button" disabled={samacardBusy} onClick={() => loadSamacardData("profile")}>{samacardBusy ? "جارٍ الاتصال..." : "فحص الاتصال وقراءة الرصيد"}</button>
-            <button type="button" className="secondary" disabled={samacardBusy} onClick={() => loadSamacardData("products")}>جلب كتالوج المنتجات</button>
+            <button type="button" disabled={alayhamcellBusy} onClick={() => loadAlayhamcellData("profile")}>{alayhamcellBusy ? "جارٍ الاتصال..." : "فحص الاتصال وقراءة الرصيد"}</button>
+            <button type="button" className="secondary" disabled={alayhamcellBusy} onClick={() => loadAlayhamcellData("products")}>جلب كتالوج المنتجات</button>
           </div>
-          {samacardError && <p className="error">{samacardError}</p>}
-          {samacardNotice && <p className="notice">{samacardNotice}</p>}
-          {samacardProfile && <div className="page-card"><b>بيانات حساب المورد</b><p>الرصيد: {samacardProfile.balance ?? "غير متوفر"} USD</p><p>البريد: {samacardProfile.email ?? "غير متوفر"}</p></div>}
-          {samacardProducts.length > 0 && <div className="page-card"><b>المنتجات المسترجعة: {samacardProducts.length}</b><div className="table-wrap"><table><thead><tr><th>معرّف المورد</th><th>اسم المنتج الأصلي</th><th>الاسم العربي</th><th>القسم الأصلي</th><th>القسم بالعربية</th><th>حفظ التعريب</th><th>سعر المورد USD</th><th>الحالة</th></tr></thead><tbody>{samacardProducts.slice(0, 100).map((item: any, index: number) => <tr key={String(item.id ?? index)}><td>{item.id ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.category_name ?? "—"}</td><td>{item.price ?? "—"}</td><td>{item.available === false ? "غير متاح" : "متاح"}</td></tr>)}</tbody></table></div>{samacardProducts.length > 100 && <p className="muted">يعرض أول 100 منتج فقط في هذه الشاشة.</p>}</div>}
+          {alayhamcellError && <p className="error">{alayhamcellError}</p>}
+          {alayhamcellNotice && <p className="notice">{alayhamcellNotice}</p>}
+          {alayhamcellProfile && <div className="page-card"><b>بيانات حساب المورد</b><p>الرصيد: {alayhamcellProfile.balance ?? "غير متوفر"} {alayhamcellCurrency || "عملة غير محددة"}</p><p>البريد: {alayhamcellProfile.email ?? "غير متوفر"}</p></div>}
+          {alayhamcellProducts.length > 0 && <div className="page-card"><b>المنتجات المسترجعة: {alayhamcellProducts.length}</b><div className="table-wrap"><table><thead><tr><th>معرّف المورد</th><th>اسم المنتج الأصلي</th><th>الاسم العربي</th><th>القسم الأصلي</th><th>القسم بالعربية</th><th>حفظ التعريب</th><th>سعر المورد</th><th>الحالة</th></tr></thead><tbody>{alayhamcellProducts.slice(0, 100).map((item: any, index: number) => <tr key={String(item.id ?? index)}><td>{item.id ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.category_name ?? "—"}</td><td>{item.price ?? "—"}</td><td>{item.available === false ? "غير متاح" : "متاح"}</td></tr>)}</tbody></table></div>{alayhamcellProducts.length > 100 && <p className="muted">يعرض أول 100 منتج فقط في هذه الشاشة.</p>}</div>}
         </section>
 
         <section className="page-card">
@@ -2063,45 +2076,45 @@ export default function App() {
             <button disabled={busy}>حفظ إعدادات تسعير API</button>
           </form>
         </section>
-      </> : profile?.role === "admin" && adminTab === "samacardCatalog" ? <>
-        <h3>كتالوج سما كارد</h3>
+      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <>
+        <h3>كتالوج AlayhamCell</h3>
         <section className="page-card">
           <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. المنتجات هنا لا تظهر للعملاء ولا تتحول إلى خدمات قابلة للشراء تلقائياً.</p>
           <div className="service-actions">
-            <button type="button" disabled={samacardBusy} onClick={() => loadSamacardData("products")}>{samacardBusy ? "جارٍ جلب الكتالوج..." : "تحديث كتالوج المورد"}</button>
-            <button type="button" className="secondary" disabled={!samacardSelectedIds.length || samacardImportBusy} onClick={importSelectedSamacardProducts}>{samacardImportBusy ? "جارٍ حفظ المنتجات..." : "حفظ المحدد في قائمة المراجعة (" + samacardSelectedIds.length + ")"}</button>
-            <button type="button" disabled={!samacardProducts.length || samacardImportBusy} onClick={importAllSamacardProducts}>{samacardImportBusy ? "جارٍ استيراد الكتالوج..." : "استيراد جميع المنتجات (" + samacardProducts.length + ")"}</button>
-            <button type="button" className="secondary" disabled={!samacardSelectedIds.length} onClick={() => setSamacardSelectedIds([])}>إلغاء التحديد</button>
+            <button type="button" disabled={alayhamcellBusy} onClick={() => loadAlayhamcellData("products")}>{alayhamcellBusy ? "جارٍ جلب الكتالوج..." : "تحديث كتالوج المورد"}</button>
+            <button type="button" className="secondary" disabled={!alayhamcellSelectedIds.length || alayhamcellImportBusy} onClick={importSelectedAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ حفظ المنتجات..." : "حفظ المحدد في قائمة المراجعة (" + alayhamcellSelectedIds.length + ")"}</button>
+            <button type="button" disabled={!alayhamcellProducts.length || alayhamcellImportBusy} onClick={importAllAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ استيراد الكتالوج..." : "استيراد جميع المنتجات (" + alayhamcellProducts.length + ")"}</button>
+            <button type="button" className="secondary" disabled={!alayhamcellSelectedIds.length} onClick={() => setAlayhamcellSelectedIds([])}>إلغاء التحديد</button>
           </div>
-          {samacardError && <p className="error">{samacardError}</p>}
-          {samacardNotice && <p className="notice">{samacardNotice}</p>}
-          {samacardProducts.length > 0 ? <>
+          {alayhamcellError && <p className="error">{alayhamcellError}</p>}
+          {alayhamcellNotice && <p className="notice">{alayhamcellNotice}</p>}
+          {alayhamcellProducts.length > 0 ? <>
             <div className="two">
-              <label>بحث بالاسم أو المعرّف أو النوع<input type="search" value={samacardSearch} onChange={e => { setSamacardSearch(e.target.value); setSamacardPage(1); }} placeholder="اكتب اسم المنتج أو رقمه..." /></label>
-              <label>القسم<select value={samacardCategory} onChange={e => { setSamacardCategory(e.target.value); setSamacardPage(1); }}><option value="all">كل الأقسام</option>{samacardCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+              <label>بحث بالاسم أو المعرّف أو النوع<input type="search" value={alayhamcellSearch} onChange={e => { setAlayhamcellSearch(e.target.value); setAlayhamcellPage(1); }} placeholder="اكتب اسم المنتج أو رقمه..." /></label>
+              <label>القسم<select value={alayhamcellCategory} onChange={e => { setAlayhamcellCategory(e.target.value); setAlayhamcellPage(1); }}><option value="all">كل الأقسام</option>{alayhamcellCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
             </div>
-            <label className="checkbox-label"><input type="checkbox" checked={samacardShowUnavailable} onChange={e => { setSamacardShowUnavailable(e.target.checked); setSamacardPage(1); }} /> عرض المنتجات غير المتاحة أيضاً</label>
+            <label className="checkbox-label"><input type="checkbox" checked={alayhamcellShowUnavailable} onChange={e => { setAlayhamcellShowUnavailable(e.target.checked); setAlayhamcellPage(1); }} /> عرض المنتجات غير المتاحة أيضاً</label>
             <div className="admin-orders-total">
-              <strong>المعروض: {samacardFilteredProducts.length.toLocaleString("ar")} من أصل {samacardProducts.length.toLocaleString("ar")} · المحدد: {samacardSelectedIds.length.toLocaleString("ar")}</strong>
-              <button type="button" className="secondary small" disabled={!samacardVisibleProducts.length} onClick={() => setSamacardSelectedIds(current => Array.from(new Set([...current, ...samacardVisibleProducts.map(item => String(item.id))])))}>تحديد الصفحة الحالية</button>
+              <strong>المعروض: {alayhamcellFilteredProducts.length.toLocaleString("ar")} من أصل {alayhamcellProducts.length.toLocaleString("ar")} · المحدد: {alayhamcellSelectedIds.length.toLocaleString("ar")}</strong>
+              <button type="button" className="secondary small" disabled={!alayhamcellVisibleProducts.length} onClick={() => setAlayhamcellSelectedIds(current => Array.from(new Set([...current, ...alayhamcellVisibleProducts.map(item => String(item.id))])))}>تحديد الصفحة الحالية</button>
             </div>
             <div className="table-wrap">
-              <table><thead><tr><th>اختيار</th><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد USD</th><th>النوع</th><th>التوفر</th><th>المعاملات / الكميات</th></tr></thead>
-                <tbody>{samacardVisibleProducts.map((item: any, index: number) => {
+              <table><thead><tr><th>اختيار</th><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد</th><th>النوع</th><th>التوفر</th><th>المعاملات / الكميات</th></tr></thead>
+                <tbody>{alayhamcellVisibleProducts.map((item: any, index: number) => {
                   const id = String(item.id ?? "missing-" + index);
                   const unavailable = item.available === false || item.available === 0 || item.available === "0" || item.available === "false";
                   return <tr key={id}>
-                    <td><input aria-label={"تحديد المنتج " + id} type="checkbox" checked={samacardSelectedIds.includes(id)} onChange={e => setSamacardSelectedIds(current => e.target.checked ? Array.from(new Set([...current, id])) : current.filter(value => value !== id))} /></td>
-                    <td>{item.id ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.category_name ?? "غير مصنف"}</td><td>{item.price ?? "—"}</td><td>{item.product_type ?? "—"}</td><td>{unavailable ? "غير متاح" : "متاح"}</td>
+                    <td><input aria-label={"تحديد المنتج " + id} type="checkbox" checked={alayhamcellSelectedIds.includes(id)} onChange={e => setAlayhamcellSelectedIds(current => e.target.checked ? Array.from(new Set([...current, id])) : current.filter(value => value !== id))} /></td>
+                    <td>{item.id ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.category_name ?? item.categor_name ?? "غير مصنف"}</td><td>{item.price ?? "—"}</td><td>{item.product_type ?? "—"}</td><td>{unavailable ? "غير متاح" : "متاح"}</td>
                     <td><details><summary>عرض التفاصيل</summary><small>params: {JSON.stringify(item.params ?? {})}</small><br /><small>qty_values: {JSON.stringify(item.qty_values ?? [])}</small></details></td>
                   </tr>;
                 })}</tbody>
               </table>
             </div>
             <div className="service-actions">
-              <button type="button" className="secondary" disabled={samacardPage <= 1} onClick={() => setSamacardPage(page => Math.max(1, page - 1))}>السابق</button>
-              <span className="muted">صفحة {samacardPage} من {samacardPageCount}</span>
-              <button type="button" className="secondary" disabled={samacardPage >= samacardPageCount} onClick={() => setSamacardPage(page => Math.min(samacardPageCount, page + 1))}>التالي</button>
+              <button type="button" className="secondary" disabled={alayhamcellPage <= 1} onClick={() => setAlayhamcellPage(page => Math.max(1, page - 1))}>السابق</button>
+              <span className="muted">صفحة {alayhamcellPage} من {alayhamcellPageCount}</span>
+              <button type="button" className="secondary" disabled={alayhamcellPage >= alayhamcellPageCount} onClick={() => setAlayhamcellPage(page => Math.min(alayhamcellPageCount, page + 1))}>التالي</button>
             </div>
           </> : <p className="muted">لم يتم تحميل كتالوج المورد بعد. اضغط «تحديث كتالوج المورد» لقراءته.</p>}
         </section>
@@ -2110,30 +2123,30 @@ export default function App() {
           <p className="muted">هذه القراءة من قاعدة بيانات المتجر نفسها، وليست من قائمة المورد المباشرة. لا يتم تعديل المنتجات أو نشرها عند عرضها.</p>
           <p className="muted">معاينة الأسعار أدناه للمدير فقط: تكلفة المورد بالدولار تُحوّل بسعر الصرف المحفوظ، ثم تُعرض زيادة النسبة العامة الحالية. إذا لم يكن سعر الصرف محفوظاً فلن نحسب سعراً. هذه أرقام تقديرية للمعاينة فقط ولا تُحفظ ولا تُنشر للعملاء.</p>
           <div className="service-actions">
-            <button type="button" disabled={savedSamacardBusy} onClick={loadSavedSamacardProducts}>{savedSamacardBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
-            <button type="button" className="secondary" disabled={!savedSamacardProducts.length || savedSamacardBusy} onClick={exportSavedSamacardCsv}>تصدير كل المنتجات المحفوظة CSV</button>
-            <button type="button" className="secondary" disabled={!savedSamacardProducts.length || savedArabicImportBusy || savedSamacardBusy} onClick={() => arabicCsvInputRef.current?.click()}>{savedArabicImportBusy ? "جارٍ استيراد التعريب..." : "استيراد ملف التعريب CSV"}</button><input ref={arabicCsvInputRef} type="file" accept=".csv,text/csv,application/vnd.ms-excel" style={{ display: "none" }} disabled={!savedSamacardProducts.length || savedArabicImportBusy || savedSamacardBusy} onChange={e => { const file = e.currentTarget.files?.[0]; if (file) void importSavedArabicCsv(file); e.currentTarget.value = ""; }} />
+            <button type="button" disabled={savedAlayhamcellBusy} onClick={loadSavedAlayhamcellProducts}>{savedAlayhamcellBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
+            <button type="button" className="secondary" disabled={!savedAlayhamcellProducts.length || savedAlayhamcellBusy} onClick={exportSavedAlayhamcellCsv}>تصدير كل المنتجات المحفوظة CSV</button>
+            <button type="button" className="secondary" disabled={!savedAlayhamcellProducts.length || savedArabicImportBusy || savedAlayhamcellBusy} onClick={() => arabicCsvInputRef.current?.click()}>{savedArabicImportBusy ? "جارٍ استيراد التعريب..." : "استيراد ملف التعريب CSV"}</button><input ref={arabicCsvInputRef} type="file" accept=".csv,text/csv,application/vnd.ms-excel" style={{ display: "none" }} disabled={!savedAlayhamcellProducts.length || savedArabicImportBusy || savedAlayhamcellBusy} onChange={e => { const file = e.currentTarget.files?.[0]; if (file) void importSavedArabicCsv(file); e.currentTarget.value = ""; }} />
           </div>
-          {savedSamacardProducts.length > 0 && <>
+          {savedAlayhamcellProducts.length > 0 && <>
             <div className="admin-orders-total">
-              <strong>إجمالي المحفوظ: {savedSamacardProducts.length.toLocaleString("ar")} · المتاح: {savedSamacardProducts.filter((item: any) => item.available === true).length.toLocaleString("ar")} · غير المتاح: {savedSamacardProducts.filter((item: any) => item.available !== true).length.toLocaleString("ar")}</strong>
-              <strong>اسم عربي جاهز: {savedSamacardProducts.filter((item: any) => String(item.nameAr || "").trim()).length.toLocaleString("ar")}</strong>
-              <strong>قسم عربي جاهز: {savedSamacardProducts.filter((item: any) => String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
-              <strong>مكتمل التعريب: {savedSamacardProducts.filter((item: any) => String(item.nameAr || "").trim() && String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
-              <strong>يحتاج تعريب: {savedSamacardProducts.filter((item: any) => !String(item.nameAr || "").trim() || !String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
-              <strong>يحتاج تدقيق جودة: {savedSamacardProducts.filter((item: any) => { const n = String(item.nameAr || "").trim(); const c = String(item.categoryNameAr || "").trim(); const genericName = n.startsWith("منتج ") || n.startsWith("خدمة ") || (n.length > 0 && !/[\u0600-\u06FF]/.test(n) && /[A-Za-z]/.test(n)); const genericCategory = c.startsWith("قسم ") && /[A-Za-z]/.test(String(item.categoryName || "")); return genericName || genericCategory; }).length.toLocaleString("ar")}</strong>
+              <strong>إجمالي المحفوظ: {savedAlayhamcellProducts.length.toLocaleString("ar")} · المتاح: {savedAlayhamcellProducts.filter((item: any) => item.available === true).length.toLocaleString("ar")} · غير المتاح: {savedAlayhamcellProducts.filter((item: any) => item.available !== true).length.toLocaleString("ar")}</strong>
+              <strong>اسم عربي جاهز: {savedAlayhamcellProducts.filter((item: any) => String(item.nameAr || "").trim()).length.toLocaleString("ar")}</strong>
+              <strong>قسم عربي جاهز: {savedAlayhamcellProducts.filter((item: any) => String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
+              <strong>مكتمل التعريب: {savedAlayhamcellProducts.filter((item: any) => String(item.nameAr || "").trim() && String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
+              <strong>يحتاج تعريب: {savedAlayhamcellProducts.filter((item: any) => !String(item.nameAr || "").trim() || !String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
+              <strong>يحتاج تدقيق جودة: {savedAlayhamcellProducts.filter((item: any) => { const n = String(item.nameAr || "").trim(); const c = String(item.categoryNameAr || "").trim(); const genericName = n.startsWith("منتج ") || n.startsWith("خدمة ") || (n.length > 0 && !/[\u0600-\u06FF]/.test(n) && /[A-Za-z]/.test(n)); const genericCategory = c.startsWith("قسم ") && /[A-Za-z]/.test(String(item.categoryName || "")); return genericName || genericCategory; }).length.toLocaleString("ar")}</strong>
             </div>
             <section className="page-card">
               <h4>تدقيق جاهزية الكتالوج</h4>
               <p className="muted">فحص آلي للحقول المحفوظة فقط؛ لا يغيّر المنتجات ولا يحوّلها إلى خدمات.</p>
               <div className="admin-orders-total">
-                <strong>بدون سعر: {savedSamacardProducts.filter((item: any) => item.supplierPriceUsd === null || item.supplierPriceUsd === undefined || String(item.supplierPriceUsd).trim() === "" || !Number.isFinite(Number(item.supplierPriceUsd)) || Number(item.supplierPriceUsd) <= 0).length.toLocaleString("ar")}</strong>
-                <strong>لديها معاملات: {savedSamacardProducts.filter((item: any) => item.params !== null && item.params !== undefined && item.params !== "" && (typeof item.params !== "object" || Object.keys(item.params).length > 0)).length.toLocaleString("ar")}</strong>
-                <strong>لديها كميات محددة: {savedSamacardProducts.filter((item: any) => item.qtyValues !== null && item.qtyValues !== undefined && item.qtyValues !== "" && (!Array.isArray(item.qtyValues) || item.qtyValues.length > 0)).length.toLocaleString("ar")}</strong>
-                <strong>منتجات فرعية: {savedSamacardProducts.filter((item: any) => item.parentId !== null && item.parentId !== undefined && String(item.parentId).trim() !== "").length.toLocaleString("ar")}</strong>
+                <strong>بدون سعر: {savedAlayhamcellProducts.filter((item: any) => item.supplierPrice === null || item.supplierPrice === undefined || String(item.supplierPrice).trim() === "" || !Number.isFinite(Number(item.supplierPrice)) || Number(item.supplierPrice) <= 0).length.toLocaleString("ar")}</strong>
+                <strong>لديها معاملات: {savedAlayhamcellProducts.filter((item: any) => item.params !== null && item.params !== undefined && item.params !== "" && (typeof item.params !== "object" || Object.keys(item.params).length > 0)).length.toLocaleString("ar")}</strong>
+                <strong>لديها كميات محددة: {savedAlayhamcellProducts.filter((item: any) => item.qtyValues !== null && item.qtyValues !== undefined && item.qtyValues !== "" && (!Array.isArray(item.qtyValues) || item.qtyValues.length > 0)).length.toLocaleString("ar")}</strong>
+                <strong>منتجات فرعية: {savedAlayhamcellProducts.filter((item: any) => item.parentId !== null && item.parentId !== undefined && String(item.parentId).trim() !== "").length.toLocaleString("ar")}</strong>
               </div>
               <div className="table-wrap"><table><thead><tr><th>نوع المنتج لدى المورد</th><th>العدد</th><th>المتاح</th></tr></thead>
-                <tbody>{Array.from(savedSamacardProducts.reduce((map: Map<string, any>, item: any) => {
+                <tbody>{Array.from(savedAlayhamcellProducts.reduce((map: Map<string, any>, item: any) => {
                   const type = String(item.productType || "نوع غير محدد");
                   const row = map.get(type) || { total: 0, available: 0 };
                   row.total += 1;
@@ -2147,7 +2160,7 @@ export default function App() {
               <h4>توزيع المنتجات حسب أقسام المورد</h4>
               <p className="muted">ملخص تلقائي من المنتجات المحفوظة. نحتفظ باسم القسم الأصلي كما أرسله المورد إلى أن نعتمد أسماء العرض العربية.</p>
               <div className="table-wrap"><table><thead><tr><th>القسم الأصلي</th><th>عدد المنتجات</th><th>المتاح</th><th>غير المتاح</th></tr></thead>
-                <tbody>{Array.from(savedSamacardProducts.reduce((map: Map<string, any>, item: any) => {
+                <tbody>{Array.from(savedAlayhamcellProducts.reduce((map: Map<string, any>, item: any) => {
                   const category = String(item.categoryName || "غير مصنف");
                   const row = map.get(category) || { total: 0, available: 0, unavailable: 0 };
                   row.total += 1;
@@ -2157,28 +2170,28 @@ export default function App() {
                 }, new Map<string, any>()).entries()).sort((a: any, b: any) => b[1].total - a[1].total).map(([category, counts]: any) => <tr key={category}><td>{category}</td><td>{counts.total.toLocaleString("ar")}</td><td>{counts.available.toLocaleString("ar")}</td><td>{counts.unavailable.toLocaleString("ar")}</td></tr>)}</tbody>
               </table></div>
             </section>
-            <label>تصفية حسب القسم<select value={savedSamacardCategory} onChange={e => { setSavedSamacardCategory(e.target.value); setSavedSamacardPage(1); }}><option value="all">كل الأقسام</option>{Array.from(new Set(savedSamacardProducts.map((item: any) => String(item.categoryName || "غير مصنف")))).sort((a: string, b: string) => a.localeCompare(b, "ar")).map((category: string) => <option key={category} value={category}>{category}</option>)}</select></label>
-            <label>بحث في المنتجات المحفوظة<input type="search" value={savedSamacardSearch} onChange={e => { setSavedSamacardSearch(e.target.value); setSavedSamacardPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
+            <label>تصفية حسب القسم<select value={savedAlayhamcellCategory} onChange={e => { setSavedAlayhamcellCategory(e.target.value); setSavedAlayhamcellPage(1); }}><option value="all">كل الأقسام</option>{Array.from(new Set(savedAlayhamcellProducts.map((item: any) => String(item.categoryName || "غير مصنف")))).sort((a: string, b: string) => a.localeCompare(b, "ar")).map((category: string) => <option key={category} value={category}>{category}</option>)}</select></label>
+            <label>بحث في المنتجات المحفوظة<input type="search" value={savedAlayhamcellSearch} onChange={e => { setSavedAlayhamcellSearch(e.target.value); setSavedAlayhamcellPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
             <div className="table-wrap">
-              <table><thead><tr><th>معرّف المورد</th><th>الاسم الأصلي</th><th>الاسم العربي</th><th>القسم الأصلي</th><th>القسم بالعربية</th><th>إجراء</th><th>سعر المورد USD</th><th>التكلفة TRY</th><th>تقديري مع زيادة {apiMarkupPercent}%</th><th>التوفر</th><th>حالة المراجعة</th><th>فحص الترجمة</th></tr></thead>
-                <tbody>{savedSamacardProducts.filter((item: any) => {
-                  const term = savedSamacardSearch.trim().toLowerCase();
-                  return (savedSamacardCategory === "all" || String(item.categoryName || "غير مصنف") === savedSamacardCategory) && (!term || [item.providerProductId, item.name, item.nameAr, item.categoryName, item.categoryNameAr, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
-                }).slice((savedSamacardPage - 1) * 50, savedSamacardPage * 50).map((item: any) => <tr key={item.id}>
+              <table><thead><tr><th>معرّف المورد</th><th>الاسم الأصلي</th><th>الاسم العربي</th><th>القسم الأصلي</th><th>القسم بالعربية</th><th>إجراء</th><th>سعر المورد</th><th>عملة المورد</th><th>التكلفة TRY</th><th>تقديري مع زيادة {apiMarkupPercent}%</th><th>التوفر</th><th>حالة المراجعة</th><th>فحص الترجمة</th></tr></thead>
+                <tbody>{savedAlayhamcellProducts.filter((item: any) => {
+                  const term = savedAlayhamcellSearch.trim().toLowerCase();
+                  return (savedAlayhamcellCategory === "all" || String(item.categoryName || "غير مصنف") === savedAlayhamcellCategory) && (!term || [item.providerProductId, item.name, item.nameAr, item.categoryName, item.categoryNameAr, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
+                }).slice((savedAlayhamcellPage - 1) * 50, savedAlayhamcellPage * 50).map((item: any) => <tr key={item.id}>
                   <td>{item.providerProductId ?? "—"}</td><td>{item.name ?? "—"}</td>
                   <td><input aria-label={"الاسم العربي للمنتج " + item.name} value={(savedArabicDrafts[item.id]?.nameAr ?? item.nameAr ?? "")} onChange={e => setSavedArabicDrafts(current => ({ ...current, [item.id]: { nameAr: e.target.value, categoryNameAr: current[item.id]?.categoryNameAr ?? item.categoryNameAr ?? "" } }))} placeholder="أدخل الاسم العربي" /></td>
                   <td>{item.categoryName ?? "غير مصنف"}</td>
                   <td><input aria-label={"اسم القسم بالعربية " + item.categoryName} value={(savedArabicDrafts[item.id]?.categoryNameAr ?? item.categoryNameAr ?? "")} onChange={e => setSavedArabicDrafts(current => ({ ...current, [item.id]: { nameAr: current[item.id]?.nameAr ?? item.nameAr ?? "", categoryNameAr: e.target.value } }))} placeholder="اسم القسم بالعربية" /></td>
-                  <td><button type="button" className="secondary small" disabled={savedArabicBusyId === item.id} onClick={() => saveSavedSamacardArabic(item)}>{savedArabicBusyId === item.id ? "جارٍ الحفظ..." : item.reviewStatus === "arabic_reviewed" ? "تحديث التعريب" : "حفظ التعريب"}</button></td>
-                  <td>{item.supplierPriceUsd ?? "—"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry, "TRY") : "أدخل سعر الصرف"}</td><td>{exchangeRates && Number.isFinite(Number(item.supplierPriceUsd)) && Number(item.supplierPriceUsd) > 0 ? money(Number(item.supplierPriceUsd) * exchangeRates.usdToTry * (1 + Math.max(0, Number(apiMarkupPercent) || 0) / 100), "TRY") : "غير محسوب"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
+                  <td><button type="button" className="secondary small" disabled={savedArabicBusyId === item.id} onClick={() => saveSavedAlayhamcellArabic(item)}>{savedArabicBusyId === item.id ? "جارٍ الحفظ..." : item.reviewStatus === "arabic_reviewed" ? "تحديث التعريب" : "حفظ التعريب"}</button></td>
+                  <td>{item.supplierPrice ?? "—"}</td><td>{item.supplierCurrency || "غير محددة"}</td><td>{Number.isFinite(Number(item.supplierPrice)) && Number(item.supplierPrice) > 0 && (item.supplierCurrency === "TRY" || (item.supplierCurrency === "USD" && exchangeRates)) ? money(Number(item.supplierPrice) * (item.supplierCurrency === "USD" ? exchangeRates!.usdToTry : 1), "TRY") : "لا يمكن التحويل"}</td><td>{Number.isFinite(Number(item.supplierPrice)) && Number(item.supplierPrice) > 0 && (item.supplierCurrency === "TRY" || (item.supplierCurrency === "USD" && exchangeRates)) ? money(Number(item.supplierPrice) * (item.supplierCurrency === "USD" ? exchangeRates!.usdToTry : 1) * (1 + Math.max(0, Number(apiMarkupPercent) || 0) / 100), "TRY") : "غير محسوب"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
                   <td>{(String(item.nameAr || "").trim().startsWith("منتج ") || String(item.nameAr || "").trim().startsWith("خدمة ") || (!!String(item.nameAr || "").trim() && !/[\u0600-\u06FF]/.test(String(item.nameAr || "")) && /[A-Za-z]/.test(String(item.nameAr || ""))) || (String(item.categoryNameAr || "").trim().startsWith("قسم ") && /[A-Za-z]/.test(String(item.categoryName || "")))) ? "يحتاج تدقيق" : "اجتاز الفحص الأولي"}</td>
                 </tr>)}</tbody>
               </table>
             </div>
             <div className="service-actions">
-              <button type="button" className="secondary" disabled={savedSamacardPage <= 1} onClick={() => setSavedSamacardPage(page => Math.max(1, page - 1))}>السابق</button>
-              <span className="muted">صفحة {savedSamacardPage} من {Math.max(1, Math.ceil(savedSamacardProducts.filter((item: any) => { const term = savedSamacardSearch.trim().toLowerCase(); return (savedSamacardCategory === "all" || String(item.categoryName || "غير مصنف") === savedSamacardCategory) && (!term || [item.providerProductId, item.name, item.nameAr, item.categoryName, item.categoryNameAr, item.productType].some(value => String(value ?? "").toLowerCase().includes(term))); }).length / 50))}</span>
-              <button type="button" className="secondary" disabled={savedSamacardPage >= Math.max(1, Math.ceil(savedSamacardProducts.filter((item: any) => { const term = savedSamacardSearch.trim().toLowerCase(); return (savedSamacardCategory === "all" || String(item.categoryName || "غير مصنف") === savedSamacardCategory) && (!term || [item.providerProductId, item.name, item.nameAr, item.categoryName, item.categoryNameAr, item.productType].some(value => String(value ?? "").toLowerCase().includes(term))); }).length / 50))} onClick={() => setSavedSamacardPage(page => page + 1)}>التالي</button>
+              <button type="button" className="secondary" disabled={savedAlayhamcellPage <= 1} onClick={() => setSavedAlayhamcellPage(page => Math.max(1, page - 1))}>السابق</button>
+              <span className="muted">صفحة {savedAlayhamcellPage} من {Math.max(1, Math.ceil(savedAlayhamcellProducts.filter((item: any) => { const term = savedAlayhamcellSearch.trim().toLowerCase(); return (savedAlayhamcellCategory === "all" || String(item.categoryName || "غير مصنف") === savedAlayhamcellCategory) && (!term || [item.providerProductId, item.name, item.nameAr, item.categoryName, item.categoryNameAr, item.productType].some(value => String(value ?? "").toLowerCase().includes(term))); }).length / 50))}</span>
+              <button type="button" className="secondary" disabled={savedAlayhamcellPage >= Math.max(1, Math.ceil(savedAlayhamcellProducts.filter((item: any) => { const term = savedAlayhamcellSearch.trim().toLowerCase(); return (savedAlayhamcellCategory === "all" || String(item.categoryName || "غير مصنف") === savedAlayhamcellCategory) && (!term || [item.providerProductId, item.name, item.nameAr, item.categoryName, item.categoryNameAr, item.productType].some(value => String(value ?? "").toLowerCase().includes(term))); }).length / 50))} onClick={() => setSavedAlayhamcellPage(page => page + 1)}>التالي</button>
             </div>
           </>}
         </section>

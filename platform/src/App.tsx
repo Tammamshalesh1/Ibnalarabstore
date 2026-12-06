@@ -1859,6 +1859,65 @@ export default function App() {
       setAlayhamcellError(err instanceof Error ? err.message : "تعذرت قراءة قائمة المنتجات المحفوظة.");
     } finally { setSavedAlayhamcellBusy(false); }
   }
+  async function syncAlayhamcellServiceImages() {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    setSavedAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/products", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر جلب صور كتالوج AlayhamCell.");
+      const payload = result.data;
+      const supplierProducts = (Array.isArray(payload) ? payload : Array.isArray(payload?.products) ? payload.products : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.items) ? payload.items : []);
+      if (!supplierProducts.length) throw new Error("لم يرجع المورد منتجات يمكن مزامنة صورها.");
+      const imageBySupplierId = new Map<string, string>();
+      for (const item of supplierProducts) {
+        const imageUrl = getAlayhamcellImageUrl(item);
+        if (imageUrl && item?.id !== undefined && item?.id !== null) imageBySupplierId.set(String(item.id), imageUrl);
+      }
+      if (!imageBySupplierId.size) throw new Error("استجابة المورد لا تحتوي روابط صور مباشرة للمنتجات أو أقسامها؛ لم يتم تعديل أي خدمة.");
+      const stagingSnapshot = await getDocs(collection(db, "supplierCatalogStaging"));
+      const stagingUpdates = stagingSnapshot.docs.filter(d => {
+        const data = d.data();
+        return data.provider === "alayhamcell" && imageBySupplierId.has(String(data.providerProductId));
+      });
+      let synced = 0;
+      for (let offset = 0; offset < stagingUpdates.length; offset += 400) {
+        const batch = writeBatch(db);
+        for (const d of stagingUpdates.slice(offset, offset + 400)) {
+          const imageUrl = imageBySupplierId.get(String(d.data().providerProductId))!;
+          batch.set(d.ref, { supplierImageUrl: imageUrl, imageSyncedAt: serverTimestamp() }, { merge: true });
+          synced++;
+        }
+        await batch.commit();
+      }
+      const serviceSnapshot = await getDocs(collection(db, "services"));
+      const serviceUpdates = serviceSnapshot.docs.filter(d => {
+        const data = d.data();
+        return data.provider === "alayhamcell" && imageBySupplierId.has(String(data.supplierProductId));
+      });
+      let serviceSynced = 0;
+      for (let offset = 0; offset < serviceUpdates.length; offset += 400) {
+        const batch = writeBatch(db);
+        for (const d of serviceUpdates.slice(offset, offset + 400)) {
+          const imageUrl = imageBySupplierId.get(String(d.data().supplierProductId))!;
+          batch.set(d.ref, { imageUrl, imageSyncedAt: serverTimestamp() }, { merge: true });
+          serviceSynced++;
+        }
+        await batch.commit();
+      }
+      const refreshed = await getDocs(collection(db, "supplierCatalogStaging"));
+      const refreshedProducts = refreshed.docs.map(d => ({ id: d.id, ...d.data() })).filter((item: any) => item.provider === "alayhamcell").sort((a: any, b: any) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
+      setSavedAlayhamcellProducts(refreshedProducts);
+      setAlayhamcellNotice("اكتملت مزامنة الصور: " + imageBySupplierId.size.toLocaleString("ar") + " رابط صورة من المورد، " + synced.toLocaleString("ar") + " منتجاً في قائمة الكتالوج، و" + serviceSynced.toLocaleString("ar") + " خدمة منشورة. لم تتغير الأسعار أو الطلبات أو الأرصدة.");
+    } catch (err) {
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذرت مزامنة صور الخدمات.");
+    } finally { setSavedAlayhamcellBusy(false); }
+  }
+
   async function publishSavedAlayhamcellProducts() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
     if (!savedAlayhamcellProducts.length) { setAlayhamcellError("اعرض المنتجات المحفوظة أولاً."); return; }
@@ -2261,6 +2320,7 @@ export default function App() {
           <p className="muted">الأسعار محفوظة بالليرة التركية TRY كما وردت من المورد. لا نضيف هامش ربح ولا نعدّل السعر تلقائياً؛ يبدأ سعر البيع بسعر المورد ويمكنك تعديله من إدارة الخدمات. المنتجات غير المتاحة أو التي لا تملك سعراً صالحاً لن تُنشر للبيع.</p>
           <div className="service-actions">
             <button type="button" disabled={savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={loadSavedAlayhamcellProducts}>{savedAlayhamcellBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
+            <button type="button" className="secondary" disabled={savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={syncAlayhamcellServiceImages}>{savedAlayhamcellBusy ? "جارٍ مزامنة الصور..." : "مزامنة صور خدمات AlayhamCell"}</button>
             <button type="button" disabled={!savedAlayhamcellProducts.length || publishAlayhamcellBusy || savedAlayhamcellBusy} onClick={publishSavedAlayhamcellProducts}>{publishAlayhamcellBusy ? "جارٍ تجهيز الخدمات..." : "نشر منتجات AlayhamCell للعملاء"}</button>
             <button type="button" className="secondary" disabled={!savedAlayhamcellProducts.length || savedAlayhamcellBusy} onClick={exportSavedAlayhamcellCsv}>تصدير كل المنتجات المحفوظة CSV</button>
 

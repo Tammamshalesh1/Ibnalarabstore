@@ -77,8 +77,17 @@ const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", {
 const orderDateKey = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(date) : ""; } catch { return ""; } };
 const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
-const storeCategories = ["باقات زين - الأردن", "باقات زين - العراق", "قسم الأرصدة", "قسم الدردشة", "قسم الألعاب", "Google Play", "ITUNES", "العملات الرقمية والبطاقات الإلكترونية", "عالم اشتراكات الـ TV", "MTC & ALFA", "دعم السوشيال ميديا", "متابعين تيك توك", "أرقام مغربية مكفولة", "فك حظر واتساب", "شحن رصيد الهاتف - تركيا", "شحن رصيد الهاتف - سوريا", "فواتير الكهرباء - تركيا"];
-const categoryAliases: Record<string,string[]> = { "قسم الأرصدة":["قسم الأرصدة","رصيد هاتف تركي","رصيد هاتف سوري"], "قسم الدردشة":["قسم الدردشة","تطبيقات بث ومحادثة"], "قسم الألعاب":["قسم الألعاب","شحن ألعاب"] };
+const mainStoreCategories = ["شحن الألعاب", "الاتصالات وشحن الرصيد", "البطاقات والمتاجر الرقمية", "الاشتراكات والتطبيقات", "المحافظ والمدفوعات الإلكترونية", "خدمات السوشيال ميديا", "خدمات رقمية أخرى"];
+const getMainServiceCategory = (service: Pick<Service, "name" | "category">) => {
+  const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
+  if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
+  if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
+  if (/(itunes|apple gift|app store|google play|play store|gift ?card|steam card|raz(er)? gold|riot points|nintendo|بطاقات رقمية|بطاقة هدية|بطاقات هدايا|متجر التطبيقات)/i.test(value)) return "البطاقات والمتاجر الرقمية";
+  if (/(netflix|shahid|osn|tod|spotify|youtube premium|prime video|disney|crunchyroll|iptv|tv subscription|اشتراك|اشتراكات|بث ومشاهدة|streaming)/i.test(value)) return "الاشتراكات والتطبيقات";
+  if (/(papara|paycell|wallet|e.?wallet|iban|bank transfer|محفظة|محافظ إلكترونية|دفع إلكتروني|مدفوعات إلكترونية)/i.test(value)) return "المحافظ والمدفوعات الإلكترونية";
+  if (/(tiktok|instagram|facebook|youtube views|followers|likes|social media|telegram members|متابع|مشاهد|إعجاب|لايك|سوشيال|انستغرام|تيك توك)/i.test(value)) return "خدمات السوشيال ميديا";
+  return "خدمات رقمية أخرى";
+};
 
 export default function App() {
   const [theme, setTheme] = useState<"dark" | "light">(() => {
@@ -416,25 +425,14 @@ export default function App() {
     setPhotoDataUrl(profile?.photoDataUrl || "");
   }, [profile?.uid]);
 
-  const isGameCategory = (category: string) => category === "قسم الألعاب" || category === "شحن ألعاب";
-  const dynamicStoreCategories = useMemo(() => Array.from(new Set([
-    ...storeCategories,
-    ...services.map(service => String(service.category || "غير مصنف").trim()).filter(Boolean)
-  ])), [services]);
-  const visibleStoreCategories = dynamicStoreCategories.filter(category =>
-    services.some(service => ((service.enabled || service.catalogVisible === true) || (isGameCategory(category) && isGameCategory(service.category))) && (categoryAliases[category] ?? [category]).includes(service.category))
+  const visibleStoreCategories = mainStoreCategories.filter(category =>
+    services.some(service => getMainServiceCategory(service) === category && (service.enabled || service.catalogVisible === true))
   );
 
-  const adminServiceGroups = useMemo(() => {
-    const groups = dynamicStoreCategories.map(category => ({
-      category,
-      services: services.filter(service => (categoryAliases[category] ?? [category]).includes(service.category))
-    })).filter(group => group.services.length > 0);
-    const assignedIds = new Set(groups.flatMap(group => group.services.map(service => service.id)));
-    const unassigned = services.filter(service => !assignedIds.has(service.id));
-    if (unassigned.length) groups.push({ category: "غير مصنف", services: unassigned });
-    return groups;
-  }, [services, dynamicStoreCategories]);
+  const adminServiceGroups = useMemo(() => mainStoreCategories.map(category => ({
+    category,
+    services: services.filter(service => getMainServiceCategory(service) === category)
+  })).filter(group => group.services.length > 0), [services]);
 
   const adminOrdersFiltered = useMemo(() => {
     const term = orderSearch.trim().toLocaleLowerCase("ar");
@@ -2330,13 +2328,12 @@ export default function App() {
         <p className="muted">الكتالوج الأساسي للمتجر هو AlayhamCell. استخدم شاشة كتالوج AlayhamCell لنشر المنتجات المحفوظة وإدارة أسعارها.</p>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
-          <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{dynamicStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
+          <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{mainStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
           <div className="two"><label>كمية الباقة (مثلاً 500 ماسة)<input type="number" min="1" step="1" value={newPackageQuantity} onChange={e => setNewPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label></div><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label>
           <label>وقت التنفيذ المتوقع<input value={newEstimatedTime} onChange={e=>setNewEstimatedTime(e.target.value)} maxLength={120} placeholder="مثال: من 5 إلى 30 دقيقة، أو حسب المزود" /></label>
           <label>سياسة الاسترداد لهذه الخدمة<textarea value={newRefundPolicy} onChange={e=>setNewRefundPolicy(e.target.value)} maxLength={500} rows={3} placeholder="وضح متى يمكن الإلغاء أو الاسترداد وفق طبيعة الخدمة" /></label>
           <button disabled={busy}>إضافة الخدمة</button>
         </form>
-        <h3>الخدمات المضافة</h3>
         <h3>الخدمات المضافة</h3>
         <p className="muted">اضغط على أي قسم لفتح نافذة خدماته، ثم اضغط على الخدمة لفتح نافذة الشحن والتفاصيل الخاصة بها وإجراءات إدارتها.</p>
         <div className="category-grid admin-category-grid">
@@ -2379,7 +2376,7 @@ export default function App() {
               <button type="button" className="secondary small danger-button" disabled={busy} onClick={() => removeService(adminModalService)}>حذف الخدمة</button>
               <button type="button" className="secondary small" onClick={() => { setAdminServiceModalId(null); setEditingService(null); }}>إغلاق</button>
             </div>
-            {editingService === adminModalService.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4>{adminModalService.provider === "alayhamcell" && <p className="muted">سعر المورد الأصلي: {adminModalService.supplierPrice ?? "غير متوفر"} TRY. عدّل سعر البيع بحرية؛ لن تتغير تكلفة المورد المحفوظة.</p>}<label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{dynamicStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} max="100000000" required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}
+            {editingService === adminModalService.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4>{adminModalService.provider === "alayhamcell" && <p className="muted">سعر المورد الأصلي: {adminModalService.supplierPrice ?? "غير متوفر"} TRY. عدّل سعر البيع بحرية؛ لن تتغير تكلفة المورد المحفوظة.</p>}<label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{mainStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} max="100000000" required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}
           </section>
         </div>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
@@ -2432,7 +2429,7 @@ export default function App() {
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             <div className="service-catalog-grid">
-              {services.filter(s => ((s.enabled || s.catalogVisible === true) || (isGameCategory(activeCategory) && isGameCategory(s.category))) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
+              {services.filter(s => getMainServiceCategory(s) === activeCategory && (s.enabled || s.catalogVisible === true)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
@@ -2440,7 +2437,7 @@ export default function App() {
                 {!s.enabled && <span className="service-catalog-state">غير متاح حالياً</span>}
               </button>)}
             </div>
-            {services.filter(s => (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category) && s.enabled).length === 0 && <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}
+            {services.filter(s => getMainServiceCategory(s) === activeCategory && s.enabled).length === 0 && <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}
             {orderModalOpen && chosen && <div className="order-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setOrderModalOpen(false); setSelected(""); } }}>
               <section className="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
                 <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)}</span><div className="order-modal-service"><span className="order-heart">♥</span><b id="order-modal-title">{chosen.name}</b></div></div>

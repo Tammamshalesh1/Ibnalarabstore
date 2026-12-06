@@ -390,7 +390,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         displayId, userId: uid, customerEmail: String(user.email || "").slice(0, 254),
         customerName: String(user.displayName || user.customerName || "").slice(0, 160),
         serviceId, serviceName: String(service.name || ""), target: targetLabel,
-        quantity: supplierQty, packageQuantity, unitPrice, serviceFee,
+        quantity: customerQty, supplierQuantity: supplierQty, packageQuantity, unitPrice, serviceFee,
         amount: total, reservedAmount: total, reservationStatus: "held",
         fulfillment: "api", currency, status: "processing",
         supplierStatus: "dispatching", supplierOrderUuid: requestId,

@@ -361,6 +361,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const serviceFee = Number(service.serviceFee ?? 0);
       if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة غير صالحة.");
       const minimum = Number(service.minimumOrderAmount ?? 500);
+      if (!Number.isFinite(minimum) || minimum < 0) throw new Error("الحد الأدنى للطلب غير صالح في قاعدة البيانات.");
       const unitPrice = isCustomAmount ? requestedAmount : salePrice / packageQuantity;
       const total = Math.max(Number.isFinite(minimum) && minimum > 0 ? minimum : 0,
         (isCustomAmount ? requestedAmount : unitPrice * customerQty) + serviceFee);
@@ -375,9 +376,13 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         const available = Number(balances[currency] || 0) - reserved;
         if (!Number.isFinite(available) || available + 0.000001 < total) throw new Error("رصيدك المتاح غير كافٍ.");
       } else if (wallet.walletType === "postpaid") {
+        const creditLimit = Number(wallet.creditLimit || 0);
+        const currentDebt = Number(debts[currency] || 0);
+        const creditAvailable = creditLimit - currentDebt - reserved;
         if (String(wallet.creditLimitCurrency || "TRY") !== currency ||
-            Number(wallet.creditLimit || 0) - Number(debts[currency] || 0) - reserved + 0.000001 < total) {
-          throw new Error("الحد الائتماني المتاح غير كافٍ.");
+            !Number.isFinite(creditLimit) || !Number.isFinite(currentDebt) ||
+            !Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < total) {
+          throw new Error("الحد الائتماني المتاح غير كافٍ أو بياناته غير صالحة.");
         }
       } else throw new Error("نوع المحفظة غير معروف.");
       reservedBalances[currency] = reserved + total;

@@ -208,7 +208,7 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','currency','estimatedTime','refundPolicy','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt'])
         && request.resource.data.displayId is int
         && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
         && getAfter(/databases/$(database)/documents/counters/orders).data.lastDocumentId == orderId
@@ -218,6 +218,7 @@ service cloud.firestore {
         && request.resource.data.get('customerName', '') is string
         && request.resource.data.get('customerName', '').size() <= 160
         && request.resource.data.status == 'pending'
+        && request.resource.data.fulfillment == 'manual'
         && orderWalletReservationIsValid(orderId)
         && request.resource.data.amount is number
         && request.resource.data.amount > 0

@@ -11,7 +11,7 @@ import {
 } from "firebase/firestore";
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
-type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string };
+type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; fulfillment?: "manual" | "api"; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
@@ -102,6 +102,7 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState("");
   const [categoryImages, setCategoryImages] = useState<CategoryImages>({});
   const [target, setTarget] = useState("");
+  const [supplierParamValues, setSupplierParamValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
   const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog">("services");
@@ -130,6 +131,7 @@ export default function App() {
   const [alayhamcellImportBusy, setAlayhamcellImportBusy] = useState(false);
   const [savedAlayhamcellProducts, setSavedAlayhamcellProducts] = useState<any[]>([]);
   const [savedAlayhamcellBusy, setSavedAlayhamcellBusy] = useState(false);
+  const [publishAlayhamcellBusy, setPublishAlayhamcellBusy] = useState(false);
   const [savedAlayhamcellSearch, setSavedAlayhamcellSearch] = useState("");
   const [savedAlayhamcellPage, setSavedAlayhamcellPage] = useState(1);
   const [savedAlayhamcellCategory, setSavedAlayhamcellCategory] = useState("all");
@@ -415,12 +417,16 @@ export default function App() {
   }, [profile?.uid]);
 
   const isGameCategory = (category: string) => category === "قسم الألعاب" || category === "شحن ألعاب";
-  const visibleStoreCategories = storeCategories.filter(category =>
+  const dynamicStoreCategories = useMemo(() => Array.from(new Set([
+    ...storeCategories,
+    ...services.map(service => String(service.category || "غير مصنف").trim()).filter(Boolean)
+  ])), [services]);
+  const visibleStoreCategories = dynamicStoreCategories.filter(category =>
     services.some(service => ((service.enabled || service.catalogVisible === true) || (isGameCategory(category) && isGameCategory(service.category))) && (categoryAliases[category] ?? [category]).includes(service.category))
   );
 
   const adminServiceGroups = useMemo(() => {
-    const groups = storeCategories.map(category => ({
+    const groups = dynamicStoreCategories.map(category => ({
       category,
       services: services.filter(service => (categoryAliases[category] ?? [category]).includes(service.category))
     })).filter(group => group.services.length > 0);
@@ -428,7 +434,7 @@ export default function App() {
     const unassigned = services.filter(service => !assignedIds.has(service.id));
     if (unassigned.length) groups.push({ category: "غير مصنف", services: unassigned });
     return groups;
-  }, [services]);
+  }, [services, dynamicStoreCategories]);
 
   const adminOrdersFiltered = useMemo(() => {
     const term = orderSearch.trim().toLocaleLowerCase("ar");
@@ -602,7 +608,7 @@ export default function App() {
     e.preventDefault();
     if (!user) { setError("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً."); return; }
     if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
-    const targetValue = target.trim();
+    let targetValue = target.trim();
     const isCustomAmount = chosen.allowCustomAmount === true;
     const qty = isCustomAmount ? 1 : Number(quantity);
     const requestedAmount = Number(billingAmount);
@@ -631,6 +637,26 @@ export default function App() {
       const serviceData = serviceSnap.data();
       const userData = userSnap.data();
       if (serviceData.enabled !== true) throw new Error("هذه الخدمة غير مفعّلة حالياً.");
+      const supplierParams = Array.isArray(serviceData.supplierParams) ? serviceData.supplierParams.map((value: any) => String(value).trim()).filter(Boolean) : [];
+      if (supplierParams.length) {
+        const missing = supplierParams.find((key: string) => !String(supplierParamValues[key] || "").trim());
+        if (missing) throw new Error("أدخل البيانات المطلوبة: " + missing);
+        targetValue = supplierParams.map((key: string) => key + ": " + String(supplierParamValues[key]).trim()).join(" | ");
+      } else if (serviceData.provider === "alayhamcell") {
+        targetValue = target.trim() || "لا يتطلب بيانات إضافية";
+      }
+      if (!targetValue) throw new Error("أدخل البيانات المطلوبة للخدمة.");
+      if (targetValue.length > 2000) throw new Error("البيانات المدخلة طويلة جداً؛ اختصرها إلى 2000 حرف.");
+      const supplierQtyValues = serviceData.supplierQtyValues;
+      if (Array.isArray(supplierQtyValues)) {
+        const options = supplierQtyValues.map((value: any) => Number(value));
+        if (!options.includes(qty)) throw new Error("اختر كمية من الخيارات المتاحة لهذه الخدمة.");
+      } else if (supplierQtyValues && typeof supplierQtyValues === "object") {
+        const min = Number(supplierQtyValues.min ?? 1), max = Number(supplierQtyValues.max ?? min);
+        if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || qty < min || qty > max) throw new Error("الكمية يجب أن تكون بين " + min + " و" + max + ".");
+      } else if (qty !== 1) {
+        throw new Error("هذه الخدمة لا تقبل إلا كمية واحدة.");
+      }
       // Firestore Rules تقارن القيم الخام المخزنة، لذلك لا نحول النصوص إلى أرقام بصمت.
       const rawPackageQuantity = serviceData.packageQuantity ?? 1;
       const rawServicePrice = serviceData.price;
@@ -659,7 +685,7 @@ export default function App() {
       const serviceFee = Number(serviceData.serviceFee ?? 0);
       if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة المحفوظة غير صحيحة.");
       const total = Math.max(minimumOrderAmount, customAmountService ? requestedAmount + serviceFee : unitPrice * qty + serviceFee);
-      if (!Number.isFinite(unitPrice) || !Number.isFinite(total) || total <= 0) {
+      if (!Number.isFinite(unitPrice) || !Number.isFinite(total) || total <= 0 || total > 100000000) {
         throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
       }
 
@@ -719,9 +745,9 @@ export default function App() {
           createdAt: serverTimestamp()
         });
       });
-      setTarget(""); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
+      setTarget(""); setSupplierParamValues({}); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
       setCustomerPage("orders");
-      setNotice("تم إرسال طلبك وحفظه بنجاح. ستجده الآن في صفحة «طلباتي» وهو قيد المراجعة.");
+      setNotice("تم إرسال طلبك وحفظه بنجاح. الطلب بانتظار مراجعة الإدارة والتنفيذ اليدوي؛ لم يتم إرسال طلب شراء آلي إلى المورد.");
     } catch (e) {
       const err = e as { code?: string; message?: string };
       const code = err?.code ? String(err.code) : "validation";
@@ -1307,41 +1333,8 @@ export default function App() {
     return true;
   }
 
-  useEffect(() => {
-    if (!user || profile?.role !== "admin") return;
-    let active = true;
-    const runAutomaticImports = async () => {
-      const markerRef = doc(db, "settings", "catalogImportState");
-      try {
-        const markerSnap = await getDoc(markerRef);
-        const versions = markerSnap.exists() ? markerSnap.data() : {};
-        if (versions.liveAppsVersion !== 4) {
-          const ok = await importLiveAppCatalog();
-          if (!ok || !active) return;
-          await setDoc(markerRef, { liveAppsVersion: 4, updatedAt: serverTimestamp() }, { merge: true });
-        }
-        if (versions.telecomVersion !== 2) {
-          const ok = await importTelecomUtilityCatalog();
-          if (!ok || !active) return;
-          await setDoc(markerRef, { telecomVersion: 2, updatedAt: serverTimestamp() }, { merge: true });
-        }
-        if (versions.gamesVersion !== 2) {
-          const ok = await importGameTopUpCatalog();
-          if (!ok || !active) return;
-          await setDoc(markerRef, { gamesVersion: 2, updatedAt: serverTimestamp() }, { merge: true });
-        }
-        if (versions.digitalCodesVersion !== 1) {
-          const ok = await importDigitalCodeCatalog();
-          if (!ok || !active) return;
-          await setDoc(markerRef, { digitalCodesVersion: 1, updatedAt: serverTimestamp() }, { merge: true });
-        }
-      } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : "تعذر استيراد بعض الكتالوجات تلقائياً");
-      }
-    };
-    void runAutomaticImports();
-    return () => { active = false; };
-  }, [user?.uid, profile?.role]);
+  // Legacy catalog auto-import is intentionally disabled: AlayhamCell is the only active catalog source.
+
 
   async function addService(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
@@ -1367,8 +1360,8 @@ export default function App() {
     if (!editingService) return;
     const packageQuantity = Number(editPackageQuantity);
     const price = Number(editPrice);
-    if (!editName.trim() || !Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || packageQuantity > 100000000 || !Number.isFinite(price) || price <= 0) {
-      setError("تحقق من اسم الخدمة وكمية الباقة والسعر؛ يجب أن تكون القيم أكبر من الصفر."); return;
+    if (!editName.trim() || !Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || packageQuantity > 100000000 || !Number.isFinite(price) || price <= 0 || price > 100000000) {
+      setError("تحقق من اسم الخدمة وكمية الباقة والسعر؛ يجب أن يكون السعر أكبر من صفر ولا يتجاوز 100,000,000 TRY."); return;
     }
     setBusy(true); setError(""); setNotice("");
     try {
@@ -1392,6 +1385,9 @@ export default function App() {
   }
 
   async function toggleService(s: Service) {
+    if (!s.enabled && (!Number.isFinite(Number(s.price)) || Number(s.price) <= 0 || Number(s.price) > 100000000)) {
+      setError("لا يمكن تفعيل الخدمة قبل إدخال سعر بيع صالح لا يتجاوز 100,000,000 TRY."); return;
+    }
     try { await updateDoc(doc(db, "services", s.id), { enabled: !s.enabled }); }
     catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
   }
@@ -1854,6 +1850,79 @@ export default function App() {
       setAlayhamcellError(err instanceof Error ? err.message : "تعذرت قراءة قائمة المنتجات المحفوظة.");
     } finally { setSavedAlayhamcellBusy(false); }
   }
+  async function publishSavedAlayhamcellProducts() {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (!savedAlayhamcellProducts.length) { setAlayhamcellError("اعرض المنتجات المحفوظة أولاً."); return; }
+    if (!window.confirm("سيتم حذف الخدمات القديمة غير التابعة لـ AlayhamCell مع الحفاظ على الطلبات والمحافظ والإيداعات، ثم نشر المنتجات المتاحة ذات الأسعار الصالحة فقط. سيبدأ سعر البيع بسعر المورد نفسه دون هامش ربح، ويمكنك تعديله لاحقاً. الطلبات ستبقى يدوية ولن يُرسل أي طلب شراء للمورد. هل تريد المتابعة؟")) return;
+    setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
+    try {
+      const currentServices = await getDocs(collection(db, "services"));
+      const legacyRefs = currentServices.docs.filter(item => item.data().provider !== "alayhamcell").map(item => item.ref);
+      for (let offset = 0; offset < legacyRefs.length; offset += 400) {
+        const batch = writeBatch(db);
+        for (const ref of legacyRefs.slice(offset, offset + 400)) batch.delete(ref);
+        await batch.commit();
+      }
+      const existingIds = new Set(currentServices.docs.filter(item => item.data().provider === "alayhamcell").map(item => item.id));
+      const candidates = savedAlayhamcellProducts.filter((item: any) => item.provider === "alayhamcell" && item.available === true);
+      let created = 0, skipped = 0, disabled = 0;
+      for (let offset = 0; offset < candidates.length; offset += 400) {
+        const batch = writeBatch(db);
+        let writes = 0;
+        for (const item of candidates.slice(offset, offset + 400) as any[]) {
+          const productType = String(item.productType || "").toLowerCase();
+          if (!["package", "amount", "specificpackage"].includes(productType) || existingIds.has(item.id)) { skipped++; continue; }
+          const rawPrice = item.supplierPrice === null || item.supplierPrice === undefined ? "" : String(item.supplierPrice).trim();
+          const supplierPrice = Number(rawPrice);
+          if (!rawPrice || !Number.isFinite(supplierPrice) || supplierPrice <= 0) { skipped++; continue; }
+          const qtyValues = item.qtyValues ?? null;
+          let validQtyValues = true;
+          if (Array.isArray(qtyValues)) {
+            validQtyValues = qtyValues.length > 0 && qtyValues.every((value: any) => Number.isSafeInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 100000000);
+          } else if (qtyValues && typeof qtyValues === "object") {
+            const min = Number(qtyValues.min ?? 1), max = Number(qtyValues.max ?? min);
+            validQtyValues = Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min && max <= 100000000;
+          }
+          if (!validQtyValues) { skipped++; continue; }
+          const priceWithinOrderLimit = supplierPrice <= 100000000;
+          const enabled = priceWithinOrderLimit;
+          const params = Array.isArray(item.params) ? item.params.map((value: any) => String(value).trim()).filter(Boolean) : item.params && typeof item.params === "object" ? Object.keys(item.params).map(String) : [];
+          batch.set(doc(db, "services", item.id), {
+            provider: "alayhamcell",
+            supplierProductId: String(item.providerProductId),
+            supplierPrice: rawPrice,
+            supplierCurrency: "TRY",
+            supplierProductType: productType,
+            supplierParams: params,
+            supplierQtyValues: qtyValues,
+            name: String(item.name || "Unnamed product"),
+            category: String(item.categoryName || "غير مصنف"),
+            packageQuantity: 1,
+            price: priceWithinOrderLimit ? supplierPrice : 0,
+            currency: "TRY",
+            minimumOrderAmount: 0,
+            serviceFee: 0,
+            catalogVisible: true,
+            enabled,
+            fulfillment: "manual",
+            estimatedTime: "بعد مراجعة الطلب يدوياً",
+            refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+          existingIds.add(item.id);
+          created++;
+          if (!enabled) disabled++;
+          writes++;
+        }
+        if (writes) await batch.commit();
+      }
+      setAlayhamcellNotice("تم تجهيز الكتالوج: أُنشئت " + created.toLocaleString("ar") + " خدمة، منها " + disabled.toLocaleString("ar") + " متوقفة لحين تعديل السعر لحد النظام، وتم تجاوز " + skipped.toLocaleString("ar") + " منتج غير صالح أو منشور سابقاً. حُذفت " + legacyRefs.length.toLocaleString("ar") + " خدمة قديمة. لم تُمس الطلبات أو المحافظ أو الإيداعات. الأسعار بدأت بسعر المورد دون هامش، والتنفيذ يدوي فقط.");
+    } catch (err) {
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر نشر منتجات AlayhamCell.");
+    } finally { setPublishAlayhamcellBusy(false); }
+  }
+
 
 
   async function runAlayhamcellCatalogAudit() {
@@ -1943,6 +2012,7 @@ export default function App() {
 
   async function changeStatus(o: Order, status: string) {
     if (!["pending", "processing", "completed", "rejected"].includes(status)) { setError("حالة الطلب غير صالحة."); return; }
+    if (status === "completed" && o.fulfillment !== "api" && !window.confirm("تأكيد إتمام الطلب بعد تنفيذ الخدمة فعلياً؟ عند التأكيد سيُخصم المبلغ المحجوز من محفظة العميل.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await runTransaction(db, async tx => {
@@ -2070,7 +2140,7 @@ export default function App() {
         </section>
 
         <section className="page-card">
-          <p className="muted">الهامش الافتراضي المعتمد هو 20%. عند اكتمال الربط، تُحسب أسعار البيع من تكلفة المزوّد في الخادم فقط، ثم يُعرض سعر البيع النهائي للعميل دون كشف التكلفة أو مفتاح API.</p>
+          <p className="muted">هذه الإعدادات لا تغيّر أسعار خدمات AlayhamCell المنشورة. أسعار البيع لهذه الخدمات تُعدّل يدوياً من إدارة الخدمات، ولا نطبق هامشاً تلقائياً عليها.</p>
           <form onSubmit={saveApiPricingSettings}>
             <section className="page-card">
               <h4>اتصال المورد API</h4>
@@ -2169,20 +2239,16 @@ export default function App() {
         <section className="page-card">
           <h4>المنتجات المحفوظة في قائمة المراجعة</h4>
           <p className="muted">هذه القراءة من قاعدة بيانات المتجر نفسها، وليست من قائمة المورد المباشرة. لا يتم تعديل المنتجات أو نشرها عند عرضها.</p>
-          <p className="muted">معاينة الأسعار أدناه للمدير فقط: تكلفة المورد بالدولار تُحوّل بسعر الصرف المحفوظ، ثم تُعرض زيادة النسبة العامة الحالية. إذا لم يكن سعر الصرف محفوظاً فلن نحسب سعراً. هذه أرقام تقديرية للمعاينة فقط ولا تُحفظ ولا تُنشر للعملاء.</p>
+          <p className="muted">الأسعار محفوظة بالليرة التركية TRY كما وردت من المورد. لا نضيف هامش ربح ولا نعدّل السعر تلقائياً؛ يبدأ سعر البيع بسعر المورد ويمكنك تعديله من إدارة الخدمات. المنتجات غير المتاحة أو التي لا تملك سعراً صالحاً لن تُنشر للبيع.</p>
           <div className="service-actions">
-            <button type="button" disabled={savedAlayhamcellBusy} onClick={loadSavedAlayhamcellProducts}>{savedAlayhamcellBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
+            <button type="button" disabled={savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={loadSavedAlayhamcellProducts}>{savedAlayhamcellBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
+            <button type="button" disabled={!savedAlayhamcellProducts.length || publishAlayhamcellBusy || savedAlayhamcellBusy} onClick={publishSavedAlayhamcellProducts}>{publishAlayhamcellBusy ? "جارٍ تجهيز الخدمات..." : "نشر منتجات AlayhamCell للعملاء"}</button>
             <button type="button" className="secondary" disabled={!savedAlayhamcellProducts.length || savedAlayhamcellBusy} onClick={exportSavedAlayhamcellCsv}>تصدير كل المنتجات المحفوظة CSV</button>
-            <button type="button" className="secondary" disabled={!savedAlayhamcellProducts.length || savedArabicImportBusy || savedAlayhamcellBusy} onClick={() => arabicCsvInputRef.current?.click()}>{savedArabicImportBusy ? "جارٍ استيراد التعريب..." : "استيراد ملف التعريب CSV"}</button><input ref={arabicCsvInputRef} type="file" accept=".csv,text/csv,application/vnd.ms-excel" style={{ display: "none" }} disabled={!savedAlayhamcellProducts.length || savedArabicImportBusy || savedAlayhamcellBusy} onChange={e => { const file = e.currentTarget.files?.[0]; if (file) void importSavedArabicCsv(file); e.currentTarget.value = ""; }} />
+
           </div>
           {savedAlayhamcellProducts.length > 0 && <>
             <div className="admin-orders-total">
               <strong>إجمالي المحفوظ: {savedAlayhamcellProducts.length.toLocaleString("ar")} · المتاح: {savedAlayhamcellProducts.filter((item: any) => item.available === true).length.toLocaleString("ar")} · غير المتاح: {savedAlayhamcellProducts.filter((item: any) => item.available !== true).length.toLocaleString("ar")}</strong>
-              <strong>اسم عربي جاهز: {savedAlayhamcellProducts.filter((item: any) => String(item.nameAr || "").trim()).length.toLocaleString("ar")}</strong>
-              <strong>قسم عربي جاهز: {savedAlayhamcellProducts.filter((item: any) => String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
-              <strong>مكتمل التعريب: {savedAlayhamcellProducts.filter((item: any) => String(item.nameAr || "").trim() && String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
-              <strong>يحتاج تعريب: {savedAlayhamcellProducts.filter((item: any) => !String(item.nameAr || "").trim() || !String(item.categoryNameAr || "").trim()).length.toLocaleString("ar")}</strong>
-              <strong>يحتاج تدقيق جودة: {savedAlayhamcellProducts.filter((item: any) => { const n = String(item.nameAr || "").trim(); const c = String(item.categoryNameAr || "").trim(); const genericName = n.startsWith("منتج ") || n.startsWith("خدمة ") || (n.length > 0 && !/[\u0600-\u06FF]/.test(n) && /[A-Za-z]/.test(n)); const genericCategory = c.startsWith("قسم ") && /[A-Za-z]/.test(String(item.categoryName || "")); return genericName || genericCategory; }).length.toLocaleString("ar")}</strong>
             </div>
             <section className="page-card">
               <h4>تدقيق جاهزية الكتالوج</h4>
@@ -2221,18 +2287,18 @@ export default function App() {
             <label>تصفية حسب القسم<select value={savedAlayhamcellCategory} onChange={e => { setSavedAlayhamcellCategory(e.target.value); setSavedAlayhamcellPage(1); }}><option value="all">كل الأقسام</option>{Array.from(new Set(savedAlayhamcellProducts.map((item: any) => String(item.categoryName || "غير مصنف")))).sort((a: string, b: string) => a.localeCompare(b, "ar")).map((category: string) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>بحث في المنتجات المحفوظة<input type="search" value={savedAlayhamcellSearch} onChange={e => { setSavedAlayhamcellSearch(e.target.value); setSavedAlayhamcellPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
             <div className="table-wrap">
-              <table><thead><tr><th>معرّف المورد</th><th>الاسم الأصلي</th><th>الاسم العربي</th><th>القسم الأصلي</th><th>القسم بالعربية</th><th>إجراء</th><th>سعر المورد</th><th>عملة المورد</th><th>التكلفة TRY</th><th>تقديري مع زيادة {apiMarkupPercent}%</th><th>التوفر</th><th>حالة المراجعة</th><th>فحص الترجمة</th></tr></thead>
+              <table><thead><tr><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>النوع</th><th>سعر المورد TRY</th><th>التوفر</th><th>حالة النشر</th></tr></thead>
                 <tbody>{savedAlayhamcellProducts.filter((item: any) => {
                   const term = savedAlayhamcellSearch.trim().toLowerCase();
-                  return (savedAlayhamcellCategory === "all" || String(item.categoryName || "غير مصنف") === savedAlayhamcellCategory) && (!term || [item.providerProductId, item.name, item.nameAr, item.categoryName, item.categoryNameAr, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
+                  return (savedAlayhamcellCategory === "all" || String(item.categoryName || "غير مصنف") === savedAlayhamcellCategory) && (!term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
                 }).slice((savedAlayhamcellPage - 1) * 50, savedAlayhamcellPage * 50).map((item: any) => <tr key={item.id}>
-                  <td>{item.providerProductId ?? "—"}</td><td>{item.name ?? "—"}</td>
-                  <td><input aria-label={"الاسم العربي للمنتج " + item.name} value={(savedArabicDrafts[item.id]?.nameAr ?? item.nameAr ?? "")} onChange={e => setSavedArabicDrafts(current => ({ ...current, [item.id]: { nameAr: e.target.value, categoryNameAr: current[item.id]?.categoryNameAr ?? item.categoryNameAr ?? "" } }))} placeholder="أدخل الاسم العربي" /></td>
+                  <td>{item.providerProductId ?? "—"}</td>
+                  <td>{item.name ?? "—"}</td>
                   <td>{item.categoryName ?? "غير مصنف"}</td>
-                  <td><input aria-label={"اسم القسم بالعربية " + item.categoryName} value={(savedArabicDrafts[item.id]?.categoryNameAr ?? item.categoryNameAr ?? "")} onChange={e => setSavedArabicDrafts(current => ({ ...current, [item.id]: { nameAr: current[item.id]?.nameAr ?? item.nameAr ?? "", categoryNameAr: e.target.value } }))} placeholder="اسم القسم بالعربية" /></td>
-                  <td><button type="button" className="secondary small" disabled={savedArabicBusyId === item.id} onClick={() => saveSavedAlayhamcellArabic(item)}>{savedArabicBusyId === item.id ? "جارٍ الحفظ..." : item.reviewStatus === "arabic_reviewed" ? "تحديث التعريب" : "حفظ التعريب"}</button></td>
-                  <td>{item.supplierPrice ?? "—"}</td><td>{item.supplierCurrency || "غير محددة"}</td><td>{Number.isFinite(Number(item.supplierPrice)) && Number(item.supplierPrice) > 0 && (item.supplierCurrency === "TRY" || (item.supplierCurrency === "USD" && exchangeRates) || (item.supplierCurrency === "SYP" && exchangeRates)) ? money(Number(item.supplierPrice) * (item.supplierCurrency === "USD" ? exchangeRates!.usdToTry : item.supplierCurrency === "SYP" ? exchangeRates!.usdToTry / exchangeRates!.usdToSyp : 1), "TRY") : "لا يمكن التحويل"}</td><td>{Number.isFinite(Number(item.supplierPrice)) && Number(item.supplierPrice) > 0 && (item.supplierCurrency === "TRY" || (item.supplierCurrency === "USD" && exchangeRates) || (item.supplierCurrency === "SYP" && exchangeRates)) ? money(Number(item.supplierPrice) * (item.supplierCurrency === "USD" ? exchangeRates!.usdToTry : item.supplierCurrency === "SYP" ? exchangeRates!.usdToTry / exchangeRates!.usdToSyp : 1) * (1 + Math.max(0, Number(apiMarkupPercent) || 0) / 100), "TRY") : "غير محسوب"}</td><td>{item.available ? "متاح" : "غير متاح"}</td><td>{item.reviewStatus === "pending_review" ? "بانتظار المراجعة" : item.reviewStatus ?? "—"}</td>
-                  <td>{(String(item.nameAr || "").trim().startsWith("منتج ") || String(item.nameAr || "").trim().startsWith("خدمة ") || (!!String(item.nameAr || "").trim() && !/[\u0600-\u06FF]/.test(String(item.nameAr || "")) && /[A-Za-z]/.test(String(item.nameAr || ""))) || (String(item.categoryNameAr || "").trim().startsWith("قسم ") && /[A-Za-z]/.test(String(item.categoryName || "")))) ? "يحتاج تدقيق" : "اجتاز الفحص الأولي"}</td>
+                  <td>{item.productType ?? "—"}</td>
+                  <td>{item.supplierPrice ?? "—"} TRY</td>
+                  <td>{item.available ? "متاح" : "غير متاح"}</td>
+                  <td>{services.some(service => service.id === item.id) ? "منشور" : "بانتظار النشر"}</td>
                 </tr>)}</tbody>
               </table>
             </div>
@@ -2261,10 +2327,10 @@ export default function App() {
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
         <h3>إضافة خدمة جديدة</h3>
-        <section className="page-card catalog-import-panel"><h4>استيراد الكتالوجات الموحد</h4><p className="muted">زر واحد لتحديث جميع كتالوجات المنصة: Google Play وApple، الاتصالات والفواتير، شحن الألعاب، وتطبيقات البث والدردشة. الاستيراد يستخدم معرّفات ثابتة ويحدّث الخدمات الموجودة دون إنشاء نسخ مكررة أو حذف الخدمات.</p><div className="service-actions"><button type="button" disabled={busy} onClick={importAllCatalogs}>{busy ? "جارٍ استيراد الكتالوجات..." : "استيراد جميع الكتالوجات الآن"}</button></div><p className="muted">الأسعار المعتمدة يدوياً تبقى محفوظة وفق قواعد كل كتالوج، والخدمات غير المسعّرة لا تُفعّل تلقائياً للبيع.</p></section>
+        <p className="muted">الكتالوج الأساسي للمتجر هو AlayhamCell. استخدم شاشة كتالوج AlayhamCell لنشر المنتجات المحفوظة وإدارة أسعارها.</p>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
-          <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
+          <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{dynamicStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
           <div className="two"><label>كمية الباقة (مثلاً 500 ماسة)<input type="number" min="1" step="1" value={newPackageQuantity} onChange={e => setNewPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label></div><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label>
           <label>وقت التنفيذ المتوقع<input value={newEstimatedTime} onChange={e=>setNewEstimatedTime(e.target.value)} maxLength={120} placeholder="مثال: من 5 إلى 30 دقيقة، أو حسب المزود" /></label>
           <label>سياسة الاسترداد لهذه الخدمة<textarea value={newRefundPolicy} onChange={e=>setNewRefundPolicy(e.target.value)} maxLength={500} rows={3} placeholder="وضح متى يمكن الإلغاء أو الاسترداد وفق طبيعة الخدمة" /></label>
@@ -2304,6 +2370,7 @@ export default function App() {
               <label><span>حالة الخدمة</span><strong>{adminModalService.enabled ? "مفعّلة" : "متوقفة"}</strong></label>
               <label><span>كمية الباقة</span><strong>{adminModalService.packageQuantity ?? 1}</strong></label>
               <label><span>رسوم الخدمة</span><strong>{money(Number(adminModalService.serviceFee ?? 0),adminModalService.currency)}</strong></label>
+              {adminModalService.provider === "alayhamcell" && <label><span>سعر المورد الأصلي</span><strong>{adminModalService.supplierPrice ?? "غير متوفر"} TRY</strong></label>}
             </div>
             <div className="service-terms-inline"><p><b>نافذة الشحن:</b> هذه هي معلومات الخدمة التي تظهر للعميل عند فتح نافذة الشحن.</p><p><b>بيانات مطلوبة:</b> رقم الهاتف أو معرّف الحساب أو الاشتراك/الفاتورة بحسب نوع الخدمة.</p><p><b>وقت التنفيذ المتوقع:</b> {adminModalService.estimatedTime || "غير محدد بعد"}</p><p><b>سياسة الاسترداد:</b> {adminModalService.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة."}</p></div>\n            <div className="order-modal-form admin-shipping-preview"><h4>معاينة نافذة الشحن</h4><div className="order-modal-summary"><label><span>السعر</span><strong>{adminModalService.allowCustomAmount ? "حسب المبلغ" : money(adminModalService.price,adminModalService.currency)}</strong></label><label><span>الكمية</span><input className="modal-number" type="number" value="1" disabled /></label></div><label className="order-target-field"><input disabled placeholder={adminModalService.allowCustomAmount ? "رقم الهاتف أو رقم الاشتراك / الفاتورة" : "معرّف الحساب أو التطبيق المطلوب شحنه"} /></label><p className="muted">هذه معاينة لشكل نافذة الشحن فقط؛ لا تنشئ طلباً ولا تخصم أي رصيد من لوحة المدير.</p></div>
             <div className="service-actions admin-service-modal-actions">
@@ -2312,7 +2379,7 @@ export default function App() {
               <button type="button" className="secondary small danger-button" disabled={busy} onClick={() => removeService(adminModalService)}>حذف الخدمة</button>
               <button type="button" className="secondary small" onClick={() => { setAdminServiceModalId(null); setEditingService(null); }}>إغلاق</button>
             </div>
-            {editingService === adminModalService.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4><label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{storeCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}
+            {editingService === adminModalService.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4>{adminModalService.provider === "alayhamcell" && <p className="muted">سعر المورد الأصلي: {adminModalService.supplierPrice ?? "غير متوفر"} TRY. عدّل سعر البيع بحرية؛ لن تتغير تكلفة المورد المحفوظة.</p>}<label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{dynamicStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} max="100000000" required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}
           </section>
         </div>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
@@ -2325,7 +2392,7 @@ export default function App() {
         <div className="admin-order-filter-row admin-order-source-row">{[["all","الكل"],["manual","يدوي"],["api","API"]].map(([value,label])=><button type="button" key={value} className={orderSourceFilter===value?"active":""} onClick={()=>setOrderSourceFilter(value)}><span>{value==="all"?orders.length:orders.filter(o=>(o.fulfillment==="api"?"api":"manual")===value).length}</span>{label}</button>)}</div>
         <div className="admin-orders-total"><strong>إجمالي المعروض: {(["TRY","USD","SYP"] as const).filter(currency=>adminOrdersFiltered.some(o=>o.currency===currency)).map(currency=>money(adminOrdersFiltered.filter(o=>o.currency===currency).reduce((sum,o)=>sum+Number(o.amount||0),0),currency)).join(" · ") || "0"}</strong><button type="button" onClick={exportOrdersCsv} disabled={!adminOrdersFiltered.length}>تصدير Excel</button></div>
         <p className="muted admin-orders-count">عرض {adminOrdersFiltered.length} من أصل {orders.length} طلب · الأوقات بتوقيت إسطنبول</p>
-        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>طلب رقم {o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p><p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"API":"يدوي"}</p></div><select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
+        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>طلب رقم {o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{(() => { const supplierProductId = services.find(service => service.id === o.serviceId)?.supplierProductId; return supplierProductId ? <p className="muted">معرّف المنتج لدى المورد: {supplierProductId}</p> : null; })()}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"API":"يدوي"}</p></div><select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
@@ -2365,7 +2432,7 @@ export default function App() {
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             <div className="service-catalog-grid">
-              {services.filter(s => ((s.enabled || s.catalogVisible === true) || (isGameCategory(activeCategory) && isGameCategory(s.category))) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity("1"); setBillingAmount(""); setTarget(""); setError(""); setNotice(""); setOrderModalOpen(true); }}>
+              {services.filter(s => ((s.enabled || s.catalogVisible === true) || (isGameCategory(activeCategory) && isGameCategory(s.category))) && (categoryAliases[activeCategory] ?? [activeCategory]).includes(s.category)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
@@ -2380,14 +2447,14 @@ export default function App() {
                 <form onSubmit={createOrder} className="order-modal-form">
                   <div className="order-modal-summary">
                     <label><span>الإجمالي</span><strong>{money(chosen.allowCustomAmount ? (Number(billingAmount)||0)+Number(chosen.serviceFee??0) : Math.max(Number(chosen.minimumOrderAmount??500),(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1))*Math.max(0,Number(quantity)||0)+Number(chosen.serviceFee??0)),chosen.currency)}</strong></label>
-                    {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??1} max="100000000" step="0.01" value={billingAmount} onChange={e=>setBillingAmount(e.target.value)} required /></label> : <label><span>العدد</span><input className="modal-number" type="number" inputMode="numeric" min="1" max="100000000" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required /></label>}
+                    {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??1} max="100000000" step="0.01" value={billingAmount} onChange={e=>setBillingAmount(e.target.value)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>setQuantity(e.target.value)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required /></label>}
                   </div>
                   {!chosen.allowCustomAmount && <p className="order-modal-hint">سعر الوحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1),chosen.currency)} · رسوم الخدمة: {money(Number(chosen.serviceFee??0),chosen.currency)}</p>}
                   <div className="service-terms-inline"><p><b>وقت التنفيذ المتوقع:</b> {chosen.estimatedTime || "غير محدد بعد؛ اسأل الإدارة قبل تأكيد الطلب."}</p><p><b>سياسة الاسترداد:</b> {chosen.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة. تواصل مع الإدارة قبل الطلب."}</p></div>
-                  <label className="order-target-field"><input value={target} onChange={e=>setTarget(e.target.value)} placeholder={chosen.allowCustomAmount?"أدخل رقم الهاتف أو رقم الاشتراك / الفاتورة":"يرجى إدخال معرّف الـ ID المستخدم"} required /></label>
+                  {Array.isArray(chosen.supplierParams) && chosen.supplierParams.length > 0 ? chosen.supplierParams.map((param: string) => <label className="order-target-field" key={param}>{param}<input value={supplierParamValues[param] || ""} onChange={e=>setSupplierParamValues(current=>({ ...current, [param]: e.target.value }))} placeholder={"أدخل " + param} required /></label>) : <label className="order-target-field"><input value={target} onChange={e=>setTarget(e.target.value)} placeholder={chosen.allowCustomAmount?"أدخل رقم الهاتف أو رقم الاشتراك / الفاتورة":chosen.provider === "alayhamcell"?"بيانات إضافية (إن لزمت)":"يرجى إدخال معرّف الـ ID المستخدم"} required={chosen.provider !== "alayhamcell"} /></label>}
                   {error && <p className="error">{error}</p>}
-                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy}>{busy?"جارٍ الإرسال...":"شراء"}</button></div>
-                  <div className="order-modal-foot"><span className="order-auto-dot">●</span><b>يعمل بشكل أوتوماتيك</b></div>
+                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy}>{busy?"جارٍ الإرسال...":"إرسال الطلب"}</button></div>
+                  <div className="order-modal-foot"><span className="order-auto-dot">●</span><b>طلب يدوي: تراجعه الإدارة قبل التنفيذ</b></div>
                 </form>
               </section>
             </div>}

@@ -702,7 +702,9 @@ export default function App() {
           }
           throw new Error(result?.error || "تعذر إرسال طلب الشراء إلى الخادم.");
         }
-        try { sessionStorage.removeItem(storageKey); sessionStorage.removeItem(storageKey + ":fingerprint"); } catch {}
+        if (result.supplierStatus === "reject") {
+          try { sessionStorage.removeItem(storageKey); sessionStorage.removeItem(storageKey + ":fingerprint"); } catch {}
+        }
         setTarget(""); setSupplierParamValues({}); setQuantity("1"); setBillingAmount("");
         setSelected(""); setOrderModalOpen(false); setActiveCategory(""); setCustomerPage("orders");
         setNotice(result.supplierStatus === "reject"

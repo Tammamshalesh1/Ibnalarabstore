@@ -35,7 +35,7 @@ async function requireStoreAdmin(req, res, next) {
   try {
     if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
     const authorization = String(req.headers.authorization || "");
-    const match = authorization.match(/^Bearer\\s+(.+)$/i);
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "Authentication required." });
     const decoded = await admin.auth().verifyIdToken(match[1]);
     const userDoc = await db.collection("users").doc(decoded.uid).get();
@@ -139,7 +139,7 @@ app.get("/api/alayhamcell/products", requireStoreAdmin, async (_req, res) => {
 
 app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, res) => {
   const categoryId = String(req.params.categoryId || "");
-  if (!/^\\d{1,12}$/.test(categoryId)) return res.status(400).json({ ok: false, error: "Invalid category ID." });
+  if (!/^\d{1,12}$/.test(categoryId)) return res.status(400).json({ ok: false, error: "Invalid category ID." });
   try {
     const data = await alayhamGet("/client/api/content/" + encodeURIComponent(categoryId));
     return res.status(200).json({ ok: true, data, currency: alayhamCurrency() });

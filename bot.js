@@ -787,9 +787,16 @@ async function syncAlayhamcellCatalog() {
     const stagingById = new Map(stagingSnapshot.docs.map(d => [String(d.get("providerProductId") || ""), d]));
     const serviceById = new Map(serviceSnapshot.docs.map(d => [String(d.get("supplierProductId") || ""), d]));
     const now = admin.firestore.FieldValue.serverTimestamp();
-    let staged = 0, created = 0, refreshed = 0, disabled = 0, noImage = 0;
+    let staged = 0, created = 0, refreshed = 0, disabled = 0, noImage = 0, unchanged = 0;
     let batch = db.batch(), writes = 0;
-    const commitIfFull = async () => { if (writes >= 400) { await batch.commit(); batch = db.batch(); writes = 0; } };
+    const commitIfFull = async () => {
+      if (writes >= 150) {
+        await batch.commit();
+        batch = db.batch(); writes = 0;
+        await new Promise(resolve => setTimeout(resolve, 350));
+      }
+    };
+    const valuesDiffer = (previous, next) => JSON.stringify(previous ?? null) !== JSON.stringify(next ?? null);
     for (const item of products) {
       const supplierId = String(item.id);
       const safeId = alayhamSafeServiceId(supplierId);
@@ -810,9 +817,14 @@ async function syncAlayhamcellCatalog() {
         params: item.params ?? null, qtyValues, lastSupplierSyncAt: now,
         ...(imageUrl ? { supplierImageUrl: imageUrl } : {})
       };
-      batch.set(stagingRef, stagingFields, { merge: true });
-      writes++; staged++;
-      await commitIfFull();
+      const previousStaging = stagingById.get(supplierId)?.data();
+      const stagingChanged = !previousStaging || Object.entries(stagingFields).some(([key, value]) => key !== "lastSupplierSyncAt" && valuesDiffer(previousStaging[key], value));
+      if (stagingChanged) {
+        stagingFields.lastSupplierSyncAt = now;
+        batch.set(stagingRef, stagingFields, { merge: true });
+        writes++; staged++;
+        await commitIfFull();
+      } else unchanged++;
 
       const existing = serviceById.get(supplierId);
       if (existing) {
@@ -824,15 +836,20 @@ async function syncAlayhamcellCatalog() {
           supplierCurrency: "TRY", supplierProductType: productType || previous.supplierProductType || null,
           supplierParams: alayhamProductParams(item.params), supplierQtyValues: qtyValues,
           supplierAvailable: available, supplierUnavailable: !available,
-          supplierSyncedAt: now, updatedAt: now,
-          ...(imageUrl ? { imageUrl, imageSyncedAt: now } : {})
+          ...(imageUrl ? { imageUrl } : {})
         };
         // Re-enable only products that this sync itself previously disabled for supplier availability.
         if (!available) { update.enabled = false; disabled++; }
         else if (wasSupplierUnavailable && priceIsValid) update.enabled = true;
-        batch.set(existing.ref, update, { merge: true });
-        writes++; refreshed++;
-        await commitIfFull();
+        const serviceChanged = Object.entries(update).some(([key, value]) => valuesDiffer(previous[key], value));
+        if (serviceChanged) {
+          update.supplierSyncedAt = now;
+          update.updatedAt = now;
+          if (imageUrl && valuesDiffer(previous.imageUrl, imageUrl)) update.imageSyncedAt = now;
+          batch.set(existing.ref, update, { merge: true });
+          writes++; refreshed++;
+          await commitIfFull();
+        } else unchanged++;
         if (!imageUrl) noImage++;
         continue;
       }
@@ -861,7 +878,7 @@ async function syncAlayhamcellCatalog() {
       if (!imageUrl) noImage++;
     }
     if (writes) await batch.commit();
-    const summary = { total: products.length, staged, created, refreshed, disabled, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
+    const summary = { total: products.length, staged, created, refreshed, disabled, unchanged, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
     await db.collection("system").doc("alayhamcellCatalogSync").set({
       status: "success", ...summary, lastSuccessAt: now, lastError: null
     }, { merge: true });

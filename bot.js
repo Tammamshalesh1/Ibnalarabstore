@@ -331,8 +331,8 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         throw new Error("بيانات المنتج لدى المورد غير مكتملة أو نوع المنتج غير مدعوم.");
       }
       const isCustomAmount = service.allowCustomAmount === true;
-      const customerQty = isCustomAmount ? 1 : Number(req.body?.quantity);
       const requestedAmount = Number(req.body?.amount);
+      const customerQty = isCustomAmount ? requestedAmount : Number(req.body?.quantity);
       if (isCustomAmount) {
         if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > 100000000 ||
             requestedAmount < Number(service.minimumOrderAmount ?? 1)) throw new Error("المبلغ المطلوب غير صالح أو أقل من الحد الأدنى.");
@@ -340,7 +340,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         throw new Error("الكمية المطلوبة غير صالحة.");
       }
       const qtyOptions = service.supplierQtyValues;
-      const supplierQty = isCustomAmount ? requestedAmount : customerQty;
+      const supplierQty = customerQty;
       if (Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(supplierQty)) throw new Error("الكمية أو المبلغ غير موجود ضمن خيارات المنتج.");
       if (qtyOptions && typeof qtyOptions === "object" && !Array.isArray(qtyOptions)) {
         const min = Number(qtyOptions.min ?? 1), max = Number(qtyOptions.max ?? min);
@@ -375,9 +375,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة غير صالحة.");
       const minimum = Number(service.minimumOrderAmount ?? 500);
       if (!Number.isFinite(minimum) || minimum < 0) throw new Error("الحد الأدنى للطلب غير صالح في قاعدة البيانات.");
-      const unitPrice = isCustomAmount ? requestedAmount : salePrice / packageQuantity;
+      const unitPrice = salePrice / packageQuantity;
       const total = Math.max(Number.isFinite(minimum) && minimum > 0 ? minimum : 0,
-        (isCustomAmount ? requestedAmount : unitPrice * customerQty) + serviceFee);
+        unitPrice * customerQty + serviceFee);
       if (!Number.isFinite(total) || total <= 0 || total > 100000000) throw new Error("تعذر حساب إجمالي الطلب.");
 
       const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };

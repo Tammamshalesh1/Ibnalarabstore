@@ -26,7 +26,7 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();

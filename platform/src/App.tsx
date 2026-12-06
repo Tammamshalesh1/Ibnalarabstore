@@ -511,7 +511,7 @@ export default function App() {
 
   const categoryLabel = (category: string) => storeCategoryNames[category] || category;
   const storeCategories = useMemo(() => {
-    const available = [...storeCategories.filter(category => !hiddenStoreCategories.includes(category)), ...customStoreCategories.filter(category => !hiddenStoreCategories.includes(category) && !mainStoreCategories.includes(category))];
+    const available = [...mainStoreCategories.filter(category => !hiddenStoreCategories.includes(category)), ...customStoreCategories.filter(category => !hiddenStoreCategories.includes(category) && !mainStoreCategories.includes(category))];
     const ordered = storeCategoryOrder.filter(category => available.includes(category));
     return [...ordered, ...available.filter(category => !ordered.includes(category))];
   }, [customStoreCategories, hiddenStoreCategories, storeCategoryOrder]);
@@ -587,7 +587,7 @@ export default function App() {
     } catch (err: any) { setError("تعذر نقل الخدمات المحددة: " + (err?.message || "خطأ غير معروف")); }
     finally { setBusy(false); }
   };
-  const visibleStoreCategories = mainStoreCategories.filter(category =>
+  const visibleStoreCategories = storeCategories.filter(category =>
     services.some(service => getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service))
   );
 

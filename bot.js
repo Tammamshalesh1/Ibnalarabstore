@@ -892,6 +892,7 @@ function startAutomaticAlayhamcellSync() {
 
 const port = Number(process.env.PORT || 10000);
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
+startAutomaticAlayhamcellSync();
 
 async function verifyFirebaseAuthReadAccess() {
   try {
@@ -960,6 +961,7 @@ start().catch(err => {
 async function shutdown(signal) {
   console.log("Received " + signal + ", shutting down.");
   if (pollTimer) clearInterval(pollTimer);
+  if (alayhamSyncTimer) clearInterval(alayhamSyncTimer);
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 8000).unref();
 }

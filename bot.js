@@ -455,20 +455,42 @@ app.post("/api/store/orders/:orderId/check", requireStoreCustomer, async (req, r
 });
 
 let alayhamOrderCheckTimer = null;
+let alayhamOrderCheckCursor = null;
+let alayhamOrderCheckRunning = false;
+async function reconcileAlayhamOrdersBatch() {
+  if (!db || !process.env.ALAYHAMCELL_API_TOKEN || alayhamOrderCheckRunning) return;
+  alayhamOrderCheckRunning = true;
+  try {
+    let query = db.collection("orders").where("status", "==", "processing");
+    if (alayhamOrderCheckCursor) query = query.startAfter(alayhamOrderCheckCursor);
+    const snapshot = await query.limit(30).get();
+    if (snapshot.empty) {
+      alayhamOrderCheckCursor = null;
+      return;
+    }
+    for (const docSnap of snapshot.docs) {
+      alayhamOrderCheckCursor = docSnap;
+      const order = docSnap.data();
+      if (order.fulfillment !== "api" || ["reject", "rejected"].includes(String(order.supplierStatus || ""))) continue;
+      await checkAlayhamOrder(docSnap.id, order);
+    }
+    if (snapshot.size < 30) alayhamOrderCheckCursor = null;
+  } catch (err) {
+    console.warn("AlayhamCell order reconciliation deferred:", err.code || err.name || "Error");
+    alayhamOrderCheckCursor = null;
+  } finally {
+    alayhamOrderCheckRunning = false;
+  }
+}
 function startAlayhamOrderReconciliation() {
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;
-  alayhamOrderCheckTimer = setInterval(async () => {
-    try {
-      const snapshot = await db.collection("orders").where("status", "==", "processing").get();
-      for (const docSnap of snapshot.docs) {
-        const order = docSnap.data();
-        if (order.status !== "processing" || ["reject", "rejected"].includes(String(order.supplierStatus || ""))) continue;
-        await checkAlayhamOrder(docSnap.id, order);
-      }
-    } catch (err) {
-      console.warn("AlayhamCell order reconciliation deferred:", err.code || err.name || "Error");
-    }
+  alayhamOrderCheckTimer = setInterval(() => {
+    reconcileAlayhamOrdersBatch().catch(err => console.warn("AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
   }, 10 * 60 * 1000);
+  const initialCheck = setTimeout(() => {
+    reconcileAlayhamOrdersBatch().catch(err => console.warn("Initial AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
+  }, 45000);
+  if (typeof initialCheck.unref === "function") initialCheck.unref();
   if (typeof alayhamOrderCheckTimer.unref === "function") alayhamOrderCheckTimer.unref();
 }
 

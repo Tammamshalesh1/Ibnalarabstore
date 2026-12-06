@@ -41,7 +41,8 @@ const PUBLIC_SERVICE_FIELDS = [
   "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
   "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
   "provider", "supplierProductId", "supplierProductType", "supplierParams",
-  "supplierQtyValues"
+  "supplierQtyValues", "supplierAvailable", "supplierUnavailable",
+  "supplierOrderable", "supplierStatus"
 ];
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
@@ -1005,6 +1006,10 @@ async function syncAlayhamcellCatalog() {
 
     if (writes) await batch.commit();
     const summary = { total: products.length, staged, created, refreshed, disabled, reenabled, missing, unchanged, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
+    if (created > 0 || disabled > 0 || reenabled > 0 || missing > 0) {
+      publicServicesCache.expiresAt = 0;
+      publicServicesCache.data = null;
+    }
     await db.collection("system").doc("alayhamcellCatalogSync").set({
       status: "success", ...summary, lastSuccessAt: now, lastError: null
     }, { merge: true });

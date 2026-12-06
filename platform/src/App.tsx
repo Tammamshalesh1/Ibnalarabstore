@@ -413,6 +413,14 @@ export default function App() {
         setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
         e => setError("تعذر تحميل صور الأقسام: " + e.message)));
     }
+    cleanups.push(onSnapshot(doc(db, "settings", "storeCategories"), snap =>
+      setStoreCategoryNames((snap.exists() ? snap.data().names : {}) || {}),
+      e => setError("تعذر تحميل أسماء الأقسام: " + e.message)));
+    if (!isAdmin) {
+      cleanups.push(onSnapshot(collection(db, "users", user.uid, "favorites"), snap =>
+        setFavoriteServiceIds(snap.docs.map(item => item.id)),
+        e => setError("تعذر تحميل الخدمات المفضلة: " + e.message)));
+    } else setFavoriteServiceIds([]);
 
     // Customer pages load their own records only when opened.
     if (!isAdmin && customerPage === "orders") {
@@ -492,6 +500,41 @@ export default function App() {
     ? service.enabled === true && service.supplierAvailable !== false && service.supplierOrderable !== false && service.supplierUnavailable !== true
     : (service.enabled || service.catalogVisible === true);
 
+  const categoryLabel = (category: string) => storeCategoryNames[category] || category;
+  const toggleFavorite = async (serviceId: string) => {
+    if (!user || profile?.role === "admin") return;
+    try {
+      const ref = doc(db, "users", user.uid, "favorites", serviceId);
+      if (favoriteServiceIds.includes(serviceId)) await deleteDoc(ref);
+      else await setDoc(ref, { serviceId, createdAt: serverTimestamp() });
+    } catch (err: any) { setError("تعذر تحديث المفضلة: " + (err?.message || "خطأ غير معروف")); }
+  };
+  const saveCategoryRename = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = categoryRenameValue.trim();
+    if (!name) return;
+    setBusy(true);
+    try {
+      await setDoc(doc(db, "settings", "storeCategories"), { names: { ...storeCategoryNames, [categoryRenameBase]: name }, updatedAt: serverTimestamp() }, { merge: true });
+      setNotice("تم حفظ اسم القسم الجديد.");
+      setCategoryRenameValue("");
+    } catch (err: any) { setError("تعذر تعديل اسم القسم: " + (err?.message || "خطأ غير معروف")); }
+    finally { setBusy(false); }
+  };
+  const moveSelectedServices = async () => {
+    if (!selectedAdminServiceIds.length) return;
+    setBusy(true);
+    try {
+      for (let i = 0; i < selectedAdminServiceIds.length; i += 400) {
+        const batch = writeBatch(db);
+        selectedAdminServiceIds.slice(i, i + 400).forEach(id => batch.update(doc(db, "services", id), { storeCategory: moveServicesToCategory, updatedAt: serverTimestamp() }));
+        await batch.commit();
+      }
+      setNotice("تم نقل " + selectedAdminServiceIds.length + " خدمة إلى قسم " + categoryLabel(moveServicesToCategory) + ".");
+      setSelectedAdminServiceIds([]);
+    } catch (err: any) { setError("تعذر نقل الخدمات المحددة: " + (err?.message || "خطأ غير معروف")); }
+    finally { setBusy(false); }
+  };
   const visibleStoreCategories = mainStoreCategories.filter(category =>
     services.some(service => getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service))
   );

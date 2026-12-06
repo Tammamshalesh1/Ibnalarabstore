@@ -731,6 +731,165 @@ if (bot) {
   const webhookPath = "/telegram-webhook/" + webhookSecret;
   app.use(bot.webhookCallback(webhookPath, { secretToken: webhookSecret }));
 }
+
+/*
+ * Automatic AlayhamCell catalog synchronization.
+ * Refreshes supplier metadata, storefront categories (derived from name/category),
+ * and image URLs on a recurring schedule. Existing customer sale prices are never
+ * overwritten; only supplierPrice is refreshed for existing services.
+ * No supplier order endpoint is called.
+ */
+const alayhamSyncIntervalMs = Math.max(15 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 6 * 60 * 60 * 1000));
+let alayhamSyncRunning = false;
+let alayhamSyncTimer = null;
+
+function alayhamProductAvailable(item) {
+  return !(item?.available === false || item?.available === 0 || item?.available === "0" || item?.available === "false");
+}
+function alayhamSafeServiceId(value) {
+  return String(value).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+}
+function alayhamProductParams(value) {
+  return Array.isArray(value) ? value.map(v => String(v).trim()).filter(Boolean)
+    : value && typeof value === "object" ? Object.keys(value).map(String) : [];
+}
+function alayhamValidQtyValues(value) {
+  if (value == null || value === "") return true;
+  if (Array.isArray(value)) return value.length > 0 && value.every(v => Number.isSafeInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 100000000);
+  if (typeof value === "object") {
+    const min = Number(value.min ?? 1), max = Number(value.max ?? min);
+    return Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min && max <= 100000000;
+  }
+  return true;
+}
+function alayhamImageUrl(item) {
+  for (const candidate of [item?.imageUrl, item?.image_url, item?.image, item?.image_url_full, item?.photo_url, item?.icon_url, item?.category_img]) {
+    if (typeof candidate === "string" && /^https?:\/\//i.test(candidate.trim())) return candidate.trim();
+  }
+  return "";
+}
+async function syncAlayhamcellCatalog() {
+  if (alayhamSyncRunning || !db || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  alayhamSyncRunning = true;
+  const startedAt = Date.now();
+  try {
+    const response = await alayhamGet("/client/api/products");
+    const products = Array.isArray(response) ? response
+      : Array.isArray(response?.products) ? response.products
+      : Array.isArray(response?.data) ? response.data
+      : Array.isArray(response?.items) ? response.items : [];
+    if (!products.length) throw new Error("Supplier returned an empty or unrecognized catalog; sync skipped.");
+    const ids = products.map(item => item?.id == null ? "" : String(item.id).trim());
+    if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Supplier catalog has missing or duplicate product IDs; sync skipped.");
+    const staging = db.collection("supplierCatalogStaging");
+    const services = db.collection("services");
+    const [stagingSnapshot, serviceSnapshot] = await Promise.all([staging.where("provider", "==", "alayhamcell").get(), services.where("provider", "==", "alayhamcell").get()]);
+    const stagingById = new Map(stagingSnapshot.docs.map(d => [String(d.get("providerProductId") || ""), d]));
+    const serviceById = new Map(serviceSnapshot.docs.map(d => [String(d.get("supplierProductId") || ""), d]));
+    const now = admin.firestore.FieldValue.serverTimestamp();
+    let staged = 0, created = 0, refreshed = 0, disabled = 0, noImage = 0;
+    let batch = db.batch(), writes = 0;
+    const commitIfFull = async () => { if (writes >= 400) { await batch.commit(); batch = db.batch(); writes = 0; } };
+    for (const item of products) {
+      const supplierId = String(item.id);
+      const safeId = alayhamSafeServiceId(supplierId);
+      if (!safeId) continue;
+      const available = alayhamProductAvailable(item);
+      const imageUrl = alayhamImageUrl(item);
+      const name = String(item.name || "منتج بدون اسم");
+      const categoryName = String(item.category_name || item.categor_name || "غير مصنف");
+      const productType = String(item.product_type || "").toLowerCase();
+      const rawPrice = item.price == null ? "" : String(item.price).trim();
+      const supplierPrice = Number(rawPrice);
+      const qtyValues = item.qty_values ?? null;
+      const stagingRef = staging.doc("alayhamcell-" + safeId);
+      const stagingFields = {
+        provider: "alayhamcell", providerProductId: supplierId, name, categoryName,
+        supplierPrice: rawPrice || null, supplierCurrency: "TRY", available,
+        productType: productType || null, parentId: item.parent_id == null ? null : String(item.parent_id),
+        params: item.params ?? null, qtyValues, lastSupplierSyncAt: now,
+        ...(imageUrl ? { supplierImageUrl: imageUrl } : {})
+      };
+      batch.set(stagingRef, stagingFields, { merge: true });
+      writes++; staged++;
+      await commitIfFull();
+
+      const existing = serviceById.get(supplierId);
+      if (existing) {
+        const previous = existing.data();
+        const wasSupplierUnavailable = previous.supplierUnavailable === true;
+        const priceIsValid = Number.isFinite(supplierPrice) && supplierPrice > 0 && supplierPrice <= 100000000;
+        const update = {
+          name, category: categoryName, supplierPrice: rawPrice || previous.supplierPrice || null,
+          supplierCurrency: "TRY", supplierProductType: productType || previous.supplierProductType || null,
+          supplierParams: alayhamProductParams(item.params), supplierQtyValues: qtyValues,
+          supplierAvailable: available, supplierUnavailable: !available,
+          supplierSyncedAt: now, updatedAt: now,
+          ...(imageUrl ? { imageUrl, imageSyncedAt: now } : {})
+        };
+        // Re-enable only products that this sync itself previously disabled for supplier availability.
+        if (!available) { update.enabled = false; disabled++; }
+        else if (wasSupplierUnavailable && priceIsValid) update.enabled = true;
+        batch.set(existing.ref, update, { merge: true });
+        writes++; refreshed++;
+        await commitIfFull();
+        if (!imageUrl) noImage++;
+        continue;
+      }
+
+      // New storefront services are created only for available, orderable catalog products.
+      const validType = ["package", "amount", "specificpackage"].includes(productType);
+      const priceIsValid = rawPrice && Number.isFinite(supplierPrice) && supplierPrice > 0 && supplierPrice <= 100000000;
+      if (!available || !validType || !priceIsValid || !alayhamValidQtyValues(qtyValues)) continue;
+      const serviceId = safeId;
+      const serviceRef = services.doc(serviceId);
+      const serviceData = {
+        provider: "alayhamcell", supplierProductId: supplierId,
+        supplierPrice: rawPrice, supplierCurrency: "TRY", supplierProductType: productType,
+        supplierParams: alayhamProductParams(item.params), supplierQtyValues: qtyValues,
+        supplierAvailable: true, supplierUnavailable: false,
+        name, category: categoryName, ...(imageUrl ? { imageUrl, imageSyncedAt: now } : {}),
+        packageQuantity: 1, price: supplierPrice, currency: "TRY",
+        minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: true,
+        fulfillment: "manual", estimatedTime: "بعد مراجعة الطلب يدوياً",
+        refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",
+        createdAt: now, updatedAt: now, supplierSyncedAt: now
+      };
+      batch.set(serviceRef, serviceData, { merge: false });
+      writes++; created++;
+      await commitIfFull();
+      if (!imageUrl) noImage++;
+    }
+    if (writes) await batch.commit();
+    const summary = { total: products.length, staged, created, refreshed, disabled, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
+    await db.collection("system").doc("alayhamcellCatalogSync").set({
+      status: "success", ...summary, lastSuccessAt: now, lastError: null
+    }, { merge: true });
+    console.log("ALAYHAMCELL_AUTOSYNC_OK " + JSON.stringify(summary));
+  } catch (err) {
+    console.error("ALAYHAMCELL_AUTOSYNC_FAILED:", err.stack || err.message);
+    try {
+      await db.collection("system").doc("alayhamcellCatalogSync").set({
+        status: "error", lastAttemptAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastError: String(err.message || "Catalog sync failed").slice(0, 300)
+      }, { merge: true });
+    } catch (stateErr) { console.error("Could not persist AlayhamCell sync status:", stateErr.message); }
+  } finally {
+    alayhamSyncRunning = false;
+  }
+}
+function startAutomaticAlayhamcellSync() {
+  if (!db || !process.env.ALAYHAMCELL_API_TOKEN) {
+    console.warn("AlayhamCell automatic catalog sync is disabled: Firebase or supplier API token is not configured.");
+    return;
+  }
+  console.log("AlayhamCell automatic catalog sync enabled. Interval: " + alayhamSyncIntervalMs + "ms.");
+  syncAlayhamcellCatalog().catch(err => console.error("Initial AlayhamCell sync failed:", err.message));
+  alayhamSyncTimer = setInterval(() => {
+    syncAlayhamcellCatalog().catch(err => console.error("Scheduled AlayhamCell sync failed:", err.message));
+  }, alayhamSyncIntervalMs);
+}
+
 const port = Number(process.env.PORT || 10000);
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
 

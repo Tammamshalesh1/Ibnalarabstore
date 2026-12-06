@@ -150,6 +150,63 @@ app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, r
 });
 
 /*
+ * Read-only AlayhamCell catalog audit.
+ * Returns product-type counts and a few supplier-field samples for safe mapping.
+ * Never creates services, sends supplier orders, or changes customer balances.
+ */
+app.get("/api/alayhamcell/catalog-audit", requireStoreAdmin, async (_req, res) => {
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  try {
+    const snapshot = await db.collection("supplierCatalogStaging")
+      .where("provider", "==", "alayhamcell").get();
+    const byType = new Map();
+    let available = 0, missingPrice = 0, withParams = 0, withQtyValues = 0, withParent = 0;
+    const samplesPerType = 3;
+    for (const doc of snapshot.docs) {
+      const item = doc.data();
+      const type = String(item.productType || "unknown");
+      const row = byType.get(type) || { total: 0, available: 0, missingPrice: 0, withParams: 0, withQtyValues: 0, withParent: 0, samples: [] };
+      row.total++;
+      if (item.available === true) { row.available++; available++; }
+      const price = Number(item.supplierPrice);
+      if (item.supplierPrice === null || item.supplierPrice === undefined || item.supplierPrice === "" || !Number.isFinite(price) || price <= 0) { row.missingPrice++; missingPrice++; }
+      if (item.params !== null && item.params !== undefined && item.params !== "" && (typeof item.params !== "object" || Object.keys(item.params).length > 0)) { row.withParams++; withParams++; }
+      if (item.qtyValues !== null && item.qtyValues !== undefined && item.qtyValues !== "" && (!Array.isArray(item.qtyValues) || item.qtyValues.length > 0)) { row.withQtyValues++; withQtyValues++; }
+      if (item.parentId !== null && item.parentId !== undefined && String(item.parentId).trim()) { row.withParent++; withParent++; }
+      if (row.samples.length < samplesPerType) {
+        row.samples.push({
+          providerProductId: String(item.providerProductId || doc.id),
+          name: String(item.name || "").slice(0, 120),
+          categoryName: String(item.categoryName || "").slice(0, 100),
+          supplierPrice: item.supplierPrice ?? null,
+          supplierCurrency: item.supplierCurrency || null,
+          available: item.available === true,
+          parentId: item.parentId ?? null,
+          params: item.params ?? null,
+          qtyValues: item.qtyValues ?? null
+        });
+      }
+      byType.set(type, row);
+    }
+    return res.status(200).json({
+      ok: true,
+      readOnly: true,
+      total: snapshot.size,
+      available,
+      unavailable: snapshot.size - available,
+      missingPrice,
+      withParams,
+      withQtyValues,
+      withParent,
+      types: Array.from(byType.entries()).map(([productType, value]) => ({ productType, ...value })).sort((a, b) => b.total - a.total)
+    });
+  } catch (err) {
+    console.error("AlayhamCell catalog audit failed:", err.stack || err.message);
+    return res.status(500).json({ ok: false, error: "تعذر تدقيق بنية كتالوج AlayhamCell." });
+  }
+});
+
+/*
  * Replace the entire previous store catalog with the AlayhamCell staging catalog.
  * This intentionally deletes all active service documents and every staging
  * catalog document not owned by AlayhamCell. Orders, wallets, deposits, users,

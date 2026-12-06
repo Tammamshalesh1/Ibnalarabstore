@@ -494,3 +494,12 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 :root[data-theme="light"] .admin-order-card{background:#fff}
 :root[data-theme="light"] .admin-order-filter-row button{background:#27363a}
 :root[data-theme="light"] .admin-order-filter-row button.active{background:#398f88}
+
+
+/* Store category administration and customer favorites */
+.service-catalog-card-shell{position:relative;min-width:0}
+.service-catalog-card-shell .service-catalog-card{width:100%;height:100%}
+.favorite-service-toggle{position:absolute;top:8px;left:8px;z-index:2;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line,#536064);border-radius:50%;background:var(--panel,#10191c);color:#e45b80;font-size:21px;line-height:1;box-shadow:0 2px 8px #0003}
+.favorite-service-toggle:focus-visible{outline:2px solid var(--accent,#2aa6a0);outline-offset:2px}
+.admin-modal-service-item input[type="checkbox"]{width:20px;height:20px;flex:0 0 20px;accent-color:var(--accent,#2aa6a0)}
+.admin-modal-service-item>button{flex:0 0 auto}

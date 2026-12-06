@@ -1231,8 +1231,8 @@ if (bot) {
  * overwritten; only supplierPrice is refreshed for existing services.
  * No supplier order endpoint is called.
  */
-// Poll supplier availability frequently, while caching Firestore catalog snapshots
-// in memory so each poll does not reread all 6k+ catalog documents.
+// Refresh supplier availability on a lower-pressure cadence; publish a durable
+// storefront snapshot only when catalog data changes.
 const alayhamSyncIntervalMs = Math.max(15 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 30 * 60 * 1000));
 let alayhamSyncRunning = false;
 let alayhamSyncTimer = null;
@@ -1466,10 +1466,6 @@ async function syncAlayhamcellCatalog() {
       console.log("PUBLIC_STOREFRONT_CATALOG_PUBLISHED " + JSON.stringify({ services: publishedCount }));
     }
     const summary = { total: products.length, staged, created, refreshed, disabled, reenabled, missing, unchanged, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
-    if (created > 0 || disabled > 0 || reenabled > 0 || missing > 0) {
-      publicServicesCache.expiresAt = 0;
-      publicServicesCache.data = null;
-    }
     await db.collection("system").doc("alayhamcellCatalogSync").set({
       status: "success", ...summary, lastSuccessAt: now, lastError: null
     }, { merge: true });

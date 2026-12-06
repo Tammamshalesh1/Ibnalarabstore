@@ -327,10 +327,12 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         throw new Error("الكمية المطلوبة غير صالحة.");
       }
       const qtyOptions = service.supplierQtyValues;
-      if (!isCustomAmount && Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(customerQty)) throw new Error("الكمية غير موجودة ضمن خيارات المنتج.");
-      if (!isCustomAmount && qtyOptions && typeof qtyOptions === "object" && !Array.isArray(qtyOptions)) {
+      const supplierQty = isCustomAmount ? requestedAmount : customerQty;
+      if (Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(supplierQty)) throw new Error("الكمية أو المبلغ غير موجود ضمن خيارات المنتج.");
+      if (qtyOptions && typeof qtyOptions === "object" && !Array.isArray(qtyOptions)) {
         const min = Number(qtyOptions.min ?? 1), max = Number(qtyOptions.max ?? min);
-        if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || customerQty < min || customerQty > max) throw new Error("الكمية خارج حدود المنتج.");
+        if (!Number.isFinite(min) || !Number.isFinite(max) || supplierQty < min || supplierQty > max ||
+            (!isCustomAmount && (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)))) throw new Error("الكمية أو المبلغ خارج حدود المنتج.");
       }
       if (!isCustomAmount && !qtyOptions && customerQty !== 1) throw new Error("هذا المنتج يقبل كمية واحدة فقط.");
 
@@ -359,7 +361,6 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const serviceFee = Number(service.serviceFee ?? 0);
       if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة غير صالحة.");
       const minimum = Number(service.minimumOrderAmount ?? 500);
-      const supplierQty = isCustomAmount ? requestedAmount : customerQty;
       const unitPrice = isCustomAmount ? requestedAmount : salePrice / packageQuantity;
       const total = Math.max(Number.isFinite(minimum) && minimum > 0 ? minimum : 0,
         (isCustomAmount ? requestedAmount : unitPrice * customerQty) + serviceFee);

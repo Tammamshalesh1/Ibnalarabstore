@@ -21,7 +21,7 @@ const getAlayhamcellImageUrl = (item: any): string => {
   return "";
 };
 
-type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
+type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
@@ -88,7 +88,8 @@ const orderDateKey = (value: any) => { try { const date = value?.toDate ? value.
 const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
 const mainStoreCategories = ["شحن الألعاب", "الاتصالات وشحن الرصيد", "البطاقات والمتاجر الرقمية", "الاشتراكات والتطبيقات", "المحافظ والمدفوعات الإلكترونية", "خدمات السوشيال ميديا", "تطبيقات الدردشة"];
-const getMainServiceCategory = (service: Pick<Service, "name" | "category">) => {
+const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string }) => {
+  if (service.storeCategory && mainStoreCategories.includes(service.storeCategory)) return service.storeCategory;
   const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
   if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
@@ -172,6 +173,12 @@ export default function App() {
   const [editingService, setEditingService] = useState<string | null>(null);
   const [adminCategoryFilter, setAdminCategoryFilter] = useState("الكل");
   const [adminCategoryModal, setAdminCategoryModal] = useState<string | null>(null);
+  const [selectedAdminServiceIds, setSelectedAdminServiceIds] = useState<string[]>([]);
+  const [moveServicesToCategory, setMoveServicesToCategory] = useState(mainStoreCategories[0]);
+  const [categoryRenameBase, setCategoryRenameBase] = useState(mainStoreCategories[0]);
+  const [categoryRenameValue, setCategoryRenameValue] = useState("");
+  const [storeCategoryNames, setStoreCategoryNames] = useState<Record<string, string>>({});
+  const [favoriteServiceIds, setFavoriteServiceIds] = useState<string[]>([]);
   const [adminServiceModalId, setAdminServiceModalId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState("شحن ألعاب");
@@ -200,7 +207,7 @@ export default function App() {
   const [pricingAmount, setPricingAmount] = useState("");
   const [walletAddAmount, setWalletAddAmount] = useState("");
   const [walletAddCurrency, setWalletAddCurrency] = useState("TRY");
-  const [customerPage, setCustomerPage] = useState<"home" | "orders" | "wallet" | "deposit" | "account" | "about">("home");
+  const [customerPage, setCustomerPage] = useState<"home" | "orders" | "wallet" | "deposit" | "account" | "about" | "favorites">("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [surname, setSurname] = useState("");

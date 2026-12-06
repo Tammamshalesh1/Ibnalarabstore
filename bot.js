@@ -250,7 +250,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
 function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid) {
   const query = new URLSearchParams();
   query.set("qty", String(supplierQty));
-  query.set("playerId", String(target || ""));
+  query.set("playerId", String(target || params?.playerId || ""));
   query.set("order_uuid", orderUuid);
   for (const [rawKey, rawValue] of Object.entries(params || {})) {
     const key = String(rawKey).trim();

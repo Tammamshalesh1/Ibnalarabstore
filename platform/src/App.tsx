@@ -1692,17 +1692,17 @@ export default function App() {
         setAlayhamcellNotice("جارٍ حفظ الكتالوج في قائمة المراجعة: " + imported + " من " + alayhamcellProducts.length + "...");
       }
       const idToken = await user.getIdToken();
-      const cleanupResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/replace-legacy-catalog", {
+      const cleanupResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/replace-catalog", {
         method: "POST",
         headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ confirmation: "REPLACE_OLD_SAMACARD_CATALOG" })
+        body: JSON.stringify({ confirmation: "REPLACE_ALL_OLD_CATALOGS_AND_SERVICES" })
       });
       const cleanupResult = await cleanupResponse.json();
       if (!cleanupResponse.ok || cleanupResult?.ok !== true) {
-        throw new Error("تم حفظ كتالوج AlayhamCell (" + imported + " منتجاً)، لكن لم يكتمل حذف كتالوج SamaCard القديم: " + String(cleanupResult?.error || "خطأ غير معروف"));
+        throw new Error("تم حفظ كتالوج AlayhamCell (" + imported + " منتجاً)، لكن لم يكتمل استبدال الخدمات والكتالوجات السابقة: " + String(cleanupResult?.error || "خطأ غير معروف"));
       }
       setAlayhamcellSelectedIds([]);
-      setAlayhamcellNotice("اكتمل استيراد " + imported + " منتجاً إلى كتالوج AlayhamCell، وتم حذف " + Number(cleanupResult.deleted || 0) + " سجلاً قديماً من SamaCard. لم يتم لمس الخدمات أو الطلبات أو الأرصدة.");
+      setAlayhamcellNotice("اكتمل استيراد " + imported + " منتجاً إلى AlayhamCell. حُذف " + Number(cleanupResult.deletedServices || 0) + " خدمة قديمة و" + Number(cleanupResult.deletedStaging || 0) + " سجل كتالوج قديم. بقيت طلبات العملاء ومحافظهم وإيداعاتهم دون تغيير.");
     } catch (err) {
       setAlayhamcellError((err instanceof Error ? err.message : "تعذر حفظ المنتجات.") + " تم حفظ " + imported + " منتجاً قبل التوقف؛ يمكن إعادة المحاولة بأمان.");
     } finally { setAlayhamcellImportBusy(false); }

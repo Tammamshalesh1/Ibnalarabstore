@@ -1,0 +1,37 @@
+name: Validate AlayhamCell integration
+
+on:
+  pull_request:
+    branches:
+      - ibnalarabstore-platform
+  push:
+    branches:
+      - feature/alayhamcell-integration
+
+concurrency:
+  group: alayhamcell-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Validate Render notifier syntax
+        run: npm install --package-lock=false --ignore-scripts && npm run check
+
+      - name: Install platform dependencies
+        working-directory: platform
+        run: npm ci
+
+      - name: Build platform
+        working-directory: platform
+        run: npm run build

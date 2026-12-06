@@ -26,27 +26,10 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
-/*
- * SamaCard read-only integration.
- * Deliberately no newOrder route exists here: supplier purchases must never be
- * triggered by a browser-facing endpoint or by a connection test.
- */
-const SAMACARD_API_BASE = "https://api.samacard.com/client/api";
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
-const samacardReadLimits = new Map();
-
-app.use("/api/samacard", (req, res, next) => {
-  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
-  res.setHeader("Vary", "Origin");
-  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Cache-Control", "no-store");
-  if (req.method === "OPTIONS") return res.sendStatus(204);
-  if (req.method !== "GET") return res.status(405).json({ ok: false, error: "Method not allowed." });
-  next();
-});
+const storeAdminReadLimits = new Map();
 
 async function requireStoreAdmin(req, res, next) {
   try {
@@ -60,28 +43,51 @@ async function requireStoreAdmin(req, res, next) {
       return res.status(403).json({ ok: false, error: "Administrator access required." });
     }
     const now = Date.now();
-    const previous = samacardReadLimits.get(decoded.uid) || 0;
+    const previous = storeAdminReadLimits.get(decoded.uid) || 0;
     if (now - previous < 1500) return res.status(429).json({ ok: false, error: "Please wait before trying again." });
-    samacardReadLimits.set(decoded.uid, now);
+    storeAdminReadLimits.set(decoded.uid, now);
     req.storeAdminUid = decoded.uid;
     next();
   } catch (err) {
-    console.warn("SamaCard admin authentication failed:", err.code || err.name || "Error");
+    console.warn("Store administrator authentication failed:", err.code || err.name || "Error");
     return res.status(401).json({ ok: false, error: "Authentication failed." });
   }
 }
 
-async function samacardGet(path) {
-  const apiToken = process.env.SAMACARD_API_TOKEN;
+/*
+ * AlayhamCell catalog/profile integration.
+ * This is intentionally read-only: no newOrder endpoint is exposed here.
+ * Supplier purchases must be wired to the store's wallet reservation/settlement
+ * flow before any order can be sent upstream.
+ */
+const ALAYHAMCELL_API_BASE = "https://api.alayhamcell.net";
+app.use("/api/alayhamcell", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
+});
+
+function alayhamCurrency() {
+  const value = String(process.env.ALAYHAMCELL_CURRENCY || "").trim().toUpperCase();
+  return ["TRY", "USD", "SYP"].includes(value) ? value : "";
+}
+
+async function alayhamGet(path) {
+  const apiToken = process.env.ALAYHAMCELL_API_TOKEN;
   if (!apiToken) {
-    const error = new Error("SAMACARD_API_TOKEN is not configured on the server.");
+    const error = new Error("ALAYHAMCELL_API_TOKEN is not configured on the server.");
     error.statusCode = 503;
     throw error;
   }
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 20000);
   try {
-    const response = await fetch(SAMACARD_API_BASE + path, {
+    const response = await fetch(ALAYHAMCELL_API_BASE + path, {
       method: "GET",
       headers: { "api-token": apiToken, "Accept": "application/json" },
       signal: controller.signal
@@ -89,9 +95,14 @@ async function samacardGet(path) {
     const bodyText = await response.text();
     let data;
     try { data = JSON.parse(bodyText); }
-    catch (_) { throw new Error("SamaCard returned a non-JSON response (HTTP " + response.status + ")."); }
-    if (!response.ok) {
-      const error = new Error("SamaCard API request failed (HTTP " + response.status + ").");
+    catch (_) {
+      const error = new Error("AlayhamCell returned a non-JSON response (HTTP " + response.status + ").");
+      error.statusCode = response.status >= 500 ? 502 : 502;
+      throw error;
+    }
+    if (!response.ok || data?.status === "ERROR") {
+      const code = data?.code ?? data?.error_code ?? "";
+      const error = new Error("AlayhamCell API request failed" + (code ? " (code " + code + ")" : "") + " (HTTP " + response.status + ").");
       error.statusCode = response.status >= 500 ? 502 : 400;
       throw error;
     }
@@ -101,36 +112,104 @@ async function samacardGet(path) {
   }
 }
 
-function handleSamacardError(res, err) {
+function handleAlayhamError(res, err) {
   const status = Number(err.statusCode) || (err.name === "AbortError" ? 504 : 502);
-  console.error("SamaCard read-only request failed:", status, err.name || "Error");
+  console.error("AlayhamCell read request failed:", status, err.name || "Error");
   return res.status(status).json({
     ok: false,
-    error: err.name === "AbortError" ? "انتهت مهلة الاتصال بمورد سما كارد." : String(err.message || "تعذر الاتصال بمورد سما كارد.").slice(0, 180)
+    error: err.name === "AbortError" ? "انتهت مهلة الاتصال بمورّد AlayhamCell." : String(err.message || "تعذر الاتصال بمورّد AlayhamCell.").slice(0, 180)
   });
 }
 
-app.get("/api/samacard/profile", requireStoreAdmin, async (_req, res) => {
+app.get("/api/alayhamcell/profile", requireStoreAdmin, async (_req, res) => {
   try {
-    const data = await samacardGet("/profile");
-    return res.status(200).json({ ok: true, data });
-  } catch (err) { return handleSamacardError(res, err); }
+    const data = await alayhamGet("/client/api/profile");
+    return res.status(200).json({ ok: true, data, currency: alayhamCurrency() || data?.currency || data?.currency_code || "" });
+  } catch (err) { return handleAlayhamError(res, err); }
 });
 
-app.get("/api/samacard/products", requireStoreAdmin, async (_req, res) => {
+app.get("/api/alayhamcell/products", requireStoreAdmin, async (_req, res) => {
   try {
-    const data = await samacardGet("/products");
-    return res.status(200).json({ ok: true, data });
-  } catch (err) { return handleSamacardError(res, err); }
+    const data = await alayhamGet("/client/api/products");
+    const currency = alayhamCurrency();
+    const products = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : [];
+    return res.status(200).json({ ok: true, data: products, currency });
+  } catch (err) { return handleAlayhamError(res, err); }
 });
 
-app.get("/api/samacard/content/:categoryId", requireStoreAdmin, async (req, res) => {
+app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, res) => {
   const categoryId = String(req.params.categoryId || "");
-  if (!/^\\d{1,12}$/.test(categoryId)) return res.status(400).json({ ok: false, error: "Invalid category ID." });
+  if (!/^\d{1,12}$/.test(categoryId)) return res.status(400).json({ ok: false, error: "Invalid category ID." });
   try {
-    const data = await samacardGet("/content/" + categoryId);
-    return res.status(200).json({ ok: true, data });
-  } catch (err) { return handleSamacardError(res, err); }
+    const data = await alayhamGet("/client/api/content/" + encodeURIComponent(categoryId));
+    return res.status(200).json({ ok: true, data, currency: alayhamCurrency() });
+  } catch (err) { return handleAlayhamError(res, err); }
+});
+
+/*
+ * Replace the entire previous store catalog with the AlayhamCell staging catalog.
+ * This intentionally deletes all active service documents and every staging
+ * catalog document not owned by AlayhamCell. Orders, wallets, deposits, users,
+ * and ledger records are never touched.
+ */
+app.post("/api/alayhamcell/replace-catalog", requireStoreAdmin, async (req, res) => {
+  if (req.body?.confirmation !== "REPLACE_ALL_OLD_CATALOGS_AND_SERVICES") {
+    return res.status(400).json({ ok: false, error: "Explicit full catalog replacement confirmation is required." });
+  }
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  try {
+    const stagingRef = db.collection("supplierCatalogStaging");
+    const newCatalog = await stagingRef.where("provider", "==", "alayhamcell").limit(1).get();
+    if (newCatalog.empty) {
+      return res.status(409).json({ ok: false, error: "AlayhamCell catalog is empty; no old services or catalogs were deleted." });
+    }
+
+    let deletedStaging = 0;
+    while (true) {
+      const snapshot = await stagingRef.get();
+      const oldDocs = snapshot.docs.filter(item => item.get("provider") !== "alayhamcell");
+      for (let offset = 0; offset < oldDocs.length; offset += 400) {
+        const batch = db.batch();
+        const chunk = oldDocs.slice(offset, offset + 400);
+        for (const item of chunk) batch.delete(item.ref);
+        await batch.commit();
+        deletedStaging += chunk.length;
+      }
+      break;
+    }
+
+    let deletedServices = 0;
+    const servicesRef = db.collection("services");
+    while (true) {
+      const snapshot = await servicesRef.limit(400).get();
+      if (snapshot.empty) break;
+      const batch = db.batch();
+      for (const item of snapshot.docs) batch.delete(item.ref);
+      await batch.commit();
+      deletedServices += snapshot.size;
+    }
+
+    const [remainingStaging, remainingServices] = await Promise.all([
+      stagingRef.get(),
+      servicesRef.limit(1).get()
+    ]);
+    const nonAlayhamRemaining = remainingStaging.docs.filter(item => item.get("provider") !== "alayhamcell");
+    if (nonAlayhamRemaining.length || !remainingServices.empty) {
+      throw new Error("Catalog replacement verification failed.");
+    }
+    console.log("FULL_CATALOG_REPLACEMENT_COMPLETE: deletedServices=" + deletedServices + "; deletedStaging=" + deletedStaging + "; kept=alayhamcell");
+    return res.status(200).json({
+      ok: true,
+      deletedServices,
+      deletedStaging,
+      remainingAlayhamcell: remainingStaging.size,
+      remainingServices: 0,
+      keptProvider: "alayhamcell"
+    });
+  } catch (err) {
+    console.error("Full catalog replacement failed:", err.stack || err.message);
+    return res.status(500).json({ ok: false, error: "تعذر إكمال استبدال الخدمات والكتالوجات. لم يتم لمس الطلبات أو المحافظ أو الإيداعات أو العملاء." });
+  }
 });
 
 
@@ -385,45 +464,26 @@ if (bot) {
     if (!db) return ctx.reply("Firebase غير متصل.");
     const confirmation = String(ctx.message?.text || "").trim().toUpperCase().endsWith(" CONFIRM") ? "CONFIRM" : "";
     if (confirmation !== "CONFIRM") {
-      return ctx.reply("هذا الأمر يحذف كتالوج SamaCard التجريبي فقط من supplierCatalogStaging. للتأكيد أرسل:\n/clearsamacardstaging CONFIRM");
+      return ctx.reply("هذا الأمر يحذف سجلات SamaCard القديمة فقط من supplierCatalogStaging، ولا يحذف كتالوج AlayhamCell. للتأكيد أرسل:\n/clearsamacardstaging CONFIRM");
     }
     try {
       const collectionRef = db.collection("supplierCatalogStaging");
       let deleted = 0;
-      const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-      const withQuotaRetry = async (operation, label) => {
-        let attempt = 0;
-        while (true) {
-          try {
-            return await operation();
-          } catch (err) {
-            const code = String(err.code || "");
-            const quotaError = code.includes("RESOURCE_EXHAUSTED") || /quota|rate.?limit/i.test(String(err.message || ""));
-            if (!quotaError || attempt >= 8) throw err;
-            const delayMs = Math.min(60000, 2000 * Math.pow(2, attempt));
-            attempt++;
-            console.warn("SAMACARD_STAGING_QUOTA_RETRY: operation=" + label + "; attempt=" + attempt + "; waitMs=" + delayMs);
-            await sleep(delayMs);
-          }
-        }
-      };
       while (true) {
-        const snapshot = await withQuotaRetry(() => collectionRef.limit(100).get(), "read");
+        const snapshot = await collectionRef.where("provider", "==", "samacard").limit(400).get();
         if (snapshot.empty) break;
         const batch = db.batch();
-        for (const doc of snapshot.docs) batch.delete(doc.ref);
-        await withQuotaRetry(() => batch.commit(), "delete");
+        for (const item of snapshot.docs) batch.delete(item.ref);
+        await batch.commit();
         deleted += snapshot.size;
-        console.log("SAMACARD_STAGING_DELETE_BATCH: deleted=" + snapshot.size + "; total_this_run=" + deleted);
-        await sleep(500);
       }
-      const remaining = await withQuotaRetry(() => collectionRef.limit(1).get(), "verify");
-      if (!remaining.empty) throw new Error("Verification failed: documents remain.");
-      console.log("SAMACARD_STAGING_DELETE_COMPLETE: deleted=" + deleted + "; remaining=0");
-      await ctx.reply("تم حذف كتالوج SamaCard التجريبي فقط. عدد السجلات المحذوفة: " + deleted + ". المتبقي: 0. لم يتم لمس الخدمات أو الطلبات أو الأرصدة.");
+      const remaining = await collectionRef.where("provider", "==", "samacard").limit(1).get();
+      if (!remaining.empty) throw new Error("Verification failed: legacy SamaCard documents remain.");
+      console.log("LEGACY_SAMACARD_STAGING_DELETE_COMPLETE: deleted=" + deleted + "; remaining=0");
+      await ctx.reply("تم حذف سجلات كتالوج SamaCard القديمة فقط. عدد السجلات المحذوفة: " + deleted + ". بقي كتالوج AlayhamCell، ولم يتم لمس الخدمات أو الطلبات أو الأرصدة.");
     } catch (err) {
-      console.error("SamaCard staging deletion failed:", err.stack || err.message);
-      await ctx.reply("تعذر إكمال حذف كتالوج SamaCard: " + String(err.code || err.message).slice(0, 220) + ". راجع السجلات قبل إعادة المحاولة.");
+      console.error("Legacy SamaCard staging deletion failed:", err.stack || err.message);
+      await ctx.reply("تعذر إكمال حذف كتالوج SamaCard القديم: " + String(err.code || err.message).slice(0, 220) + ". راجع السجلات قبل إعادة المحاولة.");
     }
   });
 

@@ -155,6 +155,8 @@ export default function App() {
   const [savedAlayhamcellSearch, setSavedAlayhamcellSearch] = useState("");
   const [savedAlayhamcellPage, setSavedAlayhamcellPage] = useState(1);
   const [savedAlayhamcellCategory, setSavedAlayhamcellCategory] = useState("all");
+  const [selectedSavedAlayhamcellIds, setSelectedSavedAlayhamcellIds] = useState<string[]>([]);
+  const [savedProductsTargetCategory, setSavedProductsTargetCategory] = useState(mainStoreCategories[0]);
   const [savedArabicDrafts, setSavedArabicDrafts] = useState<Record<string, { nameAr: string; categoryNameAr: string }>>({});
   const [savedArabicBusyId, setSavedArabicBusyId] = useState<string | null>(null);
   const [savedArabicImportBusy, setSavedArabicImportBusy] = useState(false);
@@ -2129,6 +2131,68 @@ export default function App() {
     } finally { setSavedAlayhamcellBusy(false); }
   }
 
+  async function moveSelectedSavedAlayhamcellProducts() {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (!selectedSavedAlayhamcellIds.length) { setAlayhamcellError("حدد منتجات من الكتالوج أولاً."); return; }
+    if (!storeCategories.includes(savedProductsTargetCategory)) { setAlayhamcellError("اختر قسماً صالحاً من أقسام المتجر."); return; }
+    const selectedItems = savedAlayhamcellProducts.filter((item: any) => selectedSavedAlayhamcellIds.includes(String(item.id)));
+    if (!selectedItems.length) { setAlayhamcellError("لم يتم العثور على المنتجات المحددة في قائمة المراجعة."); return; }
+    if (!window.confirm("سيتم وضع المنتجات المحددة والمتاحة ذات السعر الصالح ضمن قسم «" + categoryLabel(savedProductsTargetCategory) + "». المنتجات المنشورة ستُنقل للقسم، وغير المنشورة سيتم إنشاء خدمات لها. لن تُحذف أي خدمة أو طلب أو رصيد، ولن يُرسل أي طلب للمورّد. متابعة؟")) return;
+    setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
+    try {
+      const ids = selectedItems.map((item: any) => String(item.id));
+      const existing = new Set<string>();
+      for (let i = 0; i < ids.length; i += 400) {
+        const snap = await getDocs(query(collection(db, "services"), where(documentId(), "in", ids.slice(i, i + 400))));
+        snap.docs.forEach(d => existing.add(d.id));
+      }
+      let moved = 0, created = 0, skipped = 0;
+      for (let offset = 0; offset < selectedItems.length; offset += 400) {
+        const batch = writeBatch(db);
+        let writes = 0;
+        for (const item of selectedItems.slice(offset, offset + 400) as any[]) {
+          const id = String(item.id);
+          if (item.provider !== "alayhamcell" || item.available !== true) { skipped++; continue; }
+          if (existing.has(id)) {
+            batch.set(doc(db, "services", id), { storeCategory: savedProductsTargetCategory, updatedAt: serverTimestamp() }, { merge: true });
+            moved++; writes++; continue;
+          }
+          const productType = String(item.productType || "").toLowerCase();
+          const rawPrice = item.supplierPrice === null || item.supplierPrice === undefined ? "" : String(item.supplierPrice).trim();
+          const supplierPrice = Number(rawPrice);
+          if (!["package", "amount", "specificpackage"].includes(productType) || !rawPrice || !Number.isFinite(supplierPrice) || supplierPrice <= 0) { skipped++; continue; }
+          const qtyValues = item.qtyValues ?? null;
+          let validQtyValues = true;
+          if (Array.isArray(qtyValues)) validQtyValues = qtyValues.length > 0 && qtyValues.every((value: any) => Number.isSafeInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 100000000);
+          else if (qtyValues && typeof qtyValues === "object") {
+            const min = Number(qtyValues.min ?? 1), max = Number(qtyValues.max ?? min);
+            validQtyValues = Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min && max <= 100000000;
+          }
+          if (!validQtyValues) { skipped++; continue; }
+          const imageUrl = getAlayhamcellImageUrl(item);
+          const params = Array.isArray(item.params) ? item.params.map((value: any) => String(value).trim()).filter(Boolean) : item.params && typeof item.params === "object" ? Object.keys(item.params).map(String) : [];
+          batch.set(doc(db, "services", id), {
+            provider: "alayhamcell", supplierProductId: String(item.providerProductId), supplierPrice: rawPrice,
+            supplierCurrency: "TRY", supplierProductType: productType, supplierParams: params, supplierQtyValues: qtyValues,
+            name: String(item.name || "Unnamed product"), category: String(item.categoryName || "غير مصنف"),
+            storeCategory: savedProductsTargetCategory, ...(imageUrl ? { imageUrl, imageSyncedAt: serverTimestamp() } : {}),
+            packageQuantity: 1, price: supplierPrice <= 100000000 ? supplierPrice : 0, currency: "TRY",
+            minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: supplierPrice <= 100000000,
+            fulfillment: "manual", estimatedTime: "بعد مراجعة الطلب يدوياً",
+            refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+          created++; writes++;
+        }
+        if (writes) await batch.commit();
+      }
+      setSelectedSavedAlayhamcellIds([]);
+      setAlayhamcellNotice("اكتمل التوزيع: نُقلت " + moved.toLocaleString("ar") + " خدمة منشورة، وأُنشئت " + created.toLocaleString("ar") + " خدمة جديدة ضمن قسم «" + categoryLabel(savedProductsTargetCategory) + "»، وتم تجاوز " + skipped.toLocaleString("ar") + " منتج غير متاح أو غير صالح. لم تُحذف أي بيانات ولم يُرسل أي طلب للمورّد.");
+    } catch (err: any) {
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر نقل المنتجات المحددة إلى القسم.");
+    } finally { setPublishAlayhamcellBusy(false); }
+  }
+
   async function publishSavedAlayhamcellProducts() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
     if (!savedAlayhamcellProducts.length) { setAlayhamcellError("اعرض المنتجات المحفوظة أولاً."); return; }
@@ -2584,12 +2648,18 @@ export default function App() {
             </section>
             <label>تصفية حسب القسم<select value={savedAlayhamcellCategory} onChange={e => { setSavedAlayhamcellCategory(e.target.value); setSavedAlayhamcellPage(1); }}><option value="all">كل الأقسام</option>{Array.from(new Set(savedAlayhamcellProducts.map((item: any) => String(item.categoryName || "غير مصنف")))).sort((a: string, b: string) => a.localeCompare(b, "ar")).map((category: string) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>بحث في المنتجات المحفوظة<input type="search" value={savedAlayhamcellSearch} onChange={e => { setSavedAlayhamcellSearch(e.target.value); setSavedAlayhamcellPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
+            <div className="service-actions" style={{alignItems:"center",flexWrap:"wrap"}}>
+              <label>نقل المحدد إلى قسم المتجر<select value={savedProductsTargetCategory} onChange={e=>setSavedProductsTargetCategory(e.target.value)}>{storeCategories.map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
+              <button type="button" disabled={!selectedSavedAlayhamcellIds.length || publishAlayhamcellBusy} onClick={moveSelectedSavedAlayhamcellProducts}>نقل/نشر المحدد ({selectedSavedAlayhamcellIds.length})</button>
+              <button type="button" className="secondary" disabled={!selectedSavedAlayhamcellIds.length} onClick={()=>setSelectedSavedAlayhamcellIds([])}>إلغاء التحديد</button>
+            </div>
             <div className="table-wrap">
-              <table><thead><tr><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>النوع</th><th>سعر المورد TRY</th><th>التوفر</th><th>حالة النشر</th></tr></thead>
+              <table><thead><tr><th>تحديد</th><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>النوع</th><th>سعر المورد TRY</th><th>التوفر</th><th>حالة النشر</th></tr></thead>
                 <tbody>{savedAlayhamcellProducts.filter((item: any) => {
                   const term = savedAlayhamcellSearch.trim().toLowerCase();
                   return (savedAlayhamcellCategory === "all" || String(item.categoryName || "غير مصنف") === savedAlayhamcellCategory) && (!term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
                 }).slice((savedAlayhamcellPage - 1) * 50, savedAlayhamcellPage * 50).map((item: any) => <tr key={item.id}>
+                  <td><input type="checkbox" aria-label={"تحديد المنتج " + String(item.name || item.id)} checked={selectedSavedAlayhamcellIds.includes(String(item.id))} onChange={e=>setSelectedSavedAlayhamcellIds(current=>e.target.checked?Array.from(new Set([...current,String(item.id)])):current.filter(id=>id!==String(item.id)))} /></td>
                   <td>{item.providerProductId ?? "—"}</td>
                   <td>{item.name ?? "—"}</td>
                   <td>{item.categoryName ?? "غير مصنف"}</td>

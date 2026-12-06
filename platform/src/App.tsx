@@ -361,6 +361,7 @@ export default function App() {
       let active = true;
       let loading = false;
       const controller = new AbortController();
+      let hasLoadedServices = false;
       const loadPublicServices = async () => {
         if (loading) return;
         loading = true;
@@ -372,13 +373,21 @@ export default function App() {
           if (!response.ok || result?.ok !== true || !Array.isArray(result.data)) {
             throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
           }
-          if (active) setServices(result.data as Service[]);
+          if (active) {
+            setServices(result.data as Service[]);
+            hasLoadedServices = true;
+            if (result.stale !== true) setError("");
+          }
         } catch (err: any) {
-          if (active && err?.name !== "AbortError") setError("تعذر تحديث الخدمات: " + (err?.message || "خطأ غير معروف"));
+          // Keep the last successful catalog visible during temporary Firestore
+          // quota/network failures; show an error only when no usable copy exists.
+          if (active && !hasLoadedServices && err?.name !== "AbortError") {
+            setError("تعذر تحميل كتالوج الخدمات حالياً. ستتم إعادة المحاولة تلقائياً.");
+          }
         } finally { loading = false; }
       };
       void loadPublicServices();
-      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 60_000);
+      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 5 * 60_000);
       cleanups.push(() => { active = false; controller.abort(); window.clearInterval(refreshTimer); });
     }
     if (isAdmin || customerPage === "home") {

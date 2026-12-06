@@ -124,7 +124,7 @@ export default function App() {
   const [supplierParamValues, setSupplierParamValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog" | "store">("services");
   const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
   const [apiServiceMarkupOverrides, setApiServiceMarkupOverrides] = useState<Record<string, string>>({});
   const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);

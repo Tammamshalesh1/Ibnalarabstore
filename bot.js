@@ -166,14 +166,16 @@ app.post("/api/alayhamcell/replace-catalog", requireStoreAdmin, async (req, res)
 
     let deletedStaging = 0;
     while (true) {
-      const snapshot = await stagingRef.limit(400).get();
-      if (snapshot.empty) break;
+      const snapshot = await stagingRef.get();
       const oldDocs = snapshot.docs.filter(item => item.get("provider") !== "alayhamcell");
-      if (!oldDocs.length) break;
-      const batch = db.batch();
-      for (const item of oldDocs) batch.delete(item.ref);
-      await batch.commit();
-      deletedStaging += oldDocs.length;
+      for (let offset = 0; offset < oldDocs.length; offset += 400) {
+        const batch = db.batch();
+        const chunk = oldDocs.slice(offset, offset + 400);
+        for (const item of chunk) batch.delete(item.ref);
+        await batch.commit();
+        deletedStaging += chunk.length;
+      }
+      break;
     }
 
     let deletedServices = 0;

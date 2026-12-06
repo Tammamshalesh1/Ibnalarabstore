@@ -8,7 +8,8 @@ const admin = require("firebase-admin");
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
-const pollIntervalMs = Math.max(60000, Number(process.env.POLL_INTERVAL_MS || 60000));
+// Reduce Firestore polling pressure: default 10 minutes, never less than 5 minutes.
+const pollIntervalMs = Math.max(5 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 10 * 60 * 1000));
 
 let db = null;
 if (serviceAccountText) {
@@ -739,7 +740,8 @@ if (bot) {
  * overwritten; only supplierPrice is refreshed for existing services.
  * No supplier order endpoint is called.
  */
-const alayhamSyncIntervalMs = Math.max(15 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 6 * 60 * 60 * 1000));
+// Catalog sync is intentionally daily to avoid large Firestore write bursts.
+const alayhamSyncIntervalMs = Math.max(12 * 60 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 24 * 60 * 60 * 1000));
 let alayhamSyncRunning = false;
 let alayhamSyncTimer = null;
 
@@ -901,7 +903,8 @@ function startAutomaticAlayhamcellSync() {
     return;
   }
   console.log("AlayhamCell automatic catalog sync enabled. Interval: " + alayhamSyncIntervalMs + "ms.");
-  syncAlayhamcellCatalog().catch(err => console.error("Initial AlayhamCell sync failed:", err.message));
+  // Do not launch a 6k-product write burst on every Render restart.
+  // The first automatic sync runs after the configured interval.
   alayhamSyncTimer = setInterval(() => {
     syncAlayhamcellCatalog().catch(err => console.error("Scheduled AlayhamCell sync failed:", err.message));
   }, alayhamSyncIntervalMs);
@@ -962,7 +965,6 @@ async function start() {
   pollTimer = setInterval(async () => {
     if (polling) return;
     try {
-      await Promise.all(collections.map(item => initializeCursor(item.name)));
       await pollNewRequests();
     } catch (err) {
       console.error("Notification watcher retry failed; will retry later:", err.code || err.message);

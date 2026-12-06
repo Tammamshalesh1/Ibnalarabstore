@@ -358,7 +358,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       if (!["TRY", "USD", "SYP"].includes(currency)) throw new Error("عملة سعر البيع غير مدعومة.");
       const serviceFee = Number(service.serviceFee ?? 0);
       if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة غير صالحة.");
-      const minimum = Number(service.minimumOrderAmount ?? 0);
+      const minimum = Number(service.minimumOrderAmount ?? 500);
       const supplierQty = isCustomAmount ? requestedAmount : customerQty;
       const unitPrice = isCustomAmount ? requestedAmount : salePrice / packageQuantity;
       const total = Math.max(Number.isFinite(minimum) && minimum > 0 ? minimum : 0,

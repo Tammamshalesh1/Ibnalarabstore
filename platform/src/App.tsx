@@ -675,6 +675,9 @@ export default function App() {
       const serviceData = serviceSnap.data();
       const userData = userSnap.data();
       if (serviceData.enabled !== true) throw new Error("هذه الخدمة غير مفعّلة حالياً.");
+      if (serviceData.provider === "alayhamcell" && (serviceData.supplierAvailable !== true || serviceData.supplierOrderable !== true || serviceData.supplierUnavailable === true)) {
+        throw new Error("الخدمة غير متاحة حالياً لدى المورد. حدّث الصفحة واختر خدمة متاحة.");
+      }
       const supplierParams = Array.isArray(serviceData.supplierParams) ? serviceData.supplierParams.map((value: any) => String(value).trim()).filter(Boolean) : [];
       if (supplierParams.length) {
         const missing = supplierParams.find((key: string) => !String(supplierParamValues[key] || "").trim());

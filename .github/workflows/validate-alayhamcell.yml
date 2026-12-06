@@ -32,6 +32,13 @@ jobs:
         working-directory: platform
         run: npm ci
 
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Test Firestore security rules
+        working-directory: platform
+        run: npm run test:rules
+
       - name: Build platform
         working-directory: platform
         run: npm run build

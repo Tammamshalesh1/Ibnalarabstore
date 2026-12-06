@@ -69,6 +69,7 @@ function validOrder(overrides = {}) {
     status: "pending",
     reservedAmount: Math.max(500, unitPrice * 2),
     reservationStatus: "held",
+    fulfillment: "manual",
     createdAt: serverTimestamp(),
     ...overrides
   };
@@ -174,6 +175,10 @@ test("customer cannot create an order without a matching profile document", asyn
   await assertFails(setDoc(doc(customerDb("customer-without-profile"), "orders", "missing-profile"), validOrder({
     userId: "customer-without-profile"
   })));
+});
+
+test("customer cannot request automatic supplier fulfillment from the client", async () => {
+  await assertFails(createReservedOrder("forged-api-fulfillment", validOrder({ fulfillment: "api" })));
 });
 
 test("customer cannot add fields outside the order contract", async () => {

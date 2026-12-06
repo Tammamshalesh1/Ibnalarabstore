@@ -364,7 +364,7 @@ export default function App() {
       cleanups.push(onSnapshot(query(collection(db, "services")), snap =>
         setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
         e => setError("تعذر تحميل الخدمات: " + e.message)));
-    } else if (customerPage === "home") {
+    } else if (customerPage === "home" || customerPage === "favorites") {
       let active = true;
       let loading = false;
       const controller = new AbortController();
@@ -509,7 +509,7 @@ export default function App() {
       else await setDoc(ref, { serviceId, createdAt: serverTimestamp() });
     } catch (err: any) { setError("تعذر تحديث المفضلة: " + (err?.message || "خطأ غير معروف")); }
   };
-  const saveCategoryRename = async (event: React.FormEvent) => {
+  const saveCategoryRename = async (event: any) => {
     event.preventDefault();
     const name = categoryRenameValue.trim();
     if (!name) return;

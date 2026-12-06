@@ -21,7 +21,7 @@ const getAlayhamcellImageUrl = (item: any): string => {
   return "";
 };
 
-type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
+type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
@@ -87,8 +87,9 @@ const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", {
 const orderDateKey = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(date) : ""; } catch { return ""; } };
 const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
-const mainStoreCategories = ["شحن الألعاب", "الاتصالات وشحن الرصيد", "البطاقات والمتاجر الرقمية", "الاشتراكات والتطبيقات", "المحافظ والمدفوعات الإلكترونية", "خدمات السوشيال ميديا", "خدمات رقمية أخرى"];
-const getMainServiceCategory = (service: Pick<Service, "name" | "category">) => {
+const mainStoreCategories = ["شحن الألعاب", "الاتصالات وشحن الرصيد", "البطاقات والمتاجر الرقمية", "الاشتراكات والتطبيقات", "المحافظ والمدفوعات الإلكترونية", "خدمات السوشيال ميديا", "تطبيقات الدردشة"];
+const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string }) => {
+  if (service.storeCategory && mainStoreCategories.includes(service.storeCategory)) return service.storeCategory;
   const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
   if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
@@ -96,7 +97,7 @@ const getMainServiceCategory = (service: Pick<Service, "name" | "category">) => 
   if (/(netflix|shahid|osn|tod|spotify|youtube premium|prime video|disney|crunchyroll|iptv|tv subscription|اشتراك|اشتراكات|بث ومشاهدة|streaming)/i.test(value)) return "الاشتراكات والتطبيقات";
   if (/(papara|paycell|wallet|e.?wallet|iban|bank transfer|محفظة|محافظ إلكترونية|دفع إلكتروني|مدفوعات إلكترونية)/i.test(value)) return "المحافظ والمدفوعات الإلكترونية";
   if (/(tiktok|instagram|facebook|youtube views|followers|likes|social media|telegram members|متابع|مشاهد|إعجاب|لايك|سوشيال|انستغرام|تيك توك)/i.test(value)) return "خدمات السوشيال ميديا";
-  return "خدمات رقمية أخرى";
+  return "تطبيقات الدردشة";
 };
 
 export default function App() {
@@ -124,7 +125,7 @@ export default function App() {
   const [supplierParamValues, setSupplierParamValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog" | "store">("services");
   const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
   const [apiServiceMarkupOverrides, setApiServiceMarkupOverrides] = useState<Record<string, string>>({});
   const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
@@ -172,6 +173,12 @@ export default function App() {
   const [editingService, setEditingService] = useState<string | null>(null);
   const [adminCategoryFilter, setAdminCategoryFilter] = useState("الكل");
   const [adminCategoryModal, setAdminCategoryModal] = useState<string | null>(null);
+  const [selectedAdminServiceIds, setSelectedAdminServiceIds] = useState<string[]>([]);
+  const [moveServicesToCategory, setMoveServicesToCategory] = useState(mainStoreCategories[0]);
+  const [categoryRenameBase, setCategoryRenameBase] = useState(mainStoreCategories[0]);
+  const [categoryRenameValue, setCategoryRenameValue] = useState("");
+  const [storeCategoryNames, setStoreCategoryNames] = useState<Record<string, string>>({});
+  const [favoriteServiceIds, setFavoriteServiceIds] = useState<string[]>([]);
   const [adminServiceModalId, setAdminServiceModalId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState("شحن ألعاب");
@@ -200,7 +207,7 @@ export default function App() {
   const [pricingAmount, setPricingAmount] = useState("");
   const [walletAddAmount, setWalletAddAmount] = useState("");
   const [walletAddCurrency, setWalletAddCurrency] = useState("TRY");
-  const [customerPage, setCustomerPage] = useState<"home" | "orders" | "wallet" | "deposit" | "account" | "about">("home");
+  const [customerPage, setCustomerPage] = useState<"home" | "orders" | "wallet" | "deposit" | "account" | "about" | "favorites">("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [surname, setSurname] = useState("");
@@ -357,10 +364,11 @@ export default function App() {
       cleanups.push(onSnapshot(query(collection(db, "services")), snap =>
         setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
         e => setError("تعذر تحميل الخدمات: " + e.message)));
-    } else if (customerPage === "home") {
+    } else if (customerPage === "home" || customerPage === "favorites") {
       let active = true;
       let loading = false;
       const controller = new AbortController();
+      let hasLoadedServices = false;
       const loadPublicServices = async () => {
         if (loading) return;
         loading = true;
@@ -372,20 +380,47 @@ export default function App() {
           if (!response.ok || result?.ok !== true || !Array.isArray(result.data)) {
             throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
           }
-          if (active) setServices(result.data as Service[]);
+          if (active) {
+            setServices(result.data as Service[]);
+            hasLoadedServices = true;
+            // Best-effort browser backup lets this device keep showing the last
+            // valid catalog even if Render restarts while Firestore is exhausted.
+            try { window.localStorage.setItem("ibnalarabstore:public-services:v1", JSON.stringify(result.data)); } catch (_) {}
+            if (result.stale !== true) setError("");
+          }
         } catch (err: any) {
-          if (active && err?.name !== "AbortError") setError("تعذر تحديث الخدمات: " + (err?.message || "خطأ غير معروف"));
+          // Fall back to this device's last successful catalog before showing an error.
+          if (active && !hasLoadedServices && err?.name !== "AbortError") {
+            try {
+              const saved = window.localStorage.getItem("ibnalarabstore:public-services:v1");
+              const cached = saved ? JSON.parse(saved) : null;
+              if (Array.isArray(cached) && cached.length > 0) {
+                setServices(cached as Service[]);
+                hasLoadedServices = true;
+                setError("");
+              }
+            } catch (_) {}
+            if (!hasLoadedServices) setError("تعذر تحميل كتالوج الخدمات حالياً. ستتم إعادة المحاولة تلقائياً.");
+          }
         } finally { loading = false; }
       };
       void loadPublicServices();
-      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 60_000);
+      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 5 * 60_000);
       cleanups.push(() => { active = false; controller.abort(); window.clearInterval(refreshTimer); });
     }
-    if (isAdmin || customerPage === "home") {
+    if (isAdmin || customerPage === "home" || customerPage === "favorites") {
       cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
         setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
         e => setError("تعذر تحميل صور الأقسام: " + e.message)));
     }
+    cleanups.push(onSnapshot(doc(db, "settings", "storeCategories"), snap =>
+      setStoreCategoryNames((snap.exists() ? snap.data().names : {}) || {}),
+      e => setError("تعذر تحميل أسماء الأقسام: " + e.message)));
+    if (!isAdmin) {
+      cleanups.push(onSnapshot(collection(db, "users", user.uid, "favorites"), snap =>
+        setFavoriteServiceIds(snap.docs.map(item => item.id)),
+        e => setError("تعذر تحميل الخدمات المفضلة: " + e.message)));
+    } else setFavoriteServiceIds([]);
 
     // Customer pages load their own records only when opened.
     if (!isAdmin && customerPage === "orders") {
@@ -465,6 +500,41 @@ export default function App() {
     ? service.enabled === true && service.supplierAvailable !== false && service.supplierOrderable !== false && service.supplierUnavailable !== true
     : (service.enabled || service.catalogVisible === true);
 
+  const categoryLabel = (category: string) => storeCategoryNames[category] || category;
+  const toggleFavorite = async (serviceId: string) => {
+    if (!user || profile?.role === "admin") return;
+    try {
+      const ref = doc(db, "users", user.uid, "favorites", serviceId);
+      if (favoriteServiceIds.includes(serviceId)) await deleteDoc(ref);
+      else await setDoc(ref, { serviceId, createdAt: serverTimestamp() });
+    } catch (err: any) { setError("تعذر تحديث المفضلة: " + (err?.message || "خطأ غير معروف")); }
+  };
+  const saveCategoryRename = async (event: any) => {
+    event.preventDefault();
+    const name = categoryRenameValue.trim();
+    if (!name) return;
+    setBusy(true);
+    try {
+      await setDoc(doc(db, "settings", "storeCategories"), { names: { ...storeCategoryNames, [categoryRenameBase]: name }, updatedAt: serverTimestamp() }, { merge: true });
+      setNotice("تم حفظ اسم القسم الجديد.");
+      setCategoryRenameValue("");
+    } catch (err: any) { setError("تعذر تعديل اسم القسم: " + (err?.message || "خطأ غير معروف")); }
+    finally { setBusy(false); }
+  };
+  const moveSelectedServices = async () => {
+    if (!selectedAdminServiceIds.length) return;
+    setBusy(true);
+    try {
+      for (let i = 0; i < selectedAdminServiceIds.length; i += 400) {
+        const batch = writeBatch(db);
+        selectedAdminServiceIds.slice(i, i + 400).forEach(id => batch.update(doc(db, "services", id), { storeCategory: moveServicesToCategory, updatedAt: serverTimestamp() }));
+        await batch.commit();
+      }
+      setNotice("تم نقل " + selectedAdminServiceIds.length + " خدمة إلى قسم " + categoryLabel(moveServicesToCategory) + ".");
+      setSelectedAdminServiceIds([]);
+    } catch (err: any) { setError("تعذر نقل الخدمات المحددة: " + (err?.message || "خطأ غير معروف")); }
+    finally { setBusy(false); }
+  };
   const visibleStoreCategories = mainStoreCategories.filter(category =>
     services.some(service => getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service))
   );
@@ -2262,11 +2332,17 @@ export default function App() {
     if (legalPath === "/faq") return <FaqPage />;
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className="shell">
-    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && profile?.role !== "admin" && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
+    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (profile?.role === "admin" ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
     <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.deposits.toLocaleString("ar") : "٠"}</strong><small>عملية إيداع معتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.shipments.toLocaleString("ar") : "٠"}</strong><small>عملية شحن مكتملة</small></div></article></div></section>
     <div className="shipping-marquee" role="region" aria-label="إعلان التواصل والطلب"><div className="shipping-marquee-track"><span>وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">+905366303897</a></span><span aria-hidden="true">وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" tabIndex={-1} aria-hidden="true">+905366303897</a></span></div></div>
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{profile?.role === "admin" && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
-    {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"},{id:"about",label:"من نحن",icon:"ⓘ"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}<a className="side-menu-item side-menu-link" href="/terms" onClick={() => setMenuOpen(false)}><span>شروط الاستخدام</span><b>▤</b></a><a className="side-menu-item side-menu-link" href="/privacy-policy" onClick={() => setMenuOpen(false)}><span>سياسة الخصوصية</span><b>♧</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer"><span>تواصل مع الإدارة عبر واتساب</span><b>☏</b></a><div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}
+    {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{profile?.role === "admin" ? <>
+        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"services",label:"إدارة الخدمات",icon:"▦"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"apiPricing",label:"تسعير API والأرباح",icon:"٪"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"announcements",label:"رسالة لجميع المستخدمين",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
+        <button className={adminTab==="store"?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab("store");setCustomerPage("home");setActiveCategory("");setSelected("");setMenuOpen(false);}}><span>دخول إلى المتجر</span><b>🏪</b></button>
+      </> : <>
+        {([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"favorites",label:"خدماتي المفضلة",icon:"♥"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"},{id:"about",label:"من نحن",icon:"ⓘ"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}
+        <a className="side-menu-item side-menu-link" href="/terms" onClick={() => setMenuOpen(false)}><span>شروط الاستخدام</span><b>▤</b></a><a className="side-menu-item side-menu-link" href="/privacy-policy" onClick={() => setMenuOpen(false)}><span>سياسة الخصوصية</span><b>♧</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer"><span>تواصل مع الإدارة عبر واتساب</span><b>☏</b></a>
+      </>}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
       <p className="muted">أنشئ حسابك للوصول إلى خدمات المنصة.</p>
@@ -2293,7 +2369,6 @@ export default function App() {
         </div>}
       </section>
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && <nav className="tabs"><button className={adminTab === "services" ? "" : "secondary"} onClick={() => setAdminTab("services")}>إدارة الخدمات</button><button className={adminTab === "orders" ? "" : "secondary"} onClick={() => setAdminTab("orders")}>إدارة الطلبات</button><button className={adminTab === "deposits" ? "" : "secondary"} onClick={() => setAdminTab("deposits")}>طلبات الإيداع</button><button className={adminTab === "users" ? "" : "secondary"} onClick={() => setAdminTab("users")}>إدارة المستخدمين</button><button className={adminTab === "wallets" ? "" : "secondary"} onClick={() => setAdminTab("wallets")}>إدارة المحافظ</button><button className={adminTab === "exchange" ? "" : "secondary"} onClick={() => setAdminTab("exchange")}>أسعار صرف العملات</button><button className={adminTab === "apiPricing" ? "" : "secondary"} onClick={() => setAdminTab("apiPricing")}>تسعير API والأرباح</button><button className={adminTab === "alayhamcellCatalog" ? "" : "secondary"} onClick={() => { setAdminTab("alayhamcellCatalog"); setAlayhamcellPage(1); }}>كتالوج AlayhamCell</button><button className={adminTab === "announcements" ? "" : "secondary"} onClick={() => setAdminTab("announcements")}>رسالة لجميع المستخدمين</button></nav>}
       {profile?.role === "admin" && adminTab === "apiPricing" ? <>
         <h3>تسعير API وهامش الربح</h3>
         <section className="page-card">
@@ -2497,7 +2572,7 @@ export default function App() {
           <form onSubmit={sendAnnouncement}><label>عنوان الرسالة<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={100} required /></label><label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label><button disabled={busy}>إرسال للجميع</button></form>
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
-        <h3>إضافة خدمة جديدة</h3>
+        <section className="page-card"><h3>إدارة أقسام المتجر</h3><p className="muted">يمكنك تغيير الاسم الظاهر لأي قسم دون تغيير معرّفه أو فقدان خدماته.</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{mainStoreCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form></section><h3>إضافة خدمة جديدة</h3>
         <p className="muted">الكتالوج الأساسي للمتجر هو AlayhamCell. استخدم شاشة كتالوج AlayhamCell لنشر المنتجات المحفوظة وإدارة أسعارها.</p>
         <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
@@ -2513,18 +2588,25 @@ export default function App() {
           <button type="button" className="category-card" onClick={() => setAdminCategoryModal("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة · فتح الخدمات</span></button>
           {adminServiceGroups.map(group => <button type="button" className="category-card" key={group.category} onClick={() => setAdminCategoryModal(group.category)}>
             <span className="category-image">{group.category === "غير مصنف" ? "?" : <img src={categoryImages[group.category] || getCategoryArtwork(group.category)} alt={group.category} loading="lazy" />}</span>
-            <strong>{group.category}</strong><span className="category-open-hint">{group.services.length} خدمة · فتح الخدمات</span>
+            <strong>{categoryLabel(group.category)}</strong><span className="category-open-hint">{group.services.length} خدمة · فتح الخدمات</span>
           </button>)}
         </div>
         {adminCategoryModal && <div className="order-modal-backdrop admin-catalog-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setAdminCategoryModal(null); }}>
           <section className="order-modal admin-catalog-modal" role="dialog" aria-modal="true" aria-labelledby="admin-category-modal-title">
-            <div className="order-modal-head"><div className="order-modal-service"><b id="admin-category-modal-title">{adminCategoryModal === "الكل" ? "جميع الخدمات" : adminCategoryModal}</b></div><button type="button" className="secondary small" onClick={() => setAdminCategoryModal(null)}>إغلاق</button></div>
+            <div className="order-modal-head"><div className="order-modal-service"><b id="admin-category-modal-title">{adminCategoryModal === "الكل" ? "جميع الخدمات" : categoryLabel(adminCategoryModal)}</b></div><button type="button" className="secondary small" onClick={() => setAdminCategoryModal(null)}>إغلاق</button></div>
             <p className="muted">{adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).reduce((total, group) => total + group.services.length, 0)} خدمة ضمن هذا العرض. اختر خدمة لفتح نافذتها.</p>
+            <div className="service-actions" style={{alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
+              <label><input type="checkbox" checked={adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).length > 0 && adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).every(service => selectedAdminServiceIds.includes(service.id))} onChange={e => setSelectedAdminServiceIds(e.target.checked ? adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => service.id) : [])} /> تحديد كل المنتجات</label>
+              <select value={moveServicesToCategory} onChange={e => setMoveServicesToCategory(e.target.value)}>{mainStoreCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select>
+              <button type="button" className="secondary small" disabled={busy || selectedAdminServiceIds.length === 0} onClick={moveSelectedServices}>نقل المحدد ({selectedAdminServiceIds.length})</button>
+            </div>
             <div className="admin-modal-service-list">
-              {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => <button type="button" className="admin-modal-service-item" key={service.id} onClick={() => setAdminServiceModalId(service.id)}>
+              {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => <div className="admin-modal-service-item" key={service.id}>
+                <input type="checkbox" aria-label={"تحديد " + service.name} checked={selectedAdminServiceIds.includes(service.id)} onChange={e => setSelectedAdminServiceIds(current => e.target.checked ? [...current, service.id] : current.filter(id => id !== service.id))} />
                 <ServiceArtwork name={service.name} imageUrl={service.imageUrl} category={service.category} />
-                <span><b>{service.name}</b><small>{service.category} · {money(service.price,service.currency)}</small><small>{service.enabled ? "مفعّلة" : "متوقفة"}</small></span><strong>فتح ←</strong>
-              </button>)}
+                <span><b>{service.name}</b><small>{categoryLabel(getMainServiceCategory(service))} · {money(service.price,service.currency)}</small><small>{service.enabled ? "مفعّلة" : "متوقفة"}</small></span>
+                <button type="button" className="secondary small" onClick={() => setAdminServiceModalId(service.id)}>فتح ←</button>
+              </div>)}
               {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).every(group => group.services.length === 0) && <p className="muted">لا توجد خدمات في هذا القسم.</p>}
             </div>
           </section>
@@ -2595,20 +2677,20 @@ export default function App() {
         {customerPage === "about" && <section className="page-card about-page"><span className="eyebrow">İbnalarabstore</span><h3>من نحن</h3><p>ابن العرب ستور منصة إلكترونية للشحن والخدمات الرقمية، تهدف إلى تسهيل وصول العملاء إلى الخدمات والمنتجات الرقمية من خلال حساب واحد.</p><p>توفر المنصة كتالوجاً للخدمات، ومحفظة متعددة العملات، وإمكانية إرسال طلبات الإيداع ومتابعة طلبات الشحن من داخل الحساب.</p><p>تُراجع طلبات الإيداع من الإدارة قبل إضافة الرصيد، وتظهر حالة الطلبات وسجل العمليات ضمن حساب العميل.</p><p className="muted">للاستفسارات أو المساعدة، يمكن التواصل مع الإدارة مباشرة عبر زر واتساب الموجود في القائمة الجانبية.</p><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer">تواصل مع الإدارة عبر واتساب</a><button type="button" className="secondary" onClick={() => {setCustomerPage("home");setMenuOpen(false);}}>العودة إلى الرئيسية</button></section>}
         {customerPage === "home" && <>
           {!activeCategory ? <>
-            <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
+            <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>{profile?.role === "admin" ? "وضع المتجر — الطلبات من حساب المدير ومحفظته" : "اختر القسم المناسب لطلب خدمتك"}</p></div>{profile?.role === "admin" && <button type="button" className="secondary small" onClick={() => {setAdminTab("services");setActiveCategory("");}}>العودة إلى لوحة الإدارة</button>}</div>
             <div className="category-grid">{visibleStoreCategories.map(category => <button type="button" className="category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
-              <span className="category-image"><img src={categoryImages[category] || getCategoryArtwork(category)} alt={category} loading="lazy" /></span><strong>{category}</strong><span className="category-open-hint">عرض الخدمات ←</span>
+              <span className="category-image"><img src={categoryImages[category] || getCategoryArtwork(category)} alt={category} loading="lazy" /></span><strong>{categoryLabel(category)}</strong><span className="category-open-hint">عرض الخدمات ←</span>
             </button>)}</div>
           </> : <>
-            <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
+            <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{categoryLabel(activeCategory)}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             <div className="service-catalog-grid">
-              {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
+              {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s)).map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
                 {!s.enabled && <span className="service-catalog-state">غير متاح حالياً</span>}
-              </button>)}
+              </button><button type="button" className="favorite-service-toggle" aria-label={favoriteServiceIds.includes(s.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} onClick={() => void toggleFavorite(s.id)}>{favoriteServiceIds.includes(s.id) ? "♥" : "♡"}</button></div>)}
             </div>
             {services.filter(s => getMainServiceCategory(s) === activeCategory && s.enabled).length === 0 && <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}
             {orderModalOpen && chosen && <div className="order-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setOrderModalOpen(false); setSelected(""); } }}>
@@ -2630,6 +2712,7 @@ export default function App() {
             </div>}
           </>}
         </>}
+        {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {money(Number(profile?.customPrices?.[service.id] ?? service.price),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => {setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
         {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: {o.displayId || o.id}</p><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "قبل المورد الطلب" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
         {customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>

@@ -78,6 +78,14 @@ service cloud.firestore {
           && request.resource.data.role == resource.data.role);
       allow delete: if false;
 
+      match /favorites/{serviceId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['serviceId','createdAt'])
+          && request.resource.data.serviceId == serviceId;
+        allow delete: if isOwner(uid);
+      }
+
       match /pushTokens/{tokenId} {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid)

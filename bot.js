@@ -8,8 +8,8 @@ const admin = require("firebase-admin");
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
-// Reduce Firestore polling pressure: default 10 minutes, never less than 5 minutes.
-const pollIntervalMs = Math.max(5 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 10 * 60 * 1000));
+// Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
+const pollIntervalMs = Math.max(10 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 15 * 60 * 1000));
 
 let db = null;
 if (serviceAccountText) {
@@ -32,49 +32,109 @@ app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibn
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
 
-// Share one cached public catalog response across customer sessions instead of
-// making every customer download thousands of Firestore documents independently.
+// Public catalog is published as versioned Firestore chunks. Customers read the
+// small manifest plus bounded chunks, never the 6k+ source service documents.
+// The last good in-process snapshot is retained if Firestore temporarily exhausts quota.
 const publicServicesCache = { expiresAt: 0, data: null, pending: null };
-const PUBLIC_SERVICES_CACHE_MS = 10 * 60 * 1000;
+const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
+const PUBLIC_CATALOG_CHUNK_SIZE = 200;
 const PUBLIC_SERVICE_FIELDS = [
-  "name", "category", "description", "imageUrl", "catalogVisible",
+  "name", "category", "storeCategory", "description", "imageUrl", "catalogVisible",
   "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
   "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
   "provider", "supplierProductId", "supplierProductType", "supplierParams",
   "supplierQtyValues", "supplierAvailable", "supplierUnavailable",
   "supplierOrderable", "supplierStatus"
 ];
+function toPublicService(id, source) {
+  const safe = { id };
+  for (const field of PUBLIC_SERVICE_FIELDS) if (source[field] !== undefined) safe[field] = source[field];
+  return safe;
+}
+async function publishPublicServicesCatalog(serviceEntries) {
+  const services = serviceEntries.map(([id, source]) => toPublicService(id, source));
+  const version = Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
+  const chunks = [];
+  for (let i = 0; i < services.length; i += PUBLIC_CATALOG_CHUNK_SIZE) {
+    chunks.push(services.slice(i, i + PUBLIC_CATALOG_CHUNK_SIZE));
+  }
+  const chunkCollection = db.collection("publicStoreCatalogChunks");
+  for (let i = 0; i < chunks.length; i += 150) {
+    const batch = db.batch();
+    for (let j = i; j < Math.min(i + 150, chunks.length); j++) {
+      batch.set(chunkCollection.doc(version + "-" + String(j).padStart(4, "0")), {
+        version, index: j, services: chunks[j]
+      });
+    }
+    await batch.commit();
+  }
+  const metaRef = db.collection("system").doc("publicStoreCatalog");
+  const previous = await metaRef.get();
+  await metaRef.set({
+    version, chunkCount: chunks.length, serviceCount: services.length,
+    publishedAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  publicServicesCache.data = services;
+  publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
+  if (previous.exists && previous.get("version") && previous.get("version") !== version) {
+    const old = await chunkCollection.where("version", "==", previous.get("version")).get().catch(() => null);
+    if (old && !old.empty) {
+      for (let i = 0; i < old.docs.length; i += 400) {
+        const batch = db.batch();
+        old.docs.slice(i, i + 400).forEach(doc => batch.delete(doc.ref));
+        await batch.commit().catch(err => console.warn("Old public catalog cache cleanup deferred:", err.code || err.message));
+      }
+    }
+  }
+  return services.length;
+}
+async function readPublishedPublicServicesCatalog() {
+  const meta = await db.collection("system").doc("publicStoreCatalog").get();
+  if (!meta.exists || !meta.get("version") || !Number(meta.get("chunkCount"))) return null;
+  const version = String(meta.get("version"));
+  const count = Number(meta.get("chunkCount"));
+  const refs = Array.from({ length: count }, (_, i) =>
+    db.collection("publicStoreCatalogChunks").doc(version + "-" + String(i).padStart(4, "0")));
+  const snaps = await db.getAll(...refs);
+  if (snaps.some(snap => !snap.exists || snap.get("version") !== version || !Array.isArray(snap.get("services")))) {
+    throw new Error("Published public catalog cache is incomplete.");
+  }
+  return snaps.flatMap(snap => snap.get("services"));
+}
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
   res.setHeader("Cache-Control", "public, max-age=60");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  if (!db) return res.status(503).json({ ok: false, error: "كتالوج الخدمات غير متاح مؤقتاً." });
+  if (publicServicesCache.data && Date.now() < publicServicesCache.expiresAt) {
+    return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true });
+  }
+  if (!publicServicesCache.pending) {
+    publicServicesCache.pending = (async () => {
+      const published = await readPublishedPublicServicesCatalog();
+      if (published) return published;
+      // One-time bootstrap only, used before the first successful catalog publish.
+      const snapshot = await db.collection("services").get();
+      const services = snapshot.docs.map(item => toPublicService(item.id, item.data()));
+      await publishPublicServicesCatalog(snapshot.docs.map(item => [item.id, item.data()]));
+      return services;
+    })();
+  }
+  const pending = publicServicesCache.pending;
   try {
-    if (publicServicesCache.data && Date.now() < publicServicesCache.expiresAt) {
-      return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true });
-    }
-    if (!publicServicesCache.pending) {
-      publicServicesCache.pending = (async () => {
-        const snapshot = await db.collection("services").get();
-        return snapshot.docs.map(item => {
-          const source = item.data();
-          const safe = { id: item.id };
-          for (const field of PUBLIC_SERVICE_FIELDS) {
-            if (source[field] !== undefined) safe[field] = source[field];
-          }
-          return safe;
-        });
-      })();
-    }
-    const data = await publicServicesCache.pending;
+    const data = await pending;
     publicServicesCache.data = data;
     publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
-    return res.status(200).json({ ok: true, data, cached: false });
+    return res.status(200).json({ ok: true, data, cached: true });
   } catch (err) {
     console.error("Public storefront catalog read failed:", err.code || err.message);
-    return res.status(503).json({ ok: false, error: "تعذر تحميل كتالوج الخدمات مؤقتاً. حاول بعد قليل." });
+    if (publicServicesCache.data) {
+      return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true, stale: true });
+    }
+    return res.status(503).json({ ok: false, error: "تعذر تحديث الكتالوج حالياً؛ ستبقى الخدمات المحفوظة متاحة عند استعادة الاتصال." });
   } finally {
-    publicServicesCache.pending = null;
+    if (publicServicesCache.pending === pending) publicServicesCache.pending = null;
   }
 });
 
@@ -500,7 +560,7 @@ function startAlayhamOrderReconciliation() {
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamOrderCheckTimer = setInterval(() => {
     reconcileAlayhamOrdersBatch().catch(err => console.warn("AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
-  }, 10 * 60 * 1000);
+  }, 15 * 60 * 1000);
   const initialCheck = setTimeout(() => {
     reconcileAlayhamOrdersBatch().catch(err => console.warn("Initial AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
   }, 45000);
@@ -1073,6 +1133,7 @@ const collections = [
 ];
 let polling = false;
 let pollTimer;
+let notificationCursorsReady = false;
 
 async function initializeCursor(collectionName) {
   const stateRef = db.collection("telegramBotState").doc(collectionName);
@@ -1170,9 +1231,9 @@ if (bot) {
  * overwritten; only supplierPrice is refreshed for existing services.
  * No supplier order endpoint is called.
  */
-// Poll supplier availability frequently, while caching Firestore catalog snapshots
-// in memory so each poll does not reread all 6k+ catalog documents.
-const alayhamSyncIntervalMs = Math.max(5 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 10 * 60 * 1000));
+// Refresh supplier availability on a lower-pressure cadence; publish a durable
+// storefront snapshot only when catalog data changes.
+const alayhamSyncIntervalMs = Math.max(15 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 30 * 60 * 1000));
 let alayhamSyncRunning = false;
 let alayhamSyncTimer = null;
 let alayhamCatalogState = null;
@@ -1395,11 +1456,16 @@ async function syncAlayhamcellCatalog() {
     }
 
     if (writes) await batch.commit();
-    const summary = { total: products.length, staged, created, refreshed, disabled, reenabled, missing, unchanged, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
-    if (created > 0 || disabled > 0 || reenabled > 0 || missing > 0) {
-      publicServicesCache.expiresAt = 0;
-      publicServicesCache.data = null;
+    // Publish a durable customer-facing snapshot only after all service writes
+    // have committed. Existing sale prices in serviceById are preserved.
+    const publicCatalogMeta = await db.collection("system").doc("publicStoreCatalog").get();
+    if (created > 0 || refreshed > 0 || disabled > 0 || reenabled > 0 || missing > 0 || !publicCatalogMeta.exists) {
+      const publishedCount = await publishPublicServicesCatalog(
+        [...serviceById.values()].map(entry => [entry.ref.id, entry.data])
+      );
+      console.log("PUBLIC_STOREFRONT_CATALOG_PUBLISHED " + JSON.stringify({ services: publishedCount }));
     }
+    const summary = { total: products.length, staged, created, refreshed, disabled, reenabled, missing, unchanged, productsWithoutImages: noImage, durationMs: Date.now() - startedAt };
     await db.collection("system").doc("alayhamcellCatalogSync").set({
       status: "success", ...summary, lastSuccessAt: now, lastError: null
     }, { merge: true });
@@ -1484,6 +1550,7 @@ async function start() {
   // Cursor initialization and polling are retried on the normal, rate-limited interval.
   try {
     await Promise.all(collections.map(item => initializeCursor(item.name)));
+    notificationCursorsReady = true;
     await pollNewRequests();
   } catch (err) {
     console.error("Notification watcher initial setup failed; service remains online and will retry:", err.code || err.message);
@@ -1494,7 +1561,10 @@ async function start() {
       // Re-check/create cursor documents on every scheduled retry. If quota
       // exhaustion blocked startup initialization, the watcher can recover
       // automatically once Firestore permits reads and writes again.
-      await Promise.all(collections.map(item => initializeCursor(item.name)));
+      if (!notificationCursorsReady) {
+        await Promise.all(collections.map(item => initializeCursor(item.name)));
+        notificationCursorsReady = true;
+      }
       await pollNewRequests();
     } catch (err) {
       console.error("Notification watcher retry failed; will retry later:", err.code || err.message);

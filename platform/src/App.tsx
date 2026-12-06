@@ -11,6 +11,16 @@ import {
 } from "firebase/firestore";
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
+const getAlayhamcellImageUrl = (item: any): string => {
+  const candidates = [item?.imageUrl, item?.image_url, item?.image, item?.image_url_full, item?.photo_url, item?.icon_url, item?.category_img];
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    const value = candidate.trim();
+    if (/^https?:\/\//i.test(value)) return value;
+  }
+  return "";
+};
+
 type Service = { id: string; name: string; category: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; fulfillment?: "manual" | "api"; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
@@ -1671,6 +1681,7 @@ export default function App() {
             providerProductId: supplierId,
             name: String(item.name || "منتج بدون اسم"),
             categoryName: String(item.category_name || item.categor_name || "غير مصنف"),
+            supplierImageUrl: getAlayhamcellImageUrl(item) || null,
             supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
             supplierCurrency: "TRY",
             available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
@@ -1868,8 +1879,17 @@ export default function App() {
         const batch = writeBatch(db);
         let writes = 0;
         for (const item of candidates.slice(offset, offset + 400) as any[]) {
+          const imageUrl = getAlayhamcellImageUrl(item);
+          if (existingIds.has(item.id)) {
+            if (imageUrl) {
+              batch.set(doc(db, "services", item.id), { imageUrl, imageSyncedAt: serverTimestamp() }, { merge: true });
+              writes++;
+            }
+            skipped++;
+            continue;
+          }
           const productType = String(item.productType || "").toLowerCase();
-          if (!["package", "amount", "specificpackage"].includes(productType) || existingIds.has(item.id)) { skipped++; continue; }
+          if (!["package", "amount", "specificpackage"].includes(productType)) { skipped++; continue; }
           const rawPrice = item.supplierPrice === null || item.supplierPrice === undefined ? "" : String(item.supplierPrice).trim();
           const supplierPrice = Number(rawPrice);
           if (!rawPrice || !Number.isFinite(supplierPrice) || supplierPrice <= 0) { skipped++; continue; }
@@ -1895,6 +1915,7 @@ export default function App() {
             supplierQtyValues: qtyValues,
             name: String(item.name || "Unnamed product"),
             category: String(item.categoryName || "غير مصنف"),
+            ...(imageUrl ? { imageUrl, imageSyncedAt: serverTimestamp() } : {}),
             packageQuantity: 1,
             price: priceWithinOrderLimit ? supplierPrice : 0,
             currency: "TRY",

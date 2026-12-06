@@ -664,6 +664,55 @@ export default function App() {
     let orderStage = "بدء العملية";
     setBusy(true); setError(""); setNotice("جارٍ التحقق من بيانات الخدمة والحساب...");
     try {
+      if (chosen.provider === "alayhamcell") {
+        orderStage = "إرسال طلب شراء آمن إلى Render";
+        const requestFingerprint = JSON.stringify({
+          uid: user.uid, serviceId: chosen.id, quantity: qty, amount: isCustomAmount ? requestedAmount : null,
+          target: target.trim(), supplierParams: supplierParamValues
+        });
+        const storageKey = "ibnalarabstore-pending-order:" + user.uid + ":" + chosen.id;
+        let requestId = "";
+        try {
+          const previousId = sessionStorage.getItem(storageKey) || "";
+          const previousFingerprint = sessionStorage.getItem(storageKey + ":fingerprint") || "";
+          if (previousId && previousFingerprint && previousFingerprint !== requestFingerprint) {
+            throw new Error("لديك محاولة شراء سابقة لم تُحسم بعد لهذه الخدمة. انتقل إلى طلباتي وتحقق من حالتها قبل إرسال بيانات مختلفة.");
+          }
+          requestId = previousId || crypto.randomUUID();
+          sessionStorage.setItem(storageKey, requestId);
+          sessionStorage.setItem(storageKey + ":fingerprint", requestFingerprint);
+        } catch (storageError) {
+          if (storageError instanceof Error && storageError.message.includes("محاولة شراء سابقة")) throw storageError;
+          requestId = crypto.randomUUID();
+        }
+        const idToken = await user.getIdToken();
+        const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/orders", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            requestId, serviceId: chosen.id, quantity: qty,
+            amount: isCustomAmount ? requestedAmount : null,
+            target: target.trim(), supplierParams: supplierParamValues
+          })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result?.ok !== true) {
+          if (response.status >= 400 && response.status < 500) {
+            try { sessionStorage.removeItem(storageKey); sessionStorage.removeItem(storageKey + ":fingerprint"); } catch {}
+          }
+          throw new Error(result?.error || "تعذر إرسال طلب الشراء إلى الخادم.");
+        }
+        try { sessionStorage.removeItem(storageKey); sessionStorage.removeItem(storageKey + ":fingerprint"); } catch {}
+        setTarget(""); setSupplierParamValues({}); setQuantity("1"); setBillingAmount("");
+        setSelected(""); setOrderModalOpen(false); setActiveCategory(""); setCustomerPage("orders");
+        setNotice(result.supplierStatus === "reject"
+          ? "رفض المورد الطلب وتم تحرير المبلغ المحجوز إلى محفظتك."
+          : "تم تسجيل طلب الشراء وإرساله من الخادم الآمن. حالة الطلب: " +
+            (result.supplierStatus === "accept" ? "قبله المورد وقيد التنفيذ" :
+             result.supplierStatus === "wait" ? "بانتظار تأكيد المورد" : "قيد التحقق من المورد") +
+            ". لن يُعاد إرسال عملية الشراء عند انقطاع الاتصال.");
+        return;
+      }
       // اقرأ أحدث نسخة من مستند الخدمة وملف العميل لتجنب إرسال بيانات قديمة من الواجهة.
       orderStage = "قراءة بيانات الخدمة وملف العميل";
       const [serviceSnap, userSnap] = await Promise.all([
@@ -2569,8 +2618,8 @@ export default function App() {
                   <div className="service-terms-inline"><p><b>وقت التنفيذ المتوقع:</b> {chosen.estimatedTime || "غير محدد بعد؛ اسأل الإدارة قبل تأكيد الطلب."}</p><p><b>سياسة الاسترداد:</b> {chosen.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة. تواصل مع الإدارة قبل الطلب."}</p></div>
                   {Array.isArray(chosen.supplierParams) && chosen.supplierParams.length > 0 ? chosen.supplierParams.map((param: string) => <label className="order-target-field" key={param}>{param}<input value={supplierParamValues[param] || ""} onChange={e=>setSupplierParamValues(current=>({ ...current, [param]: e.target.value }))} placeholder={"أدخل " + param} required /></label>) : <label className="order-target-field"><input value={target} onChange={e=>setTarget(e.target.value)} placeholder={chosen.allowCustomAmount?"أدخل رقم الهاتف أو رقم الاشتراك / الفاتورة":chosen.provider === "alayhamcell"?"بيانات إضافية (إن لزمت)":"يرجى إدخال معرّف الـ ID المستخدم"} required={chosen.provider !== "alayhamcell"} /></label>}
                   {error && <p className="error">{error}</p>}
-                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy}>{busy?"جارٍ الإرسال...":"إرسال الطلب"}</button></div>
-                  <div className="order-modal-foot"><span className="order-auto-dot">●</span><b>طلب يدوي: تراجعه الإدارة قبل التنفيذ</b></div>
+                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy}>{busy?"جارٍ الإرسال...":chosen.provider === "alayhamcell" ? "شراء مباشر" : "إرسال الطلب"}</button></div>
+                  <div className="order-modal-foot"><span className="order-auto-dot">●</span><b>{chosen.provider === "alayhamcell" ? "شراء مباشر آمن عبر المورد" : "طلب يدوي: تراجعه الإدارة قبل التنفيذ"}</b></div>
                 </form>
               </section>
             </div>}

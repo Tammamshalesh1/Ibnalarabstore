@@ -1,0 +1,39 @@
+name: Validate AlayhamCell direct purchase
+
+on:
+  push:
+    branches:
+      - "feature/**"
+    paths:
+      - "bot.js"
+      - "platform/src/**"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - ".github/workflows/validate-alayham-direct-purchase.yml"
+  pull_request:
+    branches:
+      - ibnalarabstore-platform
+    paths:
+      - "bot.js"
+      - "platform/src/**"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - ".github/workflows/validate-alayham-direct-purchase.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check Render server syntax
+        run: node --check bot.js
+      - name: Install storefront dependencies
+        working-directory: platform
+        run: npm ci
+      - name: Build storefront
+        working-directory: platform
+        run: npm run build
+# Validate the final server and storefront changes in this branch (latest revision).

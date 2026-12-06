@@ -124,6 +124,376 @@ function alayhamCurrency() {
   return ["TRY", "USD", "SYP"].includes(value) ? value : "";
 }
 
+
+
+// Customer-facing order gateway. Firebase ID tokens are verified only on Render;
+// the AlayhamCell API token is never returned to the browser.
+const storeOrderRateLimits = new Map();
+async function requireStoreCustomer(req, res, next) {
+  try {
+    if (!db) return res.status(503).json({ ok: false, error: "خدمة الطلبات غير متاحة مؤقتاً." });
+    const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
+    if (!match) return res.status(401).json({ ok: false, error: "سجّل الدخول أولاً." });
+    const decoded = await admin.auth().verifyIdToken(match[1]);
+    const userSnap = await db.collection("users").doc(decoded.uid).get();
+    if (!userSnap.exists || userSnap.get("disabled") === true) {
+      return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
+    }
+    const now = Date.now();
+    const previous = storeOrderRateLimits.get(decoded.uid) || 0;
+    if (now - previous < 900) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل إرسال طلب آخر." });
+    storeOrderRateLimits.set(decoded.uid, now);
+    req.storeUid = decoded.uid;
+    next();
+  } catch (err) {
+    console.warn("Store customer authentication failed:", err.code || err.name || "Error");
+    return res.status(401).json({ ok: false, error: "تعذر التحقق من جلسة الدخول." });
+  }
+}
+
+app.use("/api/store", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+
+function normalizeAlayhamStatus(payload, orderUuid) {
+  const wanted = String(orderUuid || "");
+  const found = [];
+  const seen = new Set();
+  function visit(value, depth) {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) { for (const item of value) visit(item, depth + 1); return; }
+    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? "");
+    const status = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
+    if (status && (!wanted || !id || id === wanted)) found.push(status);
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  }
+  visit(payload, 0);
+  const status = found.find(value => ["reject", "rejected", "wait", "accept", "accepted"].includes(value));
+  if (!status) return "unknown";
+  if (status === "rejected") return "reject";
+  if (status === "accepted") return "accept";
+  return status;
+}
+
+async function alayhamRawGet(path) {
+  const apiToken = process.env.ALAYHAMCELL_API_TOKEN;
+  if (!apiToken) throw new Error("ALAYHAMCELL_API_TOKEN is not configured.");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(ALAYHAMCELL_API_BASE + path, {
+      method: "GET",
+      headers: { "api-token": apiToken, "Accept": "application/json" },
+      signal: controller.signal
+    });
+    const text = await response.text();
+    let data;
+    try { data = JSON.parse(text); } catch (_) { throw new Error("Supplier returned an unreadable response."); }
+    return { httpOk: response.ok, data };
+  } finally { clearTimeout(timeout); }
+}
+
+async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
+  const orderRef = db.collection("orders").doc(orderId);
+  return db.runTransaction(async tx => {
+    const orderSnap = await tx.get(orderRef);
+    if (!orderSnap.exists) return { missing: true };
+    const order = orderSnap.data();
+    if (["completed", "rejected"].includes(String(order.status))) return { status: order.status, terminal: true };
+    const normalized = ["accept", "reject", "wait"].includes(supplierStatus) ? supplierStatus : "unknown";
+    if (normalized === "reject") {
+      const walletRef = db.collection("wallets").doc(String(order.userId));
+      const walletSnap = await tx.get(walletRef);
+      const wallet = walletSnap.exists ? walletSnap.data() : {};
+      const currency = String(order.currency || "");
+      const amount = Number(order.amount);
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      if (order.reservationStatus === "held") {
+        const held = Number(order.reservedAmount ?? amount);
+        const current = Number(reservedBalances[currency] || 0);
+        if (!["TRY", "USD", "SYP"].includes(currency) || !Number.isFinite(held) || held <= 0 || current + 0.000001 < held) {
+          throw new Error("Wallet reservation does not match the rejected order; manual reconciliation required.");
+        }
+        reservedBalances[currency] = Math.max(0, current - held);
+        tx.update(walletRef, { reservedBalances, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      }
+      tx.update(orderRef, {
+        status: "rejected", supplierStatus: "reject", supplierStatusDetail: String(detail || "Supplier rejected the order").slice(0, 300),
+        reservationStatus: order.reservationStatus === "held" ? "released" : order.reservationStatus,
+        supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
+      tx.set(notificationRef, {
+        title: "تم رفض طلب الشحن من المورد",
+        message: "تم رفض طلب " + String(order.serviceName || "") + " وتم تحرير المبلغ المحجوز إلى محفظتك.",
+        kind: "order_rejected", read: false, createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return { status: "rejected", released: true };
+    }
+    tx.update(orderRef, {
+      status: "processing", supplierStatus: normalized,
+      supplierStatusDetail: String(detail || "").slice(0, 300),
+      supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { status: "processing", supplierStatus: normalized };
+  });
+}
+
+function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid) {
+  const query = new URLSearchParams();
+  query.set("qty", String(supplierQty));
+  query.set("playerId", String(target || params?.playerId || ""));
+  query.set("order_uuid", orderUuid);
+  for (const [rawKey, rawValue] of Object.entries(params || {})) {
+    const key = String(rawKey).trim();
+    const value = String(rawValue ?? "").trim();
+    if (!key || !value || ["qty", "playerId", "order_uuid"].includes(key)) continue;
+    query.set(key, value);
+  }
+  return "/client/api/newOrder/" + encodeURIComponent(String(productId)) + "/params?" + query.toString();
+}
+
+async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params) {
+  let supplierStatus = "unknown";
+  let detail = "لم تصل نتيجة مؤكدة من المورد؛ سيجري الاستعلام عن حالة الطلب.";
+  try {
+    // Supplier documentation supplied for this integration specifies GET for
+    // /newOrder/{productId}/params. The browser calls this Render gateway with POST.
+    const result = await alayhamRawGet(buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid));
+    supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
+    detail = supplierStatus === "unknown"
+      ? "استجابة المورد لا تحتوي حالة معروفة؛ لم نكرر عملية الشراء."
+      : "Supplier status: " + supplierStatus;
+  } catch (err) {
+    // A timeout or broken connection is ambiguous: the supplier may have received
+    // the request. Never submit it again; reconcile using order_uuid instead.
+    detail = err.name === "AbortError" ? "انتهت مهلة المورد؛ النتيجة غير مؤكدة." : "تعذر تأكيد استجابة المورد؛ النتيجة غير مؤكدة.";
+    console.warn("AlayhamCell order dispatch uncertain:", orderId, err.name || "Error");
+  }
+  const applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
+  return { ...applied, supplierStatus };
+}
+
+app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
+  const uid = req.storeUid;
+  const requestId = String(req.body?.requestId || "");
+  const serviceId = String(req.body?.serviceId || "");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+    return res.status(400).json({ ok: false, error: "معرّف الطلب غير صالح. أعد المحاولة." });
+  }
+  if (!serviceId || serviceId.length > 180) return res.status(400).json({ ok: false, error: "الخدمة المحددة غير صالحة." });
+  const orderRef = db.collection("orders").doc(requestId);
+  try {
+    const prepared = await db.runTransaction(async tx => {
+      const existingSnap = await tx.get(orderRef);
+      if (existingSnap.exists) {
+        const existing = existingSnap.data();
+        if (String(existing.userId) !== uid) throw new Error("هذا المعرّف مرتبط بحساب آخر.");
+        return { existing: true, status: existing.status, supplierStatus: existing.supplierStatus || "unknown" };
+      }
+      const serviceRef = db.collection("services").doc(serviceId);
+      const userRef = db.collection("users").doc(uid);
+      const walletRef = db.collection("wallets").doc(uid);
+      const counterRef = db.collection("counters").doc("orders");
+      const [serviceSnap, userSnap, walletSnap, counterSnap] = await Promise.all([
+        tx.get(serviceRef), tx.get(userRef), tx.get(walletRef), tx.get(counterRef)
+      ]);
+      if (!serviceSnap.exists || !userSnap.exists || !walletSnap.exists) throw new Error("بيانات الخدمة أو العميل أو المحفظة غير مكتملة.");
+      const service = serviceSnap.data(), user = userSnap.data(), wallet = walletSnap.data();
+      if (service.provider !== "alayhamcell" || service.enabled !== true ||
+          service.supplierAvailable !== true || service.supplierOrderable !== true || service.supplierUnavailable === true) {
+        throw new Error("الخدمة غير متاحة حالياً لدى المورد.");
+      }
+      const productId = String(service.supplierProductId || "").trim();
+      const productType = String(service.supplierProductType || "").toLowerCase();
+      if (!productId || !["package", "amount", "specificpackage"].includes(productType)) {
+        throw new Error("بيانات المنتج لدى المورد غير مكتملة أو نوع المنتج غير مدعوم.");
+      }
+      const isCustomAmount = service.allowCustomAmount === true;
+      const customerQty = isCustomAmount ? 1 : Number(req.body?.quantity);
+      const requestedAmount = Number(req.body?.amount);
+      if (isCustomAmount) {
+        if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > 100000000 ||
+            requestedAmount < Number(service.minimumOrderAmount ?? 1)) throw new Error("المبلغ المطلوب غير صالح أو أقل من الحد الأدنى.");
+      } else if (!Number.isSafeInteger(customerQty) || customerQty < 1 || customerQty > 100000000) {
+        throw new Error("الكمية المطلوبة غير صالحة.");
+      }
+      const qtyOptions = service.supplierQtyValues;
+      const supplierQty = isCustomAmount ? requestedAmount : customerQty;
+      if (Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(supplierQty)) throw new Error("الكمية أو المبلغ غير موجود ضمن خيارات المنتج.");
+      if (qtyOptions && typeof qtyOptions === "object" && !Array.isArray(qtyOptions)) {
+        const min = Number(qtyOptions.min ?? 1), max = Number(qtyOptions.max ?? min);
+        if (!Number.isFinite(min) || !Number.isFinite(max) || supplierQty < min || supplierQty > max ||
+            (!isCustomAmount && (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)))) throw new Error("الكمية أو المبلغ خارج حدود المنتج.");
+      }
+      if (!isCustomAmount && !qtyOptions && customerQty !== 1) throw new Error("هذا المنتج يقبل كمية واحدة فقط.");
+
+      const requiredParams = Array.isArray(service.supplierParams) ? service.supplierParams.map(v => String(v).trim()).filter(Boolean) : [];
+      const submittedParams = req.body?.supplierParams && typeof req.body.supplierParams === "object" && !Array.isArray(req.body.supplierParams) ? req.body.supplierParams : {};
+      const safeParams = {};
+      for (const key of requiredParams) {
+        const value = String(submittedParams[key] ?? "").trim();
+        if (!value || value.length > 500) throw new Error("يرجى إدخال بيانات المنتج المطلوبة بشكل صحيح: " + key);
+        safeParams[key] = value;
+      }
+      const target = String(req.body?.target || "").trim().slice(0, 500);
+      if (!requiredParams.length && !target && productType !== "amount") throw new Error("بيانات العميل المطلوبة غير مكتملة.");
+
+      const packageQuantity = Number(service.packageQuantity ?? 1);
+      const basePrice = service.price;
+      const customPrices = user.customPrices && typeof user.customPrices === "object" ? user.customPrices : {};
+      const hasCustomPrice = Object.prototype.hasOwnProperty.call(customPrices, serviceId);
+      const salePrice = hasCustomPrice ? customPrices[serviceId] : basePrice;
+      if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 ||
+          typeof salePrice !== "number" || !Number.isFinite(salePrice) || salePrice <= 0) {
+        throw new Error("سعر البيع أو كمية الباقة غير صالحين في قاعدة البيانات.");
+      }
+      const currency = String(service.currency || "");
+      if (!["TRY", "USD", "SYP"].includes(currency)) throw new Error("عملة سعر البيع غير مدعومة.");
+      const serviceFee = Number(service.serviceFee ?? 0);
+      if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة غير صالحة.");
+      const minimum = Number(service.minimumOrderAmount ?? 500);
+      if (!Number.isFinite(minimum) || minimum < 0) throw new Error("الحد الأدنى للطلب غير صالح في قاعدة البيانات.");
+      const unitPrice = isCustomAmount ? requestedAmount : salePrice / packageQuantity;
+      const total = Math.max(Number.isFinite(minimum) && minimum > 0 ? minimum : 0,
+        (isCustomAmount ? requestedAmount : unitPrice * customerQty) + serviceFee);
+      if (!Number.isFinite(total) || total <= 0 || total > 100000000) throw new Error("تعذر حساب إجمالي الطلب.");
+
+      const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+      const reserved = Number(reservedBalances[currency] || 0);
+      if (!Number.isFinite(reserved) || reserved < 0) throw new Error("بيانات الحجز في المحفظة غير سليمة.");
+      if ((wallet.walletType || "prepaid") === "prepaid") {
+        const available = Number(balances[currency] || 0) - reserved;
+        if (!Number.isFinite(available) || available + 0.000001 < total) throw new Error("رصيدك المتاح غير كافٍ.");
+      } else if (wallet.walletType === "postpaid") {
+        const creditLimit = Number(wallet.creditLimit || 0);
+        const currentDebt = Number(debts[currency] || 0);
+        const creditAvailable = creditLimit - currentDebt - reserved;
+        if (String(wallet.creditLimitCurrency || "TRY") !== currency ||
+            !Number.isFinite(creditLimit) || !Number.isFinite(currentDebt) ||
+            !Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < total) {
+          throw new Error("الحد الائتماني المتاح غير كافٍ أو بياناته غير صالحة.");
+        }
+      } else throw new Error("نوع المحفظة غير معروف.");
+      reservedBalances[currency] = reserved + total;
+      const displayId = (counterSnap.exists ? Number(counterSnap.data().value) : 499) + 1;
+      const targetLabel = requiredParams.length
+        ? requiredParams.map(key => key + ": " + safeParams[key]).join(" | ")
+        : (target || "لا يتطلب بيانات إضافية");
+      tx.update(walletRef, { reservedBalances, lastReservationOrderId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.set(counterRef, { value: displayId, lastDocumentId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.set(orderRef, {
+        displayId, userId: uid, customerEmail: String(user.email || "").slice(0, 254),
+        customerName: String(user.displayName || user.customerName || "").slice(0, 160),
+        serviceId, serviceName: String(service.name || ""), target: targetLabel,
+        quantity: customerQty, supplierQuantity: supplierQty, packageQuantity, unitPrice, serviceFee,
+        amount: total, reservedAmount: total, reservationStatus: "held",
+        fulfillment: "api", currency, status: "processing",
+        supplierStatus: "dispatching", supplierOrderUuid: requestId,
+        supplierProductId: productId, supplierProductType: productType,
+        supplierParams: safeParams, createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return { existing: false, productId, supplierQty, target, safeParams };
+    });
+
+    if (prepared.existing) {
+      return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: prepared.status, supplierStatus: prepared.supplierStatus });
+    }
+    const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams);
+    return res.status(200).json({ ok: true, orderId: requestId, status: result.status || "processing", supplierStatus: result.supplierStatus || "unknown" });
+  } catch (err) {
+    const message = String(err.message || "تعذر إنشاء الطلب.");
+    const knownValidation = /غير متاحة|غير مكتملة|غير صالح|غير مدعوم|غير موجودة|خارج حدود|يقبل كمية|أدخل|إدخال|المبلغ|الكمية|بيانات العميل|رصيدك|الحد الائتماني|نوع المحفظة|معرّف مرتبط/.test(message);
+    console.error("AlayhamCell customer order failed:", err.code || err.name || "Error", message.slice(0, 180));
+    return res.status(knownValidation ? 400 : 503).json({ ok: false, error: message.slice(0, 220) });
+  }
+});
+
+async function checkAlayhamOrder(orderId, orderData) {
+  const orderUuid = String(orderData.supplierOrderUuid || "");
+  if (!orderUuid) return { skipped: true };
+  const query = new URLSearchParams();
+  query.set("orders", JSON.stringify([orderUuid]));
+  query.set("uuid", "1");
+  try {
+    const result = await alayhamRawGet("/client/api/check?" + query.toString());
+    const supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
+    const detail = supplierStatus === "unknown" ? "لم يرسل فحص المورد حالة معروفة." : "Supplier check: " + supplierStatus;
+    return await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
+  } catch (err) {
+    console.warn("AlayhamCell status check failed:", orderId, err.name || "Error");
+    await db.collection("orders").doc(orderId).update({
+      supplierLastCheckError: err.name === "AbortError" ? "timeout" : "connection_error",
+      supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp()
+    }).catch(() => {});
+    return { uncertain: true };
+  }
+}
+
+app.post("/api/store/orders/:orderId/check", requireStoreCustomer, async (req, res) => {
+  try {
+    const ref = db.collection("orders").doc(String(req.params.orderId || ""));
+    const snap = await ref.get();
+    if (!snap.exists || String(snap.get("userId")) !== req.storeUid) return res.status(404).json({ ok: false, error: "الطلب غير موجود." });
+    if (snap.get("fulfillment") !== "api") return res.status(400).json({ ok: false, error: "هذا الطلب ليس طلب مورد آلي." });
+    const result = await checkAlayhamOrder(snap.id, snap.data());
+    return res.status(200).json({ ok: true, result });
+  } catch (err) {
+    return res.status(503).json({ ok: false, error: "تعذر فحص حالة الطلب حالياً." });
+  }
+});
+
+let alayhamOrderCheckTimer = null;
+let alayhamOrderCheckCursor = null;
+let alayhamOrderCheckRunning = false;
+async function reconcileAlayhamOrdersBatch() {
+  if (!db || !process.env.ALAYHAMCELL_API_TOKEN || alayhamOrderCheckRunning) return;
+  alayhamOrderCheckRunning = true;
+  try {
+    let query = db.collection("orders").where("status", "==", "processing");
+    if (alayhamOrderCheckCursor) query = query.startAfter(alayhamOrderCheckCursor);
+    const snapshot = await query.limit(30).get();
+    if (snapshot.empty) {
+      alayhamOrderCheckCursor = null;
+      return;
+    }
+    for (const docSnap of snapshot.docs) {
+      alayhamOrderCheckCursor = docSnap;
+      const order = docSnap.data();
+      if (order.fulfillment !== "api" || ["reject", "rejected"].includes(String(order.supplierStatus || ""))) continue;
+      await checkAlayhamOrder(docSnap.id, order);
+    }
+    if (snapshot.size < 30) alayhamOrderCheckCursor = null;
+  } catch (err) {
+    console.warn("AlayhamCell order reconciliation deferred:", err.code || err.name || "Error");
+    alayhamOrderCheckCursor = null;
+  } finally {
+    alayhamOrderCheckRunning = false;
+  }
+}
+function startAlayhamOrderReconciliation() {
+  if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  alayhamOrderCheckTimer = setInterval(() => {
+    reconcileAlayhamOrdersBatch().catch(err => console.warn("AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
+  }, 10 * 60 * 1000);
+  const initialCheck = setTimeout(() => {
+    reconcileAlayhamOrdersBatch().catch(err => console.warn("Initial AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
+  }, 45000);
+  if (typeof initialCheck.unref === "function") initialCheck.unref();
+  if (typeof alayhamOrderCheckTimer.unref === "function") alayhamOrderCheckTimer.unref();
+}
+
 async function alayhamGet(path) {
   const apiToken = process.env.ALAYHAMCELL_API_TOKEN;
   if (!apiToken) {
@@ -1054,6 +1424,7 @@ function startAutomaticAlayhamcellSync() {
 const port = Number(process.env.PORT || 10000);
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
 startAutomaticAlayhamcellSync();
+startAlayhamOrderReconciliation();
 
 async function verifyFirebaseAuthReadAccess() {
   try {
@@ -1126,6 +1497,7 @@ async function shutdown(signal) {
   console.log("Received " + signal + ", shutting down.");
   if (pollTimer) clearInterval(pollTimer);
   if (alayhamSyncTimer) clearInterval(alayhamSyncTimer);
+  if (alayhamOrderCheckTimer) clearInterval(alayhamOrderCheckTimer);
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 8000).unref();
 }

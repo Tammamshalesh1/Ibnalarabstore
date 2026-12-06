@@ -2012,6 +2012,7 @@ export default function App() {
 
   async function changeStatus(o: Order, status: string) {
     if (!["pending", "processing", "completed", "rejected"].includes(status)) { setError("حالة الطلب غير صالحة."); return; }
+    if (status === "completed" && o.fulfillment !== "api" && !window.confirm("تأكيد إتمام الطلب بعد تنفيذ الخدمة فعلياً؟ عند التأكيد سيُخصم المبلغ المحجوز من محفظة العميل.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await runTransaction(db, async tx => {

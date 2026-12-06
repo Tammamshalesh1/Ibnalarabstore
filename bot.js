@@ -209,6 +209,9 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
     if (["completed", "rejected"].includes(String(order.status))) return { status: order.status, terminal: true };
     const normalized = ["accept", "reject", "wait"].includes(supplierStatus) ? supplierStatus : "unknown";
     if (normalized === "reject") {
+      const lockId = crypto.createHash("sha256").update(String(order.userId) + ":" + String(order.serviceId)).digest("hex");
+      const lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const lockSnap = await tx.get(lockRef);
       const walletRef = db.collection("wallets").doc(String(order.userId));
       const walletSnap = await tx.get(walletRef);
       const wallet = walletSnap.exists ? walletSnap.data() : {};
@@ -229,6 +232,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
         reservationStatus: order.reservationStatus === "held" ? "released" : order.reservationStatus,
         supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
+      if (lockSnap.exists && String(lockSnap.get("activeOrderId")) === orderId) tx.delete(lockRef);
       const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
       tx.set(notificationRef, {
         title: "تم رفض طلب الشحن من المورد",
@@ -303,9 +307,18 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const userRef = db.collection("users").doc(uid);
       const walletRef = db.collection("wallets").doc(uid);
       const counterRef = db.collection("counters").doc("orders");
-      const [serviceSnap, userSnap, walletSnap, counterSnap] = await Promise.all([
-        tx.get(serviceRef), tx.get(userRef), tx.get(walletRef), tx.get(counterRef)
+      const lockId = crypto.createHash("sha256").update(uid + ":" + serviceId).digest("hex");
+      const lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const [serviceSnap, userSnap, walletSnap, counterSnap, lockSnap] = await Promise.all([
+        tx.get(serviceRef), tx.get(userRef), tx.get(walletRef), tx.get(counterRef), tx.get(lockRef)
       ]);
+      if (lockSnap.exists && lockSnap.get("activeOrderId")) {
+        const activeOrderRef = db.collection("orders").doc(String(lockSnap.get("activeOrderId")));
+        const activeOrderSnap = await tx.get(activeOrderRef);
+        if (activeOrderSnap.exists && !["completed", "rejected"].includes(String(activeOrderSnap.get("status")))) {
+          throw new Error("لديك طلب سابق لهذه الخدمة ما زال قيد المعالجة أو لم تتأكد نتيجته. لن نكرر الشراء؛ انتظر تحديث حالة الطلب.");
+        }
+      }
       if (!serviceSnap.exists || !userSnap.exists || !walletSnap.exists) throw new Error("بيانات الخدمة أو العميل أو المحفظة غير مكتملة.");
       const service = serviceSnap.data(), user = userSnap.data(), wallet = walletSnap.data();
       if (service.provider !== "alayhamcell" || service.enabled !== true ||
@@ -318,8 +331,8 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         throw new Error("بيانات المنتج لدى المورد غير مكتملة أو نوع المنتج غير مدعوم.");
       }
       const isCustomAmount = service.allowCustomAmount === true;
-      const customerQty = isCustomAmount ? 1 : Number(req.body?.quantity);
       const requestedAmount = Number(req.body?.amount);
+      const customerQty = isCustomAmount ? requestedAmount : Number(req.body?.quantity);
       if (isCustomAmount) {
         if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > 100000000 ||
             requestedAmount < Number(service.minimumOrderAmount ?? 1)) throw new Error("المبلغ المطلوب غير صالح أو أقل من الحد الأدنى.");
@@ -327,7 +340,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         throw new Error("الكمية المطلوبة غير صالحة.");
       }
       const qtyOptions = service.supplierQtyValues;
-      const supplierQty = isCustomAmount ? requestedAmount : customerQty;
+      const supplierQty = customerQty;
       if (Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(supplierQty)) throw new Error("الكمية أو المبلغ غير موجود ضمن خيارات المنتج.");
       if (qtyOptions && typeof qtyOptions === "object" && !Array.isArray(qtyOptions)) {
         const min = Number(qtyOptions.min ?? 1), max = Number(qtyOptions.max ?? min);
@@ -362,9 +375,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة غير صالحة.");
       const minimum = Number(service.minimumOrderAmount ?? 500);
       if (!Number.isFinite(minimum) || minimum < 0) throw new Error("الحد الأدنى للطلب غير صالح في قاعدة البيانات.");
-      const unitPrice = isCustomAmount ? requestedAmount : salePrice / packageQuantity;
+      const unitPrice = salePrice / packageQuantity;
       const total = Math.max(Number.isFinite(minimum) && minimum > 0 ? minimum : 0,
-        (isCustomAmount ? requestedAmount : unitPrice * customerQty) + serviceFee);
+        unitPrice * customerQty + serviceFee);
       if (!Number.isFinite(total) || total <= 0 || total > 100000000) throw new Error("تعذر حساب إجمالي الطلب.");
 
       const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
@@ -392,6 +405,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         : (target || "لا يتطلب بيانات إضافية");
       tx.update(walletRef, { reservedBalances, lastReservationOrderId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
       tx.set(counterRef, { value: displayId, lastDocumentId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.set(lockRef, { userId: uid, serviceId, activeOrderId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
       tx.set(orderRef, {
         displayId, userId: uid, customerEmail: String(user.email || "").slice(0, 254),
         customerName: String(user.displayName || user.customerName || "").slice(0, 160),

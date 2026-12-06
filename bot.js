@@ -453,7 +453,7 @@ function startAlayhamOrderReconciliation() {
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamOrderCheckTimer = setInterval(async () => {
     try {
-      const snapshot = await db.collection("orders").where("fulfillment", "==", "api").limit(30).get();
+      const snapshot = await db.collection("orders").where("status", "==", "processing").get();
       for (const docSnap of snapshot.docs) {
         const order = docSnap.data();
         if (order.status !== "processing" || ["reject", "rejected"].includes(String(order.supplierStatus || ""))) continue;

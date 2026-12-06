@@ -453,8 +453,12 @@ export default function App() {
     setPhotoDataUrl(profile?.photoDataUrl || "");
   }, [profile?.uid]);
 
+  const isCustomerCatalogServiceVisible = (service: Service) => service.provider === "alayhamcell"
+    ? service.enabled === true && service.supplierAvailable !== false && service.supplierOrderable !== false && service.supplierUnavailable !== true
+    : (service.enabled || service.catalogVisible === true);
+
   const visibleStoreCategories = mainStoreCategories.filter(category =>
-    services.some(service => getMainServiceCategory(service) === category && (service.enabled || service.catalogVisible === true))
+    services.some(service => getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service))
   );
 
   const adminServiceGroups = useMemo(() => mainStoreCategories.map(category => ({
@@ -2533,7 +2537,7 @@ export default function App() {
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{activeCategory}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             <div className="service-catalog-grid">
-              {services.filter(s => getMainServiceCategory(s) === activeCategory && (s.enabled || s.catalogVisible === true)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
+              {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s)).map(s => <button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}

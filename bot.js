@@ -147,34 +147,66 @@ app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, r
 });
 
 /*
- * Replace only legacy SamaCard staging records after at least one AlayhamCell
- * record has been imported. Services, orders, wallets and customer data remain untouched.
+ * Replace the entire previous store catalog with the AlayhamCell staging catalog.
+ * This intentionally deletes all active service documents and every staging
+ * catalog document not owned by AlayhamCell. Orders, wallets, deposits, users,
+ * and ledger records are never touched.
  */
-app.post("/api/alayhamcell/replace-legacy-catalog", requireStoreAdmin, async (req, res) => {
-  if (req.body?.confirmation !== "REPLACE_OLD_SAMACARD_CATALOG") {
-    return res.status(400).json({ ok: false, error: "Explicit catalog replacement confirmation is required." });
+app.post("/api/alayhamcell/replace-catalog", requireStoreAdmin, async (req, res) => {
+  if (req.body?.confirmation !== "REPLACE_ALL_OLD_CATALOGS_AND_SERVICES") {
+    return res.status(400).json({ ok: false, error: "Explicit full catalog replacement confirmation is required." });
   }
   if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
   try {
-    const collectionRef = db.collection("supplierCatalogStaging");
-    const newCatalog = await collectionRef.where("provider", "==", "alayhamcell").limit(1).get();
-    if (newCatalog.empty) return res.status(409).json({ ok: false, error: "AlayhamCell catalog is empty; legacy catalog was not deleted." });
-    let deleted = 0;
-    while (true) {
-      const oldCatalog = await collectionRef.where("provider", "==", "samacard").limit(400).get();
-      if (oldCatalog.empty) break;
-      const batch = db.batch();
-      for (const item of oldCatalog.docs) batch.delete(item.ref);
-      await batch.commit();
-      deleted += oldCatalog.size;
+    const stagingRef = db.collection("supplierCatalogStaging");
+    const newCatalog = await stagingRef.where("provider", "==", "alayhamcell").limit(1).get();
+    if (newCatalog.empty) {
+      return res.status(409).json({ ok: false, error: "AlayhamCell catalog is empty; no old services or catalogs were deleted." });
     }
-    const remaining = await collectionRef.where("provider", "==", "samacard").limit(1).get();
-    if (!remaining.empty) throw new Error("Legacy catalog cleanup verification failed.");
-    console.log("LEGACY_SAMACARD_CATALOG_REPLACED: deleted=" + deleted + "; provider=alayhamcell");
-    return res.status(200).json({ ok: true, deleted, remaining: 0, keptProvider: "alayhamcell" });
+
+    let deletedStaging = 0;
+    while (true) {
+      const snapshot = await stagingRef.limit(400).get();
+      if (snapshot.empty) break;
+      const oldDocs = snapshot.docs.filter(item => item.get("provider") !== "alayhamcell");
+      if (!oldDocs.length) break;
+      const batch = db.batch();
+      for (const item of oldDocs) batch.delete(item.ref);
+      await batch.commit();
+      deletedStaging += oldDocs.length;
+    }
+
+    let deletedServices = 0;
+    const servicesRef = db.collection("services");
+    while (true) {
+      const snapshot = await servicesRef.limit(400).get();
+      if (snapshot.empty) break;
+      const batch = db.batch();
+      for (const item of snapshot.docs) batch.delete(item.ref);
+      await batch.commit();
+      deletedServices += snapshot.size;
+    }
+
+    const [remainingStaging, remainingServices] = await Promise.all([
+      stagingRef.get(),
+      servicesRef.limit(1).get()
+    ]);
+    const nonAlayhamRemaining = remainingStaging.docs.filter(item => item.get("provider") !== "alayhamcell");
+    if (nonAlayhamRemaining.length || !remainingServices.empty) {
+      throw new Error("Catalog replacement verification failed.");
+    }
+    console.log("FULL_CATALOG_REPLACEMENT_COMPLETE: deletedServices=" + deletedServices + "; deletedStaging=" + deletedStaging + "; kept=alayhamcell");
+    return res.status(200).json({
+      ok: true,
+      deletedServices,
+      deletedStaging,
+      remainingAlayhamcell: remainingStaging.size,
+      remainingServices: 0,
+      keptProvider: "alayhamcell"
+    });
   } catch (err) {
-    console.error("Legacy catalog replacement failed:", err.stack || err.message);
-    return res.status(500).json({ ok: false, error: "تعذر حذف كتالوج SamaCard القديم؛ بقيت البيانات الجديدة محفوظة ولم تُلمس الطلبات أو الخدمات أو الأرصدة." });
+    console.error("Full catalog replacement failed:", err.stack || err.message);
+    return res.status(500).json({ ok: false, error: "تعذر إكمال استبدال الخدمات والكتالوجات. لم يتم لمس الطلبات أو المحافظ أو الإيداعات أو العملاء." });
   }
 });
 

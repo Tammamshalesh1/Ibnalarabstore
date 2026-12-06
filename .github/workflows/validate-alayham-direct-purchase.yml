@@ -1,6 +1,15 @@
 name: Validate AlayhamCell direct purchase
 
 on:
+  push:
+    branches:
+      - "feature/**"
+    paths:
+      - "bot.js"
+      - "platform/src/**"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - ".github/workflows/validate-alayham-direct-purchase.yml"
   pull_request:
     branches:
       - ibnalarabstore-platform

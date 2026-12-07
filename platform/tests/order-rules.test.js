@@ -29,12 +29,17 @@ beforeEach(async () => {
       displayName: "Test Customer",
       role: "customer"
     });
-    await setDoc(doc(db, "counters", "accounts"), { value: 100, lastDocumentId: "customer-1" });
-    await setDoc(doc(db, "counters", "orders"), { value: 499, lastDocumentId: "legacy-order" });
+    await setDoc(doc(db, "counters", "accounts"), { value: 100 });
+    await setDoc(doc(db, "counters", "orders"), { value: 499 });
     await setDoc(doc(db, "wallets", "customer-1"), {
       walletType: "prepaid", balances: { TRY: 10000, USD: 0, SYP: 0 },
       reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 }
     });
+    await setDoc(doc(db, "settings", "exchangeRates"), { usdToTry: 42, usdToSyp: 13000 });
+    await setDoc(doc(db, "settings", "categoryImages"), { images: {} });
+    await setDoc(doc(db, "settings", "storeCategories"), { custom: [] });
+    await setDoc(doc(db, "settings", "apiPricing"), { supplierApiEndpoints: { catalog: "https://private.example/api" } });
+    await setDoc(doc(db, "adminSettings", "apiPricing"), { supplierApiEndpoints: { catalog: "https://private.example/api" } });
     await setDoc(doc(db, "services", "service-1"), {
       name: "Test top-up",
       enabled: true,
@@ -89,13 +94,39 @@ async function createReservedOrder(orderId, order) {
     const reserved = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
     reserved[order.currency] = Number(reserved[order.currency] || 0) + order.amount;
     tx.update(walletRef, { reservedBalances: reserved, lastReservationOrderId: orderId });
-    tx.set(counterRef, { value: displayId, lastDocumentId: orderId, updatedAt: serverTimestamp() });
+    tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
+    tx.set(doc(db, "counterMetadata", "orders"), { lastDocumentId: orderId, updatedAt: serverTimestamp() });
     tx.set(orderRef, { ...order, displayId, reservedAmount: order.amount, reservationStatus: "held" });
   });
 }
 function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
+
+test("public visitors can get only the allowlisted public settings documents", async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(db, "settings", "exchangeRates")));
+  await assertSucceeds(getDoc(doc(db, "settings", "categoryImages")));
+  await assertSucceeds(getDoc(doc(db, "settings", "storeCategories")));
+  await assertFails(getDoc(doc(db, "settings", "apiPricing")));
+  await assertFails(getDocs(collection(db, "settings")));
+});
+
+test("customers cannot read supplier settings or counter metadata", async () => {
+  const db = customerDb();
+  await assertFails(getDoc(doc(db, "adminSettings", "apiPricing")));
+  await assertFails(getDoc(doc(db, "counterMetadata", "accounts")));
+});
+
+test("admins can read supplier settings and counter metadata", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(context.firestore(), "counterMetadata", "accounts"), { lastDocumentId: "customer-1" });
+  });
+  const db = customerDb("admin-1");
+  await assertSucceeds(getDoc(doc(db, "adminSettings", "apiPricing")));
+  await assertSucceeds(getDoc(doc(db, "counterMetadata", "accounts")));
+});
 
 test("customer can create the exact app order payload for an enabled packaged service", async () => {
   await createReservedOrder("valid-order", validOrder());
@@ -231,7 +262,8 @@ test("account creation receives the next sequential number in the same transacti
     const counterRef = doc(db, "counters", "accounts");
     const counterSnap = await tx.get(counterRef);
     const accountNumber = counterSnap.data().value + 1;
-    tx.set(counterRef, { value: accountNumber, lastDocumentId: "new-customer", updatedAt: serverTimestamp() });
+    tx.set(counterRef, { value: accountNumber, updatedAt: serverTimestamp() });
+    tx.set(doc(db, "counterMetadata", "accounts"), { lastDocumentId: "new-customer", updatedAt: serverTimestamp() });
     tx.set(doc(db, "users", "new-customer"), {
       uid: "new-customer", accountNumber, email: "new@example.com", displayName: "", role: "customer", createdAt: serverTimestamp()
     });
@@ -292,7 +324,8 @@ test("deposit request receives the next sequential number and matching lock atom
     const counterSnap = await tx.get(counterRef);
     assert.equal(lockSnap.exists(), false);
     const displayId = (counterSnap.exists() ? counterSnap.data().value : 999) + 1;
-    tx.set(counterRef, { value: displayId, lastDocumentId: requestRef.id, updatedAt: serverTimestamp() });
+    tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
+    tx.set(doc(db, "counterMetadata", "deposits"), { lastDocumentId: requestRef.id, updatedAt: serverTimestamp() });
     tx.set(lockRef, { requestId: requestRef.id, userId: "customer-1", createdAt: serverTimestamp() });
     tx.set(requestRef, { displayId, userId: "customer-1", amount: 100, currency: "TRY", method: "تحويل يدوي", reference: "", status: "pending", createdAt: serverTimestamp() });
   }));
@@ -302,7 +335,7 @@ test("deposit request receives the next sequential number and matching lock atom
 
 test("customer cannot change a sequential counter without its matching record", async () => {
   await assertFails(setDoc(doc(customerDb(), "counters", "orders"), {
-    value: 500, lastDocumentId: "not-created", updatedAt: serverTimestamp()
+    value: 500, updatedAt: serverTimestamp()
   }));
 });
 

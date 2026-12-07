@@ -29,8 +29,9 @@ beforeEach(async () => {
       displayName: "Test Customer",
       role: "customer"
     });
-    await setDoc(doc(db, "counters", "accounts"), { value: 100 });
-    await setDoc(doc(db, "counters", "orders"), { value: 499 });
+    await setDoc(doc(db, "counters", "accounts"), { value: 100, lastDocumentId: "customer-1" });
+    await setDoc(doc(db, "counters", "orders"), { value: 499, lastDocumentId: "legacy-order" });
+    await setDoc(doc(db, "counters", "deposits"), { value: 999, lastDocumentId: "legacy-deposit" });
     await setDoc(doc(db, "wallets", "customer-1"), {
       walletType: "prepaid", balances: { TRY: 10000, USD: 0, SYP: 0 },
       reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 }

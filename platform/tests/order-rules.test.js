@@ -115,6 +115,7 @@ test("public visitors can get only the allowlisted public settings documents", a
 
 test("customers cannot read supplier settings or counter metadata", async () => {
   const db = customerDb();
+  await assertFails(getDoc(doc(db, "settings", "apiPricing")));
   await assertFails(getDoc(doc(db, "adminSettings", "apiPricing")));
   await assertFails(getDoc(doc(db, "counterMetadata", "accounts")));
 });
@@ -125,6 +126,7 @@ test("admins can read supplier settings and counter metadata", async () => {
     await setDoc(doc(context.firestore(), "counterMetadata", "accounts"), { lastDocumentId: "customer-1" });
   });
   const db = customerDb("admin-1");
+  await assertSucceeds(getDoc(doc(db, "settings", "apiPricing")));
   await assertSucceeds(getDoc(doc(db, "adminSettings", "apiPricing")));
   await assertSucceeds(getDoc(doc(db, "counterMetadata", "accounts")));
 });

@@ -12,7 +12,7 @@ on:
       - ".github/workflows/validate-alayham-direct-purchase.yml"
   pull_request:
     branches:
-      - ibnalarabstore-platform
+      - main
     paths:
       - "bot.js"
       - "platform/src/**"

@@ -76,7 +76,7 @@ service cloud.firestore {
           && ((!('accountNumber' in resource.data)
               && request.resource.data.accountNumber is int
               && getAfter(/databases/$(database)/documents/counters/accounts).data.value == request.resource.data.accountNumber
-              && getAfter(/databases/$(database)/documents/counters/accounts).data.lastDocumentId == uid)
+              && getAfter(/databases/$(database)/documents/counterMetadata/accounts).data.lastDocumentId == uid)
             || ('accountNumber' in resource.data && request.resource.data.accountNumber == resource.data.accountNumber))
           && request.resource.data.role == resource.data.role
           && request.resource.data.email == resource.data.email

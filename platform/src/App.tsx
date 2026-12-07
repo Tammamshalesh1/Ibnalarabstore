@@ -1107,11 +1107,19 @@ export default function App() {
     "Hakuna": "https://prcdn.freetls.fastly.net/release_image/46978/92/46978-92-dd88c770edd886ed955313f54f1b4bda-1703x1709.png?auto=webp&fit=bounds&format=jpeg&height=1350&quality=85%2C65&width=1950",
   };
 
+  async function ensureServiceCatalogWritesEnabled() {
+    const control = await getDoc(doc(db, "system", "serviceCatalogControl"));
+    if (control.exists() && control.data().importPaused === true) {
+      throw new Error("استيراد وتعديل الخدمات متوقف مؤقتاً بقرار إداري. لا تحاول إعادة نشر الكتالوج قبل إعادة تفعيل الاستيراد.");
+    }
+  }
+
   async function importLiveAppCatalog(): Promise<boolean> {
     let success = false;
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
     setBusy(true); setError(""); setNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       for (const [name, currencyType] of liveAppCatalog) {
         const serviceId = "live-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
         const serviceRef = doc(db, "services", serviceId);
@@ -1447,6 +1455,7 @@ export default function App() {
     let success = false;
     setBusy(true); setError(""); setNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       await setDoc(doc(db, "services", "tr-electricity-general"), { enabled: false, catalogVisible: false, category: "مؤرشف - لا تعرض" }, { merge: true });
       await setDoc(doc(db, "services", "tr-water-general"), { enabled: false, catalogVisible: false, category: "مؤرشف - لا تعرض" }, { merge: true });
       for (const item of telecomUtilityCatalog) {
@@ -1480,6 +1489,7 @@ export default function App() {
     let success = false;
     setBusy(true); setError(""); setNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       for (const [name, currencyType] of gameTopUpCatalog) {
         const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game";
         const serviceRef = doc(db, "services", "game-" + slug);
@@ -1516,6 +1526,7 @@ export default function App() {
     let success = false;
     setBusy(true); setError(""); setNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       for (const item of digitalCodeCatalog) {
         const serviceRef = doc(db, "services", item.id);
         const oldSnap = await getDoc(serviceRef);
@@ -1567,6 +1578,7 @@ export default function App() {
   async function addService(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       const packageQuantity = Number(newPackageQuantity);
       const packagePrice = Number(newPrice);
       if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || packageQuantity > 100000000 || !Number.isFinite(packagePrice) || packagePrice <= 0) { setError("أدخل كمية باقة وسعراً صحيحين أكبر من الصفر."); setBusy(false); return; }
@@ -1593,6 +1605,7 @@ export default function App() {
     }
     setBusy(true); setError(""); setNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       if (editEstimatedTime.length > 120 || editRefundPolicy.length > 500) throw new Error("وقت التنفيذ حتى 120 حرفاً وسياسة الاسترداد حتى 500 حرف.");
       await updateDoc(doc(db, "services", editingService), { name: editName.trim(), category: editCategory, packageQuantity, price, currency: editCurrency, estimatedTime: editEstimatedTime.trim(), refundPolicy: editRefundPolicy.trim() });
       setEditingService(null); setNotice("تم حفظ تعديلات الخدمة بنجاح.");
@@ -1604,6 +1617,7 @@ export default function App() {
     if (!window.confirm(`هل أنت متأكد من حذف خدمة "${s.name}"؟ لن يتم حذف الطلبات السابقة المرتبطة بها.`)) return;
     setBusy(true); setError(""); setNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       await deleteDoc(doc(db, "services", s.id));
       if (selected === s.id) setSelected("");
       if (editingService === s.id) setEditingService(null);
@@ -1621,6 +1635,7 @@ export default function App() {
       setError("لا يمكن تفعيل الخدمة قبل إدخال سعر بيع صالح لا يتجاوز 100,000,000 TRY."); return;
     }
     try {
+      await ensureServiceCatalogWritesEnabled();
       await updateDoc(doc(db, "services", s.id), { enabled: !s.enabled, supplierAutoDisabled: false });
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
   }
@@ -2089,6 +2104,7 @@ export default function App() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
     setSavedAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       const idToken = await user.getIdToken();
       const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/products", {
         method: "GET",
@@ -2153,6 +2169,7 @@ export default function App() {
     if (!window.confirm("سيتم وضع المنتجات المحددة والمتاحة ذات السعر الصالح ضمن قسم «" + categoryLabel(savedProductsTargetCategory) + "». المنتجات المنشورة ستُنقل للقسم، وغير المنشورة سيتم إنشاء خدمات لها. لن تُحذف أي خدمة أو طلب أو رصيد، ولن يُرسل أي طلب للمورّد. متابعة؟")) return;
     setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       const existing = new Set<string>();
       for (const item of selectedItems) {
         const serviceSnap = await getDoc(doc(db, "services", String(item.id)));
@@ -2211,6 +2228,7 @@ export default function App() {
     if (!window.confirm("سيتم حذف الخدمات القديمة غير التابعة لـ AlayhamCell مع الحفاظ على الطلبات والمحافظ والإيداعات، ثم نشر المنتجات المتاحة ذات الأسعار الصالحة فقط. سيبدأ سعر البيع بسعر المورد نفسه دون هامش ربح، ويمكنك تعديله لاحقاً. الطلبات ستبقى يدوية ولن يُرسل أي طلب شراء للمورد. هل تريد المتابعة؟")) return;
     setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
+      await ensureServiceCatalogWritesEnabled();
       const currentServices = await getDocs(collection(db, "services"));
       const legacyRefs = currentServices.docs.filter(item => item.data().provider !== "alayhamcell").map(item => item.ref);
       for (let offset = 0; offset < legacyRefs.length; offset += 400) {

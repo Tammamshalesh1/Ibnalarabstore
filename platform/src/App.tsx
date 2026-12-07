@@ -240,8 +240,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (profile?.role !== "admin") return;
-    return onSnapshot(doc(db, "adminSettings", "apiPricing"), snap => {
-      const data = snap.exists() ? snap.data() : {};
+    const applyApiPricingData = (data: Record<string, any>) => {
       const margin = Number(data.defaultMarkupPercent);
       setApiMarkupPercent(String(Number.isFinite(margin) && margin >= 0 && margin <= 500 ? margin : 20));
       setAllowApiForMappedServices(data.allowApiForMappedServices === true);
@@ -251,6 +250,16 @@ export default function App() {
       const overrides = data.serviceMarkupPercentages && typeof data.serviceMarkupPercentages === "object" ? data.serviceMarkupPercentages : {};
       setApiServiceMarkupOverrides(Object.fromEntries(Object.entries(overrides).map(([id, value]) => [id, String(value)])));
       setApiPricingUpdatedAt(data.updatedAt ?? null);
+    };
+    return onSnapshot(doc(db, "adminSettings", "apiPricing"), snap => {
+      if (snap.exists()) {
+        applyApiPricingData(snap.data());
+        return;
+      }
+      // Preserve the existing supplier configuration without exposing it to customers.
+      getDoc(doc(db, "settings", "apiPricing")).then(legacy => {
+        if (legacy.exists()) applyApiPricingData(legacy.data());
+      }).catch(e => console.warn("تعذر تحميل إعدادات API القديمة:", e.message));
     }, e => console.warn("تعذر تحميل إعدادات تسعير API:", e.message));
   }, [profile?.role]);
 

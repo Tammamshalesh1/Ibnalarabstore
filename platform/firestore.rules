@@ -180,6 +180,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /system/{systemId} {
+      allow get: if isAdmin() && systemId == 'serviceCatalogControl';
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
     function orderPricingIsValid() {
       let servicePath = /databases/$(database)/documents/services/$(request.resource.data.serviceId);
       let userPath = /databases/$(database)/documents/users/$(request.auth.uid);

@@ -468,7 +468,8 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         ? requiredParams.map(key => key + ": " + safeParams[key]).join(" | ")
         : (target || "لا يتطلب بيانات إضافية");
       tx.update(walletRef, { reservedBalances, lastReservationOrderId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
-      tx.set(counterRef, { value: displayId, lastDocumentId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.set(counterRef, { value: displayId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.set(db.collection("counterMetadata").doc("orders"), { lastDocumentId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
       tx.set(lockRef, { userId: uid, serviceId, activeOrderId: requestId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
       tx.set(orderRef, {
         displayId, userId: uid, customerEmail: String(user.email || "").slice(0, 254),
@@ -848,8 +849,10 @@ async function collectAuthUsers() {
 async function createStoreBackup() {
   const collectionNames = [
     "users", "services", "orders", "depositRequests", "wallets",
-    "walletTransactions", "settings", "announcements", "adminInbox",
-    "publicStats", "depositLocks", "telegramBotState"
+    "walletTransactions", "settings", "adminSettings", "counters",
+    "counterMetadata", "announcements", "adminInbox", "publicStats",
+    "depositLocks", "supplierOrderLocks", "supplierCatalogStaging",
+    "publicStoreCatalogChunks", "system", "telegramBotState"
   ];
   const files = [];
   const collectionCounts = {};

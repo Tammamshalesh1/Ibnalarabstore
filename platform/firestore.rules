@@ -8,6 +8,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'Admin'];
     }
 
+    // Admin SDK deletion route pauses every client-side service writer while
+    // the irreversible catalog deletion is active and until an admin resumes it.
+    function serviceCatalogImportPaused() {
+      let controlPath = /databases/$(database)/documents/system/serviceCatalogControl;
+      return exists(controlPath) && get(controlPath).data.importPaused == true;
+    }
+
     function counterTargetMatches(counterId, counterValue, targetId) {
       return counterId == 'accounts'
         ? targetId == request.auth.uid
@@ -164,7 +171,7 @@ service cloud.firestore {
 
     match /services/{serviceId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin() && !serviceCatalogImportPaused();
     }
 
     // Supplier products are staged for admin review only; they are not store services.

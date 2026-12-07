@@ -984,11 +984,11 @@ app.post("/api/alayhamcell/replace-catalog", requireStoreAdmin, async (req, res)
     return res.status(400).json({ ok: false, error: "Explicit full catalog replacement confirmation is required." });
   }
   if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
-  const importControl = await db.collection("system").doc("serviceCatalogControl").get();
-  if (importControl.exists && importControl.get("importPaused") === true) {
-    return res.status(423).json({ ok: false, error: "استيراد الخدمات متوقف مؤقتاً بقرار إداري." });
-  }
   try {
+    const importControl = await db.collection("system").doc("serviceCatalogControl").get();
+    if (importControl.exists && importControl.get("importPaused") === true) {
+      return res.status(423).json({ ok: false, error: "استيراد الخدمات متوقف مؤقتاً بقرار إداري." });
+    }
     const stagingRef = db.collection("supplierCatalogStaging");
     const newCatalog = await stagingRef.where("provider", "==", "alayhamcell").limit(1).get();
     if (newCatalog.empty) {
@@ -1566,14 +1566,14 @@ function alayhamImageUrl(item) {
 }
 async function syncAlayhamcellCatalog() {
   if (alayhamSyncRunning || servicesDeletionInProgress || !db || !process.env.ALAYHAMCELL_API_TOKEN) return;
-  const importControl = await db.collection("system").doc("serviceCatalogControl").get();
-  if (importControl.exists && importControl.get("importPaused") === true) {
-    console.log("AlayhamCell catalog sync skipped: service import is paused by an administrator.");
-    return;
-  }
   alayhamSyncRunning = true;
   const startedAt = Date.now();
   try {
+    const importControl = await db.collection("system").doc("serviceCatalogControl").get();
+    if (importControl.exists && importControl.get("importPaused") === true) {
+      console.log("AlayhamCell catalog sync skipped: service import is paused by an administrator.");
+      return;
+    }
     const response = await alayhamGet("/client/api/products");
     const products = Array.isArray(response) ? response
       : Array.isArray(response?.products) ? response.products

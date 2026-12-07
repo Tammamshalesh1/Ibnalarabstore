@@ -1,9 +1,7 @@
 name: Build and deploy Firebase Hosting
 
+# Production deployment is intentionally manual. PR validation runs separately.
 on:
-  push:
-    branches:
-      - ibnalarabstore-platform
   workflow_dispatch:
 
 concurrency:

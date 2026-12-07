@@ -368,8 +368,11 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Only explicitly public store configuration can be read without admin access.
+    // Sensitive supplier/API pricing settings remain administrator-only.
     match /settings/{settingId} {
-      allow read: if true;
+      allow get: if settingId in ['exchangeRates', 'categoryImages', 'storeCategories'] || isAdmin();
+      allow list: if isAdmin();
       allow write: if isAdmin();
     }
 

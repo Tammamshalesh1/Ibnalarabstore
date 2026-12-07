@@ -347,3 +347,43 @@ test("customer cannot change wallet balance directly", async () => {
     balances: { TRY: 999999, USD: 0, SYP: 0 }
   }));
 });
+
+
+test("public store settings are readable, but private API pricing is not", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "settings", "exchangeRates"), { usdToTry: 42, usdToSyp: 12000 });
+    await setDoc(doc(db, "settings", "categoryImages"), { images: {} });
+    await setDoc(doc(db, "settings", "storeCategories"), { names: {} });
+    await setDoc(doc(db, "settings", "apiPricing"), { supplierApiEndpoints: { balance: "https://supplier.invalid/balance" } });
+  });
+
+  const anonymousDb = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(anonymousDb, "settings", "exchangeRates")));
+  await assertSucceeds(getDoc(doc(anonymousDb, "settings", "categoryImages")));
+  await assertSucceeds(getDoc(doc(anonymousDb, "settings", "storeCategories")));
+  await assertFails(getDoc(doc(anonymousDb, "settings", "apiPricing")));
+  await assertFails(getDocs(collection(anonymousDb, "settings")));
+});
+
+test("signed-in customers cannot read private API pricing or enumerate settings", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "settings", "apiPricing"), { supplierApiEndpoints: {} });
+  });
+  const db = customerDb();
+  await assertFails(getDoc(doc(db, "settings", "apiPricing")));
+  await assertFails(getDocs(collection(db, "settings")));
+  await assertSucceeds(getDoc(doc(db, "settings", "exchangeRates")));
+});
+
+test("admins can read API pricing and enumerate settings", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "settings", "apiPricing"), { supplierApiEndpoints: {} });
+    await setDoc(doc(db, "settings", "exchangeRates"), { usdToTry: 42 });
+  });
+  const db = customerDb("admin-1");
+  await assertSucceeds(getDoc(doc(db, "settings", "apiPricing")));
+  await assertSucceeds(getDocs(collection(db, "settings")));
+});

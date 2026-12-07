@@ -40,7 +40,7 @@ service cloud.firestore {
         && counterTargetMatches(counterId, request.resource.data.value, getAfter(/databases/$(database)/documents/counterMetadata/$(counterId)).data.lastDocumentId);
       allow update: if signedIn()
         && counterId in ['accounts','deposits','orders']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value','updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value','updatedAt','lastDocumentId'])
         && request.resource.data.keys().hasOnly(['value','updatedAt'])
         && request.resource.data.value is int
         && request.resource.data.value == resource.data.value + 1

@@ -8,13 +8,17 @@ const admin = require("firebase-admin");
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
+const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf";
+const CATALOG_OPERATIONS_PAUSED = true;
 // Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
 const pollIntervalMs = Math.max(10 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 15 * 60 * 1000));
 
 let db = null;
+let firebaseProjectId = null;
 if (serviceAccountText) {
   try {
     const serviceAccount = JSON.parse(serviceAccountText);
+    firebaseProjectId = String(serviceAccount.project_id || "");
     admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
     db = admin.firestore();
     console.log("Firebase Admin initialized successfully.");
@@ -27,7 +31,7 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
@@ -104,8 +108,13 @@ async function readPublishedPublicServicesCatalog() {
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
-  res.setHeader("Cache-Control", "public, max-age=60");
+  res.setHeader("Cache-Control", CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=60");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  if (CATALOG_OPERATIONS_PAUSED) {
+    publicServicesCache.data = [];
+    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
+    return res.status(200).json({ ok: true, data: [], paused: true });
+  }
   if (!db) return res.status(503).json({ ok: false, error: "كتالوج الخدمات غير متاح مؤقتاً." });
   if (publicServicesCache.data && Date.now() < publicServicesCache.expiresAt) {
     return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true });
@@ -167,6 +176,17 @@ async function requireStoreAdmin(req, res, next) {
     return res.status(401).json({ ok: false, error: "Authentication failed." });
   }
 }
+
+app.use("/api/admin/services", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
+});
 
 /*
  * AlayhamCell catalog/profile integration.
@@ -657,6 +677,100 @@ app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, r
   } catch (err) { return handleAlayhamError(res, err); }
 });
 
+function ensureTargetFirebaseProject(res) {
+  if (firebaseProjectId !== TARGET_FIREBASE_PROJECT_ID) {
+    console.error("Refusing services operation for unexpected Firebase project:", firebaseProjectId || "unknown");
+    res.status(409).json({ ok: false, error: "Project identity check failed; no services were changed." });
+    return false;
+  }
+  return true;
+}
+
+const SERVICES_DELETION_CONFIRMATION = "DELETE_ALL_SERVICES_ROOT_DOCUMENTS_ONLY";
+const PROTECTED_COLLECTIONS_FOR_AUDIT = [
+  "orders", "users", "wallets", "depositRequests", "walletTransactions",
+  "supplierCatalogStaging", "settings", "adminSettings", "announcements",
+  "publicStats", "counters", "counterMetadata"
+];
+
+app.get("/api/admin/services/deletion/count", requireStoreAdmin, async (_req, res) => {
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  if (!ensureTargetFirebaseProject(res)) return;
+  try {
+    const serviceCount = (await db.collection("services").count().get()).data().count;
+    const protectedCounts = {};
+    for (const collectionName of PROTECTED_COLLECTIONS_FOR_AUDIT) {
+      protectedCounts[collectionName] = (await db.collection(collectionName).count().get()).data().count;
+    }
+    return res.status(200).json({
+      ok: true, readOnly: true, projectId: firebaseProjectId,
+      servicesCount: serviceCount, protectedCounts
+    });
+  } catch (err) {
+    console.error("Services-only read count failed:", err.code || err.message);
+    return res.status(503).json({ ok: false, error: "تعذر إجراء العدّ للقراءة فقط؛ لم يتم تعديل أي بيانات." });
+  }
+});
+
+app.post("/api/admin/services/deletion/direct", requireStoreAdmin, async (req, res) => {
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  if (!ensureTargetFirebaseProject(res)) return;
+  const expectedCount = Number(req.body?.expectedCount);
+  if (req.body?.projectId !== TARGET_FIREBASE_PROJECT_ID ||
+      req.body?.confirmation !== SERVICES_DELETION_CONFIRMATION ||
+      !Number.isSafeInteger(expectedCount) || expectedCount < 0) {
+    return res.status(400).json({ ok: false, error: "Exact project, service count, and services-only confirmation are required." });
+  }
+  let deletedServices = 0;
+  try {
+    const servicesRef = db.collection("services");
+    const actualCount = (await servicesRef.count().get()).data().count;
+    if (actualCount !== expectedCount) {
+      return res.status(409).json({
+        ok: false, deletedServices: 0, expectedCount, actualCount,
+        error: "عدد الخدمات تغيّر منذ الفحص؛ لم يبدأ الحذف. أعد العدّ وافحص الحصة مجدداً."
+      });
+    }
+
+    while (true) {
+      const snapshot = await servicesRef.limit(400).get();
+      if (snapshot.empty) break;
+      if (deletedServices + snapshot.size > expectedCount) {
+        return res.status(409).json({
+          ok: false, deletedServices, expectedCount,
+          error: "تجاوز عدد المستندات المتوقع أثناء التنفيذ؛ أوقفنا الحذف قبل الدفعة التالية."
+        });
+      }
+      const batch = db.batch();
+      for (const serviceDoc of snapshot.docs) batch.delete(serviceDoc.ref);
+      await batch.commit();
+      deletedServices += snapshot.size;
+    }
+
+    const remainingServices = (await servicesRef.count().get()).data().count;
+    if (remainingServices !== 0 || deletedServices !== expectedCount) {
+      return res.status(409).json({
+        ok: false, deletedServices, remainingServices, expectedCount,
+        error: "اختلفت نتيجة الحذف عن العدد المتوقع؛ راجع الحالة قبل إعادة المحاولة."
+      });
+    }
+    publicServicesCache.data = [];
+    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
+    publicServicesCache.pending = null;
+    console.log("SERVICES_ROOT_DOCUMENTS_DELETED " + JSON.stringify({ projectId: firebaseProjectId, deletedServices, subcollectionsInspected: false, otherCollectionsChanged: false }));
+    return res.status(200).json({
+      ok: true, projectId: firebaseProjectId, deletedServices,
+      remainingServices, subcollectionsInspected: false, otherCollectionsChanged: false
+    });
+  } catch (err) {
+    console.error("Direct services-only deletion failed:", err.code || err.message);
+    return res.status(503).json({
+      ok: false, error: "توقف التنفيذ بسبب خطأ. لم يتم لمس أي مجموعة أخرى؛ تحقّق من عدد الخدمات قبل أي إعادة محاولة.",
+      deletedServices
+    });
+  }
+});
+
 
 /*
  * Two-phase, recoverable deletion of the active storefront services only.
@@ -666,6 +780,7 @@ app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, r
  * supplierCatalogStaging, or the supplier credentials.
  */
 app.post("/api/admin/services/deletion/prepare", requireStoreAdmin, async (req, res) => {
+  if (CATALOG_OPERATIONS_PAUSED) return res.status(423).json({ ok: false, error: "المسار القديم غير متاح أثناء الإيقاف؛ لم يتم إنشاء نسخة احتياطية أو تغيير بيانات." });
   if (req.body?.confirmation !== "PREPARE_SERVICES_ONLY_DELETION") {
     return res.status(400).json({ ok: false, error: "Explicit preparation confirmation is required." });
   }
@@ -737,6 +852,7 @@ app.post("/api/admin/services/deletion/prepare", requireStoreAdmin, async (req, 
 });
 
 app.post("/api/admin/services/deletion/execute", requireStoreAdmin, async (req, res) => {
+  if (CATALOG_OPERATIONS_PAUSED) return res.status(423).json({ ok: false, error: "المسار القديم غير متاح أثناء الإيقاف؛ استخدم مسار الحذف المباشر المقيّد فقط." });
   const backupId = String(req.body?.backupId || "");
   if (!/^[0-9a-f-]{36}$/i.test(backupId) ||
       req.body?.confirmation !== "DELETE_SERVICES_ONLY_KEEP_ALL_OTHER_DATA") {
@@ -893,6 +1009,9 @@ app.get("/api/alayhamcell/catalog-audit", requireStoreAdmin, async (_req, res) =
  * and ledger records are never touched.
  */
 app.post("/api/alayhamcell/replace-catalog", requireStoreAdmin, async (req, res) => {
+  if (CATALOG_OPERATIONS_PAUSED) {
+    return res.status(423).json({ ok: false, error: "استيراد واستبدال الكتالوج متوقفان." });
+  }
   if (req.body?.confirmation !== "REPLACE_ALL_OLD_CATALOGS_AND_SERVICES") {
     return res.status(400).json({ ok: false, error: "Explicit full catalog replacement confirmation is required." });
   }
@@ -1422,8 +1541,8 @@ if (bot) {
  * overwritten; only supplierPrice is refreshed for existing services.
  * No supplier order endpoint is called.
  */
-// Supplier catalog reads/writes are expensive; keep automatic refresh daily by default.
-// Manual admin catalog refresh remains available and is not disabled by this timer.
+// Supplier catalog reads/writes are expensive; automatic catalog sync is paused.
+// Read-only supplier inspection remains available; all catalog writes are blocked.
 const alayhamSyncIntervalMs = Math.max(12 * 60 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 24 * 60 * 60 * 1000));
 let alayhamSyncRunning = false;
 let alayhamSyncTimer = null;
@@ -1474,6 +1593,7 @@ function alayhamImageUrl(item) {
   return "";
 }
 async function syncAlayhamcellCatalog() {
+  if (CATALOG_OPERATIONS_PAUSED) return;
   if (alayhamSyncRunning || !db || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamSyncRunning = true;
   const startedAt = Date.now();
@@ -1677,6 +1797,10 @@ async function syncAlayhamcellCatalog() {
   }
 }
 function startAutomaticAlayhamcellSync() {
+  if (CATALOG_OPERATIONS_PAUSED) {
+    console.warn("AlayhamCell automatic catalog sync is permanently paused by the services-cleanup safeguard.");
+    return;
+  }
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) {
     console.warn("AlayhamCell automatic catalog sync is disabled: Firebase or supplier API token is not configured.");
     return;

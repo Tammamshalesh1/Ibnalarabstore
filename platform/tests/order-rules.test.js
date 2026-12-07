@@ -2,7 +2,7 @@ import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { collection, doc, getDoc, getDocs, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, orderBy, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 
 const projectId = "demo-ibnalarabstore-rules";
 let testEnv;
@@ -103,6 +103,37 @@ async function createReservedOrder(orderId, order) {
 function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
+
+test("catalog pause keeps service reads open but denies all client writes, including admin writes", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+  });
+  const visitorDb = testEnv.unauthenticatedContext().firestore();
+  const customer = customerDb();
+  const adminDb = customerDb("admin-1");
+  await assertSucceeds(getDoc(doc(visitorDb, "services", "service-1")));
+  await assertSucceeds(getDoc(doc(customer, "services", "service-1")));
+  await assertSucceeds(getDoc(doc(adminDb, "services", "service-1")));
+  await assertFails(setDoc(doc(customer, "services", "new-service"), { name: "Blocked" }));
+  await assertFails(updateDoc(doc(adminDb, "services", "service-1"), { name: "Blocked update" }));
+  await assertFails(deleteDoc(doc(adminDb, "services", "service-1")));
+});
+
+test("supplier staging stays readable only to admins and rejects every client write", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "supplierCatalogStaging", "supplier-item-1"), { provider: "alayhamcell", name: "Saved supplier item" });
+  });
+  const customer = customerDb();
+  const adminDb = customerDb("admin-1");
+  const itemRef = doc(adminDb, "supplierCatalogStaging", "supplier-item-1");
+  await assertFails(getDoc(doc(customer, "supplierCatalogStaging", "supplier-item-1")));
+  await assertSucceeds(getDoc(itemRef));
+  await assertFails(setDoc(doc(adminDb, "supplierCatalogStaging", "new-item"), { name: "Blocked" }));
+  await assertFails(updateDoc(itemRef, { name: "Blocked update" }));
+  await assertFails(deleteDoc(itemRef));
+});
 
 test("public visitors can get only the allowlisted public settings documents", async () => {
   const db = testEnv.unauthenticatedContext().firestore();

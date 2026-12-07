@@ -29,6 +29,9 @@ type WalletTransaction = { id: string; type: string; amount: number; currency: s
 type UserNotification = { id: string; title: string; message: string; kind: string; read?: boolean; createdAt?: any };
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 type CategoryImages = Record<string, string>;
+const CATALOG_OPERATIONS_PAUSED = true;
+const CATALOG_PAUSED_MESSAGE = "استيراد الخدمات ومزامنتها متوقفان بأمان حتى يطلب المالك إعادة تشغيلهما. لم يتم تغيير بيانات المورد المحفوظة.";
+const PROTECTED_AUDIT_COLLECTIONS = ["orders", "users", "wallets", "depositRequests", "walletTransactions", "supplierCatalogStaging", "settings", "adminSettings", "announcements", "publicStats", "counters", "counterMetadata"];
 
 type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string; className?: string };
 function ServiceArtwork({ name, imageUrl, category = "", className = "" }: ServiceArtworkProps) {
@@ -116,6 +119,9 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
   const [services, setServices] = useState<Service[]>([]);
+  const [servicesDeletionPreflight, setServicesDeletionPreflight] = useState<{ projectId: string; servicesCount: number; protectedCounts: Record<string, number> } | null>(null);
+  const [servicesDeletionBusy, setServicesDeletionBusy] = useState(false);
+  const [servicesDeletionResult, setServicesDeletionResult] = useState<{ deletedServices: number; protectedCountsBefore: Record<string, number>; protectedCountsAfter: Record<string, number>; protectedCountsUnchanged: boolean } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState("");
   const [orderModalOpen, setOrderModalOpen] = useState(false);
@@ -376,13 +382,17 @@ export default function App() {
     const isAdmin = profile.role === "admin";
     const cleanups: Array<() => void> = [];
 
+    if (CATALOG_OPERATIONS_PAUSED) {
+      setServices([]);
+      try { window.localStorage.removeItem("ibnalarabstore:public-services:v1"); } catch (_) {}
+    }
     // Admin keeps a live Firestore view. Customer sessions share the cached
     // public catalog endpoint so each visitor does not read all 6k+ service docs.
-    if (isAdmin) {
+    if (isAdmin && !CATALOG_OPERATIONS_PAUSED) {
       cleanups.push(onSnapshot(query(collection(db, "services")), snap =>
         setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
         e => setError("تعذر تحميل الخدمات: " + e.message)));
-    } else if (customerPage === "home" || customerPage === "favorites") {
+    } else if (!isAdmin && !CATALOG_OPERATIONS_PAUSED && (customerPage === "home" || customerPage === "favorites")) {
       let active = true;
       let loading = false;
       const controller = new AbortController();
@@ -538,6 +548,7 @@ export default function App() {
   };
   const saveCategoryRename = async (event: any) => {
     event.preventDefault();
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     const name = categoryRenameValue.trim();
     if (!name) return;
     setBusy(true);
@@ -550,6 +561,7 @@ export default function App() {
   };
   const addStoreCategory = async (event: any) => {
     event.preventDefault();
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     const name = newStoreCategoryName.trim();
     if (!name || name.length > 60 || storeCategories.includes(name)) return;
     setBusy(true);
@@ -561,6 +573,7 @@ export default function App() {
     finally { setBusy(false); }
   };
   const deleteStoreCategory = async () => {
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     const target = deleteCategoryTarget;
     if (!target || target === moveServicesToCategory) { setError("اختر قسماً آخر لنقل الخدمات إليه قبل حذف القسم."); return; }
     const affected = services.filter(service => getMainServiceCategory(service) === target);
@@ -577,6 +590,7 @@ export default function App() {
     finally { setBusy(false); }
   };
   const moveStoreCategory = async (category: string, direction: -1 | 1) => {
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     const index = storeCategories.indexOf(category), next = index + direction;
     if (index < 0 || next < 0 || next >= storeCategories.length) return;
     const reordered = [...storeCategories];
@@ -587,6 +601,7 @@ export default function App() {
     finally { setBusy(false); }
   };
   const moveSelectedServices = async () => {
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     if (!selectedAdminServiceIds.length) return;
     setBusy(true);
     try {
@@ -1110,6 +1125,7 @@ export default function App() {
   async function importLiveAppCatalog(): Promise<boolean> {
     let success = false;
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return false; }
     setBusy(true); setError(""); setNotice("");
     try {
       for (const [name, currencyType] of liveAppCatalog) {
@@ -1444,6 +1460,7 @@ export default function App() {
 
   async function importTelecomUtilityCatalog(): Promise<boolean> {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return false; }
     let success = false;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -1477,6 +1494,7 @@ export default function App() {
 
   async function importGameTopUpCatalog(): Promise<boolean> {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return false; }
     let success = false;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -1513,6 +1531,7 @@ export default function App() {
 
   async function importDigitalCodeCatalog(): Promise<boolean> {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return false; }
     let success = false;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -1541,6 +1560,7 @@ export default function App() {
 
   async function importAllCatalogs(): Promise<boolean> {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للإدارة فقط."); return false; }
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return false; }
     setError(""); setNotice("");
     const importers: Array<() => Promise<boolean>> = [
       importDigitalCodeCatalog,
@@ -1564,8 +1584,71 @@ export default function App() {
   // Legacy catalog auto-import is intentionally disabled: AlayhamCell is the only active catalog source.
 
 
+  async function readServicesDeletionCount() {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
+    setServicesDeletionBusy(true); setServicesDeletionResult(null); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/deletion/count", {
+        method: "GET", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || result?.readOnly !== true || result?.projectId !== firebaseConfig.projectId || !Number.isSafeInteger(result?.servicesCount) || !result?.protectedCounts || !PROTECTED_AUDIT_COLLECTIONS.every(name => Number.isSafeInteger(result.protectedCounts[name]))) {
+        throw new Error(result?.error || "تعذر التحقق من عدد الخدمات وهوية المشروع.");
+      }
+      setServicesDeletionPreflight({ projectId: result.projectId, servicesCount: result.servicesCount, protectedCounts: result.protectedCounts || {} });
+      setNotice("اكتمل العدّ للقراءة فقط في " + result.projectId + ": " + result.servicesCount.toLocaleString("ar") + " مستند خدمة. لم يتغير أي مستند.");
+    } catch (err) {
+      setServicesDeletionPreflight(null);
+      setError(err instanceof Error ? err.message : "تعذر عدّ الخدمات.");
+    } finally { setServicesDeletionBusy(false); }
+  }
+
+  async function deleteServicesDirectly() {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
+    const preflight = servicesDeletionPreflight;
+    if (!preflight || preflight.projectId !== firebaseConfig.projectId || !CATALOG_OPERATIONS_PAUSED) {
+      setError("أعد العدّ للقراءة فقط في المشروع الصحيح قبل طلب الحذف."); return;
+    }
+    if (!window.confirm("سيتم حذف " + preflight.servicesCount.toLocaleString("ar") + " مستنداً من services فقط في المشروع " + preflight.projectId + ". لن تُنشأ نسخة احتياطية، ولن تُفحص أو تُحذف المجموعات الفرعية. هل تؤكد الحذف؟")) return;
+    setServicesDeletionBusy(true); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/deletion/direct", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ projectId: preflight.projectId, expectedCount: preflight.servicesCount, confirmation: "DELETE_ALL_SERVICES_ROOT_DOCUMENTS_ONLY" })
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || result?.projectId !== preflight.projectId || result?.remainingServices !== 0 || result?.deletedServices !== preflight.servicesCount || result?.subcollectionsInspected !== false || result?.otherCollectionsChanged !== false) {
+        const partialCount = Number(result?.deletedServices || 0);
+        const detail = result?.error || "لم تتطابق نتيجة الحذف مع نطاق services المتوقع.";
+        throw new Error(partialCount > 0 ? detail + " تم حذف " + partialCount.toLocaleString("ar") + " مستنداً قبل التوقف؛ لا تعاود المحاولة قبل إعادة العد والتحقق." : detail);
+      }
+      setServices([]);
+      setServicesDeletionPreflight(null);
+      await new Promise(resolve => window.setTimeout(resolve, 1700));
+      const verifyToken = await user.getIdToken();
+      const verifyResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/deletion/count", {
+        method: "GET", headers: { Authorization: "Bearer " + verifyToken, Accept: "application/json" }
+      });
+      const verification = await verifyResponse.json();
+      if (!verifyResponse.ok || verification?.ok !== true || verification?.projectId !== preflight.projectId || verification?.servicesCount !== 0) {
+        throw new Error("اكتمل حذف " + result.deletedServices + " مستنداً لكن تعذر تأكيد العدّ النهائي للكتالوج.");
+      }
+      const names = Object.keys(preflight.protectedCounts);
+      const protectedCountsUnchanged = names.every(name => verification.protectedCounts?.[name] === preflight.protectedCounts[name]);
+      setServicesDeletionResult({ deletedServices: result.deletedServices, protectedCountsBefore: preflight.protectedCounts, protectedCountsAfter: verification.protectedCounts || {}, protectedCountsUnchanged });
+      setNotice("تم حذف " + result.deletedServices.toLocaleString("ar") + " مستند خدمة. أصبحت services فارغة، والاستيراد والمزامنة ما زالا متوقفين.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر إكمال الحذف أو التحقق منه.");
+    } finally { setServicesDeletionBusy(false); }
+  }
+
   async function addService(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setError(""); setNotice("");
+    e.preventDefault();
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
+    setBusy(true); setError(""); setNotice("");
     try {
       const packageQuantity = Number(newPackageQuantity);
       const packagePrice = Number(newPrice);
@@ -1585,6 +1668,7 @@ export default function App() {
 
   async function saveServiceEdit(e: React.FormEvent) {
     e.preventDefault();
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     if (!editingService) return;
     const packageQuantity = Number(editPackageQuantity);
     const price = Number(editPrice);
@@ -1601,6 +1685,7 @@ export default function App() {
   }
 
   async function removeService(s: Service) {
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     if (!window.confirm(`هل أنت متأكد من حذف خدمة "${s.name}"؟ لن يتم حذف الطلبات السابقة المرتبطة بها.`)) return;
     setBusy(true); setError(""); setNotice("");
     try {
@@ -1613,6 +1698,7 @@ export default function App() {
   }
 
   async function toggleService(s: Service) {
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     if (!s.enabled && s.provider === "alayhamcell" && (s.supplierAvailable === false || s.supplierOrderable === false || s.supplierUnavailable === true)) {
       setError("لا يمكن تفعيل هذه الخدمة لأنها غير متاحة حالياً لدى المورد. ستعود تلقائياً عند توفرها.");
       return;
@@ -1846,6 +1932,7 @@ export default function App() {
 
   async function importSelectedAlayhamcellProducts() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
     const selectedProducts = alayhamcellProducts.filter(item => alayhamcellSelectedIds.includes(String(item.id)));
     if (!selectedProducts.length) { setAlayhamcellError("حدد منتجاً واحداً على الأقل قبل الاستيراد."); return; }
     if (selectedProducts.length > 400) { setAlayhamcellError("يمكن استيراد 400 منتج كحد أقصى في الدفعة الواحدة."); return; }
@@ -1885,6 +1972,7 @@ export default function App() {
 
   async function importAllAlayhamcellProducts() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
     if (!alayhamcellProducts.length) { setAlayhamcellError("حدّث كتالوج المورد أولاً."); return; }
     const ids = alayhamcellProducts.map((item, index) => {
       if (item.id === undefined || item.id === null || String(item.id).trim() === "") throw new Error("المنتج رقم " + (index + 1) + " لا يحتوي على معرّف مورد؛ أوقفنا الاستيراد لحماية البيانات.");
@@ -1981,6 +2069,7 @@ export default function App() {
 
   async function importSavedArabicCsv(file: File) {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
     if (!savedAlayhamcellProducts.length) { setAlayhamcellError("اعرض المنتجات المحفوظة أولاً قبل استيراد التعريب."); return; }
     setSavedArabicImportBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
@@ -2051,6 +2140,7 @@ export default function App() {
 
   async function saveSavedAlayhamcellArabic(item: any) {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
     const draft = savedArabicDrafts[item.id] || { nameAr: item.nameAr || "", categoryNameAr: item.categoryNameAr || "" };
     if (!draft.nameAr.trim()) { setAlayhamcellError("اكتب الاسم العربي للمنتج قبل الحفظ."); return; }
     setSavedArabicBusyId(item.id); setAlayhamcellError(""); setAlayhamcellNotice("");
@@ -2087,6 +2177,7 @@ export default function App() {
   }
   async function syncAlayhamcellServiceImages() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
     setSavedAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
       const idToken = await user.getIdToken();
@@ -2146,6 +2237,7 @@ export default function App() {
 
   async function moveSelectedSavedAlayhamcellProducts() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
     if (!selectedSavedAlayhamcellIds.length) { setAlayhamcellError("حدد منتجات من الكتالوج أولاً."); return; }
     if (!storeCategories.includes(savedProductsTargetCategory)) { setAlayhamcellError("اختر قسماً صالحاً من أقسام المتجر."); return; }
     const selectedItems = savedAlayhamcellProducts.filter((item: any) => selectedSavedAlayhamcellIds.includes(String(item.id)));
@@ -2207,6 +2299,7 @@ export default function App() {
 
   async function publishSavedAlayhamcellProducts() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
     if (!savedAlayhamcellProducts.length) { setAlayhamcellError("اعرض المنتجات المحفوظة أولاً."); return; }
     if (!window.confirm("سيتم حذف الخدمات القديمة غير التابعة لـ AlayhamCell مع الحفاظ على الطلبات والمحافظ والإيداعات، ثم نشر المنتجات المتاحة ذات الأسعار الصالحة فقط. سيبدأ سعر البيع بسعر المورد نفسه دون هامش ربح، ويمكنك تعديله لاحقاً. الطلبات ستبقى يدوية ولن يُرسل أي طلب شراء للمورد. هل تريد المتابعة؟")) return;
     setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
@@ -2490,7 +2583,7 @@ export default function App() {
           <p className="muted">نتائج البحث: {globalSearchResults.length}</p>
           {globalSearchResults.length ? globalSearchResults.map((item, index) => <div className="global-search-result" key={item.kind + item.id + index}>
             <div><span className="global-search-kind">{item.kind}</span><b>{item.title}</b><p className="muted">{item.detail}</p>
-              {profile?.role === "admin" && item.kind === "خدمة / تطبيق" && (() => { const service = services.find(s => s.id === item.id); return service ? <div className="service-actions search-service-actions"><button type="button" className="secondary small" onClick={() => { setAdminTab("services"); setAdminCategoryModal(adminServiceGroups.find(g => g.services.some(s => s.id === service.id))?.category || "غير مصنف"); setAdminServiceModalId(service.id); }}>فتح</button><button type="button" className="secondary small" onClick={() => { setAdminTab("services"); setAdminServiceModalId(service.id); startEditService(service); }}>تعديل</button><button type="button" className="secondary small" disabled={busy} onClick={() => toggleService(service)}>{service.enabled ? "إيقاف" : "تفعيل"}</button><button type="button" className="secondary small danger-button" disabled={busy} onClick={() => removeService(service)}>حذف</button></div> : null; })()}
+              {profile?.role === "admin" && item.kind === "خدمة / تطبيق" && (() => { const service = services.find(s => s.id === item.id); return service ? <div className="service-actions search-service-actions"><button type="button" className="secondary small" onClick={() => { setAdminTab("services"); setAdminCategoryModal(adminServiceGroups.find(g => g.services.some(s => s.id === service.id))?.category || "غير مصنف"); setAdminServiceModalId(service.id); }}>فتح</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED} onClick={() => { setAdminTab("services"); setAdminServiceModalId(service.id); startEditService(service); }}>تعديل</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => toggleService(service)}>{service.enabled ? "إيقاف" : "تفعيل"}</button><button type="button" className="secondary small danger-button" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => removeService(service)}>حذف</button></div> : null; })()}
             </div>
           </div>) : <p className="muted">لا توجد نتائج مطابقة ضمن البيانات المتاحة لحسابك.</p>}
           {globalSearchResults.length === 60 && <p className="muted">تم عرض أول 60 نتيجة فقط. أضف تفاصيل أكثر لتضييق البحث.</p>}
@@ -2541,6 +2634,7 @@ export default function App() {
         </section>
       </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <>
         <h3>كتالوج AlayhamCell</h3>
+        <section className="page-card"><h4>حالة الكتالوج: متوقف</h4><p className="muted">{CATALOG_PAUSED_MESSAGE} أزرار قراءة المنتجات والتدقيق لا تغيّر البيانات، بينما الاستيراد والحفظ والمزامنة والنشر متوقفة حتى طلب إعادة تشغيلها من صاحب المتجر.</p></section>
         <section className="page-card">
           <h4>تدقيق أنواع المنتجات وحقول المورد</h4>
           <p className="muted">يقرأ التقرير المنتجات المحفوظة في قاعدة البيانات ويعرض أنواعها وحقول params وqty_values لتهيئة الربط. التدقيق للقراءة فقط ولا ينشر منتجات أو ينفذ طلبات شراء.</p>
@@ -2573,8 +2667,8 @@ export default function App() {
           <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. المنتجات هنا لا تظهر للعملاء ولا تتحول إلى خدمات قابلة للشراء تلقائياً.</p>
           <div className="service-actions">
             <button type="button" disabled={alayhamcellBusy} onClick={() => loadAlayhamcellData("products")}>{alayhamcellBusy ? "جارٍ جلب الكتالوج..." : "تحديث كتالوج المورد"}</button>
-            <button type="button" className="secondary" disabled={!alayhamcellSelectedIds.length || alayhamcellImportBusy} onClick={importSelectedAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ حفظ المنتجات..." : "حفظ المحدد في قائمة المراجعة (" + alayhamcellSelectedIds.length + ")"}</button>
-            <button type="button" disabled={!alayhamcellProducts.length || alayhamcellImportBusy} onClick={importAllAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ استيراد الكتالوج..." : "استيراد جميع المنتجات (" + alayhamcellProducts.length + ")"}</button>
+            <button type="button" className="secondary" disabled={CATALOG_OPERATIONS_PAUSED || !alayhamcellSelectedIds.length || alayhamcellImportBusy} onClick={importSelectedAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ حفظ المنتجات..." : "حفظ المحدد في قائمة المراجعة (" + alayhamcellSelectedIds.length + ")"}</button>
+            <button type="button" disabled={CATALOG_OPERATIONS_PAUSED || !alayhamcellProducts.length || alayhamcellImportBusy} onClick={importAllAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ استيراد الكتالوج..." : "استيراد جميع المنتجات (" + alayhamcellProducts.length + ")"}</button>
             <button type="button" className="secondary" disabled={!alayhamcellSelectedIds.length} onClick={() => setAlayhamcellSelectedIds([])}>إلغاء التحديد</button>
           </div>
           {alayhamcellError && <p className="error">{alayhamcellError}</p>}
@@ -2615,8 +2709,8 @@ export default function App() {
           <p className="muted">الأسعار محفوظة بالليرة التركية TRY كما وردت من المورد. لا نضيف هامش ربح ولا نعدّل السعر تلقائياً؛ يبدأ سعر البيع بسعر المورد ويمكنك تعديله من إدارة الخدمات. المنتجات غير المتاحة أو التي لا تملك سعراً صالحاً لن تُنشر للبيع.</p>
           <div className="service-actions">
             <button type="button" disabled={savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={loadSavedAlayhamcellProducts}>{savedAlayhamcellBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
-            <button type="button" className="secondary" disabled={savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={syncAlayhamcellServiceImages}>{savedAlayhamcellBusy ? "جارٍ مزامنة الصور..." : "مزامنة صور خدمات AlayhamCell"}</button>
-            <button type="button" disabled={!savedAlayhamcellProducts.length || publishAlayhamcellBusy || savedAlayhamcellBusy} onClick={publishSavedAlayhamcellProducts}>{publishAlayhamcellBusy ? "جارٍ تجهيز الخدمات..." : "نشر منتجات AlayhamCell للعملاء"}</button>
+            <button type="button" className="secondary" disabled={CATALOG_OPERATIONS_PAUSED || savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={syncAlayhamcellServiceImages}>{savedAlayhamcellBusy ? "جارٍ مزامنة الصور..." : "مزامنة صور خدمات AlayhamCell"}</button>
+            <button type="button" disabled={CATALOG_OPERATIONS_PAUSED || !savedAlayhamcellProducts.length || publishAlayhamcellBusy || savedAlayhamcellBusy} onClick={publishSavedAlayhamcellProducts}>{publishAlayhamcellBusy ? "جارٍ تجهيز الخدمات..." : "نشر منتجات AlayhamCell للعملاء"}</button>
             <button type="button" className="secondary" disabled={!savedAlayhamcellProducts.length || savedAlayhamcellBusy} onClick={exportSavedAlayhamcellCsv}>تصدير كل المنتجات المحفوظة CSV</button>
 
           </div>
@@ -2662,7 +2756,7 @@ export default function App() {
             <label>بحث في المنتجات المحفوظة<input type="search" value={savedAlayhamcellSearch} onChange={e => { setSavedAlayhamcellSearch(e.target.value); setSavedAlayhamcellPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
             <div className="service-actions" style={{alignItems:"center",flexWrap:"wrap"}}>
               <label>نقل المحدد إلى قسم المتجر<select value={savedProductsTargetCategory} onChange={e=>setSavedProductsTargetCategory(e.target.value)}>{storeCategories.map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
-              <button type="button" disabled={!selectedSavedAlayhamcellIds.length || publishAlayhamcellBusy} onClick={moveSelectedSavedAlayhamcellProducts}>نقل/نشر المحدد ({selectedSavedAlayhamcellIds.length})</button>
+              <button type="button" disabled={CATALOG_OPERATIONS_PAUSED || !selectedSavedAlayhamcellIds.length || publishAlayhamcellBusy} onClick={moveSelectedSavedAlayhamcellProducts}>نقل/نشر المحدد ({selectedSavedAlayhamcellIds.length})</button>
               <button type="button" className="secondary" disabled={!selectedSavedAlayhamcellIds.length} onClick={()=>setSelectedSavedAlayhamcellIds([])}>إلغاء التحديد</button>
             </div>
             <div className="table-wrap">
@@ -2706,21 +2800,28 @@ export default function App() {
           <form onSubmit={sendAnnouncement}><label>عنوان الرسالة<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={100} required /></label><label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label><button disabled={busy}>إرسال للجميع</button></form>
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
-        <section className="page-card"><h3>إدارة أقسام المتجر</h3><p className="muted">أضف الأقسام واحذفها أو غيّر ترتيب ظهورها. حذف القسم ينقل خدماته إلى القسم الذي تختاره ولا يحذف المنتجات أو الطلبات.</p>
-          <form onSubmit={addStoreCategory}><label>اسم القسم الجديد<input value={newStoreCategoryName} onChange={e=>setNewStoreCategoryName(e.target.value)} maxLength={60} placeholder="مثال: بطاقات الألعاب" required /></label><button disabled={busy || !newStoreCategoryName.trim()}>إضافة قسم</button></form>
-          <div className="admin-modal-service-list">{storeCategories.map((category,index)=><div className="admin-modal-service-item" key={category}><span><b>{categoryLabel(category)}</b><small>{services.filter(service=>getMainServiceCategory(service)===category).length} خدمة</small></span><button type="button" className="secondary small" disabled={busy || index===0} onClick={()=>moveStoreCategory(category,-1)}>↑</button><button type="button" className="secondary small" disabled={busy || index===storeCategories.length-1} onClick={()=>moveStoreCategory(category,1)}>↓</button></div>)}</div>
+        <section className="page-card"><h3>حالة الكتالوج وحذف مستندات services فقط</h3><p className="muted">{CATALOG_PAUSED_MESSAGE} الإيقاف دائم حتى يطلب المالك إعادة التشغيل. الحذف لا ينشئ نسخة احتياطية، ولا يفحص أو يحذف المجموعات الفرعية أو أي مجموعة أخرى.</p>
+          <button type="button" className="secondary" disabled={servicesDeletionBusy} onClick={readServicesDeletionCount}>{servicesDeletionBusy ? "جارٍ العدّ والتحقق..." : "عدّ الخدمات والتحقق من المشروع والبيانات المحمية — قراءة فقط"}</button>
+          {servicesDeletionPreflight && <p className="muted">المشروع: <b>{servicesDeletionPreflight.projectId}</b> · مستندات services: <b>{servicesDeletionPreflight.servicesCount.toLocaleString("ar")}</b>. راجع العدد وحصة Firestore قبل الحذف.</p>}
+          {servicesDeletionPreflight && <button type="button" className="danger" disabled={servicesDeletionBusy || servicesDeletionPreflight.servicesCount === 0} onClick={deleteServicesDirectly}>{servicesDeletionBusy ? "جارٍ حذف مستندات services فقط..." : "حذف " + servicesDeletionPreflight.servicesCount.toLocaleString("ar") + " مستنداً من services فقط"}</button>}
+          {servicesDeletionResult && <p className={servicesDeletionResult.protectedCountsUnchanged ? "notice" : "error"}>تم حذف {servicesDeletionResult.deletedServices.toLocaleString("ar")} مستنداً. services فارغة. {servicesDeletionResult.protectedCountsUnchanged ? "أعداد المجموعات المحمية قبل الحذف وبعده متطابقة." : "تنبيه: اختلف أحد أعداد المجموعات المحمية؛ لا تتابع أي تعديل."}</p>}
+          {servicesDeletionResult && <pre className="audit-json">{JSON.stringify({ before: servicesDeletionResult.protectedCountsBefore, after: servicesDeletionResult.protectedCountsAfter }, null, 2)}</pre>}
+        </section>
+        <section className="page-card"><h3>إدارة أقسام المتجر</h3><p className="muted">تعديلات الأقسام والنقل متوقفة مع الكتالوج، ولن نمس أسماء الأقسام أو ترتيبها أو صورها.</p>
+          <form onSubmit={addStoreCategory}><label>اسم القسم الجديد<input value={newStoreCategoryName} onChange={e=>setNewStoreCategoryName(e.target.value)} maxLength={60} placeholder="مثال: بطاقات الألعاب" required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !newStoreCategoryName.trim()}>إضافة قسم</button></form>
+          <div className="admin-modal-service-list">{storeCategories.map((category,index)=><div className="admin-modal-service-item" key={category}><span><b>{categoryLabel(category)}</b><small>{services.filter(service=>getMainServiceCategory(service)===category).length} خدمة</small></span><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || index===0} onClick={()=>moveStoreCategory(category,-1)}>↑</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || index===storeCategories.length-1} onClick={()=>moveStoreCategory(category,1)}>↓</button></div>)}</div>
           <label>القسم المراد حذفه<select value={deleteCategoryTarget} onChange={e=>setDeleteCategoryTarget(e.target.value)}>{storeCategories.map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
           <label>نقل خدماته إلى<select value={moveServicesToCategory} onChange={e=>setMoveServicesToCategory(e.target.value)}>{storeCategories.filter(category=>category!==deleteCategoryTarget).map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
-          <button type="button" className="danger" disabled={busy || storeCategories.length<2} onClick={deleteStoreCategory}>حذف القسم ونقل خدماته</button>
-          <hr /><p className="muted">تعديل اسم قسم موجود:</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form></section><h3>إضافة خدمة جديدة</h3>
-        <p className="muted">الكتالوج الأساسي للمتجر هو AlayhamCell. استخدم شاشة كتالوج AlayhamCell لنشر المنتجات المحفوظة وإدارة أسعارها.</p>
-        <form onSubmit={addService}>
+          <button type="button" className="danger" disabled={CATALOG_OPERATIONS_PAUSED || busy || storeCategories.length<2} onClick={deleteStoreCategory}>حذف القسم ونقل خدماته</button>
+          <hr /><p className="muted">تعديل اسم قسم موجود:</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form></section><h3>إضافة خدمة جديدة</h3>
+        <p className="muted">عمليات نشر وتعديل الكتالوج متوقفة حتى يطلب المالك إعادة تشغيلها.</p>
+          <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
           <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{mainStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
           <div className="two"><label>كمية الباقة (مثلاً 500 ماسة)<input type="number" min="1" step="1" value={newPackageQuantity} onChange={e => setNewPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label></div><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label>
           <label>وقت التنفيذ المتوقع<input value={newEstimatedTime} onChange={e=>setNewEstimatedTime(e.target.value)} maxLength={120} placeholder="مثال: من 5 إلى 30 دقيقة، أو حسب المزود" /></label>
           <label>سياسة الاسترداد لهذه الخدمة<textarea value={newRefundPolicy} onChange={e=>setNewRefundPolicy(e.target.value)} maxLength={500} rows={3} placeholder="وضح متى يمكن الإلغاء أو الاسترداد وفق طبيعة الخدمة" /></label>
-          <button disabled={busy}>إضافة الخدمة</button>
+          <button disabled={CATALOG_OPERATIONS_PAUSED || busy}>إضافة الخدمة</button>
         </form>
         <h3>الخدمات المضافة</h3>
         <p className="muted">اضغط على أي قسم لفتح نافذة خدماته، ثم اضغط على الخدمة لفتح نافذة الشحن والتفاصيل الخاصة بها وإجراءات إدارتها.</p>
@@ -2738,7 +2839,7 @@ export default function App() {
             <div className="service-actions" style={{alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
               <label><input type="checkbox" checked={adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).length > 0 && adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).every(service => selectedAdminServiceIds.includes(service.id))} onChange={e => setSelectedAdminServiceIds(e.target.checked ? adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => service.id) : [])} /> تحديد كل المنتجات</label>
               <select value={moveServicesToCategory} onChange={e => setMoveServicesToCategory(e.target.value)}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select>
-              <button type="button" className="secondary small" disabled={busy || selectedAdminServiceIds.length === 0} onClick={moveSelectedServices}>نقل المحدد ({selectedAdminServiceIds.length})</button>
+              <button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || selectedAdminServiceIds.length === 0} onClick={moveSelectedServices}>نقل المحدد ({selectedAdminServiceIds.length})</button>
             </div>
             <div className="admin-modal-service-list">
               {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => <div className="admin-modal-service-item" key={service.id}>
@@ -2766,12 +2867,12 @@ export default function App() {
             </div>
             <div className="service-terms-inline"><p><b>نافذة الشحن:</b> هذه هي معلومات الخدمة التي تظهر للعميل عند فتح نافذة الشحن.</p><p><b>بيانات مطلوبة:</b> رقم الهاتف أو معرّف الحساب أو الاشتراك/الفاتورة بحسب نوع الخدمة.</p><p><b>وقت التنفيذ المتوقع:</b> {adminModalService.estimatedTime || "غير محدد بعد"}</p><p><b>سياسة الاسترداد:</b> {adminModalService.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة."}</p></div>\n            <div className="order-modal-form admin-shipping-preview"><h4>معاينة نافذة الشحن</h4><div className="order-modal-summary"><label><span>السعر</span><strong>{adminModalService.allowCustomAmount ? "حسب المبلغ" : money(adminModalService.price,adminModalService.currency)}</strong></label><label><span>الكمية</span><input className="modal-number" type="number" value="1" disabled /></label></div><label className="order-target-field"><input disabled placeholder={adminModalService.allowCustomAmount ? "رقم الهاتف أو رقم الاشتراك / الفاتورة" : "معرّف الحساب أو التطبيق المطلوب شحنه"} /></label><p className="muted">هذه معاينة لشكل نافذة الشحن فقط؛ لا تنشئ طلباً ولا تخصم أي رصيد من لوحة المدير.</p></div>
             <div className="service-actions admin-service-modal-actions">
-              <button type="button" className="secondary small" disabled={busy} onClick={() => startEditService(adminModalService)}>تعديل الخدمة</button>
-              <button type="button" className="secondary small" disabled={busy} onClick={() => toggleService(adminModalService)}>{adminModalService.enabled ? "إيقاف الخدمة" : "تفعيل الخدمة"}</button>
-              <button type="button" className="secondary small danger-button" disabled={busy} onClick={() => removeService(adminModalService)}>حذف الخدمة</button>
+              <button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => startEditService(adminModalService)}>تعديل الخدمة</button>
+              <button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => toggleService(adminModalService)}>{adminModalService.enabled ? "إيقاف الخدمة" : "تفعيل الخدمة"}</button>
+              <button type="button" className="secondary small danger-button" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => removeService(adminModalService)}>حذف الخدمة</button>
               <button type="button" className="secondary small" onClick={() => { setAdminServiceModalId(null); setEditingService(null); }}>إغلاق</button>
             </div>
-            {editingService === adminModalService.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4>{adminModalService.provider === "alayhamcell" && <p className="muted">سعر المورد الأصلي: {adminModalService.supplierPrice ?? "غير متوفر"} TRY. عدّل سعر البيع بحرية؛ لن تتغير تكلفة المورد المحفوظة.</p>}<label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{mainStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} max="100000000" required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}
+            {editingService === adminModalService.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4>{adminModalService.provider === "alayhamcell" && <p className="muted">سعر المورد الأصلي: {adminModalService.supplierPrice ?? "غير متوفر"} TRY. عدّل سعر البيع بحرية؛ لن تتغير تكلفة المورد المحفوظة.</p>}<label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{mainStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} max="100000000" required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={CATALOG_OPERATIONS_PAUSED || busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}
           </section>
         </div>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>

@@ -390,7 +390,7 @@ service cloud.firestore {
     }
 
     match /settings/{settingId} {
-      allow get: if settingId in ['exchangeRates','categoryImages','storeCategories'];
+      allow get: if settingId in ['exchangeRates','categoryImages','storeCategories'] || (settingId == 'apiPricing' && isAdmin());
       allow list: if false;
       allow write: if isAdmin();
     }

@@ -36,6 +36,8 @@ const storeAdminReadLimits = new Map();
 // small manifest plus bounded chunks, never the 6k+ source service documents.
 // The last good in-process snapshot is retained if Firestore temporarily exhausts quota.
 const publicServicesCache = { expiresAt: 0, data: null, pending: null };
+// Persistent catalog-import pause plus an in-process deletion gate.
+let servicesDeletionInProgress = false;
 const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
 const PUBLIC_CATALOG_CHUNK_SIZE = 200;
 const PUBLIC_SERVICE_FIELDS = [
@@ -358,6 +360,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
 }
 
 app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
+  if (servicesDeletionInProgress) return res.status(503).json({ ok: false, error: "المتجر يوقف الطلبات مؤقتاً أثناء حذف كتالوج الخدمات." });
   const uid = req.storeUid;
   const requestId = String(req.body?.requestId || "");
   const serviceId = String(req.body?.serviceId || "");
@@ -659,12 +662,120 @@ app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, r
 
 
 /*
+ * Irreversible, admin-only deletion of services documents (no backup and no
+ * subcollection inspection by explicit owner request). Import remains paused
+ * afterwards so the supplier sync cannot immediately recreate the catalog.
+ * All other collections are outside this route's scope.
+ */
+app.post("/api/admin/services/deletion/direct", requireStoreAdmin, async (req, res) => {
+  if (req.body?.confirmation !== "DELETE_ALL_SERVICES_NOW_NO_BACKUP_KEEP_OTHER_DATA") {
+    return res.status(400).json({ ok: false, error: "Exact irreversible services-only confirmation is required." });
+  }
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  if (servicesDeletionInProgress) return res.status(409).json({ ok: false, error: "A services deletion is already running." });
+
+  const controlRef = db.collection("system").doc("serviceCatalogControl");
+  let deleted = 0;
+  try {
+    // Persist the pause before deleting so scheduled syncs and future restarts
+    // cannot republish supplier services after this operation.
+    await controlRef.set({
+      importPaused: true,
+      pauseReason: "services-only-deletion",
+      pausedAt: admin.firestore.FieldValue.serverTimestamp(),
+      pausedBy: req.storeAdminUid || "admin"
+    }, { merge: true });
+    servicesDeletionInProgress = true;
+    if (alayhamSyncTimer) {
+      clearInterval(alayhamSyncTimer);
+      alayhamSyncTimer = null;
+    }
+
+    // Let an already-running supplier sync finish before deletion begins.
+    const waitUntil = Date.now() + 120000;
+    while (alayhamSyncRunning && Date.now() < waitUntil) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    if (alayhamSyncRunning) {
+      return res.status(503).json({
+        ok: false, status: "paused", deletedServices: 0, importPaused: true,
+        error: "تم إيقاف الاستيراد، لكن مزامنة سابقة لم تنتهِ خلال المهلة. لم يبدأ الحذف؛ أعد المحاولة لاحقاً."
+      });
+    }
+
+    const servicesRef = db.collection("services");
+    while (true) {
+      const snapshot = await servicesRef.limit(400).get();
+      if (snapshot.empty) break;
+      const batch = db.batch();
+      for (const serviceDoc of snapshot.docs) batch.delete(serviceDoc.ref);
+      await batch.commit();
+      deleted += snapshot.size;
+    }
+
+    const catalogVersion = "empty-" + Date.now().toString(36);
+    await db.collection("system").doc("publicStoreCatalog").set({
+      version: catalogVersion,
+      chunkCount: 0,
+      serviceCount: 0,
+      publishedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    publicServicesCache.data = [];
+    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
+    publicServicesCache.pending = null;
+    if (typeof alayhamCatalogState !== "undefined") alayhamCatalogState = null;
+
+    console.log("SERVICES_ONLY_DIRECT_DELETE_COMPLETE " + JSON.stringify({ deleted, importPaused: true }));
+    return res.status(200).json({
+      ok: true, status: "completed", deletedServices: deleted,
+      importPaused: true,
+      message: "Deleted services documents only. Supplier import remains paused."
+    });
+  } catch (err) {
+    console.error("Services-only direct deletion failed:", err.stack || err.message);
+    // Keep the persistent import pause after partial failure. Never auto-resume
+    // a partially deleted catalog or retry destructive work without an admin.
+    return res.status(500).json({
+      ok: false, status: "partial_or_failed", deletedServices: deleted,
+      importPaused: true,
+      error: "تعذر إكمال الحذف. تم إبقاء استيراد الخدمات متوقفاً لمنع إعادة إنشاء الكتالوج."
+    });
+  } finally {
+    servicesDeletionInProgress = false;
+  }
+});
+
+/*
  * Two-phase, recoverable deletion of the active storefront services only.
  * Phase 1 backs up every service document and refuses documents with subcollections.
  * Phase 2 requires a separate explicit confirmation and the prepared backup ID.
  * Never touches orders, users, wallets, deposits, ledger records, categories,
  * supplierCatalogStaging, or the supplier credentials.
  */
+app.post("/api/admin/services/import/resume", requireStoreAdmin, async (req, res) => {
+  if (req.body?.confirmation !== "RESUME_SERVICES_IMPORT_AND_ALLOW_REPUBLISH") {
+    return res.status(400).json({ ok: false, error: "Exact import-resume confirmation is required." });
+  }
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  try {
+    await db.collection("system").doc("serviceCatalogControl").set({
+      importPaused: false,
+      resumedAt: admin.firestore.FieldValue.serverTimestamp(),
+      resumedBy: req.storeAdminUid || "admin"
+    }, { merge: true });
+    if (alayhamSyncTimer) clearInterval(alayhamSyncTimer);
+    alayhamSyncTimer = null;
+    startAutomaticAlayhamcellSync();
+    return res.status(200).json({
+      ok: true, importPaused: false,
+      message: "Service catalog import resumed. Scheduled sync may republish eligible supplier products."
+    });
+  } catch (err) {
+    console.error("Service import resume failed:", err.stack || err.message);
+    return res.status(500).json({ ok: false, error: "تعذر إعادة تفعيل استيراد الخدمات." });
+  }
+});
+
 app.post("/api/admin/services/deletion/prepare", requireStoreAdmin, async (req, res) => {
   if (req.body?.confirmation !== "PREPARE_SERVICES_ONLY_DELETION") {
     return res.status(400).json({ ok: false, error: "Explicit preparation confirmation is required." });
@@ -898,6 +1009,10 @@ app.post("/api/alayhamcell/replace-catalog", requireStoreAdmin, async (req, res)
   }
   if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
   try {
+    const importControl = await db.collection("system").doc("serviceCatalogControl").get();
+    if (importControl.exists && importControl.get("importPaused") === true) {
+      return res.status(423).json({ ok: false, error: "استيراد الخدمات متوقف مؤقتاً بقرار إداري." });
+    }
     const stagingRef = db.collection("supplierCatalogStaging");
     const newCatalog = await stagingRef.where("provider", "==", "alayhamcell").limit(1).get();
     if (newCatalog.empty) {
@@ -1474,10 +1589,15 @@ function alayhamImageUrl(item) {
   return "";
 }
 async function syncAlayhamcellCatalog() {
-  if (alayhamSyncRunning || !db || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  if (alayhamSyncRunning || servicesDeletionInProgress || !db || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamSyncRunning = true;
   const startedAt = Date.now();
   try {
+    const importControl = await db.collection("system").doc("serviceCatalogControl").get();
+    if (importControl.exists && importControl.get("importPaused") === true) {
+      console.log("AlayhamCell catalog sync skipped: service import is paused by an administrator.");
+      return;
+    }
     const response = await alayhamGet("/client/api/products");
     const products = Array.isArray(response) ? response
       : Array.isArray(response?.products) ? response.products

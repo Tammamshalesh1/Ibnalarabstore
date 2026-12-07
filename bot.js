@@ -156,7 +156,14 @@ async function requireStoreAdmin(req, res, next) {
     req.storeAdminUid = decoded.uid;
     next();
   } catch (err) {
-    console.warn("Store administrator authentication failed:", err.code || err.name || "Error");
+    const code = String(err.code || err.name || "Error").toLowerCase();
+    console.warn("Store administrator authentication failed:", code);
+    if (code === "8" || code.includes("resource-exhausted") || code.includes("quota")) {
+      return res.status(503).json({
+        ok: false,
+        error: "تعذر التحقق من صلاحية المدير مؤقتاً بسبب بلوغ حد استخدام Firebase. لم يتم استيراد أو تعديل كتالوج المورد؛ يرجى المحاولة بعد استعادة الخدمة."
+      });
+    }
     return res.status(401).json({ ok: false, error: "Authentication failed." });
   }
 }

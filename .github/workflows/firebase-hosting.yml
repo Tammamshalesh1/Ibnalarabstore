@@ -1,9 +1,6 @@
 name: Build and deploy Firebase Hosting
 
 on:
-  push:
-    branches:
-      - ibnalarabstore-platform
   workflow_dispatch:
 
 concurrency:

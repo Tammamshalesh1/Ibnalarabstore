@@ -657,6 +657,178 @@ app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, r
   } catch (err) { return handleAlayhamError(res, err); }
 });
 
+
+/*
+ * Two-phase, recoverable deletion of the active storefront services only.
+ * Phase 1 backs up every service document and refuses documents with subcollections.
+ * Phase 2 requires a separate explicit confirmation and the prepared backup ID.
+ * Never touches orders, users, wallets, deposits, ledger records, categories,
+ * supplierCatalogStaging, or the supplier credentials.
+ */
+app.post("/api/admin/services/deletion/prepare", requireStoreAdmin, async (req, res) => {
+  if (req.body?.confirmation !== "PREPARE_SERVICES_ONLY_DELETION") {
+    return res.status(400).json({ ok: false, error: "Explicit preparation confirmation is required." });
+  }
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  try {
+    const snapshot = await db.collection("services").get();
+    const nested = [];
+    for (const serviceDoc of snapshot.docs) {
+      const childCollections = await serviceDoc.ref.listCollections();
+      if (childCollections.length) {
+        nested.push({ id: serviceDoc.id, collections: childCollections.map(item => item.id) });
+        if (nested.length >= 20) break;
+      }
+    }
+    if (nested.length) {
+      return res.status(409).json({
+        ok: false,
+        error: "لم يبدأ الحذف: توجد مجموعات فرعية داخل بعض مستندات الخدمات. يجب فحصها وحفظها أولاً.",
+        affected: nested
+      });
+    }
+
+    const backupId = crypto.randomUUID();
+    const backupRef = db.collection("serviceDeletionBackups").doc(backupId);
+    await backupRef.create({
+      status: "preparing",
+      scope: "services-only",
+      itemCount: snapshot.size,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      createdBy: req.storeAdminUid || "admin"
+    });
+
+    for (let offset = 0; offset < snapshot.docs.length; offset += 400) {
+      const batch = db.batch();
+      for (const serviceDoc of snapshot.docs.slice(offset, offset + 400)) {
+        const itemId = Buffer.from(serviceDoc.id, "utf8").toString("base64url");
+        batch.create(backupRef.collection("items").doc(itemId), {
+          sourceId: serviceDoc.id,
+          sourceUpdateTime: serviceDoc.updateTime.toDate().toISOString(),
+          data: serviceDoc.data()
+        });
+      }
+      await batch.commit();
+    }
+
+    const backedUp = await backupRef.collection("items").count().get();
+    const backedUpCount = backedUp.data().count;
+    if (backedUpCount !== snapshot.size) {
+      await backupRef.update({ status: "incomplete", backedUpCount });
+      return res.status(500).json({ ok: false, backupId, itemCount: snapshot.size, backedUpCount, error: "النسخة الاحتياطية غير مكتملة؛ لم يُحذف أي مستند." });
+    }
+
+    await backupRef.update({
+      status: "prepared",
+      backedUpCount,
+      preparedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return res.status(200).json({
+      ok: true,
+      status: "prepared",
+      backupId,
+      backedUpCount,
+      message: "اكتملت النسخة الاحتياطية. لم يتم حذف أي خدمة."
+    });
+  } catch (err) {
+    console.error("Services-only deletion preparation failed:", err.stack || err.message);
+    return res.status(500).json({ ok: false, error: "تعذر تجهيز النسخة الاحتياطية. لم يبدأ حذف الخدمات." });
+  }
+});
+
+app.post("/api/admin/services/deletion/execute", requireStoreAdmin, async (req, res) => {
+  const backupId = String(req.body?.backupId || "");
+  if (!/^[0-9a-f-]{36}$/i.test(backupId) ||
+      req.body?.confirmation !== "DELETE_SERVICES_ONLY_KEEP_ALL_OTHER_DATA") {
+    return res.status(400).json({ ok: false, error: "Backup ID and exact services-only deletion confirmation are required." });
+  }
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  try {
+    const backupRef = db.collection("serviceDeletionBackups").doc(backupId);
+    const backup = await backupRef.get();
+    if (!backup.exists || backup.get("scope") !== "services-only" ||
+        !["prepared", "deleting"].includes(backup.get("status"))) {
+      return res.status(409).json({ ok: false, error: "النسخة الاحتياطية غير موجودة أو غير جاهزة للتنفيذ." });
+    }
+
+    const backupItems = await backupRef.collection("items").get();
+    const expectedCount = Number(backup.get("itemCount"));
+    if (backupItems.size !== expectedCount || backup.get("backedUpCount") !== expectedCount) {
+      return res.status(409).json({ ok: false, error: "فشل التحقق من اكتمال النسخة الاحتياطية؛ لم يُحذف شيء." });
+    }
+    const backupById = new Map(backupItems.docs.map(item => {
+      const value = item.data();
+      return [String(value.sourceId), value];
+    }));
+    const current = await db.collection("services").get();
+    const unexpected = [];
+    const changed = [];
+    const nested = [];
+    for (const serviceDoc of current.docs) {
+      const saved = backupById.get(serviceDoc.id);
+      if (!saved) {
+        unexpected.push(serviceDoc.id);
+        continue;
+      }
+      if (serviceDoc.updateTime.toDate().toISOString() !== saved.sourceUpdateTime) changed.push(serviceDoc.id);
+      const childCollections = await serviceDoc.ref.listCollections();
+      if (childCollections.length) nested.push({ id: serviceDoc.id, collections: childCollections.map(item => item.id) });
+    }
+    if (unexpected.length || changed.length || nested.length) {
+      return res.status(409).json({
+        ok: false,
+        error: "تغيرت الخدمات بعد النسخة الاحتياطية أو ظهرت مجموعات فرعية؛ أوقفنا الحذف لحماية البيانات.",
+        unexpected: unexpected.slice(0, 20),
+        changed: changed.slice(0, 20),
+        nested: nested.slice(0, 20)
+      });
+    }
+
+    await backupRef.update({ status: "deleting", deletionStartedAt: admin.firestore.FieldValue.serverTimestamp() });
+    for (let offset = 0; offset < current.docs.length; offset += 400) {
+      const batch = db.batch();
+      for (const serviceDoc of current.docs.slice(offset, offset + 400)) batch.delete(serviceDoc.ref);
+      await batch.commit();
+    }
+
+    const remaining = await db.collection("services").limit(1).get();
+    if (!remaining.empty) {
+      return res.status(500).json({
+        ok: false, backupId, status: "deleting",
+        error: "بقيت خدمات أو أُضيفت خدمات أثناء التنفيذ. النسخة الاحتياطية محفوظة؛ أعد التحقق قبل المتابعة."
+      });
+    }
+
+    const catalogVersion = "empty-" + Date.now().toString(36);
+    await db.collection("system").doc("publicStoreCatalog").set({
+      version: catalogVersion,
+      chunkCount: 0,
+      serviceCount: 0,
+      publishedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    publicServicesCache.data = [];
+    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
+    publicServicesCache.pending = null;
+
+    await backupRef.update({
+      status: "completed",
+      deletedCount: current.size,
+      completedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return res.status(200).json({
+      ok: true,
+      status: "completed",
+      backupId,
+      deletedServices: current.size,
+      remainingServices: 0,
+      message: "حُذفت مستندات الخدمات فقط، وتم تفريغ بيان الكتالوج العام. بقيت النسخة الاحتياطية محفوظة."
+    });
+  } catch (err) {
+    console.error("Services-only deletion execution failed:", err.stack || err.message);
+    return res.status(500).json({ ok: false, backupId, error: "تعذر إكمال حذف الخدمات. النسخة الاحتياطية لم تُحذف؛ افحص الحالة قبل إعادة المحاولة." });
+  }
+});
+
 /*
  * Read-only AlayhamCell catalog audit.
  * Returns product-type counts and a few supplier-field samples for safe mapping.

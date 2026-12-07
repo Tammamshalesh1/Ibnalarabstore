@@ -3,7 +3,7 @@ name: Validate Firebase wallet functions
 on:
   push:
     branches:
-      - ibnalarabstore-platform
+      - main
     paths:
       - "platform/functions/**"
       - ".github/workflows/firebase-functions.yml"

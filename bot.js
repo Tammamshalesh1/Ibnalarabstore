@@ -1250,9 +1250,9 @@ if (bot) {
  * overwritten; only supplierPrice is refreshed for existing services.
  * No supplier order endpoint is called.
  */
-// Refresh supplier availability on a lower-pressure cadence; publish a durable
-// storefront snapshot only when catalog data changes.
-const alayhamSyncIntervalMs = Math.max(15 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 30 * 60 * 1000));
+// Supplier catalog reads/writes are expensive; keep automatic refresh daily by default.
+// Manual admin catalog refresh remains available and is not disabled by this timer.
+const alayhamSyncIntervalMs = Math.max(12 * 60 * 60 * 1000, Number(process.env.ALAYHAMCELL_SYNC_INTERVAL_MS || 24 * 60 * 60 * 1000));
 let alayhamSyncRunning = false;
 let alayhamSyncTimer = null;
 let alayhamCatalogState = null;
@@ -1510,11 +1510,8 @@ function startAutomaticAlayhamcellSync() {
     return;
   }
   console.log("AlayhamCell automatic availability sync enabled. Interval: " + alayhamSyncIntervalMs + "ms.");
-  // Refresh availability shortly after startup, then keep polling on a safe cadence.
-  const initialSync = setTimeout(() => {
-    syncAlayhamcellCatalog().catch(err => console.error("Initial AlayhamCell sync failed:", err.message));
-  }, 30000);
-  if (typeof initialSync.unref === "function") initialSync.unref();
+  // Do not trigger a full supplier catalog sync on every Render restart.
+  // The administrator can still request a manual catalog refresh from the store.
   alayhamSyncTimer = setInterval(() => {
     syncAlayhamcellCatalog().catch(err => console.error("Scheduled AlayhamCell sync failed:", err.message));
   }, alayhamSyncIntervalMs);

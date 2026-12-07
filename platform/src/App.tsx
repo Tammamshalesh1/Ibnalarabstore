@@ -240,7 +240,7 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (profile?.role !== "admin") return;
-    return onSnapshot(doc(db, "settings", "apiPricing"), snap => {
+    return onSnapshot(doc(db, "adminSettings", "apiPricing"), snap => {
       const data = snap.exists() ? snap.data() : {};
       const margin = Number(data.defaultMarkupPercent);
       setApiMarkupPercent(String(Number.isFinite(margin) && margin >= 0 && margin <= 500 ? margin : 20));
@@ -324,7 +324,8 @@ export default function App() {
               const counterRef = doc(db, "counters", "accounts");
               const counterSnap = await tx.get(counterRef);
               const accountNumber = (counterSnap.exists() ? Number(counterSnap.data().value) : 99) + 1;
-              tx.set(counterRef, { value: accountNumber, lastDocumentId: current.uid, updatedAt: serverTimestamp() });
+              tx.set(counterRef, { value: accountNumber, updatedAt: serverTimestamp() });
+              tx.set(doc(db, "counterMetadata", "accounts"), { lastDocumentId: current.uid, updatedAt: serverTimestamp() });
               tx.update(ref, { accountNumber });
               resolvedProfile = { ...latestData, accountNumber, role: "customer" } as Profile;
             });
@@ -343,7 +344,8 @@ export default function App() {
             const counterSnap = await tx.get(counterRef);
             const accountNumber = (counterSnap.exists() ? Number(counterSnap.data().value) : 99) + 1;
             const fresh = { uid: current.uid, accountNumber, email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
-            tx.set(counterRef, { value: accountNumber, lastDocumentId: current.uid, updatedAt: serverTimestamp() });
+            tx.set(counterRef, { value: accountNumber, updatedAt: serverTimestamp() });
+              tx.set(doc(db, "counterMetadata", "accounts"), { lastDocumentId: current.uid, updatedAt: serverTimestamp() });
             tx.set(ref, fresh);
             resolvedProfile = fresh as Profile;
           });
@@ -937,7 +939,8 @@ export default function App() {
         }
         reservedBalances[currency] = reservedBefore + total;
         tx.update(walletRef, { reservedBalances, lastReservationOrderId: orderRef.id, updatedAt: serverTimestamp() });
-        tx.set(counterRef, { value: displayId, lastDocumentId: orderRef.id, updatedAt: serverTimestamp() });
+        tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
+        tx.set(doc(db, "counterMetadata", "orders"), { lastDocumentId: orderRef.id, updatedAt: serverTimestamp() });
         tx.set(orderRef, {
           displayId,
           userId: user.uid,
@@ -1632,7 +1635,8 @@ export default function App() {
         const counterSnap = await tx.get(counterRef);
         if (lockSnap.exists()) throw new Error("لديك طلب إيداع قيد المراجعة بالفعل. انتظر قبول الطلب أو رفضه قبل إرسال طلب جديد.");
         const displayId = (counterSnap.exists() ? Number(counterSnap.data().value) : 999) + 1;
-        tx.set(counterRef, { value: displayId, lastDocumentId: requestRef.id, updatedAt: serverTimestamp() });
+        tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
+        tx.set(doc(db, "counterMetadata", "deposits"), { lastDocumentId: requestRef.id, updatedAt: serverTimestamp() });
         tx.set(lockRef, { requestId: requestRef.id, userId: user.uid, createdAt: serverTimestamp() });
         tx.set(requestRef, { displayId, userId: user.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
       });
@@ -1794,7 +1798,7 @@ export default function App() {
     if (!Number.isFinite(usdToTry) || !Number.isFinite(usdToSyp) || usdToTry <= 0 || usdToSyp <= 0 || usdToTry > 100000000 || usdToSyp > 100000000) { setError("أدخل أسعار صرف صحيحة وأكبر من الصفر."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      await setDoc(doc(db, "settings", "exchangeRates"), { baseCurrency: "USD", usdToTry, usdToSyp, updatedAt: serverTimestamp(), updatedBy: user.uid });
+      await setDoc(doc(db, "settings", "exchangeRates"), { baseCurrency: "USD", usdToTry, usdToSyp, updatedAt: serverTimestamp() });
       setNotice("تم حفظ أسعار الصرف. الأسعار الجديدة ستُستخدم للتحويلات الجديدة بعد ربطها بعملية الشراء.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ أسعار الصرف"); }
     finally { setBusy(false); }
@@ -2319,7 +2323,7 @@ export default function App() {
     if (supplierApiEnabled && !Object.values(supplierApiEndpoints).some(value => value.trim())) { setError("أدخل رابط API واحداً على الأقل قبل تفعيل الربط."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      await setDoc(doc(db, "settings", "apiPricing"), {
+      await setDoc(doc(db, "adminSettings", "apiPricing"), {
         defaultMarkupPercent: margin,
         serviceMarkupPercentages,
         allowApiForMappedServices,

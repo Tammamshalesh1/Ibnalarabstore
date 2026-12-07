@@ -752,6 +752,30 @@ app.post("/api/admin/services/deletion/direct", requireStoreAdmin, async (req, r
  * Never touches orders, users, wallets, deposits, ledger records, categories,
  * supplierCatalogStaging, or the supplier credentials.
  */
+app.post("/api/admin/services/import/resume", requireStoreAdmin, async (req, res) => {
+  if (req.body?.confirmation !== "RESUME_SERVICES_IMPORT_AND_ALLOW_REPUBLISH") {
+    return res.status(400).json({ ok: false, error: "Exact import-resume confirmation is required." });
+  }
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  try {
+    await db.collection("system").doc("serviceCatalogControl").set({
+      importPaused: false,
+      resumedAt: admin.firestore.FieldValue.serverTimestamp(),
+      resumedBy: req.storeAdminUid || "admin"
+    }, { merge: true });
+    if (alayhamSyncTimer) clearInterval(alayhamSyncTimer);
+    alayhamSyncTimer = null;
+    startAutomaticAlayhamcellSync();
+    return res.status(200).json({
+      ok: true, importPaused: false,
+      message: "Service catalog import resumed. Scheduled sync may republish eligible supplier products."
+    });
+  } catch (err) {
+    console.error("Service import resume failed:", err.stack || err.message);
+    return res.status(500).json({ ok: false, error: "تعذر إعادة تفعيل استيراد الخدمات." });
+  }
+});
+
 app.post("/api/admin/services/deletion/prepare", requireStoreAdmin, async (req, res) => {
   if (req.body?.confirmation !== "PREPARE_SERVICES_ONLY_DELETION") {
     return res.status(400).json({ ok: false, error: "Explicit preparation confirmation is required." });

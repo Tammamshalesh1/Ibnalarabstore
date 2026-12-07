@@ -566,6 +566,7 @@ export default function App() {
     const affected = services.filter(service => getMainServiceCategory(service) === target);
     setBusy(true);
     try {
+      await ensureServiceCatalogWritesEnabled();
       for (let i = 0; i < affected.length; i += 400) {
         const batch = writeBatch(db);
         affected.slice(i, i + 400).forEach(service => batch.update(doc(db, "services", service.id), { storeCategory: moveServicesToCategory, updatedAt: serverTimestamp() }));
@@ -590,6 +591,7 @@ export default function App() {
     if (!selectedAdminServiceIds.length) return;
     setBusy(true);
     try {
+      await ensureServiceCatalogWritesEnabled();
       for (let i = 0; i < selectedAdminServiceIds.length; i += 400) {
         const batch = writeBatch(db);
         selectedAdminServiceIds.slice(i, i + 400).forEach(id => batch.update(doc(db, "services", id), { storeCategory: moveServicesToCategory, updatedAt: serverTimestamp() }));

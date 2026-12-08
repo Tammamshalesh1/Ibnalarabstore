@@ -697,7 +697,8 @@ function isAlayhamReviewAllowed(category, item) {
     const price = Number(item?.price);
     return Number.isFinite(price) && (category.allowedPricesUSD || []).some(value => Math.abs(Number(value) - price) < 0.000001);
   }
-  return category.id === 50 && name.includes("canva");
+  if (category.id === 50 && name.includes("canva")) { const price = Number(item?.price); const annual = /(سنة|سنوي|year|annual|12\s*months?)/i.test(name); return annual && Number.isFinite(price) && Math.abs(price - 2.057) < 0.000001; }
+  return false;
 }
 
 // Explicit, review-only import. It fetches only the eight user-approved supplier categories,

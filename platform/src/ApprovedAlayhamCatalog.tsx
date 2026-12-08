@@ -219,6 +219,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     try {
       const result = await catalogFileRequest(kind, "GET");
       const parsed = parseProducts(result.data);
+      if (kind === "approved" && parsed.length === 0) {
+        setError("لا توجد منتجات معتمدة محفوظة بعد. قائمة المراجعة لم تُحذف؛ حمّلها من زر «تحميل قائمة المراجعة» ثم اضغط «اعتماد المحدد وحفظه للنشر لاحقاً».");
+        return;
+      }
       setProducts(parsed);
       setSelectedIds(parsed.map(product => product.id).filter(Boolean));
       setProductPercents(Object.fromEntries(parsed.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
@@ -301,7 +305,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       <div className="service-actions">
         <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>{loading ? "جارٍ الاتصال بالمورد..." : "جلب كتالوج المورد مباشرة"}</button>
         <label className="secondary small">استيراد ملف كتالوج المورد JSON<input type="file" accept=".json,application/json" onChange={event => { void importSupplierFile(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
-        <button type="button" className="secondary" disabled={loading} onClick={() => void loadApprovedFile()}>{loading ? "جارٍ التحميل..." : "تحميل ملف المنتجات المعتمدة الحالي"}</button>
+        
       </div>
       <p className="muted">المنتجات الموجودة حالياً في ملف الاعتماد: {existingCount.toLocaleString("ar")}.</p>
     </section>
@@ -344,7 +348,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
             <td><input aria-label={"سعر العميل " + product.name} type="number" min="0.000001" step="0.000001" value={customerPriceOverrides[product.id] ?? (customerPrice === null ? "" : String(Number(customerPrice.toFixed(6))))} onChange={event => setCustomerPriceOverrides(current => { const next = { ...current }; if (event.target.value.trim() === "") delete next[product.id]; else next[product.id] = event.target.value; return next; })} placeholder={customerPrice === null ? "أدخل سعر العميل" : String(Number(customerPrice.toFixed(6)))} /><div className="muted">{customerPrice === null ? "أدخل نسبة الربح وسعر صالح" : "السعر المحسوب تلقائياً عند ترك الحقل دون تعديل"}</div></td>
             <td>{product.available ? "متاح" : "غير متاح"}</td>
           </tr>;
-        })}</tbody></table></div> : <p className="muted">لم يتم تحميل منتجات. ارفع ملف JSON للكتالوج أولاً.</p>}
+        })}</tbody></table></div> : <p className="muted">لا توجد منتجات معروضة حالياً. استخدم «جلب كتالوج المورد مباشرة» أو «تحميل قائمة المراجعة» لعرض المنتجات.</p>}
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       <div className="service-actions">

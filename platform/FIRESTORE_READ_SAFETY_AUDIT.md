@@ -6,7 +6,7 @@ Scope: static source review of the Ibn Al Arab Store repository. No production F
 
 - Added explicit limits to collection listeners: customer order/deposit histories (50), wallet transactions (50), favorites (100), notifications (50), announcements (20), admin inbox (50), admin orders/deposits/users (100), services (100), and review staging (100).
 - Changed the duplicate-pending-deposit check to query only the signed-in user's pending requests and stop after one match.
-- Removed the admin deposits screen's full users-collection listener; it now fetches only profiles referenced by the latest 100 deposit requests.
+- Removed the admin deposits screen's full users-collection listener; it now fetches only profiles referenced by the latest 100 deposit requests and caches those profile reads for the session.
 - Filtered the background supplier-order reconciliation query to API orders in processing state.
 - Moved server-side admin/customer rate-limit checks ahead of Firestore profile reads, so repeated requests are rejected before another document read.
 - Replaced the manual Telegram `/storeaudit` full-collection downloads with count aggregations and removed an unused unbounded pending-deposit scan.

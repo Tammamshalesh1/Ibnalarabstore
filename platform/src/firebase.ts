@@ -13,10 +13,9 @@ export const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
 
-// App Check stays optional until the web app is registered and its site key is configured.
+// Initialize App Check before exporting Firebase services so requests receive
+// tokens as soon as the configured web app starts using Firestore/Auth.
 const appCheckSiteKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY;
 if (appCheckSiteKey && typeof window !== "undefined") {
   try {
@@ -28,5 +27,8 @@ if (appCheckSiteKey && typeof window !== "undefined") {
     console.warn("Firebase App Check could not be initialized:", error);
   }
 }
+
+export const auth = getAuth(app);
+export const db = getFirestore(app);
 // Public Web Push VAPID key from Firebase Console > Cloud Messaging.
 export const firebaseVapidKey = "BP0OfPWGNSos0YvXdlQ8bNmJqLDF8NamgKflgMjj6LBV_G9QB2kyZr7GVluS40VcuNMn-X3EucbWvfUBwRdqhj4";

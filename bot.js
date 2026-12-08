@@ -731,7 +731,9 @@ async function githubCatalogRequest(path, options = {}) {
     error.statusCode = 503;
     throw error;
   }
-  const response = await fetch("https://api.github.com/repos/" + CATALOG_GITHUB_OWNER + "/" + CATALOG_GITHUB_REPO + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), {
+  const [filePath, queryString] = path.split("?", 2);
+  const apiPath = filePath.split("/").map(encodeURIComponent).join("/") + (queryString ? "?" + queryString : "");
+  const response = await fetch("https://api.github.com/repos/" + CATALOG_GITHUB_OWNER + "/" + CATALOG_GITHUB_REPO + "/contents/" + apiPath, {
     ...options,
     headers: {
       Accept: "application/vnd.github+json",

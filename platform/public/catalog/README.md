@@ -28,7 +28,7 @@ The customer price is calculated as:
 - In per-product mode, use that product's `profitPercent`.
 - The margin is applied without changing the currency. For example, a USD product remains USD after the margin is applied.
 - Do not apply both margins. Exactly one mode is active at a time.
-- A missing or invalid percentage must block approval/publication rather than silently assuming a margin.
+- A missing or invalid percentage, missing Arabic display name, unavailable product, missing currency, or invalid supplier price must block approval/export rather than silently assuming a value.
 - Do not change the supplier's original `supplierPrice` or `currency`; calculate the customer-facing price separately.
 
 ## Product fields
@@ -38,7 +38,7 @@ Each approved product should include:
 - `providerProductId`: supplier product identifier retained for future fulfillment mapping.
 - `providerProductId`: supplier's product identifier.
 - `name`: original supplier product name.
-- `nameAr`: administrator-reviewed Arabic display name.
+- `nameAr`: required administrator-reviewed Arabic display name before export.
 - `category`: customer-facing store category.
 - `supplierPrice`: positive price exactly as returned by the supplier.
 - `currency`: the currency code returned by the supplier for this product, unchanged.

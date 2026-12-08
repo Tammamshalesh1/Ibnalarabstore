@@ -1360,8 +1360,10 @@ if (bot) {
     try {
       const lines = ["📋 جرد قاعدة بيانات ابن العرب ستور"];
       for (const name of ["users","services","orders","depositRequests","wallets","walletTransactions","settings","announcements","adminInbox","publicStats","depositLocks","telegramBotState"]) {
-        const snap = await db.collection(name).get();
-        lines.push(name + ": " + snap.size);
+        // Aggregation count avoids downloading every document; Firestore still
+        // bills index-entry reads for count queries, so this remains manual only.
+        const count = await db.collection(name).count().get();
+        lines.push(name + ": " + count.data().count + " (count aggregation)");
       }
       const authUsers = await collectAuthUsers();
       lines.push("Firebase Auth users: " + authUsers.length);
@@ -1575,17 +1577,6 @@ async function notifyDocument(doc, kind) {
   await doc.ref.update({ telegramNotifiedAt: admin.firestore.FieldValue.serverTimestamp() });
   console.log("Telegram notification sent: collection=" + doc.ref.parent.id + ", document=" + doc.id);
   return true;
-}
-
-async function processPendingDeposits() {
-  const snapshot = await db.collection("depositRequests").where("status", "==", "pending").get();
-  let sent = 0;
-  for (const doc of snapshot.docs) {
-    if (doc.data().telegramNotifiedAt) continue;
-    await notifyDocument(doc, "deposit");
-    sent++;
-  }
-  console.log("Pending deposit scan complete: found=" + snapshot.size + ", sent=" + sent);
 }
 
 async function processCollection(collectionName, kind) {

@@ -718,7 +718,7 @@ const CATALOG_GITHUB_OWNER = "Tammamshalesh1";
 const CATALOG_GITHUB_REPO = "Ibnalarabstore";
 const CATALOG_GITHUB_BRANCH = "main";
 const CATALOG_GITHUB_DIR = "data/alayham-catalog";
-const CATALOG_FILE_LIMIT = 8 * 1024 * 1024;
+const CATALOG_FILE_LIMIT = 900 * 1024; // GitHub Contents API returns file content reliably below 1 MB.
 const catalogWriteLimits = new Map();
 
 function catalogFilePath(kind) {

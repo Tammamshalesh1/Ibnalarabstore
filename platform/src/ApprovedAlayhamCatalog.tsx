@@ -34,7 +34,7 @@ function parseProducts(payload: any): CatalogProduct[] {
   return rows.map((item: any, index: number) => {
     const id = String(item?.id ?? item?.providerProductId ?? item?.provider_product_id ?? "").trim();
     const priceValue = item?.supplierPrice ?? item?.supplier_price ?? item?.price;
-    const currency = String(item?.currency ?? item?.currency_code ?? item?.supplierCurrency ?? item?.supplier_currency ?? "").trim().toUpperCase();
+    const currency = String(item?.currency ?? item?.currency_code ?? item?.supplierCurrency ?? item?.supplier_currency ?? "").trim();
     const supplierPrice = Number(priceValue);
     const name = String(item?.name ?? item?.title ?? item?.product_name ?? "").trim();
     const key = id || "missing-" + index;
@@ -124,7 +124,7 @@ export default function ApprovedAlayhamCatalog() {
     const approved: ApprovedProduct[] = chosen.map(product => {
       const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
       const percent = Number(rawPercent);
-      if (!product.id || !product.name || !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 ||
+      if (!product.id || !product.name || !product.nameAr?.trim() || !product.available || !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 ||
           !product.currency || !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500) {
         invalid.push(product.name || product.id || "منتج بدون معرّف");
         return null as any;
@@ -133,7 +133,7 @@ export default function ApprovedAlayhamCatalog() {
       return { ...product, profitPercent: percent, customerPrice };
     }).filter(Boolean);
     if (invalid.length) {
-      setError("لم يتم تجهيز الملف. أكمل السعر والعملة الأصلية ونسبة ربح صحيحة (0–500%) لهذه المنتجات: " + invalid.slice(0, 8).join("، ") + (invalid.length > 8 ? " وغيرها." : "."));
+      setError("لم يتم تجهيز الملف. تأكد من توفر المنتج وإدخال الاسم العربي وسعر المورد وعملته ونسبة ربح صحيحة (0–500%) لهذه المنتجات: " + invalid.slice(0, 8).join("، ") + (invalid.length > 8 ? " وغيرها." : "."));
       return;
     }
     const output = {
@@ -209,7 +209,7 @@ export default function ApprovedAlayhamCatalog() {
           const valid = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 && Boolean(product.currency);
           const customerPrice = valid ? product.supplierPrice * (1 + percent / 100) : null;
           return <tr key={product.id || product.name}>
-            <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id} onChange={event => setSelectedIds(current => event.target.checked ? [...current, product.id] : current.filter(id => id !== product.id))} /></td>
+            <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || !product.available} onChange={event => setSelectedIds(current => event.target.checked ? [...current, product.id] : current.filter(id => id !== product.id))} /></td>
             <td><strong>{product.name || "بدون اسم"}</strong><div className="muted">{product.category} · {product.id || "بلا معرّف"}</div></td>
             <td><input aria-label={"الاسم العربي " + product.name} value={product.nameAr ?? ""} onChange={event => setProducts(current => current.map(item => item.id === product.id ? { ...item, nameAr: event.target.value } : item))} placeholder="أدخل الاسم العربي" /></td>
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>

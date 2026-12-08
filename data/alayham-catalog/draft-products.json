@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-08T15:03:55.710Z",
+  "updatedAt": "2026-12-08T15:12:06.647Z",
   "products": [
     {
       "id": "3328",
@@ -1000,36 +1000,6 @@
       }
     },
     {
-      "id": "5401",
-      "name": "60 شدة",
-      "price": 55.33663464000001,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 828,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5401",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 55.33663464000001,
-      "currency": "",
-      "productType": "package",
-      "parentId": "828",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "3354",
       "name": "HALA ME",
       "price": 1.8778632941628,
@@ -1057,36 +1027,6 @@
       "qtyValues": {
         "min": "500",
         "max": "500000"
-      }
-    },
-    {
-      "id": "5402",
-      "name": "325 شدة",
-      "price": 276.03972395999995,
-      "params": [
-        "ايدي لاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 828,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5402",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 276.03972395999995,
-      "currency": "",
-      "productType": "package",
-      "parentId": "828",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -1150,36 +1090,6 @@
       }
     },
     {
-      "id": "5403",
-      "name": "660 شدة",
-      "price": 553.3663464,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 828,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5403",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 553.3663464,
-      "currency": "",
-      "productType": "package",
-      "parentId": "828",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "3356",
       "name": "HiPLAY CHAT",
       "price": 2.0871326458256396,
@@ -1207,36 +1117,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "500000"
-      }
-    },
-    {
-      "id": "5404",
-      "name": "1800 شدة",
-      "price": 1384.7027644799998,
-      "params": [
-        "ايدي"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "1"
-      },
-      "product_type": "package",
-      "parent_id": 828,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5404",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 1384.7027644799998,
-      "currency": "",
-      "productType": "package",
-      "parentId": "828",
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
       }
     },
     {
@@ -1300,36 +1180,6 @@
       }
     },
     {
-      "id": "5405",
-      "name": "3850 شدة",
-      "price": 2769.4055289599996,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 828,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5405",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 2769.4055289599996,
-      "currency": "",
-      "productType": "package",
-      "parentId": "828",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "3358",
       "name": "POCKET CHAT",
       "price": 2.3642018453528997,
@@ -1357,36 +1207,6 @@
       "qtyValues": {
         "min": "500",
         "max": "1000000"
-      }
-    },
-    {
-      "id": "5406",
-      "name": "8100 شدة",
-      "price": 5507.9254943999995,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 828,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5406",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 5507.9254943999995,
-      "currency": "",
-      "productType": "package",
-      "parentId": "828",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -1460,36 +1280,6 @@
       ]
     },
     {
-      "id": "5407",
-      "name": "60 شدة",
-      "price": 43.75454832,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 829,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5407",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 43.75454832,
-      "currency": "",
-      "productType": "package",
-      "parentId": "829",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "3360",
       "name": "ASHA LIVE",
       "price": 0.26832389843574,
@@ -1517,36 +1307,6 @@
       "qtyValues": {
         "min": "7000",
         "max": "1000000"
-      }
-    },
-    {
-      "id": "5408",
-      "name": "325 شدة",
-      "price": 267.75171359999996,
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 829,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5408",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 267.75171359999996,
-      "currency": "",
-      "productType": "package",
-      "parentId": "829",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -1610,36 +1370,6 @@
       }
     },
     {
-      "id": "5409",
-      "name": "660 شدة",
-      "price": 531.58510944,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 829,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5409",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 531.58510944,
-      "currency": "",
-      "productType": "package",
-      "parentId": "829",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "3362",
       "name": "FOFO CHAT",
       "price": 0.11590613318932201,
@@ -1667,36 +1397,6 @@
       "qtyValues": {
         "min": "20000",
         "max": "20000000"
-      }
-    },
-    {
-      "id": "5410",
-      "name": "1800 شدة",
-      "price": 1405.36996992,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 829,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5410",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 1405.36996992,
-      "currency": "",
-      "productType": "package",
-      "parentId": "829",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -1760,36 +1460,6 @@
       }
     },
     {
-      "id": "5411",
-      "name": "3850 شدة",
-      "price": 2654.00722944,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 829,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5411",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 2654.00722944,
-      "currency": "",
-      "productType": "package",
-      "parentId": "829",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "3364",
       "name": "Majlis",
       "price": 2.529440507172348,
@@ -1817,36 +1487,6 @@
       "qtyValues": {
         "min": "500",
         "max": "20000000"
-      }
-    },
-    {
-      "id": "5412",
-      "name": "8100 شدة",
-      "price": 5308.01445888,
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 829,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5412",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 5308.01445888,
-      "currency": "",
-      "productType": "package",
-      "parentId": "829",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -1938,30 +1578,6 @@
         "min": "7000",
         "max": "2000000"
       }
-    },
-    {
-      "id": "5158",
-      "name": "باقة Mtn 1000",
-      "price": 6.40248,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5158",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 6.40248,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
     },
     {
       "id": "1831",
@@ -2111,36 +1727,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "1000000"
-      }
-    },
-    {
-      "id": "5161",
-      "name": "باقة 15000 Mtn",
-      "price": 96.0372,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "1"
-      },
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5161",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 96.0372,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
       }
     },
     {
@@ -2324,30 +1910,6 @@
       }
     },
     {
-      "id": "5164",
-      "name": "باقة Mtn 2000",
-      "price": 12.80496,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5164",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 12.80496,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
-    },
-    {
       "id": "3373",
       "name": "MAZYOUN",
       "price": 0.30872338717374004,
@@ -2468,30 +2030,6 @@
       }
     },
     {
-      "id": "5167",
-      "name": "باقة 4000 Mtn",
-      "price": 25.60992,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5167",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 25.60992,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
-    },
-    {
       "id": "1840",
       "name": "KIYO LIVE",
       "price": 0.8830852950024,
@@ -2552,30 +2090,6 @@
       }
     },
     {
-      "id": "5170",
-      "name": "باقة Mtn 5000",
-      "price": 32.0124,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5170",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 32.0124,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
-    },
-    {
       "id": "1843",
       "name": "DREAM CHAT",
       "price": 2.94678623736,
@@ -2604,30 +2118,6 @@
         "min": "500",
         "max": "250000"
       }
-    },
-    {
-      "id": "5173",
-      "name": "باقة Mtn 1500",
-      "price": 9.60372,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5173",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 9.60372,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
     },
     {
       "id": "1846",
@@ -2690,30 +2180,6 @@
       }
     },
     {
-      "id": "5176",
-      "name": "باقة Mtn 10000",
-      "price": 64.0248,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5176",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 64.0248,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
-    },
-    {
       "id": "1849",
       "name": "SOLFA CHAT",
       "price": 3.0587165855694,
@@ -2772,30 +2238,6 @@
         "min": "100",
         "max": "1000000"
       }
-    },
-    {
-      "id": "5179",
-      "name": "باقة Mtn20000",
-      "price": 128.0496,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5179",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 128.0496,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
     },
     {
       "id": "1852",
@@ -2858,30 +2300,6 @@
       }
     },
     {
-      "id": "5182",
-      "name": "null",
-      "price": 192.0744,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5182",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 192.0744,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
-    },
-    {
       "id": "1856",
       "name": "SUPER LIVE",
       "price": 15.681370490921518,
@@ -2910,30 +2328,6 @@
         "min": "100",
         "max": "250000"
       }
-    },
-    {
-      "id": "5185",
-      "name": "باقة Mtn 40000",
-      "price": 256.0992,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5185",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 256.0992,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
     },
     {
       "id": "1858",
@@ -2994,30 +2388,6 @@
         "min": "500",
         "max": "250000"
       }
-    },
-    {
-      "id": "5188",
-      "name": "باقة Mtn50000",
-      "price": 320.12399999999997,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5188",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 320.12399999999997,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
     },
     {
       "id": "1862",
@@ -3110,30 +2480,6 @@
       }
     },
     {
-      "id": "5191",
-      "name": "باقة Mtn 60000",
-      "price": 480.186,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5191",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 480.186,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
-    },
-    {
       "id": "1864",
       "name": "SKY CHAT",
       "price": 2.4433610788742395,
@@ -3192,30 +2538,6 @@
         "min": "5000",
         "max": "300000"
       }
-    },
-    {
-      "id": "5193",
-      "name": "باقة Mtn 100000",
-      "price": 640.2479999999999,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 767,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5193",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 640.2479999999999,
-      "currency": "",
-      "productType": "package",
-      "parentId": "767",
-      "qtyValues": null
     },
     {
       "id": "1866",
@@ -4994,36 +4316,6 @@
       }
     },
     {
-      "id": "5253",
-      "name": "60 شدة",
-      "price": 55.33663464000001,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 771,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5253",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 55.33663464000001,
-      "currency": "",
-      "productType": "package",
-      "parentId": "771",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "1926",
       "name": "Hiparty",
       "price": 0.25644169586574,
@@ -5054,36 +4346,6 @@
       }
     },
     {
-      "id": "5254",
-      "name": "325 شدة",
-      "price": 276.6831732,
-      "params": [
-        "ايدي لاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 771,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5254",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 276.6831732,
-      "currency": "",
-      "productType": "package",
-      "parentId": "771",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "1927",
       "name": "HABI CHAT",
       "price": 0.25355432064122996,
@@ -5111,36 +4373,6 @@
       "qtyValues": {
         "min": "8000",
         "max": "2000000"
-      }
-    },
-    {
-      "id": "5255",
-      "name": "660 شدة",
-      "price": 554.00979564,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 771,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5255",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 554.00979564,
-      "currency": "",
-      "productType": "package",
-      "parentId": "771",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -5204,36 +4436,6 @@
       }
     },
     {
-      "id": "5256",
-      "name": "1800 شدة",
-      "price": 1396.9283000399998,
-      "params": [
-        "ايدي"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "1"
-      },
-      "product_type": "package",
-      "parent_id": 771,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5256",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 1396.9283000399998,
-      "currency": "",
-      "productType": "package",
-      "parentId": "771",
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      }
-    },
-    {
       "id": "1929",
       "name": "SOUL CHAT",
       "price": 0.36901368301391996,
@@ -5261,36 +4463,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "500000"
-      }
-    },
-    {
-      "id": "5257",
-      "name": "3850 شدة",
-      "price": 2762.97103656,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 771,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5257",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 2762.97103656,
-      "currency": "",
-      "productType": "package",
-      "parentId": "771",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -5324,36 +4496,6 @@
       }
     },
     {
-      "id": "5258",
-      "name": "8100 شدة",
-      "price": 5525.94207312,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي موبايل العالمية",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 771,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5258",
-      "nameAr": "",
-      "category": "ببجي موبايل العالمية",
-      "imageUrl": "",
-      "supplierPrice": 5525.94207312,
-      "currency": "",
-      "productType": "package",
-      "parentId": "771",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "1931",
       "name": "CHAMET",
       "price": 0.4322745294966,
@@ -5381,36 +4523,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "1000000"
-      }
-    },
-    {
-      "id": "5259",
-      "name": "60 شدة",
-      "price": 43.111099079999995,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 772,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5259",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 43.111099079999995,
-      "currency": "",
-      "productType": "package",
-      "parentId": "772",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -5444,36 +4556,6 @@
       }
     },
     {
-      "id": "5260",
-      "name": "325 شدة",
-      "price": 257.379696,
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 772,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5260",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 257.379696,
-      "currency": "",
-      "productType": "package",
-      "parentId": "772",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "1933",
       "name": "AMAR",
       "price": 18.1141801739136,
@@ -5501,36 +4583,6 @@
       "qtyValues": {
         "min": "100",
         "max": "50000"
-      }
-    },
-    {
-      "id": "5261",
-      "name": "660 شدة",
-      "price": 514.759392,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 772,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5261",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 514.759392,
-      "currency": "",
-      "productType": "package",
-      "parentId": "772",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -5564,36 +4616,6 @@
       }
     },
     {
-      "id": "5262",
-      "name": "1800 شدة",
-      "price": 1396.9283000399998,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 772,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5262",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 1396.9283000399998,
-      "currency": "",
-      "productType": "package",
-      "parentId": "772",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      }
-    },
-    {
       "id": "1935",
       "name": "LAYAM",
       "price": 0.75007591943382,
@@ -5621,36 +4643,6 @@
       "qtyValues": {
         "min": "3000",
         "max": "1000000"
-      }
-    },
-    {
-      "id": "5263",
-      "name": "3850 شدة",
-      "price": 2584.09214784,
-      "params": [
-        "ايدي الاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 772,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5263",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 2584.09214784,
-      "currency": "",
-      "productType": "package",
-      "parentId": "772",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -5711,36 +4703,6 @@
       "qtyValues": {
         "min": "5000",
         "max": "1000000"
-      }
-    },
-    {
-      "id": "5264",
-      "name": "8100 شدة",
-      "price": 5168.18429568,
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "category_name": "ببجي تركي",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "10"
-      },
-      "product_type": "package",
-      "parent_id": 772,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5264",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": 5168.18429568,
-      "currency": "",
-      "productType": "package",
-      "parentId": "772",
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
       }
     },
     {
@@ -6804,30 +5766,6 @@
       }
     },
     {
-      "id": "5303",
-      "name": "باقة سيريتل 1000",
-      "price": 6.062525309734471,
-      "params": [
-        "ادخل رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5303",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 6.062525309734471,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3256",
       "name": "TALK TALK",
       "price": 1.989080710218,
@@ -6856,30 +5794,6 @@
         "min": "1000",
         "max": "250000"
       }
-    },
-    {
-      "id": "5304",
-      "name": "باقة Mtn 1000",
-      "price": 6.062525309734471,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5304",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 6.062525309734471,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
     },
     {
       "id": "3258",
@@ -6912,30 +5826,6 @@
       }
     },
     {
-      "id": "5306",
-      "name": "باقة سيريتل 1950",
-      "price": 11.821924353982403,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5306",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 11.821924353982403,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "1723",
       "name": "SOUL CRYSTAL",
       "price": 4.1000728188041995,
@@ -6963,36 +5853,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "500000"
-      }
-    },
-    {
-      "id": "5307",
-      "name": "باقة 15000 Mtn",
-      "price": 90.93787964601972,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": {
-        "min": 1,
-        "max": "1"
-      },
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5307",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 90.93787964601972,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
       }
     },
     {
@@ -7056,54 +5916,6 @@
       }
     },
     {
-      "id": "5309",
-      "name": "باقة سيريتل 2013",
-      "price": 12.203863448495335,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5309",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 12.203863448495335,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
-      "id": "5310",
-      "name": "باقة Mtn 2000",
-      "price": 12.125050619468942,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5310",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 12.125050619468942,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
-    },
-    {
       "id": "3263",
       "name": "DREAM CHAT",
       "price": 2.94678623736,
@@ -7132,54 +5944,6 @@
         "min": "500",
         "max": "250000"
       }
-    },
-    {
-      "id": "5312",
-      "name": "باقة سيريتل 3068",
-      "price": 18.599827650265528,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5312",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 18.599827650265528,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
-      "id": "5313",
-      "name": "باقة 4000 Mtn",
-      "price": 24.250101238937884,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5313",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 24.250101238937884,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
     },
     {
       "id": "3266",
@@ -7272,54 +6036,6 @@
       }
     },
     {
-      "id": "5315",
-      "name": "باقة سيريتل 4026",
-      "price": 24.4077268969912,
-      "params": [
-        "ادخل رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5315",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 24.4077268969912,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
-      "id": "5316",
-      "name": "باقة Mtn 5000",
-      "price": 30.312626548672355,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5316",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 30.312626548672355,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
-    },
-    {
       "id": "3269",
       "name": "SOLFA CHAT",
       "price": 3.0587165855694,
@@ -7380,54 +6096,6 @@
       }
     },
     {
-      "id": "5318",
-      "name": "باقة سيريتل 5273",
-      "price": 31.967695958230337,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5318",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 31.967695958230337,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
-      "id": "5319",
-      "name": "باقة Mtn 1500",
-      "price": 9.093787964601972,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5319",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 9.093787964601972,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
-    },
-    {
       "id": "3272",
       "name": "BEELA Chat",
       "price": 2.1335682934692,
@@ -7456,30 +6124,6 @@
         "min": "500",
         "max": "250000"
       }
-    },
-    {
-      "id": "5321",
-      "name": "باقة سيريتل 6807",
-      "price": 41.267609783362836,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5321",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 41.267609783362836,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "1738",
@@ -7542,30 +6186,6 @@
       }
     },
     {
-      "id": "5322",
-      "name": "باقة Mtn 10000",
-      "price": 60.62525309734471,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5322",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 60.62525309734471,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
-    },
-    {
       "id": "3276",
       "name": "SUPER LIVE",
       "price": 15.681370490921518,
@@ -7594,54 +6214,6 @@
         "min": "100",
         "max": "250000"
       }
-    },
-    {
-      "id": "5324",
-      "name": "باقة سيريتل 7766",
-      "price": 47.08157155539803,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5324",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 47.08157155539803,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
-      "id": "5325",
-      "name": "باقة Mtn20000",
-      "price": 121.25050619468942,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5325",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 121.25050619468942,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
     },
     {
       "id": "3278",
@@ -7674,30 +6246,6 @@
       }
     },
     {
-      "id": "5327",
-      "name": "باقة سيريتل 8149",
-      "price": 49.40351874902639,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5327",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 49.40351874902639,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3280",
       "name": "ECHO CHAT",
       "price": 2.84474188168884,
@@ -7726,30 +6274,6 @@
         "min": "500",
         "max": "250000"
       }
-    },
-    {
-      "id": "5328",
-      "name": "null",
-      "price": 181.8757592920341,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5328",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 181.8757592920341,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
     },
     {
       "id": "3282",
@@ -7782,30 +6306,6 @@
       }
     },
     {
-      "id": "5330",
-      "name": "باقة سيريتل 8628",
-      "price": 52.30746837238923,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5330",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 52.30746837238923,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3283",
       "name": "GIMME LIVE",
       "price": 0.31913219662506,
@@ -7834,30 +6334,6 @@
         "min": "1000",
         "max": "5000000"
       }
-    },
-    {
-      "id": "5331",
-      "name": "باقة Mtn 40000",
-      "price": 242.50101238937884,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5331",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 242.50101238937884,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
     },
     {
       "id": "3284",
@@ -7920,30 +6396,6 @@
       }
     },
     {
-      "id": "5333",
-      "name": "باقة سيريتل 9587",
-      "price": 58.12143014442548,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5333",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 58.12143014442548,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3286",
       "name": "PEP LIVE",
       "price": 1.5803329418100003,
@@ -7972,30 +6424,6 @@
         "min": "500",
         "max": "500000"
       }
-    },
-    {
-      "id": "5334",
-      "name": "باقة Mtn50000",
-      "price": 303.1262654867235,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5334",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 303.1262654867235,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
     },
     {
       "id": "3287",
@@ -8058,30 +6486,6 @@
       }
     },
     {
-      "id": "5336",
-      "name": "باقة سيريتل 10067",
-      "price": 61.03144229309517,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5336",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 61.03144229309517,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "1753",
       "name": "LIKEE LIVE",
       "price": 42.05111489522999,
@@ -8140,30 +6544,6 @@
         "min": "5000",
         "max": "1000000"
       }
-    },
-    {
-      "id": "5337",
-      "name": "باقة Mtn 60000",
-      "price": 454.68939823008793,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5337",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 454.68939823008793,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
     },
     {
       "id": "3290",
@@ -8226,30 +6606,6 @@
       }
     },
     {
-      "id": "5339",
-      "name": "باقة Mtn 100000",
-      "price": 606.252530973447,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات MTN تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 824,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5339",
-      "nameAr": "",
-      "category": "باقات MTN تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 606.252530973447,
-      "currency": "",
-      "productType": "package",
-      "parentId": "824",
-      "qtyValues": null
-    },
-    {
       "id": "3292",
       "name": "YOOY CHAT",
       "price": 2.2447857095244,
@@ -8278,30 +6634,6 @@
         "min": "1000",
         "max": "200000"
       }
-    },
-    {
-      "id": "5340",
-      "name": "باقة سيريتل 10546",
-      "price": 63.9353919164596,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5340",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 63.9353919164596,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "3293",
@@ -8364,30 +6696,6 @@
       }
     },
     {
-      "id": "5342",
-      "name": "باقة سيريتل 11505",
-      "price": 69.74935368849374,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5342",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 69.74935368849374,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3296",
       "name": "Azal Live",
       "price": 1.8973501063776,
@@ -8416,30 +6724,6 @@
         "min": "1000",
         "max": "250000"
       }
-    },
-    {
-      "id": "5344",
-      "name": "باقة سيريتل 12464",
-      "price": 75.56331546053319,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5344",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 75.56331546053319,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "3297",
@@ -8502,30 +6786,6 @@
       }
     },
     {
-      "id": "5346",
-      "name": "باقة سيريتل 13039",
-      "price": 79.04926751362835,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5346",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 79.04926751362835,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3299",
       "name": "WANASAH CHAT",
       "price": 2.1820476799548,
@@ -8554,30 +6814,6 @@
         "min": "1000",
         "max": "5000000"
       }
-    },
-    {
-      "id": "5347",
-      "name": "باقة سيريتل 14381",
-      "price": 87.18517647929085,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5347",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 87.18517647929085,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "3300",
@@ -8610,30 +6846,6 @@
       }
     },
     {
-      "id": "5348",
-      "name": "باقة سيريتل 16011",
-      "price": 97.06709273416155,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5348",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 97.06709273416155,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3301",
       "name": "WAHO CHAT",
       "price": 0.23769158021028,
@@ -8662,30 +6874,6 @@
         "min": "6600",
         "max": "10000000"
       }
-    },
-    {
-      "id": "5349",
-      "name": "باقة سيريتل 16299",
-      "price": 98.81310002336444,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5349",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 98.81310002336444,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "1766",
@@ -8748,30 +6936,6 @@
       }
     },
     {
-      "id": "5350",
-      "name": "باقة سيريتل 17257",
-      "price": 104.62099927008796,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5350",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 104.62099927008796,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3303",
       "name": "MR7BA CHAT",
       "price": 0.034196978996459994,
@@ -8800,30 +6964,6 @@
         "min": "3000",
         "max": "1000000"
       }
-    },
-    {
-      "id": "5351",
-      "name": "باقة سيريتل 18312",
-      "price": 111.01696347185818,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5351",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 111.01696347185818,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "3304",
@@ -8856,54 +6996,6 @@
       }
     },
     {
-      "id": "5352",
-      "name": "باقة سيريتل 19175",
-      "price": 116.24892281416156,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5352",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 116.24892281416156,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
-      "id": "5353",
-      "name": "باقة سيريتل 21093",
-      "price": 127.87684635822981,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5353",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 127.87684635822981,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3306",
       "name": "TAMI CHAT",
       "price": 0.17010561199212,
@@ -8934,54 +7026,6 @@
       }
     },
     {
-      "id": "5354",
-      "name": "باقة سيريتل 23969",
-      "price": 145.31266914902693,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5354",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 145.31266914902693,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
-      "id": "5355",
-      "name": "باقة سيريتل 28763",
-      "price": 174.3764154838923,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5355",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 174.3764154838923,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3308",
       "name": "WYAK CHAT",
       "price": 0.062298388074510005,
@@ -9010,30 +7054,6 @@
         "min": "50000",
         "max": "2000000"
       }
-    },
-    {
-      "id": "5357",
-      "name": "باقة سيريتل 31693",
-      "price": 192.13961464141826,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5357",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 192.13961464141826,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "3310",
@@ -9096,30 +7116,6 @@
       }
     },
     {
-      "id": "5359",
-      "name": "باقة سيريتل 36912",
-      "price": 223.77993423291923,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5359",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 223.77993423291923,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3312",
       "name": "WAHA CHAT",
       "price": 2.9560543553646,
@@ -9148,30 +7144,6 @@
         "min": "500",
         "max": "200000"
       }
-    },
-    {
-      "id": "5361",
-      "name": "null",
-      "price": 261.5615919631885,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5361",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 261.5615919631885,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "3314",
@@ -9204,30 +7176,6 @@
       }
     },
     {
-      "id": "5362",
-      "name": "null",
-      "price": 290.62533829805386,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5362",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 290.62533829805386,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3315",
       "name": "ALLO CHAT",
       "price": 2.0534822481473998,
@@ -9258,30 +7206,6 @@
       }
     },
     {
-      "id": "5363",
-      "name": "باقة سيريتل 57526",
-      "price": 348.7528309677899,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5363",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 348.7528309677899,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3316",
       "name": "TOPTOP CHAT",
       "price": 0.44106735939839997,
@@ -9310,30 +7234,6 @@
         "min": "1000",
         "max": "100000"
       }
-    },
-    {
-      "id": "5364",
-      "name": "باقة سيريتل 62320",
-      "price": 377.8165773026553,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5364",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 377.8165773026553,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "3317",
@@ -9396,30 +7296,6 @@
       }
     },
     {
-      "id": "5366",
-      "name": "باقة سيريتل 71907",
-      "price": 435.9380074470807,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5366",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 435.9380074470807,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3319",
       "name": "Gold Chat",
       "price": 2.5190269448399993,
@@ -9480,30 +7356,6 @@
       }
     },
     {
-      "id": "5368",
-      "name": "باقة سيريتل 76701",
-      "price": 465.00175378194604,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5368",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 465.00175378194604,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
-    },
-    {
       "id": "3321",
       "name": "YOBI CHAT",
       "price": 2.5401772654146,
@@ -9532,30 +7384,6 @@
         "min": "500",
         "max": "500000"
       }
-    },
-    {
-      "id": "5369",
-      "name": "باقة سيريتل 94918",
-      "price": 575.4427773493895,
-      "params": [
-        "رقم الهاتف"
-      ],
-      "category_name": "باقات سيريتل تحويل مباشر",
-      "available": true,
-      "qty_values": null,
-      "product_type": "package",
-      "parent_id": 825,
-      "base_price": null,
-      "category_img": "https://api.alayhamcell.net/",
-      "providerProductId": "5369",
-      "nameAr": "",
-      "category": "باقات سيريتل تحويل مباشر",
-      "imageUrl": "",
-      "supplierPrice": 575.4427773493895,
-      "currency": "",
-      "productType": "package",
-      "parentId": "825",
-      "qtyValues": null
     },
     {
       "id": "3322",

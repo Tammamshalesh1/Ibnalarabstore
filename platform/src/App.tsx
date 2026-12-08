@@ -2558,7 +2558,7 @@ export default function App() {
         </section>
       </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <>
         <h3>كتالوج AlayhamCell</h3>
-        <section className="page-card"><h4>حالة الكتالوج: متوقف</h4><p className="muted">{CATALOG_PAUSED_MESSAGE} أزرار قراءة المنتجات والتدقيق لا تغيّر البيانات، بينما الاستيراد والحفظ والمزامنة والنشر متوقفة حتى طلب إعادة تشغيلها من صاحب المتجر.</p></section>
+        <section className="page-card"><h4>حالة الكتالوج: متوقف</h4><p className="muted">{CATALOG_PAUSED_MESSAGE} المزامنة العامة والنشر المباشر متوقفان. الزر المخصص أدناه يسمح فقط بحفظ المنتجات المطابقة لقائمة السماح في قائمة المراجعة، ولا ينشئ خدمات منشورة.</p></section>
         <section className="page-card">
           <h4>تدقيق أنواع المنتجات وحقول المورد</h4>
           <p className="muted">يقرأ التقرير المنتجات المحفوظة في قاعدة البيانات ويعرض أنواعها وحقول params وqty_values لتهيئة الربط. التدقيق للقراءة فقط ولا ينشر منتجات أو ينفذ طلبات شراء.</p>
@@ -2628,7 +2628,7 @@ export default function App() {
         <section className="page-card">
           <h4>المنتجات المحفوظة في قائمة المراجعة</h4>
           <p className="muted">هذه القراءة من قاعدة بيانات المتجر نفسها، وليست من قائمة المورد المباشرة. لا يتم تعديل المنتجات أو نشرها عند عرضها.</p>
-          <p className="muted">الأسعار محفوظة بالليرة التركية TRY كما وردت من المورد. لا نضيف هامش ربح ولا نعدّل السعر تلقائياً؛ يبدأ سعر البيع بسعر المورد ويمكنك تعديله من إدارة الخدمات. المنتجات غير المتاحة أو التي لا تملك سعراً صالحاً لن تُنشر للبيع.</p>
+          <p className="muted">نحفظ سعر المورد وعملته كما يردان دون تحويل تلقائي أو هامش ربح. إذا لم يحدد المورد العملة فستظهر «غير محددة» حتى نتحقق منها. لا تُنشر المنتجات قبل مراجعة السعر والعملة والإعدادات والموافقة اليدوية.</p>
           <div className="service-actions">
             <button type="button" disabled={savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={loadSavedAlayhamcellProducts}>{savedAlayhamcellBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
             <button type="button" className="secondary" disabled={!savedAlayhamcellProducts.length || savedAlayhamcellBusy} onClick={exportSavedAlayhamcellCsv}>تصدير كل المنتجات المحفوظة CSV</button>

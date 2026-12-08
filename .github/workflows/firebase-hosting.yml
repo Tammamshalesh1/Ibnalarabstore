@@ -48,12 +48,12 @@ jobs:
         run: npm run build
 
       - name: Authenticate to Google Cloud
-        if: ${{ inputs.deploy_production == true }}
+        if: ${{ inputs.deploy_production == true || contains(github.event.head_commit.message, '[deploy-hosting]') }}
         uses: google-github-actions/auth@v3
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
       - name: Deploy Hosting
         if: ${{ inputs.deploy_production == true }}
-        run: firebase deploy --only hosting,firestore:rules --project ibnalarabstore-d92cf
+        run: firebase deploy --only hosting --project ibnalarabstore-d92cf
 # Rebuild Hosting after the secure AlayhamCell checkout update.

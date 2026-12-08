@@ -137,6 +137,91 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     }
   }
 
+
+  async function catalogFileRequest(kind: "draft" | "approved", method: "GET" | "PUT", payload?: unknown) {
+    if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
+    const idToken = await user.getIdToken();
+    const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/" + kind, {
+      method,
+      headers: { Authorization: "Bearer " + idToken, Accept: "application/json", ...(method === "PUT" ? { "Content-Type": "application/json" } : {}) },
+      ...(method === "PUT" ? { body: JSON.stringify(payload) } : {}),
+      cache: "no-store"
+    });
+    const result = await response.json();
+    if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر التعامل مع ملف القائمة.");
+    return result;
+  }
+
+  async function saveDraftSelection() {
+    const chosen = products.filter(product => selectedIds.includes(product.id));
+    if (!chosen.length) { setError("حدد منتجاً واحداً على الأقل لحفظه للمراجعة."); return; }
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const payload = {
+        schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
+        products: chosen.map(product => ({
+          ...(product.raw || {}), id: product.id, providerProductId: product.id,
+          name: product.name, nameAr: product.nameAr || "", category: product.category,
+          imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice,
+          currency: product.currency || "", available: product.available,
+          productType: product.productType || "", parentId: product.parentId || "",
+          params: product.params ?? null, qtyValues: product.qtyValues ?? null
+        }))
+      };
+      const result = await catalogFileRequest("draft", "PUT", payload);
+      setNotice("تم استبدال ملف قائمة المراجعة وحفظ " + result.count + " منتجاً في GitHub. لم يتم إنشاء خدمات أو تعديل Firebase.");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ قائمة المراجعة."); }
+    finally { setLoading(false); }
+  }
+
+  async function saveApprovedSelection() {
+    const chosen = products.filter(product => selectedIds.includes(product.id));
+    if (!chosen.length) { setError("حدد المنتجات التي وافقت عليها."); return; }
+    const invalid: string[] = [];
+    const approved = chosen.map(product => {
+      const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
+      const percent = Number(rawPercent);
+      if (!product.id || !product.name || !product.nameAr?.trim() || !product.available ||
+          !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 || !product.currency ||
+          !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500) {
+        invalid.push(product.name || product.id || "منتج بدون معرّف"); return null;
+      }
+      return {
+        id: product.id, providerProductId: product.id, name: product.name, nameAr: product.nameAr,
+        category: product.category, imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice,
+        currency: product.currency, customerPrice: Number((product.supplierPrice * (1 + percent / 100)).toFixed(6)),
+        profitPercent: percent, available: product.available, productType: product.productType || "",
+        parentId: product.parentId || "", params: product.params ?? null, qtyValues: product.qtyValues ?? null
+      };
+    }).filter(Boolean);
+    if (invalid.length) { setError("أكمل الاسم العربي والسعر والعملة ونسبة الربح للمنتجات المحددة: " + invalid.slice(0, 6).join("، ")); return; }
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const payload = { schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
+        pricing: { mode, ...(mode === "global" ? { globalProfitPercent: Number(globalPercent) } : {}) }, products: approved };
+      const result = await catalogFileRequest("approved", "PUT", payload);
+      setNotice("تم استبدال ملف المنتجات المعتمدة وحفظ " + result.count + " منتجاً. هذا اعتماد داخلي فقط؛ لم تُنشر المنتجات للعملاء ولم تُنشأ خدمات أو تُعدّل Firebase.");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ المنتجات المعتمدة."); }
+    finally { setLoading(false); }
+  }
+
+  async function loadSavedCatalog(kind: "draft" | "approved") {
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const result = await catalogFileRequest(kind, "GET");
+      const parsed = parseProducts(result.data);
+      setProducts(parsed);
+      setSelectedIds(parsed.map(product => product.id).filter(Boolean));
+      setProductPercents(Object.fromEntries(parsed.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
+      setExistingCount(parsed.length);
+      const pricing = result.data?.pricing || {};
+      setMode(pricing.mode === "per_product" ? "per_product" : "global");
+      setGlobalPercent(pricing.globalProfitPercent == null ? "" : String(pricing.globalProfitPercent));
+      setNotice("تم تحميل " + parsed.length + " منتجاً من ملف " + (kind === "draft" ? "قائمة المراجعة" : "المنتجات المعتمدة") + " الخاص على GitHub.");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل القائمة المحفوظة."); }
+    finally { setLoading(false); }
+  }
+
   function exportApproved() {
     setError(""); setNotice("");
     const chosen = products.filter(product => selectedIds.includes(product.id));
@@ -243,7 +328,14 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         })}</tbody></table></div> : <p className="muted">لم يتم تحميل منتجات. ارفع ملف JSON للكتالوج أولاً.</p>}
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
-      <div className="service-actions"><button type="button" disabled={!selectedIds.length} onClick={exportApproved}>تجهيز ملف JSON للمنتجات المعتمدة ({selectedIds.length})</button></div>
+      <div className="service-actions">
+        <button type="button" className="secondary" disabled={loading || !selectedIds.length} onClick={() => void saveDraftSelection()}>حفظ المحدد في قائمة المراجعة ({selectedIds.length})</button>
+        <button type="button" disabled={loading || !selectedIds.length} onClick={() => void saveApprovedSelection()}>اعتماد المحدد وحفظه للنشر لاحقاً ({selectedIds.length})</button>
+        <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("draft")}>تحميل قائمة المراجعة</button>
+        <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("approved")}>تحميل المنتجات المعتمدة</button>
+        <button type="button" className="secondary" disabled={!selectedIds.length} onClick={exportApproved}>تصدير ملف JSON محلياً</button>
+      </div>
+      <p className="muted">الحفظ يستبدل الملف السابق بالكامل. ملفا المراجعة والاعتماد خاصان في GitHub ضمن مجلد data، ولا ينشر الاعتماد المنتجات للعملاء تلقائياً.</p>
     </section>
     <section className="page-card">
       <h4>ما الذي لم يُفعّل بعد؟</h4>

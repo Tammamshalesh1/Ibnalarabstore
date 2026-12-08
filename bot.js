@@ -671,7 +671,7 @@ app.get("/api/alayhamcell/products", requireStoreAdmin, async (_req, res) => {
 
 
 function normalizeAlayhamAllowlistName(value) {
-  return String(value || "").normalize("NFKC").trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+  return String(value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
 }
 function extractAlayhamCategoryProducts(payload) {
   if (Array.isArray(payload)) return payload;
@@ -741,6 +741,7 @@ app.post("/api/alayhamcell/review-import", requireStoreAdmin, async (req, res) =
           supplierImageUrl: item.image_url || item.image || item.imageUrl || null,
           supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
           supplierCurrency: String(item.currency || item.currency_code || alayhamCurrency() || "UNKNOWN").toUpperCase(),
+          referencePriceUSD: category.referencePricesUSD?.[String(item.name ?? item.product_name ?? item.title ?? "").trim()] || null,
           available: true,
           productType: item.product_type === undefined ? null : String(item.product_type),
           parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),

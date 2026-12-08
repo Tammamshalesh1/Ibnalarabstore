@@ -10,6 +10,9 @@ const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
 const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf";
 const CATALOG_OPERATIONS_PAUSED = true;
+// Background Firestore scans/pollers are disabled to protect the exhausted Spark quota.
+// Manual, user-initiated order checks remain available.
+const FIRESTORE_BACKGROUND_READS_ENABLED = false;
 // Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
 const pollIntervalMs = Math.max(10 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 15 * 60 * 1000));
 
@@ -596,6 +599,10 @@ async function reconcileAlayhamOrdersBatch() {
   }
 }
 function startAlayhamOrderReconciliation() {
+  if (!FIRESTORE_BACKGROUND_READS_ENABLED) {
+    console.warn("AlayhamCell background order reconciliation is disabled to protect Firestore quota.");
+    return;
+  }
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamOrderCheckTimer = setInterval(() => {
     reconcileAlayhamOrdersBatch().catch(err => console.warn("AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
@@ -1851,6 +1858,10 @@ async function start() {
   console.log("Telegram bot started in webhook mode (long polling disabled).");
   if (!db) {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
+    return;
+  }
+  if (!FIRESTORE_BACKGROUND_READS_ENABLED) {
+    console.warn("Firestore background notification polling is disabled to protect the Spark quota. No cursor reads/writes or scheduled scans will run.");
     return;
   }
   await verifyFirebaseAuthReadAccess();

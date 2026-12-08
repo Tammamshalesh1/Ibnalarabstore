@@ -204,7 +204,22 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         parentId: product.parentId || "", params: product.params ?? null, qtyValues: product.qtyValues ?? null
       };
     }).filter(Boolean);
-    if (invalid.length) { setError("أكمل السعر والعملة ونسبة الربح للمنتجات المحددة: " + invalid.slice(0, 6).join("، ")); return; }
+    if (invalid.length) {
+      const missingCurrency = chosen.filter(product => !product.currency).map(product => product.name || product.id);
+      const missingPrice = chosen.filter(product => !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0).map(product => product.name || product.id);
+      const missingProfit = chosen.filter(product => {
+        const raw = mode === "global" ? globalPercent : productPercents[product.id];
+        const value = Number(raw);
+        return raw == null || raw.trim() === "" || !Number.isFinite(value) || value < 0 || value > 500;
+      }).map(product => product.name || product.id);
+      const reasons = [
+        missingCurrency.length ? "عملة غير محددة: " + missingCurrency.slice(0, 4).join("، ") : "",
+        missingPrice.length ? "سعر مورد غير صالح: " + missingPrice.slice(0, 4).join("، ") : "",
+        missingProfit.length ? "نسبة ربح ناقصة أو غير صحيحة: " + missingProfit.slice(0, 4).join("، ") : ""
+      ].filter(Boolean);
+      setError("لم يتم الاعتماد. " + reasons.join(" | ") + (reasons.length ? "." : " تحقق من توفر المنتج وسعر العميل."));
+      return;
+    }
     setLoading(true); setError(""); setNotice("");
     try {
       const payload = { schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
@@ -219,7 +234,8 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     setLoading(true); setError(""); setNotice("");
     try {
       const result = await catalogFileRequest(kind, "GET");
-      const parsed = parseProducts(result.data);
+      const supplierCurrency = kind === "draft" ? String(result?.supplierCurrency || "").trim() : "";
+      const parsed = parseProducts(result.data, supplierCurrency);
       if (kind === "approved" && parsed.length === 0) {
         setError("لا توجد منتجات معتمدة محفوظة بعد. قائمة المراجعة لم تُحذف؛ حمّلها من زر «تحميل قائمة المراجعة» ثم اضغط «اعتماد المحدد وحفظه للنشر لاحقاً».");
         return;
@@ -235,7 +251,11 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         if (pricing.globalProfitPercent != null) setGlobalPercent(String(pricing.globalProfitPercent));
       }
       if (kind === "draft") setCustomerPriceOverrides({});
-      setNotice("تم تحميل " + parsed.length + " منتجاً من ملف " + (kind === "draft" ? "قائمة المراجعة" : "المنتجات المعتمدة") + " الخاص على GitHub.");
+      setNotice(kind === "draft"
+        ? "تم تحميل " + parsed.length + " منتجاً من قائمة المراجعة الخاصة على GitHub. " +
+          (supplierCurrency ? "تم جلب عملة حساب المورد الحالية (" + supplierCurrency + ") وتعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
+            : "تعذر تحديد عملة حساب المورد من رد الملف الشخصي؛ لم تُخمن أي عملة. لن يمكن اعتماد منتج بلا عملة.")
+        : "تم تحميل " + parsed.length + " منتجاً من ملف المنتجات المعتمدة الخاص على GitHub.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل القائمة المحفوظة."); }
     finally { setLoading(false); }
   }

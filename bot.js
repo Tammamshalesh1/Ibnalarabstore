@@ -628,7 +628,18 @@ async function alayhamGet(path) {
       headers: { "api-token": apiToken, "Accept": "application/json" },
       signal: controller.signal
     });
+    const declaredLength = Number(response.headers.get("content-length") || 0);
+    if (declaredLength > 12 * 1024 * 1024) {
+      const error = new Error("AlayhamCell response exceeded the 12 MB safety limit.");
+      error.statusCode = 502;
+      throw error;
+    }
     const bodyText = await response.text();
+    if (Buffer.byteLength(bodyText, "utf8") > 12 * 1024 * 1024) {
+      const error = new Error("AlayhamCell response exceeded the 12 MB safety limit.");
+      error.statusCode = 502;
+      throw error;
+    }
     let data;
     try { data = JSON.parse(bodyText); }
     catch (_) {

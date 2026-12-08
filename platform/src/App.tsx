@@ -515,7 +515,7 @@ export default function App() {
             .then(profiles => {
               const loaded = profiles.filter(profile => profile.exists()).map(profile => {
                 const data = profile.data() as Profile;
-                return { ...data, uid: data.uid || profile.id };
+                return { ...data, uid: profile.id };
               });
               for (const profile of loaded) depositProfileCache.current[profile.uid] = profile;
               setWalletUsers(current => {

@@ -162,9 +162,12 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // FINAL CATALOG LOCK. Client SDK writes are denied.
+    // Admin SDK bypasses rules, so bot.js also rejects every catalog mutation
+    // at the server API boundary while CATALOG_OPERATIONS_PAUSED is true.
     match /services/{serviceId} {
       allow read: if true;
-      allow create, update, delete: if false;
+      allow write: if false;
     }
 
     // Supplier products are staged for admin review only; they are not store services.

@@ -10,6 +10,7 @@ const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
 const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf";
 const CATALOG_OPERATIONS_PAUSED = true;
+const ALAYHAMCELL_IMPORT_ALLOWLIST = require("./ALAYHAMCELL_IMPORT_ALLOWLIST.json");
 // Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
 const pollIntervalMs = Math.max(10 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 15 * 60 * 1000));
 
@@ -666,6 +667,108 @@ app.get("/api/alayhamcell/products", requireStoreAdmin, async (_req, res) => {
     const products = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : [];
     return res.status(200).json({ ok: true, data: products, currency });
   } catch (err) { return handleAlayhamError(res, err); }
+});
+
+
+function normalizeAlayhamAllowlistName(value) {
+  return String(value || "").normalize("NFKC").trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+}
+function extractAlayhamCategoryProducts(payload) {
+  if (Array.isArray(payload)) return payload;
+  for (const key of ["products", "data", "items", "content", "services"]) {
+    if (Array.isArray(payload?.[key])) return payload[key];
+  }
+  for (const key of ["data", "content", "result"]) {
+    const nested = payload?.[key];
+    if (nested && typeof nested === "object") {
+      for (const child of ["products", "items", "services"]) if (Array.isArray(nested[child])) return nested[child];
+    }
+  }
+  return [];
+}
+function isAlayhamReviewAllowed(category, item) {
+  const name = normalizeAlayhamAllowlistName(item?.name ?? item?.product_name ?? item?.title);
+  if (!name) return false;
+  const exact = (category.allowedNames || []).some(value => normalizeAlayhamAllowlistName(value) === name);
+  if (exact) return true;
+  const includes = (category.allowedNameIncludes || []).some(value => name.includes(normalizeAlayhamAllowlistName(value)));
+  if (!includes) return false;
+  if (category.id === 39) {
+    const price = Number(item?.price);
+    return Number.isFinite(price) && (category.allowedPricesUSD || []).some(value => Math.abs(Number(value) - price) < 0.000001);
+  }
+  return category.id === 50 && name.includes("canva");
+}
+
+// Explicit, review-only import. It fetches only the eight user-approved supplier categories,
+// applies the server-side allowlist, and writes only pending records to supplierCatalogStaging.
+app.post("/api/alayhamcell/review-import", requireStoreAdmin, async (req, res) => {
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  if (!ensureTargetFirebaseProject(res)) return;
+  const requested = req.body?.categoryIds;
+  const allowedCategories = ALAYHAMCELL_IMPORT_ALLOWLIST.categories || [];
+  if (!Array.isArray(requested) || requested.length !== allowedCategories.length ||
+      new Set(requested.map(String)).size !== allowedCategories.length ||
+      allowedCategories.some(category => !requested.map(String).includes(String(category.id)))) {
+    return res.status(400).json({ ok: false, error: "يجب طلب الأقسام الثمانية المعتمدة فقط." });
+  }
+  try {
+    const totals = [];
+    let batch = db.batch();
+    let writes = 0;
+    let imported = 0;
+    let excludedUnavailable = 0;
+    let excludedNotAllowed = 0;
+    let excludedInvalid = 0;
+    for (const category of allowedCategories) {
+      const payload = await alayhamGet("/client/api/content/" + encodeURIComponent(String(category.id)));
+      const products = extractAlayhamCategoryProducts(payload);
+      let categoryImported = 0;
+      for (const item of products) {
+        if (!isAlayhamReviewAllowed(category, item)) { excludedNotAllowed++; continue; }
+        const available = !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false");
+        if (!available) { excludedUnavailable++; continue; }
+        const supplierId = String(item.id ?? item.product_id ?? "").trim();
+        if (!/^[-A-Za-z0-9_:.]{1,160}$/.test(supplierId)) { excludedInvalid++; continue; }
+        const safeId = supplierId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+        const ref = db.collection("supplierCatalogStaging").doc("alayhamcell-" + safeId);
+        batch.set(ref, {
+          provider: "alayhamcell",
+          providerProductId: supplierId,
+          sourceCategoryId: Number(category.id),
+          categoryName: category.name,
+          name: String(item.name ?? item.product_name ?? item.title ?? "").trim(),
+          supplierImageUrl: item.image_url || item.image || item.imageUrl || null,
+          supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
+          supplierCurrency: String(item.currency || item.currency_code || alayhamCurrency() || "UNKNOWN").toUpperCase(),
+          available: true,
+          productType: item.product_type === undefined ? null : String(item.product_type),
+          parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
+          params: item.params ?? null,
+          qtyValues: item.qty_values ?? null,
+          reviewStatus: "pending_review",
+          approvedForPublish: false,
+          importedAt: admin.firestore.FieldValue.serverTimestamp(),
+          importedBy: req.storeAdminUid
+        }, { merge: true });
+        writes++; imported++; categoryImported++;
+        if (writes >= 400) { await batch.commit(); batch = db.batch(); writes = 0; }
+      }
+      totals.push({ categoryId: category.id, categoryName: category.name, supplierProducts: products.length, savedForReview: categoryImported });
+    }
+    if (writes) await batch.commit();
+    return res.status(200).json({
+      ok: true, reviewOnly: true, published: false, imported,
+      excludedUnavailable, excludedNotAllowed, excludedInvalid, categories: totals,
+      message: "تم الحفظ في قائمة المراجعة فقط؛ لم يتم إنشاء أو تعديل أي خدمة منشورة."
+    });
+  } catch (err) {
+    console.error("AlayhamCell allowlisted review import failed:", err.code || err.name || "Error");
+    if (String(err.code || "").includes("8") || String(err.code || "").toLowerCase().includes("resource-exhausted")) {
+      return res.status(503).json({ ok: false, error: "توقّف الحفظ بسبب حد استخدام Firestore. قد تكون بعض الدفعات السابقة قد حُفظت في قائمة المراجعة؛ لم تُنشر أي خدمة." });
+    }
+    return handleAlayhamError(res, err);
+  }
 });
 
 app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, res) => {

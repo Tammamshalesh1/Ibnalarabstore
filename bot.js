@@ -755,7 +755,7 @@ async function readCatalogFile(kind) {
   const path = catalogFilePath(kind);
   try {
     const file = await githubCatalogRequest(path + "?ref=" + encodeURIComponent(CATALOG_GITHUB_BRANCH));
-    const decoded = Buffer.from(String(file.content || "").replace(/\\n/g, ""), "base64").toString("utf8");
+    const decoded = Buffer.from(String(file.content || "").replace(/\s/g, ""), "base64").toString("utf8");
     const payload = JSON.parse(decoded);
     if (!payload || payload.schemaVersion !== 1 || !Array.isArray(payload.products)) throw new Error("Stored catalog JSON schema is invalid.");
     return { payload, sha: file.sha };

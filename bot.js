@@ -108,12 +108,14 @@ async function readPublishedPublicServicesCatalog() {
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
-  res.setHeader("Cache-Control", CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=60");
+  res.setHeader("Cache-Control", CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=300, stale-while-revalidate=3600");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   if (CATALOG_OPERATIONS_PAUSED) {
-    publicServicesCache.data = [];
-    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
-    return res.status(200).json({ ok: true, data: [], paused: true });
+    // Preserve any in-memory snapshot and never access Firestore in paused mode.
+    if (Array.isArray(publicServicesCache.data) && publicServicesCache.data.length > 0) {
+      return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true, stale: true, paused: true });
+    }
+    return res.status(503).json({ ok: false, paused: true, error: "تحديث كتالوج الخدمات متوقف مؤقتاً." });
   }
   if (!db) return res.status(503).json({ ok: false, error: "كتالوج الخدمات غير متاح مؤقتاً." });
   if (publicServicesCache.data && Date.now() < publicServicesCache.expiresAt) {

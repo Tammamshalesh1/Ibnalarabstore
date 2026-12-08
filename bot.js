@@ -659,6 +659,22 @@ async function alayhamGet(path) {
   }
 }
 
+function extractAlayhamSupplierCurrency(profile) {
+  const queue = [profile];
+  const seen = new Set();
+  while (queue.length) {
+    const value = queue.shift();
+    if (!value || typeof value !== "object" || seen.has(value)) continue;
+    seen.add(value);
+    const currency = value.currency ?? value.currency_code ?? value.currencyCode;
+    if (typeof currency === "string" && currency.trim()) return currency.trim().toUpperCase();
+    for (const key of ["data", "profile", "result"]) {
+      if (value[key] && typeof value[key] === "object") queue.push(value[key]);
+    }
+  }
+  return "";
+}
+
 function handleAlayhamError(res, err) {
   const status = Number(err.statusCode) || (err.name === "AbortError" ? 504 : 502);
   console.error("AlayhamCell read request failed:", status, err.name || "Error");
@@ -716,8 +732,8 @@ app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_r
       console.warn("AlayhamCell supplier currency lookup failed:", err.statusCode || err.name || "Error");
       return null;
     });
-    const supplierCurrency = String(profile?.currency ?? profile?.currency_code ?? "").trim();
-    return res.status(200).json({ ok: true, data: products, count: products.length, supplierCurrency });
+    const supplierCurrency = extractAlayhamSupplierCurrency(profile);
+    return res.status(200).json({ ok: true, data: products, count: products.length, supplierCurrency, currencyDetected: Boolean(supplierCurrency) });
   } catch (err) { return handleAlayhamError(res, err); }
 });
 
@@ -805,7 +821,22 @@ function validateCatalogPayload(body) {
 async function handleCatalogFileRead(kind, req, res) {
   try {
     const result = await readCatalogFile(kind);
-    return res.status(200).json({ ok: true, data: result.payload, count: result.payload.products.length });
+    let supplierCurrency = "";
+    let currencyDetected = false;
+    if (kind === "draft") {
+      // The saved draft may predate currency detection. Refresh only the supplier
+      // account currency on demand; this is a read-only supplier request, not Firestore.
+      const profile = await alayhamGet("/client/api/profile").catch(err => {
+        console.warn("AlayhamCell draft currency lookup failed:", err.statusCode || err.name || "Error");
+        return null;
+      });
+      supplierCurrency = extractAlayhamSupplierCurrency(profile);
+      currencyDetected = Boolean(supplierCurrency);
+    }
+    return res.status(200).json({
+      ok: true, data: result.payload, count: result.payload.products.length,
+      ...(kind === "draft" ? { supplierCurrency, currencyDetected } : {})
+    });
   } catch (err) {
     console.warn("Private catalog file read failed:", kind, err.statusCode || err.name);
     return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "تعذر قراءة القائمة." });
@@ -843,7 +874,7 @@ app.get("/api/alayhamcell/products", requireStoreAdmin, async (_req, res) => {
     // Prefer an explicit server-side override; otherwise detect the supplier account currency.
     // Product-level currency fields remain authoritative in the admin UI when present.
     const profile = await alayhamGet("/client/api/profile").catch(() => null);
-    const currency = alayhamCurrency() || profile?.currency || profile?.currency_code || "";
+    const currency = alayhamCurrency() || extractAlayhamSupplierCurrency(profile);
     const products = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : [];
     return res.status(200).json({ ok: true, data: products, currency });
   } catch (err) { return handleAlayhamError(res, err); }

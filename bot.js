@@ -628,7 +628,18 @@ async function alayhamGet(path) {
       headers: { "api-token": apiToken, "Accept": "application/json" },
       signal: controller.signal
     });
+    const declaredLength = Number(response.headers.get("content-length") || 0);
+    if (declaredLength > 12 * 1024 * 1024) {
+      const error = new Error("AlayhamCell response exceeded the 12 MB safety limit.");
+      error.statusCode = 502;
+      throw error;
+    }
     const bodyText = await response.text();
+    if (Buffer.byteLength(bodyText, "utf8") > 12 * 1024 * 1024) {
+      const error = new Error("AlayhamCell response exceeded the 12 MB safety limit.");
+      error.statusCode = 502;
+      throw error;
+    }
     let data;
     try { data = JSON.parse(bodyText); }
     catch (_) {
@@ -656,6 +667,51 @@ function handleAlayhamError(res, err) {
     error: err.name === "AbortError" ? "انتهت مهلة الاتصال بمورّد AlayhamCell." : String(err.message || "تعذر الاتصال بمورّد AlayhamCell.").slice(0, 180)
   });
 }
+
+// Quota-safe supplier catalog access: explicit server-side UID allowlist; no Firestore profile reads.
+const alayhamCatalogAdminUids = new Set(String(process.env.ALAYHAMCELL_ADMIN_UIDS || "").split(",").map(value => value.trim()).filter(Boolean));
+const alayhamCatalogReadLimits = new Map();
+
+async function requireAlayhamCatalogAdmin(req, res, next) {
+  try {
+    if (!alayhamCatalogAdminUids.size) return res.status(503).json({ ok: false, error: "قائمة مديري كتالوج المورد غير مضبوطة على الخادم." });
+    const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
+    if (!match) return res.status(401).json({ ok: false, error: "سجّل الدخول أولاً." });
+    const decoded = await admin.auth().verifyIdToken(match[1], true);
+    if (!alayhamCatalogAdminUids.has(decoded.uid)) return res.status(403).json({ ok: false, error: "ليس لديك تصريح لقراءة كتالوج المورد." });
+    const now = Date.now();
+    const previous = alayhamCatalogReadLimits.get(decoded.uid) || 0;
+    if (now - previous < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل طلب كتالوج المورد مرة أخرى." });
+    alayhamCatalogReadLimits.set(decoded.uid, now);
+    req.alayhamAdminUid = decoded.uid;
+    next();
+  } catch (err) {
+    console.warn("AlayhamCell catalog authentication failed:", err.code || err.name || "Error");
+    return res.status(401).json({ ok: false, error: "تعذر التحقق من جلسة المدير. سجّل الدخول مجدداً." });
+  }
+}
+
+app.use("/api/admin/alayhamcell", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (req.method !== "GET") return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
+});
+
+app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const data = await alayhamGet("/client/api/products");
+    const products = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products
+      : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : null;
+    if (!products) return res.status(502).json({ ok: false, error: "استجابة المورد لا تحتوي على قائمة منتجات معروفة." });
+    if (products.length > 5000) return res.status(502).json({ ok: false, error: "قائمة المورد تجاوزت الحد الآمن للعرض؛ لم يتم تحميلها." });
+    return res.status(200).json({ ok: true, data: products, count: products.length });
+  } catch (err) { return handleAlayhamError(res, err); }
+});
 
 app.get("/api/alayhamcell/profile", requireStoreAdmin, async (_req, res) => {
   try {

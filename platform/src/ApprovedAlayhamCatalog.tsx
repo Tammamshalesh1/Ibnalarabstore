@@ -1,0 +1,253 @@
+import { useMemo, useState } from "react";
+
+type CatalogProduct = {
+  id: string;
+  name: string;
+  nameAr?: string;
+  category: string;
+  supplierPrice: number;
+  currency: string;
+  imageUrl?: string;
+  available: boolean;
+  profitPercent?: number;
+  productType?: string;
+  parentId?: string;
+  params?: unknown;
+  qtyValues?: unknown;
+  raw?: Record<string, unknown>;
+};
+
+type ApprovedProduct = CatalogProduct & {
+  profitPercent: number;
+  customerPrice: number;
+};
+
+const money = (value: number, currency: string) =>
+  new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(value) + " " + currency;
+
+function parseProducts(payload: any): CatalogProduct[] {
+  const rows = Array.isArray(payload) ? payload
+    : Array.isArray(payload?.products) ? payload.products
+    : Array.isArray(payload?.data) ? payload.data
+    : Array.isArray(payload?.items) ? payload.items : [];
+  const seen = new Set<string>();
+  return rows.map((item: any, index: number) => {
+    const id = String(item?.id ?? item?.providerProductId ?? item?.provider_product_id ?? "").trim();
+    const priceValue = item?.supplierPrice ?? item?.supplier_price ?? item?.price;
+    const currency = String(item?.currency ?? item?.currency_code ?? item?.supplierCurrency ?? item?.supplier_currency ?? "").trim();
+    const supplierPrice = Number(priceValue);
+    const name = String(item?.name ?? item?.title ?? item?.product_name ?? "").trim();
+    const key = id || "missing-" + index;
+    if (seen.has(key)) throw new Error("ملف الكتالوج يحتوي على معرّفات منتجات مكررة: " + key);
+    seen.add(key);
+    return {
+      id,
+      name,
+      nameAr: String(item?.nameAr ?? item?.name_ar ?? "").trim(),
+      category: String(item?.category_name ?? item?.categor_name ?? item?.category ?? item?.categoryName ?? "غير مصنف"),
+      supplierPrice,
+      currency,
+      imageUrl: String(item?.imageUrl ?? item?.image_url ?? item?.image ?? item?.photo_url ?? ""),
+      available: !(item?.available === false || item?.available === 0 || item?.available === "0" || item?.available === "false" || item?.status === "unavailable"),
+      profitPercent: item?.profitPercent == null ? undefined : Number(item.profitPercent),
+      productType: String(item?.product_type ?? item?.productType ?? ""),
+      parentId: String(item?.parent_id ?? item?.parentId ?? ""),
+      params: item?.params ?? null,
+      qtyValues: item?.qty_values ?? item?.qtyValues ?? null,
+      raw: item && typeof item === "object" ? item : {}
+    };
+  });
+}
+
+export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; getIdToken: (forceRefresh?: boolean) => Promise<string> } | null }) {
+  const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [mode, setMode] = useState<"global" | "per_product">("global");
+  const [globalPercent, setGlobalPercent] = useState("");
+  const [productPercents, setProductPercents] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [existingCount, setExistingCount] = useState(0);
+
+  const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort(), [products]);
+  const visibleProducts = useMemo(() => products.filter(product => {
+    const term = search.trim().toLowerCase();
+    return (category === "all" || product.category === category) &&
+      (!term || [product.id, product.name, product.category, product.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
+  }), [products, search, category]);
+
+  async function loadApprovedFile() {
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/catalog/approved-products.json", { cache: "no-store" });
+      if (!response.ok) throw new Error("تعذر قراءة ملف المنتجات المعتمدة من نسخة الموقع الحالية.");
+      const payload = await response.json();
+      const parsed = parseProducts(payload);
+      const pricing = payload?.pricing || {};
+      setProducts(parsed);
+      setExistingCount(parsed.length);
+      setMode(pricing.mode === "per_product" ? "per_product" : "global");
+      setGlobalPercent(pricing.globalProfitPercent == null ? "" : String(pricing.globalProfitPercent));
+      setProductPercents(Object.fromEntries(parsed.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
+      setSelectedIds(parsed.map(p => p.id).filter(Boolean));
+      setNotice("تم تحميل " + parsed.length + " منتجاً من ملف JSON الحالي. هذه قراءة من ملفات الموقع فقط ولا تتصل بقاعدة البيانات.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تحميل الملف.");
+    } finally { setLoading(false); }
+  }
+
+  async function fetchSupplierCatalog() {
+    if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/products", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كتالوج المورد.");
+      const parsed = parseProducts(result.data);
+      if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
+      setProducts(parsed); setSelectedIds([]); setProductPercents({}); setExistingCount(0);
+      setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد للعرض والاختيار فقط. لم يتم حفظها في Firebase أو اعتمادها للعملاء.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر الاتصال بمورّد AlayhamCell.");
+    } finally { setLoading(false); }
+  }
+
+  async function importSupplierFile(file?: File) {
+    if (!file) return;
+    setError(""); setNotice("");
+    try {
+      const payload = JSON.parse(await file.text());
+      const parsed = parseProducts(payload);
+      if (!parsed.length) throw new Error("لم أجد قائمة منتجات مفهومة داخل الملف.");
+      setProducts(parsed);
+      setSelectedIds([]);
+      setProductPercents({});
+      setExistingCount(0);
+      setNotice("تم تحميل " + parsed.length + " منتجاً من الملف المحلي. لم يتم الاتصال بالمورد أو حفظ أي شيء في Firebase.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ملف JSON غير صالح.");
+    }
+  }
+
+  function exportApproved() {
+    setError(""); setNotice("");
+    const chosen = products.filter(product => selectedIds.includes(product.id));
+    if (!chosen.length) { setError("حدد منتجاً واحداً على الأقل."); return; }
+    const invalid: string[] = [];
+    const approved: ApprovedProduct[] = chosen.map(product => {
+      const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
+      const percent = Number(rawPercent);
+      if (!product.id || !product.name || !product.nameAr?.trim() || !product.available || !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 ||
+          !product.currency || !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500) {
+        invalid.push(product.name || product.id || "منتج بدون معرّف");
+        return null as any;
+      }
+      const customerPrice = Number((product.supplierPrice * (1 + percent / 100)).toFixed(6));
+      return { ...product, profitPercent: percent, customerPrice };
+    }).filter(Boolean);
+    if (invalid.length) {
+      setError("لم يتم تجهيز الملف. تأكد من توفر المنتج وإدخال الاسم العربي وسعر المورد وعملته ونسبة ربح صحيحة (0–500%) لهذه المنتجات: " + invalid.slice(0, 8).join("، ") + (invalid.length > 8 ? " وغيرها." : "."));
+      return;
+    }
+    const output = {
+      schemaVersion: 1,
+      provider: "alayhamcell",
+      updatedAt: new Date().toISOString(),
+      pricing: {
+        mode,
+        ...(mode === "global" ? { globalProfitPercent: Number(globalPercent) } : {})
+      },
+      products: approved.map(product => ({
+        id: product.id,
+        providerProductId: product.id,
+        name: product.name,
+        nameAr: product.nameAr || "",
+        category: product.category,
+        imageUrl: product.imageUrl || "",
+        supplierPrice: product.supplierPrice,
+        currency: product.currency,
+        customerPrice: product.customerPrice,
+        ...(mode === "per_product" ? { profitPercent: product.profitPercent } : {}),
+        available: product.available,
+        productType: product.productType || "",
+        parentId: product.parentId || "",
+        params: product.params ?? null,
+        qtyValues: product.qtyValues ?? null
+      }))
+    };
+    const blob = new Blob([JSON.stringify(output, null, 2) + "\n"], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "approved-products.json";
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+    setNotice("تم تجهيز ملف JSON وفيه " + approved.length + " منتج معتمد. استبدل به platform/public/catalog/approved-products.json في فرع المشروع ليدخل ضمن مراجعة GitHub. لم يتم النشر أو تعديل Firebase.");
+  }
+
+  return <>
+    <h3>كتالوج AlayhamCell — اعتماد انتقائي</h3>
+    <section className="page-card">
+      <h4>مصدر المنتجات</h4>
+      <p className="muted">يجلب الاتصال المباشر المنتجات عبر خادم Render بعد التحقق من هوية المدير وقائمة السماح على الخادم. مفتاح المورد لا يصل إلى المتصفح، ولا تُقرأ مستندات Firestore لهذا التحقق. الجلب للعرض فقط ولا يعتمد المنتجات أو يحفظها.</p>
+      <div className="service-actions">
+        <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>{loading ? "جارٍ الاتصال بالمورد..." : "جلب كتالوج المورد مباشرة"}</button>
+        <label className="secondary small">استيراد ملف كتالوج المورد JSON<input type="file" accept=".json,application/json" onChange={event => { void importSupplierFile(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
+        <button type="button" className="secondary" disabled={loading} onClick={() => void loadApprovedFile()}>{loading ? "جارٍ التحميل..." : "تحميل ملف المنتجات المعتمدة الحالي"}</button>
+      </div>
+      <p className="muted">المنتجات الموجودة حالياً في ملف الاعتماد: {existingCount.toLocaleString("ar")}.</p>
+    </section>
+    <section className="page-card">
+      <h4>سياسة الربح</h4>
+      <div className="two">
+        <label className="checkbox-label"><input type="radio" name="approved-pricing-mode" checked={mode === "global"} onChange={() => setMode("global")} /> نسبة موحدة لكل المنتجات المحددة</label>
+        <label className="checkbox-label"><input type="radio" name="approved-pricing-mode" checked={mode === "per_product"} onChange={() => setMode("per_product")} /> نسبة مستقلة لكل منتج</label>
+      </div>
+      {mode === "global" ? <label>نسبة الربح العامة (%)<input type="number" min="0" max="500" step="0.01" value={globalPercent} onChange={event => setGlobalPercent(event.target.value)} placeholder="مثال: 20" /></label>
+        : <p className="muted">أدخل نسبة الربح بجانب كل منتج تريد اعتماده. لا تُستخدم النسبة العامة في هذا الوضع.</p>}
+      <p className="muted">سعر العميل = سعر المورد × (1 + نسبة الربح ÷ 100). عملة المنتج تبقى كما وردت من المورد، ولا يوجد تحويل عملات.</p>
+    </section>
+    <section className="page-card">
+      <h4>استعراض واختيار المنتجات</h4>
+      <div className="two">
+        <label>بحث بالاسم أو المعرّف أو النوع<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="ابحث عن منتج..." /></label>
+        <label>القسم<select value={category} onChange={event => setCategory(event.target.value)}><option value="all">كل الأقسام</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+      </div>
+      <div className="admin-orders-total">
+        <strong>المنتجات: {visibleProducts.length} · المحدد: {selectedIds.length}</strong>
+        <button type="button" className="secondary small" disabled={!visibleProducts.length} onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...visibleProducts.map(p => p.id).filter(Boolean)])))}>تحديد النتائج الظاهرة</button>
+        <button type="button" className="secondary small" onClick={() => setSelectedIds([])}>إلغاء التحديد</button>
+      </div>
+      {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>الاسم العربي للعرض</th><th>سعر المورد</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل المتوقع</th><th>التوفر</th></tr></thead>
+        <tbody>{visibleProducts.map(product => {
+          const rawPercent = mode === "global" ? globalPercent : productPercents[product.id] ?? "";
+          const percent = Number(rawPercent);
+          const valid = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 && Boolean(product.currency);
+          const customerPrice = valid ? product.supplierPrice * (1 + percent / 100) : null;
+          return <tr key={product.id || product.name}>
+            <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || !product.available} onChange={event => setSelectedIds(current => event.target.checked ? [...current, product.id] : current.filter(id => id !== product.id))} /></td>
+            <td><strong>{product.name || "بدون اسم"}</strong><div className="muted">{product.category} · {product.id || "بلا معرّف"}</div></td>
+            <td><input aria-label={"الاسم العربي " + product.name} value={product.nameAr ?? ""} onChange={event => setProducts(current => current.map(item => item.id === product.id ? { ...item, nameAr: event.target.value } : item))} placeholder="أدخل الاسم العربي" /></td>
+            <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
+            <td>{product.currency || "عملة غير محددة"}</td>
+            <td>{mode === "global" ? (globalPercent ? globalPercent + "%" : "مطلوب") : <input aria-label={"نسبة ربح " + product.name} type="number" min="0" max="500" step="0.01" value={productPercents[product.id] ?? ""} onChange={event => setProductPercents(current => ({ ...current, [product.id]: event.target.value }))} placeholder="النسبة %" />}</td>
+            <td>{customerPrice === null ? "أكمل البيانات" : money(customerPrice, product.currency)}</td>
+            <td>{product.available ? "متاح" : "غير متاح"}</td>
+          </tr>;
+        })}</tbody></table></div> : <p className="muted">لم يتم تحميل منتجات. ارفع ملف JSON للكتالوج أولاً.</p>}
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="notice">{notice}</p>}
+      <div className="service-actions"><button type="button" disabled={!selectedIds.length} onClick={exportApproved}>تجهيز ملف JSON للمنتجات المعتمدة ({selectedIds.length})</button></div>
+    </section>
+    <section className="page-card">
+      <h4>ما الذي لم يُفعّل بعد؟</h4>
+      <p className="muted">هذا التعديل يجهّز ملف الاعتماد فقط. لم يتم ربط المنتجات المعتمدة بواجهة العملاء أو مسار الطلب والدفع؛ لن تظهر كخدمات قابلة للشراء قبل مراجعة ربط الطلبات وحجز المحفظة مع أنواع منتجات المورد. جلب المورد للقراءة فقط.</p>
+    </section>
+  </>;
+}

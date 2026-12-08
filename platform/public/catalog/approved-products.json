@@ -1,7 +1,10 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "currency": "TRY",
   "updatedAt": null,
+  "pricing": {
+    "mode": "global",
+    "globalProfitPercent": null
+  },
   "products": []
 }

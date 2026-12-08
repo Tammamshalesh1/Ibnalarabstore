@@ -2427,7 +2427,7 @@ export default function App() {
             <button disabled={busy}>حفظ إعدادات تسعير API</button>
           </form>
         </section>
-      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog /> : profile?.role === "admin" && adminTab === "exchange" ? <>
+      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>
          <section className="page-card"><p className="muted">أدخل قيمة العملات مقابل دولار أمريكي واحد. مثال توضيحي فقط؛ أدخل أسعارك الفعلية قبل تفعيل التحويلات.</p>
            <form onSubmit={saveExchangeRates}>

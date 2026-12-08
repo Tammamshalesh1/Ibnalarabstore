@@ -204,6 +204,7 @@ export default function App() {
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
   const [walletUsers, setWalletUsers] = useState<Profile[]>([]);
+  const depositProfileCache = useRef<Record<string, Profile>>({});
   const [depositAmount, setDepositAmount] = useState("");
   const [depositCurrency, setDepositCurrency] = useState("TRY");
   const [depositMethod, setDepositMethod] = useState("تحويل يدوي");
@@ -508,9 +509,23 @@ export default function App() {
         // Fetch only the user profiles referenced by the visible deposit page,
         // instead of scanning the entire users collection.
         const userIds = Array.from(new Set(requests.map(item => item.userId).filter(Boolean))).slice(0, 100);
-        void Promise.all(userIds.map(uid => getDoc(doc(db, "users", uid))))
-          .then(profiles => setWalletUsers(profiles.filter(profile => profile.exists()).map(profile => profile.data() as Profile)))
-          .catch(e => setError("تعذر تحميل بيانات أصحاب الإيداعات: " + e.message));
+        const missingUserIds = userIds.filter(uid => !depositProfileCache.current[uid]);
+        if (missingUserIds.length) {
+          void Promise.all(missingUserIds.map(uid => getDoc(doc(db, "users", uid))))
+            .then(profiles => {
+              const loaded = profiles.filter(profile => profile.exists()).map(profile => {
+                const data = profile.data() as Profile;
+                return { ...data, uid: data.uid || profile.id };
+              });
+              for (const profile of loaded) depositProfileCache.current[profile.uid] = profile;
+              setWalletUsers(current => {
+                const byUid = new Map(current.map(profile => [profile.uid, profile]));
+                for (const profile of loaded) byUid.set(profile.uid, profile);
+                return Array.from(byUid.values());
+              });
+            })
+            .catch(e => setError("تعذر تحميل بيانات أصحاب الإيداعات: " + e.message));
+        }
       }, e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));
     }
     if (adminTab === "users" || adminTab === "wallets") {

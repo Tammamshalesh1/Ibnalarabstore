@@ -187,12 +187,12 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
-      const customerPrice = overrideRaw == null || overrideRaw.trim() === ""
+      const computedCustomerPrice = overrideRaw == null || overrideRaw.trim() === ""
         ? product.supplierPrice * (1 + percent / 100) : Number(overrideRaw);
       if (!product.id || !product.name || !product.available ||
           !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 || !product.currency ||
           !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500 ||
-          !Number.isFinite(customerPrice) || customerPrice <= 0) {
+          !Number.isFinite(computedCustomerPrice) || computedCustomerPrice <= 0) {
         invalid.push(product.name || product.id || "منتج بدون معرّف"); return null;
       }
       return {

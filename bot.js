@@ -659,6 +659,11 @@ async function alayhamGet(path) {
   }
 }
 
+// Verified from the supplier account page: the account balance is displayed as "tr".
+// The documented profile response does not expose a currency field, so use this
+// account-level value only when the supplier API omits a currency on the product.
+const ALAYHAMCELL_ACCOUNT_CURRENCY = "TRY";
+
 function extractAlayhamSupplierCurrency(profile) {
   const queue = [profile];
   const seen = new Set();
@@ -732,7 +737,7 @@ app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_r
       console.warn("AlayhamCell supplier currency lookup failed:", err.statusCode || err.name || "Error");
       return null;
     });
-    const supplierCurrency = extractAlayhamSupplierCurrency(profile);
+    const supplierCurrency = extractAlayhamSupplierCurrency(profile) || ALAYHAMCELL_ACCOUNT_CURRENCY;
     return res.status(200).json({ ok: true, data: products, count: products.length, supplierCurrency, currencyDetected: Boolean(supplierCurrency) });
   } catch (err) { return handleAlayhamError(res, err); }
 });
@@ -830,7 +835,7 @@ async function handleCatalogFileRead(kind, req, res) {
         console.warn("AlayhamCell draft currency lookup failed:", err.statusCode || err.name || "Error");
         return null;
       });
-      supplierCurrency = extractAlayhamSupplierCurrency(profile);
+      supplierCurrency = extractAlayhamSupplierCurrency(profile) || ALAYHAMCELL_ACCOUNT_CURRENCY;
       currencyDetected = Boolean(supplierCurrency);
     }
     return res.status(200).json({

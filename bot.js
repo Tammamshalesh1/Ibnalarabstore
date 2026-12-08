@@ -124,7 +124,12 @@ app.get("/api/store/services", async (_req, res) => {
     publicServicesCache.pending = (async () => {
       const published = await readPublishedPublicServicesCatalog();
       if (published) return published;
-      // One-time bootstrap only, used before the first successful catalog publish.
+      // Never scan the complete services collection automatically: on a large
+      // catalog this can consume thousands of reads after a cold start.
+      // A one-time bootstrap now requires an explicit server-side opt-in.
+      if (process.env.ALLOW_PUBLIC_CATALOG_BOOTSTRAP !== "true") {
+        throw new Error("Published public catalog is missing; automatic full services scan is disabled.");
+      }
       const snapshot = await db.collection("services").get();
       const services = snapshot.docs.map(item => toPublicService(item.id, item.data()));
       await publishPublicServicesCatalog(snapshot.docs.map(item => [item.id, item.data()]));
@@ -573,7 +578,7 @@ async function reconcileAlayhamOrdersBatch() {
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN || alayhamOrderCheckRunning) return;
   alayhamOrderCheckRunning = true;
   try {
-    let query = db.collection("orders").where("status", "==", "processing");
+    let query = db.collection("orders").where("status", "==", "processing").where("fulfillment", "==", "api");
     if (alayhamOrderCheckCursor) query = query.startAfter(alayhamOrderCheckCursor);
     const snapshot = await query.limit(30).get();
     if (snapshot.empty) {
@@ -1373,7 +1378,7 @@ if (bot) {
     if (!db) return ctx.reply("Firebase غير متصل.");
     try {
       const [userSnapshot, authUsers] = await Promise.all([
-        db.collection("users").get(),
+        db.collection("users").limit(100).get(),
         collectAuthUsers()
       ]);
       const authByUid = new Map(authUsers.map(user => [user.uid, user]));
@@ -1391,7 +1396,7 @@ if (bot) {
       };
       const lines = [
         "👥 فحص حسابات المستخدمين — قراءة فقط",
-        "Firestore users: " + userSnapshot.size,
+        "Firestore users (أول 100 حساب): " + userSnapshot.size,
         "Firebase Auth users: " + authUsers.length,
         ""
       ];

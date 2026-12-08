@@ -7,7 +7,7 @@ import LegalPage from "./LegalPage";
 import FaqPage from "./FaqPage";
 import {
   addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction, writeBatch
+  serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, runTransaction, writeBatch
 } from "firebase/firestore";
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
@@ -1930,102 +1930,27 @@ export default function App() {
     } finally { setAlayhamcellBusy(false); }
   }
 
-  async function importSelectedAlayhamcellProducts() {
+  async function importApprovedAlayhamcellWhitelistToReview() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
-    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
-    const selectedProducts = alayhamcellProducts.filter(item => alayhamcellSelectedIds.includes(String(item.id)));
-    if (!selectedProducts.length) { setAlayhamcellError("حدد منتجاً واحداً على الأقل قبل الاستيراد."); return; }
-    if (selectedProducts.length > 400) { setAlayhamcellError("يمكن استيراد 400 منتج كحد أقصى في الدفعة الواحدة."); return; }
+    if (!window.confirm("سيتم جلب المنتجات المطابقة لقائمة الأقسام والأسماء التي اعتمدتها فقط، وحفظها في قائمة المراجعة المنفصلة. لن تُنشأ أو تُعدّل أي خدمة منشورة، ولن تُحذف أي بيانات. قد تُستهلك قراءات وكتابات Firestore عند تنفيذ العملية. هل تريد المتابعة؟")) return;
     setAlayhamcellImportBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
-      const batch = writeBatch(db);
-      for (const item of selectedProducts) {
-        const supplierId = String(item.id);
-        const safeId = supplierId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
-        if (!safeId) throw new Error("أحد المنتجات لا يحتوي على معرّف مورد صالح.");
-        const ref = doc(db, "supplierCatalogStaging", "alayhamcell-" + safeId);
-        batch.set(ref, {
-          provider: "alayhamcell",
-          providerProductId: supplierId,
-          name: String(item.name || "منتج بدون اسم"),
-          categoryName: String(item.category_name || item.categor_name || "غير مصنف"),
-          supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
-          supplierCurrency: "TRY",
-          available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
-          productType: item.product_type === undefined ? null : String(item.product_type),
-          parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
-          params: item.params ?? null,
-          qtyValues: item.qty_values ?? null,
-          reviewStatus: "pending_review",
-          importedAt: serverTimestamp(),
-          importedBy: user.uid
-        }, { merge: true });
-      }
-      await batch.commit();
-      setAlayhamcellSelectedIds([]);
-      setAlayhamcellNotice("تم حفظ " + selectedProducts.length + " منتجاً في قائمة مراجعة AlayhamCell المنفصلة. لم تُنشأ خدمات في المتجر ولم تتغير الخدمات الحالية أو الأسعار.");
-    } catch (err) {
-      setAlayhamcellError(err instanceof Error ? err.message : "تعذر حفظ المنتجات في قائمة المراجعة.");
-    } finally { setAlayhamcellImportBusy(false); }
-  }
-
-
-  async function importAllAlayhamcellProducts() {
-    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
-    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!alayhamcellProducts.length) { setAlayhamcellError("حدّث كتالوج المورد أولاً."); return; }
-    const ids = alayhamcellProducts.map((item, index) => {
-      if (item.id === undefined || item.id === null || String(item.id).trim() === "") throw new Error("المنتج رقم " + (index + 1) + " لا يحتوي على معرّف مورد؛ أوقفنا الاستيراد لحماية البيانات.");
-      return String(item.id);
-    });
-    if (new Set(ids).size !== ids.length) { setAlayhamcellError("توجد معرّفات مكررة في استجابة المورد؛ لم يبدأ الاستيراد."); return; }
-    setAlayhamcellImportBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
-    let imported = 0;
-    try {
-      for (let offset = 0; offset < alayhamcellProducts.length; offset += 400) {
-        const chunk = alayhamcellProducts.slice(offset, offset + 400);
-        const batch = writeBatch(db);
-        for (const item of chunk) {
-          const supplierId = String(item.id);
-          const safeId = supplierId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
-          if (!safeId) throw new Error("أحد المنتجات لا يحتوي على معرّف مورد صالح.");
-          const ref = doc(db, "supplierCatalogStaging", "alayhamcell-" + safeId);
-          batch.set(ref, {
-            provider: "alayhamcell",
-            providerProductId: supplierId,
-            name: String(item.name || "منتج بدون اسم"),
-            categoryName: String(item.category_name || item.categor_name || "غير مصنف"),
-            supplierImageUrl: getAlayhamcellImageUrl(item) || null,
-            supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
-            supplierCurrency: "TRY",
-            available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
-            productType: item.product_type === undefined ? null : String(item.product_type),
-            parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
-            params: item.params ?? null,
-            qtyValues: item.qty_values ?? null,
-            reviewStatus: "pending_review",
-            importedAt: serverTimestamp(),
-            importedBy: user.uid
-          }, { merge: true });
-        }
-        await batch.commit();
-        imported += chunk.length;
-        setAlayhamcellNotice("جارٍ حفظ الكتالوج في قائمة المراجعة: " + imported + " من " + alayhamcellProducts.length + "...");
-      }
       const idToken = await user.getIdToken();
-      const cleanupResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/replace-catalog", {
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/review-import", {
         method: "POST",
         headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ confirmation: "REPLACE_ALL_OLD_CATALOGS_AND_SERVICES" })
+        body: JSON.stringify({ categoryIds: [3, 14, 15, 17, 785, 39, 50, 748] })
       });
-      const cleanupResult = await cleanupResponse.json();
-      if (!cleanupResponse.ok || cleanupResult?.ok !== true) {
-        throw new Error("تم حفظ كتالوج AlayhamCell (" + imported + " منتجاً)، لكن لم يكتمل استبدال الخدمات والكتالوجات السابقة: " + String(cleanupResult?.error || "خطأ غير معروف"));
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || result?.reviewOnly !== true || result?.published !== false) {
+        throw new Error(result?.error || "لم يكتمل الحفظ الآمن في قائمة المراجعة.");
       }
-      setAlayhamcellSelectedIds([]);
-      setAlayhamcellNotice("اكتمل استيراد " + imported + " منتجاً إلى AlayhamCell. حُذف " + Number(cleanupResult.deletedServices || 0) + " خدمة قديمة و" + Number(cleanupResult.deletedStaging || 0) + " سجل كتالوج قديم. بقيت طلبات العملاء ومحافظهم وإيداعاتهم دون تغيير.");
+      const summary = (Array.isArray(result.categories) ? result.categories : [])
+        .map((item: any) => String(item.categoryName) + ": " + Number(item.savedForReview || 0).toLocaleString("ar"))
+        .join(" · ");
+      setAlayhamcellNotice("تم حفظ " + Number(result.imported || 0).toLocaleString("ar") + " منتجاً للمراجعة فقط. استُبعد غير المتاح: " + Number(result.excludedUnavailable || 0).toLocaleString("ar") + "، وخارج القائمة المعتمدة: " + Number(result.excludedNotAllowed || 0).toLocaleString("ar") + "، والمعرّفات غير الصالحة: " + Number(result.excludedInvalid || 0).toLocaleString("ar") + ". " + summary + ". لم يتم نشر أي خدمة.");
     } catch (err) {
-      setAlayhamcellError((err instanceof Error ? err.message : "تعذر حفظ المنتجات.") + " تم حفظ " + imported + " منتجاً قبل التوقف؛ يمكن إعادة المحاولة بأمان.");
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر حفظ المنتجات في قائمة المراجعة.");
     } finally { setAlayhamcellImportBusy(false); }
   }
 
@@ -2163,14 +2088,13 @@ export default function App() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
     setSavedAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
-      const snapshot = await getDocs(collection(db, "supplierCatalogStaging"));
+      const snapshot = await getDocs(query(collection(db, "supplierCatalogStaging"), where("provider", "==", "alayhamcell"), limit(100)));
       const products = snapshot.docs
         .map(item => ({ id: item.id, ...item.data() }))
-        .filter((item: any) => item.provider === "alayhamcell")
         .sort((a: any, b: any) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
       setSavedAlayhamcellProducts(products);
       setSavedAlayhamcellPage(1);
-      setAlayhamcellNotice("تمت قراءة المنتجات المحفوظة فعلياً من قاعدة البيانات: " + products.length.toLocaleString("ar") + " منتجاً.");
+      setAlayhamcellNotice("تمت قراءة " + products.length.toLocaleString("ar") + " سجلاً كحد أقصى من قائمة المراجعة لتقليل استهلاك Firestore.");
     } catch (err) {
       setAlayhamcellError(err instanceof Error ? err.message : "تعذرت قراءة قائمة المنتجات المحفوظة.");
     } finally { setSavedAlayhamcellBusy(false); }
@@ -2666,11 +2590,9 @@ export default function App() {
         <section className="page-card">
           <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. المنتجات هنا لا تظهر للعملاء ولا تتحول إلى خدمات قابلة للشراء تلقائياً.</p>
           <div className="service-actions">
-            <button type="button" disabled={alayhamcellBusy} onClick={() => loadAlayhamcellData("products")}>{alayhamcellBusy ? "جارٍ جلب الكتالوج..." : "تحديث كتالوج المورد"}</button>
-            <button type="button" className="secondary" disabled={CATALOG_OPERATIONS_PAUSED || !alayhamcellSelectedIds.length || alayhamcellImportBusy} onClick={importSelectedAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ حفظ المنتجات..." : "حفظ المحدد في قائمة المراجعة (" + alayhamcellSelectedIds.length + ")"}</button>
-            <button type="button" disabled={CATALOG_OPERATIONS_PAUSED || !alayhamcellProducts.length || alayhamcellImportBusy} onClick={importAllAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ استيراد الكتالوج..." : "استيراد جميع المنتجات (" + alayhamcellProducts.length + ")"}</button>
-            <button type="button" className="secondary" disabled={!alayhamcellSelectedIds.length} onClick={() => setAlayhamcellSelectedIds([])}>إلغاء التحديد</button>
+            <button type="button" disabled={alayhamcellImportBusy} onClick={importApprovedAlayhamcellWhitelistToReview}>{alayhamcellImportBusy ? "جارٍ جلب وحفظ الأقسام المعتمدة..." : "استيراد الأقسام والخدمات المعتمدة إلى قائمة المراجعة"}</button>
           </div>
+          <p className="muted">الاستيراد مقيد من الخادم بقائمة الأسماء المعتمدة في ملف ALAYHAMCELL_IMPORT_ALLOWLIST.json. لا يوجد زر لاستيراد الكتالوج العام أو نشر المنتجات دفعة واحدة.</p>
           {alayhamcellError && <p className="error">{alayhamcellError}</p>}
           {alayhamcellNotice && <p className="notice">{alayhamcellNotice}</p>}
           {alayhamcellProducts.length > 0 ? <>
@@ -2709,8 +2631,6 @@ export default function App() {
           <p className="muted">الأسعار محفوظة بالليرة التركية TRY كما وردت من المورد. لا نضيف هامش ربح ولا نعدّل السعر تلقائياً؛ يبدأ سعر البيع بسعر المورد ويمكنك تعديله من إدارة الخدمات. المنتجات غير المتاحة أو التي لا تملك سعراً صالحاً لن تُنشر للبيع.</p>
           <div className="service-actions">
             <button type="button" disabled={savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={loadSavedAlayhamcellProducts}>{savedAlayhamcellBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
-            <button type="button" className="secondary" disabled={CATALOG_OPERATIONS_PAUSED || savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={syncAlayhamcellServiceImages}>{savedAlayhamcellBusy ? "جارٍ مزامنة الصور..." : "مزامنة صور خدمات AlayhamCell"}</button>
-            <button type="button" disabled={CATALOG_OPERATIONS_PAUSED || !savedAlayhamcellProducts.length || publishAlayhamcellBusy || savedAlayhamcellBusy} onClick={publishSavedAlayhamcellProducts}>{publishAlayhamcellBusy ? "جارٍ تجهيز الخدمات..." : "نشر منتجات AlayhamCell للعملاء"}</button>
             <button type="button" className="secondary" disabled={!savedAlayhamcellProducts.length || savedAlayhamcellBusy} onClick={exportSavedAlayhamcellCsv}>تصدير كل المنتجات المحفوظة CSV</button>
 
           </div>
@@ -2755,12 +2675,10 @@ export default function App() {
             <label>تصفية حسب القسم<select value={savedAlayhamcellCategory} onChange={e => { setSavedAlayhamcellCategory(e.target.value); setSavedAlayhamcellPage(1); }}><option value="all">كل الأقسام</option>{Array.from(new Set(savedAlayhamcellProducts.map((item: any) => String(item.categoryName || "غير مصنف")))).sort((a: string, b: string) => a.localeCompare(b, "ar")).map((category: string) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>بحث في المنتجات المحفوظة<input type="search" value={savedAlayhamcellSearch} onChange={e => { setSavedAlayhamcellSearch(e.target.value); setSavedAlayhamcellPage(1); }} placeholder="اسم المنتج أو معرّف المورد أو القسم..." /></label>
             <div className="service-actions" style={{alignItems:"center",flexWrap:"wrap"}}>
-              <label>نقل المحدد إلى قسم المتجر<select value={savedProductsTargetCategory} onChange={e=>setSavedProductsTargetCategory(e.target.value)}>{storeCategories.map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
-              <button type="button" disabled={CATALOG_OPERATIONS_PAUSED || !selectedSavedAlayhamcellIds.length || publishAlayhamcellBusy} onClick={moveSelectedSavedAlayhamcellProducts}>نقل/نشر المحدد ({selectedSavedAlayhamcellIds.length})</button>
               <button type="button" className="secondary" disabled={!selectedSavedAlayhamcellIds.length} onClick={()=>setSelectedSavedAlayhamcellIds([])}>إلغاء التحديد</button>
             </div>
             <div className="table-wrap">
-              <table><thead><tr><th>تحديد</th><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>النوع</th><th>سعر المورد TRY</th><th>التوفر</th><th>حالة النشر</th></tr></thead>
+              <table><thead><tr><th>تحديد</th><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>النوع</th><th>سعر المورد</th><th>عملة المورد</th><th>التوفر</th><th>حالة المراجعة</th></tr></thead>
                 <tbody>{savedAlayhamcellProducts.filter((item: any) => {
                   const term = savedAlayhamcellSearch.trim().toLowerCase();
                   return (savedAlayhamcellCategory === "all" || String(item.categoryName || "غير مصنف") === savedAlayhamcellCategory) && (!term || [item.providerProductId, item.name, item.categoryName, item.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
@@ -2770,9 +2688,10 @@ export default function App() {
                   <td>{item.name ?? "—"}</td>
                   <td>{item.categoryName ?? "غير مصنف"}</td>
                   <td>{item.productType ?? "—"}</td>
-                  <td>{item.supplierPrice ?? "—"} TRY</td>
+                  <td>{item.supplierPrice ?? "—"}</td>
+                  <td>{item.supplierCurrency || "غير محددة"}</td>
                   <td>{item.available ? "متاح" : "غير متاح"}</td>
-                  <td>{services.some(service => service.id === item.id) ? "منشور" : "بانتظار النشر"}</td>
+                  <td>{item.reviewStatus === "approved" ? "معتمد" : item.reviewStatus === "rejected" ? "مرفوض" : "بانتظار المراجعة"}</td>
                 </tr>)}</tbody>
               </table>
             </div>

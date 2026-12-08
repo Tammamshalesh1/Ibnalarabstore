@@ -8,6 +8,7 @@ type CatalogProduct = {
   currency: string;
   imageUrl?: string;
   available: boolean;
+  profitPercent?: number;
   productType?: string;
   parentId?: string;
   params?: unknown;
@@ -46,6 +47,7 @@ function parseProducts(payload: any): CatalogProduct[] {
       currency,
       imageUrl: String(item?.imageUrl ?? item?.image_url ?? item?.image ?? item?.photo_url ?? ""),
       available: !(item?.available === false || item?.available === 0 || item?.available === "0" || item?.available === "false" || item?.status === "unavailable"),
+      profitPercent: item?.profitPercent == null ? undefined : Number(item.profitPercent),
       productType: String(item?.product_type ?? item?.productType ?? ""),
       parentId: String(item?.parent_id ?? item?.parentId ?? ""),
       params: item?.params ?? null,

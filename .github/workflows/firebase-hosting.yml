@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - 'safety/**'
   pull_request:
     branches:
       - main

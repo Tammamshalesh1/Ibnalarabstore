@@ -160,14 +160,16 @@ async function requireStoreAdmin(req, res, next) {
     const match = authorization.match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "Authentication required." });
     const decoded = await admin.auth().verifyIdToken(match[1]);
-    const userDoc = await db.collection("users").doc(decoded.uid).get();
-    if (!userDoc.exists || !["admin", "Admin"].includes(userDoc.get("role"))) {
-      return res.status(403).json({ ok: false, error: "Administrator access required." });
-    }
+    // Apply the per-admin throttle before reading Firestore, so repeated requests
+    // cannot turn this middleware into a document-read amplifier.
     const now = Date.now();
     const previous = storeAdminReadLimits.get(decoded.uid) || 0;
     if (now - previous < 1500) return res.status(429).json({ ok: false, error: "Please wait before trying again." });
     storeAdminReadLimits.set(decoded.uid, now);
+    const userDoc = await db.collection("users").doc(decoded.uid).get();
+    if (!userDoc.exists || !["admin", "Admin"].includes(userDoc.get("role"))) {
+      return res.status(403).json({ ok: false, error: "Administrator access required." });
+    }
     req.storeAdminUid = decoded.uid;
     next();
   } catch (err) {
@@ -228,14 +230,15 @@ async function requireStoreCustomer(req, res, next) {
     const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "سجّل الدخول أولاً." });
     const decoded = await admin.auth().verifyIdToken(match[1]);
-    const userSnap = await db.collection("users").doc(decoded.uid).get();
-    if (!userSnap.exists || userSnap.get("disabled") === true) {
-      return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
-    }
+    // Throttle before the user-document lookup to avoid repeat-read amplification.
     const now = Date.now();
     const previous = storeOrderRateLimits.get(decoded.uid) || 0;
     if (now - previous < 900) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل إرسال طلب آخر." });
     storeOrderRateLimits.set(decoded.uid, now);
+    const userSnap = await db.collection("users").doc(decoded.uid).get();
+    if (!userSnap.exists || userSnap.get("disabled") === true) {
+      return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
+    }
     req.storeUid = decoded.uid;
     next();
   } catch (err) {

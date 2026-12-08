@@ -709,7 +709,15 @@ app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_r
       : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : null;
     if (!products) return res.status(502).json({ ok: false, error: "استجابة المورد لا تحتوي على قائمة منتجات معروفة." });
     if (products.length > 10000) return res.status(502).json({ ok: false, error: "قائمة المورد تجاوزت الحد الآمن للعرض؛ لم يتم تحميلها." });
-    return res.status(200).json({ ok: true, data: products, count: products.length });
+
+    // Read the currency configured on the supplier account. This is a read-only
+    // supplier API request and does not access Firestore.
+    const profile = await alayhamGet("/client/api/profile").catch(err => {
+      console.warn("AlayhamCell supplier currency lookup failed:", err.statusCode || err.name || "Error");
+      return null;
+    });
+    const supplierCurrency = String(profile?.currency ?? profile?.currency_code ?? "").trim();
+    return res.status(200).json({ ok: true, data: products, count: products.length, supplierCurrency });
   } catch (err) { return handleAlayhamError(res, err); }
 });
 

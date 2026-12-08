@@ -26,7 +26,7 @@ type ApprovedProduct = CatalogProduct & {
 const money = (value: number, currency: string) =>
   new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(value) + " " + currency;
 
-function parseProducts(payload: any): CatalogProduct[] {
+function parseProducts(payload: any, supplierCurrency = ""): CatalogProduct[] {
   const rows = Array.isArray(payload) ? payload
     : Array.isArray(payload?.products) ? payload.products
     : Array.isArray(payload?.data) ? payload.data
@@ -35,7 +35,7 @@ function parseProducts(payload: any): CatalogProduct[] {
   return rows.map((item: any, index: number) => {
     const id = String(item?.id ?? item?.providerProductId ?? item?.provider_product_id ?? "").trim();
     const priceValue = item?.supplierPrice ?? item?.supplier_price ?? item?.price;
-    const currency = String(item?.currency ?? item?.currency_code ?? item?.supplierCurrency ?? item?.supplier_currency ?? "").trim();
+    const currency = String(item?.currency || item?.currency_code || item?.supplierCurrency || item?.supplier_currency || supplierCurrency || "").trim();
     const supplierPrice = Number(priceValue);
     const name = String(item?.name ?? item?.title ?? item?.product_name ?? "").trim();
     const key = id || "missing-" + index;
@@ -115,10 +115,11 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       });
       const result = await response.json();
       if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كتالوج المورد.");
-      const parsed = parseProducts(result.data);
+      const supplierCurrency = String(result?.supplierCurrency || "").trim();
+      const parsed = parseProducts(result.data, supplierCurrency);
       if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
       setProducts(parsed); setSelectedIds([]); setProductPercents({}); setCustomerPriceOverrides({}); setExistingCount(0);
-      setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد للعرض والاختيار فقط. لم يتم حفظها في Firebase أو اعتمادها للعملاء.");
+      setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد. عملة حساب المورد: " + (supplierCurrency || "لم يحددها رد ملف الحساب") + ". استُخدمت عملة الحساب فقط للمنتجات التي لم يحدد المورد عملتها بشكل مستقل. لم يتم حفظها في Firebase أو اعتمادها للعملاء.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر الاتصال بمورّد AlayhamCell.");
     } finally { setLoading(false); }

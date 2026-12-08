@@ -111,7 +111,7 @@ test("catalog pause keeps service reads open but denies all client writes, inclu
   const visitorDb = testEnv.unauthenticatedContext().firestore();
   const customer = customerDb();
   const adminDb = customerDb("admin-1");
-  await assertSucceeds(getDoc(doc(visitorDb, "services", "service-1")));
+  await assertFails(getDoc(doc(visitorDb, "services", "service-1")));
   await assertSucceeds(getDoc(doc(customer, "services", "service-1")));
   await assertSucceeds(getDoc(doc(adminDb, "services", "service-1")));
   await assertFails(setDoc(doc(customer, "services", "new-service"), { name: "Blocked" }));

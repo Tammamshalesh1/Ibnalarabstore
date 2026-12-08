@@ -152,6 +152,8 @@ export default function App() {
   const [alayhamcellSearch, setAlayhamcellSearch] = useState("");
   const [alayhamcellCategory, setAlayhamcellCategory] = useState("all");
   const [alayhamcellShowUnavailable, setAlayhamcellShowUnavailable] = useState(false);
+  const [alayhamcellSelectedIds, setAlayhamcellSelectedIds] = useState<string[]>([]);
+  const [alayhamcellImportBusy, setAlayhamcellImportBusy] = useState(false);
   const [alayhamcellPage, setAlayhamcellPage] = useState(1);
   const [savedAlayhamcellProducts, setSavedAlayhamcellProducts] = useState<any[]>([]);
   const [savedAlayhamcellBusy, setSavedAlayhamcellBusy] = useState(false);
@@ -1927,6 +1929,46 @@ export default function App() {
     } finally { setAlayhamcellBusy(false); }
   }
 
+  async function importSelectedAlayhamcellProducts() {
+    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
+    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
+    const selectedProducts = alayhamcellProducts.filter(item => alayhamcellSelectedIds.includes(String(item.id)));
+    if (!selectedProducts.length) { setAlayhamcellError("حدد منتجاً واحداً على الأقل قبل الاستيراد."); return; }
+    if (selectedProducts.length > 400) { setAlayhamcellError("يمكن استيراد 400 منتج كحد أقصى في الدفعة الواحدة."); return; }
+    setAlayhamcellImportBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
+    try {
+      const batch = writeBatch(db);
+      for (const item of selectedProducts) {
+        const supplierId = String(item.id);
+        const safeId = supplierId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+        if (!safeId) throw new Error("أحد المنتجات لا يحتوي على معرّف مورد صالح.");
+        const ref = doc(db, "supplierCatalogStaging", "alayhamcell-" + safeId);
+        batch.set(ref, {
+          provider: "alayhamcell",
+          providerProductId: supplierId,
+          name: String(item.name || "منتج بدون اسم"),
+          categoryName: String(item.category_name || item.categor_name || "غير مصنف"),
+          supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
+          supplierCurrency: "TRY",
+          available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
+          productType: item.product_type === undefined ? null : String(item.product_type),
+          parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
+          params: item.params ?? null,
+          qtyValues: item.qty_values ?? null,
+          reviewStatus: "pending_review",
+          importedAt: serverTimestamp(),
+          importedBy: user.uid
+        }, { merge: true });
+      }
+      await batch.commit();
+      setAlayhamcellSelectedIds([]);
+      setAlayhamcellNotice("تم حفظ " + selectedProducts.length + " منتجاً في قائمة مراجعة AlayhamCell المنفصلة. لم تُنشأ خدمات في المتجر ولم تتغير الخدمات الحالية أو الأسعار.");
+    } catch (err) {
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر حفظ المنتجات في قائمة المراجعة.");
+    } finally { setAlayhamcellImportBusy(false); }
+  }
+
+
   function exportSavedAlayhamcellCsv() {
     if (!savedAlayhamcellProducts.length) { setAlayhamcellError("لا توجد منتجات محفوظة لتصديرها. اعرض المنتجات المحفوظة أولاً."); return; }
     const columns = [
@@ -2416,9 +2458,11 @@ export default function App() {
           </>}
         </section>
         <section className="page-card">
-          <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. المنتجات هنا لا تظهر للعملاء ولا تتحول إلى خدمات قابلة للشراء تلقائياً. أُزيل الاستيراد الشامل والنشر الشامل ومزامنة الصور القديمة؛ لن يُسمح بالاستيراد المحدد أو النشر حتى تطبيق قائمة السماح الحرفية المعتمدة.</p>
+          <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. افتح القسم الذي تريده وحدد المنتجات التي تختارها بنفسك؛ لا يوجد استيراد شامل. تُحفظ المنتجات المحددة في قائمة المراجعة فقط ولا تظهر للعملاء تلقائياً. النشر الشامل ومزامنة الصور القديمة ما زالا محذوفين.</p>
           <div className="service-actions">
             <button type="button" disabled={alayhamcellBusy} onClick={() => loadAlayhamcellData("products")}>{alayhamcellBusy ? "جارٍ جلب الكتالوج..." : "تحديث كتالوج المورد"}</button>
+            <button type="button" className="secondary" disabled={CATALOG_OPERATIONS_PAUSED || !alayhamcellSelectedIds.length || alayhamcellImportBusy} onClick={importSelectedAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ حفظ المنتجات..." : "حفظ المحدد في قائمة المراجعة (" + alayhamcellSelectedIds.length + ")"}</button>
+            <button type="button" className="secondary" disabled={!alayhamcellSelectedIds.length} onClick={() => setAlayhamcellSelectedIds([])}>إلغاء التحديد</button>
           </div>
           {alayhamcellError && <p className="error">{alayhamcellError}</p>}
           {alayhamcellNotice && <p className="notice">{alayhamcellNotice}</p>}
@@ -2429,14 +2473,16 @@ export default function App() {
             </div>
             <label className="checkbox-label"><input type="checkbox" checked={alayhamcellShowUnavailable} onChange={e => { setAlayhamcellShowUnavailable(e.target.checked); setAlayhamcellPage(1); }} /> عرض المنتجات غير المتاحة أيضاً</label>
             <div className="admin-orders-total">
-              <strong>المعروض: {alayhamcellFilteredProducts.length.toLocaleString("ar")} من أصل {alayhamcellProducts.length.toLocaleString("ar")}</strong>
+              <strong>المعروض: {alayhamcellFilteredProducts.length.toLocaleString("ar")} من أصل {alayhamcellProducts.length.toLocaleString("ar")} · المحدد: {alayhamcellSelectedIds.length.toLocaleString("ar")}</strong>
+              <button type="button" className="secondary small" disabled={!alayhamcellVisibleProducts.length} onClick={() => setAlayhamcellSelectedIds(current => Array.from(new Set([...current, ...alayhamcellVisibleProducts.map(item => String(item.id))])))}>تحديد الصفحة الحالية</button>
             </div>
             <div className="table-wrap">
-              <table><thead><tr><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد</th><th>النوع</th><th>التوفر</th><th>المعاملات / الكميات</th></tr></thead>
+              <table><thead><tr><th>اختيار</th><th>معرّف المورد</th><th>اسم المنتج</th><th>القسم</th><th>سعر المورد</th><th>النوع</th><th>التوفر</th><th>المعاملات / الكميات</th></tr></thead>
                 <tbody>{alayhamcellVisibleProducts.map((item: any, index: number) => {
                   const id = String(item.id ?? "missing-" + index);
                   const unavailable = item.available === false || item.available === 0 || item.available === "0" || item.available === "false";
                   return <tr key={id}>
+                    <td><input aria-label={"تحديد المنتج " + id} type="checkbox" checked={alayhamcellSelectedIds.includes(id)} onChange={e => setAlayhamcellSelectedIds(current => e.target.checked ? Array.from(new Set([...current, id])) : current.filter(value => value !== id))} /></td>
                     <td>{item.id ?? "—"}</td><td>{item.name ?? "—"}</td><td>{item.category_name ?? item.categor_name ?? "غير مصنف"}</td><td>{item.price ?? "—"}</td><td>{item.product_type ?? "—"}</td><td>{unavailable ? "غير متاح" : "متاح"}</td>
                     <td><details><summary>عرض التفاصيل</summary><small>params: {JSON.stringify(item.params ?? {})}</small><br /><small>qty_values: {JSON.stringify(item.qty_values ?? [])}</small></details></td>
                   </tr>;

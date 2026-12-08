@@ -7,7 +7,7 @@ import LegalPage from "./LegalPage";
 import FaqPage from "./FaqPage";
 import {
   addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, deleteDoc, where, runTransaction, writeBatch
+  serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, runTransaction, writeBatch
 } from "firebase/firestore";
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
@@ -449,21 +449,21 @@ export default function App() {
       setStoreCategoryOrder(Array.isArray(data.order) ? data.order.filter((v: any) => typeof v === "string") : []);
     }, e => setError("تعذر تحميل إعدادات الأقسام: " + e.message)));
     if (!isAdmin) {
-      cleanups.push(onSnapshot(collection(db, "users", user.uid, "favorites"), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "favorites"), limit(100)), snap =>
         setFavoriteServiceIds(snap.docs.map(item => item.id)),
         e => setError("تعذر تحميل الخدمات المفضلة: " + e.message)));
     } else setFavoriteServiceIds([]);
 
     // Customer pages load their own records only when opened.
     if (!isAdmin && customerPage === "orders") {
-      cleanups.push(onSnapshot(query(collection(db, "orders"), where("userId", "==", user.uid)), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "orders"), where("userId", "==", user.uid), limit(50)), snap =>
         setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
         e => setError("تعذر تحميل الطلبات: " + e.message)));
     } else if (customerPage !== "orders") setOrders([]);
 
     // Keep pending-deposit state live for order validation; this query is scoped to this customer.
     if (!isAdmin) {
-      cleanups.push(onSnapshot(query(collection(db, "depositRequests"), where("userId", "==", user.uid)), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "depositRequests"), where("userId", "==", user.uid), limit(50)), snap =>
         setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
         e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));
     } else setDepositRequests([]);
@@ -472,19 +472,19 @@ export default function App() {
       cleanups.push(onSnapshot(doc(db, "wallets", user.uid), snap =>
         setWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } }),
         e => setError("تعذر تحميل المحفظة: " + e.message)));
-      cleanups.push(onSnapshot(query(collection(db, "walletTransactions"), where("userId", "==", user.uid)), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "walletTransactions"), where("userId", "==", user.uid), limit(50)), snap =>
         setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction))),
         e => setError("تعذر تحميل سجل المحفظة: " + e.message)));
     } else setWalletTransactions([]);
 
     if (notificationOpen) {
-      cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc")), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc"), limit(50)), snap =>
         setNotifications(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)),
         e => setError("تعذر تحميل الإشعارات: " + e.message)));
-      cleanups.push(onSnapshot(query(collection(db, "announcements"), orderBy("createdAt", "desc")), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "announcements"), orderBy("createdAt", "desc"), limit(20)), snap =>
         setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)).slice(0, 20)),
         e => setError("تعذر تحميل الإعلانات: " + e.message)));
-      if (isAdmin) cleanups.push(onSnapshot(query(collection(db, "adminInbox"), orderBy("createdAt", "desc")), snap =>
+      if (isAdmin) cleanups.push(onSnapshot(query(collection(db, "adminInbox"), orderBy("createdAt", "desc"), limit(50)), snap =>
         setAdminInbox(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserNotification)).slice(0, 50)),
         e => setError("تعذر تحميل تنبيهات الإدارة: " + e.message)));
     } else {
@@ -499,20 +499,20 @@ export default function App() {
     if (!user || profile?.role !== "admin") return;
     const cleanups: Array<() => void> = [];
     if (adminTab === "orders") {
-      cleanups.push(onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc")), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(100)), snap =>
         setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
         e => setError("تعذر تحميل الطلبات: " + e.message)));
     }
     if (adminTab === "deposits") {
-      cleanups.push(onSnapshot(query(collection(db, "depositRequests"), orderBy("createdAt", "desc")), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "depositRequests"), orderBy("createdAt", "desc"), limit(100)), snap =>
         setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
         e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));
-      cleanups.push(onSnapshot(query(collection(db, "users")), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "users"), limit(100)), snap =>
         setWalletUsers(snap.docs.map(d => d.data() as Profile)),
         e => setError("تعذر تحميل بيانات أصحاب الإيداعات: " + e.message)));
     }
     if (adminTab === "users" || adminTab === "wallets") {
-      cleanups.push(onSnapshot(query(collection(db, "users")), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "users"), limit(100)), snap =>
         setWalletUsers(snap.docs.map(d => d.data() as Profile)),
         e => setError("تعذر تحميل قائمة المستخدمين: " + e.message)));
     }
@@ -1719,7 +1719,7 @@ export default function App() {
     setBusy(true); setError(""); setNotice("");
     try {
       // Check legacy requests as well as the transactional lock used for all new requests.
-      const pendingQuery = query(collection(db, "depositRequests"), where("userId", "==", user.uid));
+      const pendingQuery = query(collection(db, "depositRequests"), where("userId", "==", user.uid), where("status", "==", "pending"), limit(1));
       const pendingSnapshot = await getDocs(pendingQuery);
       if (pendingSnapshot.docs.some(d => d.data().status === "pending")) throw new Error("لديك طلب إيداع قيد المراجعة بالفعل. انتظر قبول الطلب أو رفضه قبل إرسال طلب جديد.");
       const requestRef = doc(collection(db, "depositRequests"));
@@ -2103,7 +2103,7 @@ export default function App() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
     setSavedAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
-      const snapshot = await getDocs(collection(db, "supplierCatalogStaging"));
+      const snapshot = await getDocs(query(collection(db, "supplierCatalogStaging"), where("provider", "==", "alayhamcell"), limit(100)));
       const products = snapshot.docs
         .map(item => ({ id: item.id, ...item.data() }))
         .filter((item: any) => item.provider === "alayhamcell")

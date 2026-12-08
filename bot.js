@@ -10,6 +10,8 @@ const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
 const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf";
 const CATALOG_OPERATIONS_PAUSED = true;
+// Temporarily stop non-essential background Firestore polling while project quota is protected.
+const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;
 // Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
 const pollIntervalMs = Math.max(10 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 15 * 60 * 1000));
 
@@ -31,7 +33,7 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
@@ -571,7 +573,7 @@ let alayhamOrderCheckTimer = null;
 let alayhamOrderCheckCursor = null;
 let alayhamOrderCheckRunning = false;
 async function reconcileAlayhamOrdersBatch() {
-  if (!db || !process.env.ALAYHAMCELL_API_TOKEN || alayhamOrderCheckRunning) return;
+  if (FIRESTORE_BACKGROUND_POLLING_PAUSED || !db || !process.env.ALAYHAMCELL_API_TOKEN || alayhamOrderCheckRunning) return;
   alayhamOrderCheckRunning = true;
   try {
     let query = db.collection("orders").where("status", "==", "processing");
@@ -596,6 +598,10 @@ async function reconcileAlayhamOrdersBatch() {
   }
 }
 function startAlayhamOrderReconciliation() {
+  if (FIRESTORE_BACKGROUND_POLLING_PAUSED) {
+    console.log("AlayhamCell order reconciliation is paused to protect Firestore quota.");
+    return;
+  }
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamOrderCheckTimer = setInterval(() => {
     reconcileAlayhamOrdersBatch().catch(err => console.warn("AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
@@ -1851,6 +1857,10 @@ async function start() {
   console.log("Telegram bot started in webhook mode (long polling disabled).");
   if (!db) {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
+    return;
+  }
+  if (FIRESTORE_BACKGROUND_POLLING_PAUSED) {
+    console.warn("Firestore background notification polling is paused to protect project quota; Telegram webhook remains active.");
     return;
   }
   await verifyFirebaseAuthReadAccess();

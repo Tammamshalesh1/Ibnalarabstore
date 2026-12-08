@@ -98,6 +98,10 @@ async function readPublishedPublicServicesCatalog() {
   if (!meta.exists || !meta.get("version") || !Number(meta.get("chunkCount"))) return null;
   const version = String(meta.get("version"));
   const count = Number(meta.get("chunkCount"));
+  // Bound manifest-driven reads even if a malformed document contains a huge count.
+  if (!Number.isSafeInteger(count) || count < 1 || count > 100) {
+    throw new Error("Published public catalog manifest has an invalid chunk count.");
+  }
   const refs = Array.from({ length: count }, (_, i) =>
     db.collection("publicStoreCatalogChunks").doc(version + "-" + String(i).padStart(4, "0")));
   const snaps = await db.getAll(...refs);
@@ -1654,6 +1658,7 @@ let alayhamCatalogState = null;
 let alayhamCatalogStateLoading = null;
 
 async function loadAlayhamCatalogState() {
+  if (CATALOG_OPERATIONS_PAUSED) throw new Error("AlayhamCell catalog synchronization is paused.");
   if (alayhamCatalogState) return alayhamCatalogState;
   if (alayhamCatalogStateLoading) return alayhamCatalogStateLoading;
   alayhamCatalogStateLoading = (async () => {

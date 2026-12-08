@@ -695,10 +695,10 @@ app.use("/api/admin/alayhamcell", (req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.sendStatus(204);
-  if (req.method !== "GET") return res.status(405).json({ ok: false, error: "Method not allowed." });
+  if (!["GET", "PUT"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
   next();
 });
 
@@ -708,10 +708,117 @@ app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_r
     const products = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products
       : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : null;
     if (!products) return res.status(502).json({ ok: false, error: "استجابة المورد لا تحتوي على قائمة منتجات معروفة." });
-    if (products.length > 5000) return res.status(502).json({ ok: false, error: "قائمة المورد تجاوزت الحد الآمن للعرض؛ لم يتم تحميلها." });
+    if (products.length > 10000) return res.status(502).json({ ok: false, error: "قائمة المورد تجاوزت الحد الآمن للعرض؛ لم يتم تحميلها." });
     return res.status(200).json({ ok: true, data: products, count: products.length });
   } catch (err) { return handleAlayhamError(res, err); }
 });
+
+// Private GitHub-backed catalog drafts and approvals. No Firestore access is used.
+const CATALOG_GITHUB_OWNER = "Tammamshalesh1";
+const CATALOG_GITHUB_REPO = "Ibnalarabstore";
+const CATALOG_GITHUB_BRANCH = "main";
+const CATALOG_GITHUB_DIR = "data/alayham-catalog";
+const CATALOG_FILE_LIMIT = 8 * 1024 * 1024;
+const catalogWriteLimits = new Map();
+
+function catalogFilePath(kind) {
+  return CATALOG_GITHUB_DIR + "/" + kind + "-products.json";
+}
+async function githubCatalogRequest(path, options = {}) {
+  const token = String(process.env.GITHUB_CATALOG_TOKEN || "").trim();
+  if (!token) {
+    const error = new Error("لم يتم إعداد GITHUB_CATALOG_TOKEN على Render بعد.");
+    error.statusCode = 503;
+    throw error;
+  }
+  const response = await fetch("https://api.github.com/repos/" + CATALOG_GITHUB_OWNER + "/" + CATALOG_GITHUB_REPO + "/contents/" + path.split("/").map(encodeURIComponent).join("/"), {
+    ...options,
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: "Bearer " + token,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(response.status === 404 ? "ملف القائمة غير موجود بعد." : "تعذر الوصول إلى ملف القائمة في GitHub (HTTP " + response.status + ").");
+    error.statusCode = response.status === 404 ? 404 : response.status === 409 || response.status === 422 ? 409 : 502;
+    throw error;
+  }
+  return payload;
+}
+async function readCatalogFile(kind) {
+  const path = catalogFilePath(kind);
+  try {
+    const file = await githubCatalogRequest(path + "?ref=" + encodeURIComponent(CATALOG_GITHUB_BRANCH));
+    const decoded = Buffer.from(String(file.content || "").replace(/\\n/g, ""), "base64").toString("utf8");
+    const payload = JSON.parse(decoded);
+    if (!payload || payload.schemaVersion !== 1 || !Array.isArray(payload.products)) throw new Error("Stored catalog JSON schema is invalid.");
+    return { payload, sha: file.sha };
+  } catch (err) {
+    if (err.statusCode === 404) return { payload: { schemaVersion: 1, provider: "alayhamcell", products: [] }, sha: null };
+    throw err;
+  }
+}
+async function writeCatalogFile(kind, payload) {
+  const path = catalogFilePath(kind);
+  const current = await readCatalogFile(kind);
+  const content = JSON.stringify(payload, null, 2) + "\n";
+  if (Buffer.byteLength(content, "utf8") > CATALOG_FILE_LIMIT) {
+    const error = new Error("حجم ملف القائمة تجاوز الحد الآمن.");
+    error.statusCode = 413;
+    throw error;
+  }
+  const body = {
+    message: "Replace AlayhamCell " + kind + " catalog",
+    content: Buffer.from(content, "utf8").toString("base64"),
+    branch: CATALOG_GITHUB_BRANCH,
+    ...(current.sha ? { sha: current.sha } : {})
+  };
+  await githubCatalogRequest(path, { method: "PUT", body: JSON.stringify(body) });
+  return payload.products.length;
+}
+function validateCatalogPayload(body) {
+  if (!body || body.schemaVersion !== 1 || !Array.isArray(body.products) || body.products.length > 10000) return false;
+  const seen = new Set();
+  for (const item of body.products) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const id = String(item.id || item.providerProductId || "").trim();
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    if (typeof item.name !== "string" || !Number.isFinite(Number(item.supplierPrice)) || Number(item.supplierPrice) <= 0) return false;
+  }
+  return true;
+}
+async function handleCatalogFileRead(kind, req, res) {
+  try {
+    const result = await readCatalogFile(kind);
+    return res.status(200).json({ ok: true, data: result.payload, count: result.payload.products.length });
+  } catch (err) {
+    console.warn("Private catalog file read failed:", kind, err.statusCode || err.name);
+    return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "تعذر قراءة القائمة." });
+  }
+}
+async function handleCatalogFileWrite(kind, req, res) {
+  const now = Date.now(), uid = req.alayhamAdminUid;
+  const last = catalogWriteLimits.get(uid) || 0;
+  if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
+  if (!validateCatalogPayload(req.body)) return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة أو تحتوي معرّفات مكررة أو أسعاراً غير صحيحة." });
+  catalogWriteLimits.set(uid, now);
+  try {
+    const count = await writeCatalogFile(kind, req.body);
+    return res.status(200).json({ ok: true, replaced: true, kind, count });
+  } catch (err) {
+    console.warn("Private catalog file replacement failed:", kind, err.statusCode || err.name);
+    return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "تعذر استبدال ملف القائمة." });
+  }
+}
+for (const kind of ["draft", "approved"]) {
+  app.get("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin, (req, res) => handleCatalogFileRead(kind, req, res));
+  app.put("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin, (req, res) => handleCatalogFileWrite(kind, req, res));
+}
 
 app.get("/api/alayhamcell/profile", requireStoreAdmin, async (_req, res) => {
   try {

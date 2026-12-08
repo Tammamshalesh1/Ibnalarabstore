@@ -2560,34 +2560,6 @@ export default function App() {
         <h3>كتالوج AlayhamCell</h3>
         <section className="page-card"><h4>حالة الكتالوج: متوقف</h4><p className="muted">{CATALOG_PAUSED_MESSAGE} المزامنة العامة والنشر المباشر متوقفان. الزر المخصص أدناه يسمح فقط بحفظ المنتجات المطابقة لقائمة السماح في قائمة المراجعة، ولا ينشئ خدمات منشورة.</p></section>
         <section className="page-card">
-          <h4>تدقيق أنواع المنتجات وحقول المورد</h4>
-          <p className="muted">يقرأ التقرير المنتجات المحفوظة في قاعدة البيانات ويعرض أنواعها وحقول params وqty_values لتهيئة الربط. التدقيق للقراءة فقط ولا ينشر منتجات أو ينفذ طلبات شراء.</p>
-          <div className="service-actions">
-            <button type="button" disabled={catalogAuditBusy} onClick={runAlayhamcellCatalogAudit}>{catalogAuditBusy ? "جارٍ تدقيق الكتالوج..." : "تشغيل تدقيق أنواع المنتجات"}</button>
-          </div>
-          {catalogAudit && <>
-            <div className="admin-orders-total">
-              <strong>إجمالي المنتجات: {Number(catalogAudit.total || 0).toLocaleString("ar")}</strong>
-              <strong>المتاح: {Number(catalogAudit.available || 0).toLocaleString("ar")}</strong>
-              <strong>غير المتاح: {Number(catalogAudit.unavailable || 0).toLocaleString("ar")}</strong>
-              <strong>بدون سعر صالح: {Number(catalogAudit.missingPrice || 0).toLocaleString("ar")}</strong>
-              <strong>لديها معاملات: {Number(catalogAudit.withParams || 0).toLocaleString("ar")}</strong>
-              <strong>لديها كميات: {Number(catalogAudit.withQtyValues || 0).toLocaleString("ar")}</strong>
-              <strong>لديها منتج أب: {Number(catalogAudit.withParent || 0).toLocaleString("ar")}</strong>
-            </div>
-            {(Array.isArray(catalogAudit.types) ? catalogAudit.types : []).map((type: any) => <section className="page-card" key={String(type.productType)}>
-              <h4>النوع: {String(type.productType || "غير محدد")} · {Number(type.total || 0).toLocaleString("ar")} منتج</h4>
-              <p className="muted">متاح: {Number(type.available || 0)} · بدون سعر: {Number(type.missingPrice || 0)} · معاملات: {Number(type.withParams || 0)} · كميات: {Number(type.withQtyValues || 0)} · منتجات فرعية: {Number(type.withParent || 0)}</p>
-              {(Array.isArray(type.samples) ? type.samples : []).map((sample: any, index: number) => <details key={String(sample.providerProductId || index)}>
-                <summary>{String(sample.name || "منتج بدون اسم")} · ID: {String(sample.providerProductId || "—")}</summary>
-                <p className="muted">القسم: {String(sample.categoryName || "—")} · السعر: {String(sample.supplierPrice ?? "—")} {String(sample.supplierCurrency || "TRY")} · {sample.available ? "متاح" : "غير متاح"} · الأب: {String(sample.parentId ?? "—")}</p>
-                <p><b>params</b></p><pre className="audit-json">{JSON.stringify(sample.params ?? null, null, 2)}</pre>
-                <p><b>qty_values</b></p><pre className="audit-json">{JSON.stringify(sample.qtyValues ?? null, null, 2)}</pre>
-              </details>)}
-            </section>)}
-          </>}
-        </section>
-        <section className="page-card">
           <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. المنتجات هنا لا تظهر للعملاء ولا تتحول إلى خدمات قابلة للشراء تلقائياً.</p>
           <div className="service-actions">
             <button type="button" disabled={alayhamcellImportBusy} onClick={importApprovedAlayhamcellWhitelistToReview}>{alayhamcellImportBusy ? "جارٍ جلب وحفظ الأقسام المعتمدة..." : "استيراد الأقسام والخدمات المعتمدة إلى قائمة المراجعة"}</button>

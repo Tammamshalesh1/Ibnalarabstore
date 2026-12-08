@@ -59,7 +59,7 @@ function parseProducts(payload: any): CatalogProduct[] {
   });
 }
 
-export default function ApprovedAlayhamCatalog() {
+export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; getIdToken: (forceRefresh?: boolean) => Promise<string> } | null }) {
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [mode, setMode] = useState<"global" | "per_product">("global");
@@ -96,6 +96,27 @@ export default function ApprovedAlayhamCatalog() {
       setNotice("تم تحميل " + parsed.length + " منتجاً من ملف JSON الحالي. هذه قراءة من ملفات الموقع فقط ولا تتصل بقاعدة البيانات.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر تحميل الملف.");
+    } finally { setLoading(false); }
+  }
+
+  async function fetchSupplierCatalog() {
+    if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/products", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كتالوج المورد.");
+      const parsed = parseProducts(result.data);
+      if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
+      setProducts(parsed); setSelectedIds([]); setProductPercents({}); setExistingCount(0);
+      setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد للعرض والاختيار فقط. لم يتم حفظها في Firebase أو اعتمادها للعملاء.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر الاتصال بمورّد AlayhamCell.");
     } finally { setLoading(false); }
   }
 
@@ -174,8 +195,9 @@ export default function ApprovedAlayhamCatalog() {
     <h3>كتالوج AlayhamCell — اعتماد انتقائي</h3>
     <section className="page-card">
       <h4>مصدر المنتجات</h4>
-      <p className="muted">هذه الشاشة تعمل على ملف JSON محلي لتجنّب أي استهلاك من Firestore. ارفع ملف JSON صادر من المورد لاستعراضه؛ لا يوجد اتصال تلقائي بالمورد في هذه المرحلة.</p>
+      <p className="muted">يجلب الاتصال المباشر المنتجات عبر خادم Render بعد التحقق من هوية المدير وقائمة السماح على الخادم. مفتاح المورد لا يصل إلى المتصفح، ولا تُقرأ مستندات Firestore لهذا التحقق. الجلب للعرض فقط ولا يعتمد المنتجات أو يحفظها.</p>
       <div className="service-actions">
+        <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>{loading ? "جارٍ الاتصال بالمورد..." : "جلب كتالوج المورد مباشرة"}</button>
         <label className="secondary small">استيراد ملف كتالوج المورد JSON<input type="file" accept=".json,application/json" onChange={event => { void importSupplierFile(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
         <button type="button" className="secondary" disabled={loading} onClick={() => void loadApprovedFile()}>{loading ? "جارٍ التحميل..." : "تحميل ملف المنتجات المعتمدة الحالي"}</button>
       </div>
@@ -225,7 +247,7 @@ export default function ApprovedAlayhamCatalog() {
     </section>
     <section className="page-card">
       <h4>ما الذي لم يُفعّل بعد؟</h4>
-      <p className="muted">هذا التعديل يجهّز ملف الاعتماد فقط. لم يتم ربط المنتجات المعتمدة بواجهة العملاء أو مسار الطلب والدفع؛ لن تظهر كخدمات قابلة للشراء قبل مراجعة ربط الطلبات وحجز المحفظة مع أنواع منتجات المورد. كما أن زر تحديث كتالوج المورد المباشر سيبقى غير مستخدم حتى الموافقة على الاتصال بالـ API.</p>
+      <p className="muted">هذا التعديل يجهّز ملف الاعتماد فقط. لم يتم ربط المنتجات المعتمدة بواجهة العملاء أو مسار الطلب والدفع؛ لن تظهر كخدمات قابلة للشراء قبل مراجعة ربط الطلبات وحجز المحفظة مع أنواع منتجات المورد. جلب المورد للقراءة فقط.</p>
     </section>
   </>;
 }

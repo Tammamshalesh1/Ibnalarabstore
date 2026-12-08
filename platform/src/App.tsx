@@ -497,20 +497,24 @@ export default function App() {
     if (!user || profile?.role !== "admin") return;
     const cleanups: Array<() => void> = [];
     if (adminTab === "orders") {
-      cleanups.push(onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(50)), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(100)), snap =>
         setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
         e => setError("تعذر تحميل الطلبات: " + e.message)));
     }
     if (adminTab === "deposits") {
-      cleanups.push(onSnapshot(query(collection(db, "depositRequests"), orderBy("createdAt", "desc"), limit(50)), snap =>
-        setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
-        e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));
-      cleanups.push(onSnapshot(query(collection(db, "users"), limit(50)), snap =>
-        setWalletUsers(snap.docs.map(d => d.data() as Profile)),
-        e => setError("تعذر تحميل بيانات أصحاب الإيداعات: " + e.message)));
+      cleanups.push(onSnapshot(query(collection(db, "depositRequests"), orderBy("createdAt", "desc"), limit(100)), snap => {
+        const requests = snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest));
+        setDepositRequests(requests);
+        // Fetch only the user profiles referenced by the visible deposit page,
+        // instead of scanning the entire users collection.
+        const userIds = Array.from(new Set(requests.map(item => item.userId).filter(Boolean))).slice(0, 100);
+        void Promise.all(userIds.map(uid => getDoc(doc(db, "users", uid))))
+          .then(profiles => setWalletUsers(profiles.filter(profile => profile.exists()).map(profile => profile.data() as Profile)))
+          .catch(e => setError("تعذر تحميل بيانات أصحاب الإيداعات: " + e.message));
+      }, e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));
     }
     if (adminTab === "users" || adminTab === "wallets") {
-      cleanups.push(onSnapshot(query(collection(db, "users"), limit(50)), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "users"), limit(100)), snap =>
         setWalletUsers(snap.docs.map(d => d.data() as Profile)),
         e => setError("تعذر تحميل قائمة المستخدمين: " + e.message)));
     }
@@ -2540,6 +2544,7 @@ export default function App() {
         </div>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>الطلبات</h3>
+        <p className="muted">يتم تحميل أحدث 100 طلب فقط لتقليل استهلاك Firestore.</p>
         <section className="admin-orders-toolbar">
           <div className="admin-orders-dates"><label>من تاريخ<input type="date" value={orderDateFrom} onChange={e=>setOrderDateFrom(e.target.value)} /></label><label>إلى تاريخ<input type="date" value={orderDateTo} onChange={e=>setOrderDateTo(e.target.value)} /></label><button type="button" className="admin-orders-search-button" aria-label="بحث" onClick={()=>setOrderSearch(value=>value.trim())}>⌕</button></div>
           <label className="admin-orders-search">بحث<input type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="رقم الطلب أو العميل أو الخدمة أو البيان..." /></label>
@@ -2551,10 +2556,11 @@ export default function App() {
         {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>طلب رقم {o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{(() => { const supplierProductId = services.find(service => service.id === o.serviceId)?.supplierProductId; return supplierProductId ? <p className="muted">معرّف المنتج لدى المورد: {supplierProductId}</p> : null; })()}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"قبول":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div><select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
+        <p className="muted">يتم تحميل أحدث 100 طلب إيداع فقط لتقليل استهلاك Firestore.</p>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
       </> : profile?.role === "admin" && adminTab === "users" ? <>
         <h3>إدارة المستخدمين</h3>
-        <p className="muted">عرض حسابات المسجلين في المنصة والانتقال مباشرة إلى إدارة محفظة كل مستخدم.</p>
+        <p className="muted">يتم تحميل أول 100 حساب فقط في هذه القائمة لتقليل استهلاك Firestore.</p>
         <label>بحث بالبريد الإلكتروني أو الاسم أو رقم الحساب<input value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="اكتب للبحث..." /></label>
         {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + (u.accountNumber || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button className="secondary small" onClick={() => { setSelectedPricingUser(u.uid); setPricingServiceId(services[0]?.id || ""); setPricingAmount(services[0] ? String(u.customPrices?.[services[0].id] ?? "") : ""); }}>تحديد أسعار الخدمات</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}
         {selectedPricingUser && <section className="panel"><h3>تحديد سعر خاص للمستخدم</h3><p className="muted">السعر المدخل هو سعر الباقة بالكامل، ويُطبق لهذا المستخدم فقط. اترك السعر العام لبقية المستخدمين دون تغيير.</p>

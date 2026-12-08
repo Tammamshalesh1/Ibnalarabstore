@@ -112,7 +112,9 @@ test("catalog pause keeps service reads open but denies all client writes, inclu
   const customer = customerDb();
   const adminDb = customerDb("admin-1");
   await assertFails(getDoc(doc(visitorDb, "services", "service-1")));
+  await assertFails(getDocs(collection(visitorDb, "services")));
   await assertSucceeds(getDoc(doc(customer, "services", "service-1")));
+  await assertSucceeds(getDocs(collection(customer, "services")));
   await assertSucceeds(getDoc(doc(adminDb, "services", "service-1")));
   await assertFails(setDoc(doc(customer, "services", "new-service"), { name: "Blocked" }));
   await assertFails(updateDoc(doc(adminDb, "services", "service-1"), { name: "Blocked update" }));

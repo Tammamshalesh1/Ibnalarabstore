@@ -1,6 +1,6 @@
 # Static approved AlayhamCell catalog
 
-This file is the public, static source of truth for supplier products explicitly approved for display in the storefront.
+This file is the static review artifact for supplier products explicitly approved by an administrator. The current admin screen can import a local supplier JSON file, select products, set margins, edit Arabic display names, and export this file. The customer storefront and purchase flow are not connected to it yet.
 
 ## Approval and safety contract
 
@@ -35,15 +35,18 @@ The customer price is calculated as:
 
 Each approved product should include:
 - `id`: stable local product identifier.
+- `providerProductId`: supplier product identifier retained for future fulfillment mapping.
 - `providerProductId`: supplier's product identifier.
-- `name`: customer-facing Arabic name.
+- `name`: original supplier product name.
+- `nameAr`: administrator-reviewed Arabic display name.
 - `category`: customer-facing store category.
 - `supplierPrice`: positive price exactly as returned by the supplier.
 - `currency`: the currency code returned by the supplier for this product, unchanged.
 - `profitPercent`: required only when `pricing.mode` is `per_product`.
 - `imageUrl`: optional HTTPS image URL.
 - `productType`, `params`, `qtyValues`: supplier fulfillment metadata needed by the order flow.
-- `enabled`: boolean; only `true` products may be displayed.
-- `approvedAt`: ISO-8601 approval timestamp.
+- `available`: supplier availability snapshot; unavailable products must not be offered for purchase.
+- `updatedAt`: ISO-8601 file update timestamp at the root.
 
 Do not put supplier credentials, customer data, account balances, or order data in this file.
+\n## Current workflow limitations\n\n- The admin tool deliberately does not call the supplier API. It accepts a local JSON export so no supplier request is made without explicit authorization.\n- Exporting from the browser downloads the completed JSON; it must be committed to this file through the existing PR/review process before becoming part of a deployed site.\n- The current admin workflow does not write to Firestore.\n- Customer display, product-type-specific order forms, wallet reservation, supplier fulfillment, and settlement remain separate work and must be reviewed before enabling purchases.\n

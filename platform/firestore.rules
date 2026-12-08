@@ -163,7 +163,7 @@ service cloud.firestore {
     }
 
     match /services/{serviceId} {
-      allow read: if true;
+      allow read: if signedIn();
       allow create, update, delete: if false;
     }
 

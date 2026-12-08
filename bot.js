@@ -726,7 +726,7 @@ app.post("/api/alayhamcell/review-import", requireStoreAdmin, async (req, res) =
       let categoryImported = 0;
       for (const item of products) {
         if (!isAlayhamReviewAllowed(category, item)) { excludedNotAllowed++; continue; }
-        const available = !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false");
+        const available = item.available === true || item.available === 1 || item.available === "1" || item.available === "true";
         if (!available) { excludedUnavailable++; continue; }
         const supplierId = String(item.id ?? item.product_id ?? "").trim();
         if (!/^[-A-Za-z0-9_:.]{1,160}$/.test(supplierId)) { excludedInvalid++; continue; }

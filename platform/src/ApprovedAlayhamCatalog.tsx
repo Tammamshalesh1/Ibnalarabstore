@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 type CatalogProduct = {
   id: string;
   name: string;
+  nameAr?: string;
   category: string;
   supplierPrice: number;
   currency: string;
@@ -42,6 +43,7 @@ function parseProducts(payload: any): CatalogProduct[] {
     return {
       id,
       name,
+      nameAr: String(item?.nameAr ?? item?.name_ar ?? "").trim(),
       category: String(item?.category_name ?? item?.categor_name ?? item?.category ?? item?.categoryName ?? "غير مصنف"),
       supplierPrice,
       currency,
@@ -144,7 +146,9 @@ export default function ApprovedAlayhamCatalog() {
       },
       products: approved.map(product => ({
         id: product.id,
+        providerProductId: product.id,
         name: product.name,
+        nameAr: product.nameAr || "",
         category: product.category,
         imageUrl: product.imageUrl || "",
         supplierPrice: product.supplierPrice,
@@ -198,7 +202,7 @@ export default function ApprovedAlayhamCatalog() {
         <button type="button" className="secondary small" disabled={!visibleProducts.length} onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...visibleProducts.map(p => p.id).filter(Boolean)])))}>تحديد النتائج الظاهرة</button>
         <button type="button" className="secondary small" onClick={() => setSelectedIds([])}>إلغاء التحديد</button>
       </div>
-      {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج</th><th>سعر المورد</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل المتوقع</th><th>التوفر</th></tr></thead>
+      {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>الاسم العربي للعرض</th><th>سعر المورد</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل المتوقع</th><th>التوفر</th></tr></thead>
         <tbody>{visibleProducts.map(product => {
           const rawPercent = mode === "global" ? globalPercent : productPercents[product.id] ?? "";
           const percent = Number(rawPercent);
@@ -207,6 +211,7 @@ export default function ApprovedAlayhamCatalog() {
           return <tr key={product.id || product.name}>
             <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id} onChange={event => setSelectedIds(current => event.target.checked ? [...current, product.id] : current.filter(id => id !== product.id))} /></td>
             <td><strong>{product.name || "بدون اسم"}</strong><div className="muted">{product.category} · {product.id || "بلا معرّف"}</div></td>
+            <td><input aria-label={"الاسم العربي " + product.name} value={product.nameAr ?? ""} onChange={event => setProducts(current => current.map(item => item.id === product.id ? { ...item, nameAr: event.target.value } : item))} placeholder="أدخل الاسم العربي" /></td>
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
             <td>{product.currency || "عملة غير محددة"}</td>
             <td>{mode === "global" ? (globalPercent ? globalPercent + "%" : "مطلوب") : <input aria-label={"نسبة ربح " + product.name} type="number" min="0" max="500" step="0.01" value={productPercents[product.id] ?? ""} onChange={event => setProductPercents(current => ({ ...current, [product.id]: event.target.value }))} placeholder="النسبة %" />}</td>

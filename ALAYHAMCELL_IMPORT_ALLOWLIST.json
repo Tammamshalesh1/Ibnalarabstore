@@ -233,18 +233,22 @@
       "id": 39,
       "name": "MTC وALFA",
       "sourceUrl": "https://alayhamcell.net/category/39",
-      "allowedNames": [
-        "ALFA 3.03$",
-        "ALFA 4.50$",
-        "ALFA 7.58$",
-        "ALFA 15.15$",
-        "MTC 1.67$",
-        "MTC 3.79$",
-        "MTC 4.5$",
-        "MTC 7.58$",
-        "MTC 15.15$",
-        "MTC 22.73$"
-      ]
+      "allowedNames": [],
+      "allowedNameIncludes": [
+        "ALFA",
+        "MTC"
+      ],
+      "allowedPricesUSD": [
+        "3.03",
+        "4.50",
+        "7.58",
+        "15.15",
+        "1.67",
+        "3.79",
+        "4.5",
+        "22.73"
+      ],
+      "note": "Accept only products whose name identifies ALFA or MTC and whose supplier price matches one of the user-provided amounts; counter is informational and is not a separate product."
     },
     {
       "id": 50,
@@ -262,7 +266,11 @@
       ],
       "referencePricesUSD": {
         "CANVA سنة": "2.057"
-      }
+      },
+      "allowedNameIncludes": [
+        "CANVA"
+      ],
+      "note": "CANVA entry is recognized by its name; user-provided reference price is USD 2.057. Other listed TV/subscription names are exact matches."
     },
     {
       "id": 748,

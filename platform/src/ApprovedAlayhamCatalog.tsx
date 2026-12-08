@@ -6,6 +6,7 @@ type CatalogProduct = {
   nameAr?: string;
   category: string;
   supplierPrice: number;
+  basePrice?: number;
   customerPrice?: number;
   currency: string;
   imageUrl?: string;
@@ -47,6 +48,7 @@ function parseProducts(payload: any, supplierCurrency = ""): CatalogProduct[] {
       nameAr: String(item?.nameAr ?? item?.name_ar ?? "").trim(),
       category: String(item?.category_name ?? item?.categor_name ?? item?.category ?? item?.categoryName ?? "غير مصنف"),
       supplierPrice,
+      basePrice: item?.base_price == null && item?.basePrice == null ? undefined : Number(item?.base_price ?? item?.basePrice),
       customerPrice: item?.customerPrice == null ? undefined : Number(item.customerPrice),
       currency,
       imageUrl: String(item?.imageUrl ?? item?.image_url ?? item?.image ?? item?.photo_url ?? ""),
@@ -119,7 +121,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const parsed = parseProducts(result.data, supplierCurrency);
       if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
       setProducts(parsed); setSelectedIds([]); setProductPercents({}); setCustomerPriceOverrides({}); setExistingCount(0);
-      setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد. عملة حساب المورد: " + (supplierCurrency || "لم يحددها رد ملف الحساب") + ". استُخدمت عملة الحساب فقط للمنتجات التي لم يحدد المورد عملتها بشكل مستقل. لم يتم حفظها في Firebase أو اعتمادها للعملاء.");
+      setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد. عملة حساب المورد: " + (supplierCurrency || "TRY") + ". استُخدمت عملة الحساب فقط للمنتجات التي لم يحدد المورد عملتها بشكل مستقل. لم يتم حفظها في Firebase أو اعتمادها للعملاء.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر الاتصال بمورّد AlayhamCell.");
     } finally { setLoading(false); }

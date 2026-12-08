@@ -1903,13 +1903,29 @@ async function start() {
   const webhookSecret = crypto.createHash("sha256").update(token).digest("hex");
   const webhookPath = "/telegram-webhook/" + webhookSecret;
   const webhookUrl = publicUrl + webhookPath;
-  await bot.telegram.setWebhook(webhookUrl, {
-    secret_token: webhookSecret,
-    allowed_updates: ["message", "callback_query"]
-  });
-  const webhookInfo = await bot.telegram.getWebhookInfo();
-  if (webhookInfo.url !== webhookUrl) throw new Error("Telegram webhook URL verification failed.");
-  console.log("Telegram webhook registered and verified: " + publicUrl + webhookPath);
+
+  // Telegram's API can be temporarily unreachable from the hosting network.
+  // Keep the health server alive and retry instead of crashing the whole service.
+  while (true) {
+    try {
+      await bot.telegram.setWebhook(webhookUrl, {
+        secret_token: webhookSecret,
+        allowed_updates: ["message", "callback_query"]
+      });
+      const webhookInfo = await bot.telegram.getWebhookInfo();
+      if (webhookInfo.url !== webhookUrl) {
+        throw new Error("Telegram webhook URL verification failed.");
+      }
+      console.log("Telegram webhook registered and verified: " + publicUrl + webhookPath);
+      break;
+    } catch (err) {
+      console.error(
+        "Telegram webhook registration failed; retrying in 30 seconds:",
+        err.code || err.message || "Unknown Telegram API error"
+      );
+      await new Promise(resolve => setTimeout(resolve, 30000));
+    }
+  }
   console.log("Telegram bot started in webhook mode (long polling disabled).");
   if (!db) {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");

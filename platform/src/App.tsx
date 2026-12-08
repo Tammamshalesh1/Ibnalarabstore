@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
-import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
+import { auth, db, firebaseConfig, firebaseVapidKey, isLocalFirebaseEmulator } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
 import LegalPage from "./LegalPage";
@@ -694,6 +694,7 @@ export default function App() {
   }, [services, selected, profile?.customPrices]);
 
   async function enablePushNotifications() {
+    if (isLocalFirebaseEmulator) { setPushStatus("إشعارات Firebase Push معطّلة في وضع المحاكي المحلي؛ لا يتم الاتصال بخدمة الإنتاج."); return; }
     if (!user) { setPushStatus("سجّل الدخول أولاً لتفعيل إشعارات الهاتف."); return; }
     setBusy(true); setPushStatus("");
     try {
@@ -795,6 +796,7 @@ export default function App() {
 
   async function createOrder(e: React.FormEvent) {
     e.preventDefault();
+    if (isLocalFirebaseEmulator) { setError("إرسال الطلبات إلى خادم المتجر الإنتاجي معطّل في وضع المحاكي المحلي."); return; }
     if (!user) { setError("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً."); return; }
     if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
     let targetValue = target.trim();
@@ -1586,6 +1588,7 @@ export default function App() {
 
 
   async function readServicesDeletionCount() {
+    if (isLocalFirebaseEmulator) { setError("فحص أو حذف خدمات Firebase الإنتاجية معطّل في وضع المحاكي المحلي."); return; }
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
     setServicesDeletionBusy(true); setServicesDeletionResult(null); setError(""); setNotice("");
     try {
@@ -1606,6 +1609,7 @@ export default function App() {
   }
 
   async function deleteServicesDirectly() {
+    if (isLocalFirebaseEmulator) { setError("حذف خدمات Firebase الإنتاجية معطّل في وضع المحاكي المحلي."); return; }
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
     const preflight = servicesDeletionPreflight;
     if (!preflight || preflight.projectId !== firebaseConfig.projectId || !CATALOG_OPERATIONS_PAUSED) {
@@ -1901,6 +1905,7 @@ export default function App() {
   }
 
   async function loadAlayhamcellData(kind: "profile" | "products") {
+    if (isLocalFirebaseEmulator) { setAlayhamcellError("اتصال المورد الخارجي معطّل في وضع المحاكي المحلي."); return; }
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
     setAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
@@ -2179,6 +2184,7 @@ export default function App() {
   }
 
   async function runAlayhamcellCatalogAudit() {
+    if (isLocalFirebaseEmulator) { setAlayhamcellError("تدقيق كتالوج الإنتاج معطّل في وضع المحاكي المحلي."); return; }
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
     setCatalogAuditBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {

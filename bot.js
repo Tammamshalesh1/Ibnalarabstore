@@ -185,6 +185,10 @@ app.use("/api/admin/services", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  // Admin SDK bypasses Firestore rules: reject all catalog mutations at the server boundary.
+  if (CATALOG_OPERATIONS_PAUSED && req.method !== "GET") {
+    return res.status(423).json({ ok: false, error: "تعديل كتالوج الخدمات متوقف على الخادم؛ لم يتم تغيير أي بيانات." });
+  }
   next();
 });
 
@@ -203,6 +207,10 @@ app.use("/api/alayhamcell", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  // Admin SDK bypasses Firestore rules: reject all catalog mutations at the server boundary.
+  if (CATALOG_OPERATIONS_PAUSED && req.method !== "GET") {
+    return res.status(423).json({ ok: false, error: "تعديل كتالوج الخدمات متوقف على الخادم؛ لم يتم تغيير أي بيانات." });
+  }
   next();
 });
 

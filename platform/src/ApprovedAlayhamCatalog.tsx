@@ -181,7 +181,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     const approved = chosen.map(product => {
       const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
       const percent = Number(rawPercent);
-      if (!product.id || !product.name || !product.nameAr?.trim() || !product.available ||
+      if (!product.id || !product.name || !product.available ||
           !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 || !product.currency ||
           !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500) {
         invalid.push(product.name || product.id || "منتج بدون معرّف"); return null;
@@ -194,7 +194,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         parentId: product.parentId || "", params: product.params ?? null, qtyValues: product.qtyValues ?? null
       };
     }).filter(Boolean);
-    if (invalid.length) { setError("أكمل الاسم العربي والسعر والعملة ونسبة الربح للمنتجات المحددة: " + invalid.slice(0, 6).join("، ")); return; }
+    if (invalid.length) { setError("أكمل السعر والعملة ونسبة الربح للمنتجات المحددة: " + invalid.slice(0, 6).join("، ")); return; }
     setLoading(true); setError(""); setNotice("");
     try {
       const payload = { schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
@@ -230,7 +230,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     const approved: ApprovedProduct[] = chosen.map(product => {
       const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
       const percent = Number(rawPercent);
-      if (!product.id || !product.name || !product.nameAr?.trim() || !product.available || !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 ||
+      if (!product.id || !product.name || !product.available || !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 ||
           !product.currency || !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500) {
         invalid.push(product.name || product.id || "منتج بدون معرّف");
         return null as any;
@@ -239,7 +239,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       return { ...product, profitPercent: percent, customerPrice };
     }).filter(Boolean);
     if (invalid.length) {
-      setError("لم يتم تجهيز الملف. تأكد من توفر المنتج وإدخال الاسم العربي وسعر المورد وعملته ونسبة ربح صحيحة (0–500%) لهذه المنتجات: " + invalid.slice(0, 8).join("، ") + (invalid.length > 8 ? " وغيرها." : "."));
+      setError("لم يتم تجهيز الملف. تأكد من توفر المنتج وإدخال سعر المورد وعملته ونسبة ربح صحيحة (0–500%) لهذه المنتجات: " + invalid.slice(0, 8).join("، ") + (invalid.length > 8 ? " وغيرها." : "."));
       return;
     }
     const output = {
@@ -309,7 +309,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         <button type="button" className="secondary small" disabled={!visibleProducts.length} onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...visibleProducts.map(p => p.id).filter(Boolean)])))}>تحديد النتائج الظاهرة</button>
         <button type="button" className="secondary small" onClick={() => setSelectedIds([])}>إلغاء التحديد</button>
       </div>
-      {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>الاسم العربي للعرض</th><th>سعر المورد</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل المتوقع</th><th>التوفر</th></tr></thead>
+      {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>سعر المورد</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل المتوقع</th><th>التوفر</th></tr></thead>
         <tbody>{visibleProducts.map(product => {
           const rawPercent = mode === "global" ? globalPercent : productPercents[product.id] ?? "";
           const percent = Number(rawPercent);
@@ -318,7 +318,6 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
           return <tr key={product.id || product.name}>
             <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || !product.available} onChange={event => setSelectedIds(current => event.target.checked ? [...current, product.id] : current.filter(id => id !== product.id))} /></td>
             <td><strong>{product.name || "بدون اسم"}</strong><div className="muted">{product.category} · {product.id || "بلا معرّف"}</div></td>
-            <td><input aria-label={"الاسم العربي " + product.name} value={product.nameAr ?? ""} onChange={event => setProducts(current => current.map(item => item.id === product.id ? { ...item, nameAr: event.target.value } : item))} placeholder="أدخل الاسم العربي" /></td>
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
             <td>{product.currency || "عملة غير محددة"}</td>
             <td>{mode === "global" ? (globalPercent ? globalPercent + "%" : "مطلوب") : <input aria-label={"نسبة ربح " + product.name} type="number" min="0" max="500" step="0.01" value={productPercents[product.id] ?? ""} onChange={event => setProductPercents(current => ({ ...current, [product.id]: event.target.value }))} placeholder="النسبة %" />}</td>

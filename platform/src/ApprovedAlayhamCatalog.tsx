@@ -225,8 +225,11 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       setCustomerPriceOverrides(kind === "approved" ? Object.fromEntries(parsed.filter(p => Number.isFinite(p.customerPrice) && Number(p.customerPrice) > 0).map(p => [p.id, String(p.customerPrice)])) : {});
       setExistingCount(parsed.length);
       const pricing = result.data?.pricing || {};
-      setMode(pricing.mode === "per_product" ? "per_product" : "global");
-      setGlobalPercent(pricing.globalProfitPercent == null ? "" : String(pricing.globalProfitPercent));
+      if (kind === "approved" && result.data?.pricing) {
+        setMode(pricing.mode === "per_product" ? "per_product" : "global");
+        if (pricing.globalProfitPercent != null) setGlobalPercent(String(pricing.globalProfitPercent));
+      }
+      if (kind === "draft") setCustomerPriceOverrides({});
       setNotice("تم تحميل " + parsed.length + " منتجاً من ملف " + (kind === "draft" ? "قائمة المراجعة" : "المنتجات المعتمدة") + " الخاص على GitHub.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل القائمة المحفوظة."); }
     finally { setLoading(false); }
@@ -345,11 +348,11 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       <div className="service-actions">
-        <button type="button" className="secondary" disabled={loading || !selectedIds.length} onClick={() => void saveDraftSelection()}>حفظ المحدد في قائمة المراجعة ({products.filter(product => selectedIds.includes(product.id)).length})</button>
+        <button type="button" className="secondary" disabled={loading || !products.some(product => selectedIds.includes(product.id))} onClick={() => void saveDraftSelection()}>حفظ المحدد في قائمة المراجعة ({products.filter(product => selectedIds.includes(product.id)).length})</button>
         <button type="button" disabled={loading || !products.some(product => selectedIds.includes(product.id))} onClick={() => void saveApprovedSelection()}>اعتماد المحدد وحفظه للنشر لاحقاً ({products.filter(product => selectedIds.includes(product.id)).length})</button>
         <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("draft")}>تحميل قائمة المراجعة</button>
         <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("approved")}>تحميل المنتجات المعتمدة</button>
-        <button type="button" className="secondary" disabled={!selectedIds.length} onClick={exportApproved}>تصدير ملف JSON محلياً</button>
+        <button type="button" className="secondary" disabled={!products.some(product => selectedIds.includes(product.id))} onClick={exportApproved}>تصدير ملف JSON محلياً</button>
       </div>
       <p className="muted">الحفظ يستبدل الملف السابق بالكامل. ملفا المراجعة والاعتماد خاصان في GitHub ضمن مجلد data، ولا ينشر الاعتماد المنتجات للعملاء تلقائياً.</p>
     </section>

@@ -1970,65 +1970,6 @@ export default function App() {
   }
 
 
-  async function importAllAlayhamcellProducts() {
-    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
-    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!alayhamcellProducts.length) { setAlayhamcellError("حدّث كتالوج المورد أولاً."); return; }
-    const ids = alayhamcellProducts.map((item, index) => {
-      if (item.id === undefined || item.id === null || String(item.id).trim() === "") throw new Error("المنتج رقم " + (index + 1) + " لا يحتوي على معرّف مورد؛ أوقفنا الاستيراد لحماية البيانات.");
-      return String(item.id);
-    });
-    if (new Set(ids).size !== ids.length) { setAlayhamcellError("توجد معرّفات مكررة في استجابة المورد؛ لم يبدأ الاستيراد."); return; }
-    setAlayhamcellImportBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
-    let imported = 0;
-    try {
-      for (let offset = 0; offset < alayhamcellProducts.length; offset += 400) {
-        const chunk = alayhamcellProducts.slice(offset, offset + 400);
-        const batch = writeBatch(db);
-        for (const item of chunk) {
-          const supplierId = String(item.id);
-          const safeId = supplierId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
-          if (!safeId) throw new Error("أحد المنتجات لا يحتوي على معرّف مورد صالح.");
-          const ref = doc(db, "supplierCatalogStaging", "alayhamcell-" + safeId);
-          batch.set(ref, {
-            provider: "alayhamcell",
-            providerProductId: supplierId,
-            name: String(item.name || "منتج بدون اسم"),
-            categoryName: String(item.category_name || item.categor_name || "غير مصنف"),
-            supplierImageUrl: getAlayhamcellImageUrl(item) || null,
-            supplierPrice: item.price === undefined || item.price === null ? null : String(item.price),
-            supplierCurrency: "TRY",
-            available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false"),
-            productType: item.product_type === undefined ? null : String(item.product_type),
-            parentId: item.parent_id === undefined || item.parent_id === null ? null : String(item.parent_id),
-            params: item.params ?? null,
-            qtyValues: item.qty_values ?? null,
-            reviewStatus: "pending_review",
-            importedAt: serverTimestamp(),
-            importedBy: user.uid
-          }, { merge: true });
-        }
-        await batch.commit();
-        imported += chunk.length;
-        setAlayhamcellNotice("جارٍ حفظ الكتالوج في قائمة المراجعة: " + imported + " من " + alayhamcellProducts.length + "...");
-      }
-      const idToken = await user.getIdToken();
-      const cleanupResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/replace-catalog", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ confirmation: "REPLACE_ALL_OLD_CATALOGS_AND_SERVICES" })
-      });
-      const cleanupResult = await cleanupResponse.json();
-      if (!cleanupResponse.ok || cleanupResult?.ok !== true) {
-        throw new Error("تم حفظ كتالوج AlayhamCell (" + imported + " منتجاً)، لكن لم يكتمل استبدال الخدمات والكتالوجات السابقة: " + String(cleanupResult?.error || "خطأ غير معروف"));
-      }
-      setAlayhamcellSelectedIds([]);
-      setAlayhamcellNotice("اكتمل استيراد " + imported + " منتجاً إلى AlayhamCell. حُذف " + Number(cleanupResult.deletedServices || 0) + " خدمة قديمة و" + Number(cleanupResult.deletedStaging || 0) + " سجل كتالوج قديم. بقيت طلبات العملاء ومحافظهم وإيداعاتهم دون تغيير.");
-    } catch (err) {
-      setAlayhamcellError((err instanceof Error ? err.message : "تعذر حفظ المنتجات.") + " تم حفظ " + imported + " منتجاً قبل التوقف؛ يمكن إعادة المحاولة بأمان.");
-    } finally { setAlayhamcellImportBusy(false); }
-  }
-
   function exportSavedAlayhamcellCsv() {
     if (!savedAlayhamcellProducts.length) { setAlayhamcellError("لا توجد منتجات محفوظة لتصديرها. اعرض المنتجات المحفوظة أولاً."); return; }
     const columns = [
@@ -2175,66 +2116,6 @@ export default function App() {
       setAlayhamcellError(err instanceof Error ? err.message : "تعذرت قراءة قائمة المنتجات المحفوظة.");
     } finally { setSavedAlayhamcellBusy(false); }
   }
-  async function syncAlayhamcellServiceImages() {
-    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
-    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
-    setSavedAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/products", {
-        method: "GET",
-        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر جلب صور كتالوج AlayhamCell.");
-      const payload = result.data;
-      const supplierProducts = (Array.isArray(payload) ? payload : Array.isArray(payload?.products) ? payload.products : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.items) ? payload.items : []);
-      if (!supplierProducts.length) throw new Error("لم يرجع المورد منتجات يمكن مزامنة صورها.");
-      const imageBySupplierId = new Map<string, string>();
-      for (const item of supplierProducts) {
-        const imageUrl = getAlayhamcellImageUrl(item);
-        if (imageUrl && item?.id !== undefined && item?.id !== null) imageBySupplierId.set(String(item.id), imageUrl);
-      }
-      if (!imageBySupplierId.size) throw new Error("استجابة المورد لا تحتوي روابط صور مباشرة للمنتجات أو أقسامها؛ لم يتم تعديل أي خدمة.");
-      const stagingSnapshot = await getDocs(collection(db, "supplierCatalogStaging"));
-      const stagingUpdates = stagingSnapshot.docs.filter(d => {
-        const data = d.data();
-        return data.provider === "alayhamcell" && imageBySupplierId.has(String(data.providerProductId));
-      });
-      let synced = 0;
-      for (let offset = 0; offset < stagingUpdates.length; offset += 400) {
-        const batch = writeBatch(db);
-        for (const d of stagingUpdates.slice(offset, offset + 400)) {
-          const imageUrl = imageBySupplierId.get(String(d.data().providerProductId))!;
-          batch.set(d.ref, { supplierImageUrl: imageUrl, imageSyncedAt: serverTimestamp() }, { merge: true });
-          synced++;
-        }
-        await batch.commit();
-      }
-      const serviceSnapshot = await getDocs(collection(db, "services"));
-      const serviceUpdates = serviceSnapshot.docs.filter(d => {
-        const data = d.data();
-        return data.provider === "alayhamcell" && imageBySupplierId.has(String(data.supplierProductId));
-      });
-      let serviceSynced = 0;
-      for (let offset = 0; offset < serviceUpdates.length; offset += 400) {
-        const batch = writeBatch(db);
-        for (const d of serviceUpdates.slice(offset, offset + 400)) {
-          const imageUrl = imageBySupplierId.get(String(d.data().supplierProductId))!;
-          batch.set(d.ref, { imageUrl, imageSyncedAt: serverTimestamp() }, { merge: true });
-          serviceSynced++;
-        }
-        await batch.commit();
-      }
-      const refreshed = await getDocs(collection(db, "supplierCatalogStaging"));
-      const refreshedProducts = refreshed.docs.map(d => ({ id: d.id, ...d.data() })).filter((item: any) => item.provider === "alayhamcell").sort((a: any, b: any) => String(a.name || "").localeCompare(String(b.name || ""), "ar"));
-      setSavedAlayhamcellProducts(refreshedProducts);
-      setAlayhamcellNotice("اكتملت مزامنة الصور: " + imageBySupplierId.size.toLocaleString("ar") + " رابط صورة من المورد، " + synced.toLocaleString("ar") + " منتجاً في قائمة الكتالوج، و" + serviceSynced.toLocaleString("ar") + " خدمة منشورة. لم تتغير الأسعار أو الطلبات أو الأرصدة.");
-    } catch (err) {
-      setAlayhamcellError(err instanceof Error ? err.message : "تعذرت مزامنة صور الخدمات.");
-    } finally { setSavedAlayhamcellBusy(false); }
-  }
-
   async function moveSelectedSavedAlayhamcellProducts() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
     if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
@@ -2296,92 +2177,6 @@ export default function App() {
       setAlayhamcellError(err instanceof Error ? err.message : "تعذر نقل المنتجات المحددة إلى القسم.");
     } finally { setPublishAlayhamcellBusy(false); }
   }
-
-  async function publishSavedAlayhamcellProducts() {
-    if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
-    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!savedAlayhamcellProducts.length) { setAlayhamcellError("اعرض المنتجات المحفوظة أولاً."); return; }
-    if (!window.confirm("سيتم حذف الخدمات القديمة غير التابعة لـ AlayhamCell مع الحفاظ على الطلبات والمحافظ والإيداعات، ثم نشر المنتجات المتاحة ذات الأسعار الصالحة فقط. سيبدأ سعر البيع بسعر المورد نفسه دون هامش ربح، ويمكنك تعديله لاحقاً. الطلبات ستبقى يدوية ولن يُرسل أي طلب شراء للمورد. هل تريد المتابعة؟")) return;
-    setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
-    try {
-      const currentServices = await getDocs(collection(db, "services"));
-      const legacyRefs = currentServices.docs.filter(item => item.data().provider !== "alayhamcell").map(item => item.ref);
-      for (let offset = 0; offset < legacyRefs.length; offset += 400) {
-        const batch = writeBatch(db);
-        for (const ref of legacyRefs.slice(offset, offset + 400)) batch.delete(ref);
-        await batch.commit();
-      }
-      const existingIds = new Set(currentServices.docs.filter(item => item.data().provider === "alayhamcell").map(item => item.id));
-      const candidates = savedAlayhamcellProducts.filter((item: any) => item.provider === "alayhamcell" && item.available === true);
-      let created = 0, skipped = 0, disabled = 0;
-      for (let offset = 0; offset < candidates.length; offset += 400) {
-        const batch = writeBatch(db);
-        let writes = 0;
-        for (const item of candidates.slice(offset, offset + 400) as any[]) {
-          const imageUrl = getAlayhamcellImageUrl(item);
-          if (existingIds.has(item.id)) {
-            if (imageUrl) {
-              batch.set(doc(db, "services", item.id), { imageUrl, imageSyncedAt: serverTimestamp() }, { merge: true });
-              writes++;
-            }
-            skipped++;
-            continue;
-          }
-          const productType = String(item.productType || "").toLowerCase();
-          if (!["package", "amount", "specificpackage"].includes(productType)) { skipped++; continue; }
-          const rawPrice = item.supplierPrice === null || item.supplierPrice === undefined ? "" : String(item.supplierPrice).trim();
-          const supplierPrice = Number(rawPrice);
-          if (!rawPrice || !Number.isFinite(supplierPrice) || supplierPrice <= 0) { skipped++; continue; }
-          const qtyValues = item.qtyValues ?? null;
-          let validQtyValues = true;
-          if (Array.isArray(qtyValues)) {
-            validQtyValues = qtyValues.length > 0 && qtyValues.every((value: any) => Number.isSafeInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 100000000);
-          } else if (qtyValues && typeof qtyValues === "object") {
-            const min = Number(qtyValues.min ?? 1), max = Number(qtyValues.max ?? min);
-            validQtyValues = Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min && max <= 100000000;
-          }
-          if (!validQtyValues) { skipped++; continue; }
-          const priceWithinOrderLimit = supplierPrice <= 100000000;
-          const enabled = priceWithinOrderLimit;
-          const params = Array.isArray(item.params) ? item.params.map((value: any) => String(value).trim()).filter(Boolean) : item.params && typeof item.params === "object" ? Object.keys(item.params).map(String) : [];
-          batch.set(doc(db, "services", item.id), {
-            provider: "alayhamcell",
-            supplierProductId: String(item.providerProductId),
-            supplierPrice: rawPrice,
-            supplierCurrency: "TRY",
-            supplierProductType: productType,
-            supplierParams: params,
-            supplierQtyValues: qtyValues,
-            name: String(item.name || "Unnamed product"),
-            category: String(item.categoryName || "غير مصنف"),
-            ...(imageUrl ? { imageUrl, imageSyncedAt: serverTimestamp() } : {}),
-            packageQuantity: 1,
-            price: priceWithinOrderLimit ? supplierPrice : 0,
-            currency: "TRY",
-            minimumOrderAmount: 0,
-            serviceFee: 0,
-            catalogVisible: true,
-            enabled,
-            fulfillment: "manual",
-            estimatedTime: "بعد مراجعة الطلب يدوياً",
-            refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-          });
-          existingIds.add(item.id);
-          created++;
-          if (!enabled) disabled++;
-          writes++;
-        }
-        if (writes) await batch.commit();
-      }
-      setAlayhamcellNotice("تم تجهيز الكتالوج: أُنشئت " + created.toLocaleString("ar") + " خدمة، منها " + disabled.toLocaleString("ar") + " متوقفة لحين تعديل السعر لحد النظام، وتم تجاوز " + skipped.toLocaleString("ar") + " منتج غير صالح أو منشور سابقاً. حُذفت " + legacyRefs.length.toLocaleString("ar") + " خدمة قديمة. لم تُمس الطلبات أو المحافظ أو الإيداعات. الأسعار بدأت بسعر المورد دون هامش، والتنفيذ يدوي فقط.");
-    } catch (err) {
-      setAlayhamcellError(err instanceof Error ? err.message : "تعذر نشر منتجات AlayhamCell.");
-    } finally { setPublishAlayhamcellBusy(false); }
-  }
-
-
 
   async function runAlayhamcellCatalogAudit() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
@@ -2664,11 +2459,10 @@ export default function App() {
           </>}
         </section>
         <section className="page-card">
-          <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. المنتجات هنا لا تظهر للعملاء ولا تتحول إلى خدمات قابلة للشراء تلقائياً.</p>
+          <p className="muted">هذه مساحة مستقلة لمراجعة منتجات المورد. المنتجات هنا لا تظهر للعملاء ولا تتحول إلى خدمات قابلة للشراء تلقائياً. أُزيل الاستيراد الشامل والنشر الشامل ومزامنة الصور القديمة؛ لن يُسمح بالاستيراد المحدد أو النشر حتى تطبيق قائمة السماح الحرفية المعتمدة.</p>
           <div className="service-actions">
             <button type="button" disabled={alayhamcellBusy} onClick={() => loadAlayhamcellData("products")}>{alayhamcellBusy ? "جارٍ جلب الكتالوج..." : "تحديث كتالوج المورد"}</button>
-            <button type="button" className="secondary" disabled={CATALOG_OPERATIONS_PAUSED || !alayhamcellSelectedIds.length || alayhamcellImportBusy} onClick={importSelectedAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ حفظ المنتجات..." : "حفظ المحدد في قائمة المراجعة (" + alayhamcellSelectedIds.length + ")"}</button>
-            <button type="button" disabled={CATALOG_OPERATIONS_PAUSED || !alayhamcellProducts.length || alayhamcellImportBusy} onClick={importAllAlayhamcellProducts}>{alayhamcellImportBusy ? "جارٍ استيراد الكتالوج..." : "استيراد جميع المنتجات (" + alayhamcellProducts.length + ")"}</button>
+            <button type="button" className="secondary" disabled title="ينتظر تطبيق قائمة السماح الحرفية">الاستيراد المحدد متوقف حتى تطبيق قائمة السماح</button>
             <button type="button" className="secondary" disabled={!alayhamcellSelectedIds.length} onClick={() => setAlayhamcellSelectedIds([])}>إلغاء التحديد</button>
           </div>
           {alayhamcellError && <p className="error">{alayhamcellError}</p>}
@@ -2706,11 +2500,9 @@ export default function App() {
         <section className="page-card">
           <h4>المنتجات المحفوظة في قائمة المراجعة</h4>
           <p className="muted">هذه القراءة من قاعدة بيانات المتجر نفسها، وليست من قائمة المورد المباشرة. لا يتم تعديل المنتجات أو نشرها عند عرضها.</p>
-          <p className="muted">الأسعار محفوظة بالليرة التركية TRY كما وردت من المورد. لا نضيف هامش ربح ولا نعدّل السعر تلقائياً؛ يبدأ سعر البيع بسعر المورد ويمكنك تعديله من إدارة الخدمات. المنتجات غير المتاحة أو التي لا تملك سعراً صالحاً لن تُنشر للبيع.</p>
+          <p className="muted">الأسعار المعروضة بالليرة التركية TRY. لا يوجد هامش ربح تلقائي. النشر الشامل أُزيل؛ لا تنشر أي خدمة قبل مراجعتها وتحديد سعر بيع يدوي.</p>
           <div className="service-actions">
             <button type="button" disabled={savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={loadSavedAlayhamcellProducts}>{savedAlayhamcellBusy ? "جارٍ قراءة قاعدة البيانات..." : "عرض المنتجات المحفوظة وتحديث العدد"}</button>
-            <button type="button" className="secondary" disabled={CATALOG_OPERATIONS_PAUSED || savedAlayhamcellBusy || publishAlayhamcellBusy} onClick={syncAlayhamcellServiceImages}>{savedAlayhamcellBusy ? "جارٍ مزامنة الصور..." : "مزامنة صور خدمات AlayhamCell"}</button>
-            <button type="button" disabled={CATALOG_OPERATIONS_PAUSED || !savedAlayhamcellProducts.length || publishAlayhamcellBusy || savedAlayhamcellBusy} onClick={publishSavedAlayhamcellProducts}>{publishAlayhamcellBusy ? "جارٍ تجهيز الخدمات..." : "نشر منتجات AlayhamCell للعملاء"}</button>
             <button type="button" className="secondary" disabled={!savedAlayhamcellProducts.length || savedAlayhamcellBusy} onClick={exportSavedAlayhamcellCsv}>تصدير كل المنتجات المحفوظة CSV</button>
 
           </div>

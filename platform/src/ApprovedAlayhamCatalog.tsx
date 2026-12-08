@@ -6,6 +6,7 @@ type CatalogProduct = {
   nameAr?: string;
   category: string;
   supplierPrice: number;
+  customerPrice?: number;
   currency: string;
   imageUrl?: string;
   available: boolean;
@@ -46,6 +47,7 @@ function parseProducts(payload: any): CatalogProduct[] {
       nameAr: String(item?.nameAr ?? item?.name_ar ?? "").trim(),
       category: String(item?.category_name ?? item?.categor_name ?? item?.category ?? item?.categoryName ?? "غير مصنف"),
       supplierPrice,
+      customerPrice: item?.customerPrice == null ? undefined : Number(item.customerPrice),
       currency,
       imageUrl: String(item?.imageUrl ?? item?.image_url ?? item?.image ?? item?.photo_url ?? ""),
       available: !(item?.available === false || item?.available === 0 || item?.available === "0" || item?.available === "false" || item?.status === "unavailable"),
@@ -65,6 +67,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [mode, setMode] = useState<"global" | "per_product">("global");
   const [globalPercent, setGlobalPercent] = useState("");
   const [productPercents, setProductPercents] = useState<Record<string, string>>({});
+  const [customerPriceOverrides, setCustomerPriceOverrides] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [notice, setNotice] = useState("");
@@ -92,6 +95,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       setMode(pricing.mode === "per_product" ? "per_product" : "global");
       setGlobalPercent(pricing.globalProfitPercent == null ? "" : String(pricing.globalProfitPercent));
       setProductPercents(Object.fromEntries(parsed.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
+      setCustomerPriceOverrides(Object.fromEntries(parsed.filter(p => Number.isFinite(p.customerPrice) && Number(p.customerPrice) > 0).map(p => [p.id, String(p.customerPrice)])));
       setSelectedIds(parsed.map(p => p.id).filter(Boolean));
       setNotice("تم تحميل " + parsed.length + " منتجاً من ملف JSON الحالي. هذه قراءة من ملفات الموقع فقط ولا تتصل بقاعدة البيانات.");
     } catch (err) {
@@ -113,7 +117,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كتالوج المورد.");
       const parsed = parseProducts(result.data);
       if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
-      setProducts(parsed); setSelectedIds([]); setProductPercents({}); setExistingCount(0);
+      setProducts(parsed); setSelectedIds([]); setProductPercents({}); setCustomerPriceOverrides({}); setExistingCount(0);
       setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد للعرض والاختيار فقط. لم يتم حفظها في Firebase أو اعتمادها للعملاء.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر الاتصال بمورّد AlayhamCell.");
@@ -130,6 +134,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       setProducts(parsed);
       setSelectedIds([]);
       setProductPercents({});
+      setCustomerPriceOverrides({});
       setExistingCount(0);
       setNotice("تم تحميل " + parsed.length + " منتجاً من الملف المحلي. لم يتم الاتصال بالمورد أو حفظ أي شيء في Firebase.");
     } catch (err) {
@@ -181,15 +186,19 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     const approved = chosen.map(product => {
       const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
       const percent = Number(rawPercent);
+      const overrideRaw = customerPriceOverrides[product.id];
+      const customerPrice = overrideRaw == null || overrideRaw.trim() === ""
+        ? product.supplierPrice * (1 + percent / 100) : Number(overrideRaw);
       if (!product.id || !product.name || !product.available ||
           !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 || !product.currency ||
-          !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500) {
+          !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500 ||
+          !Number.isFinite(customerPrice) || customerPrice <= 0) {
         invalid.push(product.name || product.id || "منتج بدون معرّف"); return null;
       }
       return {
         id: product.id, providerProductId: product.id, name: product.name, nameAr: product.nameAr,
         category: product.category, imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice,
-        currency: product.currency, customerPrice: Number((product.supplierPrice * (1 + percent / 100)).toFixed(6)),
+        currency: product.currency, customerPrice: Number(customerPrice.toFixed(6)),
         profitPercent: percent, available: product.available, productType: product.productType || "",
         parentId: product.parentId || "", params: product.params ?? null, qtyValues: product.qtyValues ?? null
       };
@@ -213,10 +222,14 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       setProducts(parsed);
       setSelectedIds(parsed.map(product => product.id).filter(Boolean));
       setProductPercents(Object.fromEntries(parsed.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
+      setCustomerPriceOverrides(kind === "approved" ? Object.fromEntries(parsed.filter(p => Number.isFinite(p.customerPrice) && Number(p.customerPrice) > 0).map(p => [p.id, String(p.customerPrice)])) : {});
       setExistingCount(parsed.length);
       const pricing = result.data?.pricing || {};
-      setMode(pricing.mode === "per_product" ? "per_product" : "global");
-      setGlobalPercent(pricing.globalProfitPercent == null ? "" : String(pricing.globalProfitPercent));
+      if (kind === "approved" && result.data?.pricing) {
+        setMode(pricing.mode === "per_product" ? "per_product" : "global");
+        if (pricing.globalProfitPercent != null) setGlobalPercent(String(pricing.globalProfitPercent));
+      }
+      if (kind === "draft") setCustomerPriceOverrides({});
       setNotice("تم تحميل " + parsed.length + " منتجاً من ملف " + (kind === "draft" ? "قائمة المراجعة" : "المنتجات المعتمدة") + " الخاص على GitHub.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل القائمة المحفوظة."); }
     finally { setLoading(false); }
@@ -230,12 +243,16 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     const approved: ApprovedProduct[] = chosen.map(product => {
       const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
       const percent = Number(rawPercent);
+      const overrideRaw = customerPriceOverrides[product.id];
+      const customerPrice = overrideRaw == null || overrideRaw.trim() === ""
+        ? product.supplierPrice * (1 + percent / 100) : Number(overrideRaw);
       if (!product.id || !product.name || !product.available || !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 ||
-          !product.currency || !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500) {
+          !product.currency || !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500 ||
+          !Number.isFinite(customerPrice) || customerPrice <= 0) {
         invalid.push(product.name || product.id || "منتج بدون معرّف");
         return null as any;
       }
-      const customerPrice = Number((product.supplierPrice * (1 + percent / 100)).toFixed(6));
+      const customerPrice = Number((overrideRaw == null || overrideRaw.trim() === "" ? product.supplierPrice * (1 + percent / 100) : Number(overrideRaw)).toFixed(6));
       return { ...product, profitPercent: percent, customerPrice };
     }).filter(Boolean);
     if (invalid.length) {
@@ -305,34 +322,37 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         <label>القسم<select value={category} onChange={event => setCategory(event.target.value)}><option value="all">كل الأقسام</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
       </div>
       <div className="admin-orders-total">
-        <strong>المنتجات: {visibleProducts.length} · المحدد: {selectedIds.length}</strong>
+        <strong>المنتجات: {visibleProducts.length} · المحدد: {products.filter(product => selectedIds.includes(product.id)).length}</strong>
         <button type="button" className="secondary small" disabled={!visibleProducts.length} onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...visibleProducts.map(p => p.id).filter(Boolean)])))}>تحديد النتائج الظاهرة</button>
         <button type="button" className="secondary small" onClick={() => setSelectedIds([])}>إلغاء التحديد</button>
       </div>
-      {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>سعر المورد</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل المتوقع</th><th>التوفر</th></tr></thead>
+      {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>سعر المورد</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل (قابل للتعديل)</th><th>التوفر</th></tr></thead>
         <tbody>{visibleProducts.map(product => {
           const rawPercent = mode === "global" ? globalPercent : productPercents[product.id] ?? "";
           const percent = Number(rawPercent);
-          const valid = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 && Boolean(product.currency);
-          const customerPrice = valid ? product.supplierPrice * (1 + percent / 100) : null;
+          const autoPrice = product.supplierPrice * (1 + percent / 100);
+          const overrideRaw = customerPriceOverrides[product.id];
+          const effectivePrice = overrideRaw == null || overrideRaw.trim() === "" ? autoPrice : Number(overrideRaw);
+          const valid = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 && Boolean(product.currency) && Number.isFinite(effectivePrice) && effectivePrice > 0;
+          const customerPrice = valid ? effectivePrice : null;
           return <tr key={product.id || product.name}>
             <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || !product.available} onChange={event => setSelectedIds(current => event.target.checked ? [...current, product.id] : current.filter(id => id !== product.id))} /></td>
             <td><strong>{product.name || "بدون اسم"}</strong><div className="muted">{product.category} · {product.id || "بلا معرّف"}</div></td>
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
             <td>{product.currency || "عملة غير محددة"}</td>
             <td>{mode === "global" ? (globalPercent ? globalPercent + "%" : "مطلوب") : <input aria-label={"نسبة ربح " + product.name} type="number" min="0" max="500" step="0.01" value={productPercents[product.id] ?? ""} onChange={event => setProductPercents(current => ({ ...current, [product.id]: event.target.value }))} placeholder="النسبة %" />}</td>
-            <td>{customerPrice === null ? "أكمل البيانات" : money(customerPrice, product.currency)}</td>
+            <td><input aria-label={"سعر العميل " + product.name} type="number" min="0.000001" step="0.000001" value={customerPriceOverrides[product.id] ?? (customerPrice === null ? "" : String(Number(customerPrice.toFixed(6))))} onChange={event => setCustomerPriceOverrides(current => { const next = { ...current }; if (event.target.value.trim() === "") delete next[product.id]; else next[product.id] = event.target.value; return next; })} placeholder={customerPrice === null ? "أدخل سعر العميل" : String(Number(customerPrice.toFixed(6)))} /><div className="muted">{customerPrice === null ? "أدخل نسبة الربح وسعر صالح" : "السعر المحسوب تلقائياً عند ترك الحقل دون تعديل"}</div></td>
             <td>{product.available ? "متاح" : "غير متاح"}</td>
           </tr>;
         })}</tbody></table></div> : <p className="muted">لم يتم تحميل منتجات. ارفع ملف JSON للكتالوج أولاً.</p>}
       {error && <p className="error">{error}</p>}
       {notice && <p className="notice">{notice}</p>}
       <div className="service-actions">
-        <button type="button" className="secondary" disabled={loading || !selectedIds.length} onClick={() => void saveDraftSelection()}>حفظ المحدد في قائمة المراجعة ({selectedIds.length})</button>
-        <button type="button" disabled={loading || !selectedIds.length} onClick={() => void saveApprovedSelection()}>اعتماد المحدد وحفظه للنشر لاحقاً ({selectedIds.length})</button>
+        <button type="button" className="secondary" disabled={loading || !products.some(product => selectedIds.includes(product.id))} onClick={() => void saveDraftSelection()}>حفظ المحدد في قائمة المراجعة ({products.filter(product => selectedIds.includes(product.id)).length})</button>
+        <button type="button" disabled={loading || !products.some(product => selectedIds.includes(product.id))} onClick={() => void saveApprovedSelection()}>اعتماد المحدد وحفظه للنشر لاحقاً ({products.filter(product => selectedIds.includes(product.id)).length})</button>
         <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("draft")}>تحميل قائمة المراجعة</button>
         <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("approved")}>تحميل المنتجات المعتمدة</button>
-        <button type="button" className="secondary" disabled={!selectedIds.length} onClick={exportApproved}>تصدير ملف JSON محلياً</button>
+        <button type="button" className="secondary" disabled={!products.some(product => selectedIds.includes(product.id))} onClick={exportApproved}>تصدير ملف JSON محلياً</button>
       </div>
       <p className="muted">الحفظ يستبدل الملف السابق بالكامل. ملفا المراجعة والاعتماد خاصان في GitHub ضمن مجلد data، ولا ينشر الاعتماد المنتجات للعملاء تلقائياً.</p>
     </section>

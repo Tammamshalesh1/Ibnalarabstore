@@ -35,8 +35,11 @@ function parseProducts(payload: any, supplierCurrency = ""): CatalogProduct[] {
   const seen = new Set<string>();
   return rows.map((item: any, index: number) => {
     const id = String(item?.id ?? item?.providerProductId ?? item?.provider_product_id ?? "").trim();
-    const priceValue = item?.supplierPrice ?? item?.supplier_price ?? item?.price;
-    const currency = String(item?.currency || item?.currency_code || item?.supplierCurrency || item?.supplier_currency || supplierCurrency || "").trim();
+    // AlayhamCell's documented product response uses price as the charged supplier
+    // price and base_price as a separate reference/base value. Never substitute one
+    // for the other.
+    const priceValue = item?.price ?? item?.supplierPrice ?? item?.supplier_price;
+    const currency = String(item?.currency || item?.currency_code || item?.currencyCode || item?.supplierCurrency || item?.supplier_currency || supplierCurrency || "").trim().toUpperCase();
     const supplierPrice = Number(priceValue);
     const name = String(item?.name ?? item?.title ?? item?.product_name ?? "").trim();
     const key = id || "missing-" + index;
@@ -121,7 +124,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const parsed = parseProducts(result.data, supplierCurrency);
       if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
       setProducts(parsed); setSelectedIds([]); setProductPercents({}); setCustomerPriceOverrides({}); setExistingCount(0);
-      setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد. عملة حساب المورد: " + (supplierCurrency || "TRY") + ". استُخدمت عملة الحساب فقط للمنتجات التي لم يحدد المورد عملتها بشكل مستقل. لم يتم حفظها في Firebase أو اعتمادها للعملاء.");
+      const currencySource = result?.currencySource === "api_profile" ? "استجابة الملف الشخصي من API"
+        : result?.currencySource === "api_products" ? "استجابة المنتجات من API"
+        : result?.currencySource === "account_setting" ? "إعداد عملة الحساب على Render (مبني على الرمز الظاهر بحساب المورد)" : "غير متاح";
+      setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد. العملة: " + (supplierCurrency || "غير محددة") + " — المصدر: " + currencySource + ". سعر المورد مأخوذ من price، والسعر الأساسي محفوظ منفصلاً من base_price. لم يتم حفظ شيء في Firebase.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر الاتصال بمورّد AlayhamCell.");
     } finally { setLoading(false); }
@@ -170,7 +176,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         products: chosen.map(product => ({
           ...(product.raw || {}), id: product.id, providerProductId: product.id,
           name: product.name, nameAr: product.nameAr || "", category: product.category,
-          imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice,
+          imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice, basePrice: product.basePrice ?? null,
           currency: product.currency || "", available: product.available,
           productType: product.productType || "", parentId: product.parentId || "",
           params: product.params ?? null, qtyValues: product.qtyValues ?? null
@@ -200,7 +206,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       }
       return {
         id: product.id, providerProductId: product.id, name: product.name, nameAr: product.nameAr,
-        category: product.category, imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice,
+        category: product.category, imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice, basePrice: product.basePrice ?? null,
         currency: product.currency, customerPrice: Number(computedCustomerPrice.toFixed(6)),
         profitPercent: percent, available: product.available, productType: product.productType || "",
         parentId: product.parentId || "", params: product.params ?? null, qtyValues: product.qtyValues ?? null
@@ -237,6 +243,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     try {
       const result = await catalogFileRequest(kind, "GET");
       const supplierCurrency = kind === "draft" ? String(result?.supplierCurrency || "").trim() : "";
+      const currencySource = kind === "draft" ? String(result?.currencySource || "unavailable") : "";
       const parsed = parseProducts(result.data, supplierCurrency);
       if (kind === "approved" && parsed.length === 0) {
         setError("لا توجد منتجات معتمدة محفوظة بعد. قائمة المراجعة لم تُحذف؛ حمّلها من زر «تحميل قائمة المراجعة» ثم اضغط «اعتماد المحدد وحفظه للنشر لاحقاً».");
@@ -255,7 +262,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       if (kind === "draft") setCustomerPriceOverrides({});
       setNotice(kind === "draft"
         ? "تم تحميل " + parsed.length + " منتجاً من قائمة المراجعة الخاصة على GitHub. " +
-          (supplierCurrency ? "تم جلب عملة حساب المورد الحالية (" + supplierCurrency + ") وتعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
+          (supplierCurrency ? "العملة (" + supplierCurrency + ") — المصدر: " + (currencySource === "api_profile" ? "استجابة API" : currencySource === "api_products" ? "بيانات المنتجات من API" : "إعداد عملة الحساب على Render").toString() + ". تم تعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
             : "تعذر تحديد عملة حساب المورد من رد الملف الشخصي؛ لم تُخمن أي عملة. لن يمكن اعتماد منتج بلا عملة.")
         : "تم تحميل " + parsed.length + " منتجاً من ملف المنتجات المعتمدة الخاص على GitHub.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل القائمة المحفوظة."); }
@@ -302,6 +309,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         category: product.category,
         imageUrl: product.imageUrl || "",
         supplierPrice: product.supplierPrice,
+        basePrice: product.basePrice ?? null,
         currency: product.currency,
         customerPrice: product.customerPrice,
         ...(mode === "per_product" ? { profitPercent: product.profitPercent } : {}),
@@ -353,7 +361,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         <button type="button" className="secondary small" disabled={!visibleProducts.length} onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...visibleProducts.map(p => p.id).filter(Boolean)])))}>تحديد النتائج الظاهرة</button>
         <button type="button" className="secondary small" onClick={() => setSelectedIds([])}>إلغاء التحديد</button>
       </div>
-      {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>سعر المورد</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل (قابل للتعديل)</th><th>التوفر</th></tr></thead>
+      {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>سعر المورد (price)</th><th>السعر الأساسي (base_price)</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل (قابل للتعديل)</th><th>التوفر</th></tr></thead>
         <tbody>{visibleProducts.map(product => {
           const rawPercent = mode === "global" ? globalPercent : productPercents[product.id] ?? "";
           const percent = Number(rawPercent);
@@ -366,6 +374,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
             <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || !product.available} onChange={event => setSelectedIds(current => event.target.checked ? [...current, product.id] : current.filter(id => id !== product.id))} /></td>
             <td><strong>{product.name || "بدون اسم"}</strong><div className="muted">{product.category} · {product.id || "بلا معرّف"}</div></td>
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
+            <td>{Number.isFinite(product.basePrice) ? money(product.basePrice, "") : "غير متوفر من المورد"}</td>
             <td>{product.currency || "عملة غير محددة"}</td>
             <td>{mode === "global" ? (globalPercent ? globalPercent + "%" : "مطلوب") : <input aria-label={"نسبة ربح " + product.name} type="number" min="0" max="500" step="0.01" value={productPercents[product.id] ?? ""} onChange={event => setProductPercents(current => ({ ...current, [product.id]: event.target.value }))} placeholder="النسبة %" />}</td>
             <td><input aria-label={"سعر العميل " + product.name} type="number" min="0.000001" step="0.000001" value={customerPriceOverrides[product.id] ?? (customerPrice === null ? "" : String(Number(customerPrice.toFixed(6))))} onChange={event => setCustomerPriceOverrides(current => { const next = { ...current }; if (event.target.value.trim() === "") delete next[product.id]; else next[product.id] = event.target.value; return next; })} placeholder={customerPrice === null ? "أدخل سعر العميل" : String(Number(customerPrice.toFixed(6)))} /><div className="muted">{customerPrice === null ? "أدخل نسبة الربح وسعر صالح" : "السعر المحسوب تلقائياً عند ترك الحقل دون تعديل"}</div></td>

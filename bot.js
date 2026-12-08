@@ -659,25 +659,40 @@ async function alayhamGet(path) {
   }
 }
 
-// Verified from the supplier account page: the account balance is displayed as "tr".
-// The documented profile response does not expose a currency field, so use this
-// account-level value only when the supplier API omits a currency on the product.
-const ALAYHAMCELL_ACCOUNT_CURRENCY = "TRY";
+function normalizeAlayhamCurrency(value) {
+  const currency = String(value ?? "").trim().toUpperCase();
+  return ["TRY", "USD", "SYP"].includes(currency) ? currency : "";
+}
 
 function extractAlayhamSupplierCurrency(profile) {
   const queue = [profile];
   const seen = new Set();
+  const fields = ["currency", "currency_code", "currencyCode", "account_currency", "accountCurrency", "balance_currency", "balanceCurrency"];
   while (queue.length) {
     const value = queue.shift();
     if (!value || typeof value !== "object" || seen.has(value)) continue;
     seen.add(value);
-    const currency = value.currency ?? value.currency_code ?? value.currencyCode;
-    if (typeof currency === "string" && currency.trim()) return currency.trim().toUpperCase();
-    for (const key of ["data", "profile", "result"]) {
-      if (value[key] && typeof value[key] === "object") queue.push(value[key]);
+    for (const field of fields) {
+      const currency = normalizeAlayhamCurrency(value[field]);
+      if (currency) return currency;
+    }
+    for (const child of Object.values(value)) {
+      if (child && typeof child === "object") queue.push(child);
     }
   }
   return "";
+}
+
+function resolveAlayhamSupplierCurrency(profile, products = []) {
+  const profileCurrency = extractAlayhamSupplierCurrency(profile);
+  if (profileCurrency) return { currency: profileCurrency, source: "api_profile" };
+  const productCurrencies = Array.from(new Set((Array.isArray(products) ? products : [])
+    .map(item => normalizeAlayhamCurrency(item?.currency ?? item?.currency_code ?? item?.currencyCode ?? item?.supplier_currency))
+    .filter(Boolean)));
+  if (productCurrencies.length === 1) return { currency: productCurrencies[0], source: "api_products" };
+  const configuredCurrency = normalizeAlayhamCurrency(process.env.ALAYHAMCELL_CURRENCY);
+  if (configuredCurrency) return { currency: configuredCurrency, source: "account_setting" };
+  return { currency: "", source: "unavailable" };
 }
 
 function handleAlayhamError(res, err) {
@@ -737,8 +752,13 @@ app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_r
       console.warn("AlayhamCell supplier currency lookup failed:", err.statusCode || err.name || "Error");
       return null;
     });
-    const supplierCurrency = extractAlayhamSupplierCurrency(profile) || ALAYHAMCELL_ACCOUNT_CURRENCY;
-    return res.status(200).json({ ok: true, data: products, count: products.length, supplierCurrency, currencyDetected: Boolean(supplierCurrency) });
+    const currencyInfo = resolveAlayhamSupplierCurrency(profile, products);
+    return res.status(200).json({
+      ok: true, data: products, count: products.length,
+      supplierCurrency: currencyInfo.currency,
+      currencySource: currencyInfo.source,
+      currencyDetected: Boolean(currencyInfo.currency)
+    });
   } catch (err) { return handleAlayhamError(res, err); }
 });
 
@@ -835,12 +855,14 @@ async function handleCatalogFileRead(kind, req, res) {
         console.warn("AlayhamCell draft currency lookup failed:", err.statusCode || err.name || "Error");
         return null;
       });
-      supplierCurrency = extractAlayhamSupplierCurrency(profile) || ALAYHAMCELL_ACCOUNT_CURRENCY;
+      const currencyInfo = resolveAlayhamSupplierCurrency(profile, result.payload.products);
+      supplierCurrency = currencyInfo.currency;
       currencyDetected = Boolean(supplierCurrency);
+      var currencySource = currencyInfo.source;
     }
     return res.status(200).json({
       ok: true, data: result.payload, count: result.payload.products.length,
-      ...(kind === "draft" ? { supplierCurrency, currencyDetected } : {})
+      ...(kind === "draft" ? { supplierCurrency, currencyDetected, currencySource: currencySource || "unavailable" } : {})
     });
   } catch (err) {
     console.warn("Private catalog file read failed:", kind, err.statusCode || err.name);

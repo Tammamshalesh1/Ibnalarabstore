@@ -104,7 +104,7 @@ function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
 
-test("catalog pause keeps service reads open but denies all client writes, including admin writes", async () => {
+test("services require authentication for reads and deny all client writes, including admin writes", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
   });

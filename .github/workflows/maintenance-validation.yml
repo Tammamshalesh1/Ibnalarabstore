@@ -6,6 +6,9 @@ on:
       - "maintenance/**"
     paths:
       - "bot.js"
+      - "catalog-validation.js"
+      - "tests/**"
+      - "package.json"
       - "platform/**"
       - ".github/workflows/maintenance-validation.yml"
   pull_request:
@@ -39,6 +42,10 @@ jobs:
       - name: Check Telegram backend syntax
         run: |
           node --check bot.js
+          node --check catalog-validation.js
+
+      - name: Run supplier catalog validation tests
+        run: npm run test:catalog
 
       - name: Install storefront dependencies
         working-directory: platform

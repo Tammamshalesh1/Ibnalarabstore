@@ -47,19 +47,22 @@ function validateJsonTree(value, depth = 0, budget = { bytes: 0 }) {
 }
 function validateParams(value) {
   if (value == null) return true;
-  if (Array.isArray(value)) return value.length <= 30 && value.every(item => boundedText(item, 100, true));
+  // Supplier parameter definitions may be strings or structured objects.
+  if (Array.isArray(value)) return value.length <= 30 && value.every(item =>
+    boundedText(item, 100, true) || (isPlainObject(item) && validateJsonTree(item))
+  );
   return isPlainObject(value) && validateJsonTree(value);
 }
 function validateQtyValues(value) {
   if (value == null) return true;
-  if (Array.isArray(value)) {
-    return value.length > 0 && value.length <= 500 &&
-      value.every(item => (typeof item === "number" || (typeof item === "string" && item.trim() !== "")) &&
-        Number.isFinite(Number(item)) && Number(item) > 0 && Number(item) <= 100000000);
-  }
+  if (Array.isArray(value)) return value.length > 0 && value.length <= 500 && value.every(item =>
+    ((typeof item === "number" || (typeof item === "string" && item.trim() !== "")) &&
+      Number.isFinite(Number(item)) && Number(item) > 0 && Number(item) <= 100000000) ||
+    (isPlainObject(item) && validateJsonTree(item))
+  );
   if (!isPlainObject(value)) return false;
   const keys = Object.keys(value);
-  if (keys.some(key => !["min", "max", "step"].includes(key))) return false;
+  if (keys.some(key => !["min", "max", "step"].includes(key))) return validateJsonTree(value);
   const min = Number(value.min ?? 1), max = Number(value.max ?? min), step = Number(value.step ?? 1);
   return Number.isFinite(min) && Number.isFinite(max) && Number.isFinite(step) &&
     min > 0 && max >= min && max <= 100000000 && step > 0 && step <= max;
@@ -116,4 +119,22 @@ function validateCatalogPayload(kind, body) {
   return true;
 }
 
-module.exports = { validateCatalogPayload };
+function catalogValidationIssues(kind, body) {
+  if (validateCatalogPayload(kind, body)) return [];
+  if (!isPlainObject(body) || !Array.isArray(body.products)) return ["بنية القائمة الأساسية"];
+  const issues = [], common = { ...body, products: [] };
+  for (let index = 0; index < body.products.length; index++) {
+    const product = body.products[index];
+    if (!isPlainObject(product)) { issues.push("المنتج رقم " + (index + 1) + ": بنية المنتج"); continue; }
+    const candidate = field => ({ ...common, products: [{ ...product, ...(field ? { [field]: null } : {}) }] });
+    if (validateCatalogPayload(kind, candidate())) continue;
+    const identified = ["params", "qtyValues", "raw"].filter(field =>
+      Object.prototype.hasOwnProperty.call(product, field) && validateCatalogPayload(kind, candidate(field)));
+    issues.push("المنتج " + String(product.id || (index + 1)).slice(0, 80) + ": " +
+      (identified.length ? identified.join(" / ") : "حقل أساسي أو قيمة غير مطابقة للمخطط"));
+    if (issues.length >= 5) break;
+  }
+  if (!issues.length) issues.push("تكرار المعرّفات أو حجم القائمة أو حقولها العامة");
+  return issues;
+}
+module.exports = { validateCatalogPayload, catalogValidationIssues };

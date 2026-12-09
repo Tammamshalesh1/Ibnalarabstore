@@ -33,6 +33,8 @@ type UserNotification = { id: string; title: string; message: string; kind: stri
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 type CategoryImages = Record<string, string>;
 const CATALOG_OPERATIONS_PAUSED = true;
+// Separate build-time opt-in for the approved private catalog; does not unpause admin imports or sync.
+const APPROVED_CATALOG_MODE_ENABLED = import.meta.env.VITE_APPROVED_CATALOG_MODE_ENABLED === "true";
 const CATALOG_PAUSED_MESSAGE = "استيراد الخدمات ومزامنتها متوقفان بأمان حتى يطلب المالك إعادة تشغيلهما. لم يتم تغيير بيانات المورد المحفوظة.";
 const PROTECTED_AUDIT_COLLECTIONS = ["orders", "users", "wallets", "depositRequests", "walletTransactions", "supplierCatalogStaging", "settings", "adminSettings", "announcements", "publicStats", "counters", "counterMetadata"];
 
@@ -393,8 +395,8 @@ export default function App() {
     const isAdmin = profile.role === "admin";
     const cleanups: Array<() => void> = [];
 
-    // Browser cache-first storefront: render the last valid catalog immediately.
-    // While catalog operations are paused, never call the API or clear local cache.
+    // Browser cache-first storefront. Approved-catalog mode bypasses the old browser cache
+    // and uses its own short refresh interval; the server remains read-only and Firestore-free.
     if (!isAdmin && (customerPage === "home" || customerPage === "favorites")) {
       const cacheKey = "ibnalarabstore:public-services:v1";
       const browserCacheTtlMs = 15 * 60_000;
@@ -408,14 +410,14 @@ export default function App() {
         const saved = raw ? JSON.parse(raw) : null;
         // Accept the previous array-only cache format for backward compatibility.
         const cachedData = Array.isArray(saved) ? saved : saved?.data;
-        if (Array.isArray(cachedData) && cachedData.length > 0) {
+        if (!APPROVED_CATALOG_MODE_ENABLED && Array.isArray(cachedData) && cachedData.length > 0) {
           setServices(cachedData as Service[]);
           hasLoadedServices = true;
           cachedAt = Array.isArray(saved) ? 0 : Number(saved.savedAt || 0);
         }
       } catch (_) {}
       const loadPublicServices = async (force = false) => {
-        if (CATALOG_OPERATIONS_PAUSED || loading || (!force && hasLoadedServices && cachedAt > 0 && Date.now() - cachedAt < browserCacheTtlMs)) return;
+        if ((CATALOG_OPERATIONS_PAUSED && !APPROVED_CATALOG_MODE_ENABLED) || loading || (!APPROVED_CATALOG_MODE_ENABLED && !force && hasLoadedServices && cachedAt > 0 && Date.now() - cachedAt < browserCacheTtlMs)) return;
         loading = true;
         try {
           const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/services", {
@@ -441,12 +443,13 @@ export default function App() {
           }
         } finally { loading = false; }
       };
-      // Refresh only when the local copy is older than 15 minutes.
-      if (!CATALOG_OPERATIONS_PAUSED) void loadPublicServices();
-      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, browserCacheTtlMs);
+      // Approved mode fetches its private source immediately and refreshes on the server-cache cadence.
+      if (!CATALOG_OPERATIONS_PAUSED || APPROVED_CATALOG_MODE_ENABLED) void loadPublicServices();
+      const refreshIntervalMs = APPROVED_CATALOG_MODE_ENABLED ? 60_000 : browserCacheTtlMs;
+      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, refreshIntervalMs);
       cleanups.push(() => { active = false; controller.abort(); window.clearInterval(refreshTimer); });
     }
-    // No catalog listener or network refresh runs while catalog operations are paused.
+    // Admin catalog writes remain paused independently of the customer approved-catalog read path.
     if (isAdmin || customerPage === "home" || customerPage === "favorites") {
       cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
         setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),

@@ -194,11 +194,10 @@ app.use("/api/admin/services", (req, res, next) => {
   // Hard stop BEFORE requireStoreAdmin: paused legacy deletion endpoints must
   // not even read the administrator profile or execute Firestore count queries.
   if (CATALOG_OPERATIONS_PAUSED &&
-      ((req.method === "GET" && req.path === "/deletion/count") ||
-       (req.method === "POST" && req.path === "/deletion/direct"))) {
+      (req.path.startsWith("/deletion/") || req.path.startsWith("/import/"))) {
     return res.status(423).json({
       ok: false, paused: true,
-      error: "عمليات الكتالوج متوقفة للحماية؛ لم يتم الوصول إلى Firestore ولم يتم تنفيذ أي عدّ أو حذف."
+      error: "عمليات الحذف والاستيراد متوقفة للحماية؛ لم يتم الوصول إلى Firestore ولم يتم تنفيذ أي عدّ أو تعديل."
     });
   }
   next();

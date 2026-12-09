@@ -18,6 +18,8 @@ This branch contains source-code changes only. It does not deploy, merge to `mai
 - Heavy Telegram-wide audit, user enumeration, and full backup commands are disabled by default. They require the explicit Render environment variable `ALLOW_HEAVY_ADMIN_READS=true` for a planned maintenance window.
 - Telegram administrative commands are restricted to the configured private chat; group chats are rejected.
 - Catalog JSON writes are directed to the separate `catalog-data` branch instead of `main`, preventing each catalog edit from triggering Render's main-branch auto-deploy.
+- Added optional reCAPTCHA Enterprise App Check initialization and setup instructions; Firebase Console enforcement remains a separate owner action.
+- Pinned the backend and storefront Node.js runtime to 22.x.
 - Added a pull-request-only validation workflow for backend syntax, Firestore rules emulator tests, and the storefront build. It has no production deploy step.
 
 ## Safety state
@@ -32,7 +34,7 @@ This branch contains source-code changes only. It does not deploy, merge to `mai
 
 ## Validation still required
 
-The new pull-request workflow must complete successfully before these changes can be considered validated. The emulator suite is intentionally local/demo-only. A successful CI run is not a production deployment.
+The new pull-request workflow has not run on this PR because GitHub only activates a newly introduced workflow after it exists on the default branch. The first Vercel preview build found a TypeScript initialization-order issue, which was corrected in a later commit; later queued preview builds were canceled to avoid consuming the project's limited Vercel deployment allowance. The latest branch therefore still needs a fresh build and Firestore emulator run before merge. The emulator suite is intentionally local/demo-only. A successful CI run is not a production deployment.
 
 ## Known follow-up work
 
@@ -40,4 +42,5 @@ The new pull-request workflow must complete successfully before these changes ca
 - The file-based approved catalog remains a review/export artifact and is not yet the customer storefront's source of truth. The Firestore `services` catalog and the GitHub approval JSON workflow still need one deliberate, tested publishing path.
 - The storefront has no proof of a current production catalog after the owner's earlier deletion of `services`; production data was not queried to avoid consuming quota.
 - The customer storefront still relies on its last local cache while catalog operations are paused. A new browser with no saved catalog cannot load products until a safe, approved catalog source is restored.
+- The separate `catalog-data` branch avoids Render's main-branch auto-deploy, but Vercel may still queue preview builds for branch pushes unless its Git deployment settings exclude that branch.
 - Deployment and rules publication require a separate, explicit production approval after review.

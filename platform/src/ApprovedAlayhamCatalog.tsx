@@ -174,12 +174,12 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const payload = {
         schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
         products: chosen.map(product => ({
-          ...(product.raw || {}), id: product.id, providerProductId: product.id,
+          id: product.id, providerProductId: product.id,
           name: product.name, nameAr: product.nameAr || "", category: product.category,
           imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice, basePrice: product.basePrice ?? null,
           currency: product.currency || "", available: product.available,
           productType: product.productType || "", parentId: product.parentId || "",
-          params: product.params ?? null, qtyValues: product.qtyValues ?? null
+          params: product.params ?? null, qtyValues: product.qtyValues ?? null, raw: product.raw || {}
         }))
       };
       const result = await catalogFileRequest("draft", "PUT", payload);

@@ -9,7 +9,7 @@ This branch contains source-code changes only. It does not deploy, merge to `mai
 - The public catalog response now excludes supplier product IDs, supplier costs, internal supplier status, and other buy-side metadata. It retains only the provider flags and parameter/quantity schema required by the customer checkout UI.
 - Firestore service documents are readable only by administrators. Customer order creation still validates the service document inside the security rules.
 - The admin services screen now loads service documents manually in pages of 50 through an authenticated server endpoint; no full-collection listener or automatic scan is used.
-- Wallet ledger writes are restricted to an explicit schema and validated amount/currency/actor fields; ledger records remain immutable.
+- Wallet documents are restricted to known fields and bounded nonnegative TRY/USD/SYP balance, debt, and reservation maps. Wallet ledger writes are restricted to an explicit schema and validated amount/currency/actor fields; ledger records remain immutable.
 - Supplier order locks can only be deleted by an administrator in the same transaction that moves the corresponding order to a terminal state. The admin completion flow releases the lock atomically.
 - Customers can manually request a status check for their own in-progress supplier orders; no background polling is enabled, so supplier checks and their associated reads happen only on an explicit click.
 - Public exchange-rate and daily-stat documents are fetched once per browser session rather than held as global snapshot listeners.

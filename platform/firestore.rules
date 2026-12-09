@@ -383,10 +383,38 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/orders/$(resource.data.activeOrderId)).data.status in ['completed','rejected'];
     }
 
+    function validCurrencyAmounts(value) {
+      return value is map
+        && value.keys().hasOnly(['TRY','USD','SYP'])
+        && value.get('TRY', 0) is number && value.get('TRY', 0) >= 0 && value.get('TRY', 0) <= 100000000000
+        && value.get('USD', 0) is number && value.get('USD', 0) >= 0 && value.get('USD', 0) <= 100000000000
+        && value.get('SYP', 0) is number && value.get('SYP', 0) >= 0 && value.get('SYP', 0) <= 100000000000;
+    }
+
+    function validWalletDocument() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'walletType','creditLimit','creditLimitCurrency','balances','reservedBalances',
+          'debts','lastReservationOrderId','createdAt','updatedAt'
+        ])
+        && data.get('walletType', 'prepaid') in ['prepaid','postpaid']
+        && data.get('creditLimit', 0) is number
+        && data.get('creditLimit', 0) >= 0
+        && data.get('creditLimit', 0) <= 100000000
+        && data.get('creditLimitCurrency', 'TRY') in ['TRY','USD','SYP']
+        && validCurrencyAmounts(data.get('balances', {}))
+        && validCurrencyAmounts(data.get('reservedBalances', {}))
+        && validCurrencyAmounts(data.get('debts', {}))
+        && (!('lastReservationOrderId' in data) ||
+          (data.lastReservationOrderId is string && data.lastReservationOrderId.size() <= 180))
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
     match /wallets/{uid} {
       allow read: if isOwner(uid) || isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin()
+      allow create: if isAdmin() && validWalletDocument();
+      allow update: if (isAdmin() && validWalletDocument())
         || (isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservedBalances','lastReservationOrderId','updatedAt'])
           && validOwnerWalletReservation(uid));

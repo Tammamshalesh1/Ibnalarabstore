@@ -449,11 +449,11 @@ export default function App() {
       setHiddenStoreCategories(Array.isArray(data.hidden) ? data.hidden.filter((v: any) => typeof v === "string") : []);
       setStoreCategoryOrder(Array.isArray(data.order) ? data.order.filter((v: any) => typeof v === "string") : []);
     }, e => setError("تعذر تحميل إعدادات الأقسام: " + e.message)));
-    if (!isAdmin) {
+    if (!isAdmin && (customerPage === "home" || customerPage === "favorites")) {
       cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "favorites"), limit(100)), snap =>
         setFavoriteServiceIds(snap.docs.map(item => item.id)),
         e => setError("تعذر تحميل الخدمات المفضلة: " + e.message)));
-    } else setFavoriteServiceIds([]);
+    } else if (isAdmin) setFavoriteServiceIds([]);
 
     // Customer pages load their own records only when opened.
     if (!isAdmin && customerPage === "orders") {
@@ -462,8 +462,9 @@ export default function App() {
         e => setError("تعذر تحميل الطلبات: " + e.message)));
     } else if (customerPage !== "orders") setOrders([]);
 
-    // Keep pending-deposit state live for order validation; this query is scoped to this customer.
-    if (!isAdmin) {
+    // Deposit requests are needed only on the deposit screen. Avoid keeping a
+    // 50-document listener open on every customer page.
+    if (!isAdmin && customerPage === "deposit") {
       cleanups.push(onSnapshot(query(collection(db, "depositRequests"), where("userId", "==", user.uid), limit(50)), snap =>
         setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
         e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));

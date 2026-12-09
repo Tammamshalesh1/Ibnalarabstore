@@ -610,6 +610,7 @@ test("emulator purchase lifecycle: reserve -> wait -> accept -> capture once and
 
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const fs = context.firestore();
+    const lockRef = doc(fs, "supplierOrderLocks", "supplier-lock-customer-service");
     const [orderSnap, walletSnap, lockSnap, ledgerSnap] = await Promise.all([
       getDoc(doc(fs, "orders", orderId)),
       getDoc(doc(fs, "wallets", "customer-1")),

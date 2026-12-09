@@ -163,7 +163,9 @@ service cloud.firestore {
     }
 
     match /services/{serviceId} {
-      allow read: if signedIn();
+      // Supplier fields live in the service documents; only administrators may
+      // inspect them. Customers receive a sanitized server-published catalog.
+      allow read: if isAdmin();
       allow create, update, delete: if false;
     }
 
@@ -331,7 +333,28 @@ service cloud.firestore {
 
     match /walletTransactions/{transactionId} {
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'userId','type','amount','currency','description','createdAt','createdBy',
+          'relatedRequestId','relatedOrderId','amountAppliedToDebt'
+        ])
+        && request.resource.data.userId is string
+        && request.resource.data.userId.size() > 0
+        && request.resource.data.type is string
+        && request.resource.data.type.size() > 0
+        && request.resource.data.type.size() <= 40
+        && request.resource.data.amount is number
+        && request.resource.data.amount != 0
+        && request.resource.data.amount.abs() <= 100000000
+        && request.resource.data.currency in ['TRY','USD','SYP']
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && (!('relatedRequestId' in request.resource.data) || request.resource.data.relatedRequestId is string)
+        && (!('relatedOrderId' in request.resource.data) || request.resource.data.relatedOrderId is string)
+        && (!('amountAppliedToDebt' in request.resource.data) ||
+          (request.resource.data.amountAppliedToDebt is number && request.resource.data.amountAppliedToDebt >= 0));
       allow update, delete: if false;
     }
 

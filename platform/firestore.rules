@@ -178,18 +178,23 @@ service cloud.firestore {
           'supplierProductId','supplierPrice','supplierCurrency','supplierProductType',
           'supplierParams','supplierQtyValues','supplierAvailable','supplierUnavailable',
           'supplierOrderable','supplierAutoDisabled','supplierStatus','supplierSyncedAt',
-          'imageSyncedAt','createdAt','updatedAt','fulfillment'
+          'supplierImageUrl','imageSyncedAt','createdAt','updatedAt','fulfillment',
+          'sourceCatalog','pricingNote'
         ])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 160
         && data.category is string && data.category.size() <= 120
-        && data.price is number && data.price > 0 && data.price <= 100000000
+        && data.price is number && data.price >= 0 && data.price <= 100000000
+        && (data.price > 0 || data.get('allowCustomAmount', false) == true || data.get('enabled', false) == false)
         && data.currency in ['TRY','USD','SYP']
-        && data.enabled is bool
+        && (!('enabled' in data) || data.enabled is bool)
         && data.packageQuantity is number && data.packageQuantity >= 1
         && data.packageQuantity % 1 == 0
         && (!('storeCategory' in data) || (data.storeCategory is string && data.storeCategory.size() <= 80))
         && (!('description' in data) || (data.description is string && data.description.size() <= 500))
         && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2048))
+        && (!('supplierImageUrl' in data) || data.supplierImageUrl == null || (data.supplierImageUrl is string && data.supplierImageUrl.size() <= 2048))
+        && (!('sourceCatalog' in data) || (data.sourceCatalog is string && data.sourceCatalog.size() <= 80))
+        && (!('pricingNote' in data) || (data.pricingNote is string && data.pricingNote.size() <= 500))
         && (!('catalogVisible' in data) || data.catalogVisible is bool)
         && (!('allowCustomAmount' in data) || data.allowCustomAmount is bool)
         && (!('minimumOrderAmount' in data) || (data.minimumOrderAmount is number && data.minimumOrderAmount >= 0 && data.minimumOrderAmount <= 100000000))
@@ -207,7 +212,7 @@ service cloud.firestore {
         && (!('supplierUnavailable' in data) || data.supplierUnavailable is bool)
         && (!('supplierOrderable' in data) || data.supplierOrderable is bool)
         && (!('supplierAutoDisabled' in data) || data.supplierAutoDisabled is bool)
-        && (!('supplierStatus' in data) || (data.supplierStatus is string && data.supplierStatus.size() <= 60))
+        && (!('supplierStatus' in data) || data.supplierStatus == null || (data.supplierStatus is string && data.supplierStatus.size() <= 60))
         && (!('fulfillment' in data) || data.fulfillment in ['manual','api']);
     }
 

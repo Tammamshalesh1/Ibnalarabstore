@@ -320,7 +320,9 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         basePrice: product.basePrice ?? null,
         currency: product.currency,
         customerPrice: product.customerPrice,
-        ...(mode === "per_product" ? { profitPercent: product.profitPercent } : {}),
+        // Keep the resolved margin on every product: server validation requires it
+        // even when the selected policy is global, while pricing.mode records the policy.
+        profitPercent: product.profitPercent,
         available: product.available,
         productType: product.productType || "",
         parentId: product.parentId || "",

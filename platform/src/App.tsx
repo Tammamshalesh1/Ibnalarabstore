@@ -398,7 +398,7 @@ export default function App() {
 
     // Browser cache-first storefront. Approved-catalog mode bypasses the old browser cache
     // and uses its own short refresh interval; the server remains read-only and Firestore-free.
-    if (!isAdmin && (customerPage === "home" || customerPage === "favorites")) {
+    if ((!isAdmin || adminTab === "store") && (customerPage === "home" || customerPage === "favorites")) {
       const cacheKey = "ibnalarabstore:public-services:v1";
       const browserCacheTtlMs = 15 * 60_000;
       let active = true;
@@ -545,7 +545,9 @@ export default function App() {
   }, [profile?.uid]);
 
   const isCustomerCatalogServiceVisible = (service: Service) => service.provider === "alayhamcell"
-    ? service.enabled === true && service.supplierAvailable !== false && service.supplierOrderable !== false && service.supplierUnavailable !== true
+    // Keep every approved, supplier-available item visible in the storefront, even
+    // when checkout is deliberately disabled pending a verified supplier flow.
+    ? service.catalogVisible !== false && service.supplierAvailable !== false && service.supplierUnavailable !== true
     : (service.enabled || service.catalogVisible === true);
 
   const categoryLabel = (category: string) => storeCategoryNames[category] || category;
@@ -2642,12 +2644,12 @@ export default function App() {
               {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s)).map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
-                {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
+                {(s.enabled || s.provider === "alayhamcell") && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
                 {!s.enabled && <span className="service-catalog-state">غير متاح حالياً</span>}
               </button><button type="button" className="favorite-service-toggle" aria-label={favoriteServiceIds.includes(s.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} onClick={() => void toggleFavorite(s.id)}>{favoriteServiceIds.includes(s.id) ? "♥" : "♡"}</button></div>)}
             </div>
-            {services.filter(s => getMainServiceCategory(s) === activeCategory && s.enabled).length === 0 && <section className="page-card"><p className="muted">لا توجد خدمات مفعّلة في هذا القسم حالياً.</p></section>}
+            {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s)).length === 0 && <section className="page-card"><p className="muted">لا توجد منتجات معروضة في هذا القسم حالياً.</p></section>}
             {orderModalOpen && chosen && <div className="order-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setOrderModalOpen(false); setSelected(""); } }}>
               <section className="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
                 <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)}</span><div className="order-modal-service"><span className="order-heart">♥</span><b id="order-modal-title">{chosen.name}</b></div></div>

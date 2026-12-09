@@ -3,6 +3,7 @@ const express = require("express");
 const crypto = require("crypto");
 const { validateCatalogPayload } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
+const { planWalletReservation, planSupplierStatusTransition, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -390,49 +391,49 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
   return db.runTransaction(async tx => {
     const orderSnap = await tx.get(orderRef);
     if (!orderSnap.exists) return { missing: true };
-    const order = orderSnap.data();
-    if (["completed", "rejected"].includes(String(order.status))) return { status: order.status, terminal: true };
+    const order = { ...orderSnap.data(), id: orderId };
+    if (["completed", "rejected"].includes(String(order.status))) {
+      return { status: order.status, terminal: true };
+    }
     const normalized = ["accept", "reject", "wait"].includes(supplierStatus) ? supplierStatus : "unknown";
+    let wallet = null;
+    let lockActiveOrderId = "";
+    let walletRef = null;
+    let lockRef = null;
+    let walletSnap = null;
+    let lockSnap = null;
     if (normalized === "reject") {
+      walletRef = db.collection("wallets").doc(String(order.userId));
       const lockId = crypto.createHash("sha256").update(String(order.userId) + ":" + String(order.serviceId)).digest("hex");
-      const lockRef = db.collection("supplierOrderLocks").doc(lockId);
-      const lockSnap = await tx.get(lockRef);
-      const walletRef = db.collection("wallets").doc(String(order.userId));
-      const walletSnap = await tx.get(walletRef);
-      const wallet = walletSnap.exists ? walletSnap.data() : {};
-      const currency = String(order.currency || "");
-      const amount = Number(order.amount);
-      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-      if (order.reservationStatus === "held") {
-        const held = Number(order.reservedAmount ?? amount);
-        const current = Number(reservedBalances[currency] || 0);
-        if (!["TRY", "USD", "SYP"].includes(currency) || !Number.isFinite(held) || held <= 0 || current + 0.000001 < held) {
-          throw new Error("Wallet reservation does not match the rejected order; manual reconciliation required.");
-        }
-        reservedBalances[currency] = Math.max(0, current - held);
-        tx.update(walletRef, { reservedBalances, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
-      }
-      tx.update(orderRef, {
-        status: "rejected", supplierStatus: "reject", supplierStatusDetail: String(detail || "Supplier rejected the order").slice(0, 300),
-        reservationStatus: order.reservationStatus === "held" ? "released" : order.reservationStatus,
-        supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
-      if (lockSnap.exists && String(lockSnap.get("activeOrderId")) === orderId) tx.delete(lockRef);
+      lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const reads = [tx.get(lockRef)];
+      if (order.reservationStatus === "held") reads.push(tx.get(walletRef));
+      const snapshots = await Promise.all(reads);
+      lockSnap = snapshots[0];
+      walletSnap = snapshots[1] || null;
+      wallet = walletSnap?.exists ? walletSnap.data() : null;
+      lockActiveOrderId = lockSnap.exists ? String(lockSnap.get("activeOrderId") || "") : "";
+    }
+    const plan = planSupplierStatusTransition(order, wallet, normalized, lockActiveOrderId, detail);
+    if (plan.noOp) return { status: plan.status || order.status, terminal: Boolean(plan.terminal), missing: Boolean(plan.missing) };
+    if (plan.walletPatch && walletRef) {
+      tx.update(walletRef, { ...plan.walletPatch, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    tx.update(orderRef, {
+      ...plan.orderPatch,
+      supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    if (plan.releaseLock && lockRef && lockSnap?.exists) tx.delete(lockRef);
+    if (plan.notify) {
       const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
       tx.set(notificationRef, {
         title: "تم رفض طلب الشحن من المورد",
         message: "تم رفض طلب " + String(order.serviceName || "") + " وتم تحرير المبلغ المحجوز إلى محفظتك.",
         kind: "order_rejected", read: false, createdAt: admin.firestore.FieldValue.serverTimestamp()
       });
-      return { status: "rejected", released: true };
     }
-    tx.update(orderRef, {
-      status: "processing", supplierStatus: normalized,
-      supplierStatusDetail: String(detail || "").slice(0, 300),
-      supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-    return { status: "processing", supplierStatus: normalized };
+    return { status: plan.status || plan.orderPatch.status, released: Boolean(plan.released) };
   });
 }
 
@@ -591,25 +592,8 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         unitPrice * customerQty + serviceFee);
       if (!Number.isFinite(total) || total <= 0 || total > 100000000) throw new Error("تعذر حساب إجمالي الطلب.");
 
-      const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-      const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-      const reserved = Number(reservedBalances[currency] || 0);
-      if (!Number.isFinite(reserved) || reserved < 0) throw new Error("بيانات الحجز في المحفظة غير سليمة.");
-      if ((wallet.walletType || "prepaid") === "prepaid") {
-        const available = Number(balances[currency] || 0) - reserved;
-        if (!Number.isFinite(available) || available + 0.000001 < total) throw new Error("رصيدك المتاح غير كافٍ.");
-      } else if (wallet.walletType === "postpaid") {
-        const creditLimit = Number(wallet.creditLimit || 0);
-        const currentDebt = Number(debts[currency] || 0);
-        const creditAvailable = creditLimit - currentDebt - reserved;
-        if (String(wallet.creditLimitCurrency || "TRY") !== currency ||
-            !Number.isFinite(creditLimit) || !Number.isFinite(currentDebt) ||
-            !Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < total) {
-          throw new Error("الحد الائتماني المتاح غير كافٍ أو بياناته غير صالحة.");
-        }
-      } else throw new Error("نوع المحفظة غير معروف.");
-      reservedBalances[currency] = reserved + total;
+      const reservation = planWalletReservation(wallet, currency, total);
+      const reservedBalances = reservation.reservedBalances;
       const displayId = (counterSnap.exists ? Number(counterSnap.data().value) : 499) + 1;
       const targetLabel = requiredParams.length
         ? requiredParams.map(key => key + ": " + safeParams[key]).join(" | ")
@@ -636,6 +620,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
 
     if (prepared.existing) {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: prepared.status, supplierStatus: prepared.supplierStatus });
+    }
+    if (!shouldDispatchSupplierOrder(prepared)) {
+      return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: "processing", supplierStatus: "unknown" });
     }
     const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams);
     return res.status(200).json({ ok: true, orderId: requestId, status: result.status || "processing", supplierStatus: result.supplierStatus || "unknown" });

@@ -500,6 +500,12 @@ export default function App() {
     // Heavy admin collections are live-loaded only while their section is open.
     if (!user || profile?.role !== "admin") return;
     const cleanups: Array<() => void> = [];
+    if (adminTab === "services") {
+      // Load a bounded first page only while the services admin screen is open.
+      cleanups.push(onSnapshot(query(collection(db, "services"), orderBy("name"), limit(100)), snap =>
+        setServices(snap.docs.map(d => ({ id: d.id, ...d.data() } as Service))),
+        e => setError("تعذر تحميل قائمة الخدمات للإدارة: " + e.message)));
+    }
     if (adminTab === "orders") {
       cleanups.push(onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(100)), snap =>
         setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),

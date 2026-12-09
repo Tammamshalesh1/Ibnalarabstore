@@ -48,7 +48,8 @@ const PUBLIC_SERVICE_FIELDS = [
   "name", "category", "storeCategory", "description", "imageUrl", "catalogVisible",
   "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
   "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
-  "provider"
+  "provider", "supplierParams", "supplierQtyValues", "supplierAvailable",
+  "supplierUnavailable", "supplierOrderable"
 ];
 function toPublicService(id, source) {
   const safe = { id };

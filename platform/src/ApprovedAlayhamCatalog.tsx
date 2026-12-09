@@ -183,7 +183,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
           imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice, basePrice: product.basePrice ?? null,
           currency: product.currency || "", available: product.available,
           productType: product.productType || "", parentId: product.parentId || "",
-          params: product.params ?? null, qtyValues: product.qtyValues ?? null, raw: product.raw || {}
+          params: product.params ?? null, qtyValues: product.qtyValues ?? null
         }))
       };
       const result = await catalogFileRequest("draft", "PUT", payload);

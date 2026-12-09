@@ -579,7 +579,6 @@ app.post("/api/admin/orders/:orderId/complete", requireStoreAdmin, async (req, r
   try {
     const orderRef = db.collection("orders").doc(orderId);
     const ledgerRef = db.collection("walletTransactions").doc();
-    const notificationRef = db.collection("users").doc("_placeholder_").collection("notifications").doc();
     const result = await db.runTransaction(async tx => {
       const orderSnap = await tx.get(orderRef);
       if (!orderSnap.exists) return { error: "not_found" };
@@ -598,6 +597,7 @@ app.post("/api/admin/orders/:orderId/complete", requireStoreAdmin, async (req, r
         return { error: "invalid_reservation" };
       }
       const walletRef = db.collection("wallets").doc(uid);
+      const notificationRef = db.collection("users").doc(uid).collection("notifications").doc();
       const lockId = crypto.createHash("sha256").update(uid + ":" + String(order.serviceId || "")).digest("hex");
       const lockRef = db.collection("supplierOrderLocks").doc(lockId);
       const statsRef = db.collection("publicStats").doc("daily");
@@ -652,7 +652,7 @@ app.post("/api/admin/orders/:orderId/complete", requireStoreAdmin, async (req, r
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         createdBy: req.storeAdminUid
       });
-      tx.set(notificationRef.parent.doc(), {
+      tx.set(notificationRef, {
         title: "تم إكمال طلب الشحن",
         message: "تم تنفيذ طلب " + String(order.serviceName || "") + " وخصم المبلغ المحجوز من محفظتك.",
         kind: "order_completed", read: false,

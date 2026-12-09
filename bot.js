@@ -45,12 +45,14 @@ const publicServicesCache = { expiresAt: 0, data: null, pending: null };
 const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
 const PUBLIC_CATALOG_CHUNK_SIZE = 200;
 const PUBLIC_SERVICE_FIELDS = [
-  // Only fields needed to render and price the customer-facing storefront.
-  // Supplier identifiers, parameters, availability diagnostics and buy-side
-  // metadata remain server-side and are never serialized to public clients.
+  // Keep only the provider flags and customer input schema required by the
+  // checkout UI. Supplier product IDs, supplier cost, private credentials,
+  // supplier status details and internal diagnostics remain server-side.
   "name", "category", "storeCategory", "description", "imageUrl", "catalogVisible",
   "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
-  "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy"
+  "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
+  "provider", "supplierParams", "supplierQtyValues",
+  "supplierAvailable", "supplierUnavailable", "supplierOrderable"
 ];
 function toPublicService(id, source) {
   const safe = { id };

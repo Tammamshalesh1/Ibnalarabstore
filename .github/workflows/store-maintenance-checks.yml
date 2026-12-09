@@ -1,0 +1,47 @@
+name: Store maintenance checks
+
+on:
+  push:
+    branches:
+      - "maintenance/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Check Render server syntax
+        run: node --check bot.js
+
+      - name: Install frontend dependencies
+        run: npm install --prefix platform --no-audit --no-fund
+
+      - name: Build storefront
+        run: npm run build --prefix platform
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+
+      - name: Run Firestore rules tests in local emulator only
+        working-directory: platform
+        run: firebase emulators:exec --only firestore --project demo-ibnalarabstore-rules "node --test tests/order-rules.test.js"

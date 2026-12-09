@@ -19,8 +19,9 @@ function buildPrivateService(product) {
   const productType = String(product.productType).toLowerCase();
   const isAmount = productType === "amount";
   const qtyValues = product.qtyValues ?? null;
-  const minimumOrderAmount = isAmount && qtyValues && !Array.isArray(qtyValues)
-    ? Number(qtyValues.min ?? 1) : isAmount ? 1 : 0;
+  // Amount products are deliberately non-orderable until the supplier's price basis
+  // (per unit versus per 1,000) is confirmed and the checkout math is tested.
+  const orderable = !isAmount;
   return {
     id: stableServiceId(product.providerProductId),
     provider: "alayhamcell",
@@ -31,9 +32,9 @@ function buildPrivateService(product) {
     supplierParams: normalizeSupplierParams(product.params),
     supplierQtyValues: qtyValues,
     supplierAvailable: true,
-    supplierUnavailable: false,
-    supplierOrderable: true,
-    supplierStatus: "available",
+    supplierUnavailable: !orderable,
+    supplierOrderable: orderable,
+    supplierStatus: orderable ? "available" : "pricing_model_unverified",
     supplierAutoDisabled: false,
     name: product.name,
     category: product.category,
@@ -41,11 +42,11 @@ function buildPrivateService(product) {
     packageQuantity: 1,
     price: product.customerPrice,
     currency: "TRY",
-    allowCustomAmount: isAmount,
-    minimumOrderAmount,
+    allowCustomAmount: false,
+    minimumOrderAmount: 0,
     serviceFee: 0,
     catalogVisible: true,
-    enabled: true,
+    enabled: orderable,
     fulfillment: "api",
     estimatedTime: "حسب تنفيذ المورد",
     refundPolicy: "تخضع الطلبات لنتيجة المورد وسياسة الاسترداد المعروضة في شروط المتجر."

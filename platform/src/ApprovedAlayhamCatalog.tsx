@@ -157,6 +157,26 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   }
 
 
+  async function publishApprovedCatalog() {
+    if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/publish", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || result?.published !== true) {
+        throw new Error(result?.error || "تعذر نشر كتالوج العملاء.");
+      }
+      setNotice("تم تحديث كتالوج العملاء بنجاح: " + Number(result.count).toLocaleString("ar") + " منتجاً. المنتجات غير الجاهزة للشراء ستظهر بحالة غير متاحة. لم تتم قراءة أو كتابة أي بيانات في Firestore.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر نشر كتالوج العملاء.");
+    } finally { setLoading(false); }
+  }
+
   async function catalogFileRequest(kind: "draft" | "approved", method: "GET" | "PUT", payload?: unknown) {
     if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
     const idToken = await user.getIdToken();
@@ -350,6 +370,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         
       </div>
       <p className="muted">المنتجات الموجودة حالياً في ملف الاعتماد: {existingCount.toLocaleString("ar")}.</p>
+      <div className="service-actions">
+        <button type="button" disabled={loading || !user} onClick={() => void publishApprovedCatalog()}>{loading ? "جارٍ تحديث كتالوج العملاء..." : "نشر / تحديث الكتالوج للعملاء"}</button>
+      </div>
+      <p className="muted">هذا الزر يقرأ ملف المنتجات المعتمدة من GitHub ويحدّث نسخة الخادم العامة فوراً. لا يغيّر ملف الأسعار أو JSON، ولا يكتب أو يقرأ من Firestore.</p>
     </section>
     <section className="page-card">
       <h4>سياسة الربح</h4>

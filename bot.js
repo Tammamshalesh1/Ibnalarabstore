@@ -2107,28 +2107,12 @@ async function syncAlayhamcellCatalog() {
         continue;
       }
 
-      // Automatically publish new supplier products only when they are currently orderable.
+      // New supplier products stay in staging until an administrator explicitly
+      // approves them. Never create a live service with supplier cost as its sale
+      // price, and never publish the entire supplier feed automatically.
       if (!orderable) continue;
-      const serviceId = safeId;
-      const serviceRef = services.doc(serviceId);
-      const serviceData = {
-        provider: "alayhamcell", supplierProductId: supplierId,
-        supplierPrice: rawPrice, supplierCurrency: "TRY", supplierProductType: productType,
-        supplierParams: alayhamProductParams(item.params), supplierQtyValues: qtyValues,
-        supplierAvailable: true, supplierUnavailable: false, supplierOrderable: true,
-        supplierStatus: "available", supplierAutoDisabled: false,
-        name, category: categoryName, ...(imageUrl ? { imageUrl, imageSyncedAt: now } : {}),
-        packageQuantity: 1, price: supplierPrice, currency: "TRY",
-        minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: true,
-        fulfillment: "manual", estimatedTime: "بعد مراجعة الطلب يدوياً",
-        refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",
-        createdAt: now, updatedAt: now, supplierSyncedAt: now
-      };
-      batch.set(serviceRef, serviceData, { merge: false });
-      serviceById.set(supplierId, { ref: serviceRef, data: serviceData });
-      writes++; created++;
-      await commitIfFull();
       if (!imageUrl) noImage++;
+      continue;
     }
 
     // If a previously published supplier product disappears from a complete feed,

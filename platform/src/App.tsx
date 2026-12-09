@@ -1,3 +1,4 @@
+import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
@@ -21,6 +22,8 @@ const getAlayhamcellImageUrl = (item: any): string => {
   }
   return "";
 };
+const getAlayhamcellServiceId = (item: any): string =>
+  String(item?.providerProductId ?? item?.id ?? "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
 
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
@@ -31,6 +34,8 @@ type UserNotification = { id: string; title: string; message: string; kind: stri
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 type CategoryImages = Record<string, string>;
 const CATALOG_OPERATIONS_PAUSED = true;
+// Separate build-time opt-in for the approved private catalog; does not unpause admin imports or sync.
+const APPROVED_CATALOG_MODE_ENABLED = import.meta.env.VITE_APPROVED_CATALOG_MODE_ENABLED === "true";
 const CATALOG_PAUSED_MESSAGE = "استيراد الخدمات ومزامنتها متوقفان بأمان حتى يطلب المالك إعادة تشغيلهما. لم يتم تغيير بيانات المورد المحفوظة.";
 const PROTECTED_AUDIT_COLLECTIONS = ["orders", "users", "wallets", "depositRequests", "walletTransactions", "supplierCatalogStaging", "settings", "adminSettings", "announcements", "publicStats", "counters", "counterMetadata"];
 
@@ -120,10 +125,14 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
   const [services, setServices] = useState<Service[]>([]);
+  const [servicesPageCursor, setServicesPageCursor] = useState<string | null>(null);
+  const [servicesHasMore, setServicesHasMore] = useState(false);
+  const [servicesLoading, setServicesLoading] = useState(false);
   const [servicesDeletionPreflight, setServicesDeletionPreflight] = useState<{ projectId: string; servicesCount: number; protectedCounts: Record<string, number> } | null>(null);
   const [servicesDeletionBusy, setServicesDeletionBusy] = useState(false);
   const [servicesDeletionResult, setServicesDeletionResult] = useState<{ deletedServices: number; protectedCountsBefore: Record<string, number>; protectedCountsAfter: Record<string, number>; protectedCountsUnchanged: boolean } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [orderCheckBusyId, setOrderCheckBusyId] = useState<string | null>(null);
   const [selected, setSelected] = useState("");
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState("");
@@ -270,15 +279,19 @@ export default function App() {
     }, e => console.warn("تعذر تحميل إعدادات تسعير API:", e.message));
   }, [profile?.role]);
 
-  useEffect(() => onSnapshot(doc(db, "settings", "exchangeRates"), snap => {
-    const data = snap.exists() ? snap.data() : null;
-    if (data && Number(data.usdToTry) > 0 && Number(data.usdToSyp) > 0) { setExchangeRates(data as any); setRateTry(String(data.usdToTry)); setRateSyp(String(data.usdToSyp)); }
-    else setExchangeRates(null);
-  }, e => console.warn("تعذر تحميل أسعار الصرف:", e.message)), []);
-  useEffect(() => onSnapshot(doc(db, "publicStats", "daily"), snap => {
-    const data = snap.exists() ? snap.data() : {};
-    setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
-  }, e => console.warn("تعذر تحميل العدادات العامة:", e.message)), []);
+  // These public, low-change documents are fetched once per page session instead
+  // of holding global snapshot listeners open for every visitor.
+  useEffect(() => {
+    getDoc(doc(db, "settings", "exchangeRates")).then(snap => {
+      const data = snap.exists() ? snap.data() : null;
+      if (data && Number(data.usdToTry) > 0 && Number(data.usdToSyp) > 0) { setExchangeRates(data as any); setRateTry(String(data.usdToTry)); setRateSyp(String(data.usdToSyp)); }
+      else setExchangeRates(null);
+    }).catch(e => console.warn("تعذر تحميل أسعار الصرف:", e.message));
+    getDoc(doc(db, "publicStats", "daily")).then(snap => {
+      const data = snap.exists() ? snap.data() : {};
+      setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
+    }).catch(e => console.warn("تعذر تحميل العدادات العامة:", e.message));
+  }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("ibnalarabstore-theme", theme); } catch {}
@@ -383,8 +396,8 @@ export default function App() {
     const isAdmin = profile.role === "admin";
     const cleanups: Array<() => void> = [];
 
-    // Browser cache-first storefront: render the last valid catalog immediately.
-    // While catalog operations are paused, never call the API or clear local cache.
+    // Browser cache-first storefront. Approved-catalog mode bypasses the old browser cache
+    // and uses its own short refresh interval; the server remains read-only and Firestore-free.
     if (!isAdmin && (customerPage === "home" || customerPage === "favorites")) {
       const cacheKey = "ibnalarabstore:public-services:v1";
       const browserCacheTtlMs = 15 * 60_000;
@@ -398,14 +411,14 @@ export default function App() {
         const saved = raw ? JSON.parse(raw) : null;
         // Accept the previous array-only cache format for backward compatibility.
         const cachedData = Array.isArray(saved) ? saved : saved?.data;
-        if (Array.isArray(cachedData) && cachedData.length > 0) {
+        if (!APPROVED_CATALOG_MODE_ENABLED && Array.isArray(cachedData) && cachedData.length > 0) {
           setServices(cachedData as Service[]);
           hasLoadedServices = true;
           cachedAt = Array.isArray(saved) ? 0 : Number(saved.savedAt || 0);
         }
       } catch (_) {}
       const loadPublicServices = async (force = false) => {
-        if (CATALOG_OPERATIONS_PAUSED || loading || (!force && hasLoadedServices && cachedAt > 0 && Date.now() - cachedAt < browserCacheTtlMs)) return;
+        if ((CATALOG_OPERATIONS_PAUSED && !APPROVED_CATALOG_MODE_ENABLED) || loading || (!APPROVED_CATALOG_MODE_ENABLED && !force && hasLoadedServices && cachedAt > 0 && Date.now() - cachedAt < browserCacheTtlMs)) return;
         loading = true;
         try {
           const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/services", {
@@ -431,12 +444,13 @@ export default function App() {
           }
         } finally { loading = false; }
       };
-      // Refresh only when the local copy is older than 15 minutes.
-      if (!CATALOG_OPERATIONS_PAUSED) void loadPublicServices();
-      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, browserCacheTtlMs);
+      // Approved mode fetches its private source immediately and refreshes on the server-cache cadence.
+      if (!CATALOG_OPERATIONS_PAUSED || APPROVED_CATALOG_MODE_ENABLED) void loadPublicServices();
+      const refreshIntervalMs = APPROVED_CATALOG_MODE_ENABLED ? 60_000 : browserCacheTtlMs;
+      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, refreshIntervalMs);
       cleanups.push(() => { active = false; controller.abort(); window.clearInterval(refreshTimer); });
     }
-    // No catalog listener or network refresh runs while catalog operations are paused.
+    // Admin catalog writes remain paused independently of the customer approved-catalog read path.
     if (isAdmin || customerPage === "home" || customerPage === "favorites") {
       cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
         setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
@@ -449,11 +463,11 @@ export default function App() {
       setHiddenStoreCategories(Array.isArray(data.hidden) ? data.hidden.filter((v: any) => typeof v === "string") : []);
       setStoreCategoryOrder(Array.isArray(data.order) ? data.order.filter((v: any) => typeof v === "string") : []);
     }, e => setError("تعذر تحميل إعدادات الأقسام: " + e.message)));
-    if (!isAdmin) {
+    if (!isAdmin && (customerPage === "home" || customerPage === "favorites")) {
       cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "favorites"), limit(100)), snap =>
         setFavoriteServiceIds(snap.docs.map(item => item.id)),
         e => setError("تعذر تحميل الخدمات المفضلة: " + e.message)));
-    } else setFavoriteServiceIds([]);
+    } else if (isAdmin || customerPage !== "home" && customerPage !== "favorites") setFavoriteServiceIds([]);
 
     // Customer pages load their own records only when opened.
     if (!isAdmin && customerPage === "orders") {
@@ -462,8 +476,9 @@ export default function App() {
         e => setError("تعذر تحميل الطلبات: " + e.message)));
     } else if (customerPage !== "orders") setOrders([]);
 
-    // Keep pending-deposit state live for order validation; this query is scoped to this customer.
-    if (!isAdmin) {
+    // Pending-deposit state is needed only on the deposit screen; avoid a
+    // permanent per-customer listener on every other page.
+    if (!isAdmin && customerPage === "deposit") {
       cleanups.push(onSnapshot(query(collection(db, "depositRequests"), where("userId", "==", user.uid), limit(50)), snap =>
         setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
         e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));
@@ -1585,7 +1600,42 @@ export default function App() {
   // Legacy catalog auto-import is intentionally disabled: AlayhamCell is the only active catalog source.
 
 
+  async function loadAdminServicesPage(reset = false) {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
+    if (servicesLoading) return;
+    setServicesLoading(true); setError(""); setNotice("");
+    try {
+      const cursor = reset ? "" : servicesPageCursor || "";
+      const params = new URLSearchParams({ limit: "50" });
+      if (cursor) params.set("cursor", cursor);
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/list?" + params.toString(), {
+        method: "GET", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || !Array.isArray(result.data) ||
+          result.data.some((item: any) => !item || typeof item.id !== "string")) {
+        throw new Error(result?.error || "تعذر تحميل صفحة الخدمات.");
+      }
+      const page = result.data as Service[];
+      setServices(current => {
+        if (reset) return page;
+        const ids = new Set(current.map(item => item.id));
+        return [...current, ...page.filter(item => !ids.has(item.id))];
+      });
+      setServicesPageCursor(typeof result.nextCursor === "string" ? result.nextCursor : null);
+      setServicesHasMore(typeof result.nextCursor === "string" && page.length > 0);
+      setNotice("تم تحميل " + page.length.toLocaleString("ar") + " خدمة في هذه الصفحة. إجمالي ما تم تحميله في الواجهة: " + (reset ? page.length : services.length + page.length).toLocaleString("ar") + ". لا يوجد مستمع مباشر؛ تُقرأ الصفحة عند طلبك فقط.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تحميل الخدمات.");
+    } finally { setServicesLoading(false); }
+  }
+
   async function readServicesDeletionCount() {
+    if (CATALOG_OPERATIONS_PAUSED) {
+      setError("عمليات الكتالوج متوقفة للحماية. لم يتم إرسال أي طلب إلى الخادم.");
+      return;
+    }
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
     setServicesDeletionBusy(true); setServicesDeletionResult(null); setError(""); setNotice("");
     try {
@@ -1606,9 +1656,13 @@ export default function App() {
   }
 
   async function deleteServicesDirectly() {
+    if (CATALOG_OPERATIONS_PAUSED) {
+      setError("الحذف معطّل أثناء حماية الكتالوج. لم يتم إرسال أي طلب إلى الخادم.");
+      return;
+    }
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
     const preflight = servicesDeletionPreflight;
-    if (!preflight || preflight.projectId !== firebaseConfig.projectId || !CATALOG_OPERATIONS_PAUSED) {
+    if (!preflight || preflight.projectId !== firebaseConfig.projectId) {
       setError("أعد العدّ للقراءة فقط في المشروع الصحيح قبل طلب الحذف."); return;
     }
     if (!window.confirm("سيتم حذف " + preflight.servicesCount.toLocaleString("ar") + " مستنداً من services فقط في المشروع " + preflight.projectId + ". لن تُنشأ نسخة احتياطية، ولن تُفحص أو تُحذف المجموعات الفرعية. هل تؤكد الحذف؟")) return;
@@ -2127,17 +2181,19 @@ export default function App() {
     setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
       const existing = new Set<string>();
-      for (const item of selectedItems) {
-        const serviceSnap = await getDoc(doc(db, "services", String(item.id)));
-        if (serviceSnap.exists()) existing.add(String(item.id));
-      }
       let moved = 0, created = 0, skipped = 0;
+      for (const item of selectedItems) {
+        const serviceId = getAlayhamcellServiceId(item);
+        if (!serviceId) { skipped++; continue; }
+        const serviceSnap = await getDoc(doc(db, "services", serviceId));
+        if (serviceSnap.exists()) existing.add(serviceId);
+      }
       for (let offset = 0; offset < selectedItems.length; offset += 400) {
         const batch = writeBatch(db);
         let writes = 0;
         for (const item of selectedItems.slice(offset, offset + 400) as any[]) {
-          const id = String(item.id);
-          if (item.provider !== "alayhamcell" || item.available !== true) { skipped++; continue; }
+          const id = getAlayhamcellServiceId(item);
+          if (item.provider !== "alayhamcell" || item.available !== true || !id) { skipped++; continue; }
           if (existing.has(id)) {
             batch.set(doc(db, "services", id), { storeCategory: savedProductsTargetCategory, updatedAt: serverTimestamp() }, { merge: true });
             moved++; writes++; continue;
@@ -2154,6 +2210,11 @@ export default function App() {
             validQtyValues = Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min && max <= 100000000;
           }
           if (!validQtyValues) { skipped++; continue; }
+          const markupRaw = apiServiceMarkupOverrides[id] ?? apiMarkupPercent;
+          const markupPercent = Number(markupRaw);
+          if (!Number.isFinite(markupPercent) || markupPercent < 0 || markupPercent > 500) { skipped++; continue; }
+          const customerPrice = Math.round(supplierPrice * (1 + markupPercent / 100) * 1000000) / 1000000;
+          if (!Number.isFinite(customerPrice) || customerPrice <= 0 || customerPrice > 100000000) { skipped++; continue; }
           const imageUrl = getAlayhamcellImageUrl(item);
           const params = Array.isArray(item.params) ? item.params.map((value: any) => String(value).trim()).filter(Boolean) : item.params && typeof item.params === "object" ? Object.keys(item.params).map(String) : [];
           batch.set(doc(db, "services", id), {
@@ -2161,8 +2222,8 @@ export default function App() {
             supplierCurrency: "TRY", supplierProductType: productType, supplierParams: params, supplierQtyValues: qtyValues,
             name: String(item.name || "Unnamed product"), category: String(item.categoryName || "غير مصنف"),
             storeCategory: savedProductsTargetCategory, ...(imageUrl ? { imageUrl, imageSyncedAt: serverTimestamp() } : {}),
-            packageQuantity: 1, price: supplierPrice <= 100000000 ? supplierPrice : 0, currency: "TRY",
-            minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: supplierPrice <= 100000000,
+            packageQuantity: 1, price: customerPrice, currency: "TRY",
+            minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: true,
             fulfillment: "manual", estimatedTime: "بعد مراجعة الطلب يدوياً",
             refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",
             createdAt: serverTimestamp(), updatedAt: serverTimestamp()
@@ -2263,12 +2324,36 @@ export default function App() {
     const link = document.createElement("a"); link.href = url; link.download = "طلبات-ابن-العرب.csv"; link.click(); URL.revokeObjectURL(url);
   }
 
+  async function checkSupplierOrderStatus(order: Order) {
+    if (!user || order.fulfillment !== "api" || ["completed", "rejected"].includes(order.status)) return;
+    setOrderCheckBusyId(order.id); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/orders/" + encodeURIComponent(order.id) + "/check", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر فحص حالة المورد.");
+      setNotice("تم طلب فحص حالة المورد لهذا الطلب. ستتحدث الحالة تلقائياً عند وصول النتيجة.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر فحص حالة الطلب.");
+    } finally { setOrderCheckBusyId(null); }
+  }
+
   async function changeStatus(o: Order, status: string) {
     if (!["pending", "processing", "completed", "rejected"].includes(status)) { setError("حالة الطلب غير صالحة."); return; }
     if (o.fulfillment === "api" && status === "rejected" && o.supplierStatus !== "reject") { setError("لا يمكن تحرير حجز طلب المورد قبل وصول رفض مؤكد من AlayhamCell."); return; }
     if (o.fulfillment === "api" && status === "completed" && o.supplierStatus !== "accept") { setError("لا يمكن إكمال طلب المورد قبل تأكيد قبوله من AlayhamCell."); return; }
     if (status === "completed" && o.fulfillment !== "api" && !window.confirm("تأكيد إتمام الطلب بعد تنفيذ الخدمة فعلياً؟ عند التأكيد سيُخصم المبلغ المحجوز من محفظة العميل.")) return;
     if (status === "completed" && o.fulfillment === "api" && !window.confirm("المورد قبل الطلب. هل تأكدت من تنفيذ الخدمة فعلياً؟ عند التأكيد سيُخصم المبلغ المحجوز من محفظة العميل.")) return;
+    // Match the server's SHA-256 lock key so an accepted supplier order releases
+    // its one-order lock atomically with the terminal order status.
+    let supplierLockId = "";
+    if (o.fulfillment === "api" && status === "completed") {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(o.userId) + ":" + String(o.serviceId)));
+      supplierLockId = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    }
     setBusy(true); setError(""); setNotice("");
     try {
       await runTransaction(db, async tx => {
@@ -2283,56 +2368,40 @@ export default function App() {
         const walletSnap = (status === "completed" || status === "rejected") ? await tx.get(walletRef) : null;
         const statsRef = doc(db, "publicStats", "daily");
         const statsSnap = status === "completed" ? await tx.get(statsRef) : null;
+        const supplierLockRef = supplierLockId ? doc(db, "supplierOrderLocks", supplierLockId) : null;
+        const supplierLockSnap = supplierLockRef ? await tx.get(supplierLockRef) : null;
         if (status === "completed" || status === "rejected") {
           const wallet = walletSnap?.exists() ? walletSnap.data() : {};
-          const currency = String(order.currency);
-          const amount = Number(order.amount);
-          if (!["TRY", "USD", "SYP"].includes(currency) || !Number.isFinite(amount) || amount <= 0) throw new Error("قيمة الطلب أو عملته غير صالحة.");
-          const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-          const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-          const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-          if (order.reservationStatus === "held") {
-            const held = Number(order.reservedAmount ?? amount);
-            const currentReserved = Number(reservedBalances[currency] || 0);
-            if (!Number.isFinite(held) || held !== amount || currentReserved + 0.000001 < held) throw new Error("تعذر مطابقة الحجز مع المحفظة. لم يتم تغيير الطلب أو الرصيد.");
-            reservedBalances[currency] = Math.max(0, currentReserved - held);
-            if (status === "completed") {
-              if ((wallet.walletType || "prepaid") === "prepaid") {
-                if (Number(balances[currency] || 0) + 0.000001 < amount) throw new Error("الرصيد الفعلي لا يغطي المبلغ المحجوز. أوقفنا الإكمال لحماية الحساب.");
-                balances[currency] = Number(balances[currency] || 0) - amount;
-              } else if (wallet.walletType === "postpaid") {
-                const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
-                const limit = Number(wallet.creditLimit || 0);
-                const nextDebt = Number(debts[currency] || 0) + amount;
-                if (limitCurrency !== currency || nextDebt > limit + 0.000001) throw new Error("إكمال الطلب يتجاوز الحد الائتماني.");
-                debts[currency] = nextDebt;
-              } else throw new Error("نوع المحفظة غير معروف.");
-            }
-            tx.update(walletRef, { balances, debts, reservedBalances, updatedAt: serverTimestamp() });
-          } else if (status === "completed") {
-            // Legacy orders created before wallet reservations were introduced.
-            if ((wallet.walletType || "prepaid") === "prepaid") {
-              if (Number(balances[currency] || 0) + 0.000001 < amount) throw new Error("رصيد المستخدم غير كافٍ لإكمال الطلب القديم.");
-              balances[currency] = Number(balances[currency] || 0) - amount;
-            } else {
-              const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
-              const limit = Number(wallet.creditLimit || 0);
-              const nextDebt = Number(debts[currency] || 0) + amount;
-              if (limitCurrency !== currency || nextDebt > limit + 0.000001) throw new Error("الطلب القديم يتجاوز الحد الائتماني المتاح.");
-              debts[currency] = nextDebt;
-            }
-            tx.update(walletRef, { balances, debts, updatedAt: serverTimestamp() });
+          const settlement = planOrderSettlement(order as any, wallet as any, status as "completed" | "rejected");
+          if (settlement.walletPatch) {
+            tx.update(walletRef, { ...settlement.walletPatch, updatedAt: serverTimestamp() });
           }
-          if (status === "completed") {
+          if (settlement.createLedger) {
             const ledgerRef = doc(collection(db, "walletTransactions"));
-            tx.set(ledgerRef, { userId: order.userId, type: "purchase", amount: -amount, currency, description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid });
+            tx.set(ledgerRef, {
+              userId: order.userId, type: "purchase", amount: -settlement.capturedAmount, currency: order.currency,
+              description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid
+            });
             const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
             const sameDay = previousStats.dateKey === istanbulDayKey();
-            tx.set(statsRef, { dateKey: istanbulDayKey(), deposits: sameDay ? Number(previousStats.deposits || 0) : 0, shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1 });
+            tx.set(statsRef, {
+              dateKey: istanbulDayKey(),
+              deposits: sameDay ? Number(previousStats.deposits || 0) : 0,
+              shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1
+            });
           }
-          tx.update(orderRef, { status, reservationStatus: status === "completed" ? "captured" : "released", reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+          tx.update(orderRef, {
+            status,
+            reservationStatus: settlement.reservationStatus,
+            reviewedAt: serverTimestamp(),
+            reviewedBy: user!.uid
+          });
         } else {
           tx.update(orderRef, { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+        }
+        if (supplierLockRef && supplierLockSnap?.exists() &&
+            String(supplierLockSnap.data().activeOrderId || "") === o.id) {
+          tx.delete(supplierLockRef);
         }
         const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
         tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status) + (status === "rejected" ? " وتم تحرير المبلغ المحجوز." : ""), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
@@ -2444,12 +2513,13 @@ export default function App() {
           <form onSubmit={sendAnnouncement}><label>عنوان الرسالة<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={100} required /></label><label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label><button disabled={busy}>إرسال للجميع</button></form>
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
-        <section className="page-card"><h3>حالة الكتالوج وحذف مستندات services فقط</h3><p className="muted">{CATALOG_PAUSED_MESSAGE} الإيقاف دائم حتى يطلب المالك إعادة التشغيل. الحذف لا ينشئ نسخة احتياطية، ولا يفحص أو يحذف المجموعات الفرعية أو أي مجموعة أخرى.</p>
-          <button type="button" className="secondary" disabled={servicesDeletionBusy} onClick={readServicesDeletionCount}>{servicesDeletionBusy ? "جارٍ العدّ والتحقق..." : "عدّ الخدمات والتحقق من المشروع والبيانات المحمية — قراءة فقط"}</button>
-          {servicesDeletionPreflight && <p className="muted">المشروع: <b>{servicesDeletionPreflight.projectId}</b> · مستندات services: <b>{servicesDeletionPreflight.servicesCount.toLocaleString("ar")}</b>. راجع العدد وحصة Firestore قبل الحذف.</p>}
-          {servicesDeletionPreflight && <button type="button" className="danger" disabled={servicesDeletionBusy || servicesDeletionPreflight.servicesCount === 0} onClick={deleteServicesDirectly}>{servicesDeletionBusy ? "جارٍ حذف مستندات services فقط..." : "حذف " + servicesDeletionPreflight.servicesCount.toLocaleString("ar") + " مستنداً من services فقط"}</button>}
-          {servicesDeletionResult && <p className={servicesDeletionResult.protectedCountsUnchanged ? "notice" : "error"}>تم حذف {servicesDeletionResult.deletedServices.toLocaleString("ar")} مستنداً. services فارغة. {servicesDeletionResult.protectedCountsUnchanged ? "أعداد المجموعات المحمية قبل الحذف وبعده متطابقة." : "تنبيه: اختلف أحد أعداد المجموعات المحمية؛ لا تتابع أي تعديل."}</p>}
-          {servicesDeletionResult && <pre className="audit-json">{JSON.stringify({ before: servicesDeletionResult.protectedCountsBefore, after: servicesDeletionResult.protectedCountsAfter }, null, 2)}</pre>}
+        <section className="page-card"><h3>حالة الكتالوج وإدارة الخدمات</h3>
+          <p className="muted">{CATALOG_PAUSED_MESSAGE} تم تعطيل الحذف والعدّ الشامل أثناء الحماية. تحميل الخدمات متاح يدوياً على صفحات محدودة فقط، دون مستمع مباشر أو مسح كامل تلقائي.</p>
+          <div className="service-actions">
+            <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(true)}>{servicesLoading ? "جارٍ تحميل الصفحة..." : services.length ? "إعادة تحميل أول 50 خدمة" : "تحميل أول 50 خدمة"}</button>
+            {servicesHasMore && <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(false)}>{servicesLoading ? "جارٍ التحميل..." : "تحميل 50 خدمة إضافية"}</button>}
+          </div>
+          <p className="muted">المحمّل حالياً: {services.length.toLocaleString("ar")} خدمة. كل ضغطة تقرأ حتى 50 مستنداً من Firestore، ولا يتم تحميل صفحات إضافية إلا بطلبك.</p>
         </section>
         <section className="page-card"><h3>إدارة أقسام المتجر</h3><p className="muted">تعديلات الأقسام والنقل متوقفة مع الكتالوج، ولن نمس أسماء الأقسام أو ترتيبها أو صورها.</p>
           <form onSubmit={addStoreCategory}><label>اسم القسم الجديد<input value={newStoreCategoryName} onChange={e=>setNewStoreCategoryName(e.target.value)} maxLength={60} placeholder="مثال: بطاقات الألعاب" required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !newStoreCategoryName.trim()}>إضافة قسم</button></form>
@@ -2598,7 +2668,7 @@ export default function App() {
           </>}
         </>}
         {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {money(Number(profile?.customPrices?.[service.id] ?? service.price),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => {setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
-        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: {o.displayId || o.id}</p><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "قبل المورد الطلب" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
+        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: {o.displayId || o.id}</p><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "قبل المورد الطلب" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
         {customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => {

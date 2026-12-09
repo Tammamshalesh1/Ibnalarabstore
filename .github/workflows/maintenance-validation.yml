@@ -1,0 +1,90 @@
+name: Validate store maintenance changes
+
+on:
+  push:
+    branches:
+      - "maintenance/**"
+    paths:
+      - "bot.js"
+      - "catalog-validation.js"
+      - "approved-catalog.js"
+      - "order-lifecycle.cjs"
+      - "order-lifecycle.d.cts"
+      - "tests/**"
+      - "package.json"
+      - "platform/**"
+      - ".github/workflows/maintenance-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "bot.js"
+      - "catalog-validation.js"
+      - "approved-catalog.js"
+      - "tests/**"
+      - "package.json"
+      - "platform/**"
+      - ".github/workflows/maintenance-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-maintenance-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Telegram backend syntax
+        run: |
+          node --check bot.js
+          node --check catalog-validation.js
+          node --check approved-catalog.js
+          node --check github-catalog-read-check.cjs
+          node --check order-lifecycle.cjs
+
+      - name: Test read-only private GitHub catalog diagnostic (mocked API)
+        run: npm run test:github-read
+
+      # Covers the disabled-by-default approved catalog mapper as well as draft/approval validation.
+      - name: Run supplier catalog validation tests
+        run: npm run test:catalog
+
+      - name: Install storefront dependencies
+        working-directory: platform
+        run: npm ci
+
+      - name: Report dependency security advisories
+        working-directory: platform
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) { const via=(v.via || []).map(x => typeof x === "string" ? x : [x.name,x.title,x.range,x.url].filter(Boolean).join(" | ")); console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via})); }'
+
+      - name: Install Firebase CLI for local emulator tests
+        run: npm install --global firebase-tools
+
+      - name: Install backend dependencies for HTTP integration
+        run: npm install --no-save --no-package-lock --ignore-scripts
+
+      - name: Run Render order HTTP integration against local Firebase emulators
+        run: firebase emulators:exec --only firestore,auth --project demo-ibnalarabstore --config platform/firebase.json "node --test tests/order-http.integration.test.js"
+
+      - name: Run Firestore rules tests on the local demo emulator
+        working-directory: platform
+        run: npm run test:rules
+
+      - name: Build storefront
+        working-directory: platform
+        run: npm run build

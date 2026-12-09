@@ -1,0 +1,143 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus, planSupplierStatusTransition,
+  planOrderSettlement, shouldDispatchSupplierOrder
+} = require("../order-lifecycle.cjs");
+
+const wallet = () => ({
+  walletType: "prepaid",
+  balances: { TRY: 1000, USD: 0, SYP: 0 },
+  reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
+  debts: { TRY: 0, USD: 0, SYP: 0 }
+});
+const order = (overrides = {}) => ({
+  id: "order-500", userId: "customer-1", serviceId: "service-1",
+  status: "processing", fulfillment: "api", supplierStatus: "dispatching",
+  amount: 120, reservedAmount: 120, currency: "TRY", reservationStatus: "held",
+  ...overrides
+});
+
+test("prepaid purchase reserves funds without reducing the actual balance", () => {
+  const result = planWalletReservation(wallet(), "TRY", 120);
+  assert.equal(result.balances.TRY, 1000);
+  assert.equal(result.reservedBalances.TRY, 120);
+});
+test("postpaid purchase reserves available credit and rejects over-limit debt", () => {
+  const postpaid = { walletType: "postpaid", creditLimit: 500, creditLimitCurrency: "TRY",
+    debts: { TRY: 100 }, reservedBalances: { TRY: 50 } };
+  assert.equal(planWalletReservation(postpaid, "TRY", 300).reservedBalances.TRY, 350);
+  assert.throws(() => planWalletReservation(postpaid, "TRY", 400), /الحد الائتماني/);
+});
+test("insufficient prepaid funds and invalid currency never create a reservation", () => {
+  assert.throws(() => planWalletReservation(wallet(), "TRY", 1001), /رصيدك المتاح/);
+  assert.throws(() => planWalletReservation(wallet(), "EUR", 1), /Invalid wallet/);
+});
+test("normalizes supplier accept, wait, reject, and unknown statuses", () => {
+  assert.equal(normalizeSupplierStatus("accepted"), "accept");
+  assert.equal(normalizeSupplierStatus("wait"), "wait");
+  assert.equal(normalizeSupplierStatus("rejected"), "reject");
+  assert.equal(normalizeSupplierStatus("timeout"), "unknown");
+});
+test("supplier accept keeps the reservation held until admin completion", () => {
+  const result = planSupplierStatusTransition(order(), wallet(), "accept", "order-500", "accepted");
+  assert.equal(result.orderPatch.status, "processing");
+  assert.equal(result.orderPatch.supplierStatus, "accept");
+  assert.equal(result.orderPatch.reservationStatus, undefined);
+  assert.equal(result.walletPatch, null);
+  assert.equal(result.releaseLock, false);
+});
+test("supplier wait and timeout preserve funds and active lock", () => {
+  for (const status of ["wait", "unknown"]) {
+    const result = planSupplierStatusTransition(order(), wallet(), status, "order-500");
+    assert.equal(result.orderPatch.status, "processing");
+    assert.equal(result.walletPatch, null);
+    assert.equal(result.releaseLock, false);
+  }
+});
+test("supplier reject releases the exact reservation and matching lock", () => {
+  const result = planSupplierStatusTransition(order(), { ...wallet(), reservedBalances: { TRY: 120 } }, "reject", "order-500", "rejected");
+  assert.equal(result.orderPatch.status, "rejected");
+  assert.equal(result.orderPatch.reservationStatus, "released");
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+  assert.equal(result.releaseLock, true);
+  assert.equal(result.notify, true);
+});
+test("supplier reject does not release a different order's lock", () => {
+  const result = planSupplierStatusTransition(order(), { ...wallet(), reservedBalances: { TRY: 120 } }, "reject", "another-order");
+  assert.equal(result.releaseLock, false);
+});
+test("supplier reject refuses a missing or mismatched reservation rather than creating a negative balance", () => {
+  assert.throws(() => planSupplierStatusTransition(order(), wallet(), "reject", "order-500"), /reservation does not match/);
+});
+test("terminal supplier outcomes are idempotent and cannot mutate wallet twice", () => {
+  const result = planSupplierStatusTransition(order({ status: "rejected", reservationStatus: "released" }), wallet(), "reject", "order-500");
+  assert.equal(result.noOp, true);
+  assert.equal(result.terminal, true);
+});
+test("admin completion captures the held amount exactly once and releases the reservation", () => {
+  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
+  const result = planOrderSettlement(order({ supplierStatus: "accept" }), reservedWallet, "completed");
+  assert.equal(result.walletPatch.balances.TRY, 880);
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+  assert.equal(result.reservationStatus, "captured");
+  assert.equal(result.createLedger, true);
+  assert.equal(result.capturedAmount, 120);
+});
+test("admin rejection releases a held amount without charging the customer", () => {
+  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
+  const result = planOrderSettlement(order({ supplierStatus: "reject" }), reservedWallet, "rejected");
+  assert.equal(result.walletPatch.balances.TRY, 1000);
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+  assert.equal(result.reservationStatus, "released");
+  assert.equal(result.createLedger, false);
+});
+test("admin cannot complete an API order before supplier acceptance", () => {
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "wait" }), wallet(), "completed"), /acceptance/);
+});
+test("admin cannot reject an API order without confirmed supplier rejection", () => {
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "accept" }), wallet(), "rejected"), /rejection/);
+});
+test("postpaid completion converts the held credit into debt once", () => {
+  const postpaid = { walletType: "postpaid", creditLimit: 500, creditLimitCurrency: "TRY",
+    balances: { TRY: 0 }, debts: { TRY: 100 }, reservedBalances: { TRY: 120 } };
+  const result = planOrderSettlement(order({ supplierStatus: "accept" }), postpaid, "completed");
+  assert.equal(result.walletPatch.debts.TRY, 220);
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+});
+test("settlement refuses inconsistent reservations and unsupported currencies", () => {
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "accept" }), wallet(), "completed"), /مطابقة الحجز/);
+  assert.throws(() => planOrderSettlement(order({ currency: "EUR", supplierStatus: "accept" }), wallet(), "completed"), /غير صالحة/);
+});
+test("an existing idempotency record never triggers a second supplier dispatch", () => {
+  assert.equal(shouldDispatchSupplierOrder({ existing: true }), false);
+  assert.equal(shouldDispatchSupplierOrder({ existing: false }), true);
+});
+
+test("a later wait or timeout cannot downgrade a confirmed supplier acceptance", () => {
+  for (const status of ["wait", "unknown"]) {
+    const result = planSupplierStatusTransition(order({ supplierStatus: "accept" }), wallet(), status, "order-500");
+    assert.equal(result.noOp, true);
+    assert.equal(result.status, "processing");
+  }
+});
+
+test("supplier status parser selects only the exact matching order UUID", () => {
+  const payload = [
+    { order_uuid: "other-order", status: "reject" },
+    { order_uuid: "wanted-order", status: "accept" }
+  ];
+  assert.equal(normalizeSupplierResponseStatus(payload, "wanted-order"), "accept");
+  assert.equal(normalizeSupplierResponseStatus(payload, "missing-order"), "unknown");
+});
+test("supplier status parser rejects ambiguous or conflicting responses", () => {
+  assert.equal(normalizeSupplierResponseStatus([{ status: "accept" }, { status: "reject" }], "wanted-order"), "unknown");
+  assert.equal(normalizeSupplierResponseStatus([{ order_uuid: "wanted-order", status: "wait" }, { order_uuid: "wanted-order", status: "accept" }], "wanted-order"), "unknown");
+});
+
+test("API supplier orders cannot be settled or status-updated without a held reservation", () => {
+  const released = order({ reservationStatus: "released", supplierStatus: "accept" });
+  assert.throws(() => planOrderSettlement(released, wallet(), "completed"), /active wallet reservation/);
+  assert.throws(() => planSupplierStatusTransition(released, wallet(), "wait", "order-500"), /active wallet reservation/);
+});

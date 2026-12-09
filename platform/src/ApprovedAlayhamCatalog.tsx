@@ -174,12 +174,12 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const payload = {
         schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
         products: chosen.map(product => ({
-          ...(product.raw || {}), id: product.id, providerProductId: product.id,
+          id: product.id, providerProductId: product.id,
           name: product.name, nameAr: product.nameAr || "", category: product.category,
           imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice, basePrice: product.basePrice ?? null,
           currency: product.currency || "", available: product.available,
           productType: product.productType || "", parentId: product.parentId || "",
-          params: product.params ?? null, qtyValues: product.qtyValues ?? null
+          params: product.params ?? null, qtyValues: product.qtyValues ?? null, raw: product.raw || {}
         }))
       };
       const result = await catalogFileRequest("draft", "PUT", payload);
@@ -262,7 +262,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       if (kind === "draft") setCustomerPriceOverrides({});
       setNotice(kind === "draft"
         ? "تم تحميل " + parsed.length + " منتجاً من قائمة المراجعة الخاصة على GitHub. " +
-          (supplierCurrency ? "العملة (" + supplierCurrency + ") — المصدر: " + (currencySource === "api_profile" ? "استجابة API" : currencySource === "api_products" ? "بيانات المنتجات من API" : "إعداد عملة الحساب على Render").toString() + ". تم تعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
+          (supplierCurrency ? "العملة (" + supplierCurrency + ") — المصدر: " + (currencySource === "api_profile" ? "استجابة API" : currencySource === "api_products" ? "بيانات المنتجات من API" : currencySource === "server_default" ? "العملة الافتراضية الثابتة على الخادم (TRY)" : "إعداد عملة الحساب على Render").toString() + ". تم تعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
             : "تعذر تحديد عملة حساب المورد من رد الملف الشخصي؛ لم تُخمن أي عملة. لن يمكن اعتماد منتج بلا عملة.")
         : "تم تحميل " + parsed.length + " منتجاً من ملف المنتجات المعتمدة الخاص على GitHub.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل القائمة المحفوظة."); }

@@ -1,0 +1,95 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { validateCatalogPayload } = require("../catalog-validation");
+
+const baseProduct = () => ({
+  id: "product-123",
+  providerProductId: "product-123",
+  name: "Test package",
+  nameAr: "",
+  category: "Games",
+  imageUrl: "https://example.com/item.png",
+  supplierPrice: 100,
+  currency: "TRY",
+  available: true,
+  productType: "package",
+  parentId: "",
+  params: ["Player ID"],
+  qtyValues: [1, 2, 3]
+});
+const draft = (product = baseProduct()) => ({
+  schemaVersion: 1,
+  provider: "alayhamcell",
+  updatedAt: "2026-12-09T20:00:00.000Z",
+  products: [{ ...product, raw: { source_code: "P-1", display_group: "Games" } }]
+});
+const approved = (product = baseProduct()) => ({
+  schemaVersion: 1,
+  provider: "alayhamcell",
+  updatedAt: "2026-12-09T20:00:00.000Z",
+  pricing: { mode: "global", globalProfitPercent: 20 },
+  products: [{ ...product, customerPrice: 120, profitPercent: 20 }]
+});
+
+test("accepts bounded draft payload with nested non-secret raw supplier metadata", () => {
+  assert.equal(validateCatalogPayload("draft", draft()), true);
+});
+test("accepts approved TRY product with valid sale price and supported type", () => {
+  assert.equal(validateCatalogPayload("approved", approved()), true);
+});
+test("rejects unknown top-level and product fields", () => {
+  const badTop = draft(); badTop.internalNote = "unexpected";
+  const badProduct = draft(); badProduct.products[0].isAdmin = true;
+  assert.equal(validateCatalogPayload("draft", badTop), false);
+  assert.equal(validateCatalogPayload("draft", badProduct), false);
+});
+test("rejects duplicate or unsafe provider identifiers", () => {
+  const duplicate = draft(); duplicate.products.push({ ...duplicate.products[0] });
+  const unsafe = draft(); unsafe.products[0].id = "../service";
+  assert.equal(validateCatalogPayload("draft", duplicate), false);
+  assert.equal(validateCatalogPayload("draft", unsafe), false);
+});
+test("rejects supplier credentials in nested raw metadata", () => {
+  const bad = draft(); bad.products[0].raw.api_token = "should-never-be-stored";
+  assert.equal(validateCatalogPayload("draft", bad), false);
+});
+test("rejects oversized or deeply nested raw metadata", () => {
+  const tooLarge = draft(); tooLarge.products[0].raw.note = "x".repeat(70000);
+  const tooDeep = draft(); tooDeep.products[0].raw.a = { b: { c: { d: { e: { f: "x" } } } } };
+  assert.equal(validateCatalogPayload("draft", tooLarge), false);
+  assert.equal(validateCatalogPayload("draft", tooDeep), false);
+});
+test("rejects unsupported currencies and supplier prices", () => {
+  const badCurrency = approved(); badCurrency.products[0].currency = "USD";
+  const badPrice = draft(); badPrice.products[0].supplierPrice = "100";
+  assert.equal(validateCatalogPayload("approved", badCurrency), false);
+  assert.equal(validateCatalogPayload("draft", badPrice), false);
+});
+test("rejects approved products that are unavailable, untyped, or below supplier cost", () => {
+  const unavailable = approved(); unavailable.products[0].available = false;
+  const noType = approved(); noType.products[0].productType = "unknown";
+  const loss = approved(); loss.products[0].customerPrice = 99;
+  assert.equal(validateCatalogPayload("approved", unavailable), false);
+  assert.equal(validateCatalogPayload("approved", noType), false);
+  assert.equal(validateCatalogPayload("approved", loss), false);
+});
+test("rejects raw supplier payloads in approved records", () => {
+  const bad = approved(); bad.products[0].raw = { internal: "supplier" };
+  assert.equal(validateCatalogPayload("approved", bad), false);
+});
+test("rejects invalid quantities and malformed parameter schemas", () => {
+  const badQty = draft(); badQty.products[0].qtyValues = { min: 10, max: 1 };
+  const badParams = draft(); badParams.products[0].params = ["Player ID", "x".repeat(101)];
+  assert.equal(validateCatalogPayload("draft", badQty), false);
+  assert.equal(validateCatalogPayload("draft", badParams), false);
+});
+test("requires the expected provider and approved pricing policy", () => {
+  const wrongProvider = draft(); wrongProvider.provider = "other";
+  const missingPricing = approved(); delete missingPricing.pricing;
+  const badPercent = approved(); badPercent.pricing.globalProfitPercent = 501;
+  assert.equal(validateCatalogPayload("draft", wrongProvider), false);
+  assert.equal(validateCatalogPayload("approved", missingPricing), false);
+  assert.equal(validateCatalogPayload("approved", badPercent), false);
+});

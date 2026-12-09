@@ -162,9 +162,68 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    function catalogOperationsEnabled() {
+      let controlPath = /databases/$(database)/documents/adminSettings/catalogControl;
+      return isAdmin()
+        && exists(controlPath)
+        && get(controlPath).data.get('paused', true) == false;
+    }
+
+    function validServiceDocument() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'name','category','storeCategory','description','imageUrl','catalogVisible',
+          'packageQuantity','price','currency','enabled','allowCustomAmount',
+          'minimumOrderAmount','serviceFee','estimatedTime','refundPolicy','provider',
+          'supplierProductId','supplierPrice','supplierCurrency','supplierProductType',
+          'supplierParams','supplierQtyValues','supplierAvailable','supplierUnavailable',
+          'supplierOrderable','supplierAutoDisabled','supplierStatus','supplierSyncedAt',
+          'supplierImageUrl','imageSyncedAt','createdAt','updatedAt','fulfillment',
+          'sourceCatalog','pricingNote'
+        ])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
+        && data.category is string && data.category.size() <= 120
+        && data.price is number && data.price >= 0 && data.price <= 100000000
+        && (data.price > 0 || data.get('allowCustomAmount', false) == true || data.get('enabled', false) == false)
+        && data.currency in ['TRY','USD','SYP']
+        && (!('enabled' in data) || data.enabled is bool)
+        && data.packageQuantity is number && data.packageQuantity >= 1
+        && data.packageQuantity % 1 == 0
+        && (!('storeCategory' in data) || (data.storeCategory is string && data.storeCategory.size() <= 80))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2048))
+        && (!('supplierImageUrl' in data) || data.supplierImageUrl == null || (data.supplierImageUrl is string && data.supplierImageUrl.size() <= 2048))
+        && (!('sourceCatalog' in data) || (data.sourceCatalog is string && data.sourceCatalog.size() <= 80))
+        && (!('pricingNote' in data) || (data.pricingNote is string && data.pricingNote.size() <= 500))
+        && (!('catalogVisible' in data) || data.catalogVisible is bool)
+        && (!('allowCustomAmount' in data) || data.allowCustomAmount is bool)
+        && (!('minimumOrderAmount' in data) || (data.minimumOrderAmount is number && data.minimumOrderAmount >= 0 && data.minimumOrderAmount <= 100000000))
+        && (!('serviceFee' in data) || (data.serviceFee is number && data.serviceFee >= 0 && data.serviceFee <= 100000000))
+        && (!('estimatedTime' in data) || (data.estimatedTime is string && data.estimatedTime.size() <= 120))
+        && (!('refundPolicy' in data) || (data.refundPolicy is string && data.refundPolicy.size() <= 500))
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 40))
+        && (!('supplierProductId' in data) || (data.supplierProductId is string && data.supplierProductId.size() <= 120))
+        && (!('supplierPrice' in data) || data.supplierPrice == null || data.supplierPrice is string || data.supplierPrice is number)
+        && (!('supplierCurrency' in data) || data.supplierCurrency in ['TRY','USD','SYP'])
+        && (!('supplierProductType' in data) || data.supplierProductType == null || (data.supplierProductType is string && data.supplierProductType.size() <= 40))
+        && (!('supplierParams' in data) || (data.supplierParams is list && data.supplierParams.size() <= 40))
+        && (!('supplierQtyValues' in data) || data.supplierQtyValues == null || data.supplierQtyValues is list || data.supplierQtyValues is map)
+        && (!('supplierAvailable' in data) || data.supplierAvailable is bool)
+        && (!('supplierUnavailable' in data) || data.supplierUnavailable is bool)
+        && (!('supplierOrderable' in data) || data.supplierOrderable is bool)
+        && (!('supplierAutoDisabled' in data) || data.supplierAutoDisabled is bool)
+        && (!('supplierStatus' in data) || data.supplierStatus == null || (data.supplierStatus is string && data.supplierStatus.size() <= 60))
+        && (!('fulfillment' in data) || data.fulfillment in ['manual','api']);
+    }
+
     match /services/{serviceId} {
-      allow read: if signedIn();
-      allow create, update, delete: if false;
+      // Supplier fields live in the service documents; only administrators may
+      // inspect them. Customers receive a sanitized server-published catalog.
+      allow read: if isAdmin();
+      // Admin UI writes are locked unless a separate server-managed control
+      // document explicitly sets paused=false. Clients cannot change that flag.
+      allow create, update: if catalogOperationsEnabled() && validServiceDocument();
+      allow delete: if catalogOperationsEnabled();
     }
 
     // Supplier products are staged for admin review only; they are not store services.
@@ -319,10 +378,48 @@ service cloud.firestore {
             && newReserved.get(orderAfter.currency, 0) + resource.data.get('debts', {}).get(orderAfter.currency, 0) <= resource.data.get('creditLimit', 0));
     }
 
+    match /supplierOrderLocks/{lockId} {
+      allow get: if isAdmin();
+      allow list, create, update: if false;
+      // A lock can only be removed by an administrator in the same atomic
+      // transaction that moves its active order into a terminal state.
+      allow delete: if isAdmin()
+        && resource.data.activeOrderId is string
+        && getAfter(/databases/$(database)/documents/orders/$(resource.data.activeOrderId)).data.status in ['completed','rejected'];
+    }
+
+    function validCurrencyAmounts(value) {
+      return value is map
+        && value.keys().hasOnly(['TRY','USD','SYP'])
+        && value.get('TRY', 0) is number && value.get('TRY', 0) >= 0 && value.get('TRY', 0) <= 100000000000
+        && value.get('USD', 0) is number && value.get('USD', 0) >= 0 && value.get('USD', 0) <= 100000000000
+        && value.get('SYP', 0) is number && value.get('SYP', 0) >= 0 && value.get('SYP', 0) <= 100000000000;
+    }
+
+    function validWalletDocument() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'walletType','creditLimit','creditLimitCurrency','balances','reservedBalances',
+          'debts','lastReservationOrderId','createdAt','updatedAt'
+        ])
+        && data.get('walletType', 'prepaid') in ['prepaid','postpaid']
+        && data.get('creditLimit', 0) is number
+        && data.get('creditLimit', 0) >= 0
+        && data.get('creditLimit', 0) <= 100000000
+        && data.get('creditLimitCurrency', 'TRY') in ['TRY','USD','SYP']
+        && validCurrencyAmounts(data.get('balances', {}))
+        && validCurrencyAmounts(data.get('reservedBalances', {}))
+        && validCurrencyAmounts(data.get('debts', {}))
+        && (!('lastReservationOrderId' in data) ||
+          (data.lastReservationOrderId is string && data.lastReservationOrderId.size() <= 180))
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
     match /wallets/{uid} {
       allow read: if isOwner(uid) || isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin()
+      allow create: if isAdmin() && validWalletDocument();
+      allow update: if (isAdmin() && validWalletDocument())
         || (isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservedBalances','lastReservationOrderId','updatedAt'])
           && validOwnerWalletReservation(uid));
@@ -331,7 +428,28 @@ service cloud.firestore {
 
     match /walletTransactions/{transactionId} {
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'userId','type','amount','currency','description','createdAt','createdBy',
+          'relatedRequestId','relatedOrderId','amountAppliedToDebt'
+        ])
+        && request.resource.data.userId is string
+        && request.resource.data.userId.size() > 0
+        && request.resource.data.type is string
+        && request.resource.data.type.size() > 0
+        && request.resource.data.type.size() <= 40
+        && request.resource.data.amount is number
+        && request.resource.data.amount != 0
+        && request.resource.data.amount <= 100000000 && request.resource.data.amount >= -100000000
+        && request.resource.data.currency in ['TRY','USD','SYP']
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && (!('relatedRequestId' in request.resource.data) || request.resource.data.relatedRequestId is string)
+        && (!('relatedOrderId' in request.resource.data) || request.resource.data.relatedOrderId is string)
+        && (!('amountAppliedToDebt' in request.resource.data) ||
+          (request.resource.data.amountAppliedToDebt is number && request.resource.data.amountAppliedToDebt >= 0));
       allow update, delete: if false;
     }
 
@@ -395,8 +513,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /adminSettings/catalogControl {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     match /adminSettings/{settingId} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
+      allow write: if isAdmin() && settingId != 'catalogControl';
     }
 
     match /{document=**} {

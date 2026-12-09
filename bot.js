@@ -1,6 +1,10 @@
 const { Telegraf } = require("telegraf");
 const express = require("express");
 const crypto = require("crypto");
+const { validateCatalogPayload } = require("./catalog-validation");
+const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
+const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
+const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -10,6 +14,8 @@ const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
 const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf";
 const CATALOG_OPERATIONS_PAUSED = true;
+// Explicit, disabled-by-default mode: serve and purchase only from the approved private GitHub catalog.
+const APPROVED_CATALOG_MODE_ENABLED = process.env.APPROVED_CATALOG_MODE_ENABLED === "true";
 // Temporarily stop non-essential background Firestore polling while project quota is protected.
 const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;
 // Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
@@ -43,14 +49,18 @@ const storeAdminReadLimits = new Map();
 // The last good in-process snapshot is retained if Firestore temporarily exhausts quota.
 const publicServicesCache = { expiresAt: 0, data: null, pending: null };
 const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
+const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null, generation: 0 };
+const APPROVED_CATALOG_CACHE_MS = 60 * 1000;
 const PUBLIC_CATALOG_CHUNK_SIZE = 200;
 const PUBLIC_SERVICE_FIELDS = [
+  // Keep only the provider flags and customer input schema required by the
+  // checkout UI. Supplier product IDs, supplier cost, private credentials,
+  // supplier status details and internal diagnostics remain server-side.
   "name", "category", "storeCategory", "description", "imageUrl", "catalogVisible",
   "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
   "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
-  "provider", "supplierProductId", "supplierProductType", "supplierParams",
-  "supplierQtyValues", "supplierAvailable", "supplierUnavailable",
-  "supplierOrderable", "supplierStatus"
+  "provider", "supplierParams", "supplierQtyValues",
+  "supplierAvailable", "supplierUnavailable", "supplierOrderable"
 ];
 function toPublicService(id, source) {
   const safe = { id };
@@ -107,11 +117,52 @@ async function readPublishedPublicServicesCatalog() {
   }
   return snaps.flatMap(snap => snap.get("services"));
 }
+async function getApprovedCatalogSnapshot(options = {}) {
+  const allowStale = options.allowStale === true;
+  if (approvedCatalogCache.snapshot && Date.now() < approvedCatalogCache.expiresAt) return approvedCatalogCache.snapshot;
+  if (!approvedCatalogCache.pending) {
+    const generation = approvedCatalogCache.generation;
+    approvedCatalogCache.pending = (async () => {
+      const stored = await readCatalogFile("approved");
+      const snapshot = buildApprovedCatalogSnapshot(stored.payload);
+      // A concurrent admin approval may invalidate this in-flight read.
+      if (approvedCatalogCache.generation === generation) {
+        approvedCatalogCache.snapshot = snapshot;
+        approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+      }
+      return snapshot;
+    })();
+  }
+  const pending = approvedCatalogCache.pending;
+  try {
+    return await pending;
+  } catch (err) {
+    if (allowStale && approvedCatalogCache.snapshot && approvedCatalogCache.snapshot.services.length) return approvedCatalogCache.snapshot;
+    throw err;
+  } finally {
+    if (approvedCatalogCache.pending === pending) approvedCatalogCache.pending = null;
+  }
+}
+
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
-  res.setHeader("Cache-Control", CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=300, stale-while-revalidate=3600");
+  res.setHeader("Cache-Control", APPROVED_CATALOG_MODE_ENABLED ? "public, max-age=60, stale-while-revalidate=300" : CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=300, stale-while-revalidate=3600");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  if (APPROVED_CATALOG_MODE_ENABLED) {
+    // This path is GitHub-backed and read-only: it never queries or writes Firestore services.
+    try {
+      const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
+      if (!snapshot.services.length) return res.status(503).json({ ok: false, paused: true, error: "لا توجد منتجات معتمدة ومفعّلة للنشر حالياً." });
+      return res.status(200).json({
+        ok: true, data: snapshot.services.map(item => item.publicService),
+        catalogRevision: snapshot.revision, source: "approved-private-catalog"
+      });
+    } catch (err) {
+      console.error("Approved private catalog read failed:", err.statusCode || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر تحميل الكتالوج المعتمد من المصدر الخاص. لم يتم الوصول إلى Firestore." });
+    }
+  }
   if (CATALOG_OPERATIONS_PAUSED) {
     // Preserve any in-memory snapshot and never access Firestore in paused mode.
     if (Array.isArray(publicServicesCache.data) && publicServicesCache.data.length > 0) {
@@ -189,7 +240,45 @@ app.use("/api/admin/services", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  // Hard stop BEFORE requireStoreAdmin: paused legacy deletion endpoints must
+  // not even read the administrator profile or execute Firestore count queries.
+  const isDeletionRoute = req.path.startsWith("/deletion/");
+  const isImportRoute = req.path.startsWith("/import/");
+  if ((isDeletionRoute && (CATALOG_OPERATIONS_PAUSED || process.env.ALLOW_IRREVERSIBLE_SERVICE_DELETE !== "true")) ||
+      (isImportRoute && CATALOG_OPERATIONS_PAUSED)) {
+    return res.status(423).json({
+      ok: false, paused: true,
+      error: isDeletionRoute
+        ? "الحذف المباشر معطّل افتراضياً. يتطلب فتحاً مؤقتاً وصريحاً عبر ALLOW_IRREVERSIBLE_SERVICE_DELETE بعد مراجعة مستقلة؛ لم يتم الوصول إلى Firestore."
+        : "عمليات الاستيراد متوقفة للحماية؛ لم يتم الوصول إلى Firestore ولم يتم تنفيذ أي تعديل."
+    });
+  }
   next();
+});
+
+// Admin-only, bounded service listing. No realtime listener and no full collection scan.
+app.get("/api/admin/services/list", requireStoreAdmin, async (req, res) => {
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  if (!ensureTargetFirebaseProject(res)) return;
+  const requestedLimit = Number(req.query.limit || 50);
+  const pageSize = Number.isSafeInteger(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+  const cursor = String(req.query.cursor || "").trim();
+  if (cursor && (cursor.length > 150 || /[\\/]/.test(cursor))) {
+    return res.status(400).json({ ok: false, error: "Invalid service page cursor." });
+  }
+  try {
+    let query = db.collection("services")
+      .orderBy(admin.firestore.FieldPath.documentId(), "asc")
+      .limit(pageSize);
+    if (cursor) query = query.startAfter(db.collection("services").doc(cursor));
+    const snapshot = await query.get();
+    const data = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+    const nextCursor = snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1].id : null;
+    return res.status(200).json({ ok: true, data, nextCursor, pageSize, returned: data.length });
+  } catch (err) {
+    console.error("Admin service page read failed:", err.code || err.message);
+    return res.status(503).json({ ok: false, error: "تعذر تحميل صفحة الخدمات. لم يتم تنفيذ أي تعديل." });
+  }
 });
 
 /*
@@ -211,8 +300,9 @@ app.use("/api/alayhamcell", (req, res, next) => {
 });
 
 function alayhamCurrency() {
-  const value = String(process.env.ALAYHAMCELL_CURRENCY || "").trim().toUpperCase();
-  return ["TRY", "USD", "SYP"].includes(value) ? value : "";
+  // The supplier account and store settlement currency are Turkish lira.
+  const value = String(process.env.ALAYHAMCELL_CURRENCY || "TRY").trim().toUpperCase();
+  return ["TRY", "USD", "SYP"].includes(value) ? value : "TRY";
 }
 
 
@@ -226,14 +316,16 @@ async function requireStoreCustomer(req, res, next) {
     const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "سجّل الدخول أولاً." });
     const decoded = await admin.auth().verifyIdToken(match[1]);
-    const userSnap = await db.collection("users").doc(decoded.uid).get();
-    if (!userSnap.exists || userSnap.get("disabled") === true) {
-      return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
-    }
+    // Throttle before the profile read so repeated requests do not each bill a
+    // Firestore read. Token verification is local to Firebase Auth's verifier.
     const now = Date.now();
     const previous = storeOrderRateLimits.get(decoded.uid) || 0;
     if (now - previous < 900) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل إرسال طلب آخر." });
     storeOrderRateLimits.set(decoded.uid, now);
+    const userSnap = await db.collection("users").doc(decoded.uid).get();
+    if (!userSnap.exists || userSnap.get("disabled") === true) {
+      return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
+    }
     req.storeUid = decoded.uid;
     next();
   } catch (err) {
@@ -257,24 +349,7 @@ app.use("/api/store", (req, res, next) => {
 });
 
 function normalizeAlayhamStatus(payload, orderUuid) {
-  const wanted = String(orderUuid || "");
-  const found = [];
-  const seen = new Set();
-  function visit(value, depth) {
-    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
-    seen.add(value);
-    if (Array.isArray(value)) { for (const item of value) visit(item, depth + 1); return; }
-    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? "");
-    const status = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
-    if (status && (!wanted || !id || id === wanted)) found.push(status);
-    for (const child of Object.values(value)) visit(child, depth + 1);
-  }
-  visit(payload, 0);
-  const status = found.find(value => ["reject", "rejected", "wait", "accept", "accepted"].includes(value));
-  if (!status) return "unknown";
-  if (status === "rejected") return "reject";
-  if (status === "accepted") return "accept";
-  return status;
+  return normalizeSupplierResponseStatus(payload, orderUuid);
 }
 
 async function alayhamRawGet(path) {
@@ -291,7 +366,7 @@ async function alayhamRawGet(path) {
     const text = await response.text();
     let data;
     try { data = JSON.parse(text); } catch (_) { throw new Error("Supplier returned an unreadable response."); }
-    return { httpOk: response.ok, data };
+    return { httpOk: response.ok, httpStatus: response.status, data };
   } finally { clearTimeout(timeout); }
 }
 
@@ -300,49 +375,49 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
   return db.runTransaction(async tx => {
     const orderSnap = await tx.get(orderRef);
     if (!orderSnap.exists) return { missing: true };
-    const order = orderSnap.data();
-    if (["completed", "rejected"].includes(String(order.status))) return { status: order.status, terminal: true };
+    const order = { ...orderSnap.data(), id: orderId };
+    if (["completed", "rejected"].includes(String(order.status))) {
+      return { status: order.status, terminal: true };
+    }
     const normalized = ["accept", "reject", "wait"].includes(supplierStatus) ? supplierStatus : "unknown";
+    let wallet = null;
+    let lockActiveOrderId = "";
+    let walletRef = null;
+    let lockRef = null;
+    let walletSnap = null;
+    let lockSnap = null;
     if (normalized === "reject") {
+      walletRef = db.collection("wallets").doc(String(order.userId));
       const lockId = crypto.createHash("sha256").update(String(order.userId) + ":" + String(order.serviceId)).digest("hex");
-      const lockRef = db.collection("supplierOrderLocks").doc(lockId);
-      const lockSnap = await tx.get(lockRef);
-      const walletRef = db.collection("wallets").doc(String(order.userId));
-      const walletSnap = await tx.get(walletRef);
-      const wallet = walletSnap.exists ? walletSnap.data() : {};
-      const currency = String(order.currency || "");
-      const amount = Number(order.amount);
-      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-      if (order.reservationStatus === "held") {
-        const held = Number(order.reservedAmount ?? amount);
-        const current = Number(reservedBalances[currency] || 0);
-        if (!["TRY", "USD", "SYP"].includes(currency) || !Number.isFinite(held) || held <= 0 || current + 0.000001 < held) {
-          throw new Error("Wallet reservation does not match the rejected order; manual reconciliation required.");
-        }
-        reservedBalances[currency] = Math.max(0, current - held);
-        tx.update(walletRef, { reservedBalances, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
-      }
-      tx.update(orderRef, {
-        status: "rejected", supplierStatus: "reject", supplierStatusDetail: String(detail || "Supplier rejected the order").slice(0, 300),
-        reservationStatus: order.reservationStatus === "held" ? "released" : order.reservationStatus,
-        supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
-      if (lockSnap.exists && String(lockSnap.get("activeOrderId")) === orderId) tx.delete(lockRef);
+      lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const reads = [tx.get(lockRef)];
+      if (order.reservationStatus === "held") reads.push(tx.get(walletRef));
+      const snapshots = await Promise.all(reads);
+      lockSnap = snapshots[0];
+      walletSnap = snapshots[1] || null;
+      wallet = walletSnap?.exists ? walletSnap.data() : null;
+      lockActiveOrderId = lockSnap.exists ? String(lockSnap.get("activeOrderId") || "") : "";
+    }
+    const plan = planSupplierStatusTransition(order, wallet, normalized, lockActiveOrderId, detail);
+    if (plan.noOp) return { status: plan.status || order.status, terminal: Boolean(plan.terminal), missing: Boolean(plan.missing) };
+    if (plan.walletPatch && walletRef) {
+      tx.update(walletRef, { ...plan.walletPatch, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    }
+    tx.update(orderRef, {
+      ...plan.orderPatch,
+      supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    if (plan.releaseLock && lockRef && lockSnap?.exists) tx.delete(lockRef);
+    if (plan.notify) {
       const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
       tx.set(notificationRef, {
         title: "تم رفض طلب الشحن من المورد",
         message: "تم رفض طلب " + String(order.serviceName || "") + " وتم تحرير المبلغ المحجوز إلى محفظتك.",
         kind: "order_rejected", read: false, createdAt: admin.firestore.FieldValue.serverTimestamp()
       });
-      return { status: "rejected", released: true };
     }
-    tx.update(orderRef, {
-      status: "processing", supplierStatus: normalized,
-      supplierStatusDetail: String(detail || "").slice(0, 300),
-      supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-    return { status: "processing", supplierStatus: normalized };
+    return { status: plan.status || plan.orderPatch.status, released: Boolean(plan.released) };
   });
 }
 
@@ -367,6 +442,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     // Supplier documentation supplied for this integration specifies GET for
     // /newOrder/{productId}/params. The browser calls this Render gateway with POST.
     const result = await alayhamRawGet(buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid));
+    if (!result.httpOk) throw new Error("Supplier order endpoint returned HTTP " + result.httpStatus + ".");
     supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
     detail = supplierStatus === "unknown"
       ? "استجابة المورد لا تحتوي حالة معروفة؛ لم نكرر عملية الشراء."
@@ -390,6 +466,21 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
   }
   if (!serviceId || serviceId.length > 180) return res.status(400).json({ ok: false, error: "الخدمة المحددة غير صالحة." });
   const orderRef = db.collection("orders").doc(requestId);
+  let approvedCatalogEntry = null;
+  let approvedCatalogRevision = null;
+  let approvedCatalogLookupError = null;
+  if (APPROVED_CATALOG_MODE_ENABLED) {
+    try {
+      const snapshot = await getApprovedCatalogSnapshot();
+      approvedCatalogEntry = snapshot.services.find(item => item.id === serviceId) || null;
+      approvedCatalogRevision = snapshot.revision;
+    } catch (err) {
+      // Keep the transaction's idempotency check first: a retry of an existing
+      // order must still return its stored result even if GitHub is temporarily down.
+      approvedCatalogLookupError = err;
+      console.warn("Approved catalog order lookup failed:", err.statusCode || err.name || "Error");
+    }
+  }
   try {
     const prepared = await db.runTransaction(async tx => {
       const existingSnap = await tx.get(orderRef);
@@ -398,14 +489,21 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         if (String(existing.userId) !== uid) throw new Error("هذا المعرّف مرتبط بحساب آخر.");
         return { existing: true, status: existing.status, supplierStatus: existing.supplierStatus || "unknown" };
       }
+      if (APPROVED_CATALOG_MODE_ENABLED && approvedCatalogLookupError) {
+        throw new Error("تعذر التحقق من القائمة المعتمدة. لم يتم إنشاء الطلب أو حجز أي مبلغ.");
+      }
+      if (APPROVED_CATALOG_MODE_ENABLED && !approvedCatalogEntry) {
+        throw new Error("المنتج غير موجود ضمن القائمة المعتمدة أو لم يعد متاحاً.");
+      }
       const serviceRef = db.collection("services").doc(serviceId);
       const userRef = db.collection("users").doc(uid);
       const walletRef = db.collection("wallets").doc(uid);
       const counterRef = db.collection("counters").doc("orders");
       const lockId = crypto.createHash("sha256").update(uid + ":" + serviceId).digest("hex");
       const lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const serviceRead = approvedCatalogEntry ? Promise.resolve(null) : tx.get(serviceRef);
       const [serviceSnap, userSnap, walletSnap, counterSnap, lockSnap] = await Promise.all([
-        tx.get(serviceRef), tx.get(userRef), tx.get(walletRef), tx.get(counterRef), tx.get(lockRef)
+        serviceRead, tx.get(userRef), tx.get(walletRef), tx.get(counterRef), tx.get(lockRef)
       ]);
       if (lockSnap.exists && lockSnap.get("activeOrderId")) {
         const activeOrderRef = db.collection("orders").doc(String(lockSnap.get("activeOrderId")));
@@ -414,8 +512,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
           throw new Error("لديك طلب سابق لهذه الخدمة ما زال قيد المعالجة أو لم تتأكد نتيجته. لن نكرر الشراء؛ انتظر تحديث حالة الطلب.");
         }
       }
-      if (!serviceSnap.exists || !userSnap.exists || !walletSnap.exists) throw new Error("بيانات الخدمة أو العميل أو المحفظة غير مكتملة.");
-      const service = serviceSnap.data(), user = userSnap.data(), wallet = walletSnap.data();
+      if ((!approvedCatalogEntry && !serviceSnap.exists) || !userSnap.exists || !walletSnap.exists) throw new Error("بيانات الخدمة أو العميل أو المحفظة غير مكتملة.");
+      const service = approvedCatalogEntry ? approvedCatalogEntry.privateService : serviceSnap.data();
+      const user = userSnap.data(), wallet = walletSnap.data();
       if (service.provider !== "alayhamcell" || service.enabled !== true ||
           service.supplierAvailable !== true || service.supplierOrderable !== true || service.supplierUnavailable === true) {
         throw new Error("الخدمة غير متاحة حالياً لدى المورد.");
@@ -464,6 +563,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
           typeof salePrice !== "number" || !Number.isFinite(salePrice) || salePrice <= 0) {
         throw new Error("سعر البيع أو كمية الباقة غير صالحين في قاعدة البيانات.");
       }
+      if (approvedCatalogEntry && salePrice + 0.000001 < Number(service.supplierPrice)) {
+        throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف الطلب لحماية المتجر.");
+      }
       const currency = String(service.currency || "");
       if (!["TRY", "USD", "SYP"].includes(currency)) throw new Error("عملة سعر البيع غير مدعومة.");
       const serviceFee = Number(service.serviceFee ?? 0);
@@ -475,25 +577,8 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         unitPrice * customerQty + serviceFee);
       if (!Number.isFinite(total) || total <= 0 || total > 100000000) throw new Error("تعذر حساب إجمالي الطلب.");
 
-      const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-      const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-      const reserved = Number(reservedBalances[currency] || 0);
-      if (!Number.isFinite(reserved) || reserved < 0) throw new Error("بيانات الحجز في المحفظة غير سليمة.");
-      if ((wallet.walletType || "prepaid") === "prepaid") {
-        const available = Number(balances[currency] || 0) - reserved;
-        if (!Number.isFinite(available) || available + 0.000001 < total) throw new Error("رصيدك المتاح غير كافٍ.");
-      } else if (wallet.walletType === "postpaid") {
-        const creditLimit = Number(wallet.creditLimit || 0);
-        const currentDebt = Number(debts[currency] || 0);
-        const creditAvailable = creditLimit - currentDebt - reserved;
-        if (String(wallet.creditLimitCurrency || "TRY") !== currency ||
-            !Number.isFinite(creditLimit) || !Number.isFinite(currentDebt) ||
-            !Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < total) {
-          throw new Error("الحد الائتماني المتاح غير كافٍ أو بياناته غير صالحة.");
-        }
-      } else throw new Error("نوع المحفظة غير معروف.");
-      reservedBalances[currency] = reserved + total;
+      const reservation = planWalletReservation(wallet, currency, total);
+      const reservedBalances = reservation.reservedBalances;
       const displayId = (counterSnap.exists ? Number(counterSnap.data().value) : 499) + 1;
       const targetLabel = requiredParams.length
         ? requiredParams.map(key => key + ": " + safeParams[key]).join(" | ")
@@ -511,6 +596,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         fulfillment: "api", currency, status: "processing",
         supplierStatus: "dispatching", supplierOrderUuid: requestId,
         supplierProductId: productId, supplierProductType: productType,
+        ...(approvedCatalogRevision ? { catalogRevision: approvedCatalogRevision, catalogSource: "approved-private-catalog" } : {}),
         supplierParams: safeParams, createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
@@ -520,11 +606,14 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     if (prepared.existing) {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: prepared.status, supplierStatus: prepared.supplierStatus });
     }
+    if (!shouldDispatchSupplierOrder(prepared)) {
+      return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: "processing", supplierStatus: "unknown" });
+    }
     const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams);
     return res.status(200).json({ ok: true, orderId: requestId, status: result.status || "processing", supplierStatus: result.supplierStatus || "unknown" });
   } catch (err) {
     const message = String(err.message || "تعذر إنشاء الطلب.");
-    const knownValidation = /غير متاحة|غير مكتملة|غير صالح|غير مدعوم|غير موجودة|خارج حدود|يقبل كمية|أدخل|إدخال|المبلغ|الكمية|بيانات العميل|رصيدك|الحد الائتماني|نوع المحفظة|معرّف مرتبط/.test(message);
+    const knownValidation = /غير متاحة|غير مكتملة|غير صالح|غير مدعوم|غير موجود|خارج حدود|يقبل كمية|أدخل|إدخال|المبلغ|الكمية|بيانات العميل|رصيدك|الحد الائتماني|نوع المحفظة|معرّف مرتبط/.test(message);
     const errorCode = String(err.code || err.name || "Error").toLowerCase();
     const quotaExceeded = errorCode === "8" || errorCode.includes("resource-exhausted") || errorCode.includes("quota");
     console.error("AlayhamCell customer order failed:", errorCode, message.slice(0, 180));
@@ -536,6 +625,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
 });
 
 async function checkAlayhamOrder(orderId, orderData) {
+  if (["completed", "rejected"].includes(String(orderData.status || ""))) {
+    return { terminal: true, status: String(orderData.status) };
+  }
   const orderUuid = String(orderData.supplierOrderUuid || "");
   if (!orderUuid) return { skipped: true };
   const query = new URLSearchParams();
@@ -543,6 +635,7 @@ async function checkAlayhamOrder(orderId, orderData) {
   query.set("uuid", "1");
   try {
     const result = await alayhamRawGet("/client/api/check?" + query.toString());
+    if (!result.httpOk) throw new Error("Supplier status endpoint returned HTTP " + result.httpStatus + ".");
     const supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
     const detail = supplierStatus === "unknown" ? "لم يرسل فحص المورد حالة معروفة." : "Supplier check: " + supplierStatus;
     return await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
@@ -556,9 +649,26 @@ async function checkAlayhamOrder(orderId, orderData) {
   }
 }
 
+const supplierStatusCheckRateLimits = new Map();
 app.post("/api/store/orders/:orderId/check", requireStoreCustomer, async (req, res) => {
   try {
-    const ref = db.collection("orders").doc(String(req.params.orderId || ""));
+    const orderId = String(req.params.orderId || "").trim();
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(orderId)) {
+      return res.status(400).json({ ok: false, error: "معرّف الطلب غير صالح." });
+    }
+    const rateKey = req.storeUid + ":" + orderId;
+    const now = Date.now();
+    const previous = supplierStatusCheckRateLimits.get(rateKey) || 0;
+    if (now - previous < 30000) {
+      return res.status(429).json({ ok: false, error: "يمكن فحص حالة هذا الطلب مرة كل 30 ثانية لتقليل الاستدعاءات وحماية الحصة." });
+    }
+    supplierStatusCheckRateLimits.set(rateKey, now);
+    if (supplierStatusCheckRateLimits.size > 5000) {
+      for (const [key, timestamp] of supplierStatusCheckRateLimits) {
+        if (now - timestamp >= 30000) supplierStatusCheckRateLimits.delete(key);
+      }
+    }
+    const ref = db.collection("orders").doc(orderId);
     const snap = await ref.get();
     if (!snap.exists || String(snap.get("userId")) !== req.storeUid) return res.status(404).json({ ok: false, error: "الطلب غير موجود." });
     if (snap.get("fulfillment") !== "api") return res.status(400).json({ ok: false, error: "هذا الطلب ليس طلب مورد آلي." });
@@ -738,6 +848,24 @@ app.use("/api/admin/alayhamcell", (req, res, next) => {
   next();
 });
 
+app.get("/api/admin/alayhamcell/diagnostics/github-read", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const result = await checkPrivateCatalogRead({
+      token: process.env.GITHUB_CATALOG_TOKEN,
+      branch: CATALOG_GITHUB_BRANCH,
+      path: catalogFilePath("draft")
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    console.warn("Private GitHub catalog diagnostic failed:", err.code || "GITHUB_READ_FAILED");
+    return res.status(err.statusCode || 502).json({
+      ok: false,
+      code: err.code || "GITHUB_READ_FAILED",
+      error: err.message || "تعذر التحقق من وصول الخادم إلى ملف الكتالوج الخاص."
+    });
+  }
+});
+
 app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_req, res) => {
   try {
     const data = await alayhamGet("/client/api/products");
@@ -765,7 +893,8 @@ app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_r
 // Private GitHub-backed catalog drafts and approvals. No Firestore access is used.
 const CATALOG_GITHUB_OWNER = "Tammamshalesh1";
 const CATALOG_GITHUB_REPO = "Ibnalarabstore";
-const CATALOG_GITHUB_BRANCH = "main";
+// Catalog JSON edits stay off Render's auto-deploy branch to avoid needless restarts.
+const CATALOG_GITHUB_BRANCH = "catalog-data";
 const CATALOG_GITHUB_DIR = "data/alayham-catalog";
 const CATALOG_FILE_LIMIT = 900 * 1024; // GitHub Contents API returns file content reliably below 1 MB.
 const catalogWriteLimits = new Map();
@@ -831,34 +960,19 @@ async function writeCatalogFile(kind, payload) {
   await githubCatalogRequest(path, { method: "PUT", body: JSON.stringify(body) });
   return payload.products.length;
 }
-function validateCatalogPayload(body) {
-  if (!body || body.schemaVersion !== 1 || !Array.isArray(body.products) || body.products.length > 10000) return false;
-  const seen = new Set();
-  for (const item of body.products) {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
-    const id = String(item.id || item.providerProductId || "").trim();
-    if (!id || seen.has(id)) return false;
-    seen.add(id);
-    if (typeof item.name !== "string" || !Number.isFinite(Number(item.supplierPrice)) || Number(item.supplierPrice) <= 0) return false;
-  }
-  return true;
-}
+// Catalog payloads are validated by a pure, bounded schema module before GitHub writes.
 async function handleCatalogFileRead(kind, req, res) {
   try {
     const result = await readCatalogFile(kind);
     let supplierCurrency = "";
     let currencyDetected = false;
     if (kind === "draft") {
-      // The saved draft may predate currency detection. Refresh only the supplier
-      // account currency on demand; this is a read-only supplier request, not Firestore.
-      const profile = await alayhamGet("/client/api/profile").catch(err => {
-        console.warn("AlayhamCell draft currency lookup failed:", err.statusCode || err.name || "Error");
-        return null;
-      });
-      const currencyInfo = resolveAlayhamSupplierCurrency(profile, result.payload.products);
-      supplierCurrency = currencyInfo.currency;
+      // A file read must not trigger a supplier API call. Prefer the fixed server
+      // currency, then a single unambiguous currency already saved in this draft.
+      const configuredCurrency = String(process.env.ALAYHAMCELL_CURRENCY || "").trim().toUpperCase();
+      supplierCurrency = alayhamCurrency() || (savedCurrencies.length === 1 ? savedCurrencies[0] : "");
       currencyDetected = Boolean(supplierCurrency);
-      var currencySource = currencyInfo.source;
+      var currencySource = ["TRY", "USD", "SYP"].includes(configuredCurrency) ? "render_env" : "server_default";
     }
     return res.status(200).json({
       ok: true, data: result.payload, count: result.payload.products.length,
@@ -873,10 +987,17 @@ async function handleCatalogFileWrite(kind, req, res) {
   const now = Date.now(), uid = req.alayhamAdminUid;
   const last = catalogWriteLimits.get(uid) || 0;
   if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
-  if (!validateCatalogPayload(req.body)) return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة أو تحتوي معرّفات مكررة أو أسعاراً غير صحيحة." });
+  if (!validateCatalogPayload(kind, req.body)) return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة: تحقق من الحقول والعملة والأسعار والخيارات وعدم وجود بيانات سرية." });
   catalogWriteLimits.set(uid, now);
   try {
     const count = await writeCatalogFile(kind, req.body);
+    if (kind === "approved") {
+      // Invalidate the process-local snapshot only after GitHub confirms the write.
+      approvedCatalogCache.generation++;
+      approvedCatalogCache.snapshot = null;
+      approvedCatalogCache.expiresAt = 0;
+      approvedCatalogCache.pending = null;
+    }
     return res.status(200).json({ ok: true, replaced: true, kind, count });
   } catch (err) {
     console.warn("Private catalog file replacement failed:", kind, err.statusCode || err.name);
@@ -1189,7 +1310,10 @@ app.post("/api/admin/services/deletion/execute", requireStoreAdmin, async (req, 
  * Returns product-type counts and a few supplier-field samples for safe mapping.
  * Never creates services, sends supplier orders, or changes customer balances.
  */
-app.get("/api/alayhamcell/catalog-audit", requireStoreAdmin, async (_req, res) => {
+app.get("/api/alayhamcell/catalog-audit", (req, res, next) => {
+  if (CATALOG_OPERATIONS_PAUSED) return res.status(423).json({ ok: false, paused: true, error: "تدقيق كتالوج المورد متوقف لحماية حصة Firestore؛ لم يتم تنفيذ أي قراءة." });
+  next();
+}, requireStoreAdmin, async (_req, res) => {
   if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
   try {
     const snapshot = await db.collection("supplierCatalogStaging")
@@ -1326,7 +1450,9 @@ app.get("/backup-download/:key/:filename", (req, res) => {
 });
 
 async function requireAdminChat(ctx) {
-  if (!chatId || String(ctx.chat?.id) !== String(chatId)) {
+  // Administrative bot commands are private-chat only; never trust membership
+  // in a shared Telegram group as administrator authorization.
+  if (ctx.chat?.type !== "private" || !chatId || String(ctx.chat?.id) !== String(chatId)) {
     await ctx.reply("هذا الأمر متاح لحساب الإدارة فقط.");
     return false;
   }
@@ -1485,6 +1611,7 @@ async function sendBackupDownloadLinks(ctx, backup) {
 if (bot) {
   bot.command("storeaudit", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (process.env.ALLOW_HEAVY_ADMIN_READS !== "true") return ctx.reply("تم إيقاف الجرد الشامل افتراضياً لحماية حصة Firestore. لا تفعّله إلا عند الحاجة وبعد مراجعة الحصة.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     try {
       const lines = ["📋 جرد قاعدة بيانات ابن العرب ستور"];
@@ -1504,6 +1631,7 @@ if (bot) {
 
   bot.command("storeusers", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (process.env.ALLOW_HEAVY_ADMIN_READS !== "true") return ctx.reply("فحص جميع المستخدمين معطل افتراضياً لحماية الحصة. استخدمه فقط بعد تفعيل ALLOW_HEAVY_ADMIN_READS مؤقتاً.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     try {
       const [userSnapshot, authUsers] = await Promise.all([
@@ -1561,6 +1689,7 @@ if (bot) {
 
   bot.command("clearsamacardstaging", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (CATALOG_OPERATIONS_PAUSED) return ctx.reply("حذف بيانات المورد متوقف أثناء وضع الحماية. لم يتم الاتصال بـ Firestore.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     const confirmation = String(ctx.message?.text || "").trim().toUpperCase().endsWith(" CONFIRM") ? "CONFIRM" : "";
     if (confirmation !== "CONFIRM") {
@@ -1590,6 +1719,7 @@ if (bot) {
 
   bot.command("storebackup", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (process.env.ALLOW_HEAVY_ADMIN_READS !== "true") return ctx.reply("النسخ الاحتياطي الشامل معطل افتراضياً لأنه يقرأ جميع المجموعات وقد يستهلك الحصة. فعّل ALLOW_HEAVY_ADMIN_READS مؤقتاً فقط عند التخطيط لنسخة احتياطية.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     await ctx.reply("بدأ إنشاء النسخة الاحتياطية المجزأة. سأرسل الملفات واحداً تلو الآخر مع إعادة المحاولة عند انقطاع الاتصال. لا يتم تعديل أو حذف أي بيانات.");
     try {
@@ -1834,6 +1964,13 @@ function alayhamImageUrl(item) {
 async function syncAlayhamcellCatalog() {
   if (CATALOG_OPERATIONS_PAUSED) return;
   if (alayhamSyncRunning || !db || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  // A second, server-managed pause protects against accidentally flipping the
+  // code constant without explicitly authorizing catalog writes in Firestore.
+  const control = await db.collection("adminSettings").doc("catalogControl").get();
+  if (!control.exists || control.get("paused") !== false) {
+    console.warn("AlayhamCell sync remains blocked: server-managed catalogControl.paused is not false.");
+    return;
+  }
   alayhamSyncRunning = true;
   const startedAt = Date.now();
   try {
@@ -1846,6 +1983,15 @@ async function syncAlayhamcellCatalog() {
     const ids = products.map(item => item?.id == null ? "" : String(item.id).trim());
     if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Supplier catalog has missing or duplicate product IDs; sync skipped.");
 
+    // One bounded settings read per explicit sync. Existing service prices are
+    // never overwritten; new services receive the configured margin (20% default).
+    const pricingSnapshot = await db.collection("adminSettings").doc("apiPricing").get();
+    const pricingConfig = pricingSnapshot.exists ? pricingSnapshot.data() || {} : {};
+    const configuredDefault = Number(pricingConfig.defaultMarkupPercent ?? 20);
+    const defaultMarkupPercent = Number.isFinite(configuredDefault) && configuredDefault >= 0 && configuredDefault <= 500
+      ? configuredDefault : 20;
+    const serviceMarkupPercentages = pricingConfig.serviceMarkupPercentages && typeof pricingConfig.serviceMarkupPercentages === "object"
+      ? pricingConfig.serviceMarkupPercentages : {};
     const state = await loadAlayhamCatalogState();
     const { stagingById, serviceById } = state;
     // A suspiciously truncated feed must never hide most of the live catalog.
@@ -1960,6 +2106,15 @@ async function syncAlayhamcellCatalog() {
       if (!orderable) continue;
       const serviceId = safeId;
       const serviceRef = services.doc(serviceId);
+      const configuredOverride = serviceMarkupPercentages[serviceId] ?? serviceMarkupPercentages[supplierId];
+      const overrideNumber = configuredOverride == null ? defaultMarkupPercent : Number(configuredOverride);
+      const markupPercent = Number.isFinite(overrideNumber) && overrideNumber >= 0 && overrideNumber <= 500
+        ? overrideNumber : defaultMarkupPercent;
+      const customerPrice = Math.round(supplierPrice * (1 + markupPercent / 100) * 1000000) / 1000000;
+      if (!Number.isFinite(customerPrice) || customerPrice <= 0 || customerPrice > 100000000) {
+        console.warn("Skipping supplier product with invalid customer price after markup:", supplierId);
+        continue;
+      }
       const serviceData = {
         provider: "alayhamcell", supplierProductId: supplierId,
         supplierPrice: rawPrice, supplierCurrency: "TRY", supplierProductType: productType,
@@ -1967,7 +2122,7 @@ async function syncAlayhamcellCatalog() {
         supplierAvailable: true, supplierUnavailable: false, supplierOrderable: true,
         supplierStatus: "available", supplierAutoDisabled: false,
         name, category: categoryName, ...(imageUrl ? { imageUrl, imageSyncedAt: now } : {}),
-        packageQuantity: 1, price: supplierPrice, currency: "TRY",
+        packageQuantity: 1, price: customerPrice, currency: "TRY",
         minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: true,
         fulfillment: "manual", estimatedTime: "بعد مراجعة الطلب يدوياً",
         refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",

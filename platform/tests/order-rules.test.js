@@ -104,7 +104,7 @@ function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
 
-test("services are readable only to signed-in users and deny all client writes, including admin writes", async () => {
+test("service documents are admin-only because they contain supplier metadata; all client writes remain denied", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
     await setDoc(doc(context.firestore(), "services", "service-1"), { name: "Test service" });
@@ -114,13 +114,56 @@ test("services are readable only to signed-in users and deny all client writes, 
   const adminDb = customerDb("admin-1");
   await assertFails(getDoc(doc(visitorDb, "services", "service-1")));
   await assertFails(getDocs(collection(visitorDb, "services")));
-  await assertSucceeds(getDoc(doc(customer, "services", "service-1")));
-  await assertSucceeds(getDocs(collection(customer, "services")));
+  await assertFails(getDoc(doc(customer, "services", "service-1")));
+  await assertFails(getDocs(collection(customer, "services")));
   await assertSucceeds(getDoc(doc(adminDb, "services", "service-1")));
   await assertSucceeds(getDocs(collection(adminDb, "services")));
   await assertFails(setDoc(doc(customer, "services", "new-service"), { name: "Blocked" }));
   await assertFails(updateDoc(doc(adminDb, "services", "service-1"), { name: "Blocked update" }));
   await assertFails(deleteDoc(doc(adminDb, "services", "service-1")));
+});
+
+test("admin service writes require server-controlled catalog unpause and a strict service schema", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+  });
+  const adminDb = customerDb("admin-1");
+  const customer = customerDb();
+  const service = {
+    name: "Approved service", category: "Games", packageQuantity: 1,
+    price: 12, currency: "TRY", enabled: true,
+    supplierPrice: "10", supplierCurrency: "TRY",
+    supplierProductType: null, supplierParams: [], supplierQtyValues: null,
+    supplierAvailable: true, supplierUnavailable: false, supplierOrderable: true
+  };
+  await assertFails(setDoc(doc(adminDb, "services", "locked-service"), service));
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "adminSettings", "catalogControl"), { paused: true });
+  });
+  await assertFails(setDoc(doc(adminDb, "services", "paused-service"), service));
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "adminSettings", "catalogControl"), { paused: false });
+  });
+  await assertSucceeds(setDoc(doc(adminDb, "services", "approved-service"), service));
+  await assertSucceeds(setDoc(doc(adminDb, "services", "legacy-disabled-service"), {
+    name: "Legacy unpriced listing", category: "Apps", packageQuantity: 1000,
+    price: 0, currency: "TRY", enabled: false, catalogVisible: true,
+    minimumOrderAmount: 1, pricingNote: "بانتظار اعتماد السعر",
+    sourceCatalog: "live-apps", fulfillment: "manual"
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "services", "custom-amount-service"), {
+    name: "Custom amount service", category: "Utilities", packageQuantity: 1,
+    price: 0, currency: "TRY", enabled: true, allowCustomAmount: true,
+    minimumOrderAmount: 1, serviceFee: 0, fulfillment: "manual"
+  }));
+  await assertFails(setDoc(doc(adminDb, "services", "zero-price-active-service"), {
+    ...service, price: 0
+  }));
+  await assertFails(setDoc(doc(adminDb, "services", "extra-field-service"), {
+    ...service, supplierApiToken: "must-never-be-stored"
+  }));
+  await assertFails(setDoc(doc(customer, "services", "customer-service"), service));
+  await assertFails(setDoc(doc(adminDb, "adminSettings", "catalogControl"), { paused: false }));
 });
 
 test("supplier staging stays readable only to admins and rejects every client write", async () => {
@@ -413,8 +456,240 @@ test("admin cannot mark an order completed while releasing rather than capturing
   }));
 });
 
+test("admin wallet writes enforce bounded currency maps and reject unexpected fields", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+  });
+  const adminDb = customerDb("admin-1");
+  const customer = customerDb();
+  const validWallet = {
+    walletType: "prepaid", creditLimit: 0, creditLimitCurrency: "TRY",
+    balances: { TRY: 500, USD: 0, SYP: 0 },
+    reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
+    debts: { TRY: 0, USD: 0, SYP: 0 }, updatedAt: serverTimestamp()
+  };
+  await assertSucceeds(setDoc(doc(adminDb, "wallets", "new-wallet"), validWallet));
+  await assertFails(setDoc(doc(adminDb, "wallets", "negative-wallet"), {
+    ...validWallet, balances: { TRY: -1, USD: 0, SYP: 0 }
+  }));
+  await assertFails(setDoc(doc(adminDb, "wallets", "extra-field-wallet"), {
+    ...validWallet, apiToken: "not-allowed"
+  }));
+  await assertFails(setDoc(doc(customer, "wallets", "customer-created-wallet"), validWallet));
+  await assertFails(updateDoc(doc(adminDb, "wallets", "customer-1"), {
+    balances: { TRY: -500, USD: 0, SYP: 0 }, updatedAt: serverTimestamp()
+  }));
+});
+
+test("non-admins cannot create wallet ledger entries and admins must use the ledger schema", async () => {
+  const customer = customerDb();
+  await assertFails(setDoc(doc(customer, "walletTransactions", "forged-ledger"), {
+    userId: "customer-1", type: "deposit", amount: 500, currency: "TRY",
+    description: "forged", createdAt: serverTimestamp(), createdBy: "customer-1"
+  }));
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+  });
+  const adminDb = customerDb("admin-1");
+  await assertFails(setDoc(doc(adminDb, "walletTransactions", "bad-ledger"), {
+    userId: "customer-1", type: "deposit", amount: 500, currency: "TRY",
+    description: "invalid extra field", createdAt: serverTimestamp(), createdBy: "admin-1",
+    secret: "not-allowed"
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "walletTransactions", "valid-ledger"), {
+    userId: "customer-1", type: "deposit", amount: 500, currency: "TRY",
+    description: "manual deposit", createdAt: serverTimestamp(), createdBy: "admin-1"
+  }));
+});
+
+test("admin can release a supplier order lock only atomically with a terminal order update", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "supplier-order-1"), {
+      ...validOrder(), userId: "customer-1", status: "processing",
+      reservationStatus: "held", reservedAmount: 500
+    });
+    await setDoc(doc(db, "supplierOrderLocks", "supplier-lock-1"), {
+      userId: "customer-1", serviceId: "service-1", activeOrderId: "supplier-order-1"
+    });
+  });
+  const db = customerDb("admin-1");
+  const orderRef = doc(db, "orders", "supplier-order-1");
+  const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-1");
+  await assertFails(deleteDoc(lockRef));
+  await assertSucceeds(runTransaction(db, async tx => {
+    tx.update(orderRef, {
+      status: "completed", reservationStatus: "captured",
+      reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+    });
+    tx.delete(lockRef);
+  }));
+  await assertFails(setDoc(doc(db, "supplierOrderLocks", "forged-lock"), {
+    userId: "customer-1", serviceId: "service-1", activeOrderId: "supplier-order-1"
+  }));
+});
+
 test("customer cannot change wallet balance directly", async () => {
   await assertFails(updateDoc(doc(customerDb(), "wallets", "customer-1"), {
     balances: { TRY: 999999, USD: 0, SYP: 0 }
   }));
+});
+
+
+async function seedApiOrderForLifecycle(orderId, amount = 120) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const walletRef = doc(db, "wallets", "customer-1");
+    const orderRef = doc(db, "orders", orderId);
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
+    await runTransaction(db, async (tx) => {
+      const [walletSnap, existingSnap] = await Promise.all([tx.get(walletRef), tx.get(orderRef)]);
+      if (existingSnap.exists()) return;
+      const wallet = walletSnap.data();
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      if (Number(wallet.balances?.TRY || 0) - Number(reservedBalances.TRY || 0) < amount) throw new Error("insufficient balance");
+      reservedBalances.TRY += amount;
+      tx.update(walletRef, { reservedBalances, lastReservationOrderId: orderId });
+      tx.set(orderRef, {
+        ...validOrder({
+          status: "processing", fulfillment: "api", amount, reservedAmount: amount,
+          reservationStatus: "held", supplierStatus: "dispatching", supplierOrderUuid: orderId,
+          supplierProductId: "supplier-product-1", supplierProductType: "package"
+        }),
+        idempotencyKey: orderId
+      });
+      tx.set(lockRef, { userId: "customer-1", serviceId: "service-1", activeOrderId: orderId });
+    });
+  });
+}
+
+test("emulator purchase lifecycle: reserve -> wait -> accept -> capture once and release lock", async () => {
+  const orderId = "api-lifecycle-complete";
+  await seedApiOrderForLifecycle(orderId, 120);
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const orderRef = doc(db, "orders", orderId);
+    const walletRef = doc(db, "wallets", "customer-1");
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
+    await runTransaction(db, async (tx) => {
+      const [orderSnap, walletSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef)]);
+      assert.equal(orderSnap.data().reservationStatus, "held");
+      assert.equal(walletSnap.data().reservedBalances.TRY, 120);
+      tx.update(orderRef, { status: "processing", supplierStatus: "wait" });
+    });
+  });
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "orders", orderId), { supplierStatus: "accept", status: "processing" });
+  });
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const orderRef = doc(db, "orders", orderId);
+    const walletRef = doc(db, "wallets", "customer-1");
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
+    const ledgerRef = doc(db, "walletTransactions", "ledger-" + orderId);
+    await runTransaction(db, async (tx) => {
+      const [orderSnap, walletSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef)]);
+      const order = orderSnap.data();
+      const wallet = walletSnap.data();
+      assert.equal(order.supplierStatus, "accept");
+      assert.equal(order.reservationStatus, "held");
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+      reservedBalances.TRY -= order.reservedAmount;
+      balances.TRY -= order.amount;
+      tx.update(walletRef, { balances, reservedBalances });
+      tx.update(orderRef, { status: "completed", reservationStatus: "captured" });
+      tx.delete(lockRef);
+      tx.set(ledgerRef, { userId: "customer-1", type: "purchase", amount: -order.amount, currency: "TRY" });
+    });
+  });
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const fs = context.firestore();
+    const lockRef = doc(fs, "supplierOrderLocks", "supplier-lock-customer-service");
+    const [orderSnap, walletSnap, lockSnap, ledgerSnap] = await Promise.all([
+      getDoc(doc(fs, "orders", orderId)),
+      getDoc(doc(fs, "wallets", "customer-1")),
+      getDoc(lockRef),
+      getDoc(doc(fs, "walletTransactions", "ledger-" + orderId))
+    ]);
+    assert.equal(orderSnap.data().status, "completed");
+    assert.equal(orderSnap.data().reservationStatus, "captured");
+    assert.equal(walletSnap.data().balances.TRY, 9880);
+    assert.equal(walletSnap.data().reservedBalances.TRY, 0);
+    assert.equal(lockSnap.exists(), false);
+    assert.equal(ledgerSnap.data().amount, -120);
+  });
+});
+
+test("emulator purchase lifecycle: confirmed supplier rejection releases funds without charging", async () => {
+  const orderId = "api-lifecycle-rejected";
+  await seedApiOrderForLifecycle(orderId, 120);
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const orderRef = doc(db, "orders", orderId);
+    const walletRef = doc(db, "wallets", "customer-1");
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
+    await runTransaction(db, async (tx) => {
+      const [orderSnap, walletSnap, lockSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef), tx.get(lockRef)]);
+      const order = orderSnap.data();
+      const wallet = walletSnap.data();
+      assert.equal(order.reservationStatus, "held");
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      reservedBalances.TRY -= order.reservedAmount;
+      tx.update(walletRef, { reservedBalances });
+      tx.update(orderRef, { status: "rejected", supplierStatus: "reject", reservationStatus: "released" });
+      if (lockSnap.exists() && lockSnap.data().activeOrderId === orderId) tx.delete(lockRef);
+    });
+    const [orderSnap, walletSnap, lockSnap] = await Promise.all([
+      getDoc(doc(db, "orders", orderId)),
+      getDoc(doc(db, "wallets", "customer-1")),
+      getDoc(doc(db, "supplierOrderLocks", "supplier-lock-customer-service"))
+    ]);
+    assert.equal(orderSnap.data().status, "rejected");
+    assert.equal(orderSnap.data().reservationStatus, "released");
+    assert.equal(walletSnap.data().balances.TRY, 10000);
+    assert.equal(walletSnap.data().reservedBalances.TRY, 0);
+    assert.equal(lockSnap.exists(), false);
+  });
+});
+
+test("emulator timeout and duplicate idempotency keep one reservation and one active lock", async () => {
+  const orderId = "api-lifecycle-timeout";
+  await seedApiOrderForLifecycle(orderId, 120);
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const orderRef = doc(db, "orders", orderId);
+    const walletRef = doc(db, "wallets", "customer-1");
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
+    await runTransaction(db, async (tx) => {
+      const [existingSnap, walletSnap, lockSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef), tx.get(lockRef)]);
+      if (existingSnap.exists()) return; // The production idempotency branch returns without reserving or dispatching again.
+      const wallet = walletSnap.data();
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      reservedBalances.TRY += 120;
+      tx.update(walletRef, { reservedBalances });
+      tx.set(orderRef, { ...validOrder({ fulfillment: "api", status: "processing", supplierStatus: "dispatching", reservationStatus: "held", reservedAmount: 120 }), idempotencyKey: orderId });
+      tx.set(lockRef, { userId: "customer-1", serviceId: "service-1", activeOrderId: orderId });
+    });
+    await updateDoc(orderRef, { supplierStatus: "unknown", supplierLastCheckError: "timeout" });
+    // Repeating the same request ID finds the existing order and leaves wallet/lock untouched.
+    await runTransaction(db, async (tx) => {
+      const existingSnap = await tx.get(orderRef);
+      if (existingSnap.exists()) return;
+      throw new Error("unexpected missing idempotency record");
+    });
+    const [orderSnap, walletSnap, lockSnap] = await Promise.all([
+      getDoc(orderRef), getDoc(walletRef), getDoc(lockRef)
+    ]);
+    assert.equal(orderSnap.data().supplierStatus, "unknown");
+    assert.equal(walletSnap.data().reservedBalances.TRY, 120);
+    assert.equal(walletSnap.data().balances.TRY, 10000);
+    assert.equal(lockSnap.exists(), true);
+    assert.equal(lockSnap.data().activeOrderId, orderId);
+  });
 });

@@ -589,6 +589,7 @@ test("emulator purchase lifecycle: reserve -> wait -> accept -> capture once and
     const db = context.firestore();
     const orderRef = doc(db, "orders", orderId);
     const walletRef = doc(db, "wallets", "customer-1");
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
     const ledgerRef = doc(db, "walletTransactions", "ledger-" + orderId);
     await runTransaction(db, async (tx) => {
       const [orderSnap, walletSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef)]);

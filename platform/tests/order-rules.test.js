@@ -160,19 +160,22 @@ test("wallet ledger writes require a valid immutable transaction schema", async 
   await assertSucceeds(setDoc(doc(adminDb, "walletTransactions", "valid-ledger"), validLedger));
 });
 
-test("services are readable only to signed-in users and deny all client writes, including admin writes", async () => {
+test("raw service documents are admin-only and deny all client writes", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
-    await setDoc(doc(context.firestore(), "services", "service-1"), { name: "Test service" });
+    await setDoc(doc(context.firestore(), "services", "service-1"), {
+      name: "Test service", supplierProductId: "private-supplier-id", supplierPrice: 0.01
+    });
   });
   const visitorDb = testEnv.unauthenticatedContext().firestore();
   const customer = customerDb();
   const adminDb = customerDb("admin-1");
   await assertFails(getDoc(doc(visitorDb, "services", "service-1")));
   await assertFails(getDocs(collection(visitorDb, "services")));
-  await assertSucceeds(getDoc(doc(customer, "services", "service-1")));
-  await assertSucceeds(getDocs(collection(customer, "services")));
-  await assertSucceeds(getDoc(doc(adminDb, "services", "service-1")));
+  await assertFails(getDoc(doc(customer, "services", "service-1")));
+  await assertFails(getDocs(collection(customer, "services")));
+  const privateService = await assertSucceeds(getDoc(doc(adminDb, "services", "service-1")));
+  assert.equal(privateService.data().supplierProductId, "private-supplier-id");
   await assertSucceeds(getDocs(collection(adminDb, "services")));
   await assertFails(setDoc(doc(customer, "services", "new-service"), { name: "Blocked" }));
   await assertFails(updateDoc(doc(adminDb, "services", "service-1"), { name: "Blocked update" }));

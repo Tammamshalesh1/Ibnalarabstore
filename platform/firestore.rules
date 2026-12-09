@@ -8,6 +8,52 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'Admin'];
     }
 
+    function validCurrencyMap(value) {
+      return value is map
+        && value.keys().hasOnly(['TRY','USD','SYP'])
+        && value.get('TRY', 0) is number
+        && value.get('USD', 0) is number
+        && value.get('SYP', 0) is number
+        && value.get('TRY', 0) >= 0 && value.get('TRY', 0) <= 100000000
+        && value.get('USD', 0) >= 0 && value.get('USD', 0) <= 100000000
+        && value.get('SYP', 0) >= 0 && value.get('SYP', 0) <= 100000000;
+    }
+
+    function validAdminWalletWrite() {
+      let data = request.resource.data;
+      return data.get('walletType', 'prepaid') in ['prepaid','postpaid']
+        && data.get('creditLimit', 0) is number
+        && data.get('creditLimit', 0) >= 0
+        && data.get('creditLimit', 0) <= 100000000
+        && data.get('creditLimitCurrency', 'TRY') in ['TRY','USD','SYP']
+        && validCurrencyMap(data.get('balances', {}))
+        && validCurrencyMap(data.get('debts', {}))
+        && validCurrencyMap(data.get('reservedBalances', {}));
+    }
+
+    function validAdminWalletTransaction() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['userId','type','amount','currency','amountAppliedToDebt','description','relatedRequestId','relatedOrderId','createdAt','createdBy'])
+        && data.get('userId', '') is string
+        && data.get('userId', '').size() > 0
+        && data.get('userId', '').size() <= 128
+        && data.get('type', '') in ['deposit','admin_credit','purchase']
+        && data.get('amount', 0) is number
+        && data.get('amount', 0) != 0
+        && data.get('amount', 0) >= -100000000
+        && data.get('amount', 0) <= 100000000
+        && (data.type == 'purchase' ? data.amount < 0 : data.amount > 0)
+        && data.get('currency', '') in ['TRY','USD','SYP']
+        && data.get('description', '') is string
+        && data.get('description', '').size() <= 300
+        && data.get('createdBy', '') is string
+        && data.get('createdBy', '').size() <= 128
+        && (!('amountAppliedToDebt' in data)
+          || (data.amountAppliedToDebt is number && data.amountAppliedToDebt >= 0 && data.amountAppliedToDebt <= data.amount))
+        && (!('relatedRequestId' in data) || (data.relatedRequestId is string && data.relatedRequestId.size() <= 128))
+        && (!('relatedOrderId' in data) || (data.relatedOrderId is string && data.relatedOrderId.size() <= 128));
+    }
+
     function counterTargetMatches(counterId, counterValue, targetId) {
       return counterId == 'accounts'
         ? targetId == request.auth.uid
@@ -321,8 +367,8 @@ service cloud.firestore {
 
     match /wallets/{uid} {
       allow read: if isOwner(uid) || isAdmin();
-      allow create: if isAdmin();
-      allow update: if isAdmin()
+      allow create: if isAdmin() && validAdminWalletWrite();
+      allow update: if (isAdmin() && validAdminWalletWrite())
         || (isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservedBalances','lastReservationOrderId','updatedAt'])
           && validOwnerWalletReservation(uid));
@@ -331,7 +377,7 @@ service cloud.firestore {
 
     match /walletTransactions/{transactionId} {
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isAdmin();
+      allow create: if isAdmin() && validAdminWalletTransaction();
       allow update, delete: if false;
     }
 

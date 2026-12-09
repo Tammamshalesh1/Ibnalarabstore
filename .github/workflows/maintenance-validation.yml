@@ -50,6 +50,7 @@ jobs:
           node --check catalog-validation.js
           node --check approved-catalog.js
 
+      # Covers the disabled-by-default approved catalog mapper as well as draft/approval validation.
       - name: Run supplier catalog validation tests
         run: npm run test:catalog
 

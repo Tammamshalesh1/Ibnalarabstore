@@ -47,15 +47,19 @@ test("keeps supplier cost and provider product ID server-side only", () => {
   assert.equal("supplierProductId" in item.publicService, false);
   assert.equal("supplierPrice" in item.publicService, false);
 });
-test("keeps amount products non-orderable until supplier price basis is verified", () => {
+test("keeps amount products non-orderable until supplier price basis is confirmed", () => {
   const payload = approvedPayload({ productType: "amount", qtyValues: { min: 1000, max: 500000, step: 1 } });
   const item = buildApprovedCatalogSnapshot(payload).services[0];
-  assert.equal(item.privateService.allowCustomAmount, false);
+  assert.equal(item.privateService.packageQuantity, 1);
   assert.equal(item.privateService.enabled, false);
   assert.equal(item.privateService.supplierOrderable, false);
-  assert.equal(item.privateService.supplierStatus, "pricing_model_unverified");
+  assert.equal(item.privateService.supplierStatus, "pending_price_basis_review");
   assert.equal(item.publicService.enabled, false);
   assert.deepEqual(item.privateService.supplierQtyValues, { min: 1000, max: 500000, step: 1 });
+});
+test("rejects amount products with invalid quantity bounds at catalog validation", () => {
+  const payload = approvedPayload({ productType: "amount", qtyValues: { min: 0, max: 500000 } });
+  assert.throws(() => buildApprovedCatalogSnapshot(payload), /failed server-side validation/);
 });
 test("maps specific package input schema without exposing raw supplier data", () => {
   const payload = approvedPayload({ productType: "specificPackage", params: { player_id: "Player ID", region: "Region" } });

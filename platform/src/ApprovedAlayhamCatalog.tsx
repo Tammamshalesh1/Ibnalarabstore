@@ -92,9 +92,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   async function loadApprovedFile() {
     setLoading(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/catalog/approved-products.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("تعذر قراءة ملف المنتجات المعتمدة من نسخة الموقع الحالية.");
-      const payload = await response.json();
+      // Read the approved catalog through the authenticated admin-only Render route.
+      // Never expose supplier IDs, costs, or private parameters in the public Hosting bundle.
+      const result = await catalogFileRequest("approved", "GET");
+      const payload = result.data;
       const parsed = parseProducts(payload);
       const pricing = payload?.pricing || {};
       setProducts(parsed);
@@ -104,7 +105,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       setProductPercents(Object.fromEntries(parsed.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
       setCustomerPriceOverrides(Object.fromEntries(parsed.filter(p => Number.isFinite(p.customerPrice) && Number(p.customerPrice) > 0).map(p => [p.id, String(p.customerPrice)])));
       setSelectedIds(parsed.map(p => p.id).filter(Boolean));
-      setNotice("تم تحميل " + parsed.length + " منتجاً من ملف JSON الحالي. هذه قراءة من ملفات الموقع فقط ولا تتصل بقاعدة البيانات.");
+      setNotice("تم تحميل " + parsed.length + " منتجاً من الملف الخاص المعتمد عبر تحقق المدير. لم تتم قراءة أو كتابة أي بيانات في Firestore.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر تحميل الملف.");
     } finally { setLoading(false); }

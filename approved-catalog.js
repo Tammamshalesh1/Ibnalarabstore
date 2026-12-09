@@ -19,8 +19,8 @@ function buildPrivateService(product) {
   const productType = String(product.productType).toLowerCase();
   const isAmount = productType === "amount";
   const qtyValues = product.qtyValues ?? null;
-  // Amount products are deliberately non-orderable until the supplier's price basis
-  // (per unit versus per 1,000) is confirmed and the checkout math is tested.
+  // Do not enable amount products until the supplier's unit-price basis is confirmed.
+  // Treating a rate as per-1,000 without authoritative documentation could mischarge customers.
   const orderable = !isAmount;
   return {
     id: stableServiceId(product.providerProductId),
@@ -34,7 +34,7 @@ function buildPrivateService(product) {
     supplierAvailable: true,
     supplierUnavailable: false,
     supplierOrderable: orderable,
-    supplierStatus: orderable ? "available" : "pricing_model_unverified",
+    supplierStatus: isAmount ? "pending_price_basis_review" : "available",
     supplierAutoDisabled: false,
     name: product.name,
     category: product.category,

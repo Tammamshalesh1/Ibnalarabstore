@@ -193,11 +193,15 @@ app.use("/api/admin/services", (req, res, next) => {
   if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
   // Hard stop BEFORE requireStoreAdmin: paused legacy deletion endpoints must
   // not even read the administrator profile or execute Firestore count queries.
-  if (CATALOG_OPERATIONS_PAUSED &&
-      (req.path.startsWith("/deletion/") || req.path.startsWith("/import/"))) {
+  const isDeletionRoute = req.path.startsWith("/deletion/");
+  const isImportRoute = req.path.startsWith("/import/");
+  if ((isDeletionRoute && (CATALOG_OPERATIONS_PAUSED || process.env.ALLOW_IRREVERSIBLE_SERVICE_DELETE !== "true")) ||
+      (isImportRoute && CATALOG_OPERATIONS_PAUSED)) {
     return res.status(423).json({
       ok: false, paused: true,
-      error: "عمليات الحذف والاستيراد متوقفة للحماية؛ لم يتم الوصول إلى Firestore ولم يتم تنفيذ أي عدّ أو تعديل."
+      error: isDeletionRoute
+        ? "الحذف المباشر معطّل افتراضياً. يتطلب فتحاً مؤقتاً وصريحاً عبر ALLOW_IRREVERSIBLE_SERVICE_DELETE بعد مراجعة مستقلة؛ لم يتم الوصول إلى Firestore."
+        : "عمليات الاستيراد متوقفة للحماية؛ لم يتم الوصول إلى Firestore ولم يتم تنفيذ أي تعديل."
     });
   }
   next();

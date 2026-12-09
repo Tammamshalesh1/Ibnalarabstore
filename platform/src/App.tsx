@@ -2176,13 +2176,13 @@ export default function App() {
     setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
       const existing = new Set<string>();
+      let moved = 0, created = 0, skipped = 0;
       for (const item of selectedItems) {
         const serviceId = getAlayhamcellServiceId(item);
         if (!serviceId) { skipped++; continue; }
         const serviceSnap = await getDoc(doc(db, "services", serviceId));
         if (serviceSnap.exists()) existing.add(serviceId);
       }
-      let moved = 0, created = 0, skipped = 0;
       for (let offset = 0; offset < selectedItems.length; offset += 400) {
         const batch = writeBatch(db);
         let writes = 0;

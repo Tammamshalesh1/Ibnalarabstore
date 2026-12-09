@@ -104,7 +104,7 @@ function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
 
-test("services are readable only to signed-in users and deny all client writes, including admin writes", async () => {
+test("service documents are admin-only because they contain supplier metadata; all client writes remain denied", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
     await setDoc(doc(context.firestore(), "services", "service-1"), { name: "Test service" });
@@ -114,8 +114,8 @@ test("services are readable only to signed-in users and deny all client writes, 
   const adminDb = customerDb("admin-1");
   await assertFails(getDoc(doc(visitorDb, "services", "service-1")));
   await assertFails(getDocs(collection(visitorDb, "services")));
-  await assertSucceeds(getDoc(doc(customer, "services", "service-1")));
-  await assertSucceeds(getDocs(collection(customer, "services")));
+  await assertFails(getDoc(doc(customer, "services", "service-1")));
+  await assertFails(getDocs(collection(customer, "services")));
   await assertSucceeds(getDoc(doc(adminDb, "services", "service-1")));
   await assertSucceeds(getDocs(collection(adminDb, "services")));
   await assertFails(setDoc(doc(customer, "services", "new-service"), { name: "Blocked" }));
@@ -410,6 +410,27 @@ test("admin cannot mark an order completed while releasing rather than capturing
   });
   await assertFails(updateDoc(doc(customerDb("admin-1"), "orders", "settlement-mismatch"), {
     status: "completed", reservationStatus: "released", reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+  }));
+});
+
+test("non-admins cannot create wallet ledger entries and admins must use the ledger schema", async () => {
+  const customer = customerDb();
+  await assertFails(setDoc(doc(customer, "walletTransactions", "forged-ledger"), {
+    userId: "customer-1", type: "deposit", amount: 500, currency: "TRY",
+    description: "forged", createdAt: serverTimestamp(), createdBy: "customer-1"
+  }));
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+  });
+  const adminDb = customerDb("admin-1");
+  await assertFails(setDoc(doc(adminDb, "walletTransactions", "bad-ledger"), {
+    userId: "customer-1", type: "deposit", amount: 500, currency: "TRY",
+    description: "invalid extra field", createdAt: serverTimestamp(), createdBy: "admin-1",
+    secret: "not-allowed"
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "walletTransactions", "valid-ledger"), {
+    userId: "customer-1", type: "deposit", amount: 500, currency: "TRY",
+    description: "manual deposit", createdAt: serverTimestamp(), createdBy: "admin-1"
   }));
 });
 

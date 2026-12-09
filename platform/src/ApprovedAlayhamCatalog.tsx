@@ -27,7 +27,7 @@ type ApprovedProduct = CatalogProduct & {
 const money = (value: number, currency: string) =>
   new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(value) + " " + currency;
 
-function parseProducts(payload: any, supplierCurrency = "TRY"): CatalogProduct[] {
+function parseProducts(payload: any, _supplierCurrency = "TRY"): CatalogProduct[] {
   const rows = Array.isArray(payload) ? payload
     : Array.isArray(payload?.products) ? payload.products
     : Array.isArray(payload?.data) ? payload.data

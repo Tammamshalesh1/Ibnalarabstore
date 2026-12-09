@@ -47,7 +47,7 @@ const storeAdminReadLimits = new Map();
 // The last good in-process snapshot is retained if Firestore temporarily exhausts quota.
 const publicServicesCache = { expiresAt: 0, data: null, pending: null };
 const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
-const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null };
+const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null, generation: 0 };
 const APPROVED_CATALOG_CACHE_MS = 60 * 1000;
 const PUBLIC_CATALOG_CHUNK_SIZE = 200;
 const PUBLIC_SERVICE_FIELDS = [
@@ -115,14 +115,19 @@ async function readPublishedPublicServicesCatalog() {
   }
   return snaps.flatMap(snap => snap.get("services"));
 }
-async function getApprovedCatalogSnapshot() {
+async function getApprovedCatalogSnapshot(options = {}) {
+  const allowStale = options.allowStale === true;
   if (approvedCatalogCache.snapshot && Date.now() < approvedCatalogCache.expiresAt) return approvedCatalogCache.snapshot;
   if (!approvedCatalogCache.pending) {
+    const generation = approvedCatalogCache.generation;
     approvedCatalogCache.pending = (async () => {
       const stored = await readCatalogFile("approved");
       const snapshot = buildApprovedCatalogSnapshot(stored.payload);
-      approvedCatalogCache.snapshot = snapshot;
-      approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+      // A concurrent admin approval may invalidate this in-flight read.
+      if (approvedCatalogCache.generation === generation) {
+        approvedCatalogCache.snapshot = snapshot;
+        approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+      }
       return snapshot;
     })();
   }
@@ -130,7 +135,7 @@ async function getApprovedCatalogSnapshot() {
   try {
     return await pending;
   } catch (err) {
-    if (approvedCatalogCache.snapshot && approvedCatalogCache.snapshot.services.length) return approvedCatalogCache.snapshot;
+    if (allowStale && approvedCatalogCache.snapshot && approvedCatalogCache.snapshot.services.length) return approvedCatalogCache.snapshot;
     throw err;
   } finally {
     if (approvedCatalogCache.pending === pending) approvedCatalogCache.pending = null;
@@ -145,7 +150,7 @@ app.get("/api/store/services", async (_req, res) => {
   if (APPROVED_CATALOG_MODE_ENABLED) {
     // This path is GitHub-backed and read-only: it never queries or writes Firestore services.
     try {
-      const snapshot = await getApprovedCatalogSnapshot();
+      const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
       if (!snapshot.services.length) return res.status(503).json({ ok: false, paused: true, error: "لا توجد منتجات معتمدة ومفعّلة للنشر حالياً." });
       return res.status(200).json({
         ok: true, data: snapshot.services.map(item => item.publicService),
@@ -993,8 +998,10 @@ async function handleCatalogFileWrite(kind, req, res) {
     const count = await writeCatalogFile(kind, req.body);
     if (kind === "approved") {
       // Invalidate the process-local snapshot only after GitHub confirms the write.
+      approvedCatalogCache.generation++;
       approvedCatalogCache.snapshot = null;
       approvedCatalogCache.expiresAt = 0;
+      approvedCatalogCache.pending = null;
     }
     return res.status(200).json({ ok: true, replaced: true, kind, count });
   } catch (err) {

@@ -345,7 +345,7 @@ service cloud.firestore {
         && request.resource.data.type.size() <= 40
         && request.resource.data.amount is number
         && request.resource.data.amount != 0
-        && request.resource.data.amount.abs() <= 100000000
+        && request.resource.data.amount <= 100000000 && request.resource.data.amount >= -100000000
         && request.resource.data.currency in ['TRY','USD','SYP']
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 500

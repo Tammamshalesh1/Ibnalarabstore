@@ -48,3 +48,12 @@ The new pull-request workflow has not run on this PR because GitHub only activat
 - The customer storefront still relies on its last local cache while catalog operations are paused. A new browser with no saved catalog cannot load products until a safe, approved catalog source is restored.
 - The separate `catalog-data` branch avoids Render's main-branch auto-deploy, but Vercel may still queue preview builds for branch pushes unless its Git deployment settings exclude that branch.
 - Deployment and rules publication require a separate, explicit production approval after review.
+
+
+## Catalog integration gate (2026-12-09)
+
+- Static review found that `data/alayham-catalog/draft-products.json` is readable plaintext on the public repository's `main` and `catalog-data` branches. The separate branch avoids Render auto-deploys but does not provide privacy. Existing Git history may retain previous copies.
+- The approved catalog JSON is currently empty and remains a review artifact; it is not connected to customer catalog delivery or the order transaction.
+- The order gateway still requires a matching Firestore `services/{serviceId}` document and validates sale price, currency, supplier product metadata, wallet reservation, idempotency and supplier-order lock in a transaction. Serving the approved JSON directly would bypass this established source-of-truth contract.
+- Added `docs/ALAYHAMCELL_CATALOG_INTEGRATION_GATE.md` with the owner decisions, safe architecture requirements, emulator test matrix and production safety boundaries.
+- No code path was activated; no catalog was imported; no Firestore or supplier API operation was run. PR #36 remains unmerged and undeployed.

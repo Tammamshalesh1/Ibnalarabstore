@@ -41,6 +41,9 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
     return { noOp: true, terminal: true, status: order.status };
   }
   const normalized = normalizeSupplierStatus(supplierStatus);
+  if (order.supplierStatus === "accept" && ["wait", "unknown"].includes(normalized)) {
+    return { noOp: true, status: order.status || "processing", accepted: true };
+  }
   if (normalized !== "reject") {
     return {
       noOp: false,

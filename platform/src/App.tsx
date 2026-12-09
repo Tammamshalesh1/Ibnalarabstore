@@ -867,15 +867,13 @@ export default function App() {
             ". لن يُعاد إرسال عملية الشراء عند انقطاع الاتصال.");
         return;
       }
-      // اقرأ أحدث نسخة من مستند الخدمة وملف العميل لتجنب إرسال بيانات قديمة من الواجهة.
-      orderStage = "قراءة بيانات الخدمة وملف العميل";
-      const [serviceSnap, userSnap] = await Promise.all([
-        getDoc(doc(db, "services", chosen.id)),
-        getDoc(doc(db, "users", user.uid))
-      ]);
-      if (!serviceSnap.exists()) throw new Error("الخدمة لم تعد موجودة في قاعدة البيانات. حدّث الصفحة واختر خدمة أخرى.");
+      // The public catalog snapshot supplies the display/order fields. Do not
+      // read the private services document from a customer session; Firestore
+      // rules validate current price, enabled state and order terms atomically.
+      orderStage = "قراءة ملف العميل والتحقق من بيانات الخدمة المنشورة";
+      const userSnap = await getDoc(doc(db, "users", user.uid));
       if (!userSnap.exists()) throw new Error("ملف العميل غير موجود في Firestore. سجّل الخروج ثم الدخول، وإذا استمرت المشكلة أخبر الإدارة.");
-      const serviceData = serviceSnap.data();
+      const serviceData = chosen as unknown as Record<string, any>;
       const userData = userSnap.data();
       if (serviceData.enabled !== true) throw new Error("هذه الخدمة غير مفعّلة حالياً.");
       if (serviceData.provider === "alayhamcell" && (serviceData.supplierAvailable !== true || serviceData.supplierOrderable !== true || serviceData.supplierUnavailable === true)) {

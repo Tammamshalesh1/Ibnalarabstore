@@ -28,6 +28,34 @@ function planWalletReservation(wallet = {}, currency, amount) {
   return { balances, reservedBalances, debts };
 }
 
+function normalizeSupplierResponseStatus(payload, orderUuid) {
+  const wanted = String(orderUuid || "");
+  const identified = [];
+  const anonymous = [];
+  const seen = new Set();
+  function visit(value, depth) {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? "");
+    const status = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
+    if (status) {
+      if (id) {
+        if (!wanted || id === wanted) identified.push(status);
+      } else anonymous.push(status);
+    }
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  }
+  visit(payload, 0);
+  const candidates = wanted && identified.length ? identified : (!identified.length && anonymous.length === 1 ? anonymous : !wanted ? [...identified, ...anonymous] : []);
+  const distinct = [...new Set(candidates)];
+  if (distinct.length !== 1) return "unknown";
+  return normalizeSupplierStatus(distinct[0]);
+}
+
 function normalizeSupplierStatus(status) {
   const value = String(status || "").trim().toLowerCase();
   if (value === "accepted") return "accept";
@@ -154,6 +182,7 @@ function shouldDispatchSupplierOrder(prepared) {
 module.exports = {
   planWalletReservation,
   normalizeSupplierStatus,
+  normalizeSupplierResponseStatus,
   planSupplierStatusTransition,
   planOrderSettlement,
   shouldDispatchSupplierOrder

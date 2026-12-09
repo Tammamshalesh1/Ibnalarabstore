@@ -1,0 +1,50 @@
+name: Validate store maintenance changes
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "bot.js"
+      - "platform/**"
+      - ".github/workflows/maintenance-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-maintenance-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Telegram backend syntax
+        run: |
+          npm --prefix . install --package-lock=false --ignore-scripts
+          npm run check
+
+      - name: Install storefront dependencies
+        working-directory: platform
+        run: npm ci
+
+      - name: Install Firebase CLI for local emulator tests
+        run: npm install --global firebase-tools
+
+      - name: Run Firestore rules tests on the local demo emulator
+        working-directory: platform
+        run: npm run test:rules
+
+      - name: Build storefront
+        working-directory: platform
+        run: npm run build

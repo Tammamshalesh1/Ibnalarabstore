@@ -51,7 +51,11 @@ jobs:
           node --check bot.js
           node --check catalog-validation.js
           node --check approved-catalog.js
+          node --check github-catalog-read-check.cjs
           node --check order-lifecycle.cjs
+
+      - name: Test read-only private GitHub catalog diagnostic (mocked API)
+        run: npm run test:github-read
 
       # Covers the disabled-by-default approved catalog mapper as well as draft/approval validation.
       - name: Run supplier catalog validation tests

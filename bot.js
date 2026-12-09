@@ -563,6 +563,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
           typeof salePrice !== "number" || !Number.isFinite(salePrice) || salePrice <= 0) {
         throw new Error("سعر البيع أو كمية الباقة غير صالحين في قاعدة البيانات.");
       }
+      if (approvedCatalogEntry && salePrice + 0.000001 < Number(service.supplierPrice)) {
+        throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف الطلب لحماية المتجر.");
+      }
       const currency = String(service.currency || "");
       if (!["TRY", "USD", "SYP"].includes(currency)) throw new Error("عملة سعر البيع غير مدعومة.");
       const serviceFee = Number(service.serviceFee ?? 0);
@@ -980,6 +983,11 @@ async function handleCatalogFileWrite(kind, req, res) {
   catalogWriteLimits.set(uid, now);
   try {
     const count = await writeCatalogFile(kind, req.body);
+    if (kind === "approved") {
+      // Invalidate the process-local snapshot only after GitHub confirms the write.
+      approvedCatalogCache.snapshot = null;
+      approvedCatalogCache.expiresAt = 0;
+    }
     return res.status(200).json({ ok: true, replaced: true, kind, count });
   } catch (err) {
     console.warn("Private catalog file replacement failed:", kind, err.statusCode || err.name);

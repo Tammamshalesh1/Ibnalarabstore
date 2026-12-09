@@ -434,6 +434,34 @@ test("non-admins cannot create wallet ledger entries and admins must use the led
   }));
 });
 
+test("admin can release a supplier order lock only atomically with a terminal order update", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "supplier-order-1"), {
+      ...validOrder(), userId: "customer-1", status: "processing",
+      reservationStatus: "held", reservedAmount: 500
+    });
+    await setDoc(doc(db, "supplierOrderLocks", "supplier-lock-1"), {
+      userId: "customer-1", serviceId: "service-1", activeOrderId: "supplier-order-1"
+    });
+  });
+  const db = customerDb("admin-1");
+  const orderRef = doc(db, "orders", "supplier-order-1");
+  const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-1");
+  await assertFails(deleteDoc(lockRef));
+  await assertSucceeds(runTransaction(db, async tx => {
+    tx.update(orderRef, {
+      status: "completed", reservationStatus: "captured",
+      reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+    });
+    tx.delete(lockRef);
+  }));
+  await assertFails(setDoc(doc(db, "supplierOrderLocks", "forged-lock"), {
+    userId: "customer-1", serviceId: "service-1", activeOrderId: "supplier-order-1"
+  }));
+});
+
 test("customer cannot change wallet balance directly", async () => {
   await assertFails(updateDoc(doc(customerDb(), "wallets", "customer-1"), {
     balances: { TRY: 999999, USD: 0, SYP: 0 }

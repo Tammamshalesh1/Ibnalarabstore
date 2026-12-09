@@ -38,8 +38,7 @@ jobs:
 
       - name: Check Telegram backend syntax
         run: |
-          npm --prefix . install --package-lock=false --ignore-scripts
-          npm run check
+          node --check bot.js
 
       - name: Install storefront dependencies
         working-directory: platform

@@ -3,6 +3,7 @@ const express = require("express");
 const crypto = require("crypto");
 const { validateCatalogPayload } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
+const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
@@ -845,6 +846,24 @@ app.use("/api/admin/alayhamcell", (req, res, next) => {
   if (req.method === "OPTIONS") return res.sendStatus(204);
   if (!["GET", "PUT"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
   next();
+});
+
+app.get("/api/admin/alayhamcell/diagnostics/github-read", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const result = await checkPrivateCatalogRead({
+      token: process.env.GITHUB_CATALOG_TOKEN,
+      branch: CATALOG_GITHUB_BRANCH,
+      path: catalogFilePath("draft")
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    console.warn("Private GitHub catalog diagnostic failed:", err.code || "GITHUB_READ_FAILED");
+    return res.status(err.statusCode || 502).json({
+      ok: false,
+      code: err.code || "GITHUB_READ_FAILED",
+      error: err.message || "تعذر التحقق من وصول الخادم إلى ملف الكتالوج الخاص."
+    });
+  }
 });
 
 app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_req, res) => {

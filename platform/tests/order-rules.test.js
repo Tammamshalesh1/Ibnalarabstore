@@ -566,13 +566,13 @@ async function seedApiOrderForLifecycle(orderId, amount = 120) {
 
 test("emulator purchase lifecycle: reserve -> wait -> accept -> capture once and release lock", async () => {
   const orderId = "api-lifecycle-complete";
-  const lockRef = doc(testEnv.unauthenticatedContext().firestore(), "supplierOrderLocks", "supplier-lock-customer-service");
   await seedApiOrderForLifecycle(orderId, 120);
 
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     const orderRef = doc(db, "orders", orderId);
     const walletRef = doc(db, "wallets", "customer-1");
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
     await runTransaction(db, async (tx) => {
       const [orderSnap, walletSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef)]);
       assert.equal(orderSnap.data().reservationStatus, "held");
@@ -607,7 +607,6 @@ test("emulator purchase lifecycle: reserve -> wait -> accept -> capture once and
     });
   });
 
-  const db = testEnv.withSecurityRulesDisabled ? null : null;
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const fs = context.firestore();
     const [orderSnap, walletSnap, lockSnap, ledgerSnap] = await Promise.all([

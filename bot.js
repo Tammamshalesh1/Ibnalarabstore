@@ -558,6 +558,135 @@ async function checkAlayhamOrder(orderId, orderData) {
   }
 }
 
+app.use("/api/admin/orders", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
+});
+
+// API orders are settled on the server so the supplier-order lock is released
+// atomically with wallet capture. Client-side Firestore rules intentionally
+// do not permit direct writes to supplierOrderLocks.
+app.post("/api/admin/orders/:orderId/complete", requireStoreAdmin, async (req, res) => {
+  const orderId = String(req.params.orderId || "").trim();
+  if (!orderId || orderId.length > 150) return res.status(400).json({ ok: false, error: "معرّف الطلب غير صالح." });
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  try {
+    const orderRef = db.collection("orders").doc(orderId);
+    const ledgerRef = db.collection("walletTransactions").doc();
+    const notificationRef = db.collection("users").doc("_placeholder_").collection("notifications").doc();
+    const result = await db.runTransaction(async tx => {
+      const orderSnap = await tx.get(orderRef);
+      if (!orderSnap.exists) return { error: "not_found" };
+      const order = orderSnap.data();
+      if (order.status === "completed" && order.reservationStatus === "captured") return { duplicate: true };
+      if (order.status !== "processing" || order.fulfillment !== "api" || order.supplierStatus !== "accept") {
+        return { error: "not_accepted" };
+      }
+      const uid = String(order.userId || "");
+      const currency = String(order.currency || "");
+      const amount = Number(order.amount);
+      const held = Number(order.reservedAmount ?? amount);
+      if (!uid || !["TRY", "USD", "SYP"].includes(currency) ||
+          !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(held) ||
+          Math.abs(held - amount) > 0.000001 || order.reservationStatus !== "held") {
+        return { error: "invalid_reservation" };
+      }
+      const walletRef = db.collection("wallets").doc(uid);
+      const lockId = crypto.createHash("sha256").update(uid + ":" + String(order.serviceId || "")).digest("hex");
+      const lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const statsRef = db.collection("publicStats").doc("daily");
+      const [walletSnap, lockSnap, statsSnap] = await Promise.all([
+        tx.get(walletRef), tx.get(lockRef), tx.get(statsRef)
+      ]);
+      if (!walletSnap.exists) return { error: "wallet_missing" };
+      const wallet = walletSnap.data() || {};
+      const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+      const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      const currentReserved = Number(reservedBalances[currency] || 0);
+      if (!Number.isFinite(currentReserved) || currentReserved + 0.000001 < held) return { error: "reservation_mismatch" };
+      reservedBalances[currency] = Math.max(0, currentReserved - held);
+      const walletType = String(wallet.walletType || "prepaid");
+      if (walletType === "prepaid") {
+        const available = Number(balances[currency] || 0);
+        if (!Number.isFinite(available) || available + 0.000001 < amount) return { error: "balance_mismatch" };
+        balances[currency] = available - amount;
+      } else if (walletType === "postpaid") {
+        const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
+        const limit = Number(wallet.creditLimit || 0);
+        const nextDebt = Number(debts[currency] || 0) + amount;
+        if (limitCurrency !== currency || !Number.isFinite(limit) || nextDebt > limit + 0.000001) return { error: "credit_limit" };
+        debts[currency] = nextDebt;
+      } else return { error: "wallet_type" };
+
+      const todayParts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+      }).formatToParts(new Date());
+      const today = todayParts.find(p => p.type === "year").value + "-" +
+        todayParts.find(p => p.type === "month").value + "-" +
+        todayParts.find(p => p.type === "day").value;
+      const previousStats = statsSnap.exists ? statsSnap.data() : {};
+      const sameDay = previousStats.dateKey === today;
+
+      tx.update(walletRef, {
+        balances, debts, reservedBalances,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      tx.update(orderRef, {
+        status: "completed", reservationStatus: "captured",
+        reviewedAt: admin.firestore.FieldValue.serverTimestamp(),
+        reviewedBy: req.storeAdminUid,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      if (lockSnap.exists && String(lockSnap.get("activeOrderId") || "") === orderId) tx.delete(lockRef);
+      tx.set(ledgerRef, {
+        userId: uid, type: "purchase", amount: -amount, currency,
+        description: "خصم مقابل طلب خدمة المورد",
+        relatedOrderId: orderId,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdBy: req.storeAdminUid
+      });
+      tx.set(notificationRef.parent.doc(), {
+        title: "تم إكمال طلب الشحن",
+        message: "تم تنفيذ طلب " + String(order.serviceName || "") + " وخصم المبلغ المحجوز من محفظتك.",
+        kind: "order_completed", read: false,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      tx.set(statsRef, {
+        dateKey: today,
+        deposits: sameDay ? Number(previousStats.deposits || 0) : 0,
+        shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1
+      });
+      return { completed: true, lockReleased: lockSnap.exists && String(lockSnap.get("activeOrderId") || "") === orderId };
+    });
+    if (result.duplicate) return res.status(200).json({ ok: true, duplicate: true, status: "completed" });
+    if (result.error) {
+      const status = result.error === "not_found" ? 404 : result.error === "not_accepted" ? 409 : 422;
+      const messages = {
+        not_found: "الطلب غير موجود.",
+        not_accepted: "لا يمكن إكمال الطلب قبل تأكيد قبول المورد.",
+        invalid_reservation: "بيانات الحجز غير صالحة؛ لم يتغير الرصيد.",
+        wallet_missing: "محفظة العميل غير موجودة؛ لم يتغير الطلب.",
+        reservation_mismatch: "الحجز لا يطابق المحفظة؛ لم يتغير الطلب.",
+        balance_mismatch: "الرصيد لا يغطي الحجز؛ لم يتغير الطلب.",
+        credit_limit: "إكمال الطلب يتجاوز الحد الائتماني؛ لم يتغير الطلب.",
+        wallet_type: "نوع المحفظة غير معروف؛ لم يتغير الطلب."
+      };
+      return res.status(status).json({ ok: false, error: messages[result.error] || "تعذر إكمال الطلب." });
+    }
+    return res.status(200).json({ ok: true, status: "completed", lockReleased: result.lockReleased === true });
+  } catch (err) {
+    console.error("AlayhamCell admin completion failed:", String(err.code || err.name || "Error"));
+    return res.status(503).json({ ok: false, error: "تعذر إكمال الطلب بأمان؛ لم يتم تأكيد نجاح العملية. افحص حالة الطلب قبل إعادة المحاولة." });
+  }
+});
+
 app.post("/api/store/orders/:orderId/check", requireStoreCustomer, async (req, res) => {
   try {
     const ref = db.collection("orders").doc(String(req.params.orderId || ""));

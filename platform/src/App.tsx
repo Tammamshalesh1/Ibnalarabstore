@@ -122,6 +122,9 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
   const [services, setServices] = useState<Service[]>([]);
+  const [servicesPageCursor, setServicesPageCursor] = useState<string | null>(null);
+  const [servicesHasMore, setServicesHasMore] = useState(false);
+  const [servicesLoading, setServicesLoading] = useState(false);
   const [servicesDeletionPreflight, setServicesDeletionPreflight] = useState<{ projectId: string; servicesCount: number; protectedCounts: Record<string, number> } | null>(null);
   const [servicesDeletionBusy, setServicesDeletionBusy] = useState(false);
   const [servicesDeletionResult, setServicesDeletionResult] = useState<{ deletedServices: number; protectedCountsBefore: Record<string, number>; protectedCountsAfter: Record<string, number>; protectedCountsUnchanged: boolean } | null>(null);
@@ -1592,6 +1595,37 @@ export default function App() {
   // Legacy catalog auto-import is intentionally disabled: AlayhamCell is the only active catalog source.
 
 
+  async function loadAdminServicesPage(reset = false) {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
+    if (servicesLoading) return;
+    setServicesLoading(true); setError(""); setNotice("");
+    try {
+      const cursor = reset ? "" : servicesPageCursor || "";
+      const params = new URLSearchParams({ limit: "50" });
+      if (cursor) params.set("cursor", cursor);
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/list?" + params.toString(), {
+        method: "GET", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || !Array.isArray(result.data) ||
+          result.data.some((item: any) => !item || typeof item.id !== "string")) {
+        throw new Error(result?.error || "تعذر تحميل صفحة الخدمات.");
+      }
+      const page = result.data as Service[];
+      setServices(current => {
+        if (reset) return page;
+        const ids = new Set(current.map(item => item.id));
+        return [...current, ...page.filter(item => !ids.has(item.id))];
+      });
+      setServicesPageCursor(typeof result.nextCursor === "string" ? result.nextCursor : null);
+      setServicesHasMore(typeof result.nextCursor === "string" && page.length > 0);
+      setNotice("تم تحميل " + page.length.toLocaleString("ar") + " خدمة في هذه الصفحة. إجمالي ما تم تحميله في الواجهة: " + (reset ? page.length : services.length + page.length).toLocaleString("ar") + ". لا يوجد مستمع مباشر؛ تُقرأ الصفحة عند طلبك فقط.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تحميل الخدمات.");
+    } finally { setServicesLoading(false); }
+  }
+
   async function readServicesDeletionCount() {
     if (CATALOG_OPERATIONS_PAUSED) {
       setError("عمليات الكتالوج متوقفة للحماية. لم يتم إرسال أي طلب إلى الخادم.");
@@ -2479,12 +2513,13 @@ export default function App() {
           <form onSubmit={sendAnnouncement}><label>عنوان الرسالة<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={100} required /></label><label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label><button disabled={busy}>إرسال للجميع</button></form>
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
-        <section className="page-card"><h3>حالة الكتالوج وحذف مستندات services فقط</h3><p className="muted">{CATALOG_PAUSED_MESSAGE} الإيقاف دائم حتى يطلب المالك إعادة التشغيل. الحذف لا ينشئ نسخة احتياطية، ولا يفحص أو يحذف المجموعات الفرعية أو أي مجموعة أخرى.</p>
-          <button type="button" className="secondary" disabled={servicesDeletionBusy} onClick={readServicesDeletionCount}>{servicesDeletionBusy ? "جارٍ العدّ والتحقق..." : "عدّ الخدمات والتحقق من المشروع والبيانات المحمية — قراءة فقط"}</button>
-          {servicesDeletionPreflight && <p className="muted">المشروع: <b>{servicesDeletionPreflight.projectId}</b> · مستندات services: <b>{servicesDeletionPreflight.servicesCount.toLocaleString("ar")}</b>. راجع العدد وحصة Firestore قبل الحذف.</p>}
-          {servicesDeletionPreflight && <button type="button" className="danger" disabled={servicesDeletionBusy || servicesDeletionPreflight.servicesCount === 0} onClick={deleteServicesDirectly}>{servicesDeletionBusy ? "جارٍ حذف مستندات services فقط..." : "حذف " + servicesDeletionPreflight.servicesCount.toLocaleString("ar") + " مستنداً من services فقط"}</button>}
-          {servicesDeletionResult && <p className={servicesDeletionResult.protectedCountsUnchanged ? "notice" : "error"}>تم حذف {servicesDeletionResult.deletedServices.toLocaleString("ar")} مستنداً. services فارغة. {servicesDeletionResult.protectedCountsUnchanged ? "أعداد المجموعات المحمية قبل الحذف وبعده متطابقة." : "تنبيه: اختلف أحد أعداد المجموعات المحمية؛ لا تتابع أي تعديل."}</p>}
-          {servicesDeletionResult && <pre className="audit-json">{JSON.stringify({ before: servicesDeletionResult.protectedCountsBefore, after: servicesDeletionResult.protectedCountsAfter }, null, 2)}</pre>}
+        <section className="page-card"><h3>حالة الكتالوج وإدارة الخدمات</h3>
+          <p className="muted">{CATALOG_PAUSED_MESSAGE} تم تعطيل الحذف والعدّ الشامل أثناء الحماية. تحميل الخدمات متاح يدوياً على صفحات محدودة فقط، دون مستمع مباشر أو مسح كامل تلقائي.</p>
+          <div className="service-actions">
+            <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(true)}>{servicesLoading ? "جارٍ تحميل الصفحة..." : services.length ? "إعادة تحميل أول 50 خدمة" : "تحميل أول 50 خدمة"}</button>
+            {servicesHasMore && <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(false)}>{servicesLoading ? "جارٍ التحميل..." : "تحميل 50 خدمة إضافية"}</button>}
+          </div>
+          <p className="muted">المحمّل حالياً: {services.length.toLocaleString("ar")} خدمة. كل ضغطة تقرأ حتى 50 مستنداً من Firestore، ولا يتم تحميل صفحات إضافية إلا بطلبك.</p>
         </section>
         <section className="page-card"><h3>إدارة أقسام المتجر</h3><p className="muted">تعديلات الأقسام والنقل متوقفة مع الكتالوج، ولن نمس أسماء الأقسام أو ترتيبها أو صورها.</p>
           <form onSubmit={addStoreCategory}><label>اسم القسم الجديد<input value={newStoreCategoryName} onChange={e=>setNewStoreCategoryName(e.target.value)} maxLength={60} placeholder="مثال: بطاقات الألعاب" required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !newStoreCategoryName.trim()}>إضافة قسم</button></form>

@@ -624,6 +624,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
 });
 
 async function checkAlayhamOrder(orderId, orderData) {
+  if (["completed", "rejected"].includes(String(orderData.status || ""))) {
+    return { terminal: true, status: String(orderData.status) };
+  }
   const orderUuid = String(orderData.supplierOrderUuid || "");
   if (!orderUuid) return { skipped: true };
   const query = new URLSearchParams();

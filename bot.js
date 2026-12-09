@@ -266,14 +266,16 @@ async function requireStoreCustomer(req, res, next) {
     const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "سجّل الدخول أولاً." });
     const decoded = await admin.auth().verifyIdToken(match[1]);
-    const userSnap = await db.collection("users").doc(decoded.uid).get();
-    if (!userSnap.exists || userSnap.get("disabled") === true) {
-      return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
-    }
+    // Throttle before the profile read so repeated requests do not each bill a
+    // Firestore read. Token verification is local to Firebase Auth's verifier.
     const now = Date.now();
     const previous = storeOrderRateLimits.get(decoded.uid) || 0;
     if (now - previous < 900) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل إرسال طلب آخر." });
     storeOrderRateLimits.set(decoded.uid, now);
+    const userSnap = await db.collection("users").doc(decoded.uid).get();
+    if (!userSnap.exists || userSnap.get("disabled") === true) {
+      return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
+    }
     req.storeUid = decoded.uid;
     next();
   } catch (err) {
@@ -596,9 +598,26 @@ async function checkAlayhamOrder(orderId, orderData) {
   }
 }
 
+const supplierStatusCheckRateLimits = new Map();
 app.post("/api/store/orders/:orderId/check", requireStoreCustomer, async (req, res) => {
   try {
-    const ref = db.collection("orders").doc(String(req.params.orderId || ""));
+    const orderId = String(req.params.orderId || "").trim();
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(orderId)) {
+      return res.status(400).json({ ok: false, error: "معرّف الطلب غير صالح." });
+    }
+    const rateKey = req.storeUid + ":" + orderId;
+    const now = Date.now();
+    const previous = supplierStatusCheckRateLimits.get(rateKey) || 0;
+    if (now - previous < 30000) {
+      return res.status(429).json({ ok: false, error: "يمكن فحص حالة هذا الطلب مرة كل 30 ثانية لتقليل الاستدعاءات وحماية الحصة." });
+    }
+    supplierStatusCheckRateLimits.set(rateKey, now);
+    if (supplierStatusCheckRateLimits.size > 5000) {
+      for (const [key, timestamp] of supplierStatusCheckRateLimits) {
+        if (now - timestamp >= 30000) supplierStatusCheckRateLimits.delete(key);
+      }
+    }
+    const ref = db.collection("orders").doc(orderId);
     const snap = await ref.get();
     if (!snap.exists || String(snap.get("userId")) !== req.storeUid) return res.status(404).json({ ok: false, error: "الطلب غير موجود." });
     if (snap.get("fulfillment") !== "api") return res.status(400).json({ ok: false, error: "هذا الطلب ليس طلب مورد آلي." });

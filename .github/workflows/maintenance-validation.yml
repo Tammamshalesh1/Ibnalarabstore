@@ -44,6 +44,13 @@ jobs:
         working-directory: platform
         run: npm ci
 
+      - name: Report dependency security advisories
+        working-directory: platform
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) { const via=(v.via || []).map(x => typeof x === "string" ? x : [x.name,x.title,x.range,x.url].filter(Boolean).join(" | ")); console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via})); }'
+
       - name: Install Firebase CLI for local emulator tests
         run: npm install --global firebase-tools
 

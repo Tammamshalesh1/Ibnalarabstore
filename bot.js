@@ -1,6 +1,7 @@
 const { Telegraf } = require("telegraf");
 const express = require("express");
 const crypto = require("crypto");
+const { validateCatalogPayload } = require("./catalog-validation");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -891,34 +892,19 @@ async function writeCatalogFile(kind, payload) {
   await githubCatalogRequest(path, { method: "PUT", body: JSON.stringify(body) });
   return payload.products.length;
 }
-function validateCatalogPayload(body) {
-  if (!body || body.schemaVersion !== 1 || !Array.isArray(body.products) || body.products.length > 10000) return false;
-  const seen = new Set();
-  for (const item of body.products) {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
-    const id = String(item.id || item.providerProductId || "").trim();
-    if (!id || seen.has(id)) return false;
-    seen.add(id);
-    if (typeof item.name !== "string" || !Number.isFinite(Number(item.supplierPrice)) || Number(item.supplierPrice) <= 0) return false;
-  }
-  return true;
-}
+// Catalog payloads are validated by a pure, bounded schema module before GitHub writes.
 async function handleCatalogFileRead(kind, req, res) {
   try {
     const result = await readCatalogFile(kind);
     let supplierCurrency = "";
     let currencyDetected = false;
     if (kind === "draft") {
-      // The saved draft may predate currency detection. Refresh only the supplier
-      // account currency on demand; this is a read-only supplier request, not Firestore.
-      const profile = await alayhamGet("/client/api/profile").catch(err => {
-        console.warn("AlayhamCell draft currency lookup failed:", err.statusCode || err.name || "Error");
-        return null;
-      });
-      const currencyInfo = resolveAlayhamSupplierCurrency(profile, result.payload.products);
-      supplierCurrency = currencyInfo.currency;
+      // A file read must not trigger a supplier API call. Prefer the fixed server
+      // currency, then a single unambiguous currency already saved in this draft.
+      const savedCurrencies = [...new Set(result.payload.products.map(item => String(item.currency || "").toUpperCase()).filter(Boolean))];
+      supplierCurrency = alayhamCurrency() || (savedCurrencies.length === 1 ? savedCurrencies[0] : "");
       currencyDetected = Boolean(supplierCurrency);
-      var currencySource = currencyInfo.source;
+      var currencySource = alayhamCurrency() ? "render_env" : savedCurrencies.length === 1 ? "saved_products" : "unavailable";
     }
     return res.status(200).json({
       ok: true, data: result.payload, count: result.payload.products.length,
@@ -933,7 +919,7 @@ async function handleCatalogFileWrite(kind, req, res) {
   const now = Date.now(), uid = req.alayhamAdminUid;
   const last = catalogWriteLimits.get(uid) || 0;
   if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
-  if (!validateCatalogPayload(req.body)) return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة أو تحتوي معرّفات مكررة أو أسعاراً غير صحيحة." });
+  if (!validateCatalogPayload(kind, req.body)) return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة: تحقق من الحقول والعملة والأسعار والخيارات وعدم وجود بيانات سرية." });
   catalogWriteLimits.set(uid, now);
   try {
     const count = await writeCatalogFile(kind, req.body);

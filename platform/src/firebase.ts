@@ -1,4 +1,5 @@
 import { initializeApp } from "firebase/app";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
@@ -12,6 +13,18 @@ export const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+
+// App Check is activated only when a public reCAPTCHA Enterprise site key is
+// configured. Enforcement must be enabled separately in Firebase Console after
+// observing valid traffic; missing configuration never breaks the storefront.
+const appCheckSiteKey = String(import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || "").trim();
+export const appCheck = appCheckSiteKey
+  ? initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+      isTokenAutoRefreshEnabled: true
+    })
+  : null;
+
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 // Public Web Push VAPID key from Firebase Console > Cloud Messaging.

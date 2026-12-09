@@ -2277,6 +2277,21 @@ export default function App() {
     if (status === "completed" && o.fulfillment === "api" && !window.confirm("المورد قبل الطلب. هل تأكدت من تنفيذ الخدمة فعلياً؟ عند التأكيد سيُخصم المبلغ المحجوز من محفظة العميل.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
+      if (o.fulfillment === "api" && status === "completed") {
+        const idToken = await user!.getIdToken();
+        const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/orders/" + encodeURIComponent(o.id) + "/complete", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+        });
+        const result = await response.json();
+        if (!response.ok || result?.ok !== true || result?.status !== "completed") {
+          throw new Error(result?.error || "تعذر إكمال طلب المورد بأمان.");
+        }
+        setNotice(result.duplicate === true
+          ? "هذا الطلب مكتمل مسبقاً؛ لم يتكرر الخصم."
+          : "تم إكمال طلب المورد وخصم المبلغ المحجوز وتحرير قفل الخدمة من الخادم.");
+        return;
+      }
       await runTransaction(db, async tx => {
         const orderRef = doc(db, "orders", o.id);
         const orderSnap = await tx.get(orderRef);

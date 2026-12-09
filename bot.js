@@ -476,15 +476,17 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
   const orderRef = db.collection("orders").doc(requestId);
   let approvedCatalogEntry = null;
   let approvedCatalogRevision = null;
+  let approvedCatalogLookupError = null;
   if (APPROVED_CATALOG_MODE_ENABLED) {
     try {
       const snapshot = await getApprovedCatalogSnapshot();
       approvedCatalogEntry = snapshot.services.find(item => item.id === serviceId) || null;
       approvedCatalogRevision = snapshot.revision;
-      if (!approvedCatalogEntry) return res.status(404).json({ ok: false, error: "المنتج غير موجود ضمن القائمة المعتمدة أو لم يعد متاحاً." });
     } catch (err) {
+      // Keep the transaction's idempotency check first: a retry of an existing
+      // order must still return its stored result even if GitHub is temporarily down.
+      approvedCatalogLookupError = err;
       console.warn("Approved catalog order lookup failed:", err.statusCode || err.name || "Error");
-      return res.status(503).json({ ok: false, error: "تعذر التحقق من القائمة المعتمدة. لم يتم إنشاء الطلب أو حجز أي مبلغ." });
     }
   }
   try {
@@ -494,6 +496,12 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         const existing = existingSnap.data();
         if (String(existing.userId) !== uid) throw new Error("هذا المعرّف مرتبط بحساب آخر.");
         return { existing: true, status: existing.status, supplierStatus: existing.supplierStatus || "unknown" };
+      }
+      if (APPROVED_CATALOG_MODE_ENABLED && approvedCatalogLookupError) {
+        throw new Error("تعذر التحقق من القائمة المعتمدة. لم يتم إنشاء الطلب أو حجز أي مبلغ.");
+      }
+      if (APPROVED_CATALOG_MODE_ENABLED && !approvedCatalogEntry) {
+        throw new Error("المنتج غير موجود ضمن القائمة المعتمدة أو لم يعد متاحاً.");
       }
       const serviceRef = db.collection("services").doc(serviceId);
       const userRef = db.collection("users").doc(uid);
@@ -627,7 +635,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     return res.status(200).json({ ok: true, orderId: requestId, status: result.status || "processing", supplierStatus: result.supplierStatus || "unknown" });
   } catch (err) {
     const message = String(err.message || "تعذر إنشاء الطلب.");
-    const knownValidation = /غير متاحة|غير مكتملة|غير صالح|غير مدعوم|غير موجودة|خارج حدود|يقبل كمية|أدخل|إدخال|المبلغ|الكمية|بيانات العميل|رصيدك|الحد الائتماني|نوع المحفظة|معرّف مرتبط/.test(message);
+    const knownValidation = /غير متاحة|غير مكتملة|غير صالح|غير مدعوم|غير موجود|خارج حدود|يقبل كمية|أدخل|إدخال|المبلغ|الكمية|بيانات العميل|رصيدك|الحد الائتماني|نوع المحفظة|معرّف مرتبط/.test(message);
     const errorCode = String(err.code || err.name || "Error").toLowerCase();
     const quotaExceeded = errorCode === "8" || errorCode.includes("resource-exhausted") || errorCode.includes("quota");
     console.error("AlayhamCell customer order failed:", errorCode, message.slice(0, 180));

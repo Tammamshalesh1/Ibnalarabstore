@@ -80,5 +80,5 @@ The new pull-request workflow has not run on this PR because GitHub only activat
 - A per-customer custom sale price below supplier cost is rejected in approved mode. Existing wallet reservation, idempotency, and lock checks remain in the transaction.
 - Amount-type products are kept disabled pending confirmation whether supplier price is per unit or per 1,000; package and specificPackage are the only orderable types in the current mapper.
 - Draft reads no longer call the supplier profile API. Currency defaults to TRY if no supported Render currency override is configured.
-- Added approved-catalog mapper tests; latest full CI validation is running before this changelog update.
+- Added approved-catalog mapper tests and the separate frontend build-time opt-in. GitHub Actions run #48395674816 passed: backend syntax, all 16 catalog unit tests, all 38 Firestore emulator rules tests, and the TypeScript/Vite production build.
 - No Render environment variables, production Firebase resources, supplier API, Firebase deployments, or PR merge were changed/performed.

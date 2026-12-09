@@ -1,7 +1,7 @@
 const { Telegraf } = require("telegraf");
 const express = require("express");
 const crypto = require("crypto");
-const { validateCatalogPayload } = require("./catalog-validation");
+const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
@@ -987,7 +987,11 @@ async function handleCatalogFileWrite(kind, req, res) {
   const now = Date.now(), uid = req.alayhamAdminUid;
   const last = catalogWriteLimits.get(uid) || 0;
   if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
-  if (!validateCatalogPayload(kind, req.body)) return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة: تحقق من الحقول والعملة والأسعار والخيارات وعدم وجود بيانات سرية." });
+  if (!validateCatalogPayload(kind, req.body)) {
+    const issues = catalogValidationIssues(kind, req.body);
+    console.warn("Private catalog payload rejected:", kind, issues);
+    return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة: " + issues.slice(0, 5).join("؛ ") });
+  }
   catalogWriteLimits.set(uid, now);
   try {
     const count = await writeCatalogFile(kind, req.body);

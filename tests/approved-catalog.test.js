@@ -60,6 +60,20 @@ test("maps chat programs to customer-facing chat category", () => {
   const item = buildApprovedCatalogSnapshot(approvedPayload({ category: "برامج الدردشة" })).services[0];
   assert.equal(item.publicService.storeCategory, "تطبيقات الدردشة");
 });
+test("keeps specificPackage products visible but non-orderable until denomination mapping is verified", () => {
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ productType: "specificPackage", qtyValues: ["230", "1018"] })).services[0];
+  assert.equal(item.publicService.catalogVisible, true);
+  assert.equal(item.publicService.enabled, false);
+  assert.equal(item.privateService.supplierOrderable, false);
+  assert.equal(item.privateService.supplierStatus, "pending_quantity_mapping_review");
+  assert.deepEqual(item.publicService.supplierQtyValues, ["230", "1018"]);
+});
+test("keeps fixed package products orderable", () => {
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ productType: "package" })).services[0];
+  assert.equal(item.publicService.enabled, true);
+  assert.equal(item.privateService.supplierOrderable, true);
+});
+
 test("keeps amount products non-orderable until supplier price basis is confirmed", () => {
   const payload = approvedPayload({ productType: "amount", qtyValues: { min: 1000, max: 500000, step: 1 } });
   const item = buildApprovedCatalogSnapshot(payload).services[0];

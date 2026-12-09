@@ -15,6 +15,17 @@ function normalizeSupplierParams(value) {
   return [];
 }
 
+function resolveStoreCategory(product) {
+  const value = (String(product.category || "") + " " + String(product.name || "")).trim().toLocaleLowerCase("ar");
+  if (/(mtn|ام\s*تي\s*ان|إم\s*تي\s*إن|سيريتل|سيرياتيل|سريتل|syriatel)/i.test(value)) {
+    return "الاتصالات وشحن الرصيد";
+  }
+  if (/(برامج الدردشة|تطبيقات الدردشة|chat|messaging|telegram|whatsapp|viber|imo)/i.test(value)) {
+    return "تطبيقات الدردشة";
+  }
+  return "تطبيقات الدردشة";
+}
+
 function buildPrivateService(product) {
   const productType = String(product.productType).toLowerCase();
   const isAmount = productType === "amount";
@@ -38,6 +49,7 @@ function buildPrivateService(product) {
     supplierAutoDisabled: false,
     name: product.name,
     category: product.category,
+    storeCategory: resolveStoreCategory(product),
     ...(product.imageUrl ? { imageUrl: product.imageUrl } : {}),
     packageQuantity: 1,
     price: product.customerPrice,
@@ -54,7 +66,7 @@ function buildPrivateService(product) {
 }
 
 const PUBLIC_FIELDS = [
-  "name", "category", "imageUrl", "catalogVisible", "packageQuantity", "price",
+  "name", "category", "storeCategory", "imageUrl", "catalogVisible", "packageQuantity", "price",
   "currency", "enabled", "allowCustomAmount", "minimumOrderAmount", "serviceFee",
   "estimatedTime", "refundPolicy", "provider", "supplierParams", "supplierQtyValues",
   "supplierAvailable", "supplierUnavailable", "supplierOrderable"
@@ -86,6 +98,7 @@ function buildApprovedCatalogSnapshot(payload) {
 module.exports = {
   stableServiceId,
   normalizeSupplierParams,
+  resolveStoreCategory,
   buildPrivateService,
   buildApprovedCatalogSnapshot
 };

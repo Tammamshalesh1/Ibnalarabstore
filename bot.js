@@ -975,7 +975,6 @@ async function handleCatalogFileRead(kind, req, res) {
     if (kind === "draft") {
       // A file read must not trigger a supplier API call. Prefer the fixed server
       // currency, then a single unambiguous currency already saved in this draft.
-      const savedCurrencies = [...new Set(result.payload.products.map(item => String(item.currency || "").toUpperCase()).filter(Boolean))];
       const configuredCurrency = String(process.env.ALAYHAMCELL_CURRENCY || "").trim().toUpperCase();
       supplierCurrency = alayhamCurrency() || (savedCurrencies.length === 1 ? savedCurrencies[0] : "");
       currencyDetected = Boolean(supplierCurrency);

@@ -1586,6 +1586,7 @@ export default function App() {
 
 
   async function readServicesDeletionCount() {
+    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
     setServicesDeletionBusy(true); setServicesDeletionResult(null); setError(""); setNotice("");
     try {
@@ -1608,8 +1609,8 @@ export default function App() {
   async function deleteServicesDirectly() {
     if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
     const preflight = servicesDeletionPreflight;
-    if (!preflight || preflight.projectId !== firebaseConfig.projectId || !CATALOG_OPERATIONS_PAUSED) {
-      setError("أعد العدّ للقراءة فقط في المشروع الصحيح قبل طلب الحذف."); return;
+    if (CATALOG_OPERATIONS_PAUSED || !preflight || preflight.projectId !== firebaseConfig.projectId) {
+      setError(CATALOG_PAUSED_MESSAGE); return;
     }
     if (!window.confirm("سيتم حذف " + preflight.servicesCount.toLocaleString("ar") + " مستنداً من services فقط في المشروع " + preflight.projectId + ". لن تُنشأ نسخة احتياطية، ولن تُفحص أو تُحذف المجموعات الفرعية. هل تؤكد الحذف؟")) return;
     setServicesDeletionBusy(true); setError(""); setNotice("");

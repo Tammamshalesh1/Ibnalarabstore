@@ -162,11 +162,63 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    function catalogOperationsEnabled() {
+      let controlPath = /databases/$(database)/documents/adminSettings/catalogControl;
+      return isAdmin()
+        && exists(controlPath)
+        && get(controlPath).data.get('paused', true) == false;
+    }
+
+    function validServiceDocument() {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'name','category','storeCategory','description','imageUrl','catalogVisible',
+          'packageQuantity','price','currency','enabled','allowCustomAmount',
+          'minimumOrderAmount','serviceFee','estimatedTime','refundPolicy','provider',
+          'supplierProductId','supplierPrice','supplierCurrency','supplierProductType',
+          'supplierParams','supplierQtyValues','supplierAvailable','supplierUnavailable',
+          'supplierOrderable','supplierAutoDisabled','supplierStatus','supplierSyncedAt',
+          'imageSyncedAt','createdAt','updatedAt','fulfillment'
+        ])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
+        && data.category is string && data.category.size() <= 120
+        && data.price is number && data.price > 0 && data.price <= 100000000
+        && data.currency in ['TRY','USD','SYP']
+        && data.enabled is bool
+        && data.packageQuantity is number && data.packageQuantity >= 1
+        && data.packageQuantity % 1 == 0
+        && (!('storeCategory' in data) || (data.storeCategory is string && data.storeCategory.size() <= 80))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2048))
+        && (!('catalogVisible' in data) || data.catalogVisible is bool)
+        && (!('allowCustomAmount' in data) || data.allowCustomAmount is bool)
+        && (!('minimumOrderAmount' in data) || (data.minimumOrderAmount is number && data.minimumOrderAmount >= 0 && data.minimumOrderAmount <= 100000000))
+        && (!('serviceFee' in data) || (data.serviceFee is number && data.serviceFee >= 0 && data.serviceFee <= 100000000))
+        && (!('estimatedTime' in data) || (data.estimatedTime is string && data.estimatedTime.size() <= 120))
+        && (!('refundPolicy' in data) || (data.refundPolicy is string && data.refundPolicy.size() <= 500))
+        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 40))
+        && (!('supplierProductId' in data) || (data.supplierProductId is string && data.supplierProductId.size() <= 120))
+        && (!('supplierPrice' in data) || data.supplierPrice is string || data.supplierPrice is number)
+        && (!('supplierCurrency' in data) || data.supplierCurrency in ['TRY','USD','SYP'])
+        && (!('supplierProductType' in data) || (data.supplierProductType is string && data.supplierProductType.size() <= 40))
+        && (!('supplierParams' in data) || (data.supplierParams is list && data.supplierParams.size() <= 40))
+        && (!('supplierQtyValues' in data) || data.supplierQtyValues is list || data.supplierQtyValues is map)
+        && (!('supplierAvailable' in data) || data.supplierAvailable is bool)
+        && (!('supplierUnavailable' in data) || data.supplierUnavailable is bool)
+        && (!('supplierOrderable' in data) || data.supplierOrderable is bool)
+        && (!('supplierAutoDisabled' in data) || data.supplierAutoDisabled is bool)
+        && (!('supplierStatus' in data) || (data.supplierStatus is string && data.supplierStatus.size() <= 60))
+        && (!('fulfillment' in data) || data.fulfillment in ['manual','api']);
+    }
+
     match /services/{serviceId} {
       // Supplier fields live in the service documents; only administrators may
       // inspect them. Customers receive a sanitized server-published catalog.
       allow read: if isAdmin();
-      allow create, update, delete: if false;
+      // Admin UI writes are locked unless a separate server-managed control
+      // document explicitly sets paused=false. Clients cannot change that flag.
+      allow create, update: if catalogOperationsEnabled() && validServiceDocument();
+      allow delete: if catalogOperationsEnabled();
     }
 
     // Supplier products are staged for admin review only; they are not store services.
@@ -428,8 +480,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /adminSettings/catalogControl {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     match /adminSettings/{settingId} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
+      allow write: if isAdmin() && settingId != 'catalogControl';
     }
 
     match /{document=**} {

@@ -57,3 +57,15 @@ The new pull-request workflow has not run on this PR because GitHub only activat
 - The order gateway still requires a matching Firestore `services/{serviceId}` document and validates sale price, currency, supplier product metadata, wallet reservation, idempotency and supplier-order lock in a transaction. Serving the approved JSON directly would bypass this established source-of-truth contract.
 - Added `docs/ALAYHAMCELL_CATALOG_INTEGRATION_GATE.md` with the owner decisions, safe architecture requirements, emulator test matrix and production safety boundaries.
 - No code path was activated; no catalog was imported; no Firestore or supplier API operation was run. PR #36 remains unmerged and undeployed.
+
+
+## 2026-12-09 — Private repository and supplier catalog write hardening
+
+- Verified GitHub repository metadata reports `visibility: private`; default branch remains `main`. The maintenance branch and PR #36 remain separate and unmerged.
+- Recorded that private visibility protects current refs but cannot revoke plaintext copies, clones, caches, or Git history obtained while the repository was public.
+- Added pure server-side catalog validation for separate draft and approved schemas. It bounds total payload and nested raw metadata, rejects unknown fields and secret-like keys, validates IDs and duplicates, restricts currencies, parameter/quantity structures, and requires approved products to be available, typed, TRY-priced, and sold at or above supplier cost.
+- Changed draft writes to keep supplier raw metadata under a bounded `raw` property rather than spreading arbitrary supplier response keys into the product object.
+- Draft file reads no longer call the AlayhamCell profile endpoint. Currency is taken from the configured Render currency or a single unambiguous currency already stored in the draft; otherwise it remains unknown.
+- Added 11 isolated Node.js catalog-validation tests and included them in the maintenance CI workflow. CI result is pending at the time of this changelog update.
+- No production Firestore access, supplier API request, Firebase deployment, Render configuration change, or PR merge was performed.
+- Render service metadata still points to the private GitHub repository on `main`; private-repository clone access has not yet been proven by a new deployment, and no deployment was triggered.

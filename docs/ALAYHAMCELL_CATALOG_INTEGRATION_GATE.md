@@ -24,10 +24,10 @@ Static inspection confirms:
 - The admin approval component reads/writes draft and approved JSON files, and explicitly treats approval as an internal review/export step. It does not provision Firestore services.
 - The customer storefront loads its catalog from the Render `/api/store/services` endpoint, with a browser-local cache fallback.
 - While `CATALOG_OPERATIONS_PAUSED` is true, the Render public catalog endpoint does not query Firestore and returns 503 if the process has no in-memory catalog snapshot. The frontend does not refresh the catalog while paused.
-- The customer order gateway reads `services/{serviceId}` inside its Firestore transaction. It refuses the order if the service document, customer profile, or wallet is missing.
+- In the legacy mode, the customer order gateway reads `services/{serviceId}` inside its Firestore transaction. A new approved-catalog mode can instead resolve the product from a validated private GitHub snapshot and deliberately does not read or recreate a `services` document. That mode is disabled by default.
 - The order transaction also depends on the service's sale price, currency, package quantity, provider product ID/type, supplier parameter schema, quantity constraints, availability flags and optional fees/minimums. It reserves wallet funds, writes the order/counter/lock records, and only then dispatches the supplier order.
 
-Therefore, simply serving approved JSON to customers would make products visible without making the existing purchase transaction capable of safely validating and charging for them. Automatically recreating the deleted `services` collection from the approval file is not an acceptable implicit side effect.
+Serving approved JSON without changing the purchase gateway would be unsafe. The maintenance branch now includes a separate, disabled-by-default path that maps approved products to a server-owned private service record and uses that record in the wallet/order transaction. It does not recreate the deleted `services` collection. This implementation still requires full purchase-state emulator coverage and a future explicitly approved deployment before it can be used in production.
 
 ## 3. Safe integration architecture requirements
 
@@ -67,3 +67,19 @@ All of these tests must run against local/demo fixtures or emulators. They must 
 - GitHub repository visibility was changed by the owner to private and verified through repository metadata.
 - No production Firestore operation, supplier API request, Firebase deployment, Render live configuration change, or PR merge was performed for this review.
 - PR #36 remains an unmerged maintenance proposal. This document does not authorize merge, deployment, repository visibility changes, history rewriting, or deletion of catalog data.
+
+
+## 6. Implemented behind a disabled feature flag
+
+The maintenance branch now contains the following implementation, without enabling it on Render:
+
+- `APPROVED_CATALOG_MODE_ENABLED` defaults to false. No Render environment variable was changed.
+- When explicitly enabled, `GET /api/store/services` reads only the validated approved file from the private GitHub repository, caches the parsed snapshot in memory for 60 seconds, and returns a sanitized customer view. This branch does not query or write Firestore's `services` collection.
+- Approved supplier product IDs map to deterministic SHA-256 internal service IDs. Supplier product IDs and supplier costs stay in the server-side record; they are not returned to customers.
+- The order gateway resolves the same approved snapshot and uses its private product record inside the existing Firestore wallet/order transaction. In this mode it does not read or create `services/{serviceId}`; it records the approved catalog revision on each order.
+- A per-customer custom sale price cannot undercut the approved supplier cost in this mode. Existing reservation, idempotency, active-order lock, and supplier dispatch paths remain in place.
+- Saving a new approved file invalidates the process-local snapshot after GitHub confirms the write.
+
+**Important limitation:** when this flag is enabled, the customer catalog endpoint returns the approved AlayhamCell catalog as the complete catalog response. It does not merge legacy/manual services or other providers. Do not enable it until the approved file contains every product intended for customer visibility, or a separately designed multi-source catalog is implemented. The flag is not enabled and production remains unchanged.
+
+The mapper and validation logic have unit tests. Full emulator tests for the complete approved-catalog order transaction, concurrency, wallet reservation settlement, and supplier accept/wait/reject/timeout paths are still required before any production activation.

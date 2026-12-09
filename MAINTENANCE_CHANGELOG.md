@@ -82,3 +82,14 @@ The new pull-request workflow has not run on this PR because GitHub only activat
 - Draft reads no longer call the supplier profile API. Currency defaults to TRY if no supported Render currency override is configured.
 - Added approved-catalog mapper tests and the separate frontend build-time opt-in. GitHub Actions run #48395674816 passed: backend syntax, all 16 catalog unit tests, all 38 Firestore emulator rules tests, and the TypeScript/Vite production build.
 - No Render environment variables, production Firebase resources, supplier API, Firebase deployments, or PR merge were changed/performed.
+
+
+## 2026-12-09 — Purchase lifecycle hardening and Vercel branch guard
+
+- Extracted wallet reservation, supplier status transitions, terminal settlement, and idempotent dispatch decisions into a shared tested lifecycle module used by the Render order gateway and admin completion flow.
+- Added guards so API orders cannot progress or settle after their reservation is no longer held; confirmed supplier acceptance cannot be downgraded by later ambiguous wait/timeout responses.
+- Supplier rejection now releases only the matching held reservation and only deletes the lock when it belongs to the same active order. Repeated terminal status notifications are no-ops.
+- Supplier status parsing now matches the requested `order_uuid`; conflicting or unrelated supplier statuses become unknown. HTTP error responses are never treated as valid purchase/check outcomes. Terminal orders no longer call the supplier status endpoint.
+- Added 35 pure lifecycle/catalog tests and 3 Firestore Emulator lifecycle scenarios (reserve/wait/accept/capture, reject/release, timeout/idempotency). Full CI validation is pending at the time of this changelog update.
+- Vercel project Ignored Build Step now returns exit code 0 only for `maintenance/store-hardening-2026-12-09` (Vercel skips on exit 0), and `vercel.json` sets `git.deploymentEnabled` false for that exact branch. Other branches remain enabled. No Vercel deployment was started.
+- No production Firebase reads/writes/deletes, supplier API calls, Render deploy/config changes, Firebase deploy, or PR merge were performed.

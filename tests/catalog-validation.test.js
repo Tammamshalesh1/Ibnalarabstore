@@ -93,3 +93,21 @@ test("requires the expected provider and approved pricing policy", () => {
   assert.equal(validateCatalogPayload("approved", missingPricing), false);
   assert.equal(validateCatalogPayload("approved", badPercent), false);
 });
+
+
+test("accepts structured supplier parameter and quantity option definitions", () => {
+  const structured = draft();
+  structured.products[0].params = [
+    { name: "Player ID", type: "text", required: true },
+    { name: "Server", type: "select", options: ["EU", "US"] }
+  ];
+  structured.products[0].qtyValues = [{ value: 1, label: "1" }, { value: 5, label: "5" }];
+  assert.equal(validateCatalogPayload("draft", structured), true);
+});
+
+test("still rejects invalid quantity ranges and secret keys in structured options", () => {
+  const badRange = draft(); badRange.products[0].qtyValues = { min: 10, max: 1 };
+  const badSecret = draft(); badSecret.products[0].params = [{ name: "ID", api_token: "secret" }];
+  assert.equal(validateCatalogPayload("draft", badRange), false);
+  assert.equal(validateCatalogPayload("draft", badSecret), false);
+});

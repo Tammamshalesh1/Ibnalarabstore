@@ -16,6 +16,9 @@ on:
       - main
     paths:
       - "bot.js"
+      - "catalog-validation.js"
+      - "tests/**"
+      - "package.json"
       - "platform/**"
       - ".github/workflows/maintenance-validation.yml"
   workflow_dispatch:

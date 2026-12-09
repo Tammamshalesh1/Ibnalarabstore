@@ -2,6 +2,7 @@ const { Telegraf } = require("telegraf");
 const express = require("express");
 const crypto = require("crypto");
 const { validateCatalogPayload } = require("./catalog-validation");
+const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -11,6 +12,8 @@ const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
 const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf";
 const CATALOG_OPERATIONS_PAUSED = true;
+// Explicit, disabled-by-default mode: serve and purchase only from the approved private GitHub catalog.
+const APPROVED_CATALOG_MODE_ENABLED = process.env.APPROVED_CATALOG_MODE_ENABLED === "true";
 // Temporarily stop non-essential background Firestore polling while project quota is protected.
 const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;
 // Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
@@ -44,6 +47,8 @@ const storeAdminReadLimits = new Map();
 // The last good in-process snapshot is retained if Firestore temporarily exhausts quota.
 const publicServicesCache = { expiresAt: 0, data: null, pending: null };
 const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
+const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null };
+const APPROVED_CATALOG_CACHE_MS = 60 * 1000;
 const PUBLIC_CATALOG_CHUNK_SIZE = 200;
 const PUBLIC_SERVICE_FIELDS = [
   // Keep only the provider flags and customer input schema required by the
@@ -110,11 +115,47 @@ async function readPublishedPublicServicesCatalog() {
   }
   return snaps.flatMap(snap => snap.get("services"));
 }
+async function getApprovedCatalogSnapshot() {
+  if (approvedCatalogCache.snapshot && Date.now() < approvedCatalogCache.expiresAt) return approvedCatalogCache.snapshot;
+  if (!approvedCatalogCache.pending) {
+    approvedCatalogCache.pending = (async () => {
+      const stored = await readCatalogFile("approved");
+      const snapshot = buildApprovedCatalogSnapshot(stored.payload);
+      approvedCatalogCache.snapshot = snapshot;
+      approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+      return snapshot;
+    })();
+  }
+  const pending = approvedCatalogCache.pending;
+  try {
+    return await pending;
+  } catch (err) {
+    if (approvedCatalogCache.snapshot && approvedCatalogCache.snapshot.services.length) return approvedCatalogCache.snapshot;
+    throw err;
+  } finally {
+    if (approvedCatalogCache.pending === pending) approvedCatalogCache.pending = null;
+  }
+}
+
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
-  res.setHeader("Cache-Control", CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=300, stale-while-revalidate=3600");
+  res.setHeader("Cache-Control", APPROVED_CATALOG_MODE_ENABLED ? "public, max-age=60, stale-while-revalidate=300" : CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=300, stale-while-revalidate=3600");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  if (APPROVED_CATALOG_MODE_ENABLED) {
+    // This path is GitHub-backed and read-only: it never queries or writes Firestore services.
+    try {
+      const snapshot = await getApprovedCatalogSnapshot();
+      if (!snapshot.services.length) return res.status(503).json({ ok: false, paused: true, error: "لا توجد منتجات معتمدة ومفعّلة للنشر حالياً." });
+      return res.status(200).json({
+        ok: true, data: snapshot.services.map(item => item.publicService),
+        catalogRevision: snapshot.revision, source: "approved-private-catalog"
+      });
+    } catch (err) {
+      console.error("Approved private catalog read failed:", err.statusCode || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر تحميل الكتالوج المعتمد من المصدر الخاص. لم يتم الوصول إلى Firestore." });
+    }
+  }
   if (CATALOG_OPERATIONS_PAUSED) {
     // Preserve any in-memory snapshot and never access Firestore in paused mode.
     if (Array.isArray(publicServicesCache.data) && publicServicesCache.data.length > 0) {
@@ -433,6 +474,19 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
   }
   if (!serviceId || serviceId.length > 180) return res.status(400).json({ ok: false, error: "الخدمة المحددة غير صالحة." });
   const orderRef = db.collection("orders").doc(requestId);
+  let approvedCatalogEntry = null;
+  let approvedCatalogRevision = null;
+  if (APPROVED_CATALOG_MODE_ENABLED) {
+    try {
+      const snapshot = await getApprovedCatalogSnapshot();
+      approvedCatalogEntry = snapshot.services.find(item => item.id === serviceId) || null;
+      approvedCatalogRevision = snapshot.revision;
+      if (!approvedCatalogEntry) return res.status(404).json({ ok: false, error: "المنتج غير موجود ضمن القائمة المعتمدة أو لم يعد متاحاً." });
+    } catch (err) {
+      console.warn("Approved catalog order lookup failed:", err.statusCode || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر التحقق من القائمة المعتمدة. لم يتم إنشاء الطلب أو حجز أي مبلغ." });
+    }
+  }
   try {
     const prepared = await db.runTransaction(async tx => {
       const existingSnap = await tx.get(orderRef);
@@ -447,8 +501,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const counterRef = db.collection("counters").doc("orders");
       const lockId = crypto.createHash("sha256").update(uid + ":" + serviceId).digest("hex");
       const lockRef = db.collection("supplierOrderLocks").doc(lockId);
+      const serviceRead = approvedCatalogEntry ? Promise.resolve(null) : tx.get(serviceRef);
       const [serviceSnap, userSnap, walletSnap, counterSnap, lockSnap] = await Promise.all([
-        tx.get(serviceRef), tx.get(userRef), tx.get(walletRef), tx.get(counterRef), tx.get(lockRef)
+        serviceRead, tx.get(userRef), tx.get(walletRef), tx.get(counterRef), tx.get(lockRef)
       ]);
       if (lockSnap.exists && lockSnap.get("activeOrderId")) {
         const activeOrderRef = db.collection("orders").doc(String(lockSnap.get("activeOrderId")));
@@ -457,8 +512,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
           throw new Error("لديك طلب سابق لهذه الخدمة ما زال قيد المعالجة أو لم تتأكد نتيجته. لن نكرر الشراء؛ انتظر تحديث حالة الطلب.");
         }
       }
-      if (!serviceSnap.exists || !userSnap.exists || !walletSnap.exists) throw new Error("بيانات الخدمة أو العميل أو المحفظة غير مكتملة.");
-      const service = serviceSnap.data(), user = userSnap.data(), wallet = walletSnap.data();
+      if ((!approvedCatalogEntry && !serviceSnap.exists) || !userSnap.exists || !walletSnap.exists) throw new Error("بيانات الخدمة أو العميل أو المحفظة غير مكتملة.");
+      const service = approvedCatalogEntry ? approvedCatalogEntry.privateService : serviceSnap.data();
+      const user = userSnap.data(), wallet = walletSnap.data();
       if (service.provider !== "alayhamcell" || service.enabled !== true ||
           service.supplierAvailable !== true || service.supplierOrderable !== true || service.supplierUnavailable === true) {
         throw new Error("الخدمة غير متاحة حالياً لدى المورد.");
@@ -554,6 +610,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         fulfillment: "api", currency, status: "processing",
         supplierStatus: "dispatching", supplierOrderUuid: requestId,
         supplierProductId: productId, supplierProductType: productType,
+        ...(approvedCatalogRevision ? { catalogRevision: approvedCatalogRevision, catalogSource: "approved-private-catalog" } : {}),
         supplierParams: safeParams, createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });

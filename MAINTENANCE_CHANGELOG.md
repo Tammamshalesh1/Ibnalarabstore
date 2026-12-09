@@ -8,10 +8,11 @@ This branch contains source-code changes only. It does not deploy, merge to `mai
 - Client-side guards prevent the admin UI from requesting service counts or deletions while the pause flag is enabled.
 - The public catalog response now excludes supplier product IDs, supplier costs, internal supplier status, and other buy-side metadata. It retains only the provider flags and parameter/quantity schema required by the customer checkout UI.
 - Firestore service documents are readable only by administrators. Customer order creation still validates the service document inside the security rules.
+- Service schema validation accepts documented legacy fields (`sourceCatalog`, `pricingNote`, supplier image metadata) and safe zero-priced entries only when disabled or explicitly configured for custom amounts.
 - The admin services screen now loads service documents manually in pages of 50 through an authenticated server endpoint; no full-collection listener or automatic scan is used.
 - Wallet documents are restricted to known fields and bounded nonnegative TRY/USD/SYP balance, debt, and reservation maps. Wallet ledger writes are restricted to an explicit schema and validated amount/currency/actor fields; ledger records remain immutable.
 - Supplier order locks can only be deleted by an administrator in the same transaction that moves the corresponding order to a terminal state. The admin completion flow releases the lock atomically.
-- Customers can manually request a status check for their own in-progress supplier orders; no background polling is enabled, so supplier checks and their associated reads happen only on an explicit click.
+- Customers can manually request a status check for their own in-progress supplier orders; each order check is limited to once every 30 seconds. General customer API throttling occurs before the profile document read. Background polling remains disabled, so supplier checks and their associated reads happen only on an explicit click.
 - Public exchange-rate and daily-stat documents are fetched once per browser session rather than held as global snapshot listeners.
 - Customer favorites and pending-deposit listeners are active only on the pages that need them.
 - New supplier services use the configured global margin (20% fallback) or per-service margin. Existing customer sale prices are preserved during sync, so manual prices are not overwritten.
@@ -20,7 +21,9 @@ This branch contains source-code changes only. It does not deploy, merge to `mai
 - Catalog JSON writes are directed to the separate `catalog-data` branch instead of `main`, preventing each catalog edit from triggering Render's main-branch auto-deploy.
 - Added optional reCAPTCHA Enterprise App Check initialization and setup instructions; Firebase Console enforcement remains a separate owner action.
 - Pinned the backend and storefront Node.js runtime to 22.x.
-- Added a pull-request-only validation workflow for backend syntax, Firestore rules emulator tests, and the storefront build. It has no production deploy step.
+- Split the storefront production bundle into Firebase, React, and icon chunks to address the oversized single JavaScript bundle.
+- Added a CI dependency-audit report that lists npm advisories without applying forced or potentially breaking upgrades.
+- Added a validation workflow for backend syntax, Firestore rules emulator tests, dependency advisories, and the storefront build. It has no production deploy step.
 
 ## Safety state
 

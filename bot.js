@@ -3,7 +3,7 @@ const express = require("express");
 const crypto = require("crypto");
 const { validateCatalogPayload } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
-const { planWalletReservation, planSupplierStatusTransition, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
+const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -348,24 +348,7 @@ app.use("/api/store", (req, res, next) => {
 });
 
 function normalizeAlayhamStatus(payload, orderUuid) {
-  const wanted = String(orderUuid || "");
-  const found = [];
-  const seen = new Set();
-  function visit(value, depth) {
-    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
-    seen.add(value);
-    if (Array.isArray(value)) { for (const item of value) visit(item, depth + 1); return; }
-    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? "");
-    const status = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
-    if (status && (!wanted || !id || id === wanted)) found.push(status);
-    for (const child of Object.values(value)) visit(child, depth + 1);
-  }
-  visit(payload, 0);
-  const status = found.find(value => ["reject", "rejected", "wait", "accept", "accepted"].includes(value));
-  if (!status) return "unknown";
-  if (status === "rejected") return "reject";
-  if (status === "accepted") return "accept";
-  return status;
+  return normalizeSupplierResponseStatus(payload, orderUuid);
 }
 
 async function alayhamRawGet(path) {

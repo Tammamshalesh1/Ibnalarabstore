@@ -135,3 +135,9 @@ test("supplier status parser rejects ambiguous or conflicting responses", () => 
   assert.equal(normalizeSupplierResponseStatus([{ status: "accept" }, { status: "reject" }], "wanted-order"), "unknown");
   assert.equal(normalizeSupplierResponseStatus([{ order_uuid: "wanted-order", status: "wait" }, { order_uuid: "wanted-order", status: "accept" }], "wanted-order"), "unknown");
 });
+
+test("API supplier orders cannot be settled or status-updated without a held reservation", () => {
+  const released = order({ reservationStatus: "released", supplierStatus: "accept" });
+  assert.throws(() => planOrderSettlement(released, wallet(), "completed"), /active wallet reservation/);
+  assert.throws(() => planSupplierStatusTransition(released, wallet(), "wait", "order-500"), /active wallet reservation/);
+});

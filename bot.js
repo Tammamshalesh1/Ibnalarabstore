@@ -298,8 +298,9 @@ app.use("/api/alayhamcell", (req, res, next) => {
 });
 
 function alayhamCurrency() {
-  const value = String(process.env.ALAYHAMCELL_CURRENCY || "").trim().toUpperCase();
-  return ["TRY", "USD", "SYP"].includes(value) ? value : "";
+  // The supplier account and store settlement currency are Turkish lira.
+  const value = String(process.env.ALAYHAMCELL_CURRENCY || "TRY").trim().toUpperCase();
+  return ["TRY", "USD", "SYP"].includes(value) ? value : "TRY";
 }
 
 

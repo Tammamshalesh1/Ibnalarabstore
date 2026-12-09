@@ -4,7 +4,7 @@ This branch contains source-code changes only. It does not deploy, merge to `mai
 
 ## Implemented in this branch
 
-- Server-side hard stop for every `/api/admin/services/deletion/*` and `/api/admin/services/import/*` route while catalog operations are paused. The stop runs before administrator authentication reads, so blocked requests do not query Firestore.
+- Server-side hard stop for every `/api/admin/services/deletion/*` route by default (requires a separate explicit `ALLOW_IRREVERSIBLE_SERVICE_DELETE=true` opt-in even if catalog pause is later lifted), and for every `/api/admin/services/import/*` route while catalog operations are paused. The stop runs before administrator authentication reads, so blocked requests do not query Firestore.
 - Client-side guards prevent the admin UI from requesting service counts or deletions while the pause flag is enabled.
 - The public catalog response now excludes supplier product IDs, supplier costs, internal supplier status, and other buy-side metadata. It retains only the provider flags and parameter/quantity schema required by the customer checkout UI.
 - Firestore service documents are readable only by administrators. Customer order creation still validates the service document inside the security rules.

@@ -2,5 +2,10 @@
   "framework": "vite",
   "installCommand": "cd platform && npm install",
   "buildCommand": "cd platform && npm run build",
-  "outputDirectory": "platform/dist"
+  "outputDirectory": "platform/dist",
+  "git": {
+    "deploymentEnabled": {
+      "maintenance/store-hardening-2026-12-09": false
+    }
+  }
 }

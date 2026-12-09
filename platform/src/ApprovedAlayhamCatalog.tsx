@@ -27,7 +27,7 @@ type ApprovedProduct = CatalogProduct & {
 const money = (value: number, currency: string) =>
   new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(value) + " " + currency;
 
-function parseProducts(payload: any, supplierCurrency = ""): CatalogProduct[] {
+function parseProducts(payload: any, _supplierCurrency = "TRY"): CatalogProduct[] {
   const rows = Array.isArray(payload) ? payload
     : Array.isArray(payload?.products) ? payload.products
     : Array.isArray(payload?.data) ? payload.data
@@ -39,7 +39,9 @@ function parseProducts(payload: any, supplierCurrency = ""): CatalogProduct[] {
     // price and base_price as a separate reference/base value. Never substitute one
     // for the other.
     const priceValue = item?.price ?? item?.supplierPrice ?? item?.supplier_price;
-    const currency = String(item?.currency || item?.currency_code || item?.currencyCode || item?.supplierCurrency || item?.supplier_currency || supplierCurrency || "").trim().toUpperCase();
+    // The AlayhamCell supplier account and its saved catalog are denominated in TRY.
+    // Keep this account-level currency authoritative even when older product rows omit it.
+    const currency = "TRY";
     const supplierPrice = Number(priceValue);
     const name = String(item?.name ?? item?.title ?? item?.product_name ?? "").trim();
     const key = id || "missing-" + index;
@@ -70,7 +72,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [mode, setMode] = useState<"global" | "per_product">("global");
-  const [globalPercent, setGlobalPercent] = useState("");
+  const [globalPercent, setGlobalPercent] = useState("20");
   const [productPercents, setProductPercents] = useState<Record<string, string>>({});
   const [customerPriceOverrides, setCustomerPriceOverrides] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
@@ -120,10 +122,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       });
       const result = await response.json();
       if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كتالوج المورد.");
-      const supplierCurrency = String(result?.supplierCurrency || "").trim();
+      const supplierCurrency = String(result?.supplierCurrency || "TRY").trim().toUpperCase() || "TRY";
       const parsed = parseProducts(result.data, supplierCurrency);
       if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
-      setProducts(parsed); setSelectedIds([]); setProductPercents({}); setCustomerPriceOverrides({}); setExistingCount(0);
+      setProducts(parsed); setSelectedIds([]); setMode("global"); setGlobalPercent(current => current.trim() ? current : "20"); setProductPercents({}); setCustomerPriceOverrides({}); setExistingCount(0);
       const currencySource = result?.currencySource === "api_profile" ? "استجابة الملف الشخصي من API"
         : result?.currencySource === "api_products" ? "استجابة المنتجات من API"
         : result?.currencySource === "account_setting" ? "إعداد عملة الحساب على Render (مبني على الرمز الظاهر بحساب المورد)" : "غير متاح";
@@ -138,10 +140,12 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     setError(""); setNotice("");
     try {
       const payload = JSON.parse(await file.text());
-      const parsed = parseProducts(payload);
+      const parsed = parseProducts(payload, "TRY");
       if (!parsed.length) throw new Error("لم أجد قائمة منتجات مفهومة داخل الملف.");
       setProducts(parsed);
       setSelectedIds([]);
+      setMode("global");
+      setGlobalPercent(current => current.trim() ? current : "20");
       setProductPercents({});
       setCustomerPriceOverrides({});
       setExistingCount(0);
@@ -179,7 +183,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
           imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice, basePrice: product.basePrice ?? null,
           currency: product.currency || "", available: product.available,
           productType: product.productType || "", parentId: product.parentId || "",
-          params: product.params ?? null, qtyValues: product.qtyValues ?? null, raw: product.raw || {}
+          params: product.params ?? null, qtyValues: product.qtyValues ?? null
         }))
       };
       const result = await catalogFileRequest("draft", "PUT", payload);
@@ -193,7 +197,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     if (!chosen.length) { setError("حدد المنتجات التي وافقت عليها."); return; }
     const invalid: string[] = [];
     const approved = chosen.map(product => {
-      const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
+      const rawPercent = mode === "global" ? globalPercent : (productPercents[product.id] ?? "");
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
       const computedCustomerPrice = overrideRaw == null || overrideRaw.trim() === ""
@@ -216,7 +220,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const missingCurrency = chosen.filter(product => !product.currency).map(product => product.name || product.id);
       const missingPrice = chosen.filter(product => !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0).map(product => product.name || product.id);
       const missingProfit = chosen.filter(product => {
-        const raw = mode === "global" ? globalPercent : productPercents[product.id];
+        const raw = mode === "global" ? globalPercent : (productPercents[product.id] ?? "");
         const value = Number(raw);
         return raw == null || raw.trim() === "" || !Number.isFinite(value) || value < 0 || value > 500;
       }).map(product => product.name || product.id);
@@ -242,7 +246,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     setLoading(true); setError(""); setNotice("");
     try {
       const result = await catalogFileRequest(kind, "GET");
-      const supplierCurrency = kind === "draft" ? String(result?.supplierCurrency || "").trim() : "";
+      const supplierCurrency = kind === "draft" ? (String(result?.supplierCurrency || "TRY").trim().toUpperCase() || "TRY") : "TRY";
       const currencySource = kind === "draft" ? String(result?.currencySource || "unavailable") : "";
       const parsed = parseProducts(result.data, supplierCurrency);
       if (kind === "approved" && parsed.length === 0) {
@@ -259,11 +263,15 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         setMode(pricing.mode === "per_product" ? "per_product" : "global");
         if (pricing.globalProfitPercent != null) setGlobalPercent(String(pricing.globalProfitPercent));
       }
-      if (kind === "draft") setCustomerPriceOverrides({});
+      if (kind === "draft") {
+        setCustomerPriceOverrides({});
+        setMode("global");
+        setGlobalPercent(current => current.trim() ? current : "20");
+      }
       setNotice(kind === "draft"
         ? "تم تحميل " + parsed.length + " منتجاً من قائمة المراجعة الخاصة على GitHub. " +
-          (supplierCurrency ? "العملة (" + supplierCurrency + ") — المصدر: " + (currencySource === "api_profile" ? "استجابة API" : currencySource === "api_products" ? "بيانات المنتجات من API" : currencySource === "server_default" ? "العملة الافتراضية الثابتة على الخادم (TRY)" : "إعداد عملة الحساب على Render").toString() + ". تم تعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
-            : "تعذر تحديد عملة حساب المورد من رد الملف الشخصي؛ لم تُخمن أي عملة. لن يمكن اعتماد منتج بلا عملة.")
+          (supplierCurrency ? "العملة (" + supplierCurrency + ") — المصدر: " + (currencySource === "api_profile" ? "استجابة API" : currencySource === "api_products" ? "بيانات المنتجات من API" : currencySource === "server_default" || currencySource === "unavailable" ? "العملة الافتراضية المعتمدة للمتجر (TRY)" : "إعداد عملة الحساب على Render").toString() + ". تم تعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
+            : "تم استخدام عملة حساب المورد المعتمدة TRY للمنتجات التي لم تتضمن رمز عملة.")
         : "تم تحميل " + parsed.length + " منتجاً من ملف المنتجات المعتمدة الخاص على GitHub.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل القائمة المحفوظة."); }
     finally { setLoading(false); }
@@ -275,7 +283,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     if (!chosen.length) { setError("حدد منتجاً واحداً على الأقل."); return; }
     const invalid: string[] = [];
     const approved: ApprovedProduct[] = chosen.map(product => {
-      const rawPercent = mode === "global" ? globalPercent : productPercents[product.id];
+      const rawPercent = mode === "global" ? globalPercent : (productPercents[product.id] ?? "");
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
       const computedCustomerPrice = overrideRaw == null || overrideRaw.trim() === ""
@@ -312,7 +320,9 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         basePrice: product.basePrice ?? null,
         currency: product.currency,
         customerPrice: product.customerPrice,
-        ...(mode === "per_product" ? { profitPercent: product.profitPercent } : {}),
+        // Keep the resolved margin on every product: server validation requires it
+        // even when the selected policy is global, while pricing.mode records the policy.
+        profitPercent: product.profitPercent,
         available: product.available,
         productType: product.productType || "",
         parentId: product.parentId || "",
@@ -348,7 +358,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       </div>
       {mode === "global" ? <label>نسبة الربح العامة (%)<input type="number" min="0" max="500" step="0.01" value={globalPercent} onChange={event => setGlobalPercent(event.target.value)} placeholder="مثال: 20" /></label>
         : <p className="muted">أدخل نسبة الربح بجانب كل منتج تريد اعتماده. لا تُستخدم النسبة العامة في هذا الوضع.</p>}
-      <p className="muted">سعر العميل = سعر المورد × (1 + نسبة الربح ÷ 100). عملة المنتج تبقى كما وردت من المورد، ولا يوجد تحويل عملات.</p>
+      <p className="muted">سعر العميل = سعر المورد × (1 + نسبة الربح ÷ 100). العملة الافتراضية المؤكدة لحساب المورد هي TRY؛ وتُستخدم تلقائياً إذا خلا سجل المنتج من رمز العملة.</p>
     </section>
     <section className="page-card">
       <h4>استعراض واختيار المنتجات</h4>

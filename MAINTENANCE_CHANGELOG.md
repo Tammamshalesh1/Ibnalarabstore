@@ -1,0 +1,41 @@
+# Store maintenance changes (2026-12-09)
+
+This branch contains source-code changes only. It does not deploy, merge to `main`, read or write production Firestore, call the supplier API, run catalog synchronization, or alter customer data.
+
+## Implemented in this branch
+
+- Server-side hard stop for every `/api/admin/services/deletion/*` and `/api/admin/services/import/*` route while catalog operations are paused. The stop runs before administrator authentication reads, so blocked requests do not query Firestore.
+- Client-side guards prevent the admin UI from requesting service counts or deletions while the pause flag is enabled.
+- The public catalog response now excludes supplier product IDs, supplier costs, internal supplier status, and other buy-side metadata. It retains only the provider flags and parameter/quantity schema required by the customer checkout UI.
+- Firestore service documents are readable only by administrators. Customer order creation still validates the service document inside the security rules.
+- Wallet ledger writes are restricted to an explicit schema and validated amount/currency/actor fields; ledger records remain immutable.
+- Supplier order locks can only be deleted by an administrator in the same transaction that moves the corresponding order to a terminal state. The admin completion flow releases the lock atomically.
+- Public exchange-rate and daily-stat documents are fetched once per browser session rather than held as global snapshot listeners.
+- Customer favorites and pending-deposit listeners are active only on the pages that need them.
+- New supplier services use the configured global margin (20% fallback) or per-service margin. Existing customer sale prices are preserved during sync, so manual prices are not overwritten.
+- Heavy Telegram-wide audit, user enumeration, and full backup commands are disabled by default. They require the explicit Render environment variable `ALLOW_HEAVY_ADMIN_READS=true` for a planned maintenance window.
+- Telegram administrative commands are restricted to the configured private chat; group chats are rejected.
+- Catalog JSON writes are directed to the separate `catalog-data` branch instead of `main`, preventing each catalog edit from triggering Render's main-branch auto-deploy.
+- Added a pull-request-only validation workflow for backend syntax, Firestore rules emulator tests, and the storefront build. It has no production deploy step.
+
+## Safety state
+
+- `CATALOG_OPERATIONS_PAUSED` remains enabled in the app and server.
+- `FIRESTORE_BACKGROUND_POLLING_PAUSED` remains enabled.
+- No supplier import or synchronization was run.
+- No Firestore production operation was run.
+- No Firebase Rules, Hosting, or Functions deployment was run.
+- No Render environment variable or live service configuration was changed.
+- No pull request was merged.
+
+## Validation still required
+
+The new pull-request workflow must complete successfully before these changes can be considered validated. The emulator suite is intentionally local/demo-only. A successful CI run is not a production deployment.
+
+## Known follow-up work
+
+- App Check requires a site key and Firebase Console configuration; it must be completed with the owner's project settings before enforcement.
+- The file-based approved catalog remains a review/export artifact and is not yet the customer storefront's source of truth. The Firestore `services` catalog and the GitHub approval JSON workflow still need one deliberate, tested publishing path.
+- The storefront has no proof of a current production catalog after the owner's earlier deletion of `services`; production data was not queried to avoid consuming quota.
+- The customer storefront still relies on its last local cache while catalog operations are paused. A new browser with no saved catalog cannot load products until a safe, approved catalog source is restored.
+- Deployment and rules publication require a separate, explicit production approval after review.

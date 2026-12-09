@@ -1884,6 +1884,13 @@ function alayhamImageUrl(item) {
 async function syncAlayhamcellCatalog() {
   if (CATALOG_OPERATIONS_PAUSED) return;
   if (alayhamSyncRunning || !db || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  // A second, server-managed pause protects against accidentally flipping the
+  // code constant without explicitly authorizing catalog writes in Firestore.
+  const control = await db.collection("adminSettings").doc("catalogControl").get();
+  if (!control.exists || control.get("paused") !== false) {
+    console.warn("AlayhamCell sync remains blocked: server-managed catalogControl.paused is not false.");
+    return;
+  }
   alayhamSyncRunning = true;
   const startedAt = Date.now();
   try {

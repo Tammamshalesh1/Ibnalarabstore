@@ -48,9 +48,7 @@ const PUBLIC_SERVICE_FIELDS = [
   "name", "category", "storeCategory", "description", "imageUrl", "catalogVisible",
   "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
   "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
-  "provider", "supplierProductId", "supplierProductType", "supplierParams",
-  "supplierQtyValues", "supplierAvailable", "supplierUnavailable",
-  "supplierOrderable", "supplierStatus"
+  "provider"
 ];
 function toPublicService(id, source) {
   const safe = { id };
@@ -158,14 +156,16 @@ async function requireStoreAdmin(req, res, next) {
     const match = authorization.match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "Authentication required." });
     const decoded = await admin.auth().verifyIdToken(match[1]);
+    const now = Date.now();
+    const previous = storeAdminReadLimits.get(decoded.uid) || 0;
+    // Reject repeated admin requests before the Firestore role lookup to avoid
+    // turning the authorization check itself into a quota-amplification path.
+    if (now - previous < 1500) return res.status(429).json({ ok: false, error: "Please wait before trying again." });
+    storeAdminReadLimits.set(decoded.uid, now);
     const userDoc = await db.collection("users").doc(decoded.uid).get();
     if (!userDoc.exists || !["admin", "Admin"].includes(userDoc.get("role"))) {
       return res.status(403).json({ ok: false, error: "Administrator access required." });
     }
-    const now = Date.now();
-    const previous = storeAdminReadLimits.get(decoded.uid) || 0;
-    if (now - previous < 1500) return res.status(429).json({ ok: false, error: "Please wait before trying again." });
-    storeAdminReadLimits.set(decoded.uid, now);
     req.storeAdminUid = decoded.uid;
     next();
   } catch (err) {
@@ -226,14 +226,15 @@ async function requireStoreCustomer(req, res, next) {
     const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "سجّل الدخول أولاً." });
     const decoded = await admin.auth().verifyIdToken(match[1]);
+    const now = Date.now();
+    const previous = storeOrderRateLimits.get(decoded.uid) || 0;
+    // Apply per-user throttling before reading the profile document.
+    if (now - previous < 900) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل إرسال طلب آخر." });
+    storeOrderRateLimits.set(decoded.uid, now);
     const userSnap = await db.collection("users").doc(decoded.uid).get();
     if (!userSnap.exists || userSnap.get("disabled") === true) {
       return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
     }
-    const now = Date.now();
-    const previous = storeOrderRateLimits.get(decoded.uid) || 0;
-    if (now - previous < 900) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل إرسال طلب آخر." });
-    storeOrderRateLimits.set(decoded.uid, now);
     req.storeUid = decoded.uid;
     next();
   } catch (err) {
@@ -1195,7 +1196,10 @@ app.post("/api/admin/services/deletion/execute", requireStoreAdmin, async (req, 
  * Returns product-type counts and a few supplier-field samples for safe mapping.
  * Never creates services, sends supplier orders, or changes customer balances.
  */
-app.get("/api/alayhamcell/catalog-audit", requireStoreAdmin, async (_req, res) => {
+app.get("/api/alayhamcell/catalog-audit", (req, res, next) => {
+  if (CATALOG_OPERATIONS_PAUSED) return res.status(423).json({ ok: false, paused: true, error: "تدقيق كتالوج المورد متوقف لحماية حصة Firebase." });
+  next();
+}, requireStoreAdmin, async (_req, res) => {
   if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
   try {
     const snapshot = await db.collection("supplierCatalogStaging")

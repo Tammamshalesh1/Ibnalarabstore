@@ -46,6 +46,8 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          VITE_APPROVED_CATALOG_MODE_ENABLED: "true"
 
       - name: Authenticate to Google Cloud
         if: ${{ inputs.deploy_production == true || contains(github.event.head_commit.message, '[deploy-hosting]') }}
@@ -56,4 +58,4 @@ jobs:
       - name: Deploy Hosting
         if: ${{ inputs.deploy_production == true || contains(github.event.head_commit.message, '[deploy-hosting]') }}
         run: firebase deploy --only hosting --project ibnalarabstore-d92cf
-# Rebuild Hosting after the secure AlayhamCell checkout update.
+# Enable the approved, read-only private catalog in the Firebase Hosting build.

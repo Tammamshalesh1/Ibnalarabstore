@@ -382,7 +382,7 @@ async function alayhamRawGet(path) {
     const text = await response.text();
     let data;
     try { data = JSON.parse(text); } catch (_) { throw new Error("Supplier returned an unreadable response."); }
-    return { httpOk: response.ok, data };
+    return { httpOk: response.ok, httpStatus: response.status, data };
   } finally { clearTimeout(timeout); }
 }
 
@@ -458,6 +458,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     // Supplier documentation supplied for this integration specifies GET for
     // /newOrder/{productId}/params. The browser calls this Render gateway with POST.
     const result = await alayhamRawGet(buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid));
+    if (!result.httpOk) throw new Error("Supplier order endpoint returned HTTP " + result.httpStatus + ".");
     supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
     detail = supplierStatus === "unknown"
       ? "استجابة المورد لا تحتوي حالة معروفة؛ لم نكرر عملية الشراء."
@@ -647,6 +648,7 @@ async function checkAlayhamOrder(orderId, orderData) {
   query.set("uuid", "1");
   try {
     const result = await alayhamRawGet("/client/api/check?" + query.toString());
+    if (!result.httpOk) throw new Error("Supplier status endpoint returned HTTP " + result.httpStatus + ".");
     const supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
     const detail = supplierStatus === "unknown" ? "لم يرسل فحص المورد حالة معروفة." : "Supplier check: " + supplierStatus;
     return await applyAlayhamOrderStatus(orderId, supplierStatus, detail);

@@ -203,6 +203,31 @@ app.use("/api/admin/services", (req, res, next) => {
   next();
 });
 
+// Admin-only, bounded service listing. No realtime listener and no full collection scan.
+app.get("/api/admin/services/list", requireStoreAdmin, async (req, res) => {
+  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+  if (!ensureTargetFirebaseProject(res)) return;
+  const requestedLimit = Number(req.query.limit || 50);
+  const pageSize = Number.isSafeInteger(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+  const cursor = String(req.query.cursor || "").trim();
+  if (cursor && (cursor.length > 150 || /[\\/]/.test(cursor))) {
+    return res.status(400).json({ ok: false, error: "Invalid service page cursor." });
+  }
+  try {
+    let query = db.collection("services")
+      .orderBy(admin.firestore.FieldPath.documentId(), "asc")
+      .limit(pageSize);
+    if (cursor) query = query.startAfter(db.collection("services").doc(cursor));
+    const snapshot = await query.get();
+    const data = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+    const nextCursor = snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1].id : null;
+    return res.status(200).json({ ok: true, data, nextCursor, pageSize, returned: data.length });
+  } catch (err) {
+    console.error("Admin service page read failed:", err.code || err.message);
+    return res.status(503).json({ ok: false, error: "تعذر تحميل صفحة الخدمات. لم يتم تنفيذ أي تعديل." });
+  }
+});
+
 /*
  * AlayhamCell catalog/profile integration.
  * This is intentionally read-only: no newOrder endpoint is exposed here.

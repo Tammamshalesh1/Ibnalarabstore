@@ -1020,22 +1020,25 @@ app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_r
   if (!APPROVED_CATALOG_MODE_ENABLED) {
     return res.status(503).json({ ok: false, error: "نشر كتالوج العملاء غير مفعّل على الخادم حالياً." });
   }
-  approvedCatalogCache.generation++;
-  approvedCatalogCache.snapshot = null;
-  approvedCatalogCache.expiresAt = 0;
-  approvedCatalogCache.pending = null;
   try {
-    const snapshot = await getApprovedCatalogSnapshot();
+    // Read and validate the replacement before touching the last-known-good cache.
+    // A GitHub outage or an empty file must never hide a catalog already being served.
+    const stored = await readCatalogFile("approved");
+    const snapshot = buildApprovedCatalogSnapshot(stored.payload);
     if (!snapshot.services.length) {
       return res.status(409).json({ ok: false, error: "لا توجد منتجات معتمدة في الملف الخاص للنشر." });
     }
+    approvedCatalogCache.generation++;
+    approvedCatalogCache.snapshot = snapshot;
+    approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+    approvedCatalogCache.pending = null;
     return res.status(200).json({
       ok: true, published: true, count: snapshot.services.length,
       revision: snapshot.revision, source: "approved-private-catalog", firestoreAccess: false
     });
   } catch (err) {
     console.warn("Approved customer catalog publish failed:", err.statusCode || err.name || "Error");
-    return res.status(503).json({ ok: false, error: "تعذر تحديث كتالوج العملاء من ملف GitHub المعتمد. لم يتم الوصول إلى Firestore." });
+    return res.status(503).json({ ok: false, error: "تعذر تحديث كتالوج العملاء من ملف GitHub المعتمد. بقيت آخر نسخة صالحة متاحة إن وجدت." });
   }
 });
 

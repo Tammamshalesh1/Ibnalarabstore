@@ -1,3 +1,4 @@
+import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
@@ -2371,52 +2372,30 @@ export default function App() {
         const supplierLockSnap = supplierLockRef ? await tx.get(supplierLockRef) : null;
         if (status === "completed" || status === "rejected") {
           const wallet = walletSnap?.exists() ? walletSnap.data() : {};
-          const currency = String(order.currency);
-          const amount = Number(order.amount);
-          if (!["TRY", "USD", "SYP"].includes(currency) || !Number.isFinite(amount) || amount <= 0) throw new Error("قيمة الطلب أو عملته غير صالحة.");
-          const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-          const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-          const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-          if (order.reservationStatus === "held") {
-            const held = Number(order.reservedAmount ?? amount);
-            const currentReserved = Number(reservedBalances[currency] || 0);
-            if (!Number.isFinite(held) || held !== amount || currentReserved + 0.000001 < held) throw new Error("تعذر مطابقة الحجز مع المحفظة. لم يتم تغيير الطلب أو الرصيد.");
-            reservedBalances[currency] = Math.max(0, currentReserved - held);
-            if (status === "completed") {
-              if ((wallet.walletType || "prepaid") === "prepaid") {
-                if (Number(balances[currency] || 0) + 0.000001 < amount) throw new Error("الرصيد الفعلي لا يغطي المبلغ المحجوز. أوقفنا الإكمال لحماية الحساب.");
-                balances[currency] = Number(balances[currency] || 0) - amount;
-              } else if (wallet.walletType === "postpaid") {
-                const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
-                const limit = Number(wallet.creditLimit || 0);
-                const nextDebt = Number(debts[currency] || 0) + amount;
-                if (limitCurrency !== currency || nextDebt > limit + 0.000001) throw new Error("إكمال الطلب يتجاوز الحد الائتماني.");
-                debts[currency] = nextDebt;
-              } else throw new Error("نوع المحفظة غير معروف.");
-            }
-            tx.update(walletRef, { balances, debts, reservedBalances, updatedAt: serverTimestamp() });
-          } else if (status === "completed") {
-            // Legacy orders created before wallet reservations were introduced.
-            if ((wallet.walletType || "prepaid") === "prepaid") {
-              if (Number(balances[currency] || 0) + 0.000001 < amount) throw new Error("رصيد المستخدم غير كافٍ لإكمال الطلب القديم.");
-              balances[currency] = Number(balances[currency] || 0) - amount;
-            } else {
-              const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
-              const limit = Number(wallet.creditLimit || 0);
-              const nextDebt = Number(debts[currency] || 0) + amount;
-              if (limitCurrency !== currency || nextDebt > limit + 0.000001) throw new Error("الطلب القديم يتجاوز الحد الائتماني المتاح.");
-              debts[currency] = nextDebt;
-            }
-            tx.update(walletRef, { balances, debts, updatedAt: serverTimestamp() });
+          const settlement = planOrderSettlement(order as any, wallet as any, status as "completed" | "rejected");
+          if (settlement.walletPatch) {
+            tx.update(walletRef, { ...settlement.walletPatch, updatedAt: serverTimestamp() });
           }
-          if (status === "completed") {
+          if (settlement.createLedger) {
             const ledgerRef = doc(collection(db, "walletTransactions"));
-            tx.set(ledgerRef, { userId: order.userId, type: "purchase", amount: -amount, currency, description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid });
+            tx.set(ledgerRef, {
+              userId: order.userId, type: "purchase", amount: -settlement.capturedAmount, currency: order.currency,
+              description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid
+            });
             const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
             const sameDay = previousStats.dateKey === istanbulDayKey();
-            tx.set(statsRef, { dateKey: istanbulDayKey(), deposits: sameDay ? Number(previousStats.deposits || 0) : 0, shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1 });
+            tx.set(statsRef, {
+              dateKey: istanbulDayKey(),
+              deposits: sameDay ? Number(previousStats.deposits || 0) : 0,
+              shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1
+            });
           }
-          tx.update(orderRef, { status, reservationStatus: status === "completed" ? "captured" : "released", reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+          tx.update(orderRef, {
+            status,
+            reservationStatus: settlement.reservationStatus,
+            reviewedAt: serverTimestamp(),
+            reviewedBy: user!.uid
+          });
         } else {
           tx.update(orderRef, { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
         }

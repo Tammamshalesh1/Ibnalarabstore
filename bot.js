@@ -826,9 +826,10 @@ async function requireAlayhamCatalogAdmin(req, res, next) {
     const decoded = await admin.auth().verifyIdToken(match[1], true);
     if (!alayhamCatalogAdminUids.has(decoded.uid)) return res.status(403).json({ ok: false, error: "ليس لديك تصريح لقراءة كتالوج المورد." });
     const now = Date.now();
-    const previous = alayhamCatalogReadLimits.get(decoded.uid) || 0;
-    if (now - previous < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل طلب كتالوج المورد مرة أخرى." });
-    alayhamCatalogReadLimits.set(decoded.uid, now);
+    const rateKey = decoded.uid + ":" + req.path;
+    const previous = alayhamCatalogReadLimits.get(rateKey) || 0;
+    if (now - previous < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تكرار العملية نفسها." });
+    alayhamCatalogReadLimits.set(rateKey, now);
     req.alayhamAdminUid = decoded.uid;
     next();
   } catch (err) {
@@ -841,10 +842,10 @@ app.use("/api/admin/alayhamcell", (req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS");
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.sendStatus(204);
-  if (!["GET", "PUT"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  if (!["GET", "PUT", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
   next();
 });
 
@@ -1012,6 +1013,34 @@ for (const kind of ["draft", "approved"]) {
   app.get("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin, (req, res) => handleCatalogFileRead(kind, req, res));
   app.put("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin, (req, res) => handleCatalogFileWrite(kind, req, res));
 }
+
+// Explicit publish action: refreshes the public in-memory snapshot from the approved
+// private GitHub file. This route is allowlist-authenticated and never touches Firestore.
+app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_req, res) => {
+  if (!APPROVED_CATALOG_MODE_ENABLED) {
+    return res.status(503).json({ ok: false, error: "نشر كتالوج العملاء غير مفعّل على الخادم حالياً." });
+  }
+  try {
+    // Read and validate the replacement before touching the last-known-good cache.
+    // A GitHub outage or an empty file must never hide a catalog already being served.
+    const stored = await readCatalogFile("approved");
+    const snapshot = buildApprovedCatalogSnapshot(stored.payload);
+    if (!snapshot.services.length) {
+      return res.status(409).json({ ok: false, error: "لا توجد منتجات معتمدة في الملف الخاص للنشر." });
+    }
+    approvedCatalogCache.generation++;
+    approvedCatalogCache.snapshot = snapshot;
+    approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+    approvedCatalogCache.pending = null;
+    return res.status(200).json({
+      ok: true, published: true, count: snapshot.services.length,
+      revision: snapshot.revision, source: "approved-private-catalog", firestoreAccess: false
+    });
+  } catch (err) {
+    console.warn("Approved customer catalog publish failed:", err.statusCode || err.name || "Error");
+    return res.status(503).json({ ok: false, error: "تعذر تحديث كتالوج العملاء من ملف GitHub المعتمد. بقيت آخر نسخة صالحة متاحة إن وجدت." });
+  }
+});
 
 app.get("/api/alayhamcell/profile", requireStoreAdmin, async (_req, res) => {
   try {

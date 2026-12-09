@@ -30,9 +30,10 @@ function buildPrivateService(product) {
   const productType = String(product.productType).toLowerCase();
   const isAmount = productType === "amount";
   const qtyValues = product.qtyValues ?? null;
-  // Do not enable amount products until the supplier's unit-price basis is confirmed.
-  // Treating a rate as per-1,000 without authoritative documentation could mischarge customers.
-  const orderable = !isAmount;
+  // Only fixed package products are orderable until both amount pricing basis and
+  // specificPackage denomination/quantity mapping are verified against supplier records.
+  // Keep all approved products visible, but never risk charging a multiplied denomination as quantity.
+  const orderable = productType === "package";
   return {
     id: stableServiceId(product.providerProductId),
     provider: "alayhamcell",
@@ -45,7 +46,7 @@ function buildPrivateService(product) {
     supplierAvailable: true,
     supplierUnavailable: false,
     supplierOrderable: orderable,
-    supplierStatus: isAmount ? "pending_price_basis_review" : "available",
+    supplierStatus: isAmount ? "pending_price_basis_review" : productType === "specificpackage" ? "pending_quantity_mapping_review" : "available",
     supplierAutoDisabled: false,
     name: product.name,
     category: product.category,

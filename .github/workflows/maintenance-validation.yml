@@ -71,6 +71,12 @@ jobs:
       - name: Install Firebase CLI for local emulator tests
         run: npm install --global firebase-tools
 
+      - name: Install backend dependencies for HTTP integration
+        run: npm install --no-save --no-package-lock --ignore-scripts
+
+      - name: Run Render order HTTP integration against local Firebase emulators
+        run: firebase emulators:exec --only firestore,auth --project demo-ibnalarabstore --config platform/firebase.json "node --test tests/order-http.integration.test.js"
+
       - name: Run Firestore rules tests on the local demo emulator
         working-directory: platform
         run: npm run test:rules

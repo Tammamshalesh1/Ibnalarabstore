@@ -19,17 +19,9 @@ function buildPrivateService(product) {
   const productType = String(product.productType).toLowerCase();
   const isAmount = productType === "amount";
   const qtyValues = product.qtyValues ?? null;
-  // AlayhamCell amount products use a rate per 1,000 units. Keep the supplier's
-  // min/max quantity constraints and let the storefront calculate rate * qty / 1,000.
-  const amountMin = isAmount && qtyValues && typeof qtyValues === "object" && !Array.isArray(qtyValues)
-    ? Number(qtyValues.min ?? 1) : 1;
-  const amountMax = isAmount && qtyValues && typeof qtyValues === "object" && !Array.isArray(qtyValues)
-    ? Number(qtyValues.max ?? amountMin) : amountMin;
-  const amountRangeValid = !isAmount || (
-    Number.isSafeInteger(amountMin) && amountMin > 0 &&
-    Number.isSafeInteger(amountMax) && amountMax >= amountMin
-  );
-  const orderable = amountRangeValid;
+  // Do not enable amount products until the supplier's unit-price basis is confirmed.
+  // Treating a rate as per-1,000 without authoritative documentation could mischarge customers.
+  const orderable = !isAmount;
   return {
     id: stableServiceId(product.providerProductId),
     provider: "alayhamcell",
@@ -42,12 +34,12 @@ function buildPrivateService(product) {
     supplierAvailable: true,
     supplierUnavailable: false,
     supplierOrderable: orderable,
-    supplierStatus: orderable ? "available" : "invalid_amount_quantity_range",
+    supplierStatus: isAmount ? "pending_price_basis_review" : "available",
     supplierAutoDisabled: false,
     name: product.name,
     category: product.category,
     ...(product.imageUrl ? { imageUrl: product.imageUrl } : {}),
-    packageQuantity: isAmount ? 1000 : 1,
+    packageQuantity: 1,
     price: product.customerPrice,
     currency: "TRY",
     allowCustomAmount: false,

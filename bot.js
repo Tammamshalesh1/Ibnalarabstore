@@ -45,12 +45,12 @@ const publicServicesCache = { expiresAt: 0, data: null, pending: null };
 const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
 const PUBLIC_CATALOG_CHUNK_SIZE = 200;
 const PUBLIC_SERVICE_FIELDS = [
+  // Only fields needed to render and price the customer-facing storefront.
+  // Supplier identifiers, parameters, availability diagnostics and buy-side
+  // metadata remain server-side and are never serialized to public clients.
   "name", "category", "storeCategory", "description", "imageUrl", "catalogVisible",
   "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
-  "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
-  "provider", "supplierProductId", "supplierProductType", "supplierParams",
-  "supplierQtyValues", "supplierAvailable", "supplierUnavailable",
-  "supplierOrderable", "supplierStatus"
+  "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy"
 ];
 function toPublicService(id, source) {
   const safe = { id };
@@ -189,6 +189,16 @@ app.use("/api/admin/services", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  // Hard stop BEFORE requireStoreAdmin: paused legacy deletion endpoints must
+  // not even read the administrator profile or execute Firestore count queries.
+  if (CATALOG_OPERATIONS_PAUSED &&
+      ((req.method === "GET" && req.path === "/deletion/count") ||
+       (req.method === "POST" && req.path === "/deletion/direct"))) {
+    return res.status(423).json({
+      ok: false, paused: true,
+      error: "عمليات الكتالوج متوقفة للحماية؛ لم يتم الوصول إلى Firestore ولم يتم تنفيذ أي عدّ أو حذف."
+    });
+  }
   next();
 });
 

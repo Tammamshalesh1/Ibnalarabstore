@@ -145,6 +145,20 @@ test("admin service writes require server-controlled catalog unpause and a stric
     await updateDoc(doc(context.firestore(), "adminSettings", "catalogControl"), { paused: false });
   });
   await assertSucceeds(setDoc(doc(adminDb, "services", "approved-service"), service));
+  await assertSucceeds(setDoc(doc(adminDb, "services", "legacy-disabled-service"), {
+    name: "Legacy unpriced listing", category: "Apps", packageQuantity: 1000,
+    price: 0, currency: "TRY", enabled: false, catalogVisible: true,
+    minimumOrderAmount: 1, pricingNote: "بانتظار اعتماد السعر",
+    sourceCatalog: "live-apps", fulfillment: "manual"
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "services", "custom-amount-service"), {
+    name: "Custom amount service", category: "Utilities", packageQuantity: 1,
+    price: 0, currency: "TRY", enabled: true, allowCustomAmount: true,
+    minimumOrderAmount: 1, serviceFee: 0, fulfillment: "manual"
+  }));
+  await assertFails(setDoc(doc(adminDb, "services", "zero-price-active-service"), {
+    ...service, price: 0
+  }));
   await assertFails(setDoc(doc(adminDb, "services", "extra-field-service"), {
     ...service, supplierApiToken: "must-never-be-stored"
   }));

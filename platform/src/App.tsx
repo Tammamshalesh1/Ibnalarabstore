@@ -2277,6 +2277,13 @@ export default function App() {
     if (o.fulfillment === "api" && status === "completed" && o.supplierStatus !== "accept") { setError("لا يمكن إكمال طلب المورد قبل تأكيد قبوله من AlayhamCell."); return; }
     if (status === "completed" && o.fulfillment !== "api" && !window.confirm("تأكيد إتمام الطلب بعد تنفيذ الخدمة فعلياً؟ عند التأكيد سيُخصم المبلغ المحجوز من محفظة العميل.")) return;
     if (status === "completed" && o.fulfillment === "api" && !window.confirm("المورد قبل الطلب. هل تأكدت من تنفيذ الخدمة فعلياً؟ عند التأكيد سيُخصم المبلغ المحجوز من محفظة العميل.")) return;
+    // Match the server's SHA-256 lock key so an accepted supplier order releases
+    // its one-order lock atomically with the terminal order status.
+    let supplierLockId = "";
+    if (o.fulfillment === "api" && status === "completed") {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(o.userId) + ":" + String(o.serviceId)));
+      supplierLockId = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    }
     setBusy(true); setError(""); setNotice("");
     try {
       await runTransaction(db, async tx => {
@@ -2291,6 +2298,8 @@ export default function App() {
         const walletSnap = (status === "completed" || status === "rejected") ? await tx.get(walletRef) : null;
         const statsRef = doc(db, "publicStats", "daily");
         const statsSnap = status === "completed" ? await tx.get(statsRef) : null;
+        const supplierLockRef = supplierLockId ? doc(db, "supplierOrderLocks", supplierLockId) : null;
+        const supplierLockSnap = supplierLockRef ? await tx.get(supplierLockRef) : null;
         if (status === "completed" || status === "rejected") {
           const wallet = walletSnap?.exists() ? walletSnap.data() : {};
           const currency = String(order.currency);
@@ -2341,6 +2350,10 @@ export default function App() {
           tx.update(orderRef, { status, reservationStatus: status === "completed" ? "captured" : "released", reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
         } else {
           tx.update(orderRef, { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
+        }
+        if (supplierLockRef && supplierLockSnap?.exists() &&
+            String(supplierLockSnap.data().activeOrderId || "") === o.id) {
+          tx.delete(supplierLockRef);
         }
         const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
         tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status) + (status === "rejected" ? " وتم تحرير المبلغ المحجوز." : ""), kind: "order_" + status, read: false, createdAt: serverTimestamp() });

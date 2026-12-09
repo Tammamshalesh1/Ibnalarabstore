@@ -775,7 +775,8 @@ app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_r
 // Private GitHub-backed catalog drafts and approvals. No Firestore access is used.
 const CATALOG_GITHUB_OWNER = "Tammamshalesh1";
 const CATALOG_GITHUB_REPO = "Ibnalarabstore";
-const CATALOG_GITHUB_BRANCH = "main";
+// Catalog JSON edits stay off Render's auto-deploy branch to avoid needless restarts.
+const CATALOG_GITHUB_BRANCH = "catalog-data";
 const CATALOG_GITHUB_DIR = "data/alayham-catalog";
 const CATALOG_FILE_LIMIT = 900 * 1024; // GitHub Contents API returns file content reliably below 1 MB.
 const catalogWriteLimits = new Map();
@@ -1199,7 +1200,10 @@ app.post("/api/admin/services/deletion/execute", requireStoreAdmin, async (req, 
  * Returns product-type counts and a few supplier-field samples for safe mapping.
  * Never creates services, sends supplier orders, or changes customer balances.
  */
-app.get("/api/alayhamcell/catalog-audit", requireStoreAdmin, async (_req, res) => {
+app.get("/api/alayhamcell/catalog-audit", (req, res, next) => {
+  if (CATALOG_OPERATIONS_PAUSED) return res.status(423).json({ ok: false, paused: true, error: "تدقيق كتالوج المورد متوقف لحماية حصة Firestore؛ لم يتم تنفيذ أي قراءة." });
+  next();
+}, requireStoreAdmin, async (_req, res) => {
   if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
   try {
     const snapshot = await db.collection("supplierCatalogStaging")
@@ -1336,7 +1340,9 @@ app.get("/backup-download/:key/:filename", (req, res) => {
 });
 
 async function requireAdminChat(ctx) {
-  if (!chatId || String(ctx.chat?.id) !== String(chatId)) {
+  // Administrative bot commands are private-chat only; never trust membership
+  // in a shared Telegram group as administrator authorization.
+  if (ctx.chat?.type !== "private" || !chatId || String(ctx.chat?.id) !== String(chatId)) {
     await ctx.reply("هذا الأمر متاح لحساب الإدارة فقط.");
     return false;
   }
@@ -1495,6 +1501,7 @@ async function sendBackupDownloadLinks(ctx, backup) {
 if (bot) {
   bot.command("storeaudit", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (process.env.ALLOW_HEAVY_ADMIN_READS !== "true") return ctx.reply("تم إيقاف الجرد الشامل افتراضياً لحماية حصة Firestore. لا تفعّله إلا عند الحاجة وبعد مراجعة الحصة.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     try {
       const lines = ["📋 جرد قاعدة بيانات ابن العرب ستور"];
@@ -1514,6 +1521,7 @@ if (bot) {
 
   bot.command("storeusers", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (process.env.ALLOW_HEAVY_ADMIN_READS !== "true") return ctx.reply("فحص جميع المستخدمين معطل افتراضياً لحماية الحصة. استخدمه فقط بعد تفعيل ALLOW_HEAVY_ADMIN_READS مؤقتاً.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     try {
       const [userSnapshot, authUsers] = await Promise.all([
@@ -1571,6 +1579,7 @@ if (bot) {
 
   bot.command("clearsamacardstaging", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (CATALOG_OPERATIONS_PAUSED) return ctx.reply("حذف بيانات المورد متوقف أثناء وضع الحماية. لم يتم الاتصال بـ Firestore.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     const confirmation = String(ctx.message?.text || "").trim().toUpperCase().endsWith(" CONFIRM") ? "CONFIRM" : "";
     if (confirmation !== "CONFIRM") {
@@ -1600,6 +1609,7 @@ if (bot) {
 
   bot.command("storebackup", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (process.env.ALLOW_HEAVY_ADMIN_READS !== "true") return ctx.reply("النسخ الاحتياطي الشامل معطل افتراضياً لأنه يقرأ جميع المجموعات وقد يستهلك الحصة. فعّل ALLOW_HEAVY_ADMIN_READS مؤقتاً فقط عند التخطيط لنسخة احتياطية.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     await ctx.reply("بدأ إنشاء النسخة الاحتياطية المجزأة. سأرسل الملفات واحداً تلو الآخر مع إعادة المحاولة عند انقطاع الاتصال. لا يتم تعديل أو حذف أي بيانات.");
     try {
@@ -1856,6 +1866,15 @@ async function syncAlayhamcellCatalog() {
     const ids = products.map(item => item?.id == null ? "" : String(item.id).trim());
     if (ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("Supplier catalog has missing or duplicate product IDs; sync skipped.");
 
+    // One bounded settings read per explicit sync. Existing service prices are
+    // never overwritten; new services receive the configured margin (20% default).
+    const pricingSnapshot = await db.collection("adminSettings").doc("apiPricing").get();
+    const pricingConfig = pricingSnapshot.exists ? pricingSnapshot.data() || {} : {};
+    const configuredDefault = Number(pricingConfig.defaultMarkupPercent ?? 20);
+    const defaultMarkupPercent = Number.isFinite(configuredDefault) && configuredDefault >= 0 && configuredDefault <= 500
+      ? configuredDefault : 20;
+    const serviceMarkupPercentages = pricingConfig.serviceMarkupPercentages && typeof pricingConfig.serviceMarkupPercentages === "object"
+      ? pricingConfig.serviceMarkupPercentages : {};
     const state = await loadAlayhamCatalogState();
     const { stagingById, serviceById } = state;
     // A suspiciously truncated feed must never hide most of the live catalog.
@@ -1970,6 +1989,15 @@ async function syncAlayhamcellCatalog() {
       if (!orderable) continue;
       const serviceId = safeId;
       const serviceRef = services.doc(serviceId);
+      const configuredOverride = serviceMarkupPercentages[serviceId] ?? serviceMarkupPercentages[supplierId];
+      const overrideNumber = configuredOverride == null ? defaultMarkupPercent : Number(configuredOverride);
+      const markupPercent = Number.isFinite(overrideNumber) && overrideNumber >= 0 && overrideNumber <= 500
+        ? overrideNumber : defaultMarkupPercent;
+      const customerPrice = Math.round(supplierPrice * (1 + markupPercent / 100) * 1000000) / 1000000;
+      if (!Number.isFinite(customerPrice) || customerPrice <= 0 || customerPrice > 100000000) {
+        console.warn("Skipping supplier product with invalid customer price after markup:", supplierId);
+        continue;
+      }
       const serviceData = {
         provider: "alayhamcell", supplierProductId: supplierId,
         supplierPrice: rawPrice, supplierCurrency: "TRY", supplierProductType: productType,
@@ -1977,7 +2005,7 @@ async function syncAlayhamcellCatalog() {
         supplierAvailable: true, supplierUnavailable: false, supplierOrderable: true,
         supplierStatus: "available", supplierAutoDisabled: false,
         name, category: categoryName, ...(imageUrl ? { imageUrl, imageSyncedAt: now } : {}),
-        packageQuantity: 1, price: supplierPrice, currency: "TRY",
+        packageQuantity: 1, price: customerPrice, currency: "TRY",
         minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: true,
         fulfillment: "manual", estimatedTime: "بعد مراجعة الطلب يدوياً",
         refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",

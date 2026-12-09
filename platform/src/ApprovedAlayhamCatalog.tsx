@@ -129,7 +129,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const supplierCurrency = String(result?.supplierCurrency || "TRY").trim().toUpperCase() || "TRY";
       const parsed = parseProducts(result.data, supplierCurrency);
       if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
-      setProducts(parsed); setSelectedIds([]); setProductPercents({}); setCustomerPriceOverrides({}); setExistingCount(0);
+      setProducts(parsed); setSelectedIds([]); setMode("global"); setGlobalPercent(current => current.trim() ? current : "20"); setProductPercents({}); setCustomerPriceOverrides({}); setExistingCount(0);
       const currencySource = result?.currencySource === "api_profile" ? "استجابة الملف الشخصي من API"
         : result?.currencySource === "api_products" ? "استجابة المنتجات من API"
         : result?.currencySource === "account_setting" ? "إعداد عملة الحساب على Render (مبني على الرمز الظاهر بحساب المورد)" : "غير متاح";
@@ -201,7 +201,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     if (!chosen.length) { setError("حدد المنتجات التي وافقت عليها."); return; }
     const invalid: string[] = [];
     const approved = chosen.map(product => {
-      const rawPercent = mode === "global" ? (globalPercent.trim() || "20") : (productPercents[product.id] ?? "");
+      const rawPercent = mode === "global" ? globalPercent : (productPercents[product.id] ?? "");
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
       const computedCustomerPrice = overrideRaw == null || overrideRaw.trim() === ""
@@ -224,7 +224,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const missingCurrency = chosen.filter(product => !product.currency).map(product => product.name || product.id);
       const missingPrice = chosen.filter(product => !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0).map(product => product.name || product.id);
       const missingProfit = chosen.filter(product => {
-        const raw = mode === "global" ? globalPercent : productPercents[product.id];
+        const raw = mode === "global" ? globalPercent : (productPercents[product.id] ?? "");
         const value = Number(raw);
         return raw == null || raw.trim() === "" || !Number.isFinite(value) || value < 0 || value > 500;
       }).map(product => product.name || product.id);
@@ -274,8 +274,8 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       }
       setNotice(kind === "draft"
         ? "تم تحميل " + parsed.length + " منتجاً من قائمة المراجعة الخاصة على GitHub. " +
-          (supplierCurrency ? "العملة (" + supplierCurrency + ") — المصدر: " + (currencySource === "api_profile" ? "استجابة API" : currencySource === "api_products" ? "بيانات المنتجات من API" : currencySource === "server_default" ? "العملة الافتراضية الثابتة على الخادم (TRY)" : "إعداد عملة الحساب على Render").toString() + ". تم تعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
-            : "تعذر تحديد عملة حساب المورد من رد الملف الشخصي؛ لم تُخمن أي عملة. لن يمكن اعتماد منتج بلا عملة.")
+          (supplierCurrency ? "العملة (" + supplierCurrency + ") — المصدر: " + (currencySource === "api_profile" ? "استجابة API" : currencySource === "api_products" ? "بيانات المنتجات من API" : currencySource === "server_default" || currencySource === "unavailable" ? "العملة الافتراضية المعتمدة للمتجر (TRY)" : "إعداد عملة الحساب على Render").toString() + ". تم تعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
+            : "تم استخدام عملة حساب المورد المعتمدة TRY للمنتجات التي لم تتضمن رمز عملة.")
         : "تم تحميل " + parsed.length + " منتجاً من ملف المنتجات المعتمدة الخاص على GitHub.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل القائمة المحفوظة."); }
     finally { setLoading(false); }
@@ -287,7 +287,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     if (!chosen.length) { setError("حدد منتجاً واحداً على الأقل."); return; }
     const invalid: string[] = [];
     const approved: ApprovedProduct[] = chosen.map(product => {
-      const rawPercent = mode === "global" ? (globalPercent.trim() || "20") : (productPercents[product.id] ?? "");
+      const rawPercent = mode === "global" ? globalPercent : (productPercents[product.id] ?? "");
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
       const computedCustomerPrice = overrideRaw == null || overrideRaw.trim() === ""

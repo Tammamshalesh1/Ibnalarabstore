@@ -68,6 +68,9 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
   if (["completed", "rejected"].includes(String(order.status))) {
     return { noOp: true, terminal: true, status: order.status };
   }
+  if (order.fulfillment === "api" && order.reservationStatus !== "held") {
+    throw new Error("API supplier order does not have an active wallet reservation.");
+  }
   const normalized = normalizeSupplierStatus(supplierStatus);
   if (order.supplierStatus === "accept" && ["wait", "unknown"].includes(normalized)) {
     return { noOp: true, status: order.status || "processing", accepted: true };
@@ -123,6 +126,7 @@ function planOrderSettlement(order, wallet = {}, targetStatus) {
   if (!["completed", "rejected"].includes(targetStatus)) throw new Error("Unsupported terminal order status.");
   if (!order || ["completed", "rejected"].includes(String(order.status))) throw new Error("Order is already terminal.");
   if (order.fulfillment === "api") {
+    if (order.reservationStatus !== "held") throw new Error("API supplier order does not have an active wallet reservation.");
     if (targetStatus === "completed" && order.supplierStatus !== "accept") throw new Error("Supplier acceptance is required before completion.");
     if (targetStatus === "rejected" && order.supplierStatus !== "reject") throw new Error("Supplier rejection is required before release.");
   }

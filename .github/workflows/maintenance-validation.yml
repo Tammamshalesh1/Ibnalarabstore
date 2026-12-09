@@ -1,6 +1,13 @@
 name: Validate store maintenance changes
 
 on:
+  push:
+    branches:
+      - "maintenance/**"
+    paths:
+      - "bot.js"
+      - "platform/**"
+      - ".github/workflows/maintenance-validation.yml"
   pull_request:
     branches:
       - main

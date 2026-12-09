@@ -11,6 +11,7 @@ This branch contains source-code changes only. It does not deploy, merge to `mai
 - The admin services screen now loads service documents manually in pages of 50 through an authenticated server endpoint; no full-collection listener or automatic scan is used.
 - Wallet ledger writes are restricted to an explicit schema and validated amount/currency/actor fields; ledger records remain immutable.
 - Supplier order locks can only be deleted by an administrator in the same transaction that moves the corresponding order to a terminal state. The admin completion flow releases the lock atomically.
+- Customers can manually request a status check for their own in-progress supplier orders; no background polling is enabled, so supplier checks and their associated reads happen only on an explicit click.
 - Public exchange-rate and daily-stat documents are fetched once per browser session rather than held as global snapshot listeners.
 - Customer favorites and pending-deposit listeners are active only on the pages that need them.
 - New supplier services use the configured global margin (20% fallback) or per-service margin. Existing customer sale prices are preserved during sync, so manual prices are not overwritten.

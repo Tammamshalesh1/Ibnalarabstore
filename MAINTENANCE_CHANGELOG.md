@@ -69,3 +69,15 @@ The new pull-request workflow has not run on this PR because GitHub only activat
 - Added 11 isolated Node.js catalog-validation tests and included them in the maintenance CI workflow. GitHub Actions run #48393792652 passed: backend syntax, all 11 catalog validation tests, the existing 38 Firestore emulator rules tests, and the TypeScript/Vite production build.
 - No production Firestore access, supplier API request, Firebase deployment, Render configuration change, or PR merge was performed.
 - Render service metadata still points to the private GitHub repository on `main`; private-repository clone access has not yet been proven by a new deployment, and no deployment was triggered.
+
+
+## 2026-12-09 — Approved catalog source and gated ordering path
+
+- Added deterministic SHA-256 internal service IDs and a pure approved-catalog mapper. Customer responses contain only allowlisted storefront fields; supplier product IDs and supplier costs remain in the server-side record.
+- Added disabled-by-default `APPROVED_CATALOG_MODE_ENABLED`. When explicitly enabled, the public catalog is read from the private approved GitHub file with a 60-second in-process cache and no Firestore `services` query. The same validated snapshot is used by the order transaction without creating or reading `services/{serviceId}`; each order stores the catalog revision.
+- The approved mode is not enabled in Render. It replaces the full customer catalog response with the approved AlayhamCell catalog, so it must not be activated until the approved file includes every product intended for customers or a multi-source catalog is designed.
+- A per-customer custom sale price below supplier cost is rejected in approved mode. Existing wallet reservation, idempotency, and lock checks remain in the transaction.
+- Amount-type products are kept disabled pending confirmation whether supplier price is per unit or per 1,000; package and specificPackage are the only orderable types in the current mapper.
+- Draft reads no longer call the supplier profile API. Currency defaults to TRY if no supported Render currency override is configured.
+- Added approved-catalog mapper tests; latest full CI validation is running before this changelog update.
+- No Render environment variables, production Firebase resources, supplier API, Firebase deployments, or PR merge were changed/performed.

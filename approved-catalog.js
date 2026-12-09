@@ -32,7 +32,7 @@ function buildPrivateService(product) {
     supplierParams: normalizeSupplierParams(product.params),
     supplierQtyValues: qtyValues,
     supplierAvailable: true,
-    supplierUnavailable: !orderable,
+    supplierUnavailable: false,
     supplierOrderable: orderable,
     supplierStatus: orderable ? "available" : "pricing_model_unverified",
     supplierAutoDisabled: false,

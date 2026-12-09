@@ -104,6 +104,62 @@ function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
 
+test("administrator wallet writes reject malformed balances and limits", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+  });
+  const adminDb = customerDb("admin-1");
+  await assertFails(setDoc(doc(adminDb, "wallets", "customer-1"), {
+    walletType: "prepaid",
+    creditLimit: "unlimited",
+    creditLimitCurrency: "TRY",
+    balances: { TRY: 100, USD: 0, SYP: 0 }
+  }));
+  await assertFails(setDoc(doc(adminDb, "wallets", "customer-1"), {
+    walletType: "prepaid",
+    creditLimit: 0,
+    creditLimitCurrency: "TRY",
+    balances: { TRY: -1, USD: 0, SYP: 0 }
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "wallets", "customer-1"), {
+    walletType: "prepaid",
+    creditLimit: 0,
+    creditLimitCurrency: "TRY",
+    balances: { TRY: 100, USD: 0, SYP: 0 },
+    debts: { TRY: 0, USD: 0, SYP: 0 },
+    reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
+    updatedAt: serverTimestamp()
+  }));
+});
+
+test("wallet ledger writes require a valid immutable transaction schema", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+  });
+  const customer = customerDb();
+  const adminDb = customerDb("admin-1");
+  const validLedger = {
+    userId: "customer-1",
+    type: "admin_credit",
+    amount: 25,
+    amountAppliedToDebt: 5,
+    currency: "TRY",
+    description: "إضافة رصيد من الإدارة",
+    createdAt: serverTimestamp(),
+    createdBy: "admin-1"
+  };
+  await assertFails(setDoc(doc(customer, "walletTransactions", "customer-forged"), validLedger));
+  await assertFails(setDoc(doc(adminDb, "walletTransactions", "admin-forged"), {
+    ...validLedger,
+    amount: -25
+  }));
+  await assertFails(setDoc(doc(adminDb, "walletTransactions", "extra-field"), {
+    ...validLedger,
+    apiToken: "must-not-be-stored"
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, "walletTransactions", "valid-ledger"), validLedger));
+});
+
 test("services are readable only to signed-in users and deny all client writes, including admin writes", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });

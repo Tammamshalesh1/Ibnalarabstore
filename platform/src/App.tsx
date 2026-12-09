@@ -270,15 +270,19 @@ export default function App() {
     }, e => console.warn("تعذر تحميل إعدادات تسعير API:", e.message));
   }, [profile?.role]);
 
-  useEffect(() => onSnapshot(doc(db, "settings", "exchangeRates"), snap => {
-    const data = snap.exists() ? snap.data() : null;
-    if (data && Number(data.usdToTry) > 0 && Number(data.usdToSyp) > 0) { setExchangeRates(data as any); setRateTry(String(data.usdToTry)); setRateSyp(String(data.usdToSyp)); }
-    else setExchangeRates(null);
-  }, e => console.warn("تعذر تحميل أسعار الصرف:", e.message)), []);
-  useEffect(() => onSnapshot(doc(db, "publicStats", "daily"), snap => {
-    const data = snap.exists() ? snap.data() : {};
-    setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
-  }, e => console.warn("تعذر تحميل العدادات العامة:", e.message)), []);
+  // These public, low-change documents are fetched once per page session instead
+  // of holding global snapshot listeners open for every visitor.
+  useEffect(() => {
+    getDoc(doc(db, "settings", "exchangeRates")).then(snap => {
+      const data = snap.exists() ? snap.data() : null;
+      if (data && Number(data.usdToTry) > 0 && Number(data.usdToSyp) > 0) { setExchangeRates(data as any); setRateTry(String(data.usdToTry)); setRateSyp(String(data.usdToSyp)); }
+      else setExchangeRates(null);
+    }).catch(e => console.warn("تعذر تحميل أسعار الصرف:", e.message));
+    getDoc(doc(db, "publicStats", "daily")).then(snap => {
+      const data = snap.exists() ? snap.data() : {};
+      setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
+    }).catch(e => console.warn("تعذر تحميل العدادات العامة:", e.message));
+  }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("ibnalarabstore-theme", theme); } catch {}
@@ -449,11 +453,11 @@ export default function App() {
       setHiddenStoreCategories(Array.isArray(data.hidden) ? data.hidden.filter((v: any) => typeof v === "string") : []);
       setStoreCategoryOrder(Array.isArray(data.order) ? data.order.filter((v: any) => typeof v === "string") : []);
     }, e => setError("تعذر تحميل إعدادات الأقسام: " + e.message)));
-    if (!isAdmin) {
+    if (!isAdmin && (customerPage === "home" || customerPage === "favorites")) {
       cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "favorites"), limit(100)), snap =>
         setFavoriteServiceIds(snap.docs.map(item => item.id)),
         e => setError("تعذر تحميل الخدمات المفضلة: " + e.message)));
-    } else setFavoriteServiceIds([]);
+    } else if (isAdmin || customerPage !== "home" && customerPage !== "favorites") setFavoriteServiceIds([]);
 
     // Customer pages load their own records only when opened.
     if (!isAdmin && customerPage === "orders") {
@@ -462,8 +466,9 @@ export default function App() {
         e => setError("تعذر تحميل الطلبات: " + e.message)));
     } else if (customerPage !== "orders") setOrders([]);
 
-    // Keep pending-deposit state live for order validation; this query is scoped to this customer.
-    if (!isAdmin) {
+    // Pending-deposit state is needed only on the deposit screen; avoid a
+    // permanent per-customer listener on every other page.
+    if (!isAdmin && customerPage === "deposit") {
       cleanups.push(onSnapshot(query(collection(db, "depositRequests"), where("userId", "==", user.uid), limit(50)), snap =>
         setDepositRequests(snap.docs.map(d => ({ id: d.id, ...d.data() } as DepositRequest))),
         e => setError("تعذر تحميل طلبات الإيداع: " + e.message)));
@@ -2162,6 +2167,11 @@ export default function App() {
             validQtyValues = Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min && max <= 100000000;
           }
           if (!validQtyValues) { skipped++; continue; }
+          const markupRaw = apiServiceMarkupOverrides[id] ?? apiMarkupPercent;
+          const markupPercent = Number(markupRaw);
+          if (!Number.isFinite(markupPercent) || markupPercent < 0 || markupPercent > 500) { skipped++; continue; }
+          const customerPrice = Math.round(supplierPrice * (1 + markupPercent / 100) * 1000000) / 1000000;
+          if (!Number.isFinite(customerPrice) || customerPrice <= 0 || customerPrice > 100000000) { skipped++; continue; }
           const imageUrl = getAlayhamcellImageUrl(item);
           const params = Array.isArray(item.params) ? item.params.map((value: any) => String(value).trim()).filter(Boolean) : item.params && typeof item.params === "object" ? Object.keys(item.params).map(String) : [];
           batch.set(doc(db, "services", id), {
@@ -2169,8 +2179,8 @@ export default function App() {
             supplierCurrency: "TRY", supplierProductType: productType, supplierParams: params, supplierQtyValues: qtyValues,
             name: String(item.name || "Unnamed product"), category: String(item.categoryName || "غير مصنف"),
             storeCategory: savedProductsTargetCategory, ...(imageUrl ? { imageUrl, imageSyncedAt: serverTimestamp() } : {}),
-            packageQuantity: 1, price: supplierPrice <= 100000000 ? supplierPrice : 0, currency: "TRY",
-            minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: supplierPrice <= 100000000,
+            packageQuantity: 1, price: customerPrice, currency: "TRY",
+            minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: true,
             fulfillment: "manual", estimatedTime: "بعد مراجعة الطلب يدوياً",
             refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",
             createdAt: serverTimestamp(), updatedAt: serverTimestamp()

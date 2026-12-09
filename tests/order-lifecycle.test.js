@@ -108,9 +108,17 @@ test("postpaid completion converts the held credit into debt once", () => {
 });
 test("settlement refuses inconsistent reservations and unsupported currencies", () => {
   assert.throws(() => planOrderSettlement(order({ supplierStatus: "accept" }), wallet(), "completed"), /مطابقة الحجز/);
-  assert.throws(() => planOrderSettlement(order({ currency: "EUR" }), wallet(), "completed"), /غير صالحة/);
+  assert.throws(() => planOrderSettlement(order({ currency: "EUR", supplierStatus: "accept" }), wallet(), "completed"), /غير صالحة/);
 });
 test("an existing idempotency record never triggers a second supplier dispatch", () => {
   assert.equal(shouldDispatchSupplierOrder({ existing: true }), false);
   assert.equal(shouldDispatchSupplierOrder({ existing: false }), true);
+});
+
+test("a later wait or timeout cannot downgrade a confirmed supplier acceptance", () => {
+  for (const status of ["wait", "unknown"]) {
+    const result = planSupplierStatusTransition(order({ supplierStatus: "accept" }), wallet(), status, "order-500");
+    assert.equal(result.noOp, true);
+    assert.equal(result.status, "processing");
+  }
 });

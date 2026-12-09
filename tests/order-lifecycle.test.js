@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  planWalletReservation, normalizeSupplierStatus, planSupplierStatusTransition,
+  planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus, planSupplierStatusTransition,
   planOrderSettlement, shouldDispatchSupplierOrder
 } = require("../order-lifecycle.cjs");
 
@@ -121,4 +121,17 @@ test("a later wait or timeout cannot downgrade a confirmed supplier acceptance",
     assert.equal(result.noOp, true);
     assert.equal(result.status, "processing");
   }
+});
+
+test("supplier status parser selects only the exact matching order UUID", () => {
+  const payload = [
+    { order_uuid: "other-order", status: "reject" },
+    { order_uuid: "wanted-order", status: "accept" }
+  ];
+  assert.equal(normalizeSupplierResponseStatus(payload, "wanted-order"), "accept");
+  assert.equal(normalizeSupplierResponseStatus(payload, "missing-order"), "unknown");
+});
+test("supplier status parser rejects ambiguous or conflicting responses", () => {
+  assert.equal(normalizeSupplierResponseStatus([{ status: "accept" }, { status: "reject" }], "wanted-order"), "unknown");
+  assert.equal(normalizeSupplierResponseStatus([{ order_uuid: "wanted-order", status: "wait" }, { order_uuid: "wanted-order", status: "accept" }], "wanted-order"), "unknown");
 });

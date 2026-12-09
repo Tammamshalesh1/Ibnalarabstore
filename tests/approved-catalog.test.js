@@ -47,12 +47,15 @@ test("keeps supplier cost and provider product ID server-side only", () => {
   assert.equal("supplierProductId" in item.publicService, false);
   assert.equal("supplierPrice" in item.publicService, false);
 });
-test("maps amount products to custom-amount checkout with bounded minimum", () => {
-  const payload = approvedPayload({ productType: "amount", qtyValues: { min: 15, max: 500, step: 5 } });
-  const item = buildApprovedCatalogSnapshot(payload).services[0].privateService;
-  assert.equal(item.allowCustomAmount, true);
-  assert.equal(item.minimumOrderAmount, 15);
-  assert.deepEqual(item.supplierQtyValues, { min: 15, max: 500, step: 5 });
+test("keeps amount products non-orderable until supplier price basis is verified", () => {
+  const payload = approvedPayload({ productType: "amount", qtyValues: { min: 1000, max: 500000, step: 1 } });
+  const item = buildApprovedCatalogSnapshot(payload).services[0];
+  assert.equal(item.privateService.allowCustomAmount, false);
+  assert.equal(item.privateService.enabled, false);
+  assert.equal(item.privateService.supplierOrderable, false);
+  assert.equal(item.privateService.supplierStatus, "pricing_model_unverified");
+  assert.equal(item.publicService.enabled, false);
+  assert.deepEqual(item.privateService.supplierQtyValues, { min: 1000, max: 500000, step: 1 });
 });
 test("maps specific package input schema without exposing raw supplier data", () => {
   const payload = approvedPayload({ productType: "specificPackage", params: { player_id: "Player ID", region: "Region" } });

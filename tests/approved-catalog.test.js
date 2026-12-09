@@ -47,6 +47,19 @@ test("keeps supplier cost and provider product ID server-side only", () => {
   assert.equal("supplierProductId" in item.publicService, false);
   assert.equal("supplierPrice" in item.publicService, false);
 });
+test("maps MTN supplier category to customer-facing telecom category", () => {
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ category: "باقات MTN تحويل مباشر" })).services[0];
+  assert.equal(item.privateService.category, "باقات MTN تحويل مباشر");
+  assert.equal(item.publicService.storeCategory, "الاتصالات وشحن الرصيد");
+});
+test("maps Syriatel supplier category to customer-facing telecom category", () => {
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ category: "باقات سيريتل تحويل مباشر" })).services[0];
+  assert.equal(item.publicService.storeCategory, "الاتصالات وشحن الرصيد");
+});
+test("maps chat programs to customer-facing chat category", () => {
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ category: "برامج الدردشة" })).services[0];
+  assert.equal(item.publicService.storeCategory, "تطبيقات الدردشة");
+});
 test("keeps amount products non-orderable until supplier price basis is confirmed", () => {
   const payload = approvedPayload({ productType: "amount", qtyValues: { min: 1000, max: 500000, step: 1 } });
   const item = buildApprovedCatalogSnapshot(payload).services[0];

@@ -9,7 +9,7 @@
     "check": "node --check bot.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "express": "^4.21.2",

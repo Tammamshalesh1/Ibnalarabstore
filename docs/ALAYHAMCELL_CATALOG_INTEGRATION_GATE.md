@@ -73,7 +73,7 @@ All of these tests must run against local/demo fixtures or emulators. They must 
 
 The maintenance branch now contains the following implementation, without enabling it on Render:
 
-- `APPROVED_CATALOG_MODE_ENABLED` defaults to false. No Render environment variable was changed.
+- Server-side `APPROVED_CATALOG_MODE_ENABLED` defaults to false, and frontend build-time `VITE_APPROVED_CATALOG_MODE_ENABLED` also defaults to false. Both must be explicitly enabled for customers to load this catalog. No Render environment variable or frontend build secret was changed.
 - When explicitly enabled, `GET /api/store/services` reads only the validated approved file from the private GitHub repository, caches the parsed snapshot in memory for 60 seconds, and returns a sanitized customer view. This branch does not query or write Firestore's `services` collection.
 - Approved supplier product IDs map to deterministic SHA-256 internal service IDs. Supplier product IDs and supplier costs stay in the server-side record; they are not returned to customers.
 - The order gateway resolves the same approved snapshot and uses its private product record inside the existing Firestore wallet/order transaction. In this mode it does not read or create `services/{serviceId}`; it records the approved catalog revision on each order.
@@ -82,6 +82,6 @@ The maintenance branch now contains the following implementation, without enabli
 - `amount` product types remain visible only as disabled/unorderable entries (`pricing_model_unverified`) until AlayhamCell confirms whether its price is per unit or per 1,000 and the customer checkout math is corrected and tested. `package` and `specificPackage` are the only orderable types in this mapping.
 - Saving a new approved file invalidates the process-local snapshot after GitHub confirms the write.
 
-**Important limitation:** when this flag is enabled, the customer catalog endpoint returns the approved AlayhamCell catalog as the complete catalog response. It does not merge legacy/manual services or other providers. Do not enable it until the approved file contains every product intended for customer visibility, or a separately designed multi-source catalog is implemented. The flag is not enabled and production remains unchanged.
+**Important limitation:** when this flag is enabled, the customer catalog endpoint returns the approved AlayhamCell catalog as the complete catalog response. It does not merge legacy/manual services or other providers. Do not enable both flags until the approved file contains every product intended for customer visibility, or a separately designed multi-source catalog is implemented. With only the frontend flag enabled, the client receives the server pause response (503) and no Firestore access occurs. With only the server flag enabled, the client continues using its existing paused-mode behavior. Neither flag is enabled and production remains unchanged.
 
 The mapper and validation logic have unit tests. Full emulator tests for the complete approved-catalog order transaction, concurrency, wallet reservation settlement, and supplier accept/wait/reject/timeout paths are still required before any production activation.

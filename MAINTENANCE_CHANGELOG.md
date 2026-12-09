@@ -33,6 +33,7 @@ This branch contains source-code changes only. It does not deploy, merge to `mai
 - No Firestore production operation was run.
 - No Firebase Rules, Hosting, or Functions deployment was run.
 - No Render environment variable or live service configuration was changed.
+- Render's latest live deployment remains the existing `main` commit `fe092a6c3a7ab3e5af14cc5dfd49778503a58b5a`; no maintenance-branch deploy occurred.
 - No pull request was merged.
 
 ## Validation still required

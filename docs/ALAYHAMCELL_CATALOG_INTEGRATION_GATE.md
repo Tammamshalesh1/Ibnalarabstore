@@ -4,23 +4,17 @@ Status: **blocked pending owner decision**. This document records a static revie
 
 ## 1. Current data exposure
 
-The repository is public. The file `data/alayham-catalog/draft-products.json` is present on both `main` and `catalog-data` as readable JSON. It contains supplier product identifiers, supplier prices, product parameters, availability and quantity constraints.
+At the time of the initial review, the repository was public and `data/alayham-catalog/draft-products.json` was present on both `main` and `catalog-data` as readable JSON. It contains supplier product identifiers, supplier prices, product parameters, availability and quantity constraints.
 
-Moving catalog writes from `main` to `catalog-data` prevents Render's main-branch auto-deploy, but **does not make the data private**. Branches of a public repository are publicly readable. Deleting the current file later would not erase copies from Git history.
+**Owner action verified on 2026-12-09:** GitHub repository metadata now reports `visibility: private`. This protects current repository refs from unauthenticated public access. It does not revoke copies, clones, caches, or downloads made while the repository was public, and it does not remove plaintext from Git history for users who already obtained it. The `catalog-data` branch is private as part of the same repository; the branch itself is not a separate access boundary.
 
 No supplier API token was found in the inspected JSON excerpt; the issue is exposure of supplier catalog/commercial data, not evidence that the API credential was exposed.
 
-### Required owner decision
+### Storage decision and remaining verification
 
-Choose one storage model before further catalog work:
+The owner selected the private-repository option, and GitHub metadata confirms the repository is private. Before relying on this storage path in production, verify that Render can still fetch the private repository through its server-side `GITHUB_CATALOG_TOKEN`, and verify any required GitHub Actions access. Do not expose the token or its value in logs.
 
-1. Make the repository private, after checking effects on Pages/Hosting/CI and any public assets; or
-2. Keep the repository public but encrypt catalog files before committing them, with a strong 32-byte key stored only in Render environment variables; or
-3. Move catalog storage to a private service/store that does not require public-repository files.
-
-Encryption protects future committed file contents only. It does not retroactively hide existing plaintext copies or Git history. A history rewrite or repository visibility change requires a separate owner-approved operation.
-
-Until a storage model is selected and verified, do not use the GitHub-backed draft/approval files as a private source of truth.
+Making the repository private does not retroactively hide plaintext copies or Git history from parties that obtained them while it was public. History rewriting or deleting historical supplier data is a separate destructive operation and is not included in this maintenance change. Do not use the catalog as a live customer source until the integration gate and order flow are completed and tested.
 
 ## 2. Why the approved JSON is not yet a live storefront catalog
 
@@ -70,5 +64,6 @@ All of these tests must run against local/demo fixtures or emulators. They must 
 
 - Catalog import/synchronization remains paused in code.
 - Firestore background polling remains paused.
+- GitHub repository visibility was changed by the owner to private and verified through repository metadata.
 - No production Firestore operation, supplier API request, Firebase deployment, Render live configuration change, or PR merge was performed for this review.
 - PR #36 remains an unmerged maintenance proposal. This document does not authorize merge, deployment, repository visibility changes, history rewriting, or deletion of catalog data.

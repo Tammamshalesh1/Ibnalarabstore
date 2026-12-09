@@ -21,6 +21,8 @@ const getAlayhamcellImageUrl = (item: any): string => {
   }
   return "";
 };
+const getAlayhamcellServiceId = (item: any): string =>
+  String(item?.providerProductId ?? item?.id ?? "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
 
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
@@ -2141,16 +2143,18 @@ export default function App() {
     try {
       const existing = new Set<string>();
       for (const item of selectedItems) {
-        const serviceSnap = await getDoc(doc(db, "services", String(item.id)));
-        if (serviceSnap.exists()) existing.add(String(item.id));
+        const serviceId = getAlayhamcellServiceId(item);
+        if (!serviceId) { skipped++; continue; }
+        const serviceSnap = await getDoc(doc(db, "services", serviceId));
+        if (serviceSnap.exists()) existing.add(serviceId);
       }
       let moved = 0, created = 0, skipped = 0;
       for (let offset = 0; offset < selectedItems.length; offset += 400) {
         const batch = writeBatch(db);
         let writes = 0;
         for (const item of selectedItems.slice(offset, offset + 400) as any[]) {
-          const id = String(item.id);
-          if (item.provider !== "alayhamcell" || item.available !== true) { skipped++; continue; }
+          const id = getAlayhamcellServiceId(item);
+          if (item.provider !== "alayhamcell" || item.available !== true || !id) { skipped++; continue; }
           if (existing.has(id)) {
             batch.set(doc(db, "services", id), { storeCategory: savedProductsTargetCategory, updatedAt: serverTimestamp() }, { merge: true });
             moved++; writes++; continue;

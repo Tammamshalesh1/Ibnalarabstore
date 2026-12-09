@@ -6,7 +6,8 @@
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js",
-    "check": "node --check bot.js"
+    "check": "node --check bot.js",
+    "test:catalog": "node --test tests/catalog-validation.test.js"
   },
   "engines": {
     "node": "22.x"

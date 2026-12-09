@@ -209,7 +209,9 @@ service cloud.firestore {
     }
 
     match /services/{serviceId} {
-      allow read: if signedIn();
+      // Customers receive the allowlisted public catalog through the server.
+      // Keep raw supplier identifiers, supplier prices and internal fields admin-only.
+      allow read: if isAdmin();
       allow create, update, delete: if false;
     }
 

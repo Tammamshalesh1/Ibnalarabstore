@@ -41,10 +41,6 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
     return { noOp: true, terminal: true, status: order.status };
   }
   const normalized = normalizeSupplierStatus(supplierStatus);
-  const timestampPatch = {
-    supplierCheckedAt: true,
-    updatedAt: true
-  };
   if (normalized !== "reject") {
     return {
       noOp: false,
@@ -52,7 +48,6 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
         status: "processing",
         supplierStatus: normalized,
         supplierStatusDetail: String(detail || "").slice(0, 300),
-        ...timestampPatch
       },
       walletPatch: null,
       releaseLock: false,
@@ -84,7 +79,6 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
       supplierStatus: "reject",
       supplierStatusDetail: String(detail || "Supplier rejected the order").slice(0, 300),
       reservationStatus,
-      ...timestampPatch
     },
     walletPatch,
     releaseLock: String(lockActiveOrderId || "") === String(order.id || ""),

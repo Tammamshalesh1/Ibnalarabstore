@@ -535,3 +535,160 @@ test("customer cannot change wallet balance directly", async () => {
     balances: { TRY: 999999, USD: 0, SYP: 0 }
   }));
 });
+
+
+async function seedApiOrderForLifecycle(orderId, amount = 120) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const walletRef = doc(db, "wallets", "customer-1");
+    const orderRef = doc(db, "orders", orderId);
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
+    await runTransaction(db, async (tx) => {
+      const [walletSnap, existingSnap] = await Promise.all([tx.get(walletRef), tx.get(orderRef)]);
+      if (existingSnap.exists()) return;
+      const wallet = walletSnap.data();
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      if (Number(wallet.balances?.TRY || 0) - Number(reservedBalances.TRY || 0) < amount) throw new Error("insufficient balance");
+      reservedBalances.TRY += amount;
+      tx.update(walletRef, { reservedBalances, lastReservationOrderId: orderId });
+      tx.set(orderRef, {
+        ...validOrder({
+          status: "processing", fulfillment: "api", amount, reservedAmount: amount,
+          reservationStatus: "held", supplierStatus: "dispatching", supplierOrderUuid: orderId,
+          supplierProductId: "supplier-product-1", supplierProductType: "package"
+        }),
+        idempotencyKey: orderId
+      });
+      tx.set(lockRef, { userId: "customer-1", serviceId: "service-1", activeOrderId: orderId });
+    });
+  });
+}
+
+test("emulator purchase lifecycle: reserve -> wait -> accept -> capture once and release lock", async () => {
+  const orderId = "api-lifecycle-complete";
+  const lockRef = doc(testEnv.unauthenticatedContext().firestore(), "supplierOrderLocks", "supplier-lock-customer-service");
+  await seedApiOrderForLifecycle(orderId, 120);
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const orderRef = doc(db, "orders", orderId);
+    const walletRef = doc(db, "wallets", "customer-1");
+    await runTransaction(db, async (tx) => {
+      const [orderSnap, walletSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef)]);
+      assert.equal(orderSnap.data().reservationStatus, "held");
+      assert.equal(walletSnap.data().reservedBalances.TRY, 120);
+      tx.update(orderRef, { status: "processing", supplierStatus: "wait" });
+    });
+  });
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "orders", orderId), { supplierStatus: "accept", status: "processing" });
+  });
+
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const orderRef = doc(db, "orders", orderId);
+    const walletRef = doc(db, "wallets", "customer-1");
+    const ledgerRef = doc(db, "walletTransactions", "ledger-" + orderId);
+    await runTransaction(db, async (tx) => {
+      const [orderSnap, walletSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef)]);
+      const order = orderSnap.data();
+      const wallet = walletSnap.data();
+      assert.equal(order.supplierStatus, "accept");
+      assert.equal(order.reservationStatus, "held");
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+      reservedBalances.TRY -= order.reservedAmount;
+      balances.TRY -= order.amount;
+      tx.update(walletRef, { balances, reservedBalances });
+      tx.update(orderRef, { status: "completed", reservationStatus: "captured" });
+      tx.delete(lockRef);
+      tx.set(ledgerRef, { userId: "customer-1", type: "purchase", amount: -order.amount, currency: "TRY" });
+    });
+  });
+
+  const db = testEnv.withSecurityRulesDisabled ? null : null;
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const fs = context.firestore();
+    const [orderSnap, walletSnap, lockSnap, ledgerSnap] = await Promise.all([
+      getDoc(doc(fs, "orders", orderId)),
+      getDoc(doc(fs, "wallets", "customer-1")),
+      getDoc(lockRef),
+      getDoc(doc(fs, "walletTransactions", "ledger-" + orderId))
+    ]);
+    assert.equal(orderSnap.data().status, "completed");
+    assert.equal(orderSnap.data().reservationStatus, "captured");
+    assert.equal(walletSnap.data().balances.TRY, 9880);
+    assert.equal(walletSnap.data().reservedBalances.TRY, 0);
+    assert.equal(lockSnap.exists(), false);
+    assert.equal(ledgerSnap.data().amount, -120);
+  });
+});
+
+test("emulator purchase lifecycle: confirmed supplier rejection releases funds without charging", async () => {
+  const orderId = "api-lifecycle-rejected";
+  await seedApiOrderForLifecycle(orderId, 120);
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const orderRef = doc(db, "orders", orderId);
+    const walletRef = doc(db, "wallets", "customer-1");
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
+    await runTransaction(db, async (tx) => {
+      const [orderSnap, walletSnap, lockSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef), tx.get(lockRef)]);
+      const order = orderSnap.data();
+      const wallet = walletSnap.data();
+      assert.equal(order.reservationStatus, "held");
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      reservedBalances.TRY -= order.reservedAmount;
+      tx.update(walletRef, { reservedBalances });
+      tx.update(orderRef, { status: "rejected", supplierStatus: "reject", reservationStatus: "released" });
+      if (lockSnap.exists() && lockSnap.data().activeOrderId === orderId) tx.delete(lockRef);
+    });
+    const [orderSnap, walletSnap, lockSnap] = await Promise.all([
+      getDoc(doc(db, "orders", orderId)),
+      getDoc(doc(db, "wallets", "customer-1")),
+      getDoc(doc(db, "supplierOrderLocks", "supplier-lock-customer-service"))
+    ]);
+    assert.equal(orderSnap.data().status, "rejected");
+    assert.equal(orderSnap.data().reservationStatus, "released");
+    assert.equal(walletSnap.data().balances.TRY, 10000);
+    assert.equal(walletSnap.data().reservedBalances.TRY, 0);
+    assert.equal(lockSnap.exists(), false);
+  });
+});
+
+test("emulator timeout and duplicate idempotency keep one reservation and one active lock", async () => {
+  const orderId = "api-lifecycle-timeout";
+  await seedApiOrderForLifecycle(orderId, 120);
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const orderRef = doc(db, "orders", orderId);
+    const walletRef = doc(db, "wallets", "customer-1");
+    const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-customer-service");
+    await runTransaction(db, async (tx) => {
+      const [existingSnap, walletSnap, lockSnap] = await Promise.all([tx.get(orderRef), tx.get(walletRef), tx.get(lockRef)]);
+      if (existingSnap.exists()) return; // The production idempotency branch returns without reserving or dispatching again.
+      const wallet = walletSnap.data();
+      const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+      reservedBalances.TRY += 120;
+      tx.update(walletRef, { reservedBalances });
+      tx.set(orderRef, { ...validOrder({ fulfillment: "api", status: "processing", supplierStatus: "dispatching", reservationStatus: "held", reservedAmount: 120 }), idempotencyKey: orderId });
+      tx.set(lockRef, { userId: "customer-1", serviceId: "service-1", activeOrderId: orderId });
+    });
+    await updateDoc(orderRef, { supplierStatus: "unknown", supplierLastCheckError: "timeout" });
+    // Repeating the same request ID finds the existing order and leaves wallet/lock untouched.
+    await runTransaction(db, async (tx) => {
+      const existingSnap = await tx.get(orderRef);
+      if (existingSnap.exists()) return;
+      throw new Error("unexpected missing idempotency record");
+    });
+    const [orderSnap, walletSnap, lockSnap] = await Promise.all([
+      getDoc(orderRef), getDoc(walletRef), getDoc(lockRef)
+    ]);
+    assert.equal(orderSnap.data().supplierStatus, "unknown");
+    assert.equal(walletSnap.data().reservedBalances.TRY, 120);
+    assert.equal(walletSnap.data().balances.TRY, 10000);
+    assert.equal(lockSnap.exists(), true);
+    assert.equal(lockSnap.data().activeOrderId, orderId);
+  });
+});

@@ -123,6 +123,35 @@ test("service documents are admin-only because they contain supplier metadata; a
   await assertFails(deleteDoc(doc(adminDb, "services", "service-1")));
 });
 
+test("admin service writes require server-controlled catalog unpause and a strict service schema", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+  });
+  const adminDb = customerDb("admin-1");
+  const customer = customerDb();
+  const service = {
+    name: "Approved service", category: "Games", packageQuantity: 1,
+    price: 12, currency: "TRY", enabled: true,
+    supplierPrice: "10", supplierCurrency: "TRY",
+    supplierProductType: null, supplierParams: [], supplierQtyValues: null,
+    supplierAvailable: true, supplierUnavailable: false, supplierOrderable: true
+  };
+  await assertFails(setDoc(doc(adminDb, "services", "locked-service"), service));
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "adminSettings", "catalogControl"), { paused: true });
+  });
+  await assertFails(setDoc(doc(adminDb, "services", "paused-service"), service));
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "adminSettings", "catalogControl"), { paused: false });
+  });
+  await assertSucceeds(setDoc(doc(adminDb, "services", "approved-service"), service));
+  await assertFails(setDoc(doc(adminDb, "services", "extra-field-service"), {
+    ...service, supplierApiToken: "must-never-be-stored"
+  }));
+  await assertFails(setDoc(doc(customer, "services", "customer-service"), service));
+  await assertFails(setDoc(doc(adminDb, "adminSettings", "catalogControl"), { paused: false }));
+});
+
 test("supplier staging stays readable only to admins and rejects every client write", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();

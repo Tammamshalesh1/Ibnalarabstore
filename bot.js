@@ -1337,8 +1337,13 @@ app.get("/backup-download/:key/:filename", (req, res) => {
 });
 
 async function requireAdminChat(ctx) {
-  if (!chatId || String(ctx.chat?.id) !== String(chatId)) {
-    await ctx.reply("هذا الأمر متاح لحساب الإدارة فقط.");
+  const expectedId = String(chatId || "").trim();
+  const actualChatId = String(ctx.chat?.id || "");
+  const senderId = String(ctx.from?.id || "");
+  // Administrative commands are private-chat only. A shared group chat ID
+  // must never grant every group member access to store administration.
+  if (!expectedId || ctx.chat?.type !== "private" || actualChatId !== expectedId || senderId !== expectedId) {
+    await ctx.reply("هذا الأمر متاح لحساب الإدارة الخاص فقط.");
     return false;
   }
   return true;
@@ -1496,6 +1501,7 @@ async function sendBackupDownloadLinks(ctx, backup) {
 if (bot) {
   bot.command("storeaudit", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (FIRESTORE_BACKGROUND_POLLING_PAUSED) return ctx.reply("الجرد الشامل متوقف مؤقتاً لحماية حصة Firestore. لا توجد قراءة أو تغييرات.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     try {
       const lines = ["📋 جرد قاعدة بيانات ابن العرب ستور"];
@@ -1515,6 +1521,7 @@ if (bot) {
 
   bot.command("storeusers", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (FIRESTORE_BACKGROUND_POLLING_PAUSED) return ctx.reply("فحص جميع المستخدمين متوقف مؤقتاً لحماية حصة Firestore. لا توجد قراءة أو تغييرات.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     try {
       const [userSnapshot, authUsers] = await Promise.all([
@@ -1572,6 +1579,7 @@ if (bot) {
 
   bot.command("clearsamacardstaging", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (CATALOG_OPERATIONS_PAUSED) return ctx.reply("حذف سجلات المورد متوقف أثناء حماية الكتالوج؛ لم تتم أي قراءة أو عملية حذف.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     const confirmation = String(ctx.message?.text || "").trim().toUpperCase().endsWith(" CONFIRM") ? "CONFIRM" : "";
     if (confirmation !== "CONFIRM") {
@@ -1601,6 +1609,7 @@ if (bot) {
 
   bot.command("storebackup", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (FIRESTORE_BACKGROUND_POLLING_PAUSED) return ctx.reply("النسخ الاحتياطي الشامل متوقف مؤقتاً لحماية حصة Firestore. لم تبدأ أي قراءة.");
     if (!db) return ctx.reply("Firebase غير متصل.");
     await ctx.reply("بدأ إنشاء النسخة الاحتياطية المجزأة. سأرسل الملفات واحداً تلو الآخر مع إعادة المحاولة عند انقطاع الاتصال. لا يتم تعديل أو حذف أي بيانات.");
     try {

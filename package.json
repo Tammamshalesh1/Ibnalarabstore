@@ -6,9 +6,10 @@
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js",
-    "check": "node --check bot.js",
+    "check": "node --check bot.js && node --check github-catalog-read-check.cjs",
     "test:catalog": "node --test tests/catalog-validation.test.js tests/approved-catalog.test.js tests/order-lifecycle.test.js",
-    "test:integration": "node --test tests/order-http.integration.test.js"
+    "test:integration": "node --test tests/order-http.integration.test.js",
+    "test:github-read": "node --test tests/github-catalog-read-check.test.js"
   },
   "engines": {
     "node": "22.x"

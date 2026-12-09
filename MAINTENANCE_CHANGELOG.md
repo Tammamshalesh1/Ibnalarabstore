@@ -21,7 +21,7 @@ This branch contains source-code changes only. It does not deploy, merge to `mai
 - Catalog JSON writes are directed to the separate `catalog-data` branch instead of `main`, preventing each catalog edit from triggering Render's main-branch auto-deploy.
 - Added optional reCAPTCHA Enterprise App Check initialization and setup instructions; Firebase Console enforcement remains a separate owner action.
 - Pinned the backend and storefront Node.js runtime to 22.x.
-- Split the storefront production bundle into Firebase, React, and icon chunks to address the oversized single JavaScript bundle.
+- Split the storefront production bundle into React and Firebase chunks; a follow-up splits Firebase further into Firestore, Auth, App Check, and core chunks to address the remaining oversized Firebase bundle.
 - Added a CI dependency-audit report that lists npm advisories without applying forced or potentially breaking upgrades.
 - Added a validation workflow for backend syntax, Firestore rules emulator tests, dependency advisories, and the storefront build. It has no production deploy step.
 

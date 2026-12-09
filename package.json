@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node bot.js",
     "check": "node --check bot.js",
-    "test:catalog": "node --test tests/*.test.js"
+    "test:catalog": "node --test tests/catalog-validation.test.js tests/approved-catalog.test.js tests/order-lifecycle.test.js",
+    "test:integration": "node --test tests/order-http.integration.test.js"
   },
   "engines": {
     "node": "22.x"

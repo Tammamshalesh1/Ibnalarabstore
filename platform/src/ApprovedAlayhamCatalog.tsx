@@ -39,13 +39,9 @@ function parseProducts(payload: any, supplierCurrency = "TRY"): CatalogProduct[]
     // price and base_price as a separate reference/base value. Never substitute one
     // for the other.
     const priceValue = item?.price ?? item?.supplierPrice ?? item?.supplier_price;
-    const currencyCandidate = String(item?.currency || item?.currency_code || item?.currencyCode || item?.supplierCurrency || item?.supplier_currency || "").trim().toUpperCase();
-    const configuredCurrency = String(supplierCurrency || "TRY").trim().toUpperCase();
-    // AlayhamCell account settlement is configured in TRY. Older draft rows may
-    // omit currency entirely, so use the confirmed account currency instead of
-    // blocking approval for every product in that legacy file.
-    const currency = ["TRY", "USD", "SYP"].includes(currencyCandidate)
-      ? currencyCandidate : (["TRY", "USD", "SYP"].includes(configuredCurrency) ? configuredCurrency : "TRY");
+    // The AlayhamCell supplier account and its saved catalog are denominated in TRY.
+    // Keep this account-level currency authoritative even when older product rows omit it.
+    const currency = "TRY";
     const supplierPrice = Number(priceValue);
     const name = String(item?.name ?? item?.title ?? item?.product_name ?? "").trim();
     const key = id || "missing-" + index;

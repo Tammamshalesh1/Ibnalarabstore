@@ -605,6 +605,7 @@ app.post("/api/admin/orders/:orderId/complete", requireStoreAdmin, async (req, r
         tx.get(walletRef), tx.get(lockRef), tx.get(statsRef)
       ]);
       if (!walletSnap.exists) return { error: "wallet_missing" };
+      if (lockSnap.exists && String(lockSnap.get("activeOrderId") || "") !== orderId) return { error: "lock_mismatch" };
       const wallet = walletSnap.data() || {};
       const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
       const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
@@ -673,6 +674,7 @@ app.post("/api/admin/orders/:orderId/complete", requireStoreAdmin, async (req, r
         not_accepted: "لا يمكن إكمال الطلب قبل تأكيد قبول المورد.",
         invalid_reservation: "بيانات الحجز غير صالحة؛ لم يتغير الرصيد.",
         wallet_missing: "محفظة العميل غير موجودة؛ لم يتغير الطلب.",
+        lock_mismatch: "قفل الخدمة مرتبط بطلب آخر؛ أوقفنا الإكمال للمراجعة اليدوية.",
         reservation_mismatch: "الحجز لا يطابق المحفظة؛ لم يتغير الطلب.",
         balance_mismatch: "الرصيد لا يغطي الحجز؛ لم يتغير الطلب.",
         credit_limit: "إكمال الطلب يتجاوز الحد الائتماني؛ لم يتغير الطلب.",

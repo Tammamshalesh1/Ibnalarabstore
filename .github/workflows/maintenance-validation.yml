@@ -8,6 +8,8 @@ on:
       - "bot.js"
       - "catalog-validation.js"
       - "approved-catalog.js"
+      - "order-lifecycle.cjs"
+      - "order-lifecycle.d.cts"
       - "tests/**"
       - "package.json"
       - "platform/**"
@@ -49,6 +51,7 @@ jobs:
           node --check bot.js
           node --check catalog-validation.js
           node --check approved-catalog.js
+          node --check order-lifecycle.cjs
 
       # Covers the disabled-by-default approved catalog mapper as well as draft/approval validation.
       - name: Run supplier catalog validation tests

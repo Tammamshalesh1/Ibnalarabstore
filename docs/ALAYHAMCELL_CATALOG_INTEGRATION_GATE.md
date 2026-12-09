@@ -78,6 +78,8 @@ The maintenance branch now contains the following implementation, without enabli
 - Approved supplier product IDs map to deterministic SHA-256 internal service IDs. Supplier product IDs and supplier costs stay in the server-side record; they are not returned to customers.
 - The order gateway resolves the same approved snapshot and uses its private product record inside the existing Firestore wallet/order transaction. In this mode it does not read or create `services/{serviceId}`; it records the approved catalog revision on each order.
 - A per-customer custom sale price cannot undercut the approved supplier cost in this mode. Existing reservation, idempotency, active-order lock, and supplier dispatch paths remain in place.
+- Supplier currency defaults to TRY when no explicit supported Render currency is configured. Approved records must be TRY-priced.
+- `amount` product types remain visible only as disabled/unorderable entries (`pricing_model_unverified`) until AlayhamCell confirms whether its price is per unit or per 1,000 and the customer checkout math is corrected and tested. `package` and `specificPackage` are the only orderable types in this mapping.
 - Saving a new approved file invalidates the process-local snapshot after GitHub confirms the write.
 
 **Important limitation:** when this flag is enabled, the customer catalog endpoint returns the approved AlayhamCell catalog as the complete catalog response. It does not merge legacy/manual services or other providers. Do not enable it until the approved file contains every product intended for customer visibility, or a separately designed multi-source catalog is implemented. The flag is not enabled and production remains unchanged.

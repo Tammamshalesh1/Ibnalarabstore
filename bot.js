@@ -976,9 +976,10 @@ async function handleCatalogFileRead(kind, req, res) {
       // A file read must not trigger a supplier API call. Prefer the fixed server
       // currency, then a single unambiguous currency already saved in this draft.
       const savedCurrencies = [...new Set(result.payload.products.map(item => String(item.currency || "").toUpperCase()).filter(Boolean))];
+      const configuredCurrency = String(process.env.ALAYHAMCELL_CURRENCY || "").trim().toUpperCase();
       supplierCurrency = alayhamCurrency() || (savedCurrencies.length === 1 ? savedCurrencies[0] : "");
       currencyDetected = Boolean(supplierCurrency);
-      var currencySource = alayhamCurrency() ? "render_env" : savedCurrencies.length === 1 ? "saved_products" : "unavailable";
+      var currencySource = ["TRY", "USD", "SYP"].includes(configuredCurrency) ? "render_env" : "server_default";
     }
     return res.status(200).json({
       ok: true, data: result.payload, count: result.payload.products.length,

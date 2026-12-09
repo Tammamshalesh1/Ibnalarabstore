@@ -321,6 +321,16 @@ service cloud.firestore {
             && newReserved.get(orderAfter.currency, 0) + resource.data.get('debts', {}).get(orderAfter.currency, 0) <= resource.data.get('creditLimit', 0));
     }
 
+    match /supplierOrderLocks/{lockId} {
+      allow get: if isAdmin();
+      allow list, create, update: if false;
+      // A lock can only be removed by an administrator in the same atomic
+      // transaction that moves its active order into a terminal state.
+      allow delete: if isAdmin()
+        && resource.data.activeOrderId is string
+        && getAfter(/databases/$(database)/documents/orders/$(resource.data.activeOrderId)).data.status in ['completed','rejected'];
+    }
+
     match /wallets/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isAdmin();

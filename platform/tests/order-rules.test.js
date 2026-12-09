@@ -442,6 +442,31 @@ test("admin cannot mark an order completed while releasing rather than capturing
   }));
 });
 
+test("admin wallet writes enforce bounded currency maps and reject unexpected fields", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+  });
+  const adminDb = customerDb("admin-1");
+  const customer = customerDb();
+  const validWallet = {
+    walletType: "prepaid", creditLimit: 0, creditLimitCurrency: "TRY",
+    balances: { TRY: 500, USD: 0, SYP: 0 },
+    reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
+    debts: { TRY: 0, USD: 0, SYP: 0 }, updatedAt: serverTimestamp()
+  };
+  await assertSucceeds(setDoc(doc(adminDb, "wallets", "new-wallet"), validWallet));
+  await assertFails(setDoc(doc(adminDb, "wallets", "negative-wallet"), {
+    ...validWallet, balances: { TRY: -1, USD: 0, SYP: 0 }
+  }));
+  await assertFails(setDoc(doc(adminDb, "wallets", "extra-field-wallet"), {
+    ...validWallet, apiToken: "not-allowed"
+  }));
+  await assertFails(setDoc(doc(customer, "wallets", "customer-created-wallet"), validWallet));
+  await assertFails(updateDoc(doc(adminDb, "wallets", "customer-1"), {
+    balances: { TRY: -500, USD: 0, SYP: 0 }, updatedAt: serverTimestamp()
+  }));
+});
+
 test("non-admins cannot create wallet ledger entries and admins must use the ledger schema", async () => {
   const customer = customerDb();
   await assertFails(setDoc(doc(customer, "walletTransactions", "forged-ledger"), {

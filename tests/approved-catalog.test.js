@@ -47,15 +47,28 @@ test("keeps supplier cost and provider product ID server-side only", () => {
   assert.equal("supplierProductId" in item.publicService, false);
   assert.equal("supplierPrice" in item.publicService, false);
 });
-test("keeps amount products non-orderable until supplier price basis is verified", () => {
+test("maps amount products to per-1000 pricing and preserves supplier quantity bounds", () => {
   const payload = approvedPayload({ productType: "amount", qtyValues: { min: 1000, max: 500000, step: 1 } });
   const item = buildApprovedCatalogSnapshot(payload).services[0];
   assert.equal(item.privateService.allowCustomAmount, false);
+  assert.equal(item.privateService.packageQuantity, 1000);
+  assert.equal(item.privateService.price, 120);
+  assert.equal(item.privateService.enabled, true);
+  assert.equal(item.privateService.supplierOrderable, true);
+  assert.equal(item.privateService.supplierStatus, "available");
+  assert.equal(item.publicService.enabled, true);
+  assert.equal(item.publicService.packageQuantity, 1000);
+  assert.deepEqual(item.privateService.supplierQtyValues, { min: 1000, max: 500000, step: 1 });
+  const quantity = 5000;
+  const expectedTotal = item.privateService.price / item.privateService.packageQuantity * quantity;
+  assert.equal(expectedTotal, 600);
+});
+test("keeps amount products with invalid quantity bounds disabled", () => {
+  const payload = approvedPayload({ productType: "amount", qtyValues: { min: 0, max: 500000 } });
+  const item = buildApprovedCatalogSnapshot(payload).services[0];
   assert.equal(item.privateService.enabled, false);
   assert.equal(item.privateService.supplierOrderable, false);
-  assert.equal(item.privateService.supplierStatus, "pricing_model_unverified");
-  assert.equal(item.publicService.enabled, false);
-  assert.deepEqual(item.privateService.supplierQtyValues, { min: 1000, max: 500000, step: 1 });
+  assert.equal(item.privateService.supplierStatus, "invalid_amount_quantity_range");
 });
 test("maps specific package input schema without exposing raw supplier data", () => {
   const payload = approvedPayload({ productType: "specificPackage", params: { player_id: "Player ID", region: "Region" } });

@@ -2424,10 +2424,12 @@ export default function App() {
 
   async function changeStatus(o: Order, status: string) {
     if (!["pending", "processing", "completed", "rejected"].includes(status)) { setError("حالة الطلب غير صالحة."); return; }
-    if (o.fulfillment === "api" && status === "rejected" && o.supplierStatus !== "reject") { setError("لا يمكن تحرير حجز طلب المورد قبل وصول رفض مؤكد من AlayhamCell."); return; }
-    if (o.fulfillment === "api" && status === "completed" && o.supplierStatus !== "accept") { setError("لا يمكن إكمال طلب المورد قبل تأكيد قبوله من AlayhamCell."); return; }
+    if (o.fulfillment === "api" && status === "rejected" && o.supplierStatus !== "reject" && o.supplierStatus !== "unknown") { setError("لا يمكن تحرير الحجز إلا بعد رفض مؤكد من المورد أو نتيجة مجهولة يراجعها المدير يدوياً."); return; }
+    if (o.fulfillment === "api" && status === "completed" && o.supplierStatus !== "accept" && o.supplierStatus !== "unknown") { setError("لا يمكن إكمال الطلب إلا بعد قبول المورد أو نتيجة مجهولة يتحقق منها المدير يدوياً."); return; }
     if (status === "completed" && o.fulfillment !== "api" && !window.confirm("تأكيد إتمام الطلب بعد تنفيذ الخدمة فعلياً؟ عند التأكيد سيُخصم المبلغ المحجوز من محفظة العميل.")) return;
-    if (status === "completed" && o.fulfillment === "api" && !window.confirm("المورد قبل الطلب. هل تأكدت من تنفيذ الخدمة فعلياً؟ عند التأكيد سيُخصم المبلغ المحجوز من محفظة العميل.")) return;
+    if (status === "completed" && o.fulfillment === "api" && !window.confirm(o.supplierStatus === "unknown"
+      ? "نتيجة المورد غير معروفة. هل تحققت يدوياً من لوحة AlayhamCell وتأكدت أن الشحن تم فعلياً؟ سيُخصم المبلغ المحجوز عند التأكيد."
+      : "المورد أكد إتمام الشحن. هل تريد تثبيت إكمال الطلب؟ سيُخصم المبلغ المحجوز عند التأكيد.")) return;
     // Match the server's SHA-256 lock key so an accepted supplier order releases
     // its one-order lock atomically with the terminal order status.
     let supplierLockId = "";
@@ -2453,7 +2455,8 @@ export default function App() {
         const supplierLockSnap = supplierLockRef ? await tx.get(supplierLockRef) : null;
         if (status === "completed" || status === "rejected") {
           const wallet = walletSnap?.exists() ? walletSnap.data() : {};
-          const settlement = planOrderSettlement(order as any, wallet as any, status as "completed" | "rejected");
+          const manualUnknownDecision = order.fulfillment === "api" && order.supplierStatus === "unknown";
+          const settlement = planOrderSettlement(order as any, wallet as any, status as "completed" | "rejected", { adminOverride: manualUnknownDecision });
           if (settlement.walletPatch) {
             tx.update(walletRef, { ...settlement.walletPatch, updatedAt: serverTimestamp() });
           }
@@ -2475,7 +2478,8 @@ export default function App() {
             status,
             reservationStatus: settlement.reservationStatus,
             reviewedAt: serverTimestamp(),
-            reviewedBy: user!.uid
+            reviewedBy: user!.uid,
+            ...(manualUnknownDecision ? { supplierManualDecision: status, supplierManualReviewedBy: user!.uid } : {})
           });
         } else {
           tx.update(orderRef, { status, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });

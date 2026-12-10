@@ -465,11 +465,16 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
       normalized === "accept" ? tx.get(ledgerRef) : Promise.resolve(null)
     ]);
 
-    if (mappingSnap?.exists && String(mappingSnap.get("orderId") || "") !== orderId) {
+    const storedSupplierId = String(order.supplierOrderId || "");
+    const supplierIdChanged = Boolean(externalId && storedSupplierId && externalId !== storedSupplierId);
+    const supplierIdAlreadyUsed = Boolean(mappingSnap?.exists && String(mappingSnap.get("orderId") || "") !== orderId);
+    if (supplierIdChanged || supplierIdAlreadyUsed) {
       tx.update(orderRef, {
         supplierStatus: "unknown",
         supplierOrderIdConflict: true,
-        supplierStatusDetail: "رقم عملية المورد مرتبط بطلب آخر؛ أوقفنا التحديث للمراجعة اليدوية.",
+        supplierStatusDetail: supplierIdChanged
+          ? "رقم عملية المورد تغيّر عن الرقم المحفوظ؛ أوقفنا التحديث للمراجعة اليدوية."
+          : "رقم عملية المورد مرتبط بطلب آخر؛ أوقفنا التحديث للمراجعة اليدوية.",
         supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
@@ -599,7 +604,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     supplierStatus,
     orderStatus: applied.status || "unknown"
   });
-  return { ...applied, supplierStatus, supplierOrderId: applied.supplierOrderId || supplierOrderId };
+  return { ...applied, supplierStatus: applied.supplierStatus || supplierStatus, supplierOrderId: applied.supplierOrderId || supplierOrderId };
 }
 
 app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
@@ -794,7 +799,7 @@ async function checkAlayhamOrder(orderId, orderData) {
       orderStatus: applied.status || "unknown",
       reservationReleased: applied.released === true
     });
-    return { ...applied, supplierStatus };
+    return { ...applied, supplierStatus: applied.supplierStatus || supplierStatus };
   } catch (err) {
     console.warn("AlayhamCell status check failed:", {
       orderId,

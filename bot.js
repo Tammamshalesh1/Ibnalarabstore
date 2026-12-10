@@ -52,7 +52,7 @@ const gmailUser = String(process.env.GMAIL_USER || "").trim();
 const gmailAppPassword = String(process.env.GMAIL_APP_PASSWORD || "").replace(/\s/g, "");
 const gmailTransporter = gmailUser && gmailAppPassword
   ? nodemailer.createTransport({
-      host: "smtp.gmail.com", port: 587, secure: false,
+      host: "smtp.gmail.com", port: 587, secure: false, requireTLS: true,
       auth: { user: gmailUser, pass: gmailAppPassword },
       tls: { minVersion: "TLSv1.2" }, connectionTimeout: 15000,
       greetingTimeout: 15000, socketTimeout: 20000

@@ -627,9 +627,14 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const supplierQty = customerQty;
       if (Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(supplierQty)) throw new Error("الكمية أو المبلغ غير موجود ضمن خيارات المنتج.");
       if (qtyOptions && typeof qtyOptions === "object" && !Array.isArray(qtyOptions)) {
-        const min = Number(qtyOptions.min ?? 1), max = Number(qtyOptions.max ?? min);
-        if (!Number.isFinite(min) || !Number.isFinite(max) || supplierQty < min || supplierQty > max ||
-            (!isCustomAmount && (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)))) throw new Error("الكمية أو المبلغ خارج حدود المنتج.");
+        const min = Number(qtyOptions.min ?? 1), max = Number(qtyOptions.max ?? min), step = Number(qtyOptions.step ?? 1);
+        const stepMismatch = Number.isFinite(step) && step > 0 &&
+          Math.abs((supplierQty - min) / step - Math.round((supplierQty - min) / step)) > 1e-8;
+        if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(step) ||
+            supplierQty < min || supplierQty > max || stepMismatch ||
+            (!isCustomAmount && (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || !Number.isSafeInteger(step)))) {
+          throw new Error("الكمية أو المبلغ خارج حدود المنتج أو لا يطابق خطوة المورد.");
+        }
       }
       if (!isCustomAmount && !qtyOptions && customerQty !== 1) throw new Error("هذا المنتج يقبل كمية واحدة فقط.");
 
@@ -1193,6 +1198,87 @@ app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_r
   } catch (err) {
     console.warn("Approved customer catalog publish failed:", err.statusCode || err.name || "Error");
     return res.status(503).json({ ok: false, error: "تعذر تحديث كتالوج العملاء من ملف GitHub المعتمد. بقيت آخر نسخة صالحة متاحة إن وجدت." });
+  }
+});
+
+// Refresh only the administrator-approved products against AlayhamCell.
+ // This deliberately avoids the legacy full Firestore catalog sync and writes only
+ // the private approved GitHub catalog; no services collection or wallet/order data is touched.
+app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, async (_req, res) => {
+  if (!APPROVED_CATALOG_MODE_ENABLED) {
+    return res.status(503).json({ ok: false, error: "كتالوج الاعتماد غير مفعّل على الخادم." });
+  }
+  if (!process.env.ALAYHAMCELL_API_TOKEN) {
+    return res.status(503).json({ ok: false, error: "اتصال المورد غير مهيأ على الخادم." });
+  }
+  const now = Date.now(), uid = _req.alayhamAdminUid;
+  const previous = catalogWriteLimits.get(uid) || 0;
+  if (now - previous < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تكرار المزامنة." });
+  catalogWriteLimits.set(uid, now);
+  try {
+    const stored = await readCatalogFile("approved");
+    if (!stored.payload.products.length) {
+      return res.status(409).json({ ok: false, error: "لا توجد خدمات معتمدة لمزامنتها." });
+    }
+    const response = await alayhamGet("/client/api/products");
+    const supplierProducts = Array.isArray(response) ? response
+      : Array.isArray(response?.products) ? response.products
+      : Array.isArray(response?.data) ? response.data
+      : Array.isArray(response?.items) ? response.items : [];
+    if (!supplierProducts.length) throw new Error("قائمة المورد فارغة أو غير معروفة؛ لم يتم تعديل القائمة المعتمدة.");
+    const byId = new Map();
+    for (const item of supplierProducts) {
+      const id = String(item?.id ?? item?.providerProductId ?? item?.provider_product_id ?? "").trim();
+      if (!id || byId.has(id)) throw new Error("قائمة المورد تحتوي على معرّف مفقود أو مكرر؛ أُلغيت المزامنة دون حفظ.");
+      byId.set(id, item);
+    }
+    let availableCount = 0, unavailableCount = 0, orderableCount = 0;
+    const products = stored.payload.products.map(product => {
+      const supplier = byId.get(String(product.providerProductId || product.id));
+      if (!supplier) {
+        unavailableCount++;
+        return { ...product, available: false };
+      }
+      const rawPrice = supplier.price ?? supplier.supplierPrice ?? supplier.supplier_price;
+      const supplierPrice = Number(rawPrice);
+      const supplierAvailable = !(supplier.available === false || supplier.available === 0 ||
+        supplier.available === "0" || supplier.available === "false" ||
+        supplier.status === "unavailable" || !Number.isFinite(supplierPrice) || supplierPrice <= 0);
+      const next = {
+        ...product,
+        supplierPrice: Number.isFinite(supplierPrice) && supplierPrice > 0 ? supplierPrice : product.supplierPrice,
+        currency: "TRY",
+        available: supplierAvailable && Number(product.customerPrice) >= supplierPrice,
+        productType: String(supplier.product_type ?? supplier.productType ?? product.productType ?? ""),
+        params: supplier.params ?? product.params ?? null,
+        qtyValues: supplier.qty_values ?? supplier.qtyValues ?? product.qtyValues ?? null
+      };
+      if (supplier.base_price != null || supplier.basePrice != null) {
+        const basePrice = Number(supplier.base_price ?? supplier.basePrice);
+        if (Number.isFinite(basePrice) && basePrice >= 0) next.basePrice = basePrice;
+      }
+      if (next.available) availableCount++; else unavailableCount++;
+      if (next.available && ["package", "amount", "specificpackage"].includes(next.productType.toLowerCase())) orderableCount++;
+      return next;
+    });
+    const payload = { ...stored.payload, updatedAt: new Date().toISOString(), products };
+    await writeCatalogFile("approved", payload);
+    const snapshot = buildApprovedCatalogSnapshot(payload);
+    approvedCatalogCache.generation++;
+    approvedCatalogCache.snapshot = snapshot;
+    approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+    approvedCatalogCache.pending = null;
+    return res.status(200).json({
+      ok: true, synced: true, approvedCount: products.length,
+      supplierAvailable: availableCount, unavailable: unavailableCount,
+      potentiallyOrderable: orderableCount, firestoreAccess: false,
+      note: "تم تحديث الخدمات المعتمدة فقط؛ لم تتم مزامنة بقية منتجات المورد."
+    });
+  } catch (err) {
+    console.warn("Approved AlayhamCell catalog refresh failed:", err.statusCode || err.name || "Error");
+    return res.status(err.statusCode || 502).json({
+      ok: false, error: String(err.message || "تعذرت مزامنة الخدمات المعتمدة مع المورد.").slice(0, 220)
+    });
   }
 });
 

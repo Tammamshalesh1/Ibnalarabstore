@@ -301,7 +301,7 @@ async function getApprovedCatalogSnapshot(options = {}) {
 app.get("/api/store/services", requireStoreCustomer, async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
-  res.setHeader("Cache-Control", APPROVED_CATALOG_MODE_ENABLED ? "public, max-age=60, stale-while-revalidate=300" : CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=300, stale-while-revalidate=3600");
+  res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   if (APPROVED_CATALOG_MODE_ENABLED) {
     // This path is GitHub-backed and read-only: it never queries or writes Firestore services.

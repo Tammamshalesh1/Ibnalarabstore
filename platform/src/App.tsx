@@ -43,6 +43,9 @@ const loadServiceArtworkMap = (): Promise<Record<string, CatalogArtworkEntry>> =
   return serviceArtworkMapPromise;
 };
 
+// Warm the shared static artwork map as soon as the app loads, before customers open a category.
+void loadServiceArtworkMap();
+
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
@@ -153,7 +156,7 @@ function CategoryArtwork({ name, imageUrl }: CategoryArtworkProps) {
   const fallback = getCategoryArtwork(name);
   const [resolved, setResolved] = useState(imageUrl || fallback);
   useEffect(() => { setResolved(imageUrl || fallback); }, [imageUrl, fallback]);
-  return <img src={resolved} alt={name} loading="lazy" onError={() => {
+  return <img src={resolved} alt={name} loading="eager" fetchPriority="high" onError={() => {
     if (resolved !== fallback) setResolved(fallback);
   }} />;
 }

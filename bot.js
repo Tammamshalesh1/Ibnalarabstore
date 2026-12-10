@@ -135,7 +135,10 @@ app.post("/api/auth/register", async (req, res) => {
       message: "تم تأكيد بريدك وإنشاء الحساب. ينتظر الحساب موافقة الإدارة."
     });
   } catch (err) {
-    if (createdUid) await admin.auth().deleteUser(createdUid).catch(() => {});
+    if (createdUid) {
+      await db.collection("users").doc(createdUid).delete().catch(() => {});
+      await admin.auth().deleteUser(createdUid).catch(() => {});
+    }
     const code = String(err.code || "");
     if (code === "auth/email-already-exists") {
       return res.status(409).json({ ok: false, code: "EMAIL_EXISTS", error: "هذا الحساب مسجّل لدينا بالفعل. سجّل الدخول إلى حسابك الحالي بدل إنشاء حساب جديد." });

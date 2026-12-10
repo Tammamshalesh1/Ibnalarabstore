@@ -143,6 +143,50 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 
+const legacyProfileBootstrapLimits = new Map();
+const LEGACY_AUTH_CUTOFF_MS = Date.parse("2026-12-11T00:00:00Z");
+app.post("/api/auth/legacy-profile-bootstrap", async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ ok: false, error: "خدمة الحسابات غير متاحة مؤقتاً." });
+    const match = String(req.headers.authorization || "").match(/^Bearer\\s+(.+)$/i);
+    if (!match) return res.status(401).json({ ok: false, error: "Authentication required." });
+    const decoded = await admin.auth().verifyIdToken(match[1]);
+    const now = Date.now();
+    const previous = legacyProfileBootstrapLimits.get(decoded.uid) || 0;
+    if (now - previous < 5000) return res.status(429).json({ ok: false, error: "انتظر قليلاً ثم حاول مجدداً." });
+    legacyProfileBootstrapLimits.set(decoded.uid, now);
+    const authUser = await admin.auth().getUser(decoded.uid);
+    const createdAt = Date.parse(authUser.metadata.creationTime || "");
+    if (!Number.isFinite(createdAt) || createdAt >= LEGACY_AUTH_CUTOFF_MS) {
+      return res.status(403).json({ ok: false, error: "هذا الحساب لا يملك ملفاً قديماً معتمداً. استخدم التسجيل الجديد مع رمز البريد وموافقة الإدارة." });
+    }
+    const userRef = db.collection("users").doc(decoded.uid);
+    await db.runTransaction(async tx => {
+      const [userSnap, counterSnap] = await Promise.all([
+        tx.get(userRef), tx.get(db.collection("counters").doc("accounts"))
+      ]);
+      if (userSnap.exists) return;
+      const accountNumber = (counterSnap.exists ? Number(counterSnap.get("value")) : 99) + 1;
+      if (!Number.isSafeInteger(accountNumber) || accountNumber < 100) throw new Error("Account counter is invalid.");
+      tx.set(db.collection("counters").doc("accounts"), {
+        value: accountNumber, updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      tx.set(db.collection("counterMetadata").doc("accounts"), {
+        lastDocumentId: decoded.uid, updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      tx.create(userRef, {
+        uid: decoded.uid, accountNumber, email: authUser.email || "",
+        displayName: authUser.displayName || "", role: "customer",
+        approvalStatus: "approved", createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+    return res.status(200).json({ ok: true, approvalStatus: "approved" });
+  } catch (err) {
+    console.warn("Legacy profile bootstrap failed:", err.code || err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: err.message || "تعذر استعادة ملف الحساب القديم." });
+  }
+});
+
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 

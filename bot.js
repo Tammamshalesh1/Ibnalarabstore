@@ -1232,7 +1232,7 @@ app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, 
       if (!id || byId.has(id)) throw new Error("قائمة المورد تحتوي على معرّف مفقود أو مكرر؛ أُلغيت المزامنة دون حفظ.");
       byId.set(id, item);
     }
-    let availableCount = 0, unavailableCount = 0, orderableCount = 0;
+    let eligibleCount = 0, unavailableCount = 0;
     const products = stored.payload.products.map(product => {
       const supplier = byId.get(String(product.providerProductId || product.id));
       if (!supplier) {
@@ -1257,21 +1257,21 @@ app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, 
         const basePrice = Number(supplier.base_price ?? supplier.basePrice);
         if (Number.isFinite(basePrice) && basePrice >= 0) next.basePrice = basePrice;
       }
-      if (next.available) availableCount++; else unavailableCount++;
-      if (next.available && ["package", "amount", "specificpackage"].includes(next.productType.toLowerCase())) orderableCount++;
+      if (next.available) eligibleCount++; else unavailableCount++;
       return next;
     });
     const payload = { ...stored.payload, updatedAt: new Date().toISOString(), products };
     await writeCatalogFile("approved", payload);
     const snapshot = buildApprovedCatalogSnapshot(payload);
+    const orderableCount = snapshot.services.filter(item => item.privateService.supplierOrderable).length;
     approvedCatalogCache.generation++;
     approvedCatalogCache.snapshot = snapshot;
     approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
     approvedCatalogCache.pending = null;
     return res.status(200).json({
       ok: true, synced: true, approvedCount: products.length,
-      supplierAvailable: availableCount, unavailable: unavailableCount,
-      potentiallyOrderable: orderableCount, firestoreAccess: false,
+      eligibleToOrder: orderableCount, unavailable: unavailableCount,
+      firestoreAccess: false,
       note: "تم تحديث الخدمات المعتمدة فقط؛ لم تتم مزامنة بقية منتجات المورد."
     });
   } catch (err) {

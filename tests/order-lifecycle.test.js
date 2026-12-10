@@ -199,6 +199,27 @@ test("supplier status parser rejects ambiguous or conflicting responses", () => 
   assert.equal(normalizeSupplierResponseStatus([{ order_uuid: "wanted-order", status: "wait" }, { order_uuid: "wanted-order", status: "accept" }], "wanted-order"), "unknown");
 });
 
+test("supplier status parser accepts a single returned order when supplier replaces our UUID with its own ID", () => {
+  const payload = {
+    status: "OK",
+    data: [{ order_id: "ID_61303dcb06058f20", status: "accept" }]
+  };
+  assert.equal(normalizeSupplierResponseStatus(payload, "our-internal-order-uuid"), "accept");
+});
+
+test("supplier status parser supports documented done and fail terminal states", () => {
+  assert.equal(normalizeSupplierResponseStatus({ status: "OK", data: [{ order_id: "ID_done", status: "done" }] }, "our-uuid"), "accept");
+  assert.equal(normalizeSupplierResponseStatus({ status: "OK", data: [{ order_id: "ID_fail", status: "fail" }] }, "our-uuid"), "reject");
+});
+
+test("supplier status parser does not guess when multiple unmatched returned orders exist", () => {
+  const payload = { status: "OK", data: [
+    { order_id: "ID_one", status: "accept" },
+    { order_id: "ID_two", status: "reject" }
+  ] };
+  assert.equal(normalizeSupplierResponseStatus(payload, "our-uuid"), "unknown");
+});
+
 test("API supplier orders cannot be settled or status-updated without a held reservation", () => {
   const released = order({ reservationStatus: "released", supplierStatus: "accept" });
   assert.throws(() => planOrderSettlement(released, wallet(), "completed"), /active wallet reservation/);

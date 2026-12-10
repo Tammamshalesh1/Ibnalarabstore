@@ -2251,29 +2251,15 @@ async function syncAlayhamcellCatalog() {
         };
         if (imageUrl) update.imageUrl = imageUrl;
         if (!orderable) {
-          if (previous.enabled === true) {
-            disabled++;
-            update.enabled = false;
-            update.supplierAutoDisabled = true;
-          } else {
-            // Preserve an administrator's pre-existing manual disable.
-            update.supplierAutoDisabled = wasAutoDisabled;
-          }
-        } else if (wasAutoDisabled) {
-          // Re-read only this returning service to honor a manual admin override
-          // made after the in-memory catalog snapshot was loaded.
-          const latest = await existing.ref.get();
-          const latestData = latest.exists ? latest.data() : null;
-          if (latestData && (latestData.supplierAutoDisabled === true || latestData.supplierUnavailable === true)) {
-            update.enabled = true;
-            update.supplierAutoDisabled = false;
-            reenabled++;
-          } else if (!latestData) {
-            serviceById.delete(supplierId);
-            continue;
-          } else {
-            update.supplierAutoDisabled = false;
-          }
+          if (previous.enabled === true) disabled++;
+          update.enabled = false;
+          update.supplierAutoDisabled = true;
+        } else {
+          // Supplier availability controls purchase eligibility; customer
+          // visibility remains an independent admin decision via catalogVisible.
+          if (previous.enabled !== true) reenabled++;
+          update.enabled = true;
+          update.supplierAutoDisabled = false;
         }
         const changed = Object.entries(update).some(([key, value]) => valuesDiffer(previous[key], value));
         if (changed) {
@@ -2310,7 +2296,7 @@ async function syncAlayhamcellCatalog() {
         supplierStatus: "available", supplierAutoDisabled: false,
         name, category: categoryName, ...(imageUrl ? { imageUrl, imageSyncedAt: now } : {}),
         packageQuantity: 1, price: customerPrice, currency: "TRY",
-        minimumOrderAmount: 0, serviceFee: 0, catalogVisible: true, enabled: true,
+        minimumOrderAmount: 0, serviceFee: 0, catalogVisible: false, enabled: true,
         fulfillment: "manual", estimatedTime: "بعد مراجعة الطلب يدوياً",
         refundPolicy: "يتم تنفيذ الطلب يدوياً بعد مراجعة الإدارة. لا يُخصم الرصيد نهائياً إلا بعد تأكيد إتمام الطلب.",
         createdAt: now, updatedAt: now, supplierSyncedAt: now

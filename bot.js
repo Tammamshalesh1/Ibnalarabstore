@@ -1,6 +1,8 @@
 const { Telegraf } = require("telegraf");
 const express = require("express");
 const crypto = require("crypto");
+const nodemailer = require("nodemailer");
+const { createEmailOtpService } = require("./email-otp.cjs");
 const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
@@ -43,6 +45,103 @@ if (serviceAccountText) {
 const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+
+const gmailUser = String(process.env.GMAIL_USER || "").trim();
+const gmailAppPassword = String(process.env.GMAIL_APP_PASSWORD || "").replace(/\s/g, "");
+const gmailTransporter = gmailUser && gmailAppPassword
+  ? nodemailer.createTransport({
+      host: "smtp.gmail.com", port: 587, secure: false,
+      auth: { user: gmailUser, pass: gmailAppPassword },
+      tls: { minVersion: "TLSv1.2" }, connectionTimeout: 15000,
+      greetingTimeout: 15000, socketTimeout: 20000
+    })
+  : null;
+const emailOtpService = createEmailOtpService({
+  secret: process.env.EMAIL_OTP_SECRET || crypto.randomBytes(32).toString("hex"),
+  sendMail: async (recipient, code) => {
+    if (!gmailTransporter) throw new Error("Gmail SMTP is not configured.");
+    const html = [
+      '<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.9;color:#172033">',
+      '<h2>رمز التحقق من البريد الإلكتروني</h2>',
+      '<p>استخدم الرمز التالي لإكمال إنشاء حسابك في ابن العرب ستور:</p>',
+      '<div style="font-size:30px;font-weight:bold;letter-spacing:8px;padding:12px 18px;background:#f1f5f9;border-radius:10px;display:inline-block">',
+      code, '</div>',
+      '<p>صلاحية الرمز 10 دقائق. لا تشارك الرمز مع أي شخص.</p>',
+      '<p>إذا لم تطلب إنشاء حساب، تجاهل هذه الرسالة.</p></div>'
+    ].join("");
+    await gmailTransporter.sendMail({
+      from: '"İbnalarabstore" <' + gmailUser + '>',
+      to: recipient,
+      subject: "رمز التحقق - ابن العرب ستور",
+      text: "رمز التحقق: " + code + "\nصلاحية الرمز 10 دقائق. لا تشاركه مع أحد.",
+      html
+    });
+  }
+});
+
+app.use("/api/auth", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
+});
+
+app.post("/api/auth/email-otp/send", async (req, res) => {
+  try {
+    if (!gmailTransporter) return res.status(503).json({ ok: false, error: "خدمة البريد غير مهيأة حالياً. تواصل مع الإدارة." });
+    const result = await emailOtpService.send(req.body?.email, req.ip);
+    return res.status(200).json({ ok: true, ...result, message: "إذا كان البريد صحيحاً، سيصلك رمز التحقق خلال لحظات." });
+  } catch (err) {
+    console.warn("Email OTP send failed:", err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: err.message || "تعذر إرسال رمز التحقق." });
+  }
+});
+
+app.post("/api/auth/email-otp/verify", (req, res) => {
+  try {
+    const result = emailOtpService.verify(req.body?.email, req.body?.code);
+    return res.status(200).json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({ ok: false, error: err.message || "تعذر التحقق من الرمز." });
+  }
+});
+
+app.post("/api/auth/register", async (req, res) => {
+  let createdUid = null;
+  try {
+    if (!db) return res.status(503).json({ ok: false, error: "خدمة التسجيل غير متاحة مؤقتاً." });
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const password = String(req.body?.password || "");
+    const ticket = String(req.body?.ticket || "");
+    if (!email || password.length < 6 || password.length > 128 || !emailOtpService.consumeTicket(email, ticket)) {
+      return res.status(400).json({ ok: false, error: "تحقق من رمز البريد أولاً وأدخل كلمة مرور صالحة." });
+    }
+    const authUser = await admin.auth().createUser({ email, password, emailVerified: true, disabled: false });
+    createdUid = authUser.uid;
+    await db.collection("users").doc(authUser.uid).create({
+      uid: authUser.uid, email: authUser.email || email, displayName: "",
+      role: "customer", approvalStatus: "pending", emailVerified: true,
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    const customToken = await admin.auth().createCustomToken(authUser.uid);
+    return res.status(201).json({
+      ok: true, customToken, approvalStatus: "pending",
+      message: "تم تأكيد بريدك وإنشاء الحساب. ينتظر الحساب موافقة الإدارة."
+    });
+  } catch (err) {
+    if (createdUid) await admin.auth().deleteUser(createdUid).catch(() => {});
+    const code = String(err.code || "");
+    if (code === "auth/email-already-exists") {
+      return res.status(409).json({ ok: false, code: "EMAIL_EXISTS", error: "هذا الحساب مسجّل لدينا بالفعل. سجّل الدخول إلى حسابك الحالي بدل إنشاء حساب جديد." });
+    }
+    console.error("Email-verified account creation failed:", code || err.name || "Error");
+    return res.status(503).json({ ok: false, error: "تعذر إنشاء الحساب حالياً. لم يكتمل التسجيل؛ حاول مرة أخرى." });
+  }
+});
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
@@ -150,7 +249,7 @@ async function getApprovedCatalogSnapshot(options = {}) {
   }
 }
 
-app.get("/api/store/services", async (_req, res) => {
+app.get("/api/store/services", requireStoreCustomer, async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
   res.setHeader("Cache-Control", APPROVED_CATALOG_MODE_ENABLED ? "public, max-age=60, stale-while-revalidate=300" : CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=300, stale-while-revalidate=3600");
@@ -346,6 +445,10 @@ async function requireStoreCustomer(req, res, next) {
     if (!userSnap.exists || userSnap.get("disabled") === true) {
       return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
     }
+    const approvalStatus = String(userSnap.get("approvalStatus") || "approved");
+    if (approvalStatus !== "approved") {
+      return res.status(403).json({ ok: false, approvalStatus, error: approvalStatus === "pending" ? "حسابك قيد مراجعة الإدارة. ستظهر الخدمات بعد الموافقة." : "تم رفض تفعيل الحساب. تواصل مع الإدارة." });
+    }
     req.storeUid = decoded.uid;
     next();
   } catch (err) {
@@ -357,6 +460,81 @@ async function requireStoreCustomer(req, res, next) {
     return res.status(401).json({ ok: false, error: "انتهت جلسة الدخول أو تعذر التحقق منها. سجّل الخروج ثم ادخل مجدداً." });
   }
 }
+
+
+// Account approval is server-controlled. The browser cannot change role or approvalStatus.
+app.get("/api/admin/users/pending", requireStoreAdmin, async (_req, res) => {
+  try {
+    const snapshot = await db.collection("users").where("approvalStatus", "==", "pending").limit(50).get();
+    const users = snapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        uid: doc.id, email: String(data.email || ""), displayName: String(data.displayName || ""),
+        createdAt: data.createdAt && typeof data.createdAt.toDate === "function" ? data.createdAt.toDate().toISOString() : null
+      };
+    });
+    return res.status(200).json({ ok: true, users });
+  } catch (err) {
+    console.warn("Pending account list failed:", err.code || err.message);
+    return res.status(503).json({ ok: false, error: "تعذر تحميل طلبات تفعيل الحسابات." });
+  }
+});
+
+app.post("/api/admin/users/approval", requireStoreAdmin, async (req, res) => {
+  const uid = String(req.body?.uid || "");
+  const decision = String(req.body?.decision || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !["approve", "reject"].includes(decision)) {
+    return res.status(400).json({ ok: false, error: "طلب اعتماد الحساب غير صالح." });
+  }
+  try {
+    const userRef = db.collection("users").doc(uid);
+    if (decision === "reject") {
+      await db.runTransaction(async tx => {
+        const userSnap = await tx.get(userRef);
+        if (!userSnap.exists || String(userSnap.get("role") || "customer").toLowerCase() !== "customer") {
+          throw Object.assign(new Error("الحساب غير موجود أو لا يمكن رفضه."), { statusCode: 404 });
+        }
+        if (userSnap.get("approvalStatus") !== "pending") {
+          throw Object.assign(new Error("حالة الحساب لم تعد قيد المراجعة."), { statusCode: 409 });
+        }
+        tx.update(userRef, {
+          approvalStatus: "rejected",
+          rejectedAt: admin.firestore.FieldValue.serverTimestamp(),
+          rejectedBy: req.storeAdminUid
+        });
+      });
+      return res.status(200).json({ ok: true, approvalStatus: "rejected" });
+    }
+
+    await db.runTransaction(async tx => {
+      const counterRef = db.collection("counters").doc("accounts");
+      const metadataRef = db.collection("counterMetadata").doc("accounts");
+      const [userSnap, counterSnap] = await Promise.all([tx.get(userRef), tx.get(counterRef)]);
+      if (!userSnap.exists || String(userSnap.get("role") || "customer").toLowerCase() !== "customer") {
+        throw Object.assign(new Error("الحساب غير موجود أو لا يمكن اعتماده."), { statusCode: 404 });
+      }
+      if (userSnap.get("approvalStatus") !== "pending") {
+        throw Object.assign(new Error("حالة الحساب لم تعد قيد المراجعة."), { statusCode: 409 });
+      }
+      let accountNumber = userSnap.get("accountNumber");
+      if (!Number.isSafeInteger(accountNumber)) {
+        accountNumber = (counterSnap.exists ? Number(counterSnap.get("value")) : 99) + 1;
+        if (!Number.isSafeInteger(accountNumber) || accountNumber < 100) throw new Error("Account counter is invalid.");
+        tx.set(counterRef, { value: accountNumber, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+        tx.set(metadataRef, { lastDocumentId: uid, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+      }
+      tx.update(userRef, {
+        accountNumber, approvalStatus: "approved",
+        approvedAt: admin.firestore.FieldValue.serverTimestamp(),
+        approvedBy: req.storeAdminUid
+      });
+    });
+    return res.status(200).json({ ok: true, approvalStatus: "approved" });
+  } catch (err) {
+    console.warn("Account approval decision failed:", err.code || err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: err.message || "تعذر تحديث حالة الحساب." });
+  }
+});
 
 app.use("/api/store", (req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);

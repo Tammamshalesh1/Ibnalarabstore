@@ -156,6 +156,14 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     });
     assert.equal(unauthenticated.status, 401, "Unauthenticated purchase must be rejected.");
 
+    await testDb.collection("users").doc(customer.uid).update({ approvalStatus: "pending" });
+    const pendingAttempt = await postOrder(customer, {
+      requestId: randomUUID(), serviceId: "http-test-service", quantity: 1, target: "PENDING-PLAYER"
+    });
+    assert.equal(pendingAttempt.status, 403, "A pending account must not place an order.");
+    await testDb.collection("users").doc(customer.uid).update({ approvalStatus: "approved" });
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
     const requestId = randomUUID();
     const first = await postOrder(customer, {
       requestId,

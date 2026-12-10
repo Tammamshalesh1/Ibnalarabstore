@@ -484,6 +484,72 @@ test("admin can manually settle an API order only when the supplier result is un
   }));
 });
 
+test("admin unknown-result completion transaction settles wallet, ledger, order, and lock atomically", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "unknown-api-atomic"), validOrder({
+      userId: "customer-1", fulfillment: "api", status: "processing",
+      supplierStatus: "unknown", reservationStatus: "held", reservedAmount: 500
+    }));
+    await setDoc(doc(db, "wallets", "customer-1"), {
+      walletType: "prepaid", balances: { TRY: 10000, USD: 0, SYP: 0 },
+      reservedBalances: { TRY: 500, USD: 0, SYP: 0 },
+      debts: { TRY: 0, USD: 0, SYP: 0 }
+    });
+    await setDoc(doc(db, "supplierOrderLocks", "unknown-api-lock"), {
+      userId: "customer-1", serviceId: "service-1", activeOrderId: "unknown-api-atomic"
+    });
+    await setDoc(doc(db, "publicStats", "daily"), {
+      dateKey: "2026-12-10", deposits: 0, shipments: 0
+    });
+  });
+
+  const db = customerDb("admin-1");
+  await assertSucceeds(runTransaction(db, async tx => {
+    const orderRef = doc(db, "orders", "unknown-api-atomic");
+    const walletRef = doc(db, "wallets", "customer-1");
+    const lockRef = doc(db, "supplierOrderLocks", "unknown-api-lock");
+    const statsRef = doc(db, "publicStats", "daily");
+    const [orderSnap, walletSnap, lockSnap, statsSnap] = await Promise.all([
+      tx.get(orderRef), tx.get(walletRef), tx.get(lockRef), tx.get(statsRef)
+    ]);
+    const order = orderSnap.data();
+    const wallet = walletSnap.data();
+    const balances = { ...wallet.balances, TRY: wallet.balances.TRY - order.amount };
+    const reservedBalances = { ...wallet.reservedBalances, TRY: wallet.reservedBalances.TRY - order.reservedAmount };
+    tx.update(walletRef, { balances, reservedBalances, updatedAt: serverTimestamp() });
+    tx.update(orderRef, {
+      status: "completed", reservationStatus: "captured",
+      reviewedBy: "admin-1", reviewedAt: serverTimestamp(),
+      supplierManualDecision: "completed", supplierManualReviewedBy: "admin-1"
+    });
+    if (lockSnap.exists()) tx.delete(lockRef);
+    tx.set(doc(db, "walletTransactions", "unknown-api-ledger"), {
+      userId: "customer-1", type: "purchase", amount: -order.amount,
+      currency: order.currency, description: "Verified supplier completion",
+      relatedOrderId: "unknown-api-atomic", createdAt: serverTimestamp(), createdBy: "admin-1"
+    });
+    tx.set(statsRef, {
+      dateKey: "2026-12-10", deposits: statsSnap.data().deposits,
+      shipments: statsSnap.data().shipments + 1
+    });
+  }));
+
+  const [order, wallet, lock, ledger] = await Promise.all([
+    getDoc(doc(db, "orders", "unknown-api-atomic")),
+    getDoc(doc(db, "wallets", "customer-1")),
+    getDoc(doc(db, "supplierOrderLocks", "unknown-api-lock")),
+    getDoc(doc(db, "walletTransactions", "unknown-api-ledger"))
+  ]);
+  assert.equal(order.data().status, "completed");
+  assert.equal(order.data().supplierManualDecision, "completed");
+  assert.equal(wallet.data().balances.TRY, 9500);
+  assert.equal(wallet.data().reservedBalances.TRY, 0);
+  assert.equal(lock.exists(), false);
+  assert.equal(ledger.data().amount, -500);
+});
+
 test("admin can manually reject an API order only when the supplier result is unknown", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();

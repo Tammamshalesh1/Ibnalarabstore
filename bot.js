@@ -2177,27 +2177,19 @@ async function sendEventNotification(eventId, message) {
   if (!db) throw new Error("Firebase Admin is unavailable.");
   const eventRef = db.collection("telegramNotificationEvents").doc(eventId);
   try {
+    // One create-only write per event is enough for durable deduplication.
+    // No follow-up Firestore write is performed after sending the Telegram message.
     await eventRef.create({
       kind: eventId.split("_", 1)[0],
-      status: "sending",
+      status: "claimed",
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     });
   } catch (err) {
     if (err.code === 6 || String(err.code || "").toLowerCase().includes("already-exists")) return false;
     throw err;
   }
-  try {
-    await sendAdminMessage(message);
-    await eventRef.update({ status: "sent", sentAt: admin.firestore.FieldValue.serverTimestamp() });
-    return true;
-  } catch (err) {
-    await eventRef.update({
-      status: "failed",
-      failedAt: admin.firestore.FieldValue.serverTimestamp(),
-      errorCode: String(err.code || err.name || "telegram_error").slice(0, 80)
-    }).catch(() => {});
-    throw err;
-  }
+  await sendAdminMessage(message);
+  return true;
 }
 async function getCustomerAccountNumber(data) {
   if (data.accountNumber !== undefined && data.accountNumber !== null && data.accountNumber !== "") {

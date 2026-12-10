@@ -53,7 +53,7 @@ function createEmailOtpService(options = {}) {
       }
       const ipKey = String(ip || "unknown").slice(0, 100);
       const ipState = ipLimits.get(ipKey) || { count: 0, resetAt: time + 60 * 60 * 1000 };
-      if (ipState.count >= 20) {
+      if (ipState.count >= 50) {
         const error = new Error("تجاوزت عدد محاولات إرسال الرموز. حاول لاحقاً.");
         error.statusCode = 429;
         throw error;

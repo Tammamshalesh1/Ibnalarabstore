@@ -41,25 +41,36 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
       return;
     }
     const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? value.order_id ?? "");
-    const status = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
-    if (status) {
-      if (id) {
-        if (!wanted || id === wanted) identified.push(status);
-      } else anonymous.push(status);
+    const rawStatus = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
+    const status = normalizeSupplierStatus(rawStatus);
+    // Ignore transport/envelope statuses such as OK or SUCCESS; only supplier
+    // order states may influence wallet or order transitions.
+    if (status !== "unknown") {
+      if (id) identified.push({ id, status });
+      else anonymous.push(status);
     }
     for (const child of Object.values(value)) visit(child, depth + 1);
   }
   visit(payload, 0);
-  const candidates = wanted && identified.length ? identified : (!identified.length && anonymous.length === 1 ? anonymous : !wanted ? [...identified, ...anonymous] : []);
+  const exact = wanted ? identified.filter(item => item.id === wanted).map(item => item.status) : [];
+  // Some AlayhamCell check responses return their own ID_... order_id even
+  // when queried with our order_uuid. A single returned order is unambiguous;
+  // accept its status, but never guess when multiple unmatched orders exist.
+  const singleReturned = identified.length + anonymous.length === 1
+    ? [...identified.map(item => item.status), ...anonymous]
+    : [];
+  const candidates = wanted
+    ? (exact.length ? exact : singleReturned)
+    : [...identified.map(item => item.status), ...anonymous];
   const distinct = [...new Set(candidates)];
   if (distinct.length !== 1) return "unknown";
-  return normalizeSupplierStatus(distinct[0]);
+  return distinct[0];
 }
 
 function normalizeSupplierStatus(status) {
   const value = String(status || "").trim().toLowerCase();
-  if (value === "accepted") return "accept";
-  if (value === "rejected") return "reject";
+  if (["accepted", "done"].includes(value)) return "accept";
+  if (["rejected", "fail"].includes(value)) return "reject";
   return ["accept", "reject", "wait"].includes(value) ? value : "unknown";
 }
 

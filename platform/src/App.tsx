@@ -659,12 +659,12 @@ export default function App() {
     }));
     const groups = new Map<string, { appName: string; services: Service[] }>();
     for (const entry of names) {
-      const words = entry.name.split(/\\s+/).filter(Boolean);
+      const words = entry.name.split(/\s+/).filter(Boolean);
       let appWords = words;
       let bestShared = 0;
       for (const other of names) {
         if (other.service.id === entry.service.id) continue;
-        const otherWords = other.name.split(/\\s+/).filter(Boolean);
+        const otherWords = other.name.split(/\s+/).filter(Boolean);
         let shared = 0;
         while (shared < words.length && shared < otherWords.length &&
           words[shared].toLocaleLowerCase("ar") === otherWords[shared].toLocaleLowerCase("ar")) shared++;

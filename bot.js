@@ -1044,7 +1044,10 @@ async function requireAlayhamCatalogAdmin(req, res, next) {
     const decoded = await admin.auth().verifyIdToken(match[1], true);
     if (!alayhamCatalogAdminUids.has(decoded.uid)) return res.status(403).json({ ok: false, error: "ليس لديك تصريح لقراءة كتالوج المورد." });
     const now = Date.now();
-    const rateKey = decoded.uid + ":" + req.path;
+    // A save flow reads the approved file and then writes it immediately.
+    // Throttle repeated requests of the same method/path, not GET followed by PUT.
+    // Writes also have their own catalogWriteLimits guard in handleCatalogFileWrite.
+    const rateKey = decoded.uid + ":" + req.method + ":" + req.path;
     const previous = alayhamCatalogReadLimits.get(rateKey) || 0;
     if (now - previous < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تكرار العملية نفسها." });
     alayhamCatalogReadLimits.set(rateKey, now);

@@ -97,8 +97,12 @@ const orderDateKey = (value: any) => { try { const date = value?.toDate ? value.
 const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
 const mainStoreCategories = ["شحن الألعاب", "الاتصالات وشحن الرصيد", "البطاقات والمتاجر الرقمية", "الاشتراكات والتطبيقات", "المحافظ والمدفوعات الإلكترونية", "خدمات السوشيال ميديا", "تطبيقات الدردشة"];
-const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string }) => {
-  if (service.storeCategory && String(service.storeCategory).trim()) return String(service.storeCategory).trim();
+const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string; provider?: string }) => {
+  const storedCategory = String(service.storeCategory || "").trim();
+  // Older approved-catalog snapshots may contain a generic label such as "تطبيقات".
+  // For AlayhamCell products, trust only a current storefront category; otherwise
+  // infer the customer category from the supplier category/name below.
+  if (storedCategory && (service.provider !== "alayhamcell" || mainStoreCategories.includes(storedCategory))) return storedCategory;
   const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
   if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";

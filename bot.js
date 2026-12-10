@@ -648,6 +648,60 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
   return queued;
 }
 
+
+const notificationEventRateLimits = new Map();
+async function verifyNotificationEventToken(req) {
+  const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
+  if (!match || !db) throw Object.assign(new Error("Authentication required."), { statusCode: 401 });
+  const decoded = await admin.auth().verifyIdToken(match[1]);
+  const now = Date.now();
+  const previous = notificationEventRateLimits.get(decoded.uid) || 0;
+  if (now - previous < 1000) throw Object.assign(new Error("Please wait before retrying."), { statusCode: 429 });
+  notificationEventRateLimits.set(decoded.uid, now);
+  return decoded;
+}
+
+// Event-driven only: invoked after a customer action; no polling or history scan.
+app.post("/api/notifications/signup", async (req, res) => {
+  try {
+    const decoded = await verifyNotificationEventToken(req);
+    const authUser = await admin.auth().getUser(decoded.uid);
+    const createdAt = Date.parse(authUser.metadata.creationTime || "");
+    if (!Number.isFinite(createdAt) || Date.now() - createdAt > 15 * 60 * 1000) {
+      return res.status(403).json({ ok: false, error: "Signup event is no longer eligible." });
+    }
+    const message = "🆕 <b>تسجيل عميل جديد</b>\nالبريد: " + escapeHtml(authUser.email || "بدون بريد إلكتروني") +
+      "\nمعرّف الحساب: <code>" + escapeHtml(decoded.uid) + "</code>";
+    await sendEventNotification("signup_" + decoded.uid, message);
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.warn("Telegram signup event notification failed:", err.code || err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: "Notification could not be processed." });
+  }
+});
+
+app.post("/api/notifications/deposit", async (req, res) => {
+  try {
+    const decoded = await verifyNotificationEventToken(req);
+    const requestId = String(req.body?.requestId || "");
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(requestId)) return res.status(400).json({ ok: false, error: "Invalid deposit request ID." });
+    const depositSnap = await db.collection("depositRequests").doc(requestId).get();
+    if (!depositSnap.exists || String(depositSnap.get("userId")) !== decoded.uid || depositSnap.get("status") !== "pending") {
+      return res.status(404).json({ ok: false, error: "Deposit request not found." });
+    }
+    const deposit = depositSnap.data();
+    const message = "💰 <b>طلب إضافة رصيد جديد</b>\nرقم الطلب: <b>" + escapeHtml(deposit.displayId || requestId) +
+      "</b>\nالمبلغ: <b>" + formatMoney(deposit.amount, deposit.currency) +
+      "</b>\nالطريقة: " + escapeHtml(deposit.method || "غير محددة") +
+      "\nالعميل: <code>" + escapeHtml(decoded.uid) + "</code>";
+    await sendEventNotification("deposit_" + requestId, message);
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.warn("Telegram deposit event notification failed:", err.code || err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: "Notification could not be processed." });
+  }
+});
+
 app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
   const uid = req.storeUid;
   const requestId = String(req.body?.requestId || "");
@@ -831,12 +885,18 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         supplierParams: safeParams, createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
-      return { existing: false, productId, supplierQty, supplierCost, target, safeParams };
+      return { existing: false, productId, supplierQty, supplierCost, target, safeParams, displayId, serviceName: String(service.name || ""), customerName: String(user.displayName || user.customerName || user.email || uid), amount: paymentTotal, currency: paymentCurrency };
     });
 
     if (prepared.existing) {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: prepared.status, supplierStatus: prepared.supplierStatus });
     }
+    await sendEventNotification("order_" + requestId,
+      "📦 <b>طلب شحن خدمة جديد</b>\nرقم الطلب: <b>" + escapeHtml(prepared.displayId || requestId) +
+      "</b>\nالخدمة: " + escapeHtml(prepared.serviceName) +
+      "\nالعميل: " + escapeHtml(prepared.customerName) +
+      "\nالقيمة: <b>" + formatMoney(prepared.amount, prepared.currency) + "</b>");
+
     if (!shouldDispatchSupplierOrder(prepared)) {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: "processing", supplierStatus: "unknown" });
     }
@@ -2096,6 +2156,27 @@ function convertWalletCurrencyAmount(amount, from, to, rates) {
 async function sendAdminMessage(message) {
   if (!chatId || !bot) throw new Error("Telegram token or chat ID is not configured.");
   await bot.telegram.sendMessage(chatId, message, { parse_mode: "HTML", disable_web_page_preview: true });
+}
+
+async function sendEventNotification(eventId, message) {
+  if (!db) throw new Error("Firebase Admin is unavailable.");
+  const eventRef = db.collection("telegramNotificationEvents").doc(eventId);
+  await eventRef.create({
+    kind: eventId.split("_", 1)[0],
+    status: "sending",
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  try {
+    await sendAdminMessage(message);
+    await eventRef.update({ status: "sent", sentAt: admin.firestore.FieldValue.serverTimestamp() });
+  } catch (err) {
+    await eventRef.update({
+      status: "failed",
+      failedAt: admin.firestore.FieldValue.serverTimestamp(),
+      errorCode: String(err.code || err.name || "telegram_error").slice(0, 80)
+    }).catch(() => {});
+    throw err;
+  }
 }
 async function getCustomerAccountNumber(data) {
   if (data.accountNumber !== undefined && data.accountNumber !== null && data.accountNumber !== "") {

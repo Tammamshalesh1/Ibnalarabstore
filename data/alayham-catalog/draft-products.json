@@ -1,101 +1,217 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-10T09:12:33.442Z",
+  "updatedAt": "2026-12-10T10:39:51.126Z",
   "products": [
     {
-      "id": "5459",
-      "providerProductId": "5459",
-      "name": "SYRIATEL",
+      "id": "5413",
+      "providerProductId": "5413",
+      "name": "null",
       "nameAr": "",
-      "category": "قسم ال SYRIATEL",
+      "category": "فري فاير العالمية",
       "imageUrl": "",
-      "supplierPrice": 0.005904200034782747,
+      "supplierPrice": 58.198543199999996,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
-      "productType": "specificPackage",
-      "parentId": "1055",
+      "productType": "package",
+      "parentId": "830",
       "params": [
-        "ادخل رقم الهاتف"
+        "ايدي لاعب"
       ],
-      "qtyValues": [
-        "100",
-        "150",
-        "250",
-        "500",
-        "750",
-        "800",
-        "900",
-        "1000",
-        "1950",
-        "2013",
-        "2301",
-        "3068",
-        "4026",
-        "5273",
-        "6807",
-        "7190",
-        "7766",
-        "8149",
-        "9587",
-        "10067",
-        "10546",
-        "14381",
-        "16011",
-        "18312",
-        "19175",
-        "23969",
-        "28763",
-        "31639",
-        "36912",
-        "43144",
-        "47938",
-        "57526",
-        "62320",
-        "76701",
-        "94918"
-      ]
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
     },
     {
-      "id": "5460",
-      "providerProductId": "5460",
-      "name": "MTN",
+      "id": "5414",
+      "providerProductId": "5414",
+      "name": "null",
       "nameAr": "",
-      "category": "قسم ال MTN",
+      "category": "فري فاير العالمية",
       "imageUrl": "",
-      "supplierPrice": 0.005904200034782747,
+      "supplierPrice": 115.10378544,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
-      "productType": "specificPackage",
-      "parentId": "1054",
+      "productType": "package",
+      "parentId": "830",
       "params": [
-        "أدخل رقم الهاتف"
+        "ايدي اللاعب"
       ],
-      "qtyValues": [
-        "100",
-        "200",
-        "250",
-        "400",
-        "500",
-        "600",
-        "750",
-        "900",
-        "1000",
-        "2000",
-        "4000",
-        "5000",
-        "10000",
-        "15000",
-        "20000",
-        "30000",
-        "40000",
-        "50000",
-        "60000",
-        "70000",
-        "75000"
-      ]
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
+    },
+    {
+      "id": "5415",
+      "providerProductId": "5415",
+      "name": "null",
+      "nameAr": "",
+      "category": "فري فاير العالمية",
+      "imageUrl": "",
+      "supplierPrice": 289.05276455999996,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "830",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
+    },
+    {
+      "id": "5416",
+      "providerProductId": "5416",
+      "name": "null",
+      "nameAr": "",
+      "category": "فري فاير العالمية",
+      "imageUrl": "",
+      "supplierPrice": 576.16557768,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "830",
+      "params": [
+        "ايدي الاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
+    },
+    {
+      "id": "5417",
+      "providerProductId": "5417",
+      "name": "null",
+      "nameAr": "",
+      "category": "فري فاير العالمية",
+      "imageUrl": "",
+      "supplierPrice": 1152.33115536,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "830",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
+    },
+    {
+      "id": "5265",
+      "providerProductId": "5265",
+      "name": "null",
+      "nameAr": "",
+      "category": "فري فاير العالمية",
+      "imageUrl": "",
+      "supplierPrice": 59.19733007999999,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "773",
+      "params": [
+        "ايدي لاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
+    },
+    {
+      "id": "5266",
+      "providerProductId": "5266",
+      "name": "null",
+      "nameAr": "",
+      "category": "فري فاير العالمية",
+      "imageUrl": "",
+      "supplierPrice": 116.46431243999997,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "773",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
+    },
+    {
+      "id": "5267",
+      "providerProductId": "5267",
+      "name": "null",
+      "nameAr": "",
+      "category": "فري فاير العالمية",
+      "imageUrl": "",
+      "supplierPrice": 291.48250572,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "773",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
+    },
+    {
+      "id": "5268",
+      "providerProductId": "5268",
+      "name": "null",
+      "nameAr": "",
+      "category": "فري فاير العالمية",
+      "imageUrl": "",
+      "supplierPrice": 582.96501144,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "773",
+      "params": [
+        "ايدي الاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
+    },
+    {
+      "id": "5269",
+      "providerProductId": "5269",
+      "name": "null",
+      "nameAr": "",
+      "category": "فري فاير العالمية",
+      "imageUrl": "",
+      "supplierPrice": 1165.93002288,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "773",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      }
     }
   ]
 }

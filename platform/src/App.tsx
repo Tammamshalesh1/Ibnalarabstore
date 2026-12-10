@@ -137,6 +137,8 @@ export default function App() {
   const [servicesDeletionResult, setServicesDeletionResult] = useState<{ deletedServices: number; protectedCountsBefore: Record<string, number>; protectedCountsAfter: Record<string, number>; protectedCountsUnchanged: boolean } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderCheckBusyId, setOrderCheckBusyId] = useState<string | null>(null);
+  const [manualOrderCheckBusy, setManualOrderCheckBusy] = useState(false);
+  const [manualOrderCheckOffset, setManualOrderCheckOffset] = useState(0);
   const [selected, setSelected] = useState("");
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState("");
@@ -2387,6 +2389,39 @@ export default function App() {
     } finally { setOrderCheckBusyId(null); }
   }
 
+  async function manuallyCheckProcessingApiOrders() {
+    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
+    const candidates = orders.filter(order =>
+      order.status === "processing" && order.fulfillment === "api" &&
+      !["reject", "rejected"].includes(String(order.supplierStatus || ""))
+    );
+    if (!candidates.length) { setNotice("لا توجد طلبات API قيد التنفيذ تحتاج إلى فحص."); return; }
+    const offset = manualOrderCheckOffset % candidates.length;
+    const selectedOrders = candidates.slice(offset, offset + 10);
+    setManualOrderCheckBusy(true); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/orders/reconcile", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ orderIds: selectedOrders.map(order => order.id) })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر فحص الطلبات.");
+      setManualOrderCheckOffset(offset + selectedOrders.length >= candidates.length ? 0 : offset + selectedOrders.length);
+      const rejected = Number(result.rejected || 0);
+      const checked = Number(result.checked || 0);
+      const skipped = Array.isArray(result.results) ? result.results.filter((item: any) => item.outcome === "skipped" || item.outcome === "not_found").length : 0;
+      const uncertain = Array.isArray(result.results) ? result.results.filter((item: any) => item.outcome === "uncertain").length : 0;
+      setNotice("اكتمل الفحص اليدوي: " + checked + " طلب. حالات رفض مؤكدة: " + rejected +
+        ". طلبات تم تجاوزها: " + skipped + ". نتائج غير مؤكدة: " + uncertain +
+        (candidates.length > selectedOrders.length ? "؛ توجد طلبات إضافية، اضغط بعد 60 ثانية لفحص الدفعة التالية." : "") +
+        " لا يتم إرسال طلب شراء جديد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر فحص الطلبات قيد التنفيذ.");
+    } finally { setManualOrderCheckBusy(false); }
+  }
+
   async function changeStatus(o: Order, status: string) {
     if (!["pending", "processing", "completed", "rejected"].includes(status)) { setError("حالة الطلب غير صالحة."); return; }
     if (o.fulfillment === "api" && status === "rejected" && o.supplierStatus !== "reject") { setError("لا يمكن تحرير حجز طلب المورد قبل وصول رفض مؤكد من AlayhamCell."); return; }
@@ -2637,6 +2672,13 @@ export default function App() {
         </div>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>الطلبات</h3>
+        <div className="admin-orders-total">
+          <strong>فحص المورد اليدوي: الطلبات الآلية قيد التنفيذ فقط (10 كحد أقصى)</strong>
+          <button type="button" onClick={manuallyCheckProcessingApiOrders} disabled={manualOrderCheckBusy || !orders.some(o=>o.status==="processing" && o.fulfillment==="api" && !["reject","rejected"].includes(String(o.supplierStatus||"")))}>
+            {manualOrderCheckBusy ? "جارٍ الفحص..." : "فحص الطلبات الآن"}
+          </button>
+        </div>
+        <p className="muted">لا يعمل الفحص تلقائياً. كل ضغطة تفحص حتى 10 طلبات API قيد التنفيذ فقط، وبين الضغطات مهلة 60 ثانية لحماية حصة Firebase.</p>
         <section className="admin-orders-toolbar">
           <div className="admin-orders-dates"><label>من تاريخ<input type="date" value={orderDateFrom} onChange={e=>setOrderDateFrom(e.target.value)} /></label><label>إلى تاريخ<input type="date" value={orderDateTo} onChange={e=>setOrderDateTo(e.target.value)} /></label><button type="button" className="admin-orders-search-button" aria-label="بحث" onClick={()=>setOrderSearch(value=>value.trim())}>⌕</button></div>
           <label className="admin-orders-search">بحث<input type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="رقم الطلب أو العميل أو الخدمة أو البيان..." /></label>

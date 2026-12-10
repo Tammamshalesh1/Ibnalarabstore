@@ -2027,8 +2027,9 @@ export default function App() {
     if (!Number.isFinite(usdToTry) || !Number.isFinite(usdToSyp) || usdToTry <= 0 || usdToSyp <= 0 || usdToTry > 100000000 || usdToSyp > 100000000) { setError("أدخل أسعار صرف صحيحة وأكبر من الصفر."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      await setDoc(doc(db, "settings", "exchangeRates"), { baseCurrency: "USD", usdToTry, usdToSyp, updatedAt: serverTimestamp() });
-      setNotice("تم حفظ أسعار الصرف. الأسعار الجديدة ستُستخدم للتحويلات الجديدة بعد ربطها بعملية الشراء.");
+      await setDoc(doc(db, "settings", "exchangeRates"), { baseCurrency: "USD", usdToTry, usdToSyp, updatedAt: serverTimestamp(), updatedBy: user.uid });
+      setExchangeRates({ usdToTry, usdToSyp });
+      setNotice("تم حفظ أسعار الصرف. ستُستخدم الأسعار الجديدة في عمليات الشراء الجديدة فقط، وتبقى الطلبات السابقة على سعرها المسجل.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ أسعار الصرف"); }
     finally { setBusy(false); }
   }

@@ -352,9 +352,31 @@ function normalizeAlayhamStatus(payload, orderUuid) {
   return normalizeSupplierResponseStatus(payload, orderUuid);
 }
 
+function safeAlayhamDiagnostic(value) {
+  return String(value ?? "")
+    .replace(/(?:api-token|authorization|token|password|secret)\\s*[:=]\\s*[^\\s,;]+/ig, "$1=[redacted]")
+    .replace(/[\\r\\n\\t]+/g, " ")
+    .slice(0, 180);
+}
+
+function alayhamResponseError(result, operation) {
+  const data = result?.data && typeof result.data === "object" ? result.data : {};
+  const code = data.code ?? data.error_code ?? data.status_code ?? "";
+  const message = data.message ?? data.error_description ?? data.detail ?? data.error ?? "";
+  const err = new Error(operation + " failed with HTTP " + String(result?.httpStatus ?? "unknown"));
+  err.supplierHttpStatus = Number(result?.httpStatus) || null;
+  err.supplierCode = safeAlayhamDiagnostic(code);
+  err.supplierMessage = safeAlayhamDiagnostic(typeof message === "string" ? message : JSON.stringify(message));
+  return err;
+}
+
 async function alayhamRawGet(path) {
   const apiToken = process.env.ALAYHAMCELL_API_TOKEN;
-  if (!apiToken) throw new Error("ALAYHAMCELL_API_TOKEN is not configured.");
+  if (!apiToken) {
+    const err = new Error("ALAYHAMCELL_API_TOKEN is not configured.");
+    err.code = "ALAYHAM_TOKEN_MISSING";
+    throw err;
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
   try {
@@ -363,11 +385,21 @@ async function alayhamRawGet(path) {
       headers: { "api-token": apiToken, "Accept": "application/json" },
       signal: controller.signal
     });
-    const text = await response.text();
+    const responseText = await response.text();
     let data;
-    try { data = JSON.parse(text); } catch (_) { throw new Error("Supplier returned an unreadable response."); }
+    try {
+      data = JSON.parse(responseText);
+    } catch (_) {
+      const err = new Error("Supplier returned a non-JSON response.");
+      err.supplierHttpStatus = response.status;
+      err.supplierCode = "NON_JSON_RESPONSE";
+      err.supplierMessage = safeAlayhamDiagnostic(responseText);
+      throw err;
+    }
     return { httpOk: response.ok, httpStatus: response.status, data };
-  } finally { clearTimeout(timeout); }
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
@@ -442,7 +474,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     // Supplier documentation supplied for this integration specifies GET for
     // /newOrder/{productId}/params. The browser calls this Render gateway with POST.
     const result = await alayhamRawGet(buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid));
-    if (!result.httpOk) throw new Error("Supplier order endpoint returned HTTP " + result.httpStatus + ".");
+    if (!result.httpOk) throw alayhamResponseError(result, "Supplier order dispatch");
     supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
     detail = supplierStatus === "unknown"
       ? "استجابة المورد لا تحتوي حالة معروفة؛ لم نكرر عملية الشراء."
@@ -451,7 +483,15 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     // A timeout or broken connection is ambiguous: the supplier may have received
     // the request. Never submit it again; reconcile using order_uuid instead.
     detail = err.name === "AbortError" ? "انتهت مهلة المورد؛ النتيجة غير مؤكدة." : "تعذر تأكيد استجابة المورد؛ النتيجة غير مؤكدة.";
-    console.warn("AlayhamCell order dispatch uncertain:", orderId, err.name || "Error");
+    console.warn("AlayhamCell order dispatch uncertain:", {
+      orderId,
+      errorName: safeAlayhamDiagnostic(err.name || "Error"),
+      errorCode: safeAlayhamDiagnostic(err.code || ""),
+      supplierHttpStatus: Number(err.supplierHttpStatus) || null,
+      supplierCode: safeAlayhamDiagnostic(err.supplierCode || ""),
+      supplierMessage: safeAlayhamDiagnostic(err.supplierMessage || ""),
+      timedOut: err.name === "AbortError"
+    });
   }
   const applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
   return { ...applied, supplierStatus };
@@ -635,12 +675,20 @@ async function checkAlayhamOrder(orderId, orderData) {
   query.set("uuid", "1");
   try {
     const result = await alayhamRawGet("/client/api/check?" + query.toString());
-    if (!result.httpOk) throw new Error("Supplier status endpoint returned HTTP " + result.httpStatus + ".");
+    if (!result.httpOk) throw alayhamResponseError(result, "Supplier status check");
     const supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
     const detail = supplierStatus === "unknown" ? "لم يرسل فحص المورد حالة معروفة." : "Supplier check: " + supplierStatus;
     return await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
   } catch (err) {
-    console.warn("AlayhamCell status check failed:", orderId, err.name || "Error");
+    console.warn("AlayhamCell status check failed:", {
+      orderId,
+      errorName: safeAlayhamDiagnostic(err.name || "Error"),
+      errorCode: safeAlayhamDiagnostic(err.code || ""),
+      supplierHttpStatus: Number(err.supplierHttpStatus) || null,
+      supplierCode: safeAlayhamDiagnostic(err.supplierCode || ""),
+      supplierMessage: safeAlayhamDiagnostic(err.supplierMessage || ""),
+      timedOut: err.name === "AbortError"
+    });
     await db.collection("orders").doc(orderId).update({
       supplierLastCheckError: err.name === "AbortError" ? "timeout" : "connection_error",
       supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp()

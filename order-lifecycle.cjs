@@ -40,7 +40,7 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
       for (const item of value) visit(item, depth + 1);
       return;
     }
-    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? "");
+    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? value.order_id ?? "");
     const status = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
     if (status) {
       if (id) {
@@ -63,6 +63,74 @@ function normalizeSupplierStatus(status) {
   return ["accept", "reject", "wait"].includes(value) ? value : "unknown";
 }
 
+function extractSupplierResponseDetails(payload, orderUuid) {
+  const wanted = String(orderUuid || "");
+  const matching = [];
+  const general = [];
+  const seen = new Set();
+  const pick = (value, keys) => {
+    for (const key of keys) {
+      const item = value[key];
+      if (item !== undefined && item !== null && String(item).trim()) return String(item).trim();
+    }
+    return "";
+  };
+  function visit(value, depth) {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? "");
+    const entry = {
+      code: pick(value, ["code", "error_code", "errorCode", "status_code", "reason_code", "reasonCode"]),
+      message: pick(value, ["message", "status_message", "msg", "error_description", "error_msg", "detail", "error", "description", "reason", "reason_text"])
+    };
+    if (entry.code || entry.message) {
+      if (id && (!wanted || id === wanted)) matching.push(entry);
+      else if (!id) general.push(entry);
+    }
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  }
+  visit(payload, 0);
+  const distinct = (source, key) => [...new Set(source.map(item => item[key]).filter(Boolean))];
+  const matchingCodes = distinct(matching, "code");
+  const matchingMessages = distinct(matching, "message");
+  const codes = matchingCodes.length ? matchingCodes : distinct(general, "code");
+  const messages = matchingMessages.length ? matchingMessages : distinct(general, "message");
+  return {
+    code: codes.length === 1 ? codes[0] : "",
+    message: messages.length === 1 ? messages[0] : ""
+  };
+}
+
+function classifySupplierRejectionMessage(message) {
+  const value = String(message || "").trim().toLocaleLowerCase();
+  if (!value) return "رفض المورد الطلب. راجع بيانات الطلب وتواصل مع الدعم إذا احتجت المساعدة.";
+  const phoneContext = /(رقم|هاتف|موبايل|phone|mobile|msisdn|mtn|operator|telefon|numara)/i.test(value);
+  const phoneInvalid = /(غير صحيح|غير صالح|خطأ|لا يتبع|مو تابع|ليس تابع|غير تابع|invalid|incorrect|not valid|does not belong|not belong|wrong|operator mismatch|geçersiz|yanlış|ait değil)/i.test(value);
+  if (phoneContext && phoneInvalid) {
+    return "رقم الهاتف غير صحيح أو لا يتبع لشركة الاتصالات المطلوبة. تحقق من الرقم والشركة ثم أرسل طلباً جديداً.";
+  }
+  if (/(حساب|اشتراك|account|subscriber|customer id)/i.test(value) && /(غير صحيح|غير صالح|خطأ|invalid|incorrect|not found|geçersiz|yanlış)/i.test(value)) {
+    return "بيانات الحساب أو الاشتراك غير صحيحة. تحقق من البيانات قبل إرسال طلب جديد.";
+  }
+  if (/(غير متاح|نفد|غير موجود|not available|unavailable|out of stock|not found|mevcut değil)/i.test(value)) {
+    return "الخدمة أو المنتج غير متاح لدى المورد حالياً. لا تعاود الطلب قبل التأكد من توفره.";
+  }
+  return "رفض المورد الطلب. راجع رقم الهاتف والبيانات المدخلة، وتواصل مع الدعم إذا استمر الرفض.";
+}
+
+function supplierDetailFields(detail) {
+  if (!detail || typeof detail !== "object") return { text: String(detail || ""), diagnostics: {} };
+  const text = String(detail.customerMessage || detail.detail || "");
+  const diagnostics = {};
+  if (detail.code) diagnostics.supplierCode = String(detail.code).slice(0, 80);
+  if (detail.message) diagnostics.supplierMessage = String(detail.message).slice(0, 180);
+  return { text, diagnostics };
+}
+
 function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveOrderId, detail = "") {
   if (!order) return { missing: true, noOp: true };
   if (["completed", "rejected"].includes(String(order.status))) {
@@ -72,6 +140,7 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
     throw new Error("API supplier order does not have an active wallet reservation.");
   }
   const normalized = normalizeSupplierStatus(supplierStatus);
+  const detailFields = supplierDetailFields(detail);
   if (order.supplierStatus === "accept" && ["wait", "unknown"].includes(normalized)) {
     return { noOp: true, status: order.status || "processing", accepted: true };
   }
@@ -81,7 +150,8 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
       orderPatch: {
         status: "processing",
         supplierStatus: normalized,
-        supplierStatusDetail: String(detail || "").slice(0, 300),
+        supplierStatusDetail: detailFields.text.slice(0, 300),
+        ...detailFields.diagnostics,
       },
       walletPatch: null,
       releaseLock: false,
@@ -111,7 +181,8 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
     orderPatch: {
       status: "rejected",
       supplierStatus: "reject",
-      supplierStatusDetail: String(detail || "Supplier rejected the order").slice(0, 300),
+      supplierStatusDetail: (detailFields.text || "رفض المورد الطلب.").slice(0, 300),
+      ...detailFields.diagnostics,
       reservationStatus,
     },
     walletPatch,
@@ -187,6 +258,8 @@ module.exports = {
   planWalletReservation,
   normalizeSupplierStatus,
   normalizeSupplierResponseStatus,
+  extractSupplierResponseDetails,
+  classifySupplierRejectionMessage,
   planSupplierStatusTransition,
   planOrderSettlement,
   shouldDispatchSupplierOrder

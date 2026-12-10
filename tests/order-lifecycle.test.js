@@ -2,7 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus, planSupplierStatusTransition,
+  planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus,
+  extractSupplierResponseDetails, classifySupplierRejectionMessage, planSupplierStatusTransition,
   planOrderSettlement, shouldDispatchSupplierOrder
 } = require("../order-lifecycle.cjs");
 
@@ -121,6 +122,68 @@ test("a later wait or timeout cannot downgrade a confirmed supplier acceptance",
     assert.equal(result.noOp, true);
     assert.equal(result.status, "processing");
   }
+});
+
+
+test("supplier response details are extracted only from the matching order", () => {
+  const payload = {
+    data: [
+      { order_uuid: "other-order", status: "reject", code: "X1", message: "wrong phone" },
+      { order_uuid: "wanted-order", status: "reject", code: "P400", message: "Phone number is invalid and does not belong to MTN" }
+    ]
+  };
+  assert.deepEqual(extractSupplierResponseDetails(payload, "wanted-order"), {
+    code: "P400",
+    message: "Phone number is invalid and does not belong to MTN"
+  });
+});
+
+test("supplier response details combine a root error code with the matching order message", () => {
+  const payload = {
+    code: "PHONE_INVALID",
+    data: [{ order_uuid: "wanted-order", status: "reject", status_message: "Phone number does not belong to MTN" }]
+  };
+  assert.deepEqual(extractSupplierResponseDetails(payload, "wanted-order"), {
+    code: "PHONE_INVALID",
+    message: "Phone number does not belong to MTN"
+  });
+});
+
+test("supplier response details avoid guessing when messages conflict", () => {
+  const payload = [
+    { order_uuid: "wanted-order", message: "invalid phone" },
+    { order_uuid: "wanted-order", message: "invalid account" }
+  ];
+  assert.deepEqual(extractSupplierResponseDetails(payload, "wanted-order"), { code: "", message: "" });
+});
+
+test("generic rejection classifier explains invalid MTN phone numbers in Arabic", () => {
+  assert.match(classifySupplierRejectionMessage("Phone number is invalid and does not belong to MTN"), /رقم الهاتف غير صحيح أو لا يتبع/);
+  assert.match(classifySupplierRejectionMessage("رقم الهاتف مو صحيح ولا يتبع لشركة MTN"), /رقم الهاتف غير صحيح أو لا يتبع/);
+});
+
+test("generic rejection classifier handles account and unavailable product errors", () => {
+  assert.match(classifySupplierRejectionMessage("Invalid subscriber account"), /بيانات الحساب أو الاشتراك غير صحيحة/);
+  assert.match(classifySupplierRejectionMessage("Product unavailable"), /غير متاح لدى المورد/);
+  assert.match(classifySupplierRejectionMessage("unknown supplier issue"), /رفض المورد الطلب/);
+});
+
+test("rejection transition stores customer-safe reason and bounded supplier diagnostics", () => {
+  const result = planSupplierStatusTransition(
+    order(),
+    { ...wallet(), reservedBalances: { TRY: 120 } },
+    "reject",
+    "order-500",
+    {
+      customerMessage: "رقم الهاتف غير صحيح أو لا يتبع لشركة الاتصالات المطلوبة.",
+      code: "P400",
+      message: "Phone number is invalid"
+    }
+  );
+  assert.match(result.orderPatch.supplierStatusDetail, /رقم الهاتف/);
+  assert.equal(result.orderPatch.supplierCode, "P400");
+  assert.equal(result.orderPatch.supplierMessage, "Phone number is invalid");
+  assert.equal(result.orderPatch.reservationStatus, "released");
 });
 
 test("supplier status parser selects only the exact matching order UUID", () => {

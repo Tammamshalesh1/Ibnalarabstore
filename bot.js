@@ -354,8 +354,8 @@ function normalizeAlayhamStatus(payload, orderUuid) {
 
 function safeAlayhamDiagnostic(value) {
   return String(value ?? "")
-    .replace(/(api-token|authorization|token|password|secret)\\s*[:=]\\s*[^\\s,;]+/ig, "$1=[redacted]")
-    .replace(/[\\r\\n\\t]+/g, " ")
+    .replace(/(api-token|authorization|token|password|secret)\s*[:=]\s*[^\s,;]+/ig, "$1=[redacted]")
+    .replace(/[\r\n\t]+/g, " ")
     .slice(0, 180);
 }
 
@@ -1703,7 +1703,7 @@ if (bot) {
       const authUsers = await collectAuthUsers();
       lines.push("Firebase Auth users: " + authUsers.length);
       lines.push("لم يتم تعديل أو حذف أي بيانات.");
-      await ctx.reply(lines.join("\\n"));
+      await ctx.reply(lines.join("\n"));
     } catch (err) {
       console.error("Store audit failed:", err.stack || err.message);
       await ctx.reply("فشل الجرد: " + String(err.code || err.message).slice(0, 300));
@@ -1758,7 +1758,7 @@ if (bot) {
         lines.push("");
       }
       lines.push("لم يتم تعديل أو حذف أي بيانات.");
-      const message = lines.join("\\n");
+      const message = lines.join("\n");
       for (let i = 0; i < message.length; i += 3500) {
         await ctx.reply(message.slice(i, i + 3500));
       }

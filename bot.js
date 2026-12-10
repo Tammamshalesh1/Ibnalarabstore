@@ -354,7 +354,7 @@ function normalizeAlayhamStatus(payload, orderUuid) {
 
 function safeAlayhamDiagnostic(value) {
   return String(value ?? "")
-    .replace(/(?:api-token|authorization|token|password|secret)\\s*[:=]\\s*[^\\s,;]+/ig, "$1=[redacted]")
+    .replace(/(api-token|authorization|token|password|secret)\\s*[:=]\\s*[^\\s,;]+/ig, "$1=[redacted]")
     .replace(/[\\r\\n\\t]+/g, " ")
     .slice(0, 180);
 }

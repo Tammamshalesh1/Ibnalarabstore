@@ -28,12 +28,11 @@ function resolveStoreCategory(product) {
 
 function buildPrivateService(product) {
   const productType = String(product.productType).toLowerCase();
-  const isAmount = productType === "amount";
   const qtyValues = product.qtyValues ?? null;
-  // Only fixed package products are orderable until both amount pricing basis and
-  // specificPackage denomination/quantity mapping are verified against supplier records.
-  // Keep all approved products visible, but never risk charging a multiplied denomination as quantity.
-  const orderable = productType === "package";
+  // The administrator explicitly approved this product from the supplier's live
+  // available feed. Enable every supported supplier product type; preserve the
+  // supplier's quantity constraints and let the checkout validator enforce them.
+  const orderable = ["package", "amount", "specificpackage"].includes(productType);
   return {
     id: stableServiceId(product.providerProductId),
     provider: "alayhamcell",
@@ -46,7 +45,7 @@ function buildPrivateService(product) {
     supplierAvailable: true,
     supplierUnavailable: false,
     supplierOrderable: orderable,
-    supplierStatus: isAmount ? "pending_price_basis_review" : productType === "specificpackage" ? "pending_quantity_mapping_review" : "available",
+    supplierStatus: orderable ? "available" : "unsupported_product_type",
     supplierAutoDisabled: false,
     name: product.name,
     category: product.category,

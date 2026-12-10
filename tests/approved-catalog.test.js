@@ -60,7 +60,7 @@ test("keeps supplier category spelling, case, and whitespace unchanged", () => {
   const item = buildApprovedCatalogSnapshot(approvedPayload({ category })).services[0];
   assert.equal(item.publicService.storeCategory, category);
 });
-test("preserves first-seen supplier category order in the approved service list", () => {
+test("preserves source product order and original category labels in the approved service list", () => {
   const payload = approvedPayload();
   payload.products = [
     { ...payload.products[0], id: "p1", providerProductId: "p1", category: "Games" },

@@ -2364,7 +2364,24 @@ export default function App() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر فحص حالة المورد.");
-      setNotice("تم طلب فحص حالة المورد لهذا الطلب. ستتحدث الحالة تلقائياً عند وصول النتيجة.");
+      const checkResult = result.result || {};
+      if (checkResult.uncertain) {
+        setError("لم تصل نتيجة مؤكدة من المورد أو تعذر حفظ نتيجة الفحص. بقي الطلب قيد التنفيذ والمبلغ محجوزاً. لا تعاود إرسال طلب الشراء.");
+      } else if (checkResult.skipped) {
+        setError("لا يوجد معرّف طلب محفوظ لدى المورد، لذلك تعذر فحصه. لم نُعد إرسال الطلب.");
+      } else if (checkResult.terminal) {
+        setNotice(checkResult.status === "completed"
+          ? "الطلب مسجل كمكتمل بالفعل."
+          : "الطلب مسجل كمرفوض بالفعل.");
+      } else if (checkResult.supplierStatus === "accept") {
+        setNotice("أكد المورد قبول الطلب. بقي الطلب قيد التنفيذ والمبلغ محجوزاً حتى تؤكد الإدارة تنفيذ الخدمة؛ لم يُخصم الرصيد نهائياً.");
+      } else if (checkResult.supplierStatus === "reject") {
+        setNotice("أكد المورد رفض الطلب وتم تحرير المبلغ المحجوز إلى المحفظة.");
+      } else if (checkResult.supplierStatus === "wait") {
+        setNotice("رد المورد أن الطلب ما زال قيد الانتظار. بقي الطلب قيد التنفيذ والمبلغ محجوزاً.");
+      } else {
+        setNotice("لم تصل حالة مفهومة أو مؤكدة من المورد. بقي الطلب قيد التنفيذ والمبلغ محجوزاً. لا تعاود إرسال طلب الشراء.");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر فحص حالة الطلب.");
     } finally { setOrderCheckBusyId(null); }

@@ -47,18 +47,29 @@ test("keeps supplier cost and provider product ID server-side only", () => {
   assert.equal("supplierProductId" in item.publicService, false);
   assert.equal("supplierPrice" in item.publicService, false);
 });
-test("maps MTN supplier category to customer-facing telecom category", () => {
-  const item = buildApprovedCatalogSnapshot(approvedPayload({ category: "باقات MTN تحويل مباشر" })).services[0];
-  assert.equal(item.privateService.category, "باقات MTN تحويل مباشر");
-  assert.equal(item.publicService.storeCategory, "الاتصالات وشحن الرصيد");
+test("preserves the supplier category exactly without translation or remapping", () => {
+  const category = "تصنيف المورد الأصلي / Chat Services";
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ category, name: "Unrelated product name" })).services[0];
+  assert.equal(item.privateService.category, category);
+  assert.equal(item.privateService.storeCategory, category);
+  assert.equal(item.publicService.category, category);
+  assert.equal(item.publicService.storeCategory, category);
 });
-test("maps Syriatel supplier category to customer-facing telecom category", () => {
-  const item = buildApprovedCatalogSnapshot(approvedPayload({ category: "باقات سيريتل تحويل مباشر" })).services[0];
-  assert.equal(item.publicService.storeCategory, "الاتصالات وشحن الرصيد");
+test("keeps supplier category spelling, case, and whitespace unchanged", () => {
+  const category = "  Chat services / WhatsApp  ";
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ category })).services[0];
+  assert.equal(item.publicService.storeCategory, category);
 });
-test("maps chat programs to customer-facing chat category", () => {
-  const item = buildApprovedCatalogSnapshot(approvedPayload({ category: "برامج الدردشة" })).services[0];
-  assert.equal(item.publicService.storeCategory, "تطبيقات الدردشة");
+test("preserves first-seen supplier category order in the approved service list", () => {
+  const payload = approvedPayload();
+  payload.products = [
+    { ...payload.products[0], id: "p1", providerProductId: "p1", category: "Games" },
+    { ...payload.products[0], id: "p2", providerProductId: "p2", category: "Chat" },
+    { ...payload.products[0], id: "p3", providerProductId: "p3", category: "Games" },
+    { ...payload.products[0], id: "p4", providerProductId: "p4", category: "Telecom" }
+  ];
+  const snapshot = buildApprovedCatalogSnapshot(payload);
+  assert.deepEqual(snapshot.services.map(item => item.publicService.storeCategory), ["Games", "Chat", "Games", "Telecom"]);
 });
 test("enables approved specificPackage products and preserves supplier denomination choices", () => {
   const item = buildApprovedCatalogSnapshot(approvedPayload({ productType: "specificPackage", qtyValues: ["230", "1018"] })).services[0];

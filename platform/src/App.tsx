@@ -13,38 +13,10 @@ import {
 } from "firebase/firestore";
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
-const getAlayhamcellImageUrl = (item: any): string => {
-  const candidates = [item?.imageUrl, item?.image_url, item?.image, item?.image_url_full, item?.photo_url, item?.icon_url, item?.category_img];
-  for (const candidate of candidates) {
-    if (typeof candidate !== "string") continue;
-    const value = candidate.trim();
-    if (/^https?:\/\//i.test(value)) return value;
-  }
-  return "";
-};
 const getAlayhamcellServiceId = (item: any): string =>
   String(item?.providerProductId ?? item?.id ?? "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
 
-type CatalogArtworkEntry = { name?: string; imageUrl?: string; artworkType?: string };
-let serviceArtworkMapPromise: Promise<Record<string, CatalogArtworkEntry>> | null = null;
-const loadServiceArtworkMap = (): Promise<Record<string, CatalogArtworkEntry>> => {
-  if (!serviceArtworkMapPromise) {
-    serviceArtworkMapPromise = fetch("https://cdn.jsdelivr.net/gh/Tammamshalesh1/ibnalarabstore-images@main/catalog-images.json", { cache: "force-cache" })
-      .then(response => {
-        if (!response.ok) throw new Error("Service artwork catalog unavailable");
-        return response.json();
-      })
-      .then((data: any) => data?.images && typeof data.images === "object" ? data.images as Record<string, CatalogArtworkEntry> : {})
-      .catch(() => {
-        serviceArtworkMapPromise = null;
-        return {};
-      });
-  }
-  return serviceArtworkMapPromise;
-};
-
-// Warm the shared static artwork map as soon as the app loads, before customers open a category.
-void loadServiceArtworkMap();
+// Artwork is generated locally; no remote image catalog is fetched.
 
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
@@ -60,105 +32,25 @@ const APPROVED_CATALOG_MODE_ENABLED = import.meta.env.VITE_APPROVED_CATALOG_MODE
 const CATALOG_PAUSED_MESSAGE = "استيراد الخدمات ومزامنتها متوقفان بأمان حتى يطلب المالك إعادة تشغيلهما. لم يتم تغيير بيانات المورد المحفوظة.";
 const PROTECTED_AUDIT_COLLECTIONS = ["orders", "users", "wallets", "depositRequests", "walletTransactions", "supplierCatalogStaging", "settings", "adminSettings", "announcements", "publicStats", "counters", "counterMetadata"];
 
+// All artwork is generated locally as SVG data URLs. No remote image hosts or image API calls.
+const escapeSvgText = (value: string) => value.replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char] || char));
+const makeLocalServiceArtwork = (name: string, category = "") => {
+  const source = (name + "|" + category).trim();
+  let hash = 2166136261;
+  for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 16777619);
+  const hue = Math.abs(hash) % 360;
+  const initials = escapeSvgText((name.trim() || "خدمة").slice(0, 2));
+  const title = escapeSvgText(name.trim().slice(0, 28));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl(${hue} 68% 19%)"/><stop offset="1" stop-color="hsl(${(hue + 48) % 360} 76% 42%)"/></linearGradient><radialGradient id="r"><stop stop-color="white" stop-opacity=".24"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs><rect width="240" height="240" rx="34" fill="url(#g)"/><circle cx="188" cy="42" r="105" fill="url(#r)"/><circle cx="120" cy="104" r="65" fill="white" fill-opacity=".10" stroke="white" stroke-opacity=".35" stroke-width="2"/><text x="120" y="126" text-anchor="middle" font-family="Arial,sans-serif" font-size="52" font-weight="800" fill="white">${initials}</text><path d="M42 176h156" stroke="white" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/><text x="120" y="202" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="white">${title}</text></svg>`;
+  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+};
 type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string; serviceId?: string; className?: string };
-function ServiceArtwork({ name, imageUrl, category = "", serviceId = "", className = "" }: ServiceArtworkProps) {
-  const host = useRef<HTMLSpanElement>(null);
-  const [resolved, setResolved] = useState(imageUrl || "");
-  const [usingCatalogFallback, setUsingCatalogFallback] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setResolved(imageUrl || "");
-    setUsingCatalogFallback(false);
-    setFailed(false);
-  }, [imageUrl, name, category, serviceId]);
-
-  // If the supplier did not provide an image, use the static GitHub catalog.
-  useEffect(() => {
-    if (imageUrl || !serviceId) return;
-    let active = true;
-    void loadServiceArtworkMap().then(images => {
-      const mappedImage = images[serviceId]?.imageUrl;
-      if (active && mappedImage) setResolved(mappedImage);
-    });
-    return () => { active = false; };
-  }, [imageUrl, serviceId]);
-
-  // A saved supplier URL may be stale (some older records contain the API root).
-  // On its load failure, retry once with the matching static catalog artwork.
-  const handleImageError = () => {
-    if (usingCatalogFallback) {
-      setResolved("");
-      setFailed(true);
-      return;
-    }
-    if (serviceId) {
-      void loadServiceArtworkMap().then(images => {
-        const mappedImage = images[serviceId]?.imageUrl;
-        if (mappedImage && mappedImage !== resolved) {
-          setUsingCatalogFallback(true);
-          setResolved(mappedImage);
-        } else {
-          setResolved("");
-          setFailed(true);
-        }
-      });
-      return;
-    }
-    setResolved("");
-    setFailed(true);
-  };
-
-  useEffect(() => {
-    if (imageUrl || resolved || failed || !name || !(category.includes("الألعاب") || category.includes("ألعاب"))) return;
-    const node = host.current;
-    if (!node) return;
-    let active = true;
-    const load = async () => {
-      const cleanName = name.replace(/\\s+(KR|VN|Taiwan)$/i, "").replace(/\\s*\\([^)]*\\)$/, "").trim();
-      const titles = [cleanName, cleanName.replace(/:.*$/, "").trim()];
-      for (const title of [...new Set(titles)]) {
-        try {
-          const response = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title), { headers: { Accept: "application/json" } });
-          if (response.ok) {
-            const data = await response.json();
-            const source = data?.thumbnail?.source || data?.originalimage?.source;
-            if (source && active) { setResolved(source); return; }
-          }
-        } catch { /* Try Wikimedia Commons next. */ }
-        try {
-          const params = new URLSearchParams({ action: "query", generator: "search", gsrsearch: title + " video game", gsrnamespace: "6", gsrlimit: "5", prop: "imageinfo", iiprop: "url", iiurlwidth: "420", format: "json", origin: "*" });
-          const response = await fetch("https://commons.wikimedia.org/w/api.php?" + params.toString(), { headers: { Accept: "application/json" } });
-          if (!response.ok) continue;
-          const data = await response.json();
-          const pages = Object.values(data?.query?.pages || {}) as any[];
-          const match = pages.find(page => page?.imageinfo?.[0]?.thumburl || page?.imageinfo?.[0]?.url);
-          const source = match?.imageinfo?.[0]?.thumburl || match?.imageinfo?.[0]?.url;
-          if (source && active) { setResolved(source); return; }
-        } catch { /* Keep searching other title variants. */ }
-      }
-      if (active) setFailed(true);
-    };
-    if (typeof IntersectionObserver === "undefined") { void load(); return () => { active = false; }; }
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); void load(); }
-    }, { rootMargin: "180px" });
-    observer.observe(node);
-    return () => { active = false; observer.disconnect(); };
-  }, [imageUrl, name, category, resolved, failed]);
-
-  if (resolved) return <img className={className} src={resolved} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={handleImageError} />;
-  return <span ref={host} className={className || "service-catalog-placeholder"} aria-label={name}>{name.slice(0, 2)}</span>;
+function ServiceArtwork({ name, category = "", className = "" }: ServiceArtworkProps) {
+  return <img className={className} src={makeLocalServiceArtwork(name, category)} alt={name} loading="eager" decoding="sync" />;
 }
-
 type CategoryArtworkProps = { name: string; imageUrl?: string };
-function CategoryArtwork({ name, imageUrl }: CategoryArtworkProps) {
-  const fallback = getCategoryArtwork(name);
-  const [resolved, setResolved] = useState(imageUrl || fallback);
-  useEffect(() => { setResolved(imageUrl || fallback); }, [imageUrl, fallback]);
-  return <img src={resolved} alt={name} loading="eager" fetchPriority="high" onError={() => {
-    if (resolved !== fallback) setResolved(fallback);
-  }} />;
+function CategoryArtwork({ name }: CategoryArtworkProps) {
+  return <img src={getCategoryArtwork(name)} alt={name} loading="eager" decoding="sync" fetchPriority="high" />;
 }
 
 const istanbulDayKey = (date = new Date()) => {
@@ -2417,7 +2309,7 @@ export default function App() {
           if (!Number.isFinite(markupPercent) || markupPercent < 0 || markupPercent > 500) { skipped++; continue; }
           const customerPrice = Math.round(supplierPrice * (1 + markupPercent / 100) * 1000000) / 1000000;
           if (!Number.isFinite(customerPrice) || customerPrice <= 0 || customerPrice > 100000000) { skipped++; continue; }
-          const imageUrl = getAlayhamcellImageUrl(item);
+          const imageUrl = ""; // Ignore supplier image URLs; artwork is rendered locally.
           const params = Array.isArray(item.params) ? item.params.map((value: any) => String(value).trim()).filter(Boolean) : item.params && typeof item.params === "object" ? Object.keys(item.params).map(String) : [];
           batch.set(doc(db, "services", id), {
             provider: "alayhamcell", supplierProductId: String(item.providerProductId), supplierPrice: rawPrice,

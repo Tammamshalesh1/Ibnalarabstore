@@ -227,9 +227,14 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const parsed = parseProducts(saved.data);
       setProducts(parsed);
       setExistingCount(parsed.length);
-      setSelectedIds(parsed.map((product: CatalogProduct) => product.id).filter(Boolean));
+      setSelectedIds(parsed.filter((product: CatalogProduct) => product.available).map((product: CatalogProduct) => product.id).filter(Boolean));
+      const pricing = saved.data?.pricing || {};
+      setMode(pricing.mode === "per_product" ? "per_product" : "global");
+      setGlobalPercent(pricing.globalProfitPercent == null ? "" : String(pricing.globalProfitPercent));
+      setProductPercents(Object.fromEntries(parsed.map((product: CatalogProduct) => [product.id, product.profitPercent == null ? "" : String(product.profitPercent)])));
+      setCustomerPriceOverrides(Object.fromEntries(parsed.filter((product: CatalogProduct) => Number.isFinite(product.customerPrice) && Number(product.customerPrice) > 0).map((product: CatalogProduct) => [product.id, String(product.customerPrice)])));
       setNotice("اكتملت مزامنة الخدمات التي اعتمدتها فقط: " +
-        Number(result.supplierAvailable).toLocaleString("ar") + " متاحة لدى المورد، و" +
+        Number(result.eligibleToOrder).toLocaleString("ar") + " صالحة للطلب، و" +
         Number(result.unavailable).toLocaleString("ar") + " غير متاحة أو سعرها أعلى من سعر العميل. " +
         "لم تتم مزامنة بقية منتجات المورد ولم يتم الوصول إلى Firestore.");
     } catch (err) {

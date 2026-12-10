@@ -1202,8 +1202,8 @@ app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_r
 });
 
 // Refresh only the administrator-approved products against AlayhamCell.
- // This deliberately avoids the legacy full Firestore catalog sync and writes only
- // the private approved GitHub catalog; no services collection or wallet/order data is touched.
+// This deliberately avoids the legacy full Firestore catalog sync and writes only
+// the private approved GitHub catalog; no services collection or wallet/order data is touched.
 app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, async (_req, res) => {
   if (!APPROVED_CATALOG_MODE_ENABLED) {
     return res.status(503).json({ ok: false, error: "كتالوج الاعتماد غير مفعّل على الخادم." });
@@ -1236,7 +1236,6 @@ app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, 
     const products = stored.payload.products.map(product => {
       const supplier = byId.get(String(product.providerProductId || product.id));
       if (!supplier) {
-        unavailableCount++;
         return { ...product, available: false };
       }
       const rawPrice = supplier.price ?? supplier.supplierPrice ?? supplier.supplier_price;

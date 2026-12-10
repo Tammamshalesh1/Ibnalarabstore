@@ -468,6 +468,38 @@ test("admin cannot mark an order completed while releasing rather than capturing
   }));
 });
 
+test("admin can manually settle an API order only when the supplier result is unknown", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "unknown-api-order"), validOrder({
+      userId: "customer-1", fulfillment: "api", status: "processing",
+      supplierStatus: "unknown", reservationStatus: "held", reservedAmount: 500
+    }));
+  });
+  await assertSucceeds(updateDoc(doc(customerDb("admin-1"), "orders", "unknown-api-order"), {
+    status: "completed", reservationStatus: "captured",
+    reviewedBy: "admin-1", reviewedAt: serverTimestamp(),
+    supplierManualDecision: "completed", supplierManualReviewedBy: "admin-1"
+  }));
+});
+
+test("admin cannot use unknown-result override metadata for a known supplier result", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "accepted-api-order"), validOrder({
+      userId: "customer-1", fulfillment: "api", status: "processing",
+      supplierStatus: "accept", reservationStatus: "held", reservedAmount: 500
+    }));
+  });
+  await assertFails(updateDoc(doc(customerDb("admin-1"), "orders", "accepted-api-order"), {
+    status: "rejected", reservationStatus: "released",
+    reviewedBy: "admin-1", reviewedAt: serverTimestamp(),
+    supplierManualDecision: "rejected", supplierManualReviewedBy: "admin-1"
+  }));
+});
+
 test("admin wallet writes enforce bounded currency maps and reject unexpected fields", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });

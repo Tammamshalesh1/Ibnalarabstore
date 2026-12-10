@@ -2672,13 +2672,16 @@ export default function App() {
         </div>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>الطلبات</h3>
-        <div className="admin-orders-total">
-          <strong>فحص المورد اليدوي: الطلبات الآلية قيد التنفيذ فقط (10 كحد أقصى)</strong>
-          <button type="button" onClick={manuallyCheckProcessingApiOrders} disabled={manualOrderCheckBusy || !orders.some(o=>o.status==="processing" && o.fulfillment==="api" && !["reject","rejected"].includes(String(o.supplierStatus||"")))}>
+        <section className="manual-order-check-panel" aria-label="الفحص اليدوي لطلبات المورد">
+          <div className="manual-order-check-copy">
+            <strong>فحص حالة طلبات المورد</strong>
+            <p>الطلبات الآلية قيد التنفيذ فقط · حتى 10 طلبات في كل ضغطة</p>
+          </div>
+          <button type="button" className="manual-order-check-button" onClick={manuallyCheckProcessingApiOrders} disabled={manualOrderCheckBusy || !orders.some(o=>o.status==="processing" && o.fulfillment==="api" && !["reject","rejected"].includes(String(o.supplierStatus||"")))}>
             {manualOrderCheckBusy ? "جارٍ الفحص..." : "فحص الطلبات الآن"}
           </button>
-        </div>
-        <p className="muted">لا يعمل الفحص تلقائياً. كل ضغطة تفحص حتى 10 طلبات API قيد التنفيذ فقط، وبين الضغطات مهلة 60 ثانية لحماية حصة Firebase.</p>
+          <p className="manual-order-check-note">الفحص لا يعمل تلقائياً ولا يرسل طلب شراء جديد. كل ضغطة تفحص حتى 10 طلبات API قيد التنفيذ فقط، وبين الضغطات مهلة 60 ثانية لحماية حصة Firebase.</p>
+        </section>
         <section className="admin-orders-toolbar">
           <div className="admin-orders-dates"><label>من تاريخ<input type="date" value={orderDateFrom} onChange={e=>setOrderDateFrom(e.target.value)} /></label><label>إلى تاريخ<input type="date" value={orderDateTo} onChange={e=>setOrderDateTo(e.target.value)} /></label><button type="button" className="admin-orders-search-button" aria-label="بحث" onClick={()=>setOrderSearch(value=>value.trim())}>⌕</button></div>
           <label className="admin-orders-search">بحث<input type="search" value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="رقم الطلب أو العميل أو الخدمة أو البيان..." /></label>

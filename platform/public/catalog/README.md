@@ -1,6 +1,6 @@
 # Static approved AlayhamCell catalog
 
-This file is the static review artifact for supplier products explicitly approved by an administrator. The current admin screen can import a local supplier JSON file, select products, set margins, edit Arabic display names, and export this file. The customer storefront and purchase flow are not connected to it yet.
+This private GitHub file is the reviewed source for AlayhamCell products explicitly approved by an administrator. The admin screen can load the approved list, edit customer prices, and save only selected product changes while preserving all other approved products. After a successful save, the existing authenticated Render publish route refreshes the in-memory customer catalog immediately; Firebase Firestore is not read or written by this pricing workflow.
 
 ## Approval and safety contract
 
@@ -50,3 +50,9 @@ Each approved product should include:
 
 Do not put supplier credentials, customer data, account balances, or order data in this file.
 \n## Current workflow limitations\n\n- The admin tool deliberately does not call the supplier API. It accepts a local JSON export so no supplier request is made without explicit authorization.\n- Exporting from the browser downloads the completed JSON; it must be committed to this file through the existing PR/review process before becoming part of a deployed site.\n- The current admin workflow does not write to Firestore.\n- Customer display, product-type-specific order forms, wallet reservation, supplier fulfillment, and settlement remain separate work and must be reviewed before enabling purchases.\n
+## Immediate price updates
+
+- Load the approved products in the admin screen, edit the customer price, select the affected product, and use **Save changes and publish immediately**.
+- Existing approved product metadata and supplier cost are preserved during a price-only update; unselected products remain unchanged.
+- The save uses the authenticated Render catalog-file routes and refreshes the customer-facing in-memory snapshot. It does not trigger supplier synchronization or Firestore reads/writes.
+- A successful GitHub file save is reported separately from publication; if publication fails, the admin UI reports that distinction.

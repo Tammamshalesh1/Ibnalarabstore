@@ -29,9 +29,9 @@ beforeEach(async () => {
       displayName: "Test Customer",
       role: "customer"
     });
-    await setDoc(doc(db, "counters", "accounts"), { value: 100, lastDocumentId: "customer-1" });
-    await setDoc(doc(db, "counters", "orders"), { value: 499, lastDocumentId: "legacy-order" });
-    await setDoc(doc(db, "counters", "deposits"), { value: 999, lastDocumentId: "legacy-deposit" });
+    await setDoc(doc(db, "counters", "accounts"), { value: 100 });
+    await setDoc(doc(db, "counters", "orders"), { value: 499 });
+    await setDoc(doc(db, "counters", "deposits"), { value: 999 });
     await setDoc(doc(db, "wallets", "customer-1"), {
       walletType: "prepaid", balances: { TRY: 10000, USD: 0, SYP: 0 },
       reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 }
@@ -103,6 +103,18 @@ async function createReservedOrder(orderId, order) {
 function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
+
+test("customers can read only clean numeric counters, never legacy lastDocumentId metadata", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "counters", "legacy-private"), {
+      value: 123, lastDocumentId: "private-document-id"
+    });
+  });
+  const customer = customerDb();
+  await assertSucceeds(getDoc(doc(customer, "counters", "accounts")));
+  await assertFails(getDoc(doc(customer, "counters", "legacy-private")));
+  await assertFails(getDocs(collection(customer, "counters")));
+});
 
 test("service documents are admin-only because they contain supplier metadata; all client writes remain denied", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {

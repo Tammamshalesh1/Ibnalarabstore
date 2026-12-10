@@ -240,13 +240,14 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
   };
 }
 
-function planOrderSettlement(order, wallet = {}, targetStatus) {
+function planOrderSettlement(order, wallet = {}, targetStatus, options = {}) {
   if (!["completed", "rejected"].includes(targetStatus)) throw new Error("Unsupported terminal order status.");
   if (!order || ["completed", "rejected"].includes(String(order.status))) throw new Error("Order is already terminal.");
   if (order.fulfillment === "api") {
     if (order.reservationStatus !== "held") throw new Error("API supplier order does not have an active wallet reservation.");
-    if (targetStatus === "completed" && order.supplierStatus !== "accept") throw new Error("Supplier acceptance is required before completion.");
-    if (targetStatus === "rejected" && order.supplierStatus !== "reject") throw new Error("Supplier rejection is required before release.");
+    const manualUnknownDecision = options.adminOverride === true && order.supplierStatus === "unknown";
+    if (targetStatus === "completed" && order.supplierStatus !== "accept" && !manualUnknownDecision) throw new Error("Supplier acceptance or an explicit admin override for unknown status is required before completion.");
+    if (targetStatus === "rejected" && order.supplierStatus !== "reject" && !manualUnknownDecision) throw new Error("Supplier rejection or an explicit admin override for unknown status is required before release.");
   }
   const currency = String(order.currency || "");
   const amount = Number(order.amount);

@@ -106,10 +106,10 @@ function validateCatalogPayload(kind, body) {
     if (item.raw !== undefined && !validateJsonTree(item.raw)) return false;
 
     if (kind === "approved") {
-      if (item.currency !== "TRY" || item.available !== true ||
+      if (item.currency !== "TRY" || typeof item.available !== "boolean" ||
           !PRODUCT_TYPES.has(String(item.productType || "").toLowerCase()) ||
-          !finiteNumber(item.customerPrice) || item.customerPrice < item.supplierPrice ||
-          item.customerPrice > 100000000 ||
+          !finiteNumber(item.customerPrice) || (item.available && item.customerPrice < item.supplierPrice) ||
+          item.customerPrice <= 0 || item.customerPrice > 100000000 ||
           !finiteNumber(item.profitPercent) || item.profitPercent < 0 || item.profitPercent > 500 ||
           item.raw !== undefined) return false;
     } else {

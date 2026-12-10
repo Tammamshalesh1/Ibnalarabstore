@@ -396,7 +396,7 @@ async function alayhamRawGet(path) {
       err.supplierMessage = safeAlayhamDiagnostic(responseText);
       throw err;
     }
-    return { httpOk: response.ok, httpStatus: response.status, data };
+    return { httpOk: response.ok && String(data?.status || "").toUpperCase() !== "ERROR", httpStatus: response.status, data };
   } finally {
     clearTimeout(timeout);
   }
@@ -493,7 +493,23 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
       timedOut: err.name === "AbortError"
     });
   }
-  const applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
+  let applied;
+  try {
+    applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
+  } catch (err) {
+    console.error("ALAYHAMCELL_ORDER_DISPATCH_STATUS_PERSIST_FAILED", {
+      orderId,
+      supplierStatus,
+      errorName: safeAlayhamDiagnostic(err.name || "Error"),
+      errorCode: safeAlayhamDiagnostic(err.code || "")
+    });
+    throw err;
+  }
+  console.info("ALAYHAMCELL_ORDER_DISPATCH_RESULT", {
+    orderId,
+    supplierStatus,
+    orderStatus: applied.status || "unknown"
+  });
   return { ...applied, supplierStatus };
 }
 
@@ -678,7 +694,14 @@ async function checkAlayhamOrder(orderId, orderData) {
     if (!result.httpOk) throw alayhamResponseError(result, "Supplier status check");
     const supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
     const detail = supplierStatus === "unknown" ? "لم يرسل فحص المورد حالة معروفة." : "Supplier check: " + supplierStatus;
-    return await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
+    const applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
+    console.info("ALAYHAMCELL_ORDER_CHECK_RESULT", {
+      orderId,
+      supplierStatus,
+      orderStatus: applied.status || "unknown",
+      reservationReleased: applied.released === true
+    });
+    return { ...applied, supplierStatus };
   } catch (err) {
     console.warn("AlayhamCell status check failed:", {
       orderId,

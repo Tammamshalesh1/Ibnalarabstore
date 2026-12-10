@@ -30,7 +30,13 @@ service cloud.firestore {
     }
 
     match /counters/{counterId} {
-      allow read: if signedIn();
+      // Counter documents may contain legacy identifiers. Customers may read
+      // only the numeric value from the clean public counter schema.
+      allow get: if (signedIn()
+        && counterId in ['accounts','deposits','orders']
+        && resource.data.keys().hasOnly(['value','updatedAt']))
+        || isAdmin();
+      allow list: if false;
       allow create: if signedIn()
         && counterId in ['accounts','deposits','orders']
         && request.resource.data.keys().hasOnly(['value','updatedAt'])

@@ -91,7 +91,13 @@ const istanbulDayKey = (date = new Date()) => {
   const value = (type: string) => parts.find(part => part.type === type)?.value || "00";
   return value("year") + "-" + value("month") + "-" + value("day");
 };
-const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
+const money = (n: number, currency: string) => {
+  const amount = n === null || n === undefined ? Number.NaN : Number(n);
+  const label = Number.isFinite(amount)
+    ? new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(amount)
+    : "غير متوفر";
+  return label + (currency ? " " + currency : "");
+};
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const convertWalletCurrencyAmount = (amount: number, from: string, to: string, rates: { usdToTry?: number; usdToSyp?: number }) => {
   const perUsd: Record<string, number> = { USD: 1, TRY: Number(rates.usdToTry), SYP: Number(rates.usdToSyp) };

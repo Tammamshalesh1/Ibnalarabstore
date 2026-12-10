@@ -253,6 +253,21 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     await testDb.collection("users").doc(pendingUser.uid).set({
       uid: pendingUser.uid, email: "pending@emulator.invalid", role: "customer", approvalStatus: "pending"
     });
+
+    // A missing profile must be recovered as pending, never auto-approved by
+    // an Auth creation-time cutoff or allocated an account number.
+    const legacyMissingProfile = await createAuthToken();
+    const legacyRecovery = await fetch(baseUrl + "/api/auth/legacy-profile-bootstrap", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + legacyMissingProfile.idToken }
+    });
+    const legacyRecoveryBody = await legacyRecovery.json();
+    assert.equal(legacyRecovery.status, 200, "Legacy profile recovery should create a pending profile.");
+    assert.equal(legacyRecoveryBody.approvalStatus, "pending");
+    const recoveredProfile = await testDb.collection("users").doc(legacyMissingProfile.uid).get();
+    assert.equal(recoveredProfile.get("approvalStatus"), "pending");
+    assert.equal(recoveredProfile.get("accountNumber"), undefined);
+    assert.equal((await testDb.collection("wallets").doc(legacyMissingProfile.uid).get()).exists, false);
     const pendingList = await fetch(baseUrl + "/api/admin/users/pending", {
       headers: { Authorization: "Bearer " + adminUser.idToken }
     });

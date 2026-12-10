@@ -401,7 +401,7 @@ export default function App() {
     const cleanups: Array<() => void> = [];
 
     // Admin catalog writes remain paused independently of the customer approved-catalog read path.
-    if (isAdmin || customerPage === "home" || customerPage === "favorites") {
+    if (!APPROVED_CATALOG_MODE_ENABLED && (isAdmin || customerPage === "home" || customerPage === "favorites")) {
       cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
         setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
         e => setError("تعذر تحميل صور الأقسام: " + e.message)));
@@ -580,7 +580,7 @@ export default function App() {
       const category = String(service.storeCategory ?? "");
       if (category) seen.add(category);
     }
-    return Array.from(seen);
+    return Array.from(seen).sort((a, b) => a.localeCompare(b, "ar"));
   }, [services]);
   const storeCategories = useMemo(() => {
     if (APPROVED_CATALOG_MODE_ENABLED) return catalogDerivedCategories;

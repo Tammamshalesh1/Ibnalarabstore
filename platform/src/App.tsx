@@ -637,7 +637,14 @@ export default function App() {
     } catch (err: any) { setError("تعذر نقل الخدمات المحددة: " + (err?.message || "خطأ غير معروف")); }
     finally { setBusy(false); }
   };
-  const visibleStoreCategories = storeCategories.filter(category =>
+  // Approved AlayhamCell products are authoritative customer catalog entries.
+  // Do not let an old hidden-category preference suppress their storefront sections.
+  const visibleStoreCategories = [...new Set([
+    ...storeCategories,
+    ...mainStoreCategories.filter(category => services.some(service =>
+      service.provider === "alayhamcell" && getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service)
+    ))
+  ])].filter(category =>
     services.some(service => getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service))
   );
 

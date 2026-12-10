@@ -1758,7 +1758,7 @@ if (bot) {
         lines.push("");
       }
       lines.push("لم يتم تعديل أو حذف أي بيانات.");
-      const message = lines.join("\n");
+      const message = lines.join("\\n");
       for (let i = 0; i < message.length; i += 3500) {
         await ctx.reply(message.slice(i, i + 3500));
       }

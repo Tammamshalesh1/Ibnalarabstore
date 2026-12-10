@@ -138,6 +138,17 @@ test("supplier response details are extracted only from the matching order", () 
   });
 });
 
+test("supplier response details combine a root error code with the matching order message", () => {
+  const payload = {
+    code: "PHONE_INVALID",
+    data: [{ order_uuid: "wanted-order", status: "reject", status_message: "Phone number does not belong to MTN" }]
+  };
+  assert.deepEqual(extractSupplierResponseDetails(payload, "wanted-order"), {
+    code: "PHONE_INVALID",
+    message: "Phone number does not belong to MTN"
+  });
+});
+
 test("supplier response details avoid guessing when messages conflict", () => {
   const payload = [
     { order_uuid: "wanted-order", message: "invalid phone" },

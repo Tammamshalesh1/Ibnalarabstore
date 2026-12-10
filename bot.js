@@ -463,6 +463,15 @@ async function requireStoreCustomer(req, res, next) {
 
 
 // Account approval is server-controlled. The browser cannot change role or approvalStatus.
+app.use("/api/admin/users", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
 app.get("/api/admin/users/pending", requireStoreAdmin, async (_req, res) => {
   try {
     const snapshot = await db.collection("users").where("approvalStatus", "==", "pending").limit(50).get();

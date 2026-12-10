@@ -102,7 +102,7 @@ const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { 
   const storedCategory = String(service.storeCategory ?? "");
   if (storedCategory) return storedCategory;
   const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
-  if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\\bgame\\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
+  if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
   if (/(itunes|apple gift|app store|google play|play store|gift ?card|steam card|raz(er)? gold|riot points|nintendo|بطاقات رقمية|بطاقة هدية|بطاقات هدايا|متجر التطبيقات)/i.test(value)) return "البطاقات والمتاجر الرقمية";
   if (/(netflix|shahid|osn|tod|spotify|youtube premium|prime video|disney|crunchyroll|iptv|tv subscription|اشتراك|اشتراكات|بث ومشاهدة|streaming)/i.test(value)) return "الاشتراكات والتطبيقات";
@@ -469,7 +469,7 @@ export default function App() {
     if (!user || !profile) return;
     const isAdmin = profile.role === "admin";
     const storefrontOpen = isAdmin
-      ? adminTab === "store"
+      ? adminTab === "store" || (APPROVED_CATALOG_MODE_ENABLED && adminTab === "services")
       : customerPage === "home" || customerPage === "favorites";
     if (!storefrontOpen || (CATALOG_OPERATIONS_PAUSED && !APPROVED_CATALOG_MODE_ENABLED)) return;
 
@@ -2627,7 +2627,7 @@ export default function App() {
              <button type="button" className="danger" disabled={CATALOG_OPERATIONS_PAUSED || busy || storeCategories.length<2} onClick={deleteStoreCategory}>حذف القسم ونقل خدماته</button>
              <hr /><p className="muted">تعديل اسم قسم موجود:</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form>
            </>}
-         </section></section><h3>إضافة خدمة جديدة</h3>
+         </section><h3>إضافة خدمة جديدة</h3>
         <p className="muted">عمليات نشر وتعديل الكتالوج متوقفة حتى يطلب المالك إعادة تشغيلها.</p>
           <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>

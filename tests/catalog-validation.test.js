@@ -67,11 +67,11 @@ test("rejects unsupported currencies and supplier prices", () => {
   assert.equal(validateCatalogPayload("approved", badCurrency), false);
   assert.equal(validateCatalogPayload("draft", badPrice), false);
 });
-test("rejects approved products that are unavailable, untyped, or below supplier cost", () => {
+test("allows unavailable approved products but rejects untyped or active below-cost products", () => {
   const unavailable = approved(); unavailable.products[0].available = false;
   const noType = approved(); noType.products[0].productType = "unknown";
   const loss = approved(); loss.products[0].customerPrice = 99;
-  assert.equal(validateCatalogPayload("approved", unavailable), false);
+  assert.equal(validateCatalogPayload("approved", unavailable), true);
   assert.equal(validateCatalogPayload("approved", noType), false);
   assert.equal(validateCatalogPayload("approved", loss), false);
 });

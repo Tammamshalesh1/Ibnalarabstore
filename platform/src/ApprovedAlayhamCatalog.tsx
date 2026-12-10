@@ -209,6 +209,39 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     } finally { setLoading(false); }
   }
 
+  async function refreshApprovedCatalog() {
+    if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/refresh-approved", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || result?.synced !== true) {
+        throw new Error(result?.error || "تعذرت مزامنة الخدمات المعتمدة مع المورد.");
+      }
+      const saved = await catalogFileRequest("approved", "GET");
+      const parsed = parseProducts(saved.data);
+      setProducts(parsed);
+      setExistingCount(parsed.length);
+      setSelectedIds(parsed.filter((product: CatalogProduct) => product.available).map((product: CatalogProduct) => product.id).filter(Boolean));
+      const pricing = saved.data?.pricing || {};
+      setMode(pricing.mode === "per_product" ? "per_product" : "global");
+      setGlobalPercent(pricing.globalProfitPercent == null ? "" : String(pricing.globalProfitPercent));
+      setProductPercents(Object.fromEntries(parsed.map((product: CatalogProduct) => [product.id, product.profitPercent == null ? "" : String(product.profitPercent)])));
+      setCustomerPriceOverrides(Object.fromEntries(parsed.filter((product: CatalogProduct) => Number.isFinite(product.customerPrice) && Number(product.customerPrice) > 0).map((product: CatalogProduct) => [product.id, String(product.customerPrice)])));
+      setNotice("اكتملت مزامنة الخدمات التي اعتمدتها فقط: " +
+        Number(result.eligibleToOrder).toLocaleString("ar") + " صالحة للطلب، و" +
+        Number(result.unavailable).toLocaleString("ar") + " غير متاحة أو سعرها أعلى من سعر العميل أو بيانات كميتها غير مدعومة. " +
+        "لم تتم مزامنة بقية منتجات المورد ولم يتم الوصول إلى Firestore.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذرت مزامنة الخدمات المعتمدة.");
+    } finally { setLoading(false); }
+  }
+
   async function catalogFileRequest(kind: "draft" | "approved", method: "GET" | "PUT", payload?: unknown) {
     if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
     const idToken = await user.getIdToken();
@@ -403,9 +436,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       </div>
       <p className="muted">المنتجات الموجودة حالياً في ملف الاعتماد: {existingCount.toLocaleString("ar")}.</p>
       <div className="service-actions">
+        <button type="button" className="secondary" disabled={loading || !user || existingCount === 0} onClick={() => void refreshApprovedCatalog()}>{loading ? "جارٍ مزامنة الخدمات المعتمدة..." : "مزامنة الخدمات المعتمدة مع المورد"}</button>
         <button type="button" disabled={loading || !user} onClick={() => void publishApprovedCatalog()}>{loading ? "جارٍ تحديث كتالوج العملاء..." : "نشر / تحديث الكتالوج للعملاء"}</button>
       </div>
-      <p className="muted">هذا الزر يقرأ ملف المنتجات المعتمدة من GitHub ويحدّث نسخة الخادم العامة فوراً. لا يغيّر ملف الأسعار أو JSON، ولا يكتب أو يقرأ من Firestore.</p>
+      <p className="muted">المزامنة تحدث المنتجات المعتمدة فقط من AlayhamCell وتحفظ حالة التوفر وسعر المورد في الملف الخاص، ثم يمكنك نشر النسخة للعملاء. لا تستورد بقية الكاتالوج ولا تقرأ أو تكتب Firestore.</p>
     </section>
     <section className="page-card">
       <h4>سياسة الربح</h4>
@@ -461,7 +495,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     </section>
     <section className="page-card">
       <h4>ما الذي لم يُفعّل بعد؟</h4>
-      <p className="muted">هذا التعديل يجهّز ملف الاعتماد فقط. لم يتم ربط المنتجات المعتمدة بواجهة العملاء أو مسار الطلب والدفع؛ لن تظهر كخدمات قابلة للشراء قبل مراجعة ربط الطلبات وحجز المحفظة مع أنواع منتجات المورد. جلب المورد للقراءة فقط.</p>
+      <p className="muted">تُزامن الخدمات التي اعتمدتها فقط. الأنواع package وamount وspecificPackage تصبح قابلة للطلب عندما تكون بيانات المورد وخيارات الكمية قابلة للتحقق؛ أي بنية كمية غير مدعومة تبقى غير متاحة بدلاً من إرسال طلب غير صحيح. المزامنة لا تستخدم مجموعة services في Firestore.</p>
     </section>
   </>;
 }

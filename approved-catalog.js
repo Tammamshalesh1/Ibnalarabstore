@@ -26,14 +26,33 @@ function resolveStoreCategory(product) {
   return "تطبيقات الدردشة";
 }
 
+function isSupportedQuantitySchema(value) {
+  if (value == null) return true;
+  if (Array.isArray(value)) {
+    return value.length > 0 && value.every(item =>
+      (typeof item === "number" || (typeof item === "string" && item.trim() !== "")) &&
+      Number.isFinite(Number(item)) && Number(item) > 0 && Number(item) <= 100000000
+    );
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  if (keys.some(key => !["min", "max", "step"].includes(key))) return false;
+  const min = Number(value.min ?? 1), max = Number(value.max ?? min), step = Number(value.step ?? 1);
+  return Number.isSafeInteger(min) && Number.isSafeInteger(max) &&
+    Number.isSafeInteger(step) && min > 0 && max >= min && max <= 100000000 &&
+    step > 0 && step <= max;
+}
+
 function buildPrivateService(product) {
   const productType = String(product.productType).toLowerCase();
   const isAmount = productType === "amount";
   const qtyValues = product.qtyValues ?? null;
-  // Only fixed package products are orderable until both amount pricing basis and
-  // specificPackage denomination/quantity mapping are verified against supplier records.
-  // Keep all approved products visible, but never risk charging a multiplied denomination as quantity.
-  const orderable = productType === "package";
+  const supportedType = ["package", "amount", "specificpackage"].includes(productType);
+  const orderable = product.available === true && supportedType && isSupportedQuantitySchema(qtyValues);
+  const amountMinimum = isAmount
+    ? (Array.isArray(qtyValues) ? Math.min(...qtyValues.map(Number)) :
+      qtyValues && typeof qtyValues === "object" ? Number(qtyValues.min ?? 1) : 1)
+    : 0;
   return {
     id: stableServiceId(product.providerProductId),
     provider: "alayhamcell",
@@ -43,10 +62,11 @@ function buildPrivateService(product) {
     supplierProductType: productType,
     supplierParams: normalizeSupplierParams(product.params),
     supplierQtyValues: qtyValues,
-    supplierAvailable: true,
-    supplierUnavailable: false,
+    supplierAvailable: product.available === true,
+    supplierUnavailable: product.available !== true,
     supplierOrderable: orderable,
-    supplierStatus: isAmount ? "pending_price_basis_review" : productType === "specificpackage" ? "pending_quantity_mapping_review" : "available",
+    supplierStatus: !product.available ? "unavailable_at_supplier" :
+      !supportedType || !isSupportedQuantitySchema(qtyValues) ? "pending_quantity_mapping_review" : "available",
     supplierAutoDisabled: false,
     name: product.name,
     category: product.category,
@@ -55,8 +75,8 @@ function buildPrivateService(product) {
     packageQuantity: 1,
     price: product.customerPrice,
     currency: "TRY",
-    allowCustomAmount: false,
-    minimumOrderAmount: 0,
+    allowCustomAmount: isAmount,
+    minimumOrderAmount: amountMinimum,
     serviceFee: 0,
     catalogVisible: true,
     enabled: orderable,

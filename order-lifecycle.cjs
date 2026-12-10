@@ -40,7 +40,7 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
       for (const item of value) visit(item, depth + 1);
       return;
     }
-    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? "");
+    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? value.order_id ?? "");
     const status = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
     if (status) {
       if (id) {
@@ -84,8 +84,8 @@ function extractSupplierResponseDetails(payload, orderUuid) {
     }
     const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? "");
     const entry = {
-      code: pick(value, ["code", "error_code", "status_code", "reason_code"]),
-      message: pick(value, ["message", "error_description", "detail", "error", "description", "reason"])
+      code: pick(value, ["code", "error_code", "errorCode", "status_code", "reason_code", "reasonCode"]),
+      message: pick(value, ["message", "status_message", "msg", "error_description", "error_msg", "detail", "error", "description", "reason", "reason_text"])
     };
     if (entry.code || entry.message) {
       if (id && (!wanted || id === wanted)) matching.push(entry);
@@ -94,10 +94,11 @@ function extractSupplierResponseDetails(payload, orderUuid) {
     for (const child of Object.values(value)) visit(child, depth + 1);
   }
   visit(payload, 0);
-  const candidates = matching.length ? matching : general;
-  const distinct = (key) => [...new Set(candidates.map(item => item[key]).filter(Boolean))];
-  const codes = distinct("code");
-  const messages = distinct("message");
+  const distinct = (source, key) => [...new Set(source.map(item => item[key]).filter(Boolean))];
+  const matchingCodes = distinct(matching, "code");
+  const matchingMessages = distinct(matching, "message");
+  const codes = matchingCodes.length ? matchingCodes : distinct(general, "code");
+  const messages = matchingMessages.length ? matchingMessages : distinct(general, "message");
   return {
     code: codes.length === 1 ? codes[0] : "",
     message: messages.length === 1 ? messages[0] : ""

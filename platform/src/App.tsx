@@ -885,17 +885,40 @@ export default function App() {
         const storageKey = "ibnalarabstore-pending-order:" + user.uid + ":" + chosen.id;
         let requestId = "";
         try {
-          const previousId = sessionStorage.getItem(storageKey) || "";
+          let previousId = sessionStorage.getItem(storageKey) || "";
           const previousFingerprint = sessionStorage.getItem(storageKey + ":fingerprint") || "";
-          if (previousId && previousFingerprint && previousFingerprint !== requestFingerprint) {
-            throw new Error("لديك محاولة شراء سابقة لم تُحسم بعد لهذه الخدمة. انتقل إلى طلباتي وتحقق من حالتها قبل إرسال بيانات مختلفة.");
+          if (previousId) {
+            // The browser key can outlive an administrator's later decision.
+            // Check only this one order (never scan the orders collection) and
+            // allow a fresh idempotency key once that order is terminal.
+            const previousOrderSnap = await getDoc(doc(db, "orders", previousId));
+            if (previousOrderSnap.exists()) {
+              const previousOrder = previousOrderSnap.data();
+              if (String(previousOrder.userId || "") !== user.uid) {
+                throw new Error("تعذر التحقق من المحاولة السابقة لهذا الحساب. تواصل مع الإدارة.");
+              }
+              if (["completed", "rejected"].includes(String(previousOrder.status || ""))) {
+                sessionStorage.removeItem(storageKey);
+                sessionStorage.removeItem(storageKey + ":fingerprint");
+                previousId = "";
+              } else if (previousFingerprint && previousFingerprint !== requestFingerprint) {
+                throw new Error("لديك محاولة شراء سابقة لم تُحسم بعد لهذه الخدمة. انتقل إلى طلباتي وتحقق من حالتها قبل إرسال بيانات مختلفة.");
+              }
+            } else if (previousFingerprint && previousFingerprint !== requestFingerprint) {
+              // No order was created for the previous request id, so it is safe
+              // to discard that stale browser-only idempotency record.
+              sessionStorage.removeItem(storageKey);
+              sessionStorage.removeItem(storageKey + ":fingerprint");
+              previousId = "";
+            }
           }
           requestId = previousId || crypto.randomUUID();
           sessionStorage.setItem(storageKey, requestId);
           sessionStorage.setItem(storageKey + ":fingerprint", requestFingerprint);
         } catch (storageError) {
-          if (storageError instanceof Error && storageError.message.includes("محاولة شراء سابقة")) throw storageError;
-          requestId = crypto.randomUUID();
+          if (storageError instanceof Error &&
+              (storageError.message.includes("محاولة شراء سابقة") || storageError.message.includes("تعذر التحقق"))) throw storageError;
+          throw new Error("تعذر التحقق من حالة محاولة الشراء السابقة. افتح طلباتي وتأكد من حالتها ثم أعد المحاولة.");
         }
         const idToken = await user.getIdToken();
         const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/orders", {

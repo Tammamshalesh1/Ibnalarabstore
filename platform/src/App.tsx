@@ -899,6 +899,21 @@ export default function App() {
 
 
 
+  async function refreshAccountApproval() {
+    if (!user) return;
+    setBusy(true); setError("");
+    try {
+      // A single explicit read on user request; no realtime listener is kept open.
+      const snapshot = await getDoc(doc(db, "users", user.uid));
+      if (!snapshot.exists()) throw new Error("تعذر العثور على ملف الحساب.");
+      setProfile({ ...snapshot.data(), role: "customer" } as Profile);
+      if (snapshot.get("approvalStatus") === "approved") setNotice("تم تفعيل حسابك. يمكنك الآن استخدام المتجر.");
+      else if (snapshot.get("approvalStatus") === "rejected") setNotice("لا يزال طلب التفعيل مرفوضاً.");
+      else setNotice("لا يزال حسابك بانتظار موافقة الإدارة.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث حالة الحساب."); }
+    finally { setBusy(false); }
+  }
+
   async function saveCustomerProfile(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
@@ -2720,6 +2735,7 @@ export default function App() {
       <span className="eyebrow">اكتمل تأكيد البريد</span><h2>حسابك بانتظار موافقة الإدارة</h2>
       <p className="muted">تم إنشاء حسابك بنجاح، لكن الخدمات والمحفظة والطلبات ستبقى مغلقة حتى تعتمد الإدارة الحساب.</p>
       <p className="notice">ستتمكن من دخول المتجر بعد موافقة الإدارة. لا تحتاج إلى إنشاء حساب جديد.</p>
+      <button disabled={busy} onClick={refreshAccountApproval}>{busy ? "جارٍ التحقق..." : "تحديث حالة الموافقة"}</button>
       <button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button>
     </section> : profile?.role !== "admin" && profile?.approvalStatus === "rejected" ? <section className="panel">
       <span className="eyebrow">حالة الحساب</span><h2>لم تتم الموافقة على تفعيل الحساب</h2>

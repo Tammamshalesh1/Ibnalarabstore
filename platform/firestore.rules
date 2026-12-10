@@ -331,17 +331,16 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && orderPricingIsValid();
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Administrators may finalize only orders that are currently processing.
+      // Completed/rejected orders and pending orders are immutable from the client.
       allow update: if isAdmin()
-        && resource.data.status in ['pending','processing']
+        && resource.data.status == 'processing'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status','reservationStatus','reviewedAt','reviewedBy',
           'supplierManualDecision','supplierManualReviewedBy'
         ])
-        && request.resource.data.status in ['pending','processing','completed','rejected']
+        && request.resource.data.status in ['completed','rejected']
         && request.resource.data.status != resource.data.status
-        && (resource.data.status == 'pending'
-          ? request.resource.data.status in ['processing','completed','rejected']
-          : request.resource.data.status in ['completed','rejected'])
         && (request.resource.data.status == 'completed'
           ? request.resource.data.reservationStatus == 'captured'
           : request.resource.data.status == 'rejected'

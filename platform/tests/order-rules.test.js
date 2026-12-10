@@ -819,3 +819,42 @@ test("emulator timeout and duplicate idempotency keep one reservation and one ac
     assert.equal(lockSnap.data().activeOrderId, orderId);
   });
 });
+
+
+test("admin cannot change an already completed or rejected order", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "already-completed"), validOrder({
+      userId: "customer-1", status: "completed", reservationStatus: "captured"
+    }));
+    await setDoc(doc(db, "orders", "already-rejected"), validOrder({
+      userId: "customer-1", status: "rejected", reservationStatus: "released"
+    }));
+  });
+
+  const adminDb = customerDb("admin-1");
+  await assertFails(updateDoc(doc(adminDb, "orders", "already-completed"), {
+    status: "rejected", reservationStatus: "released",
+    reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(doc(adminDb, "orders", "already-rejected"), {
+    status: "completed", reservationStatus: "captured",
+    reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+  }));
+});
+
+test("admin cannot change a pending order; only processing orders may be finalized", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "still-pending"), validOrder({
+      userId: "customer-1", status: "pending", reservationStatus: "held"
+    }));
+  });
+
+  await assertFails(updateDoc(doc(customerDb("admin-1"), "orders", "still-pending"), {
+    status: "completed", reservationStatus: "captured",
+    reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+  }));
+});

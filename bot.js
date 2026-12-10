@@ -4,7 +4,7 @@ const crypto = require("crypto");
 const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
-const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
+const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -359,6 +359,22 @@ function safeAlayhamDiagnostic(value) {
     .slice(0, 180);
 }
 
+function buildAlayhamStatusDetail(payload, orderUuid, supplierStatus) {
+  const extracted = extractSupplierResponseDetails(payload, orderUuid);
+  const code = safeAlayhamDiagnostic(extracted.code);
+  const message = safeAlayhamDiagnostic(extracted.message);
+  const customerMessage = supplierStatus === "reject"
+    ? classifySupplierRejectionMessage(message)
+    : supplierStatus === "unknown"
+      ? "لم تصل حالة مؤكدة من المورد؛ بقي الطلب قيد التحقق."
+      : "حالة المورد: " + supplierStatus;
+  return {
+    customerMessage,
+    ...(code ? { code } : {}),
+    ...(message ? { message } : {})
+  };
+}
+
 function alayhamResponseError(result, operation) {
   const data = result?.data && typeof result.data === "object" ? result.data : {};
   const code = data.code ?? data.error_code ?? data.status_code ?? "";
@@ -445,7 +461,9 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
       const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
       tx.set(notificationRef, {
         title: "تم رفض طلب الشحن من المورد",
-        message: "تم رفض طلب " + String(order.serviceName || "") + " وتم تحرير المبلغ المحجوز إلى محفظتك.",
+        message: "تم رفض طلب " + String(order.serviceName || "") +
+          (plan.orderPatch.supplierStatusDetail ? ". السبب: " + String(plan.orderPatch.supplierStatusDetail).slice(0, 220) : "") +
+          " وتم تحرير المبلغ المحجوز إلى محفظتك.",
         kind: "order_rejected", read: false, createdAt: admin.firestore.FieldValue.serverTimestamp()
       });
     }
@@ -476,9 +494,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     const result = await alayhamRawGet(buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid));
     if (!result.httpOk) throw alayhamResponseError(result, "Supplier order dispatch");
     supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
-    detail = supplierStatus === "unknown"
-      ? "استجابة المورد لا تحتوي حالة معروفة؛ لم نكرر عملية الشراء."
-      : "Supplier status: " + supplierStatus;
+    detail = buildAlayhamStatusDetail(result.data, orderUuid, supplierStatus);
   } catch (err) {
     // A timeout or broken connection is ambiguous: the supplier may have received
     // the request. Never submit it again; reconcile using order_uuid instead.
@@ -693,7 +709,7 @@ async function checkAlayhamOrder(orderId, orderData) {
     const result = await alayhamRawGet("/client/api/check?" + query.toString());
     if (!result.httpOk) throw alayhamResponseError(result, "Supplier status check");
     const supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
-    const detail = supplierStatus === "unknown" ? "لم يرسل فحص المورد حالة معروفة." : "Supplier check: " + supplierStatus;
+    const detail = buildAlayhamStatusDetail(result.data, orderUuid, supplierStatus);
     const applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
     console.info("ALAYHAMCELL_ORDER_CHECK_RESULT", {
       orderId,

@@ -249,3 +249,22 @@ test("supplier unknown response never captures or releases wallet funds", () => 
 test("supplier accept cannot capture funds if reservation does not match", () => {
   assert.throws(() => planSupplierStatusTransition(order(), wallet(), "accept", "order-500"), /مطابقة الحجز/);
 });
+
+test("admin can manually complete an unknown API result after verification", () => {
+  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
+  const result = planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "completed", { adminOverride: true });
+  assert.equal(result.walletPatch.balances.TRY, 880);
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+  assert.equal(result.reservationStatus, "captured");
+});
+test("admin can manually reject an unknown API result and release its reservation", () => {
+  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
+  const result = planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "rejected", { adminOverride: true });
+  assert.equal(result.walletPatch.balances.TRY, 1000);
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+  assert.equal(result.reservationStatus, "released");
+});
+test("unknown API results cannot be settled without explicit admin override", () => {
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), wallet(), "completed"), /admin override/);
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), wallet(), "rejected"), /admin override/);
+});

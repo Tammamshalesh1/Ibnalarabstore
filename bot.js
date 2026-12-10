@@ -1703,7 +1703,7 @@ if (bot) {
       const authUsers = await collectAuthUsers();
       lines.push("Firebase Auth users: " + authUsers.length);
       lines.push("لم يتم تعديل أو حذف أي بيانات.");
-      await ctx.reply(lines.join("\n"));
+      await ctx.reply(lines.join("\\n"));
     } catch (err) {
       console.error("Store audit failed:", err.stack || err.message);
       await ctx.reply("فشل الجرد: " + String(err.code || err.message).slice(0, 300));

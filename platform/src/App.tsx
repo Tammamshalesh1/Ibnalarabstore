@@ -888,28 +888,22 @@ export default function App() {
           let previousId = sessionStorage.getItem(storageKey) || "";
           const previousFingerprint = sessionStorage.getItem(storageKey + ":fingerprint") || "";
           if (previousId) {
-            // The browser key can outlive an administrator's later decision.
-            // Check only this one order (never scan the orders collection) and
-            // allow a fresh idempotency key once that order is terminal.
-            const previousOrderSnap = await getDoc(doc(db, "orders", previousId));
-            if (previousOrderSnap.exists()) {
-              const previousOrder = previousOrderSnap.data();
-              if (String(previousOrder.userId || "") !== user.uid) {
-                throw new Error("تعذر التحقق من المحاولة السابقة لهذا الحساب. تواصل مع الإدارة.");
-              }
-              if (["completed", "rejected"].includes(String(previousOrder.status || ""))) {
-                sessionStorage.removeItem(storageKey);
-                sessionStorage.removeItem(storageKey + ":fingerprint");
-                previousId = "";
-              } else if (previousFingerprint && previousFingerprint !== requestFingerprint) {
-                throw new Error("لديك محاولة شراء سابقة لم تُحسم بعد لهذه الخدمة. انتقل إلى طلباتي وتحقق من حالتها قبل إرسال بيانات مختلفة.");
-              }
-            } else if (previousFingerprint && previousFingerprint !== requestFingerprint) {
-              // No order was created for the previous request id, so it is safe
-              // to discard that stale browser-only idempotency record.
-              sessionStorage.removeItem(storageKey);
-              sessionStorage.removeItem(storageKey + ":fingerprint");
+            // Reuse the same key only for an identical retry (idempotency).
+            // A different request always receives a fresh key, even if the
+            // previous order is still processing or its supplier result is unknown.
+            if (previousFingerprint !== requestFingerprint) {
               previousId = "";
+            } else {
+              const previousOrderSnap = await getDoc(doc(db, "orders", previousId));
+              if (previousOrderSnap.exists()) {
+                const previousOrder = previousOrderSnap.data();
+                if (String(previousOrder.userId || "") !== user.uid) {
+                  throw new Error("تعذر التحقق من المحاولة السابقة لهذا الحساب. تواصل مع الإدارة.");
+                }
+                if (["completed", "rejected"].includes(String(previousOrder.status || ""))) previousId = "";
+              } else {
+                previousId = "";
+              }
             }
           }
           requestId = previousId || crypto.randomUUID();
@@ -942,9 +936,11 @@ export default function App() {
         }
         setTarget(""); setSupplierParamValues({}); setQuantity("1"); setBillingAmount("");
         setSelected(""); setOrderModalOpen(false); setActiveCategory(""); setCustomerPage("orders");
-        setNotice(result.supplierStatus === "reject"
-          ? "رفض المورد الطلب وتم تحرير المبلغ المحجوز إلى محفظتك."
-          : "تم تسجيل طلب الشراء وإرساله من الخادم الآمن. حالة الطلب: " +
+        setNotice(result.blocked === true
+          ? "تعذر إتمام الطلب حالياً. يرجى المحاولة لاحقاً."
+          : result.supplierStatus === "reject"
+            ? "تعذر إتمام الطلب حالياً. تم تحرير المبلغ المحجوز إلى محفظتك."
+            : "تم تسجيل طلب الشراء وإرساله من الخادم الآمن. حالة الطلب: " +
             (result.supplierStatus === "accept" ? "أكد المورد إتمام الشحن وتم إكمال الطلب تلقائياً" :
              result.supplierStatus === "wait" ? "بانتظار تأكيد المورد" : "قيد التحقق من المورد") +
             ". لن يُعاد إرسال عملية الشراء عند انقطاع الاتصال.");

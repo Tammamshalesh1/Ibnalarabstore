@@ -30,8 +30,54 @@ function planWalletReservation(wallet = {}, currency, amount) {
 
 function normalizeSupplierResponseStatus(payload, orderUuid) {
   const wanted = String(orderUuid || "");
-  const identified = [];
-  const anonymous = [];
+  const records = [];
+  const seen = new Set();
+  const idKeys = ["order_uuid", "uuid", "orderUuid", "order_id", "orderId", "supplier_order_id", "supplierOrderId", "provider_order_id", "providerOrderId"];
+  function visit(value, depth) {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    const hasStatusField = ["status", "order_status", "state"].some(key => value[key] !== undefined && value[key] !== null);
+    const rawStatus = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
+    const status = normalizeSupplierStatus(rawStatus);
+    const ids = idKeys.map(key => String(value[key] ?? "").trim()).filter(Boolean);
+    const explicitSupplierStyleId = String(value.id ?? "").trim();
+    if (/^ID_[A-Za-z0-9_-]+$/i.test(explicitSupplierStyleId)) ids.push(explicitSupplierStyleId);
+    const uniqueIds = [...new Set(ids)];
+    const isEnvelopeStatus = ["ok", "success", "error"].includes(rawStatus);
+    // Count explicit order-status records, including unknown states, but do not
+    // mistake an ID-only wrapper object or transport envelope for another order.
+    if (hasStatusField && (uniqueIds.length || (rawStatus && !isEnvelopeStatus))) {
+      records.push({ ids: uniqueIds, status });
+    }
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  }
+  visit(payload, 0);
+  const exact = wanted ? records.filter(record => record.ids.includes(wanted)).map(record => record.status) : [];
+  // The server checks one order per request. A single returned record can be
+  // bound to that request even if the supplier returns its own order_id.
+  // Multi-order or conflicting responses are never assigned by position.
+  const candidates = exact.length ? exact : (records.length === 1 ? [records[0].status] : []);
+  const distinct = [...new Set(candidates)];
+  if (distinct.length !== 1) return "unknown";
+  return distinct[0];
+}
+
+function normalizeSupplierStatus(status) {
+  const value = String(status || "").trim().toLowerCase();
+  if (["accepted", "done"].includes(value)) return "accept";
+  if (["rejected", "fail"].includes(value)) return "reject";
+  return ["accept", "reject", "wait"].includes(value) ? value : "unknown";
+}
+
+
+function extractSupplierOrderId(payload, internalOrderUuid = "") {
+  const internal = String(internalOrderUuid || "").trim();
+  const keys = ["supplier_order_id", "supplierOrderId", "provider_order_id", "providerOrderId", "order_id", "orderId"];
+  const values = new Set();
   const seen = new Set();
   function visit(value, depth) {
     if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
@@ -40,27 +86,18 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
       for (const item of value) visit(item, depth + 1);
       return;
     }
-    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? value.order_id ?? "");
-    const status = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
-    if (status) {
-      if (id) {
-        if (!wanted || id === wanted) identified.push(status);
-      } else anonymous.push(status);
+    for (const key of keys) {
+      const candidate = String(value[key] ?? "").trim();
+      if (candidate && candidate !== internal && candidate.length <= 180) values.add(candidate);
+    }
+    const explicitSupplierStyleId = String(value.id ?? "").trim();
+    if (/^ID_[A-Za-z0-9_-]+$/i.test(explicitSupplierStyleId) && explicitSupplierStyleId !== internal) {
+      values.add(explicitSupplierStyleId);
     }
     for (const child of Object.values(value)) visit(child, depth + 1);
   }
   visit(payload, 0);
-  const candidates = wanted && identified.length ? identified : (!identified.length && anonymous.length === 1 ? anonymous : !wanted ? [...identified, ...anonymous] : []);
-  const distinct = [...new Set(candidates)];
-  if (distinct.length !== 1) return "unknown";
-  return normalizeSupplierStatus(distinct[0]);
-}
-
-function normalizeSupplierStatus(status) {
-  const value = String(status || "").trim().toLowerCase();
-  if (value === "accepted") return "accept";
-  if (value === "rejected") return "reject";
-  return ["accept", "reject", "wait"].includes(value) ? value : "unknown";
+  return values.size === 1 ? [...values][0] : "";
 }
 
 function extractSupplierResponseDetails(payload, orderUuid) {
@@ -144,6 +181,27 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
   if (order.supplierStatus === "accept" && ["wait", "unknown"].includes(normalized)) {
     return { noOp: true, status: order.status || "processing", accepted: true };
   }
+  if (normalized === "accept") {
+    const settlement = planOrderSettlement({ ...order, supplierStatus: "accept" }, wallet || {}, "completed");
+    return {
+      noOp: false,
+      orderPatch: {
+        status: "completed",
+        supplierStatus: "accept",
+        supplierStatusDetail: (detailFields.text || "أكد المورد تنفيذ الشحن بنجاح.").slice(0, 300),
+        ...detailFields.diagnostics,
+        reservationStatus: settlement.reservationStatus,
+      },
+      walletPatch: settlement.walletPatch,
+      releaseLock: String(lockActiveOrderId || "") === String(order.id || ""),
+      notify: true,
+      createLedger: settlement.createLedger,
+      capturedAmount: settlement.capturedAmount,
+      status: "completed",
+      completed: true
+    };
+  }
+
   if (normalized !== "reject") {
     return {
       noOp: false,
@@ -193,13 +251,14 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
   };
 }
 
-function planOrderSettlement(order, wallet = {}, targetStatus) {
+function planOrderSettlement(order, wallet = {}, targetStatus, options = {}) {
   if (!["completed", "rejected"].includes(targetStatus)) throw new Error("Unsupported terminal order status.");
   if (!order || ["completed", "rejected"].includes(String(order.status))) throw new Error("Order is already terminal.");
   if (order.fulfillment === "api") {
     if (order.reservationStatus !== "held") throw new Error("API supplier order does not have an active wallet reservation.");
-    if (targetStatus === "completed" && order.supplierStatus !== "accept") throw new Error("Supplier acceptance is required before completion.");
-    if (targetStatus === "rejected" && order.supplierStatus !== "reject") throw new Error("Supplier rejection is required before release.");
+    const manualUnknownDecision = options.adminOverride === true && order.supplierStatus === "unknown";
+    if (targetStatus === "completed" && order.supplierStatus !== "accept" && !manualUnknownDecision) throw new Error("Supplier acceptance or an explicit admin override for unknown status is required before completion.");
+    if (targetStatus === "rejected" && order.supplierStatus !== "reject" && !manualUnknownDecision) throw new Error("Supplier rejection or an explicit admin override for unknown status is required before release.");
   }
   const currency = String(order.currency || "");
   const amount = Number(order.amount);
@@ -258,6 +317,7 @@ module.exports = {
   planWalletReservation,
   normalizeSupplierStatus,
   normalizeSupplierResponseStatus,
+  extractSupplierOrderId,
   extractSupplierResponseDetails,
   classifySupplierRejectionMessage,
   planSupplierStatusTransition,

@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus,
-  extractSupplierResponseDetails, classifySupplierRejectionMessage, planSupplierStatusTransition,
+  extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, planSupplierStatusTransition,
   planOrderSettlement, shouldDispatchSupplierOrder
 } = require("../order-lifecycle.cjs");
 
@@ -41,13 +41,18 @@ test("normalizes supplier accept, wait, reject, and unknown statuses", () => {
   assert.equal(normalizeSupplierStatus("rejected"), "reject");
   assert.equal(normalizeSupplierStatus("timeout"), "unknown");
 });
-test("supplier accept keeps the reservation held until admin completion", () => {
-  const result = planSupplierStatusTransition(order(), wallet(), "accept", "order-500", "accepted");
-  assert.equal(result.orderPatch.status, "processing");
+test("supplier accept completes the order and captures its reservation automatically", () => {
+  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
+  const result = planSupplierStatusTransition(order(), reservedWallet, "accept", "order-500", "تم الشحن فعلياً");
+  assert.equal(result.orderPatch.status, "completed");
   assert.equal(result.orderPatch.supplierStatus, "accept");
-  assert.equal(result.orderPatch.reservationStatus, undefined);
-  assert.equal(result.walletPatch, null);
-  assert.equal(result.releaseLock, false);
+  assert.equal(result.orderPatch.reservationStatus, "captured");
+  assert.equal(result.walletPatch.balances.TRY, 880);
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+  assert.equal(result.createLedger, true);
+  assert.equal(result.capturedAmount, 120);
+  assert.equal(result.releaseLock, true);
+  assert.equal(result.notify, true);
 });
 test("supplier wait and timeout preserve funds and active lock", () => {
   for (const status of ["wait", "unknown"]) {
@@ -199,8 +204,92 @@ test("supplier status parser rejects ambiguous or conflicting responses", () => 
   assert.equal(normalizeSupplierResponseStatus([{ order_uuid: "wanted-order", status: "wait" }, { order_uuid: "wanted-order", status: "accept" }], "wanted-order"), "unknown");
 });
 
+test("supplier status parser accepts a single returned order when supplier replaces our UUID with its own ID", () => {
+  const payload = {
+    status: "OK",
+    data: [{ order_id: "ID_61303dcb06058f20", status: "accept" }]
+  };
+  assert.equal(normalizeSupplierResponseStatus(payload, "our-internal-order-uuid"), "accept");
+});
+
+test("supplier status parser supports documented done and fail terminal states", () => {
+  assert.equal(normalizeSupplierResponseStatus({ status: "OK", data: [{ order_id: "ID_done", status: "done" }] }, "our-uuid"), "accept");
+  assert.equal(normalizeSupplierResponseStatus({ status: "OK", data: [{ order_id: "ID_fail", status: "fail" }] }, "our-uuid"), "reject");
+});
+
+test("supplier status parser does not guess when multiple unmatched returned orders exist", () => {
+  const payload = { status: "OK", data: [
+    { order_id: "ID_one", status: "accept" },
+    { order_id: "ID_two", status: "reject" }
+  ] };
+  assert.equal(normalizeSupplierResponseStatus(payload, "our-uuid"), "unknown");
+});
+
 test("API supplier orders cannot be settled or status-updated without a held reservation", () => {
   const released = order({ reservationStatus: "released", supplierStatus: "accept" });
   assert.throws(() => planOrderSettlement(released, wallet(), "completed"), /active wallet reservation/);
   assert.throws(() => planSupplierStatusTransition(released, wallet(), "wait", "order-500"), /active wallet reservation/);
+});
+
+test("supplier external order ID is extracted from explicit supplier order fields only", () => {
+  assert.equal(extractSupplierOrderId({ status: "OK", data: [{ order_id: "ID_123", status: "accept" }] }, "internal-uuid"), "ID_123");
+  assert.equal(extractSupplierOrderId({ data: [{ order_id: "internal-uuid", status: "accept" }] }, "internal-uuid"), "");
+  assert.equal(extractSupplierOrderId({ data: [{ order_id: "ID_A" }, { order_id: "ID_B" }] }, "internal-uuid"), "");
+});
+test("supplier status parser matches external ID even when response also includes internal UUID", () => {
+  const payload = { data: [{ order_uuid: "internal-uuid", order_id: "ID_123", status: "accept" }] };
+  assert.equal(normalizeSupplierResponseStatus(payload, "ID_123"), "accept");
+});
+test("supplier unknown response never captures or releases wallet funds", () => {
+  const result = planSupplierStatusTransition(order(), wallet(), "unknown", "order-500");
+  assert.equal(result.orderPatch.status, "processing");
+  assert.equal(result.walletPatch, null);
+  assert.equal(result.notify, false);
+});
+test("supplier accept cannot capture funds if reservation does not match", () => {
+  assert.throws(() => planSupplierStatusTransition(order(), wallet(), "accept", "order-500"), /مطابقة الحجز/);
+});
+
+test("admin can manually complete an unknown API result after verification", () => {
+  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
+  const result = planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "completed", { adminOverride: true });
+  assert.equal(result.walletPatch.balances.TRY, 880);
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+  assert.equal(result.reservationStatus, "captured");
+});
+test("admin can manually reject an unknown API result and release its reservation", () => {
+  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
+  const result = planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "rejected", { adminOverride: true });
+  assert.equal(result.walletPatch.balances.TRY, 1000);
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+  assert.equal(result.reservationStatus, "released");
+});
+test("unknown API results cannot be settled without explicit admin override", () => {
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), wallet(), "completed"), /admin override/);
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), wallet(), "rejected"), /admin override/);
+});
+
+test("an unknown exact-match record blocks fallback to another order's known status", () => {
+  const payload = { data: [
+    { order_id: "wanted-supplier-id", status: "processing_unknown" },
+    { order_id: "another-order", status: "accept" }
+  ] };
+  assert.equal(normalizeSupplierResponseStatus(payload, "wanted-supplier-id"), "unknown");
+});
+
+test("supplier ID extraction accepts an explicit ID_ value when returned as id", () => {
+  assert.equal(extractSupplierOrderId({ data: [{ id: "ID_61303dcb06058f20", status: "accept" }] }, "internal-uuid"), "ID_61303dcb06058f20");
+  assert.equal(normalizeSupplierResponseStatus({ data: [{ id: "ID_61303dcb06058f20", status: "accept" }] }, "internal-uuid"), "accept");
+});
+
+test("root accept status is not made ambiguous by an ID-only data wrapper", () => {
+  const payload = { status: "accept", data: { order_id: "ID_123" } };
+  assert.equal(normalizeSupplierResponseStatus(payload, "internal-uuid"), "accept");
+});
+test("unknown explicit status records still block an unrelated known result", () => {
+  const payload = { data: [
+    { order_id: "ID_unknown", status: "pending_review" },
+    { order_id: "ID_other", status: "accept" }
+  ] };
+  assert.equal(normalizeSupplierResponseStatus(payload, "missing-id"), "unknown");
 });

@@ -690,6 +690,30 @@ app.post("/api/notifications/signup", async (req, res) => {
   }
 });
 
+
+app.post("/api/notifications/order", async (req, res) => {
+  try {
+    const decoded = await verifyNotificationEventToken(req);
+    const orderId = String(req.body?.orderId || "");
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(orderId)) return res.status(400).json({ ok: false, error: "Invalid order ID." });
+    const orderSnap = await db.collection("orders").doc(orderId).get();
+    if (!orderSnap.exists || String(orderSnap.get("userId")) !== decoded.uid ||
+        orderSnap.get("fulfillment") !== "manual" || orderSnap.get("status") !== "pending") {
+      return res.status(404).json({ ok: false, error: "New manual order not found." });
+    }
+    const order = orderSnap.data();
+    const message = "📦 <b>طلب شحن خدمة جديد</b>\nرقم الطلب: <b>" + escapeHtml(order.displayId || orderId) +
+      "</b>\nالخدمة: " + escapeHtml(order.serviceName || "غير محددة") +
+      "\nالعميل: " + escapeHtml(order.customerName || decoded.uid) +
+      "\nالقيمة: <b>" + formatMoney(order.amount, order.currency) + "</b>";
+    await sendEventNotification("order_" + orderId, message);
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.warn("Telegram manual order event notification failed:", err.code || err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: "Notification could not be processed." });
+  }
+});
+
 app.post("/api/notifications/deposit", async (req, res) => {
   try {
     const decoded = await verifyNotificationEventToken(req);

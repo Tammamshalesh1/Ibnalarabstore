@@ -55,7 +55,11 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
+      - name: Deploy Firestore security rules
+        if: ${{ inputs.deploy_production == true || contains(github.event.head_commit.message, '[deploy-hosting]') }}
+        run: firebase deploy --only firestore:rules --project ibnalarabstore-d92cf
+
       - name: Deploy Hosting
         if: ${{ inputs.deploy_production == true || contains(github.event.head_commit.message, '[deploy-hosting]') }}
-        run: firebase deploy --only hosting,firestore:rules --project ibnalarabstore-d92cf
+        run: firebase deploy --only hosting --project ibnalarabstore-d92cf
 # Enable the approved, read-only private catalog in the Firebase Hosting build.

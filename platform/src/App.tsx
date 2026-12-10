@@ -138,6 +138,7 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderCheckBusyId, setOrderCheckBusyId] = useState<string | null>(null);
   const [manualOrderCheckBusy, setManualOrderCheckBusy] = useState(false);
+  const [manualOrderCheckOffset, setManualOrderCheckOffset] = useState(0);
   const [selected, setSelected] = useState("");
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState("");
@@ -2395,7 +2396,8 @@ export default function App() {
       !["reject", "rejected"].includes(String(order.supplierStatus || ""))
     );
     if (!candidates.length) { setNotice("لا توجد طلبات API قيد التنفيذ تحتاج إلى فحص."); return; }
-    const selectedOrders = candidates.slice(0, 10);
+    const offset = manualOrderCheckOffset % candidates.length;
+    const selectedOrders = [...candidates.slice(offset), ...candidates.slice(0, offset)].slice(0, 10);
     setManualOrderCheckBusy(true); setError(""); setNotice("");
     try {
       const idToken = await user.getIdToken();
@@ -2406,6 +2408,7 @@ export default function App() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر فحص الطلبات.");
+      setManualOrderCheckOffset((offset + selectedOrders.length) % Math.max(1, candidates.length));
       const rejected = Number(result.rejected || 0);
       const checked = Number(result.checked || 0);
       const skipped = Array.isArray(result.results) ? result.results.filter((item: any) => item.outcome === "skipped" || item.outcome === "not_found").length : 0;

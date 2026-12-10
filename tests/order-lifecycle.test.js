@@ -276,3 +276,8 @@ test("an unknown exact-match record blocks fallback to another order's known sta
   ] };
   assert.equal(normalizeSupplierResponseStatus(payload, "wanted-supplier-id"), "unknown");
 });
+
+test("supplier ID extraction accepts an explicit ID_ value when returned as id", () => {
+  assert.equal(extractSupplierOrderId({ data: [{ id: "ID_61303dcb06058f20", status: "accept" }] }, "internal-uuid"), "ID_61303dcb06058f20");
+  assert.equal(normalizeSupplierResponseStatus({ data: [{ id: "ID_61303dcb06058f20", status: "accept" }] }, "internal-uuid"), "accept");
+});

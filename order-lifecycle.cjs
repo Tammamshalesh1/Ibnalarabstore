@@ -30,9 +30,9 @@ function planWalletReservation(wallet = {}, currency, amount) {
 
 function normalizeSupplierResponseStatus(payload, orderUuid) {
   const wanted = String(orderUuid || "");
-  const identified = [];
-  const anonymous = [];
+  const records = [];
   const seen = new Set();
+  const idKeys = ["order_uuid", "uuid", "orderUuid", "order_id", "orderId", "supplier_order_id", "supplierOrderId", "provider_order_id", "providerOrderId"];
   function visit(value, depth) {
     if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
     seen.add(value);
@@ -40,28 +40,20 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
       for (const item of value) visit(item, depth + 1);
       return;
     }
-    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? value.order_id ?? "");
     const rawStatus = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
     const status = normalizeSupplierStatus(rawStatus);
-    // Ignore transport/envelope statuses such as OK or SUCCESS; only supplier
-    // order states may influence wallet or order transitions.
     if (status !== "unknown") {
-      if (id) identified.push({ id, status });
-      else anonymous.push(status);
+      const ids = [...new Set(idKeys.map(key => String(value[key] ?? "").trim()).filter(Boolean))];
+      records.push({ ids, status });
     }
     for (const child of Object.values(value)) visit(child, depth + 1);
   }
   visit(payload, 0);
-  const exact = wanted ? identified.filter(item => item.id === wanted).map(item => item.status) : [];
-  // Some AlayhamCell check responses return their own ID_... order_id even
-  // when queried with our order_uuid. A single returned order is unambiguous;
-  // accept its status, but never guess when multiple unmatched orders exist.
-  const singleReturned = identified.length + anonymous.length === 1
-    ? [...identified.map(item => item.status), ...anonymous]
-    : [];
-  const candidates = wanted
-    ? (exact.length ? exact : singleReturned)
-    : [...identified.map(item => item.status), ...anonymous];
+  const exact = wanted ? records.filter(record => record.ids.includes(wanted)).map(record => record.status) : [];
+  // The server checks one order per request. A single returned record can be
+  // bound to that request even if the supplier returns its own order_id.
+  // Multi-order or conflicting responses are never assigned by position.
+  const candidates = exact.length ? exact : (records.length === 1 ? [records[0].status] : []);
   const distinct = [...new Set(candidates)];
   if (distinct.length !== 1) return "unknown";
   return distinct[0];
@@ -72,6 +64,29 @@ function normalizeSupplierStatus(status) {
   if (["accepted", "done"].includes(value)) return "accept";
   if (["rejected", "fail"].includes(value)) return "reject";
   return ["accept", "reject", "wait"].includes(value) ? value : "unknown";
+}
+
+
+function extractSupplierOrderId(payload, internalOrderUuid = "") {
+  const internal = String(internalOrderUuid || "").trim();
+  const keys = ["supplier_order_id", "supplierOrderId", "provider_order_id", "providerOrderId", "order_id", "orderId"];
+  const values = new Set();
+  const seen = new Set();
+  function visit(value, depth) {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    for (const key of keys) {
+      const candidate = String(value[key] ?? "").trim();
+      if (candidate && candidate !== internal && candidate.length <= 180) values.add(candidate);
+    }
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  }
+  visit(payload, 0);
+  return values.size === 1 ? [...values][0] : "";
 }
 
 function extractSupplierResponseDetails(payload, orderUuid) {
@@ -155,6 +170,27 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
   if (order.supplierStatus === "accept" && ["wait", "unknown"].includes(normalized)) {
     return { noOp: true, status: order.status || "processing", accepted: true };
   }
+  if (normalized === "accept") {
+    const settlement = planOrderSettlement({ ...order, supplierStatus: "accept" }, wallet || {}, "completed");
+    return {
+      noOp: false,
+      orderPatch: {
+        status: "completed",
+        supplierStatus: "accept",
+        supplierStatusDetail: (detailFields.text || "أكد المورد تنفيذ الشحن بنجاح.").slice(0, 300),
+        ...detailFields.diagnostics,
+        reservationStatus: settlement.reservationStatus,
+      },
+      walletPatch: settlement.walletPatch,
+      releaseLock: String(lockActiveOrderId || "") === String(order.id || ""),
+      notify: true,
+      createLedger: settlement.createLedger,
+      capturedAmount: settlement.capturedAmount,
+      status: "completed",
+      completed: true
+    };
+  }
+
   if (normalized !== "reject") {
     return {
       noOp: false,
@@ -269,6 +305,7 @@ module.exports = {
   planWalletReservation,
   normalizeSupplierStatus,
   normalizeSupplierResponseStatus,
+  extractSupplierOrderId,
   extractSupplierResponseDetails,
   classifySupplierRejectionMessage,
   planSupplierStatusTransition,

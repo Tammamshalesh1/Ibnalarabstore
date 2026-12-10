@@ -26,7 +26,7 @@ const getAlayhamcellServiceId = (item: any): string =>
   String(item?.providerProductId ?? item?.id ?? "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
 
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
-type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
+type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
@@ -93,6 +93,12 @@ const istanbulDayKey = (date = new Date()) => {
 };
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
+const convertWalletCurrencyAmount = (amount: number, from: string, to: string, rates: { usdToTry?: number; usdToSyp?: number }) => {
+  const perUsd: Record<string, number> = { USD: 1, TRY: Number(rates.usdToTry), SYP: Number(rates.usdToSyp) };
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(perUsd[from]) || !Number.isFinite(perUsd[to]) || perUsd[from] <= 0 || perUsd[to] <= 0) return null;
+  const converted = amount / perUsd[from] * perUsd[to];
+  return Number.isFinite(converted) && converted > 0 ? Math.ceil((converted - 1e-9) * 100) / 100 : null;
+};
 const orderDateKey = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(date) : ""; } catch { return ""; } };
 const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
@@ -1001,23 +1007,53 @@ export default function App() {
         const currencyBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
         const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
         const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-        const reservedBefore = Number(reservedBalances[currency] || 0);
-        if (!Number.isFinite(reservedBefore) || reservedBefore < 0) throw new Error("بيانات المبالغ المحجوزة في المحفظة غير سليمة. تواصل مع الإدارة.");
-        if ((wallet.walletType || "prepaid") === "prepaid") {
-          const available = Number(currencyBalances[currency] || 0) - reservedBefore;
-          if (!Number.isFinite(available) || available + 0.000001 < total) {
-            throw new Error("رصيدك المتاح غير كافٍ. الرصيد: " + money(Number(currencyBalances[currency] || 0), currency) + "، المحجوز: " + money(reservedBefore, currency) + "، المتاح: " + money(Math.max(0, available), currency) + "، المطلوب: " + money(total, currency));
+        let paymentCurrency = currency;
+        let paymentTotal = total;
+        const walletType = wallet.walletType || "prepaid";
+        const reservedFor = (code: string) => Number(reservedBalances[code] || 0);
+        const rateSnapshot = async () => {
+          const snap = await tx.get(doc(db, "settings", "exchangeRates"));
+          const data = snap.exists() ? snap.data() : {};
+          if (!Number.isFinite(Number(data.usdToTry)) || Number(data.usdToTry) <= 0 || !Number.isFinite(Number(data.usdToSyp)) || Number(data.usdToSyp) <= 0) {
+            throw new Error("لا يمكن الدفع بعملة مختلفة حالياً؛ على الإدارة ضبط أسعار الصرف أولاً.");
           }
-        } else if (wallet.walletType === "postpaid") {
+          return { usdToTry: Number(data.usdToTry), usdToSyp: Number(data.usdToSyp) };
+        };
+        if (walletType === "prepaid") {
+          const reservedBefore = reservedFor(currency);
+          if (!Number.isFinite(reservedBefore) || reservedBefore < 0) throw new Error("بيانات المبالغ المحجوزة في المحفظة غير سليمة. تواصل مع الإدارة.");
+          const available = Number(currencyBalances[currency] || 0) - reservedBefore;
+          if (!Number.isFinite(available)) throw new Error("بيانات رصيد المحفظة غير سليمة.");
+          if (available + 0.000001 < total) {
+            const rates = await rateSnapshot();
+            const candidates = ["USD", "TRY", "SYP"].filter(code => code !== currency);
+            const alternative = candidates.map(code => ({ code, amount: convertWalletCurrencyAmount(total, currency, code, rates) }))
+              .find(item => item.amount !== null && Number(currencyBalances[item.code] || 0) - reservedFor(item.code) + 0.000001 >= Number(item.amount));
+            if (!alternative) {
+              throw new Error("رصيدك غير كافٍ بالعملة المطلوبة أو العملات المتاحة. المطلوب: " + money(total, currency) + "، المتاح: " + money(Math.max(0, available), currency) + "، ويمكن الدفع بعملة أخرى عند توفر رصيد وسعر صرف معتمد.");
+            }
+            paymentCurrency = alternative.code;
+            paymentTotal = Number(alternative.amount);
+          }
+        } else if (walletType === "postpaid") {
           const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
           const limit = Number(wallet.creditLimit || 0);
-          if (limitCurrency !== currency) throw new Error("عملة الطلب لا تطابق عملة الحد الائتماني للمحفظة.");
-          const creditAvailable = limit - Number(debts[currency] || 0) - reservedBefore;
-          if (!Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < total) throw new Error("الحد الائتماني المتاح غير كافٍ بعد احتساب الطلبات المحجوزة.");
+          const reservedBefore = reservedFor(limitCurrency);
+          if (!Number.isFinite(reservedBefore) || reservedBefore < 0) throw new Error("بيانات المبالغ المحجوزة في المحفظة غير سليمة.");
+          if (limitCurrency !== currency) {
+            const rates = await rateSnapshot();
+            const converted = convertWalletCurrencyAmount(total, currency, limitCurrency, rates);
+            if (converted === null) throw new Error("تعذر تحويل مبلغ الطلب إلى عملة الحد الائتماني.");
+            paymentCurrency = limitCurrency;
+            paymentTotal = converted;
+          }
+          const creditAvailable = limit - Number(debts[limitCurrency] || 0) - reservedBefore;
+          if (!Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < paymentTotal) throw new Error("الحد الائتماني المتاح غير كافٍ بعد احتساب الطلبات المحجوزة.");
         } else {
           throw new Error("نوع المحفظة غير معروف. أوقفنا الطلب لحماية الرصيد.");
         }
-        reservedBalances[currency] = reservedBefore + total;
+        const paymentFactor = paymentTotal / total;
+        reservedBalances[paymentCurrency] = reservedFor(paymentCurrency) + paymentTotal;
         tx.update(walletRef, { reservedBalances, lastReservationOrderId: orderRef.id, updatedAt: serverTimestamp() });
         tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
         tx.set(doc(db, "counterMetadata", "orders"), { lastDocumentId: orderRef.id, updatedAt: serverTimestamp() });
@@ -1031,13 +1067,16 @@ export default function App() {
           target: targetValue,
           quantity: qty,
           packageQuantity,
-          unitPrice,
-          serviceFee,
-          amount: total,
-          reservedAmount: total,
+          unitPrice: unitPrice * paymentFactor,
+          serviceFee: serviceFee * paymentFactor,
+          amount: paymentTotal,
+          reservedAmount: paymentTotal,
+          serviceAmount: total,
+          serviceCurrency: currency,
+          exchangeRate: paymentFactor,
           reservationStatus: "held",
           fulfillment: "manual",
-          currency,
+          currency: paymentCurrency,
           estimatedTime: String(serviceData.estimatedTime || ""),
           refundPolicy: String(serviceData.refundPolicy || ""),
           status: "pending",
@@ -2715,7 +2754,7 @@ export default function App() {
         <div className="admin-order-filter-row admin-order-source-row">{[["all","الكل"],["manual","يدوي"],["api","API"]].map(([value,label])=><button type="button" key={value} className={orderSourceFilter===value?"active":""} onClick={()=>setOrderSourceFilter(value)}><span>{value==="all"?orders.length:orders.filter(o=>(o.fulfillment==="api"?"api":"manual")===value).length}</span>{label}</button>)}</div>
         <div className="admin-orders-total"><strong>إجمالي المعروض: {(["TRY","USD","SYP"] as const).filter(currency=>adminOrdersFiltered.some(o=>o.currency===currency)).map(currency=>money(adminOrdersFiltered.filter(o=>o.currency===currency).reduce((sum,o)=>sum+Number(o.amount||0),0),currency)).join(" · ") || "0"}</strong><button type="button" onClick={exportOrdersCsv} disabled={!adminOrdersFiltered.length}>تصدير Excel</button></div>
         <p className="muted admin-orders-count">عرض {adminOrdersFiltered.length} من أصل {orders.length} طلب · الأوقات بتوقيت إسطنبول</p>
-        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{(() => { const supplierProductId = services.find(service => service.id === o.serviceId)?.supplierProductId; return supplierProductId ? <p className="muted">معرّف المنتج لدى المورد: {supplierProductId}</p> : null; })()}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p><p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div><select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
+        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{(() => { const supplierProductId = services.find(service => service.id === o.serviceId)?.supplierProductId; return supplierProductId ? <p className="muted">معرّف المنتج لدى المورد: {supplierProductId}</p> : null; })()}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · معامل التحويل: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}<p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div><select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="pending">قيد المراجعة</option><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select></article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
@@ -2772,7 +2811,7 @@ export default function App() {
                     <label><span>الإجمالي</span><strong>{money(chosen.allowCustomAmount ? (Number(billingAmount)||0)+Number(chosen.serviceFee??0) : Math.max(Number(chosen.minimumOrderAmount??500),(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1))*Math.max(0,Number(quantity)||0)+Number(chosen.serviceFee??0)),chosen.currency)}</strong></label>
                     {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??1} max="100000000" step="0.01" value={billingAmount} onChange={e=>setBillingAmount(e.target.value)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>setQuantity(e.target.value)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required /></label>}
                   </div>
-                  {!chosen.allowCustomAmount && <p className="order-modal-hint">سعر الوحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1),chosen.currency)} · رسوم الخدمة: {money(Number(chosen.serviceFee??0),chosen.currency)}</p>}
+                  {!chosen.allowCustomAmount && <p className="order-modal-hint">سعر الوحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1),chosen.currency)} · رسوم الخدمة: {money(Number(chosen.serviceFee??0),chosen.currency)}</p>}{chosen.currency === "TRY" && exchangeRates?.usdToTry > 0 && <p className="order-modal-hint">القيمة التقريبية بالدولار: {money((chosen.allowCustomAmount ? (Number(billingAmount)||0)+Number(chosen.serviceFee??0) : Math.max(Number(chosen.minimumOrderAmount??500),(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1))*Math.max(0,Number(quantity)||0)+Number(chosen.serviceFee??0)))/exchangeRates.usdToTry,"USD")} · إذا لم يكفِ رصيد الليرة وكان رصيد الدولار متاحاً، سيُخصم المبلغ المحوّل بالدولار وفق سعر الصرف المحفوظ.</p>}
                   <div className="service-terms-inline"><p><b>وقت التنفيذ المتوقع:</b> {chosen.estimatedTime || "غير محدد بعد؛ اسأل الإدارة قبل تأكيد الطلب."}</p><p><b>سياسة الاسترداد:</b> {chosen.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة. تواصل مع الإدارة قبل الطلب."}</p></div>
                   {Array.isArray(chosen.supplierParams) && chosen.supplierParams.length > 0 ? chosen.supplierParams.map((param: string) => <label className="order-target-field" key={param}>{param}<input value={supplierParamValues[param] || ""} onChange={e=>setSupplierParamValues(current=>({ ...current, [param]: e.target.value }))} placeholder={"أدخل " + param} required /></label>) : <label className="order-target-field"><input value={target} onChange={e=>setTarget(e.target.value)} placeholder={chosen.allowCustomAmount?"أدخل رقم الهاتف أو رقم الاشتراك / الفاتورة":chosen.provider === "alayhamcell"?"بيانات إضافية (إن لزمت)":"يرجى إدخال معرّف الـ ID المستخدم"} required={chosen.provider !== "alayhamcell"} /></label>}
                   {error && <p className="error">{error}</p>}
@@ -2784,7 +2823,7 @@ export default function App() {
           </>}
         </>}
         {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {money(Number(profile?.customPrices?.[service.id] ?? service.price),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => {setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
-        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
+        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · سعر الصرف وقت الطلب: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
         {customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => {

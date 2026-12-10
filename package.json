@@ -6,10 +6,11 @@
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js",
-    "check": "node --check bot.js && node --check github-catalog-read-check.cjs && node --check alayham-balance.cjs",
+    "check": "node --check bot.js && node --check github-catalog-read-check.cjs && node --check alayham-balance.cjs && node --check email-otp.cjs",
     "test:catalog": "node --test tests/catalog-validation.test.js tests/approved-catalog.test.js tests/order-lifecycle.test.js tests/alayham-balance.test.js",
     "test:integration": "node --test tests/order-http.integration.test.js",
-    "test:github-read": "node --test tests/github-catalog-read-check.test.js"
+    "test:github-read": "node --test tests/github-catalog-read-check.test.js",
+    "test:auth": "node --test tests/email-otp.test.js"
   },
   "engines": {
     "node": "22.x"
@@ -17,6 +18,7 @@
   "dependencies": {
     "express": "^4.21.2",
     "firebase-admin": "^13.0.2",
-    "telegraf": "^4.16.3"
+    "telegraf": "^4.16.3",
+    "nodemailer": "^7.0.7"
   }
 }

@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
-const { generateKeyPairSync, createHash, randomUUID } = require("node:crypto");
+const { generateKeyPairSync, randomUUID } = require("node:crypto");
 const admin = require("firebase-admin");
 
 const projectId = process.env.GCLOUD_PROJECT || "";
@@ -34,6 +34,7 @@ function makeService(overrides = {}) {
     supplierQtyValues: [1, 2],
     packageQuantity: 1,
     price: 600,
+    supplierPrice: "400",
     currency: "TRY",
     minimumOrderAmount: 500,
     serviceFee: 0,
@@ -171,14 +172,11 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     const orderRef = testDb.collection("orders").doc(requestId);
     const walletRef = testDb.collection("wallets").doc(customer.uid);
-    const lockId = createHash("sha256").update(customer.uid + ":http-test-service").digest("hex");
-    const lockRef = testDb.collection("supplierOrderLocks").doc(lockId);
-    const [orderSnap, walletSnap, counterSnap, metadataSnap, lockSnap] = await Promise.all([
+    const [orderSnap, walletSnap, counterSnap, metadataSnap] = await Promise.all([
       orderRef.get(),
       walletRef.get(),
       testDb.collection("counters").doc("orders").get(),
-      testDb.collection("counterMetadata").doc("orders").get(),
-      lockRef.get()
+      testDb.collection("counterMetadata").doc("orders").get()
     ]);
 
     assert.equal(orderSnap.exists, true);
@@ -189,7 +187,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(walletSnap.get("reservedBalances.TRY"), 600);
     assert.equal(counterSnap.get("value"), 500);
     assert.equal(metadataSnap.get("lastDocumentId"), requestId);
-    assert.equal(lockSnap.get("activeOrderId"), requestId);
+    assert.equal((await testDb.collection("supplierOrderLocks").get()).size, 0, "New requests must not create a per-service unresolved-order lock.");
 
     // The endpoint has a per-user 900 ms throttle; wait so this specifically
     // exercises the transaction's duplicate-request branch.
@@ -205,6 +203,22 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(duplicateBody.duplicate, true);
     assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 600, "Duplicate request must not reserve funds twice.");
     assert.equal((await testDb.collection("orders").get()).size, 1, "Duplicate request must not create a second order.");
+
+    // A distinct request for the same service is accepted while the first order
+    // remains unresolved; the old service-level lock must not block it.
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const nextRequestId = randomUUID();
+    const nextRequest = await postOrder(customer, {
+      requestId: nextRequestId,
+      serviceId: "http-test-service",
+      quantity: 2,
+      target: "EMULATOR-PLAYER-002"
+    });
+    const nextRequestBody = await nextRequest.json();
+    assert.equal(nextRequest.status, 200, "A different request must not be blocked by the unresolved previous order: " + JSON.stringify(nextRequestBody));
+    assert.equal(nextRequestBody.ok, true);
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1800);
+    assert.equal((await testDb.collection("orders").get()).size, 2);
 
     const poorCustomer = await createAuthToken();
     await seedCustomer(poorCustomer, 10);

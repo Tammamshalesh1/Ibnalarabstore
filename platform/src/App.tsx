@@ -806,7 +806,14 @@ export default function App() {
           console.warn("تعذر إرسال إشعار تسجيل العميل إلى تيليجرام:", notificationError);
         }
       } else await signInWithEmailAndPassword(auth, email, password);
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إتمام العملية"); }
+    } catch (e) {
+      const code = typeof e === "object" && e !== null && "code" in e ? String(e.code) : "";
+      if (code === "auth/email-already-in-use") {
+        setError("هذا الحساب مسجّل لدينا بالفعل. سجّل الدخول إلى حسابك الحالي بدل إنشاء حساب جديد.");
+      } else {
+        setError(e instanceof Error ? e.message : "تعذر إتمام العملية");
+      }
+    }
     finally { setBusy(false); }
   }
 

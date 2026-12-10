@@ -281,3 +281,15 @@ test("supplier ID extraction accepts an explicit ID_ value when returned as id",
   assert.equal(extractSupplierOrderId({ data: [{ id: "ID_61303dcb06058f20", status: "accept" }] }, "internal-uuid"), "ID_61303dcb06058f20");
   assert.equal(normalizeSupplierResponseStatus({ data: [{ id: "ID_61303dcb06058f20", status: "accept" }] }, "internal-uuid"), "accept");
 });
+
+test("root accept status is not made ambiguous by an ID-only data wrapper", () => {
+  const payload = { status: "accept", data: { order_id: "ID_123" } };
+  assert.equal(normalizeSupplierResponseStatus(payload, "internal-uuid"), "accept");
+});
+test("unknown explicit status records still block an unrelated known result", () => {
+  const payload = { data: [
+    { order_id: "ID_unknown", status: "pending_review" },
+    { order_id: "ID_other", status: "accept" }
+  ] };
+  assert.equal(normalizeSupplierResponseStatus(payload, "missing-id"), "unknown");
+});

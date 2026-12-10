@@ -103,6 +103,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
+  const [catalogSearchFilter, setCatalogSearchFilter] = useState("");
   const [services, setServices] = useState<Service[]>([]);
   const [servicesPageCursor, setServicesPageCursor] = useState<string | null>(null);
   const [servicesHasMore, setServicesHasMore] = useState(false);
@@ -669,28 +670,37 @@ export default function App() {
 
   const globalSearchResults = useMemo(() => {
     const term = globalSearch.trim().toLocaleLowerCase("ar");
-    if (!term) return [] as { kind: string; title: string; detail: string; id: string }[];
+    if (!term) return [] as { kind: string; title: string; detail: string; id: string; category?: string }[];
     const matches = (value: unknown) => String(value ?? "").toLocaleLowerCase("ar").includes(term);
-    const results: { kind: string; title: string; detail: string; id: string }[] = [];
+    const results: { kind: string; title: string; detail: string; id: string; category?: string }[] = [];
     for (const s of services) {
+      if (profile?.role !== "admin" && !isCustomerCatalogServiceVisible(s)) continue;
       if (matches(s.name) || matches(s.id) || matches(s.category)) {
-        results.push({ kind: "خدمة / تطبيق", title: s.name, detail: "معرّف التطبيق: " + s.id + " · " + s.category, id: s.id });
+        const category = getMainServiceCategory(s);
+        results.push({
+          kind: profile?.role === "admin" ? "خدمة / تطبيق" : "تطبيق",
+          title: s.name,
+          detail: profile?.role === "admin" ? "معرّف التطبيق: " + s.id + " · " + s.category : categoryLabel(category) + " · اضغط لعرض خدمات الشحن الخاصة بالتطبيق",
+          id: s.id,
+          category
+        });
       }
     }
-    const searchableProfiles = profile?.role === "admin" ? walletUsers : (profile ? [profile] : []);
-    for (const u of searchableProfiles) {
-      if (matches(u.accountNumber) || matches(u.applicationName) || matches(u.applicationId) || matches(u.email) || matches(u.displayName)) {
-        results.push({ kind: "حساب عميل", title: u.displayName || u.email || "عميل", detail: "رقم الحساب: " + (u.accountNumber || "قيد الإنشاء") + " · أيدي التطبيق: " + (u.applicationId || "غير مسجل") + " · " + (u.email || ""), id: u.uid });
+    if (profile?.role === "admin") {
+      for (const u of walletUsers) {
+        if (matches(u.accountNumber) || matches(u.applicationName) || matches(u.applicationId) || matches(u.email) || matches(u.displayName)) {
+          results.push({ kind: "حساب عميل", title: u.displayName || u.email || "عميل", detail: "رقم الحساب: " + (u.accountNumber || "قيد الإنشاء") + " · أيدي التطبيق: " + (u.applicationId || "غير مسجل") + " · " + (u.email || ""), id: u.uid });
+        }
       }
-    }
-    for (const o of orders) {
-      if (matches(o.displayId) || matches(o.id) || matches(o.serviceName) || matches(o.serviceId) || matches(o.target) || matches(o.customerName) || matches(o.customerEmail)) {
-        results.push({ kind: "عملية شحن", title: o.serviceName, detail: "رقم العملية: " + (o.displayId || o.id) + " · " + (o.customerName || o.customerEmail || "طلب العميل") + " · " + (statusName[o.status] || o.status), id: o.id });
+      for (const o of orders) {
+        if (matches(o.displayId) || matches(o.id) || matches(o.serviceName) || matches(o.serviceId) || matches(o.target) || matches(o.customerName) || matches(o.customerEmail)) {
+          results.push({ kind: "عملية شحن", title: o.serviceName, detail: "رقم العملية: " + (o.displayId || o.id) + " · " + (o.customerName || o.customerEmail || "طلب العميل") + " · " + (statusName[o.status] || o.status), id: o.id });
+        }
       }
-    }
-    for (const d of depositRequests) {
-      if (matches(d.displayId) || matches(d.id) || matches(d.reference) || matches(d.method) || matches(d.userId)) {
-        results.push({ kind: "عملية إيداع", title: money(d.amount, d.currency), detail: "رقم العملية: " + (d.displayId || d.id) + " · المرجع: " + (d.reference || "بدون مرجع") + " · " + (d.status === "pending" ? "قيد المراجعة" : d.status === "approved" ? "مقبول" : "مرفوض"), id: d.id });
+      for (const d of depositRequests) {
+        if (matches(d.displayId) || matches(d.id) || matches(d.reference) || matches(d.method) || matches(d.userId)) {
+          results.push({ kind: "عملية إيداع", title: money(d.amount, d.currency), detail: "رقم العملية: " + (d.displayId || d.id) + " · المرجع: " + (d.reference || "بدون مرجع") + " · " + (d.status === "pending" ? "قيد المراجعة" : d.status === "approved" ? "مقبول" : "مرفوض"), id: d.id });
+        }
       }
     }
     return results.slice(0, 60);
@@ -2595,7 +2605,21 @@ export default function App() {
         <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={profile?.role === "admin" ? "ابحث عن اسم الخدمة أو أيديها لتعديلها أو تفعيلها أو حذفها..." : "اسم التطبيق، أيدي التطبيق، رقم عملية الشحن أو الإيداع..."} />
         {globalSearch.trim() && <div className="global-search-results">
           <p className="muted">نتائج البحث: {globalSearchResults.length}</p>
-          {globalSearchResults.length ? globalSearchResults.map((item, index) => <div className="global-search-result" key={item.kind + item.id + index}>
+          {globalSearchResults.length ? globalSearchResults.map((item, index) => profile?.role !== "admin" && item.kind === "تطبيق" ? <button type="button" className="global-search-result global-search-result-button" key={item.kind + item.id + index} onClick={() => {
+            const service = services.find(s => s.id === item.id);
+            if (!service) return;
+            setCustomerPage("home");
+            setActiveCategory(getMainServiceCategory(service));
+            setCatalogSearchFilter(globalSearch.trim());
+            setSelected("");
+            setOrderModalOpen(false);
+            setGlobalSearch("");
+            setError("");
+            setNotice("");
+          }}>
+            <div><span className="global-search-kind">تطبيق</span><b>{item.title}</b><p className="muted">{item.detail}</p></div>
+            <span aria-hidden="true">←</span>
+          </button> : <div className="global-search-result" key={item.kind + item.id + index}>
             <div><span className="global-search-kind">{item.kind}</span><b>{item.title}</b><p className="muted">{item.detail}</p>
               {profile?.role === "admin" && item.kind === "خدمة / تطبيق" && (() => { const service = services.find(s => s.id === item.id); return service ? <div className="service-actions search-service-actions"><button type="button" className="secondary small" onClick={() => { setAdminTab("services"); setAdminCategoryModal(adminServiceGroups.find(g => g.services.some(s => s.id === service.id))?.category || "غير مصنف"); setAdminServiceModalId(service.id); }}>فتح</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED} onClick={() => { setAdminTab("services"); setAdminServiceModalId(service.id); startEditService(service); }}>تعديل</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => toggleService(service)}>{service.enabled ? "إيقاف" : "تفعيل"}</button><button type="button" className="secondary small danger-button" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => removeService(service)}>حذف</button></div> : null; })()}
             </div>
@@ -2807,9 +2831,9 @@ export default function App() {
               <span className="category-image"><CategoryArtwork name={category} imageUrl={categoryImages[category]} /></span><strong>{categoryLabel(category)}</strong><span className="category-open-hint">عرض الخدمات ←</span>
             </button>)}</div>
           </> : <>
-            <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{categoryLabel(activeCategory)}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
+            <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); setCatalogSearchFilter(""); }}>← العودة إلى الأقسام</button><h3>{categoryLabel(activeCategory)}</h3><p className="muted">{catalogSearchFilter ? "خدمات الشحن المطابقة للتطبيق: " + catalogSearchFilter : "الخدمات المتاحة ضمن هذا القسم فقط"}</p>{catalogSearchFilter && <button type="button" className="secondary small" onClick={() => setCatalogSearchFilter("")}>عرض كل خدمات القسم</button>}</div>
             <div className="service-catalog-grid">
-              {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s)).map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
+              {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s) && (!catalogSearchFilter || [s.name, s.id, s.category].some(value => String(value ?? "").toLocaleLowerCase("ar").includes(catalogSearchFilter.toLocaleLowerCase("ar"))))).map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} serviceId={s.supplierProductId || s.id} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {(s.enabled || s.provider === "alayhamcell") && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
@@ -2817,7 +2841,7 @@ export default function App() {
                 {!s.enabled && <span className="service-catalog-state">غير متاح حالياً</span>}
               </button><button type="button" className="favorite-service-toggle" aria-label={favoriteServiceIds.includes(s.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} onClick={() => void toggleFavorite(s.id)}>{favoriteServiceIds.includes(s.id) ? "♥" : "♡"}</button></div>)}
             </div>
-            {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s)).length === 0 && <section className="page-card"><p className="muted">لا توجد منتجات معروضة في هذا القسم حالياً.</p></section>}
+            {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s) && (!catalogSearchFilter || [s.name, s.id, s.category].some(value => String(value ?? "").toLocaleLowerCase("ar").includes(catalogSearchFilter.toLocaleLowerCase("ar"))))).length === 0 && <section className="page-card"><p className="muted">{catalogSearchFilter ? "لا توجد خدمات شحن مطابقة لهذا التطبيق حالياً." : "لا توجد منتجات معروضة في هذا القسم حالياً."}</p></section>}
             {orderModalOpen && chosen && <div className="order-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setOrderModalOpen(false); setSelected(""); } }}>
               <section className="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
                 <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)}</span><div className="order-modal-service"><span className="order-heart">♥</span><b id="order-modal-title">{chosen.name}</b></div></div>

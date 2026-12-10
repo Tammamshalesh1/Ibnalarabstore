@@ -509,7 +509,10 @@ app.post("/api/admin/users/approval", requireStoreAdmin, async (req, res) => {
     await db.runTransaction(async tx => {
       const counterRef = db.collection("counters").doc("accounts");
       const metadataRef = db.collection("counterMetadata").doc("accounts");
-      const [userSnap, counterSnap] = await Promise.all([tx.get(userRef), tx.get(counterRef)]);
+      const walletRef = db.collection("wallets").doc(uid);
+      const [userSnap, counterSnap, walletSnap] = await Promise.all([
+        tx.get(userRef), tx.get(counterRef), tx.get(walletRef)
+      ]);
       if (!userSnap.exists || String(userSnap.get("role") || "customer").toLowerCase() !== "customer") {
         throw Object.assign(new Error("الحساب غير موجود أو لا يمكن اعتماده."), { statusCode: 404 });
       }
@@ -528,6 +531,16 @@ app.post("/api/admin/users/approval", requireStoreAdmin, async (req, res) => {
         approvedAt: admin.firestore.FieldValue.serverTimestamp(),
         approvedBy: req.storeAdminUid
       });
+      if (!walletSnap.exists) {
+        const timestamp = admin.firestore.FieldValue.serverTimestamp();
+        tx.create(walletRef, {
+          walletType: "prepaid", creditLimit: 0, creditLimitCurrency: "TRY",
+          balances: { TRY: 0, USD: 0, SYP: 0 },
+          reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
+          debts: { TRY: 0, USD: 0, SYP: 0 },
+          createdAt: timestamp, updatedAt: timestamp
+        });
+      }
     });
     return res.status(200).json({ ok: true, approvalStatus: "approved" });
   } catch (err) {

@@ -2397,7 +2397,7 @@ export default function App() {
     );
     if (!candidates.length) { setNotice("لا توجد طلبات API قيد التنفيذ تحتاج إلى فحص."); return; }
     const offset = manualOrderCheckOffset % candidates.length;
-    const selectedOrders = [...candidates.slice(offset), ...candidates.slice(0, offset)].slice(0, 10);
+    const selectedOrders = candidates.slice(offset, offset + 10);
     setManualOrderCheckBusy(true); setError(""); setNotice("");
     try {
       const idToken = await user.getIdToken();
@@ -2408,7 +2408,7 @@ export default function App() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر فحص الطلبات.");
-      setManualOrderCheckOffset((offset + selectedOrders.length) % Math.max(1, candidates.length));
+      setManualOrderCheckOffset(offset + selectedOrders.length >= candidates.length ? 0 : offset + selectedOrders.length);
       const rejected = Number(result.rejected || 0);
       const checked = Number(result.checked || 0);
       const skipped = Array.isArray(result.results) ? result.results.filter((item: any) => item.outcome === "skipped" || item.outcome === "not_found").length : 0;

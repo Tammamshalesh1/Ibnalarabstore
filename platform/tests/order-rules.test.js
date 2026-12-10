@@ -380,6 +380,9 @@ test("pending customer can read their own status but cannot access wallet or fav
   const db = customerDb("pending-customer");
   await assertSucceeds(getDoc(doc(db, "users", "pending-customer")));
   await assertFails(getDoc(doc(db, "wallets", "pending-customer")));
+  await assertFails(updateDoc(doc(db, "wallets", "pending-customer"), {
+    reservedBalances: { TRY: 1, USD: 0, SYP: 0 }
+  }));
   await assertFails(setDoc(doc(db, "users", "pending-customer", "favorites", "service-1"), {
     serviceId: "service-1", createdAt: serverTimestamp()
   }));

@@ -2630,7 +2630,7 @@ export default function App() {
       <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
       <section className="global-search-panel" aria-label="البحث العام">
         <label htmlFor="global-site-search">البحث العام في الموقع</label>
-        <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={profile?.role === "admin" ? "ابحث عن اسم الخدمة أو أيديها لتعديلها أو تفعيلها أو حذفها..." : "اسم التطبيق، أيدي التطبيق، رقم عملية الشحن أو الإيداع..."} />
+        <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={profile?.role === "admin" ? "ابحث عن اسم الخدمة أو أيديها لتعديلها أو تفعيلها أو حذفها..." : "اكتب اسم التطبيق لعرض خدمات الشحن الخاصة به..."} />
         {globalSearch.trim() && <div className="global-search-results">
           {profile?.role === "admin" ? <>
             <p className="muted">نتائج البحث: {globalSearchResults.length}</p>

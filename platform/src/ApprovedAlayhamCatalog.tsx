@@ -346,7 +346,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const currencySource = kind === "draft" ? String(result?.currencySource || "unavailable") : "";
       const parsed = parseProducts(result.data, supplierCurrency);
       if (kind === "approved" && parsed.length === 0) {
-        setError("لا توجد منتجات معتمدة محفوظة بعد. قائمة المراجعة لم تُحذف؛ حمّلها من زر «تحميل قائمة المراجعة» ثم اضغط «اعتماد المحدد وحفظه للنشر لاحقاً».");
+        setError("لا توجد منتجات معتمدة محفوظة بعد. قائمة المراجعة لم تُحذف؛ حمّلها من زر «تحميل قائمة المراجعة» ثم اضغط «حفظ التعديلات ونشرها فوراً».");
         return;
       }
       setProducts(parsed);
@@ -500,11 +500,11 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("approved")}>تحميل المنتجات المعتمدة</button>
         <button type="button" className="secondary" disabled={!products.some(product => selectedIds.includes(product.id))} onClick={exportApproved}>تصدير ملف JSON محلياً</button>
       </div>
-      <p className="muted">الحفظ يستبدل الملف السابق بالكامل. ملفا المراجعة والاعتماد خاصان في GitHub ضمن مجلد data، ولا ينشر الاعتماد المنتجات للعملاء تلقائياً.</p>
+      <p className="muted">حفظ التعديلات يحدّث الخدمات المحددة فقط داخل ملف الاعتماد، ويحافظ على بقية الخدمات، ثم يحدّث نسخة العملاء مباشرة دون إعادة استيراد الكاتالوج أو استخدام Firestore.</p>
     </section>
     <section className="page-card">
       <h4>ما الذي لم يُفعّل بعد؟</h4>
-      <p className="muted">هذا التعديل يجهّز ملف الاعتماد فقط. لم يتم ربط المنتجات المعتمدة بواجهة العملاء أو مسار الطلب والدفع؛ لن تظهر كخدمات قابلة للشراء قبل مراجعة ربط الطلبات وحجز المحفظة مع أنواع منتجات المورد. جلب المورد للقراءة فقط.</p>
+      <p className="muted">لتعديل سعر خدمة موجودة: اضغط «تحميل المنتجات المعتمدة»، غيّر سعر العميل، حدّد الخدمة، ثم اضغط «حفظ التعديلات ونشرها فوراً». لا يلزم جلب المورد أو إعادة اعتماد بقية المنتجات. نشر الأسعار يحدّث نسخة الخادم ولا يقرأ أو يكتب Firestore.</p>
     </section>
   </>;
 }

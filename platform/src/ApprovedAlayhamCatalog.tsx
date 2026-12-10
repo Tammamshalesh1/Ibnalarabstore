@@ -235,7 +235,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       setCustomerPriceOverrides(Object.fromEntries(parsed.filter((product: CatalogProduct) => Number.isFinite(product.customerPrice) && Number(product.customerPrice) > 0).map((product: CatalogProduct) => [product.id, String(product.customerPrice)])));
       setNotice("اكتملت مزامنة الخدمات التي اعتمدتها فقط: " +
         Number(result.eligibleToOrder).toLocaleString("ar") + " صالحة للطلب، و" +
-        Number(result.unavailable).toLocaleString("ar") + " غير متاحة أو سعرها أعلى من سعر العميل. " +
+        Number(result.unavailable).toLocaleString("ar") + " غير متاحة أو سعرها أعلى من سعر العميل أو بيانات كميتها غير مدعومة. " +
         "لم تتم مزامنة بقية منتجات المورد ولم يتم الوصول إلى Firestore.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذرت مزامنة الخدمات المعتمدة.");

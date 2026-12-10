@@ -262,7 +262,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
       headers: { Authorization: "Bearer " + legacyMissingProfile.idToken }
     });
     const legacyRecoveryBody = await legacyRecovery.json();
-    assert.equal(legacyRecovery.status, 200, "Legacy profile recovery should create a pending profile.");
+    assert.equal(legacyRecovery.status, 200, "Legacy profile recovery should create a pending profile. Response: " + JSON.stringify(legacyRecoveryBody));
     assert.equal(legacyRecoveryBody.approvalStatus, "pending");
     const recoveredProfile = await testDb.collection("users").doc(legacyMissingProfile.uid).get();
     assert.equal(recoveredProfile.get("approvalStatus"), "pending");

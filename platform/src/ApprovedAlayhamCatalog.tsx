@@ -495,7 +495,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       {notice && <p className="notice">{notice}</p>}
       <div className="service-actions">
         <button type="button" className="secondary" disabled={loading || !products.some(product => selectedIds.includes(product.id))} onClick={() => void saveDraftSelection()}>حفظ المحدد في قائمة المراجعة ({products.filter(product => selectedIds.includes(product.id)).length})</button>
-        <button type="button" disabled={loading || !products.some(product => selectedIds.includes(product.id))} onClick={() => void saveApprovedSelection()}>اعتماد المحدد وحفظه للنشر لاحقاً ({products.filter(product => selectedIds.includes(product.id)).length})</button>
+        <button type="button" disabled={loading || !products.some(product => selectedIds.includes(product.id))} onClick={() => void saveApprovedSelection()}>حفظ التعديلات ونشرها فوراً ({products.filter(product => selectedIds.includes(product.id)).length})</button>
         <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("draft")}>تحميل قائمة المراجعة</button>
         <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("approved")}>تحميل المنتجات المعتمدة</button>
         <button type="button" className="secondary" disabled={!products.some(product => selectedIds.includes(product.id))} onClick={exportApproved}>تصدير ملف JSON محلياً</button>
@@ -503,7 +503,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       <p className="muted">حفظ التعديلات يحدّث الخدمات المحددة فقط داخل ملف الاعتماد، ويحافظ على بقية الخدمات، ثم يحدّث نسخة العملاء مباشرة دون إعادة استيراد الكاتالوج أو استخدام Firestore.</p>
     </section>
     <section className="page-card">
-      <h4>ما الذي لم يُفعّل بعد؟</h4>
+      <h4>تعديل الأسعار مباشرة</h4>
       <p className="muted">لتعديل سعر خدمة موجودة: اضغط «تحميل المنتجات المعتمدة»، غيّر سعر العميل، حدّد الخدمة، ثم اضغط «حفظ التعديلات ونشرها فوراً». لا يلزم جلب المورد أو إعادة اعتماد بقية المنتجات. نشر الأسعار يحدّث نسخة الخادم ولا يقرأ أو يكتب Firestore.</p>
     </section>
   </>;

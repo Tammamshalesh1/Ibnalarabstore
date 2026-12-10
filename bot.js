@@ -649,6 +649,16 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
 }
 
 
+app.use("/api/notifications", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
+});
 const notificationEventRateLimits = new Map();
 async function verifyNotificationEventToken(req) {
   const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
@@ -891,11 +901,16 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     if (prepared.existing) {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: prepared.status, supplierStatus: prepared.supplierStatus });
     }
-    await sendEventNotification("order_" + requestId,
-      "📦 <b>طلب شحن خدمة جديد</b>\nرقم الطلب: <b>" + escapeHtml(prepared.displayId || requestId) +
-      "</b>\nالخدمة: " + escapeHtml(prepared.serviceName) +
-      "\nالعميل: " + escapeHtml(prepared.customerName) +
-      "\nالقيمة: <b>" + formatMoney(prepared.amount, prepared.currency) + "</b>");
+    try {
+      await sendEventNotification("order_" + requestId,
+        "📦 <b>طلب شحن خدمة جديد</b>\nرقم الطلب: <b>" + escapeHtml(prepared.displayId || requestId) +
+        "</b>\nالخدمة: " + escapeHtml(prepared.serviceName) +
+        "\nالعميل: " + escapeHtml(prepared.customerName) +
+        "\nالقيمة: <b>" + formatMoney(prepared.amount, prepared.currency) + "</b>");
+    } catch (notificationError) {
+      // Notification failure must never prevent the actual supplier dispatch.
+      console.warn("Telegram order event notification failed:", notificationError.code || notificationError.message);
+    }
 
     if (!shouldDispatchSupplierOrder(prepared)) {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: "processing", supplierStatus: "unknown" });
@@ -2161,14 +2176,20 @@ async function sendAdminMessage(message) {
 async function sendEventNotification(eventId, message) {
   if (!db) throw new Error("Firebase Admin is unavailable.");
   const eventRef = db.collection("telegramNotificationEvents").doc(eventId);
-  await eventRef.create({
-    kind: eventId.split("_", 1)[0],
-    status: "sending",
-    createdAt: admin.firestore.FieldValue.serverTimestamp()
-  });
+  try {
+    await eventRef.create({
+      kind: eventId.split("_", 1)[0],
+      status: "sending",
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  } catch (err) {
+    if (err.code === 6 || String(err.code || "").toLowerCase().includes("already-exists")) return false;
+    throw err;
+  }
   try {
     await sendAdminMessage(message);
     await eventRef.update({ status: "sent", sentAt: admin.firestore.FieldValue.serverTimestamp() });
+    return true;
   } catch (err) {
     await eventRef.update({
       status: "failed",

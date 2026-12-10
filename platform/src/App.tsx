@@ -674,7 +674,7 @@ export default function App() {
   const adminServiceGroups = useMemo(() => storeCategories.map(category => ({
     category,
     services: services.filter(service => getMainServiceCategory(service) === category)
-  })).filter(group => group.services.length > 0), [services]);
+  })).filter(group => group.services.length > 0), [services, storeCategories]);
 
   const adminOrdersFiltered = useMemo(() => {
     const term = orderSearch.trim().toLocaleLowerCase("ar");
@@ -2606,7 +2606,7 @@ export default function App() {
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
         <section className="page-card"><h3>حالة الكتالوج وإدارة الخدمات</h3>
-          <p className="muted">{CATALOG_PAUSED_MESSAGE} تم تعطيل الحذف والعدّ الشامل أثناء الحماية. تحميل الخدمات متاح يدوياً على صفحات محدودة فقط، دون مستمع مباشر أو مسح كامل تلقائي.</p>
+          <p className="muted">{CATALOG_PAUSED_MESSAGE} تم تعطيل الحذف والمزامنة. {APPROVED_CATALOG_MODE_ENABLED ? "الكتالوج المعتمد يُعرض من الخادم للقراءة فقط." : "تحميل الخدمات متاح يدوياً على صفحات محدودة فقط، دون مستمع مباشر أو مسح كامل تلقائي."}</p>
           {APPROVED_CATALOG_MODE_ENABLED ? <p className="muted">تُحمّل المنتجات المعتمدة من واجهة الكتالوج العامة للقراءة فقط؛ لا حاجة لقراءة مستندات services من Firestore.</p> : <>
             <div className="service-actions">
               <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(true)}>{servicesLoading ? "جارٍ تحميل الصفحة..." : services.length ? "إعادة تحميل أول 50 خدمة" : "تحميل أول 50 خدمة"}</button>

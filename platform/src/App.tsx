@@ -316,7 +316,7 @@ export default function App() {
 
 
   useEffect(() => onAuthStateChanged(auth, async current => {
-    setUser(current); setProfile(null); setError("");
+    setUser(current); setProfile(null); if (current) setError("");
     if (current) {
       try {
         const ref = doc(db, "users", current.uid);
@@ -348,13 +348,24 @@ export default function App() {
             if (resolvedProfile) setProfile(resolvedProfile);
           }
         } else {
-          // Do not auto-create profiles from browser Firebase signup: it bypasses OTP and approval.
-          await signOut(auth);
-          setError("ملف الحساب غير موجود. أنشئ حساباً من صفحة التسجيل مع تأكيد البريد الإلكتروني.");
+          // Restore only pre-cutoff legacy Auth accounts. New direct Firebase signups
+          // cannot create a profile and therefore cannot bypass OTP or approval.
+          const idToken = await current.getIdToken();
+          const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/auth/legacy-profile-bootstrap", {
+            method: "POST", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+          });
+          const result = await response.json();
+          if (!response.ok || result?.ok !== true) throw new Error(result?.error || "ملف الحساب غير موجود.");
+          const restored = await getDoc(ref);
+          if (!restored.exists()) throw new Error("تعذر استعادة ملف الحساب القديم.");
+          const restoredData = restored.data();
+          setProfile({ ...restoredData, role: String(restoredData.role || "customer").toLowerCase() === "admin" ? "admin" : "customer" } as Profile);
         }
       } catch (e) {
-        setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب");
+        const message = e instanceof Error ? e.message : "تعذر تحميل ملف الحساب";
         console.error("تعذر تحميل ملف الحساب:", e);
+        await signOut(auth).catch(() => {});
+        setError(message);
       }
     }
     setAuthReady(true);

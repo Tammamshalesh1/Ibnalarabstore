@@ -108,7 +108,7 @@ header{position:relative}
 
 
 /* Four-column service catalog inside every customer category */
-.service-catalog-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 18px}
+.service-catalog-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px}
 .service-catalog-card{min-width:0;min-height:132px;padding:10px 6px;border:1px solid var(--border);border-radius:13px;background:var(--card);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
 .service-catalog-card.selected{border:2px solid var(--accent);background:var(--accent-soft);padding:9px 5px}
 .service-catalog-card:disabled{cursor:not-allowed;opacity:.58}

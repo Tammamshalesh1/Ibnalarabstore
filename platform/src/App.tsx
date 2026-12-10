@@ -1110,6 +1110,16 @@ export default function App() {
           createdAt: serverTimestamp()
         });
       });
+      try {
+        const idToken = await user.getIdToken();
+        await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/order", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ orderId: orderRef.id })
+        });
+      } catch (notificationError) {
+        console.warn("تعذر إرسال إشعار طلب الشحن إلى تيليجرام:", notificationError);
+      }
       setTarget(""); setSupplierParamValues({}); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
       setCustomerPage("orders");
       setNotice("تم إرسال طلبك وحفظه بنجاح. الطلب بانتظار مراجعة الإدارة والتنفيذ اليدوي؛ لم يتم إرسال طلب شراء آلي إلى المورد.");

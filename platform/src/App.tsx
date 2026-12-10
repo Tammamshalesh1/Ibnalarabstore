@@ -8,7 +8,7 @@ import LegalPage from "./LegalPage";
 import FaqPage from "./FaqPage";
 import ApprovedAlayhamCatalog from "./ApprovedAlayhamCatalog";
 import {
-  addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
+  addDoc, collection, doc, documentId, getDoc, getDocs, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, runTransaction, writeBatch
 } from "firebase/firestore";
 
@@ -2203,36 +2203,35 @@ export default function App() {
   }
   async function moveSelectedSavedAlayhamcellProducts() {
     if (!user || profile?.role !== "admin") { setAlayhamcellError("هذه العملية متاحة للمدير فقط."); return; }
-    if (CATALOG_OPERATIONS_PAUSED) { setAlayhamcellError(CATALOG_PAUSED_MESSAGE); return; }
+    // This is a narrowly-scoped, administrator-selected publish action. It does
+    // not start the global supplier sync/import pipeline protected by the pause.
     if (!selectedSavedAlayhamcellIds.length) { setAlayhamcellError("حدد منتجات من الكتالوج أولاً."); return; }
     if (!storeCategories.includes(savedProductsTargetCategory)) { setAlayhamcellError("اختر قسماً صالحاً من أقسام المتجر."); return; }
     const selectedItems = savedAlayhamcellProducts.filter((item: any) => selectedSavedAlayhamcellIds.includes(String(item.id)));
     if (!selectedItems.length) { setAlayhamcellError("لم يتم العثور على المنتجات المحددة في قائمة المراجعة."); return; }
-    if (!window.confirm("سيتم وضع المنتجات المحددة والمتاحة ذات السعر الصالح ضمن قسم «" + categoryLabel(savedProductsTargetCategory) + "». المنتجات المنشورة ستُنقل للقسم، وغير المنشورة سيتم إنشاء خدمات لها. لن تُحذف أي خدمة أو طلب أو رصيد، ولن يُرسل أي طلب للمورّد. متابعة؟")) return;
+    if (!window.confirm("سيتم تفعيل المنتجات المحددة التي تحمل حالة متاح وسعر ونوع وكمية صالحين في بيانات المورد المحفوظة، مع الحفاظ على أسعار البيع الحالية واختيار ظهور الخدمات. لن تعمل مزامنة شاملة ولن تُحذف أي بيانات أو يُرسل أي طلب للمورّد. متابعة؟")) return;
     setPublishAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
     try {
       const existing = new Set<string>();
-      let moved = 0, created = 0, skipped = 0;
-      for (const item of selectedItems) {
-        const serviceId = getAlayhamcellServiceId(item);
-        if (!serviceId) { skipped++; continue; }
-        const serviceSnap = await getDoc(doc(db, "services", serviceId));
-        if (serviceSnap.exists()) existing.add(serviceId);
+      const selectedServiceIds = [...new Set(selectedItems.map((item: any) => getAlayhamcellServiceId(item)).filter(Boolean))];
+      // Firestore "in" supports up to 30 values per query. This replaces one
+      // document read per selected product with bounded, batched lookups.
+      for (let offset = 0; offset < selectedServiceIds.length; offset += 30) {
+        const idChunk = selectedServiceIds.slice(offset, offset + 30);
+        const snapshot = await getDocs(query(collection(db, "services"), where(documentId(), "in", idChunk)));
+        snapshot.docs.forEach(serviceDoc => existing.add(serviceDoc.id));
       }
+      let moved = 0, created = 0, skipped = 0, reenabled = 0;
       for (let offset = 0; offset < selectedItems.length; offset += 400) {
         const batch = writeBatch(db);
         let writes = 0;
         for (const item of selectedItems.slice(offset, offset + 400) as any[]) {
           const id = getAlayhamcellServiceId(item);
           if (item.provider !== "alayhamcell" || item.available !== true || !id) { skipped++; continue; }
-          if (existing.has(id)) {
-            batch.set(doc(db, "services", id), { storeCategory: savedProductsTargetCategory, updatedAt: serverTimestamp() }, { merge: true });
-            moved++; writes++; continue;
-          }
           const productType = String(item.productType || "").toLowerCase();
           const rawPrice = item.supplierPrice === null || item.supplierPrice === undefined ? "" : String(item.supplierPrice).trim();
           const supplierPrice = Number(rawPrice);
-          if (!["package", "amount", "specificpackage"].includes(productType) || !rawPrice || !Number.isFinite(supplierPrice) || supplierPrice <= 0) { skipped++; continue; }
+          if (!["package", "amount", "specificpackage"].includes(productType) || !rawPrice || !Number.isFinite(supplierPrice) || supplierPrice <= 0 || supplierPrice > 100000000) { skipped++; continue; }
           const qtyValues = item.qtyValues ?? null;
           let validQtyValues = true;
           if (Array.isArray(qtyValues)) validQtyValues = qtyValues.length > 0 && qtyValues.every((value: any) => Number.isSafeInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 100000000);
@@ -2241,16 +2240,34 @@ export default function App() {
             validQtyValues = Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min && max <= 100000000;
           }
           if (!validQtyValues) { skipped++; continue; }
+          const params = Array.isArray(item.params) ? item.params.map((value: any) => String(value).trim()).filter(Boolean) : item.params && typeof item.params === "object" ? Object.keys(item.params).map(String) : [];
+          const imageUrl = getAlayhamcellImageUrl(item);
+          if (existing.has(id)) {
+            // Keep the administrator's current selling price, currency,
+            // category visibility and custom customer-facing choices intact.
+            batch.set(doc(db, "services", id), {
+              provider: "alayhamcell", supplierProductId: String(item.providerProductId || item.id),
+              supplierPrice: rawPrice, supplierCurrency: "TRY", supplierProductType: productType,
+              supplierParams: params, supplierQtyValues: qtyValues,
+              supplierAvailable: true, supplierUnavailable: false, supplierOrderable: true,
+              supplierStatus: "available", supplierAutoDisabled: false, enabled: true,
+              ...(imageUrl ? { imageUrl } : {}),
+              updatedAt: serverTimestamp()
+            }, { merge: true });
+            reenabled++; moved++; writes++;
+            continue;
+          }
           const markupRaw = apiServiceMarkupOverrides[id] ?? apiMarkupPercent;
           const markupPercent = Number(markupRaw);
           if (!Number.isFinite(markupPercent) || markupPercent < 0 || markupPercent > 500) { skipped++; continue; }
           const customerPrice = Math.round(supplierPrice * (1 + markupPercent / 100) * 1000000) / 1000000;
           if (!Number.isFinite(customerPrice) || customerPrice <= 0 || customerPrice > 100000000) { skipped++; continue; }
-          const imageUrl = getAlayhamcellImageUrl(item);
-          const params = Array.isArray(item.params) ? item.params.map((value: any) => String(value).trim()).filter(Boolean) : item.params && typeof item.params === "object" ? Object.keys(item.params).map(String) : [];
           batch.set(doc(db, "services", id), {
-            provider: "alayhamcell", supplierProductId: String(item.providerProductId), supplierPrice: rawPrice,
-            supplierCurrency: "TRY", supplierProductType: productType, supplierParams: params, supplierQtyValues: qtyValues,
+            provider: "alayhamcell", supplierProductId: String(item.providerProductId || item.id),
+            supplierPrice: rawPrice, supplierCurrency: "TRY", supplierProductType: productType,
+            supplierParams: params, supplierQtyValues: qtyValues,
+            supplierAvailable: true, supplierUnavailable: false, supplierOrderable: true,
+            supplierStatus: "available", supplierAutoDisabled: false,
             name: String(item.name || "Unnamed product"), category: String(item.categoryName || "غير مصنف"),
             storeCategory: savedProductsTargetCategory, ...(imageUrl ? { imageUrl, imageSyncedAt: serverTimestamp() } : {}),
             packageQuantity: 1, price: customerPrice, currency: "TRY",
@@ -2264,9 +2281,9 @@ export default function App() {
         if (writes) await batch.commit();
       }
       setSelectedSavedAlayhamcellIds([]);
-      setAlayhamcellNotice("اكتمل التوزيع: نُقلت " + moved.toLocaleString("ar") + " خدمة منشورة، وأُنشئت " + created.toLocaleString("ar") + " خدمة جديدة ضمن قسم «" + categoryLabel(savedProductsTargetCategory) + "»، وتم تجاوز " + skipped.toLocaleString("ar") + " منتج غير متاح أو غير صالح. لم تُحذف أي بيانات ولم يُرسل أي طلب للمورّد.");
+      setAlayhamcellNotice("اكتمل النشر المحدد: أُعيد تفعيل " + reenabled.toLocaleString("ar") + " خدمة موجودة، وأُنشئت " + created.toLocaleString("ar") + " خدمة جديدة ضمن قسم «" + categoryLabel(savedProductsTargetCategory) + "»، وتم تجاوز " + skipped.toLocaleString("ar") + " منتج غير متاح أو غير صالح. حُفظت أسعار البيع واختيارات ظهور الخدمات الموجودة كما هي. لم تُشغّل مزامنة شاملة ولم يُرسل أي طلب للمورّد.");
     } catch (err: any) {
-      setAlayhamcellError(err instanceof Error ? err.message : "تعذر نقل المنتجات المحددة إلى القسم.");
+      setAlayhamcellError(err instanceof Error ? err.message : "تعذر تفعيل المنتجات المحددة.");
     } finally { setPublishAlayhamcellBusy(false); }
   }
 

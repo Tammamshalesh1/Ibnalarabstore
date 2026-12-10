@@ -60,12 +60,12 @@ test("maps chat programs to customer-facing chat category", () => {
   const item = buildApprovedCatalogSnapshot(approvedPayload({ category: "برامج الدردشة" })).services[0];
   assert.equal(item.publicService.storeCategory, "تطبيقات الدردشة");
 });
-test("keeps specificPackage products visible but non-orderable until denomination mapping is verified", () => {
+test("enables specificPackage products when supplier quantity choices are numeric and validated", () => {
   const item = buildApprovedCatalogSnapshot(approvedPayload({ productType: "specificPackage", qtyValues: ["230", "1018"] })).services[0];
   assert.equal(item.publicService.catalogVisible, true);
-  assert.equal(item.publicService.enabled, false);
-  assert.equal(item.privateService.supplierOrderable, false);
-  assert.equal(item.privateService.supplierStatus, "pending_quantity_mapping_review");
+  assert.equal(item.publicService.enabled, true);
+  assert.equal(item.privateService.supplierOrderable, true);
+  assert.equal(item.privateService.supplierStatus, "available");
   assert.deepEqual(item.publicService.supplierQtyValues, ["230", "1018"]);
 });
 test("keeps fixed package products orderable", () => {
@@ -74,15 +74,23 @@ test("keeps fixed package products orderable", () => {
   assert.equal(item.privateService.supplierOrderable, true);
 });
 
-test("keeps amount products non-orderable until supplier price basis is confirmed", () => {
+test("enables amount products as custom-amount orders with supplier bounds", () => {
   const payload = approvedPayload({ productType: "amount", qtyValues: { min: 1000, max: 500000, step: 1 } });
   const item = buildApprovedCatalogSnapshot(payload).services[0];
   assert.equal(item.privateService.packageQuantity, 1);
-  assert.equal(item.privateService.enabled, false);
-  assert.equal(item.privateService.supplierOrderable, false);
-  assert.equal(item.privateService.supplierStatus, "pending_price_basis_review");
-  assert.equal(item.publicService.enabled, false);
+  assert.equal(item.privateService.allowCustomAmount, true);
+  assert.equal(item.privateService.minimumOrderAmount, 1000);
+  assert.equal(item.privateService.enabled, true);
+  assert.equal(item.privateService.supplierOrderable, true);
+  assert.equal(item.privateService.supplierStatus, "available");
+  assert.equal(item.publicService.enabled, true);
+  assert.equal(item.publicService.allowCustomAmount, true);
   assert.deepEqual(item.privateService.supplierQtyValues, { min: 1000, max: 500000, step: 1 });
+});
+test("keeps specificPackage disabled when its supplier quantity structure cannot be safely mapped", () => {
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ productType: "specificPackage", qtyValues: [{ id: "a", value: 230 }] })).services[0];
+  assert.equal(item.privateService.supplierOrderable, false);
+  assert.equal(item.privateService.enabled, false);
 });
 test("rejects amount products with invalid quantity bounds at catalog validation", () => {
   const payload = approvedPayload({ productType: "amount", qtyValues: { min: 0, max: 500000 } });

@@ -91,7 +91,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [loading, setLoading] = useState(false);
   const [existingCount, setExistingCount] = useState(0);
 
-  const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort(), [products]);
+  const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ar")), [products]);
   const visibleProducts = useMemo(() => products.filter(product => {
     const term = normalizeSearchValue(search);
     const searchableValues = [

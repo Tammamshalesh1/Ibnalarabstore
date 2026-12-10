@@ -2607,11 +2607,13 @@ export default function App() {
       </> : profile?.role === "admin" && adminTab === "services" ? <>
         <section className="page-card"><h3>حالة الكتالوج وإدارة الخدمات</h3>
           <p className="muted">{CATALOG_PAUSED_MESSAGE} تم تعطيل الحذف والعدّ الشامل أثناء الحماية. تحميل الخدمات متاح يدوياً على صفحات محدودة فقط، دون مستمع مباشر أو مسح كامل تلقائي.</p>
-          <div className="service-actions">
-            <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(true)}>{servicesLoading ? "جارٍ تحميل الصفحة..." : services.length ? "إعادة تحميل أول 50 خدمة" : "تحميل أول 50 خدمة"}</button>
-            {servicesHasMore && <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(false)}>{servicesLoading ? "جارٍ التحميل..." : "تحميل 50 خدمة إضافية"}</button>}
-          </div>
-          <p className="muted">المحمّل حالياً: {services.length.toLocaleString("ar")} خدمة. كل ضغطة تقرأ حتى 50 مستنداً من Firestore، ولا يتم تحميل صفحات إضافية إلا بطلبك.</p>
+          {APPROVED_CATALOG_MODE_ENABLED ? <p className="muted">تُحمّل المنتجات المعتمدة من واجهة الكتالوج العامة للقراءة فقط؛ لا حاجة لقراءة مستندات services من Firestore.</p> : <>
+            <div className="service-actions">
+              <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(true)}>{servicesLoading ? "جارٍ تحميل الصفحة..." : services.length ? "إعادة تحميل أول 50 خدمة" : "تحميل أول 50 خدمة"}</button>
+              {servicesHasMore && <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(false)}>{servicesLoading ? "جارٍ التحميل..." : "تحميل 50 خدمة إضافية"}</button>}
+            </div>
+            <p className="muted">المحمّل حالياً: {services.length.toLocaleString("ar")} خدمة. كل ضغطة تقرأ حتى 50 مستنداً من Firestore، ولا يتم تحميل صفحات إضافية إلا بطلبك.</p>
+          </>}
         </section>
         <section className="page-card"><h3>إدارة أقسام المتجر</h3>
            {APPROVED_CATALOG_MODE_ENABLED ? <>

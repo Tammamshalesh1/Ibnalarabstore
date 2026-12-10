@@ -25,6 +25,24 @@ const getAlayhamcellImageUrl = (item: any): string => {
 const getAlayhamcellServiceId = (item: any): string =>
   String(item?.providerProductId ?? item?.id ?? "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
 
+type CatalogArtworkEntry = { name?: string; imageUrl?: string; artworkType?: string };
+let serviceArtworkMapPromise: Promise<Record<string, CatalogArtworkEntry>> | null = null;
+const loadServiceArtworkMap = (): Promise<Record<string, CatalogArtworkEntry>> => {
+  if (!serviceArtworkMapPromise) {
+    serviceArtworkMapPromise = fetch("https://cdn.jsdelivr.net/gh/Tammamshalesh1/ibnalarabstore-images@main/catalog-images.json", { cache: "force-cache" })
+      .then(response => {
+        if (!response.ok) throw new Error("Service artwork catalog unavailable");
+        return response.json();
+      })
+      .then((data: any) => data?.images && typeof data.images === "object" ? data.images as Record<string, CatalogArtworkEntry> : {})
+      .catch(() => {
+        serviceArtworkMapPromise = null;
+        return {};
+      });
+  }
+  return serviceArtworkMapPromise;
+};
+
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
@@ -39,12 +57,21 @@ const APPROVED_CATALOG_MODE_ENABLED = import.meta.env.VITE_APPROVED_CATALOG_MODE
 const CATALOG_PAUSED_MESSAGE = "استيراد الخدمات ومزامنتها متوقفان بأمان حتى يطلب المالك إعادة تشغيلهما. لم يتم تغيير بيانات المورد المحفوظة.";
 const PROTECTED_AUDIT_COLLECTIONS = ["orders", "users", "wallets", "depositRequests", "walletTransactions", "supplierCatalogStaging", "settings", "adminSettings", "announcements", "publicStats", "counters", "counterMetadata"];
 
-type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string; className?: string };
-function ServiceArtwork({ name, imageUrl, category = "", className = "" }: ServiceArtworkProps) {
+type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string; serviceId?: string; className?: string };
+function ServiceArtwork({ name, imageUrl, category = "", serviceId = "", className = "" }: ServiceArtworkProps) {
   const host = useRef<HTMLSpanElement>(null);
   const [resolved, setResolved] = useState(imageUrl || "");
   const [failed, setFailed] = useState(false);
   useEffect(() => { setResolved(imageUrl || ""); setFailed(false); }, [imageUrl, name, category]);
+  useEffect(() => {
+    if (imageUrl || !serviceId) return;
+    let active = true;
+    void loadServiceArtworkMap().then(images => {
+      const mappedImage = images[serviceId]?.imageUrl;
+      if (active && mappedImage) setResolved(mappedImage);
+    });
+    return () => { active = false; };
+  }, [imageUrl, serviceId]);
   useEffect(() => {
     if (imageUrl || !name || !(category.includes("الألعاب") || category.includes("ألعاب"))) return;
     const node = host.current;
@@ -2751,7 +2778,7 @@ export default function App() {
             <div className="admin-modal-service-list">
               {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => <div className="admin-modal-service-item" key={service.id}>
                 <input type="checkbox" aria-label={"تحديد " + service.name} checked={selectedAdminServiceIds.includes(service.id)} onChange={e => setSelectedAdminServiceIds(current => e.target.checked ? [...current, service.id] : current.filter(id => id !== service.id))} />
-                <ServiceArtwork name={service.name} imageUrl={service.imageUrl} category={service.category} />
+                <ServiceArtwork name={service.name} imageUrl={service.imageUrl} category={service.category} serviceId={service.supplierProductId || service.id} />
                 <span><b>{service.name}</b><small>{categoryLabel(getMainServiceCategory(service))} · {money(service.price,service.currency)}</small><small>{service.enabled ? "مفعّلة" : "متوقفة"}</small></span>
                 <button type="button" className="secondary small" onClick={() => setAdminServiceModalId(service.id)}>فتح ←</button>
               </div>)}
@@ -2763,7 +2790,7 @@ export default function App() {
           <section className="order-modal admin-service-modal" role="dialog" aria-modal="true" aria-labelledby="admin-service-modal-title">
             <div className="order-modal-head">
               <span className="order-price-badge">{money(adminModalService.price,adminModalService.currency)}</span>
-              <div className="order-modal-service"><ServiceArtwork name={adminModalService.name} imageUrl={adminModalService.imageUrl} category={adminModalService.category} className="admin-service-artwork" /><b id="admin-service-modal-title">{adminModalService.name}</b></div>
+              <div className="order-modal-service"><ServiceArtwork name={adminModalService.name} imageUrl={adminModalService.imageUrl} category={adminModalService.category} serviceId={adminModalService.supplierProductId || adminModalService.id} className="admin-service-artwork" /><b id="admin-service-modal-title">{adminModalService.name}</b></div>
             </div>
             <div className="order-modal-summary">
               <label><span>القسم</span><strong>{adminModalService.category}</strong></label>
@@ -2843,7 +2870,7 @@ export default function App() {
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{categoryLabel(activeCategory)}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>
             <div className="service-catalog-grid">
               {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s)).map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
-                <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} />
+                <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} serviceId={s.supplierProductId || s.id} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {(s.enabled || s.provider === "alayhamcell") && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}

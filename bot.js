@@ -1232,7 +1232,7 @@ app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, 
       if (!id || byId.has(id)) throw new Error("قائمة المورد تحتوي على معرّف مفقود أو مكرر؛ أُلغيت المزامنة دون حفظ.");
       byId.set(id, item);
     }
-    let eligibleCount = 0, unavailableCount = 0;
+    
     const products = stored.payload.products.map(product => {
       const supplier = byId.get(String(product.providerProductId || product.id));
       if (!supplier) {
@@ -1241,15 +1241,20 @@ app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, 
       }
       const rawPrice = supplier.price ?? supplier.supplierPrice ?? supplier.supplier_price;
       const supplierPrice = Number(rawPrice);
+      const rawType = supplier.product_type ?? supplier.productType;
+      const productType = String(rawType == null || rawType === "" ? product.productType : rawType);
+      const supportedType = ["package", "amount", "specificpackage"].includes(productType.toLowerCase());
+      const availabilityValue = String(supplier.available ?? "").trim().toLowerCase();
       const supplierAvailable = !(supplier.available === false || supplier.available === 0 ||
-        supplier.available === "0" || supplier.available === "false" ||
-        supplier.status === "unavailable" || !Number.isFinite(supplierPrice) || supplierPrice <= 0);
+        availabilityValue === "0" || availabilityValue === "false" ||
+        String(supplier.status || "").toLowerCase() === "unavailable" ||
+        !supportedType || !Number.isFinite(supplierPrice) || supplierPrice <= 0);
       const next = {
         ...product,
         supplierPrice: Number.isFinite(supplierPrice) && supplierPrice > 0 ? supplierPrice : product.supplierPrice,
         currency: "TRY",
         available: supplierAvailable && Number(product.customerPrice) >= supplierPrice,
-        productType: String(supplier.product_type ?? supplier.productType ?? product.productType ?? ""),
+        productType,
         params: supplier.params ?? product.params ?? null,
         qtyValues: supplier.qty_values ?? supplier.qtyValues ?? product.qtyValues ?? null
       };
@@ -1257,7 +1262,6 @@ app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, 
         const basePrice = Number(supplier.base_price ?? supplier.basePrice);
         if (Number.isFinite(basePrice) && basePrice >= 0) next.basePrice = basePrice;
       }
-      if (next.available) eligibleCount++; else unavailableCount++;
       return next;
     });
     const payload = { ...stored.payload, updatedAt: new Date().toISOString(), products };
@@ -1270,7 +1274,7 @@ app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, 
     approvedCatalogCache.pending = null;
     return res.status(200).json({
       ok: true, synced: true, approvedCount: products.length,
-      eligibleToOrder: orderableCount, unavailable: unavailableCount,
+      eligibleToOrder: orderableCount, unavailable: products.length - orderableCount,
       firestoreAccess: false,
       note: "تم تحديث الخدمات المعتمدة فقط؛ لم تتم مزامنة بقية منتجات المورد."
     });

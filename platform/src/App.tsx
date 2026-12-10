@@ -98,13 +98,11 @@ const orderDateTime = (value: any) => { try { const date = value?.toDate ? value
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
 const mainStoreCategories = ["شحن الألعاب", "الاتصالات وشحن الرصيد", "البطاقات والمتاجر الرقمية", "الاشتراكات والتطبيقات", "المحافظ والمدفوعات الإلكترونية", "خدمات السوشيال ميديا", "تطبيقات الدردشة"];
 const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string; provider?: string }) => {
-  const storedCategory = String(service.storeCategory || "").trim();
-  // Older approved-catalog snapshots may contain a generic label such as "تطبيقات".
-  // For AlayhamCell products, trust only a current storefront category; otherwise
-  // infer the customer category from the supplier category/name below.
-  if (storedCategory && (service.provider !== "alayhamcell" || mainStoreCategories.includes(storedCategory))) return storedCategory;
+  // Supplier categories are authoritative for the approved catalog; never remap them.
+  const storedCategory = String(service.storeCategory ?? "");
+  if (storedCategory) return storedCategory;
   const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
-  if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
+  if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\\bgame\\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
   if (/(itunes|apple gift|app store|google play|play store|gift ?card|steam card|raz(er)? gold|riot points|nintendo|بطاقات رقمية|بطاقة هدية|بطاقات هدايا|متجر التطبيقات)/i.test(value)) return "البطاقات والمتاجر الرقمية";
   if (/(netflix|shahid|osn|tod|spotify|youtube premium|prime video|disney|crunchyroll|iptv|tv subscription|اشتراك|اشتراكات|بث ومشاهدة|streaming)/i.test(value)) return "الاشتراكات والتطبيقات";
@@ -408,13 +406,15 @@ export default function App() {
         setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
         e => setError("تعذر تحميل صور الأقسام: " + e.message)));
     }
-    cleanups.push(onSnapshot(doc(db, "settings", "storeCategories"), snap => {
-      const data = snap.exists() ? snap.data() : {};
-      setStoreCategoryNames(data.names || {});
-      setCustomStoreCategories(Array.isArray(data.custom) ? data.custom.filter((v: any) => typeof v === "string" && v.trim()) : []);
-      setHiddenStoreCategories(Array.isArray(data.hidden) ? data.hidden.filter((v: any) => typeof v === "string") : []);
-      setStoreCategoryOrder(Array.isArray(data.order) ? data.order.filter((v: any) => typeof v === "string") : []);
-    }, e => setError("تعذر تحميل إعدادات الأقسام: " + e.message)));
+    if (!APPROVED_CATALOG_MODE_ENABLED) {
+      cleanups.push(onSnapshot(doc(db, "settings", "storeCategories"), snap => {
+        const data = snap.exists() ? snap.data() : {};
+        setStoreCategoryNames(data.names || {});
+        setCustomStoreCategories(Array.isArray(data.custom) ? data.custom.filter((v: any) => typeof v === "string" && v.trim()) : []);
+        setHiddenStoreCategories(Array.isArray(data.hidden) ? data.hidden.filter((v: any) => typeof v === "string") : []);
+        setStoreCategoryOrder(Array.isArray(data.order) ? data.order.filter((v: any) => typeof v === "string") : []);
+      }, e => setError("تعذر تحميل إعدادات الأقسام: " + e.message)));
+    }
     if (!isAdmin && (customerPage === "home" || customerPage === "favorites")) {
       cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "favorites"), limit(100)), snap =>
         setFavoriteServiceIds(snap.docs.map(item => item.id)),
@@ -572,12 +572,22 @@ export default function App() {
     ? service.catalogVisible !== false && service.supplierAvailable !== false && service.supplierUnavailable !== true
     : (service.enabled || service.catalogVisible === true);
 
-  const categoryLabel = (category: string) => storeCategoryNames[category] || category;
+  const categoryLabel = (category: string) => APPROVED_CATALOG_MODE_ENABLED ? category : storeCategoryNames[category] || category;
+  const catalogDerivedCategories = useMemo(() => {
+    const seen = new Set<string>();
+    for (const service of services) {
+      if (service.provider !== "alayhamcell" || !isCustomerCatalogServiceVisible(service)) continue;
+      const category = String(service.storeCategory ?? "");
+      if (category) seen.add(category);
+    }
+    return Array.from(seen);
+  }, [services]);
   const storeCategories = useMemo(() => {
+    if (APPROVED_CATALOG_MODE_ENABLED) return catalogDerivedCategories;
     const available = [...mainStoreCategories.filter(category => !hiddenStoreCategories.includes(category)), ...customStoreCategories.filter(category => !hiddenStoreCategories.includes(category) && !mainStoreCategories.includes(category))];
     const ordered = storeCategoryOrder.filter(category => available.includes(category));
     return [...ordered, ...available.filter(category => !ordered.includes(category))];
-  }, [customStoreCategories, hiddenStoreCategories, storeCategoryOrder]);
+  }, [catalogDerivedCategories, customStoreCategories, hiddenStoreCategories, storeCategoryOrder]);
   const toggleFavorite = async (serviceId: string) => {
     if (!user || profile?.role === "admin") return;
     try {
@@ -657,12 +667,7 @@ export default function App() {
   };
   // Approved AlayhamCell products are authoritative customer catalog entries.
   // Do not let an old hidden-category preference suppress their storefront sections.
-  const visibleStoreCategories = [...new Set([
-    ...storeCategories,
-    ...mainStoreCategories.filter(category => services.some(service =>
-      service.provider === "alayhamcell" && getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service)
-    ))
-  ])].filter(category =>
+  const visibleStoreCategories = storeCategories.filter(category =>
     services.some(service => getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service))
   );
 
@@ -2608,13 +2613,21 @@ export default function App() {
           </div>
           <p className="muted">المحمّل حالياً: {services.length.toLocaleString("ar")} خدمة. كل ضغطة تقرأ حتى 50 مستنداً من Firestore، ولا يتم تحميل صفحات إضافية إلا بطلبك.</p>
         </section>
-        <section className="page-card"><h3>إدارة أقسام المتجر</h3><p className="muted">تعديلات الأقسام والنقل متوقفة مع الكتالوج، ولن نمس أسماء الأقسام أو ترتيبها أو صورها.</p>
-          <form onSubmit={addStoreCategory}><label>اسم القسم الجديد<input value={newStoreCategoryName} onChange={e=>setNewStoreCategoryName(e.target.value)} maxLength={60} placeholder="مثال: بطاقات الألعاب" required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !newStoreCategoryName.trim()}>إضافة قسم</button></form>
-          <div className="admin-modal-service-list">{storeCategories.map((category,index)=><div className="admin-modal-service-item" key={category}><span><b>{categoryLabel(category)}</b><small>{services.filter(service=>getMainServiceCategory(service)===category).length} خدمة</small></span><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || index===0} onClick={()=>moveStoreCategory(category,-1)}>↑</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || index===storeCategories.length-1} onClick={()=>moveStoreCategory(category,1)}>↓</button></div>)}</div>
-          <label>القسم المراد حذفه<select value={deleteCategoryTarget} onChange={e=>setDeleteCategoryTarget(e.target.value)}>{storeCategories.map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
-          <label>نقل خدماته إلى<select value={moveServicesToCategory} onChange={e=>setMoveServicesToCategory(e.target.value)}>{storeCategories.filter(category=>category!==deleteCategoryTarget).map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
-          <button type="button" className="danger" disabled={CATALOG_OPERATIONS_PAUSED || busy || storeCategories.length<2} onClick={deleteStoreCategory}>حذف القسم ونقل خدماته</button>
-          <hr /><p className="muted">تعديل اسم قسم موجود:</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form></section><h3>إضافة خدمة جديدة</h3>
+        <section className="page-card"><h3>إدارة أقسام المتجر</h3>
+           {APPROVED_CATALOG_MODE_ENABLED ? <>
+             <p className="muted">الأقسام تُستخرج تلقائياً من تصنيفات المنتجات المعتمدة لدى المورد. الأسماء والترتيب مطابقان لملف الاستيراد، ولا تُقرأ إعدادات الأقسام القديمة من Firestore ولا تُجرى أي كتابة عليها.</p>
+             <div className="admin-modal-service-list">{storeCategories.map(category=><div className="admin-modal-service-item" key={category}><span><b>{category}</b><small>{services.filter(service=>getMainServiceCategory(service)===category && isCustomerCatalogServiceVisible(service)).length} منتجاً منشوراً</small></span></div>)}</div>
+             {!storeCategories.length && <p className="muted">لا توجد تصنيفات في الكتالوج المنشور حالياً.</p>}
+           </> : <>
+             <p className="muted">تعديلات الأقسام والنقل متوقفة مع الكتالوج.</p>
+             <form onSubmit={addStoreCategory}><label>اسم القسم الجديد<input value={newStoreCategoryName} onChange={e=>setNewStoreCategoryName(e.target.value)} maxLength={60} placeholder="مثال: بطاقات الألعاب" required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !newStoreCategoryName.trim()}>إضافة قسم</button></form>
+             <div className="admin-modal-service-list">{storeCategories.map((category,index)=><div className="admin-modal-service-item" key={category}><span><b>{categoryLabel(category)}</b><small>{services.filter(service=>getMainServiceCategory(service)===category).length} خدمة</small></span><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || index===0} onClick={()=>moveStoreCategory(category,-1)}>↑</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || index===storeCategories.length-1} onClick={()=>moveStoreCategory(category,1)}>↓</button></div>)}</div>
+             <label>القسم المراد حذفه<select value={deleteCategoryTarget} onChange={e=>setDeleteCategoryTarget(e.target.value)}>{storeCategories.map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
+             <label>نقل خدماته إلى<select value={moveServicesToCategory} onChange={e=>setMoveServicesToCategory(e.target.value)}>{storeCategories.filter(category=>category!==deleteCategoryTarget).map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
+             <button type="button" className="danger" disabled={CATALOG_OPERATIONS_PAUSED || busy || storeCategories.length<2} onClick={deleteStoreCategory}>حذف القسم ونقل خدماته</button>
+             <hr /><p className="muted">تعديل اسم قسم موجود:</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form>
+           </>}
+         </section></section><h3>إضافة خدمة جديدة</h3>
         <p className="muted">عمليات نشر وتعديل الكتالوج متوقفة حتى يطلب المالك إعادة تشغيلها.</p>
           <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>

@@ -484,6 +484,22 @@ test("admin can manually settle an API order only when the supplier result is un
   }));
 });
 
+test("admin can manually reject an API order only when the supplier result is unknown", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orders", "unknown-api-reject"), validOrder({
+      userId: "customer-1", fulfillment: "api", status: "processing",
+      supplierStatus: "unknown", reservationStatus: "held", reservedAmount: 500
+    }));
+  });
+  await assertSucceeds(updateDoc(doc(customerDb("admin-1"), "orders", "unknown-api-reject"), {
+    status: "rejected", reservationStatus: "released",
+    reviewedBy: "admin-1", reviewedAt: serverTimestamp(),
+    supplierManualDecision: "rejected", supplierManualReviewedBy: "admin-1"
+  }));
+});
+
 test("admin cannot use unknown-result override metadata for a known supplier result", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();

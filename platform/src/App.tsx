@@ -1,6 +1,6 @@
 import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
+import { createUserWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
@@ -783,6 +783,18 @@ export default function App() {
     } catch (e) {
       const message = e instanceof Error ? e.message : "تعذر تفعيل إشعارات الهاتف";
       setPushStatus(message);
+    } finally { setBusy(false); }
+  }
+
+  async function requestPasswordReset() {
+    const address = email.trim();
+    if (!address) { setError("أدخل بريدك الإلكتروني أولاً لإرسال رابط استعادة كلمة المرور."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await sendPasswordResetEmail(auth, address);
+      setNotice("تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني. تحقق من صندوق الوارد والبريد غير المرغوب فيه.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "تعذر إرسال رابط الاستعادة. تحقق من البريد الإلكتروني وحاول مجدداً.");
     } finally { setBusy(false); }
   }
 
@@ -2620,12 +2632,16 @@ export default function App() {
         {error && <p className="error">{error}</p>}
         <button disabled={busy}>{busy ? "يرجى الانتظار..." : mode === "register" ? "إنشاء الحساب" : "دخول"}</button>
       </form>
-      <button className="link" onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
+      {notice && <p className="auth-success" role="status">{notice}</p>}
+      <div className="auth-secondary-actions">
+        {mode === "login" && <button type="button" className="link reset-password-link" disabled={busy} onClick={() => void requestPasswordReset()}>نسيت كلمة المرور؟ أرسل رابط الاستعادة</button>}
+        <button type="button" className="link" onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");setNotice("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
+      </div>
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
       <section className="global-search-panel" aria-label="البحث العام">
-        <label htmlFor="global-site-search">البحث العام في الموقع</label>
-        <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={profile?.role === "admin" ? "ابحث عن اسم الخدمة أو أيديها لتعديلها أو تفعيلها أو حذفها..." : "اسم التطبيق، أيدي التطبيق، رقم عملية الشحن أو الإيداع..."} />
+        <label htmlFor="global-site-search">ابحث عن خدمة أو تطبيق أو رقم طلب</label>
+        <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={profile?.role === "admin" ? "اسم الخدمة أو أيديها أو رقم حساب العميل..." : "اكتب اسم الخدمة أو التطبيق أو رقم عملية الشحن أو الإيداع..."} />
         {globalSearch.trim() && <div className="global-search-results">
           <p className="muted">نتائج البحث: {globalSearchResults.length}</p>
           {globalSearchResults.length ? globalSearchResults.map((item, index) => <div className="global-search-result" key={item.kind + item.id + index}>
@@ -2832,7 +2848,7 @@ export default function App() {
           <button disabled={busy || !walletTarget}>إضافة الرصيد إلى المحفظة</button>
         </form>
       </> : <>
-        {customerPage === "about" && <section className="page-card about-page"><span className="eyebrow">İbnalarabstore</span><h3>من نحن</h3><p>ابن العرب ستور منصة إلكترونية للشحن والخدمات الرقمية، تهدف إلى تسهيل وصول العملاء إلى الخدمات والمنتجات الرقمية من خلال حساب واحد.</p><p>توفر المنصة كتالوجاً للخدمات، ومحفظة متعددة العملات، وإمكانية إرسال طلبات الإيداع ومتابعة طلبات الشحن من داخل الحساب.</p><p>تُراجع طلبات الإيداع من الإدارة قبل إضافة الرصيد، وتظهر حالة الطلبات وسجل العمليات ضمن حساب العميل.</p><p className="muted">للاستفسارات أو المساعدة، يمكن التواصل مع الإدارة مباشرة عبر زر واتساب الموجود في القائمة الجانبية.</p><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer">تواصل مع الإدارة عبر واتساب</a><button type="button" className="secondary" onClick={() => {setCustomerPage("home");setMenuOpen(false);}}>العودة إلى الرئيسية</button></section>}
+        {customerPage === "about" && <section className="page-card about-page"><div className="about-hero"><span className="store-badge">I</span><div><span className="eyebrow">İbnalarabstore</span><h3>من نحن</h3><p>وجهتك للشحن والخدمات الرقمية من مكان واحد.</p></div></div><p>ابن العرب ستور منصة إلكترونية للشحن والخدمات الرقمية، تهدف إلى تسهيل وصول العملاء إلى الخدمات والمنتجات الرقمية من خلال حساب واحد وتجربة عربية واضحة.</p><div className="about-feature-grid"><article><b>كتالوج خدمات منظم</b><span>تصفح الأقسام واختر الخدمة المناسبة، مع عرض السعر والعملة وحالة التوفر قبل إرسال الطلب.</span></article><article><b>محفظة متعددة العملات</b><span>تابع أرصدتك وطلبات الإيداع وسجل الحركات من داخل حسابك.</span></article><article><b>متابعة الطلبات</b><span>راجع تفاصيل طلبات الشحن وحالات تنفيذها من صفحة طلباتي.</span></article><article><b>حساب واحد</b><span>أدر بيانات حسابك وخياراتك المفضلة من واجهة واحدة.</span></article></div><div className="about-process"><h4>كيف تستخدم المتجر؟</h4><ol><li>أنشئ حساباً أو سجّل الدخول.</li><li>تصفح الأقسام واختر الخدمة المطلوبة.</li><li>راجع تفاصيل السعر والعملة والتوفر قبل تأكيد الطلب.</li><li>تابع حالة الطلب وسجل العمليات من حسابك.</li></ol></div><p className="muted">تُراجع طلبات الإيداع من الإدارة قبل إضافة الرصيد. وللاستفسارات أو المساعدة، تواصل مع الإدارة مباشرة.</p><a className="about-contact" href="https://wa.me/905366303897" target="_blank" rel="noreferrer">تواصل مع الإدارة عبر واتساب</a><button type="button" className="secondary" onClick={() => {setCustomerPage("home");setMenuOpen(false);}}>العودة إلى الرئيسية</button></section>}
         {customerPage === "home" && <>
           {!activeCategory ? <>
             <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>{profile?.role === "admin" ? "وضع المتجر — الطلبات من حساب المدير ومحفظته" : "اختر القسم المناسب لطلب خدمتك"}</p></div>{profile?.role === "admin" && <button type="button" className="secondary small" onClick={() => {setAdminTab("services");setActiveCategory("");}}>العودة إلى لوحة الإدارة</button>}</div>
@@ -2845,7 +2861,7 @@ export default function App() {
               {services.filter(s => getMainServiceCategory(s) === activeCategory && isCustomerCatalogServiceVisible(s)).map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
-                {(s.enabled || s.provider === "alayhamcell") && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
+                {s.enabled && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
                 {!s.enabled && <span className="service-catalog-state">غير متاح حالياً</span>}
               </button><button type="button" className="favorite-service-toggle" aria-label={favoriteServiceIds.includes(s.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} onClick={() => void toggleFavorite(s.id)}>{favoriteServiceIds.includes(s.id) ? "♥" : "♡"}</button></div>)}

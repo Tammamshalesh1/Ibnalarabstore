@@ -44,6 +44,8 @@ if (serviceAccountText) {
 }
 const bot = token ? new Telegraf(token) : null;
 const app = express();
+// Render terminates TLS at its proxy; trust the single platform proxy for client IP rate limits.
+app.set("trust proxy", 1);
 app.use(express.json({ limit: "1mb" }));
 
 const gmailUser = String(process.env.GMAIL_USER || "").trim();

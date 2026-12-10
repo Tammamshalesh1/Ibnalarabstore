@@ -73,6 +73,13 @@ test("keeps fixed package products orderable", () => {
   assert.equal(item.publicService.enabled, true);
   assert.equal(item.privateService.supplierOrderable, true);
 });
+test("keeps supplier-unavailable approved products visible in the private file but disabled for purchase", () => {
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ available: false })).services[0];
+  assert.equal(item.publicService.enabled, false);
+  assert.equal(item.privateService.supplierAvailable, false);
+  assert.equal(item.privateService.supplierUnavailable, true);
+  assert.equal(item.privateService.supplierOrderable, false);
+});
 
 test("enables amount products as custom-amount orders with supplier bounds", () => {
   const payload = approvedPayload({ productType: "amount", qtyValues: { min: 1000, max: 500000, step: 1 } });

@@ -40,15 +40,19 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
       for (const item of value) visit(item, depth + 1);
       return;
     }
+    const hasStatusField = ["status", "order_status", "state"].some(key => value[key] !== undefined && value[key] !== null);
     const rawStatus = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
     const status = normalizeSupplierStatus(rawStatus);
     const ids = idKeys.map(key => String(value[key] ?? "").trim()).filter(Boolean);
     const explicitSupplierStyleId = String(value.id ?? "").trim();
     if (/^ID_[A-Za-z0-9_-]+$/i.test(explicitSupplierStyleId)) ids.push(explicitSupplierStyleId);
     const uniqueIds = [...new Set(ids)];
-    // Retain unknown-status records for matching and ambiguity checks. Otherwise
-    // an unrelated known result could be mistaken for the only recognized record.
-    if (uniqueIds.length || status !== "unknown") records.push({ ids: uniqueIds, status });
+    const isEnvelopeStatus = ["ok", "success", "error"].includes(rawStatus);
+    // Count explicit order-status records, including unknown states, but do not
+    // mistake an ID-only wrapper object or transport envelope for another order.
+    if (hasStatusField && (uniqueIds.length || (rawStatus && !isEnvelopeStatus))) {
+      records.push({ ids: uniqueIds, status });
+    }
     for (const child of Object.values(value)) visit(child, depth + 1);
   }
   visit(payload, 0);

@@ -352,7 +352,6 @@ export default function App() {
           await signOut(auth);
           setError("ملف الحساب غير موجود. أنشئ حساباً من صفحة التسجيل مع تأكيد البريد الإلكتروني.");
         }
-        }
       } catch (e) {
         setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب");
         console.error("تعذر تحميل ملف الحساب:", e);

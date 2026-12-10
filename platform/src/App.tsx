@@ -348,8 +348,8 @@ export default function App() {
             if (resolvedProfile) setProfile(resolvedProfile);
           }
         } else {
-          // Restore only pre-cutoff legacy Auth accounts. New direct Firebase signups
-          // cannot create a profile and therefore cannot bypass OTP or approval.
+          // Restore a missing profile as pending. A missing Firestore profile
+          // is never treated as proof of prior approval; the admin must approve it.
           const idToken = await current.getIdToken();
           const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/auth/legacy-profile-bootstrap", {
             method: "POST", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }

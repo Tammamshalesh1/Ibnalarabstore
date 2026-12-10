@@ -126,6 +126,8 @@ header{position:relative}
 .global-search-panel input{direction:rtl;text-align:right;background:var(--field,#172427);color:var(--text,#f5f7f8);border-color:var(--field-line,#354448)}
 .global-search-results{margin-top:12px;display:grid;gap:8px}
 .global-search-result{padding:11px 12px;border:1px solid var(--line,#293638);border-radius:11px;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.global-search-result-button{width:100%;background:transparent;color:inherit;font:inherit;text-align:right;cursor:pointer;transition:border-color .15s,background .15s}
+.global-search-result-button:hover,.global-search-result-button:focus-visible{border-color:var(--accent,#55bfd2);background:rgba(85,191,210,.07);outline:none}
 .global-search-result>div{min-width:0;overflow-wrap:anywhere}
 .global-search-result b{display:block;margin-top:4px}
 .global-search-result .muted{font-size:12px;overflow-wrap:anywhere}

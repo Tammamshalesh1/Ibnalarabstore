@@ -247,9 +247,9 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
 
   async function saveApprovedSelection() {
     const chosen = products.filter(product => selectedIds.includes(product.id));
-    if (!chosen.length) { setError("حدد المنتجات التي وافقت عليها."); return; }
+    if (!chosen.length) { setError("حدد منتجاً واحداً على الأقل."); return; }
     const invalid: string[] = [];
-    const approved = chosen.map(product => {
+    const updates = chosen.map(product => {
       const rawPercent = mode === "global" ? globalPercent : (productPercents[product.id] ?? "");
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
@@ -258,41 +258,84 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       if (!product.id || !product.name || !product.available ||
           !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 || !product.currency ||
           !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500 ||
-          !Number.isFinite(computedCustomerPrice) || computedCustomerPrice <= 0) {
+          !Number.isFinite(computedCustomerPrice) || computedCustomerPrice <= 0 ||
+          computedCustomerPrice + 0.000001 < product.supplierPrice) {
         invalid.push(product.name || product.id || "منتج بدون معرّف"); return null;
       }
       return {
-        id: product.id, providerProductId: product.id, name: product.name, nameAr: product.nameAr,
-        category: product.category, imageUrl: product.imageUrl || "", supplierPrice: product.supplierPrice, basePrice: product.basePrice ?? null,
-        currency: product.currency, customerPrice: Number(computedCustomerPrice.toFixed(6)),
-        profitPercent: percent, available: product.available, productType: product.productType || "",
-        parentId: product.parentId || "", params: product.params ?? null, qtyValues: product.qtyValues ?? null
+        product,
+        customerPrice: Number(computedCustomerPrice.toFixed(6)),
+        profitPercent: percent
       };
-    }).filter(Boolean);
+    }).filter(Boolean) as Array<{ product: CatalogProduct; customerPrice: number; profitPercent: number }>;
     if (invalid.length) {
-      const missingCurrency = chosen.filter(product => !product.currency).map(product => product.name || product.id);
-      const missingPrice = chosen.filter(product => !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0).map(product => product.name || product.id);
-      const missingProfit = chosen.filter(product => {
-        const raw = mode === "global" ? globalPercent : (productPercents[product.id] ?? "");
-        const value = Number(raw);
-        return raw == null || raw.trim() === "" || !Number.isFinite(value) || value < 0 || value > 500;
-      }).map(product => product.name || product.id);
-      const reasons = [
-        missingCurrency.length ? "عملة غير محددة: " + missingCurrency.slice(0, 4).join("، ") : "",
-        missingPrice.length ? "سعر مورد غير صالح: " + missingPrice.slice(0, 4).join("، ") : "",
-        missingProfit.length ? "نسبة ربح ناقصة أو غير صحيحة: " + missingProfit.slice(0, 4).join("، ") : ""
-      ].filter(Boolean);
-      setError("لم يتم الاعتماد. " + reasons.join(" | ") + (reasons.length ? "." : " تحقق من توفر المنتج وسعر العميل."));
+      setError("لم يتم الحفظ. تحقق من توفر المنتجات وسعر المورد ونسبة الربح، وأن سعر العميل لا يقل عن تكلفة المورد: " + invalid.slice(0, 8).join("، ") + (invalid.length > 8 ? " وغيرها." : "."));
       return;
     }
+
     setLoading(true); setError(""); setNotice("");
+    let saved = false;
     try {
-      const payload = { schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
-        pricing: { mode, ...(mode === "global" ? { globalProfitPercent: Number(globalPercent) } : {}) }, products: approved };
+      // Merge into the existing approved file. Editing one product must never
+      // replace or remove other products that are already published.
+      const current = await catalogFileRequest("approved", "GET");
+      const currentPayload = current.data || {};
+      const mergedProducts: any[] = Array.isArray(currentPayload.products) ? [...currentPayload.products] : [];
+      const indexById = new Map<string, number>(mergedProducts.map((item, index) => [String(item.id), index]));
+
+      for (const update of updates) {
+        const { product, customerPrice, profitPercent } = update;
+        const existingIndex = indexById.get(product.id);
+        if (existingIndex !== undefined) {
+          // A price-only edit preserves the saved supplier cost, product metadata,
+          // supplier parameters, and availability decision.
+          mergedProducts[existingIndex] = {
+            ...mergedProducts[existingIndex],
+            customerPrice,
+            profitPercent
+          };
+        } else {
+          // New products are added only when explicitly selected by the admin.
+          mergedProducts.push({
+            id: product.id, providerProductId: product.id, name: product.name, nameAr: product.nameAr,
+            category: product.category, imageUrl: product.imageUrl || "",
+            supplierPrice: product.supplierPrice, basePrice: product.basePrice ?? null,
+            currency: product.currency, customerPrice, profitPercent, available: product.available,
+            productType: product.productType || "", parentId: product.parentId || "",
+            params: product.params ?? null, qtyValues: product.qtyValues ?? null
+          });
+          indexById.set(product.id, mergedProducts.length - 1);
+        }
+      }
+
+      const payload = {
+        schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
+        pricing: { mode, ...(mode === "global" ? { globalProfitPercent: Number(globalPercent) } : {}) },
+        products: mergedProducts
+      };
       const result = await catalogFileRequest("approved", "PUT", payload);
-      setNotice("تم استبدال ملف المنتجات المعتمدة وحفظ " + result.count + " منتجاً. هذا اعتماد داخلي فقط؛ لم تُنشر المنتجات للعملاء ولم تُنشأ خدمات أو تُعدّل Firebase.");
-    } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ المنتجات المعتمدة."); }
-    finally { setLoading(false); }
+      saved = true;
+      setExistingCount(result.count);
+
+      // Publish the just-saved approved file immediately. This endpoint refreshes
+      // the Render in-memory customer catalog and does not access Firestore.
+      const idToken = await user!.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/publish", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const published = await response.json();
+      if (!response.ok || published?.ok !== true || published?.published !== true) {
+        throw new Error(published?.error || "تم حفظ الأسعار لكن تعذر تحديث نسخة العملاء فوراً.");
+      }
+      setNotice("تم حفظ تعديلات " + updates.length + " خدمة ونشرها فوراً للعملاء. بقيت بقية الخدمات كما هي. لم تتم قراءة أو كتابة أي بيانات في Firestore.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "حدث خطأ غير متوقع.";
+      setError(saved
+        ? "تم حفظ التعديلات في الملف المعتمد، لكن تعذر تأكيد تحديث نسخة العملاء فوراً: " + message + " استخدم زر «نشر / تحديث الكتالوج للعملاء» بعد التحقق."
+        : "تعذر حفظ تعديلات الأسعار: " + message);
+    } finally { setLoading(false); }
   }
 
   async function loadSavedCatalog(kind: "draft" | "approved") {

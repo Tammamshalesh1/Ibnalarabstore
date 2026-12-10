@@ -474,6 +474,10 @@ function alayhamCurrency() {
 // the AlayhamCell API token is never returned to the browser.
 const storeOrderRateLimits = new Map();
 async function requireStoreCustomer(req, res, next) {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   try {
     if (!db) return res.status(503).json({ ok: false, error: "خدمة الطلبات غير متاحة مؤقتاً." });
     const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);

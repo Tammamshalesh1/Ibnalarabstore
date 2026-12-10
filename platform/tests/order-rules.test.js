@@ -349,9 +349,9 @@ test("admin orders query supports the dashboard's newest-first ordering", async 
   assert.equal(result.size, 1);
 });
 
-test("account creation receives the next sequential number in the same transaction", async () => {
+test("customer cannot create a profile or allocate an account number from the browser", async () => {
   const db = customerDb("new-customer");
-  await assertSucceeds(runTransaction(db, async tx => {
+  await assertFails(runTransaction(db, async tx => {
     const counterRef = doc(db, "counters", "accounts");
     const counterSnap = await tx.get(counterRef);
     const accountNumber = counterSnap.data().value + 1;
@@ -364,6 +364,29 @@ test("account creation receives the next sequential number in the same transacti
   await assertFails(setDoc(doc(db, "users", "other-customer"), {
     uid: "other-customer", accountNumber: 102, email: "other@example.com", role: "customer", createdAt: serverTimestamp()
   }));
+});
+
+test("pending customer can read their own status but cannot access wallet or favorites", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "pending-customer"), {
+      uid: "pending-customer", email: "pending@example.com", role: "customer", approvalStatus: "pending"
+    });
+    await setDoc(doc(db, "wallets", "pending-customer"), {
+      walletType: "prepaid", balances: { TRY: 0, USD: 0, SYP: 0 },
+      reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 }
+    });
+  });
+  const db = customerDb("pending-customer");
+  await assertSucceeds(getDoc(doc(db, "users", "pending-customer")));
+  await assertFails(getDoc(doc(db, "wallets", "pending-customer")));
+  await assertFails(setDoc(doc(db, "users", "pending-customer", "favorites", "service-1"), {
+    serviceId: "service-1", createdAt: serverTimestamp()
+  }));
+});
+
+test("customer cannot change their own approval status", async () => {
+  await assertFails(updateDoc(doc(customerDb(), "users", "customer-1"), { approvalStatus: "approved" }));
 });
 
 

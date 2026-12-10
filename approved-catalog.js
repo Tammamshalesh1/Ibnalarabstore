@@ -16,14 +16,9 @@ function normalizeSupplierParams(value) {
 }
 
 function resolveStoreCategory(product) {
-  const value = (String(product.category || "") + " " + String(product.name || "")).trim().toLocaleLowerCase("ar");
-  if (/(mtn|ام\s*تي\s*ان|إم\s*تي\s*إن|سيريتل|سيرياتيل|سريتل|syriatel)/i.test(value)) {
-    return "الاتصالات وشحن الرصيد";
-  }
-  if (/(برامج الدردشة|تطبيقات الدردشة|chat|messaging|telegram|whatsapp|viber|imo)/i.test(value)) {
-    return "تطبيقات الدردشة";
-  }
-  return "تطبيقات الدردشة";
+  // Preserve the supplier's original category exactly: spelling, language,
+  // whitespace and case are all part of the imported catalog label.
+  return String(product.category ?? "");
 }
 
 function buildPrivateService(product) {

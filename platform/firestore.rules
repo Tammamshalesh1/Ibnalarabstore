@@ -7,6 +7,15 @@ service cloud.firestore {
       return signedIn()
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'Admin'];
     }
+    function isApprovedCustomer(uid) {
+      let userPath = /databases/$(database)/documents/users/$(uid);
+      return exists(userPath)
+        && get(userPath).data.get('approvalStatus', 'approved') == 'approved'
+        && get(userPath).data.get('disabled', false) != true;
+    }
+    function isApprovedOwner(uid) {
+      return isOwner(uid) && isApprovedCustomer(uid);
+    }
 
     function counterTargetMatches(counterId, counterValue, targetId) {
       return counterId == 'accounts'
@@ -69,14 +78,9 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
-      allow create: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['uid', 'accountNumber', 'email', 'displayName', 'role', 'createdAt'])
-        && request.resource.data.uid == uid
-        && request.resource.data.accountNumber is int
-        && getAfter(/databases/$(database)/documents/counters/accounts).data.value == request.resource.data.accountNumber
-        && getAfter(/databases/$(database)/documents/counterMetadata/accounts).data.lastDocumentId == uid
-        && request.resource.data.role == 'customer';
-      allow update: if (isOwner(uid)
+      // Customer profiles are created only by the trusted Render Admin SDK after email OTP verification.
+      allow create: if false;
+      allow update: if (isApprovedOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountNumber','displayName','customerName','surname','birthDate','applicationId','applicationName','photoDataUrl','updatedAt'])
           && request.resource.data.uid == resource.data.uid
           && ((!('accountNumber' in resource.data)
@@ -106,26 +110,26 @@ service cloud.firestore {
       allow delete: if false;
 
       match /favorites/{serviceId} {
-        allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid)
+        allow read: if isApprovedOwner(uid);
+        allow create, update: if isApprovedOwner(uid)
           && request.resource.data.keys().hasOnly(['serviceId','createdAt'])
           && request.resource.data.serviceId == serviceId;
-        allow delete: if isOwner(uid);
+        allow delete: if isApprovedOwner(uid);
       }
 
       match /pushTokens/{tokenId} {
-        allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid)
+        allow read: if isApprovedOwner(uid);
+        allow create, update: if isApprovedOwner(uid)
           && request.resource.data.keys().hasOnly(['token','platform','createdAt','updatedAt'])
           && request.resource.data.token is string
           && request.resource.data.token.size() >= 80
           && request.resource.data.token.size() <= 4096
           && request.resource.data.platform == 'web';
-        allow delete: if isOwner(uid);
+        allow delete: if isApprovedOwner(uid);
       }
 
       match /notifications/{notificationId} {
-        allow read: if isOwner(uid) || isAdmin();
+        allow read: if isApprovedOwner(uid) || isAdmin();
         allow create: if isAdmin()
           && request.resource.data.keys().hasOnly(['title','message','kind','read','createdAt'])
           && request.resource.data.title is string
@@ -134,7 +138,7 @@ service cloud.firestore {
           && request.resource.data.message.size() <= 1500
           && request.resource.data.kind is string
           && request.resource.data.read == false;
-        allow update: if isOwner(uid)
+        allow update: if isApprovedOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
           && request.resource.data.read == true;
         allow delete: if false;
@@ -155,7 +159,7 @@ service cloud.firestore {
     }
 
     match /announcements/{announcementId} {
-      allow read: if signedIn();
+      allow read: if isAdmin() || isApprovedCustomer(request.auth.uid);
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly(['title','message','createdAt','createdBy'])
         && request.resource.data.title is string
@@ -301,7 +305,7 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow create: if signedIn()
+      allow create: if isApprovedCustomer(request.auth.uid)
         && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt'])
         && request.resource.data.displayId is int
         && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
@@ -330,7 +334,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && orderPricingIsValid();
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isApprovedOwner(resource.data.userId) || isAdmin();
       // Administrators may finalize only orders that are currently processing.
       // Completed/rejected orders and pending orders are immutable from the client.
       allow update: if isAdmin()
@@ -440,7 +444,7 @@ service cloud.firestore {
     }
 
     match /wallets/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
+      allow read: if isApprovedOwner(uid) || isAdmin();
       allow create: if isAdmin() && validWalletDocument();
       allow update: if (isAdmin() && validWalletDocument())
         || (isOwner(uid)
@@ -450,7 +454,7 @@ service cloud.firestore {
     }
 
     match /walletTransactions/{transactionId} {
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isApprovedOwner(resource.data.userId) || isAdmin();
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'userId','type','amount','currency','description','createdAt','createdBy',
@@ -477,8 +481,8 @@ service cloud.firestore {
     }
 
     match /depositLocks/{uid} {
-      allow read: if isOwner(uid) || isAdmin();
-      allow create: if isOwner(uid)
+      allow read: if isApprovedOwner(uid) || isAdmin();
+      allow create: if isApprovedOwner(uid)
         && request.resource.data.keys().hasOnly(['requestId','userId','createdAt'])
         && request.resource.data.userId == uid
         && request.resource.data.requestId is string
@@ -491,7 +495,7 @@ service cloud.firestore {
     }
 
     match /depositRequests/{requestId} {
-      allow create: if signedIn()
+      allow create: if isApprovedCustomer(request.auth.uid)
         && request.resource.data.keys().hasOnly(['displayId','userId','amount','currency','method','reference','status','createdAt'])
         && getAfter(/databases/$(database)/documents/depositLocks/$(request.auth.uid)).data.requestId == requestId
         && getAfter(/databases/$(database)/documents/depositLocks/$(request.auth.uid)).data.userId == request.auth.uid
@@ -507,7 +511,7 @@ service cloud.firestore {
         && request.resource.data.reference is string
         && request.resource.data.reference.size() <= 300
         && request.resource.data.status == 'pending';
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isApprovedOwner(resource.data.userId) || isAdmin();
       allow update: if isAdmin()
         && resource.data.status == 'pending'
         && !existsAfter(/databases/$(database)/documents/depositLocks/$(resource.data.userId))

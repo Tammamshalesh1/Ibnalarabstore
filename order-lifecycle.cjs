@@ -42,10 +42,13 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
     }
     const rawStatus = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
     const status = normalizeSupplierStatus(rawStatus);
-    const ids = [...new Set(idKeys.map(key => String(value[key] ?? "").trim()).filter(Boolean))];
+    const ids = idKeys.map(key => String(value[key] ?? "").trim()).filter(Boolean);
+    const explicitSupplierStyleId = String(value.id ?? "").trim();
+    if (/^ID_[A-Za-z0-9_-]+$/i.test(explicitSupplierStyleId)) ids.push(explicitSupplierStyleId);
+    const uniqueIds = [...new Set(ids)];
     // Retain unknown-status records for matching and ambiguity checks. Otherwise
     // an unrelated known result could be mistaken for the only recognized record.
-    if (ids.length || status !== "unknown") records.push({ ids, status });
+    if (uniqueIds.length || status !== "unknown") records.push({ ids: uniqueIds, status });
     for (const child of Object.values(value)) visit(child, depth + 1);
   }
   visit(payload, 0);
@@ -82,6 +85,10 @@ function extractSupplierOrderId(payload, internalOrderUuid = "") {
     for (const key of keys) {
       const candidate = String(value[key] ?? "").trim();
       if (candidate && candidate !== internal && candidate.length <= 180) values.add(candidate);
+    }
+    const explicitSupplierStyleId = String(value.id ?? "").trim();
+    if (/^ID_[A-Za-z0-9_-]+$/i.test(explicitSupplierStyleId) && explicitSupplierStyleId !== internal) {
+      values.add(explicitSupplierStyleId);
     }
     for (const child of Object.values(value)) visit(child, depth + 1);
   }

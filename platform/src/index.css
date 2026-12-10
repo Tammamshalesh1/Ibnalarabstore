@@ -514,3 +514,6 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .manual-order-check-panel .manual-order-check-button:disabled{opacity:.5}
 .manual-order-check-note{grid-column:1/-1;border-top:1px solid #ffffff20;padding-top:8px}
 @media(max-width:520px){.manual-order-check-panel{grid-template-columns:1fr;gap:9px;padding:14px}.manual-order-check-panel .manual-order-check-button{width:100%;min-height:50px}.manual-order-check-note{grid-column:1}}
+
+/* Client app-search result buttons */
+.global-search-results>button.global-search-result{width:100%;background:transparent;color:inherit;text-align:right;font:inherit;cursor:pointer}

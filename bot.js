@@ -148,7 +148,7 @@ const LEGACY_AUTH_CUTOFF_MS = Date.parse("2026-12-11T00:00:00Z");
 app.post("/api/auth/legacy-profile-bootstrap", async (req, res) => {
   try {
     if (!db) return res.status(503).json({ ok: false, error: "خدمة الحسابات غير متاحة مؤقتاً." });
-    const match = String(req.headers.authorization || "").match(/^Bearer\\s+(.+)$/i);
+    const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "Authentication required." });
     const decoded = await admin.auth().verifyIdToken(match[1]);
     const now = Date.now();

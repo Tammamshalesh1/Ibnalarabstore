@@ -244,6 +244,38 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal((await testDb.collection("orders").doc(poorRequestId).get()).exists, false);
     assert.equal((await testDb.collection("wallets").doc(poorCustomer.uid).get()).get("reservedBalances.TRY"), 0);
 
+    // New-account approval is performed only by a verified administrator.
+    const adminUser = await createAuthToken();
+    await testDb.collection("users").doc(adminUser.uid).set({
+      uid: adminUser.uid, email: "admin@emulator.invalid", role: "admin"
+    });
+    const pendingUser = await createAuthToken();
+    await testDb.collection("users").doc(pendingUser.uid).set({
+      uid: pendingUser.uid, email: "pending@emulator.invalid", role: "customer", approvalStatus: "pending"
+    });
+    const pendingList = await fetch(baseUrl + "/api/admin/users/pending", {
+      headers: { Authorization: "Bearer " + adminUser.idToken }
+    });
+    const pendingListBody = await pendingList.json();
+    assert.equal(pendingList.status, 200, "Administrator must be able to list pending accounts.");
+    assert.ok(pendingListBody.users.some(item => item.uid === pendingUser.uid));
+    await new Promise(resolve => setTimeout(resolve, 1600));
+    const approval = await fetch(baseUrl + "/api/admin/users/approval", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + adminUser.idToken },
+      body: JSON.stringify({ uid: pendingUser.uid, decision: "approve" })
+    });
+    const approvalBody = await approval.json();
+    assert.equal(approval.status, 200, "Administrator approval failed: " + JSON.stringify(approvalBody));
+    const [approvedProfile, approvedWallet] = await Promise.all([
+      testDb.collection("users").doc(pendingUser.uid).get(),
+      testDb.collection("wallets").doc(pendingUser.uid).get()
+    ]);
+    assert.equal(approvedProfile.get("approvalStatus"), "approved");
+    assert.equal(approvedProfile.get("accountNumber"), 100);
+    assert.equal(approvedWallet.exists, true);
+    assert.equal(approvedWallet.get("balances.TRY"), 0);
+
     // No ALAYHAMCELL_API_TOKEN is present in the child process. The route must
     // preserve the reservation as unknown without making any supplier request.
     assert.equal(process.env.ALAYHAMCELL_API_TOKEN, undefined);

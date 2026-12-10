@@ -1,6 +1,6 @@
 import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
+import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithCustomToken, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
@@ -12,7 +12,7 @@ import {
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, runTransaction, writeBatch
 } from "firebase/firestore";
 
-type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
+type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; approvalStatus?: "pending" | "approved" | "rejected"; customPrices?: Record<string, number> };
 const getAlayhamcellServiceId = (item: any): string =>
   String(item?.providerProductId ?? item?.id ?? "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
 
@@ -102,6 +102,11 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpTicket, setOtpTicket] = useState("");
+  const [pendingUsers, setPendingUsers] = useState<Array<{uid:string;email:string;displayName:string;createdAt:string|null}>>([]);
+  const [pendingUsersLoading, setPendingUsersLoading] = useState(false);
   const [globalSearch, setGlobalSearch] = useState("");
   const [selectedSearchApp, setSelectedSearchApp] = useState("");
   const [services, setServices] = useState<Service[]>([]);
@@ -320,7 +325,7 @@ export default function App() {
         if (existing.exists()) {
           const data = existing.data();
           const role = String(data.role || "customer").toLowerCase();
-          if (role === "admin" || data.accountNumber !== undefined) {
+          if (role === "admin" || ["pending", "rejected"].includes(String(data.approvalStatus || "")) || data.accountNumber !== undefined) {
             setProfile({ ...data, role: role === "admin" ? "admin" : "customer" } as Profile);
           } else {
             let resolvedProfile: Profile | null = null;
@@ -343,24 +348,10 @@ export default function App() {
             if (resolvedProfile) setProfile(resolvedProfile);
           }
         } else {
-          let resolvedProfile: Profile | null = null;
-          await runTransaction(db, async tx => {
-            const latest = await tx.get(ref);
-            if (latest.exists()) {
-              const data = latest.data();
-              resolvedProfile = { ...data, role: String(data.role || "customer").toLowerCase() === "admin" ? "admin" : "customer" } as Profile;
-              return;
-            }
-            const counterRef = doc(db, "counters", "accounts");
-            const counterSnap = await tx.get(counterRef);
-            const accountNumber = (counterSnap.exists() ? Number(counterSnap.data().value) : 99) + 1;
-            const fresh = { uid: current.uid, accountNumber, email: current.email ?? "", displayName: "", role: "customer", createdAt: serverTimestamp() };
-            tx.set(counterRef, { value: accountNumber, updatedAt: serverTimestamp() });
-              tx.set(doc(db, "counterMetadata", "accounts"), { lastDocumentId: current.uid, updatedAt: serverTimestamp() });
-            tx.set(ref, fresh);
-            resolvedProfile = fresh as Profile;
-          });
-          if (resolvedProfile) setProfile(resolvedProfile);
+          // Do not auto-create profiles from browser Firebase signup: it bypasses OTP and approval.
+          await signOut(auth);
+          setError("ملف الحساب غير موجود. أنشئ حساباً من صفحة التسجيل مع تأكيد البريد الإلكتروني.");
+        }
         }
       } catch (e) {
         setError(e instanceof Error ? e.message : "تعذر تحميل ملف الحساب");
@@ -376,6 +367,11 @@ export default function App() {
       return;
     }
     const isAdmin = profile.role === "admin";
+    if (!isAdmin && profile.approvalStatus && profile.approvalStatus !== "approved") {
+      setServices([]); setOrders([]); setDepositRequests([]); setWalletTransactions([]);
+      setFavoriteServiceIds([]); setNotifications([]); setAnnouncements([]);
+      return;
+    }
     const cleanups: Array<() => void> = [];
 
     // Admin catalog writes remain paused independently of the customer approved-catalog read path.
@@ -446,6 +442,10 @@ export default function App() {
   useEffect(() => {
     if (!user || !profile) return;
     const isAdmin = profile.role === "admin";
+    if (!isAdmin && profile.approvalStatus && profile.approvalStatus !== "approved") {
+      setServices([]);
+      return;
+    }
     const storefrontOpen = isAdmin
       ? adminTab === "store" || (APPROVED_CATALOG_MODE_ENABLED && adminTab === "services")
       : customerPage === "home" || customerPage === "favorites";
@@ -474,8 +474,9 @@ export default function App() {
           Date.now() - cachedAt < browserCacheTtlMs)) return;
       loading = true;
       try {
+        const idToken = await user.getIdToken();
         const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/services", {
-          method: "GET", headers: { Accept: "application/json" }, signal: controller.signal
+          method: "GET", headers: { Accept: "application/json", Authorization: "Bearer " + idToken }, signal: controller.signal
         });
         const result = await response.json();
         if (!response.ok || result?.ok !== true || !Array.isArray(result.data) || result.paused === true) {
@@ -509,6 +510,14 @@ export default function App() {
     };
   }, [user, profile?.role, adminTab, customerPage]);
 
+
+  useEffect(() => {
+    if (!user || profile?.role !== "admin" || adminTab !== "users") {
+      setPendingUsers([]);
+      return;
+    }
+    void refreshPendingUsers();
+  }, [user, profile?.role, adminTab]);
 
   useEffect(() => {
     // Heavy admin collections are live-loaded only while their section is open.
@@ -792,30 +801,103 @@ export default function App() {
   }
 
   async function submitAuth(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setError("");
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
     try {
       if (mode === "register") {
-        // onAuthStateChanged owns profile bootstrap; avoid a duplicate create race.
-        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        let response: Response;
+        let result: any;
+        if (!otpSent) {
+          response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/auth/email-otp/send", {
+            method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ email: email.trim() })
+          });
+          result = await response.json();
+          if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر إرسال رمز التحقق.");
+          setOtpSent(true); setNotice("أرسلنا رمز التحقق إلى بريدك. أدخله لإكمال التسجيل."); return;
+        }
+        if (!otpTicket) {
+          response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/auth/email-otp/verify", {
+            method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ email: email.trim(), code: otpCode })
+          });
+          result = await response.json();
+          if (!response.ok || result?.ok !== true || !result.ticket) throw new Error(result?.error || "رمز التحقق غير صحيح.");
+          setOtpTicket(result.ticket); setNotice("تم تأكيد البريد. اضغط إكمال إنشاء الحساب."); return;
+        }
+        response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/auth/register", {
+          method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ email: email.trim(), password, ticket: otpTicket })
+        });
+        result = await response.json();
+        if (!response.ok || result?.ok !== true || !result.customToken) {
+          if (result?.code === "EMAIL_EXISTS") throw Object.assign(new Error(result.error), { code: "auth/email-already-in-use" });
+          throw new Error(result?.error || "تعذر إنشاء الحساب.");
+        }
+        const credential = await signInWithCustomToken(auth, result.customToken);
+        setNotice("تم إنشاء الحساب وتأكيد البريد. حسابك الآن بانتظار موافقة الإدارة.");
+        setOtpCode(""); setOtpSent(false); setOtpTicket("");
         try {
           const idToken = await credential.user.getIdToken();
           await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/signup", {
             method: "POST", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
           });
         } catch (notificationError) {
-          console.warn("تعذر إرسال إشعار تسجيل العميل إلى تيليجرام:", notificationError);
+          console.warn("تعذر إرسال إشعار تسجيل العميل إلى تيليغرام:", notificationError);
         }
       } else await signInWithEmailAndPassword(auth, email, password);
     } catch (e) {
-      const code = typeof e === "object" && e !== null && "code" in e ? String(e.code) : "";
-      if (code === "auth/email-already-in-use") {
-        setError("هذا الحساب مسجّل لدينا بالفعل. سجّل الدخول إلى حسابك الحالي بدل إنشاء حساب جديد.");
-      } else {
-        setError(e instanceof Error ? e.message : "تعذر إتمام العملية");
-      }
-    }
+      const code = typeof e === "object" && e !== null && "code" in e ? String((e as any).code) : "";
+      if (code === "auth/email-already-in-use") setError("هذا الحساب مسجّل لدينا بالفعل. سجّل الدخول إلى حسابك الحالي بدل إنشاء حساب جديد.");
+      else setError(e instanceof Error ? e.message : "تعذر إتمام العملية");
+    } finally { setBusy(false); }
+  }
+
+  async function resendEmailOtp() {
+    setBusy(true); setError(""); setNotice(""); setOtpTicket(""); setOtpCode("");
+    try {
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/auth/email-otp/send", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ email: email.trim() })
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر إعادة إرسال الرمز.");
+      setOtpSent(true); setNotice("تم إرسال رمز جديد إلى بريدك.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إعادة إرسال الرمز."); }
     finally { setBusy(false); }
   }
+
+  async function refreshPendingUsers() {
+    if (!user) return;
+    setPendingUsersLoading(true);
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/users/pending", {
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" }
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر تحميل طلبات التفعيل.");
+      setPendingUsers(Array.isArray(result.users) ? result.users : []);
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل طلبات التفعيل."); }
+    finally { setPendingUsersLoading(false); }
+  }
+
+  async function decideAccountApproval(uid: string, decision: "approve" | "reject") {
+    if (!user) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/users/approval", {
+        method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ uid, decision })
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر تحديث حالة الحساب.");
+      setNotice(decision === "approve" ? "تمت الموافقة على الحساب وتخصيص رقم له." : "تم رفض تفعيل الحساب.");
+      await refreshPendingUsers();
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث حالة الحساب."); }
+    finally { setBusy(false); }
+  }
+
 
 
   async function saveCustomerProfile(e: React.FormEvent) {
@@ -2625,14 +2707,25 @@ export default function App() {
       </>}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
-      <p className="muted">أنشئ حسابك للوصول إلى خدمات المنصة.</p>
+      <p className="muted">{mode === "register" ? "أكد بريدك الإلكتروني أولاً، ثم ينتظر حسابك موافقة الإدارة." : "سجّل الدخول إلى حسابك الحالي."}</p>
       <form onSubmit={submitAuth}>
-        <label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
+        <label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} disabled={mode === "register" && otpSent} required /></label>
         <label>كلمة المرور<input type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} required /></label>
-        {error && <p className="error">{error}</p>}
-        <button disabled={busy}>{busy ? "يرجى الانتظار..." : mode === "register" ? "إنشاء الحساب" : "دخول"}</button>
+        {mode === "register" && otpSent && !otpTicket && <label>رمز التحقق المرسل إلى بريدك<input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otpCode} onChange={e => setOtpCode(e.target.value.replace(/\D/g, "").slice(0,6))} required /></label>}
+        {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
+        <button disabled={busy || (mode === "register" && otpSent && !otpTicket && otpCode.length !== 6)}>{busy ? "يرجى الانتظار..." : mode !== "register" ? "دخول" : !otpSent ? "إرسال رمز التحقق" : !otpTicket ? "تأكيد الرمز" : "إكمال إنشاء الحساب"}</button>
       </form>
-      <button className="link" onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
+      {mode === "register" && otpSent && <button type="button" className="link" disabled={busy} onClick={resendEmailOtp}>إعادة إرسال الرمز</button>}
+      <button className="link" onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");setNotice("");setOtpSent(false);setOtpTicket("");setOtpCode("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
+    </section> : profile?.role !== "admin" && profile?.approvalStatus === "pending" ? <section className="panel">
+      <span className="eyebrow">اكتمل تأكيد البريد</span><h2>حسابك بانتظار موافقة الإدارة</h2>
+      <p className="muted">تم إنشاء حسابك بنجاح، لكن الخدمات والمحفظة والطلبات ستبقى مغلقة حتى تعتمد الإدارة الحساب.</p>
+      <p className="notice">ستتمكن من دخول المتجر بعد موافقة الإدارة. لا تحتاج إلى إنشاء حساب جديد.</p>
+      <button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button>
+    </section> : profile?.role !== "admin" && profile?.approvalStatus === "rejected" ? <section className="panel">
+      <span className="eyebrow">حالة الحساب</span><h2>لم تتم الموافقة على تفعيل الحساب</h2>
+      <p className="muted">تم رفض طلب التفعيل. يرجى التواصل مع الإدارة إذا كنت تعتقد أن ذلك حدث بالخطأ.</p>
+      <button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button>
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
       <section className="global-search-panel" aria-label="البحث العام">
@@ -2826,6 +2919,10 @@ export default function App() {
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
       </> : profile?.role === "admin" && adminTab === "users" ? <>
+        <h3>طلبات تفعيل الحسابات</h3>
+        <p className="muted">لا يظهر أي عميل جديد في المتجر قبل موافقة الإدارة.</p>
+        {pendingUsersLoading ? <p className="muted">جارٍ تحميل طلبات التفعيل...</p> : pendingUsers.length ? pendingUsers.map(p => <div className="order-row" key={p.uid}><div><b>{p.email || "بدون بريد"}</b><p className="muted">{p.displayName || "عميل جديد"} · {p.createdAt ? new Date(p.createdAt).toLocaleString("ar") : "وقت التسجيل غير متاح"}</p><p className="muted">الحالة: بانتظار الموافقة</p></div><div className="service-actions"><button className="small" disabled={busy} onClick={() => decideAccountApproval(p.uid,"approve")}>موافقة وتفعيل</button><button className="secondary small danger-button" disabled={busy} onClick={() => decideAccountApproval(p.uid,"reject")}>رفض</button></div></div>) : <p className="muted">لا توجد حسابات بانتظار الموافقة.</p>}
+        <div className="divider"></div>
         <h3>إدارة المستخدمين</h3>
         <p className="muted">عرض حسابات المسجلين في المنصة والانتقال مباشرة إلى إدارة محفظة كل مستخدم.</p>
         <label>بحث بالبريد الإلكتروني أو الاسم أو رقم الحساب<input value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="اكتب للبحث..." /></label>

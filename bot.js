@@ -1242,8 +1242,9 @@ app.post("/api/admin/alayhamcell/refresh-approved", requireAlayhamCatalogAdmin, 
       const rawPrice = supplier.price ?? supplier.supplierPrice ?? supplier.supplier_price;
       const supplierPrice = Number(rawPrice);
       const rawType = supplier.product_type ?? supplier.productType;
-      const productType = String(rawType == null || rawType === "" ? product.productType : rawType);
-      const supportedType = ["package", "amount", "specificpackage"].includes(productType.toLowerCase());
+      const candidateType = String(rawType == null || rawType === "" ? product.productType : rawType);
+      const supportedType = ["package", "amount", "specificpackage"].includes(candidateType.toLowerCase());
+      const productType = supportedType ? candidateType : String(product.productType);
       const availabilityValue = String(supplier.available ?? "").trim().toLowerCase();
       const supplierAvailable = !(supplier.available === false || supplier.available === 0 ||
         availabilityValue === "0" || availabilityValue === "false" ||

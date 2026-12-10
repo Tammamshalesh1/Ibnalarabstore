@@ -1,6 +1,6 @@
 import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithCustomToken, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
+import { onAuthStateChanged, signInWithCustomToken, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
@@ -892,7 +892,7 @@ export default function App() {
       const result = await response.json();
       if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر تحديث حالة الحساب.");
       setNotice(decision === "approve" ? "تمت الموافقة على الحساب وتخصيص رقم له." : "تم رفض تفعيل الحساب.");
-      await refreshPendingUsers();
+      setPendingUsers(previous => previous.filter(item => item.uid !== uid));
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث حالة الحساب."); }
     finally { setBusy(false); }
   }

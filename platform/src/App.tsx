@@ -43,6 +43,9 @@ const loadServiceArtworkMap = (): Promise<Record<string, CatalogArtworkEntry>> =
   return serviceArtworkMapPromise;
 };
 
+// Warm the shared static artwork map as soon as the app loads, before customers open a category.
+void loadServiceArtworkMap();
+
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
@@ -61,8 +64,16 @@ type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string;
 function ServiceArtwork({ name, imageUrl, category = "", serviceId = "", className = "" }: ServiceArtworkProps) {
   const host = useRef<HTMLSpanElement>(null);
   const [resolved, setResolved] = useState(imageUrl || "");
+  const [usingCatalogFallback, setUsingCatalogFallback] = useState(false);
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setResolved(imageUrl || ""); setFailed(false); }, [imageUrl, name, category]);
+
+  useEffect(() => {
+    setResolved(imageUrl || "");
+    setUsingCatalogFallback(false);
+    setFailed(false);
+  }, [imageUrl, name, category, serviceId]);
+
+  // If the supplier did not provide an image, use the static GitHub catalog.
   useEffect(() => {
     if (imageUrl || !serviceId) return;
     let active = true;
@@ -72,8 +83,34 @@ function ServiceArtwork({ name, imageUrl, category = "", serviceId = "", classNa
     });
     return () => { active = false; };
   }, [imageUrl, serviceId]);
+
+  // A saved supplier URL may be stale (some older records contain the API root).
+  // On its load failure, retry once with the matching static catalog artwork.
+  const handleImageError = () => {
+    if (usingCatalogFallback) {
+      setResolved("");
+      setFailed(true);
+      return;
+    }
+    if (serviceId) {
+      void loadServiceArtworkMap().then(images => {
+        const mappedImage = images[serviceId]?.imageUrl;
+        if (mappedImage && mappedImage !== resolved) {
+          setUsingCatalogFallback(true);
+          setResolved(mappedImage);
+        } else {
+          setResolved("");
+          setFailed(true);
+        }
+      });
+      return;
+    }
+    setResolved("");
+    setFailed(true);
+  };
+
   useEffect(() => {
-    if (imageUrl || !name || !(category.includes("الألعاب") || category.includes("ألعاب"))) return;
+    if (imageUrl || resolved || failed || !name || !(category.includes("الألعاب") || category.includes("ألعاب"))) return;
     const node = host.current;
     if (!node) return;
     let active = true;
@@ -108,9 +145,20 @@ function ServiceArtwork({ name, imageUrl, category = "", serviceId = "", classNa
     }, { rootMargin: "180px" });
     observer.observe(node);
     return () => { active = false; observer.disconnect(); };
-  }, [imageUrl, name]);
-  if (resolved) return <img className={className} src={resolved} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => { setResolved(""); setFailed(true); }} />;
+  }, [imageUrl, name, category, resolved, failed]);
+
+  if (resolved) return <img className={className} src={resolved} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={handleImageError} />;
   return <span ref={host} className={className || "service-catalog-placeholder"} aria-label={name}>{name.slice(0, 2)}</span>;
+}
+
+type CategoryArtworkProps = { name: string; imageUrl?: string };
+function CategoryArtwork({ name, imageUrl }: CategoryArtworkProps) {
+  const fallback = getCategoryArtwork(name);
+  const [resolved, setResolved] = useState(imageUrl || fallback);
+  useEffect(() => { setResolved(imageUrl || fallback); }, [imageUrl, fallback]);
+  return <img src={resolved} alt={name} loading="eager" fetchPriority="high" onError={() => {
+    if (resolved !== fallback) setResolved(fallback);
+  }} />;
 }
 
 const istanbulDayKey = (date = new Date()) => {
@@ -2762,7 +2810,7 @@ export default function App() {
         <div className="category-grid admin-category-grid">
           <button type="button" className="category-card" onClick={() => setAdminCategoryModal("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة · فتح الخدمات</span></button>
           {adminServiceGroups.map(group => <button type="button" className="category-card" key={group.category} onClick={() => setAdminCategoryModal(group.category)}>
-            <span className="category-image">{group.category === "غير مصنف" ? "?" : <img src={categoryImages[group.category] || getCategoryArtwork(group.category)} alt={group.category} loading="lazy" />}</span>
+            <span className="category-image">{group.category === "غير مصنف" ? "?" : <CategoryArtwork name={group.category} imageUrl={categoryImages[group.category]} />}</span>
             <strong>{categoryLabel(group.category)}</strong><span className="category-open-hint">{group.services.length} خدمة · فتح الخدمات</span>
           </button>)}
         </div>
@@ -2864,7 +2912,7 @@ export default function App() {
           {!activeCategory ? <>
             <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>{profile?.role === "admin" ? "وضع المتجر — الطلبات من حساب المدير ومحفظته" : "اختر القسم المناسب لطلب خدمتك"}</p></div>{profile?.role === "admin" && <button type="button" className="secondary small" onClick={() => {setAdminTab("services");setActiveCategory("");}}>العودة إلى لوحة الإدارة</button>}</div>
             <div className="category-grid">{visibleStoreCategories.map(category => <button type="button" className="category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
-              <span className="category-image"><img src={categoryImages[category] || getCategoryArtwork(category)} alt={category} loading="lazy" /></span><strong>{categoryLabel(category)}</strong><span className="category-open-hint">عرض الخدمات ←</span>
+              <span className="category-image"><CategoryArtwork name={category} imageUrl={categoryImages[category]} /></span><strong>{categoryLabel(category)}</strong><span className="category-open-hint">عرض الخدمات ←</span>
             </button>)}</div>
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{categoryLabel(activeCategory)}</h3><p className="muted">الخدمات المتاحة ضمن هذا القسم فقط</p></div>

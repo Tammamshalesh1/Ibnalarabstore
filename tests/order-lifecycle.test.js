@@ -268,3 +268,11 @@ test("unknown API results cannot be settled without explicit admin override", ()
   assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), wallet(), "completed"), /admin override/);
   assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), wallet(), "rejected"), /admin override/);
 });
+
+test("an unknown exact-match record blocks fallback to another order's known status", () => {
+  const payload = { data: [
+    { order_id: "wanted-supplier-id", status: "processing_unknown" },
+    { order_id: "another-order", status: "accept" }
+  ] };
+  assert.equal(normalizeSupplierResponseStatus(payload, "wanted-supplier-id"), "unknown");
+});

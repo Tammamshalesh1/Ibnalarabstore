@@ -333,7 +333,10 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update: if isAdmin()
         && resource.data.status in ['pending','processing']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reservationStatus','reviewedAt','reviewedBy'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status','reservationStatus','reviewedAt','reviewedBy',
+          'supplierManualDecision','supplierManualReviewedBy'
+        ])
         && request.resource.data.status in ['pending','processing','completed','rejected']
         && request.resource.data.status != resource.data.status
         && (resource.data.status == 'pending'
@@ -347,7 +350,22 @@ service cloud.firestore {
         && request.resource.data.reviewedBy == request.auth.uid
         && (request.resource.data.status in ['completed','rejected']
           ? request.resource.data.reservationStatus in ['captured','released']
-          : request.resource.data.reservationStatus == resource.data.reservationStatus);
+          : request.resource.data.reservationStatus == resource.data.reservationStatus)
+        // Manual settlement metadata is permitted only for an API order whose
+        // supplier result is explicitly unknown and only when it matches the
+        // terminal decision recorded by the authenticated administrator.
+        && (
+          (!('supplierManualDecision' in request.resource.data)
+            && !('supplierManualReviewedBy' in request.resource.data))
+          ||
+          (resource.data.fulfillment == 'api'
+            && resource.data.supplierStatus == 'unknown'
+            && !('supplierManualDecision' in resource.data)
+            && !('supplierManualReviewedBy' in resource.data)
+            && request.resource.data.status in ['completed','rejected']
+            && request.resource.data.supplierManualDecision == request.resource.data.status
+            && request.resource.data.supplierManualReviewedBy == request.auth.uid)
+        );
       allow delete: if false;
     }
 

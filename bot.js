@@ -18,9 +18,10 @@ const CATALOG_OPERATIONS_PAUSED = true;
 const APPROVED_CATALOG_MODE_ENABLED = process.env.APPROVED_CATALOG_MODE_ENABLED === "true";
 // Temporarily stop non-essential background Firestore polling while project quota is protected.
 const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;
-// Keep general background polling paused, but reconcile API order outcomes separately
-// with one small batch every 15 minutes so supplier rejections cannot remain stuck.
-// Automatic supplier polling stays OFF to protect the daily Firestore quota. Admins can trigger a bounded manual check.
+// Keep non-essential Firestore polling paused. API order reconciliation is a separate,
+// bounded workload (10 processing orders per 15-minute pass) and is enabled explicitly
+// on Render so supplier outcomes do not remain stuck. Unknown outcomes remain reserved
+// for an administrator; no new supplier purchase is ever sent by the checker.
 const ALAYHAM_ORDER_RECONCILIATION_BATCH_SIZE = 10;
 // Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
 const pollIntervalMs = Math.max(10 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 15 * 60 * 1000));

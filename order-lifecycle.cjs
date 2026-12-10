@@ -42,10 +42,10 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
     }
     const rawStatus = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
     const status = normalizeSupplierStatus(rawStatus);
-    if (status !== "unknown") {
-      const ids = [...new Set(idKeys.map(key => String(value[key] ?? "").trim()).filter(Boolean))];
-      records.push({ ids, status });
-    }
+    const ids = [...new Set(idKeys.map(key => String(value[key] ?? "").trim()).filter(Boolean))];
+    // Retain unknown-status records for matching and ambiguity checks. Otherwise
+    // an unrelated known result could be mistaken for the only recognized record.
+    if (ids.length || status !== "unknown") records.push({ ids, status });
     for (const child of Object.values(value)) visit(child, depth + 1);
   }
   visit(payload, 0);

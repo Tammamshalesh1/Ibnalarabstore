@@ -27,6 +27,15 @@ type ApprovedProduct = CatalogProduct & {
 const money = (value: number, currency: string) =>
   new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(value) + " " + currency;
 
+function normalizeSearchValue(value: unknown): string {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .toLocaleLowerCase("ar")
+    .trim();
+}
+
 function parseProducts(payload: any, _supplierCurrency = "TRY"): CatalogProduct[] {
   const rows = Array.isArray(payload) ? payload
     : Array.isArray(payload?.products) ? payload.products
@@ -84,9 +93,14 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
 
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort(), [products]);
   const visibleProducts = useMemo(() => products.filter(product => {
-    const term = search.trim().toLowerCase();
+    const term = normalizeSearchValue(search);
+    const searchableValues = [
+      product.id, product.name, product.nameAr, product.category, product.productType,
+      product.raw?.providerProductId, product.raw?.provider_product_id,
+      product.raw?.product_id, product.raw?.product_code, product.raw?.sku
+    ];
     return (category === "all" || product.category === category) &&
-      (!term || [product.id, product.name, product.category, product.productType].some(value => String(value ?? "").toLowerCase().includes(term)));
+      (!term || searchableValues.some(value => normalizeSearchValue(value).includes(term)));
   }), [products, search, category]);
 
   async function loadApprovedFile() {
@@ -111,6 +125,28 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     } finally { setLoading(false); }
   }
 
+  function preserveSelectionAndPricing(nextProducts: CatalogProduct[]) {
+    const previousById = new Map(products.map(product => [product.id, product]));
+    const previouslySelected = new Set(selectedIds);
+    const nextIds = new Set(nextProducts.map(product => product.id));
+    setSelectedIds(nextProducts
+      .filter(product => product.id && product.available && previouslySelected.has(product.id))
+      .map(product => product.id));
+    setProductPercents(Object.fromEntries(nextProducts.map(product => {
+      const previous = previousById.get(product.id);
+      const value = productPercents[product.id] ?? previous?.profitPercent ?? product.profitPercent;
+      return [product.id, value == null ? "" : String(value)];
+    })));
+    setCustomerPriceOverrides(Object.fromEntries(nextProducts.flatMap(product => {
+      const previous = previousById.get(product.id);
+      const value = customerPriceOverrides[product.id] ?? previous?.customerPrice ?? product.customerPrice;
+      return value != null && Number.isFinite(Number(value)) && Number(value) > 0
+        ? [[product.id, String(value)]]
+        : [];
+    })));
+    return nextIds;
+  }
+
   async function fetchSupplierCatalog() {
     if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
     setLoading(true); setError(""); setNotice("");
@@ -126,7 +162,8 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const supplierCurrency = String(result?.supplierCurrency || "TRY").trim().toUpperCase() || "TRY";
       const parsed = parseProducts(result.data, supplierCurrency);
       if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
-      setProducts(parsed); setSelectedIds([]); setMode("global"); setGlobalPercent(current => current.trim() ? current : "20"); setProductPercents({}); setCustomerPriceOverrides({}); setExistingCount(0);
+      preserveSelectionAndPricing(parsed);
+      setProducts(parsed);
       const currencySource = result?.currencySource === "api_profile" ? "استجابة الملف الشخصي من API"
         : result?.currencySource === "api_products" ? "استجابة المنتجات من API"
         : result?.currencySource === "account_setting" ? "إعداد عملة الحساب على Render (مبني على الرمز الظاهر بحساب المورد)" : "غير متاح";
@@ -143,13 +180,8 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const payload = JSON.parse(await file.text());
       const parsed = parseProducts(payload, "TRY");
       if (!parsed.length) throw new Error("لم أجد قائمة منتجات مفهومة داخل الملف.");
+      preserveSelectionAndPricing(parsed);
       setProducts(parsed);
-      setSelectedIds([]);
-      setMode("global");
-      setGlobalPercent(current => current.trim() ? current : "20");
-      setProductPercents({});
-      setCustomerPriceOverrides({});
-      setExistingCount(0);
       setNotice("تم تحميل " + parsed.length + " منتجاً من الملف المحلي. لم يتم الاتصال بالمورد أو حفظ أي شيء في Firebase.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "ملف JSON غير صالح.");
@@ -393,7 +425,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       </div>
       <div className="admin-orders-total">
         <strong>المنتجات: {visibleProducts.length} · المحدد: {products.filter(product => selectedIds.includes(product.id)).length}</strong>
-        <button type="button" className="secondary small" disabled={!visibleProducts.length} onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...visibleProducts.map(p => p.id).filter(Boolean)])))}>تحديد النتائج الظاهرة</button>
+        <button type="button" className="secondary small" disabled={!visibleProducts.length} onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...visibleProducts.filter(p => p.available).map(p => p.id).filter(Boolean)])))}>تحديد النتائج الظاهرة</button>
         <button type="button" className="secondary small" onClick={() => setSelectedIds([])}>إلغاء التحديد</button>
       </div>
       {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>سعر المورد (price)</th><th>السعر الأساسي (base_price)</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل (قابل للتعديل)</th><th>التوفر</th></tr></thead>
@@ -406,7 +438,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
           const valid = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 && Boolean(product.currency) && Number.isFinite(effectivePrice) && effectivePrice > 0;
           const customerPrice = valid ? effectivePrice : null;
           return <tr key={product.id || product.name}>
-            <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || !product.available} onChange={event => setSelectedIds(current => event.target.checked ? [...current, product.id] : current.filter(id => id !== product.id))} /></td>
+            <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || (!product.available && !selectedIds.includes(product.id))} onChange={event => setSelectedIds(current => event.target.checked ? Array.from(new Set([...current, product.id])) : current.filter(id => id !== product.id))} /></td>
             <td><strong>{product.name || "بدون اسم"}</strong><div className="muted">{product.category} · {product.id || "بلا معرّف"}</div></td>
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
             <td>{product.basePrice != null && Number.isFinite(product.basePrice) ? money(product.basePrice, "") : "غير متوفر من المورد"}</td>

@@ -218,7 +218,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     });
     const underfundedBody = await underfunded.json();
     assert.equal(underfunded.status, 400, "Insufficient funds must be a client validation error.");
-    assert.match(underfundedBody.error || "", /رصيدك المتاح/);
+    assert.match(underfundedBody.error || "", /رصيدك بالعملة المطلوبة غير كافٍ/);
     assert.equal((await testDb.collection("orders").doc(poorRequestId).get()).exists, false);
     assert.equal((await testDb.collection("wallets").doc(poorCustomer.uid).get()).get("reservedBalances.TRY"), 0);
 

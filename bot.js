@@ -727,8 +727,47 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         unitPrice * customerQty + serviceFee);
       if (!Number.isFinite(total) || total <= 0 || total > 100000000) throw new Error("تعذر حساب إجمالي الطلب.");
 
-      const reservation = planWalletReservation(wallet, currency, total);
+      let paymentCurrency = currency;
+      let paymentTotal = total;
+      let rates = null;
+      const walletType = wallet.walletType || "prepaid";
+      const currentReserved = Number(wallet.reservedBalances?.[currency] || 0);
+      if (walletType === "prepaid") {
+        const currentAvailable = Number(wallet.balances?.[currency] || 0) - currentReserved;
+        if (!Number.isFinite(currentAvailable) || currentAvailable < 0) throw new Error("بيانات رصيد المحفظة غير سليمة.");
+        if (currentAvailable + 0.000001 < total) {
+          const ratesSnap = await tx.get(db.collection("settings").doc("exchangeRates"));
+          rates = ratesSnap.exists ? ratesSnap.data() : null;
+          if (!rates || Number(rates.usdToTry) <= 0 || Number(rates.usdToSyp) <= 0 ||
+              !Number.isFinite(Number(rates.usdToTry)) || !Number.isFinite(Number(rates.usdToSyp))) {
+            throw new Error("رصيدك بالعملة المطلوبة غير كافٍ، وأسعار الصرف غير مضبوطة للدفع بعملة أخرى.");
+          }
+          const alternatives = ["USD", "TRY", "SYP"].filter(code => code !== currency)
+            .map(code => ({ code, amount: convertWalletCurrencyAmount(total, currency, code, rates) }))
+            .filter(item => item.amount !== null &&
+              Number(wallet.balances?.[item.code] || 0) - Number(wallet.reservedBalances?.[item.code] || 0) + 0.000001 >= item.amount);
+          if (!alternatives.length) throw new Error("رصيدك المتاح غير كافٍ بالعملة المطلوبة أو العملات البديلة.");
+          paymentCurrency = alternatives[0].code;
+          paymentTotal = Number(alternatives[0].amount);
+        }
+      } else if (walletType === "postpaid") {
+        const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
+        if (limitCurrency !== currency) {
+          const ratesSnap = await tx.get(db.collection("settings").doc("exchangeRates"));
+          rates = ratesSnap.exists ? ratesSnap.data() : null;
+          if (!rates || Number(rates.usdToTry) <= 0 || Number(rates.usdToSyp) <= 0 ||
+              !Number.isFinite(Number(rates.usdToTry)) || !Number.isFinite(Number(rates.usdToSyp))) {
+            throw new Error("أسعار الصرف غير مضبوطة للتحويل إلى عملة الحد الائتماني.");
+          }
+          const converted = convertWalletCurrencyAmount(total, currency, limitCurrency, rates);
+          if (converted === null) throw new Error("تعذر تحويل الطلب إلى عملة الحد الائتماني.");
+          paymentCurrency = limitCurrency;
+          paymentTotal = converted;
+        }
+      }
+      const reservation = planWalletReservation(wallet, paymentCurrency, paymentTotal);
       const reservedBalances = reservation.reservedBalances;
+      const paymentFactor = paymentTotal / total;
       const displayId = (counterSnap.exists ? Number(counterSnap.data().value) : 499) + 1;
       const targetLabel = requiredParams.length
         ? requiredParams.map(key => key + ": " + safeParams[key]).join(" | ")
@@ -741,9 +780,12 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         displayId, userId: uid, customerEmail: String(user.email || "").slice(0, 254),
         customerName: String(user.displayName || user.customerName || "").slice(0, 160),
         serviceId, serviceName: String(service.name || ""), target: targetLabel,
-        quantity: customerQty, supplierQuantity: supplierQty, packageQuantity, unitPrice, serviceFee,
-        amount: total, reservedAmount: total, reservationStatus: "held",
-        fulfillment: "api", currency, status: "processing",
+        quantity: customerQty, supplierQuantity: supplierQty, packageQuantity,
+        unitPrice: unitPrice * paymentFactor, serviceFee: serviceFee * paymentFactor,
+        amount: paymentTotal, reservedAmount: paymentTotal,
+        serviceAmount: total, serviceCurrency: currency, exchangeRate: paymentFactor,
+        reservationStatus: "held",
+        fulfillment: "api", currency: paymentCurrency, status: "processing",
         supplierStatus: "dispatching", supplierOrderUuid: requestId,
         supplierProductId: productId, supplierProductType: productType,
         ...(approvedCatalogRevision ? { catalogRevision: approvedCatalogRevision, catalogSource: "approved-private-catalog" } : {}),
@@ -2003,6 +2045,14 @@ function escapeHtml(value) {
 function formatMoney(amount, currency) {
   const n = Number(amount);
   return (Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—") + " " + escapeHtml(currency || "");
+}
+function convertWalletCurrencyAmount(amount, from, to, rates) {
+  const perUsd = { USD: 1, TRY: Number(rates?.usdToTry), SYP: Number(rates?.usdToSyp) };
+  if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 ||
+      !Number.isFinite(perUsd[from]) || !Number.isFinite(perUsd[to]) ||
+      perUsd[from] <= 0 || perUsd[to] <= 0) return null;
+  const converted = Number(amount) / perUsd[from] * perUsd[to];
+  return Number.isFinite(converted) && converted > 0 ? Math.ceil((converted - 1e-9) * 100) / 100 : null;
 }
 async function sendAdminMessage(message) {
   if (!chatId || !bot) throw new Error("Telegram token or chat ID is not configured.");

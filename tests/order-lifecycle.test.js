@@ -35,6 +35,32 @@ test("insufficient prepaid funds and invalid currency never create a reservation
   assert.throws(() => planWalletReservation(wallet(), "TRY", 1001), /رصيدك المتاح/);
   assert.throws(() => planWalletReservation(wallet(), "EUR", 1), /Invalid wallet/);
 });
+test("converted TRY service orders reserve, capture, and release the wallet currency (USD)", () => {
+  const usdWallet = {
+    walletType: "prepaid",
+    balances: { TRY: 0, USD: 10, SYP: 0 },
+    reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
+    debts: { TRY: 0, USD: 0, SYP: 0 }
+  };
+  const reservation = planWalletReservation(usdWallet, "USD", 2.5);
+  assert.equal(reservation.reservedBalances.USD, 2.5);
+  const converted = order({
+    currency: "USD", amount: 2.5, reservedAmount: 2.5,
+    serviceCurrency: "TRY", serviceAmount: 100, exchangeRate: 0.025,
+    supplierStatus: "accept"
+  });
+  const settled = planOrderSettlement(converted, { ...usdWallet, reservedBalances: reservation.reservedBalances }, "completed");
+  assert.equal(settled.walletPatch.balances.USD, 7.5);
+  assert.equal(settled.walletPatch.reservedBalances.USD, 0);
+  const released = planSupplierStatusTransition(
+    { ...converted, supplierStatus: "dispatching" },
+    { ...usdWallet, reservedBalances: reservation.reservedBalances },
+    "reject", "order-500"
+  );
+  assert.equal(released.walletPatch.reservedBalances.USD, 0);
+  assert.equal(released.walletPatch.reservedBalances.TRY, 0);
+});
+
 test("normalizes supplier accept, wait, reject, and unknown statuses", () => {
   assert.equal(normalizeSupplierStatus("accepted"), "accept");
   assert.equal(normalizeSupplierStatus("wait"), "wait");

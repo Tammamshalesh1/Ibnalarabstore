@@ -557,50 +557,95 @@ function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid
   return "/client/api/newOrder/" + encodeURIComponent(String(productId)) + "/params?" + query.toString();
 }
 
-async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params) {
-  let supplierStatus = "unknown";
-  let supplierOrderId = "";
-  let detail = "لم تصل نتيجة مؤكدة من المورد؛ سيجري الاستعلام عن حالة الطلب.";
-  try {
-    // Supplier documentation supplied for this integration specifies GET for
-    // /newOrder/{productId}/params. The browser calls this Render gateway with POST.
-    const result = await alayhamRawGet(buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid));
-    if (!result.httpOk) throw alayhamResponseError(result, "Supplier order dispatch");
-    supplierOrderId = extractSupplierOrderId(result.data, orderUuid);
-    supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
-    detail = buildAlayhamStatusDetail(result.data, orderUuid, supplierStatus);
-  } catch (err) {
-    // A timeout or broken connection is ambiguous: the supplier may have received
-    // the request. Never submit it again; reconcile using order_uuid instead.
-    detail = err.name === "AbortError" ? "انتهت مهلة المورد؛ النتيجة غير مؤكدة." : "تعذر تأكيد استجابة المورد؛ النتيجة غير مؤكدة.";
-    console.warn("AlayhamCell order dispatch uncertain:", {
-      orderId,
-      errorName: safeAlayhamDiagnostic(err.name || "Error"),
-      errorCode: safeAlayhamDiagnostic(err.code || ""),
-      supplierHttpStatus: Number(err.supplierHttpStatus) || null,
-      supplierCode: safeAlayhamDiagnostic(err.supplierCode || ""),
-      supplierMessage: safeAlayhamDiagnostic(err.supplierMessage || ""),
-      timedOut: err.name === "AbortError"
-    });
-  }
-  let applied;
-  try {
-    applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplierOrderId);
-  } catch (err) {
-    console.error("ALAYHAMCELL_ORDER_DISPATCH_STATUS_PERSIST_FAILED", {
+let alayhamPurchaseQueue = Promise.resolve();
+
+async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params, requiredSupplierCost) {
+  const execute = async () => {
+    // Serialize checks and purchases in this Render process so two simultaneous
+    // requests cannot both spend the same observed supplier balance.
+    if (process.env.ALAYHAMCELL_API_TOKEN) {
+      try {
+        const profile = await alayhamGet("/client/api/profile");
+        const availableBalance = extractAlayhamBalance(profile);
+        if (availableBalance === null) {
+          const error = new Error("Supplier balance field was missing or unreadable.");
+          error.code = "ALAYHAM_BALANCE_UNAVAILABLE";
+          throw error;
+        }
+        const accountCurrency = extractAlayhamSupplierCurrency(profile) ||
+          normalizeAlayhamCurrency(process.env.ALAYHAMCELL_CURRENCY) || "TRY";
+        if (accountCurrency !== "TRY") {
+          const error = new Error("Supplier account currency is not TRY.");
+          error.code = "ALAYHAM_BALANCE_CURRENCY_UNSUPPORTED";
+          throw error;
+        }
+        if (!Number.isFinite(requiredSupplierCost) || requiredSupplierCost <= 0 ||
+            availableBalance + 0.000001 < requiredSupplierCost) {
+          const error = new Error("Supplier account balance is insufficient for this order.");
+          error.code = "ALAYHAM_SUPPLIER_BALANCE_LOW";
+          error.availableBalance = availableBalance;
+          throw error;
+        }
+      } catch (balanceError) {
+        console.warn("ALAYHAMCELL_ORDER_BLOCKED_BEFORE_DISPATCH", {
+          orderId,
+          reason: safeAlayhamDiagnostic(balanceError.code || balanceError.name || "BALANCE_CHECK_FAILED"),
+          requiredSupplierCost: Number.isFinite(requiredSupplierCost) ? requiredSupplierCost : null,
+          availableBalance: Number.isFinite(balanceError.availableBalance) ? balanceError.availableBalance : null
+        });
+        const genericCustomerDetail = "تعذر إتمام الطلب حالياً.";
+        const applied = await applyAlayhamOrderStatus(orderId, "reject", genericCustomerDetail, "");
+        return { ...applied, status: applied.status || "rejected", supplierStatus: "reject", blocked: true };
+      }
+    }
+
+    let supplierStatus = "unknown";
+    let supplierOrderId = "";
+    let detail = "لم تصل نتيجة مؤكدة من المورد؛ سيجري الاستعلام عن حالة الطلب.";
+    try {
+      // Supplier documentation supplied for this integration specifies GET for
+      // /newOrder/{productId}/params. The browser calls this Render gateway with POST.
+      const result = await alayhamRawGet(buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid));
+      if (!result.httpOk) throw alayhamResponseError(result, "Supplier order dispatch");
+      supplierOrderId = extractSupplierOrderId(result.data, orderUuid);
+      supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
+      detail = buildAlayhamStatusDetail(result.data, orderUuid, supplierStatus);
+    } catch (err) {
+      // A timeout or broken connection is ambiguous: the supplier may have received
+      // the request. Never submit it again; reconcile using order_uuid instead.
+      detail = err.name === "AbortError" ? "انتهت مهلة المورد؛ النتيجة غير مؤكدة." : "تعذر تأكيد استجابة المورد؛ النتيجة غير مؤكدة.";
+      console.warn("AlayhamCell order dispatch uncertain:", {
+        orderId,
+        errorName: safeAlayhamDiagnostic(err.name || "Error"),
+        errorCode: safeAlayhamDiagnostic(err.code || ""),
+        supplierHttpStatus: Number(err.supplierHttpStatus) || null,
+        supplierCode: safeAlayhamDiagnostic(err.supplierCode || ""),
+        supplierMessage: safeAlayhamDiagnostic(err.supplierMessage || ""),
+        timedOut: err.name === "AbortError"
+      });
+    }
+    let applied;
+    try {
+      applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplierOrderId);
+    } catch (err) {
+      console.error("ALAYHAMCELL_ORDER_DISPATCH_STATUS_PERSIST_FAILED", {
+        orderId,
+        supplierStatus,
+        errorName: safeAlayhamDiagnostic(err.name || "Error"),
+        errorCode: safeAlayhamDiagnostic(err.code || "")
+      });
+      throw err;
+    }
+    console.info("ALAYHAMCELL_ORDER_DISPATCH_RESULT", {
       orderId,
       supplierStatus,
-      errorName: safeAlayhamDiagnostic(err.name || "Error"),
-      errorCode: safeAlayhamDiagnostic(err.code || "")
+      orderStatus: applied.status || "unknown"
     });
-    throw err;
-  }
-  console.info("ALAYHAMCELL_ORDER_DISPATCH_RESULT", {
-    orderId,
-    supplierStatus,
-    orderStatus: applied.status || "unknown"
-  });
-  return { ...applied, supplierStatus: applied.supplierStatus || supplierStatus, supplierOrderId: applied.supplierOrderId || supplierOrderId };
+    return { ...applied, supplierStatus: applied.supplierStatus || supplierStatus, supplierOrderId: applied.supplierOrderId || supplierOrderId };
+  };
+  const queued = alayhamPurchaseQueue.then(execute, execute);
+  alayhamPurchaseQueue = queued.then(() => undefined, () => undefined);
+  return queued;
 }
 
 app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {

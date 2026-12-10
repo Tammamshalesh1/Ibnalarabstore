@@ -447,7 +447,7 @@ service cloud.firestore {
       allow read: if isApprovedOwner(uid) || isAdmin();
       allow create: if isAdmin() && validWalletDocument();
       allow update: if (isAdmin() && validWalletDocument())
-        || (isOwner(uid)
+        || (isApprovedOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservedBalances','lastReservationOrderId','updatedAt'])
           && validOwnerWalletReservation(uid));
       allow delete: if false;

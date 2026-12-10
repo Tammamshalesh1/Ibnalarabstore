@@ -400,60 +400,6 @@ export default function App() {
     const isAdmin = profile.role === "admin";
     const cleanups: Array<() => void> = [];
 
-    // Browser cache-first storefront. Approved-catalog mode bypasses the old browser cache
-    // and uses its own short refresh interval; the server remains read-only and Firestore-free.
-    if ((!isAdmin || adminTab === "store") && (customerPage === "home" || customerPage === "favorites")) {
-      const cacheKey = "ibnalarabstore:public-services:v1";
-      const browserCacheTtlMs = 15 * 60_000;
-      let active = true;
-      let loading = false;
-      let hasLoadedServices = false;
-      let cachedAt = 0;
-      const controller = new AbortController();
-      try {
-        const raw = window.localStorage.getItem(cacheKey);
-        const saved = raw ? JSON.parse(raw) : null;
-        // Accept the previous array-only cache format for backward compatibility.
-        const cachedData = Array.isArray(saved) ? saved : saved?.data;
-        if (!APPROVED_CATALOG_MODE_ENABLED && Array.isArray(cachedData) && cachedData.length > 0) {
-          setServices(cachedData as Service[]);
-          hasLoadedServices = true;
-          cachedAt = Array.isArray(saved) ? 0 : Number(saved.savedAt || 0);
-        }
-      } catch (_) {}
-      const loadPublicServices = async (force = false) => {
-        if ((CATALOG_OPERATIONS_PAUSED && !APPROVED_CATALOG_MODE_ENABLED) || loading || (!APPROVED_CATALOG_MODE_ENABLED && !force && hasLoadedServices && cachedAt > 0 && Date.now() - cachedAt < browserCacheTtlMs)) return;
-        loading = true;
-        try {
-          const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/services", {
-            method: "GET", headers: { Accept: "application/json" }, signal: controller.signal
-          });
-          const result = await response.json();
-          if (!response.ok || result?.ok !== true || !Array.isArray(result.data) || result.paused === true) {
-            throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
-          }
-          if (active && (result.data.length > 0 || !hasLoadedServices)) {
-            setServices(result.data as Service[]);
-            hasLoadedServices = true;
-            cachedAt = Date.now();
-            try {
-              window.localStorage.setItem(cacheKey, JSON.stringify({ version: 1, savedAt: cachedAt, data: result.data }));
-            } catch (_) {}
-            if (result.stale !== true) setError("");
-          }
-        } catch (err: any) {
-          // Keep the last good catalog visible; do not replace it with an empty/error response.
-          if (active && !hasLoadedServices && err?.name !== "AbortError") {
-            setError("تعذر تحميل كتالوج الخدمات حالياً. ستبقى آخر نسخة محفوظة متاحة عند توفرها.");
-          }
-        } finally { loading = false; }
-      };
-      // Approved mode fetches its private source immediately and refreshes on the server-cache cadence.
-      if (!CATALOG_OPERATIONS_PAUSED || APPROVED_CATALOG_MODE_ENABLED) void loadPublicServices();
-      const refreshIntervalMs = APPROVED_CATALOG_MODE_ENABLED ? 60_000 : browserCacheTtlMs;
-      const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, refreshIntervalMs);
-      cleanups.push(() => { active = false; controller.abort(); window.clearInterval(refreshTimer); });
-    }
     // Admin catalog writes remain paused independently of the customer approved-catalog read path.
     if (isAdmin || customerPage === "home" || customerPage === "favorites") {
       cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
@@ -513,6 +459,76 @@ export default function App() {
 
     return () => cleanups.forEach(unsubscribe => unsubscribe());
   }, [user, profile?.role, customerPage, notificationOpen]);
+
+  // Keep the catalog loader separate from Firestore listeners. The adminTab
+  // dependency is required so the admin storefront loads when opened, without
+  // restarting unrelated Firestore subscriptions on every admin-tab change.
+  useEffect(() => {
+    if (!user || !profile) return;
+    const isAdmin = profile.role === "admin";
+    const storefrontOpen = isAdmin
+      ? adminTab === "store"
+      : customerPage === "home" || customerPage === "favorites";
+    if (!storefrontOpen || (CATALOG_OPERATIONS_PAUSED && !APPROVED_CATALOG_MODE_ENABLED)) return;
+
+    const cacheKey = "ibnalarabstore:public-services:v1";
+    const browserCacheTtlMs = 15 * 60_000;
+    let active = true;
+    let loading = false;
+    let hasLoadedServices = false;
+    let cachedAt = 0;
+    const controller = new AbortController();
+    try {
+      const raw = window.localStorage.getItem(cacheKey);
+      const saved = raw ? JSON.parse(raw) : null;
+      const cachedData = Array.isArray(saved) ? saved : saved?.data;
+      if (!APPROVED_CATALOG_MODE_ENABLED && Array.isArray(cachedData) && cachedData.length > 0) {
+        setServices(cachedData as Service[]);
+        hasLoadedServices = true;
+        cachedAt = Array.isArray(saved) ? 0 : Number(saved.savedAt || 0);
+      }
+    } catch (_) {}
+
+    const loadPublicServices = async () => {
+      if (loading || (!APPROVED_CATALOG_MODE_ENABLED && hasLoadedServices && cachedAt > 0 &&
+          Date.now() - cachedAt < browserCacheTtlMs)) return;
+      loading = true;
+      try {
+        const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/services", {
+          method: "GET", headers: { Accept: "application/json" }, signal: controller.signal
+        });
+        const result = await response.json();
+        if (!response.ok || result?.ok !== true || !Array.isArray(result.data) || result.paused === true) {
+          throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
+        }
+        if (active && (result.data.length > 0 || !hasLoadedServices)) {
+          setServices(result.data as Service[]);
+          hasLoadedServices = true;
+          cachedAt = Date.now();
+          try {
+            window.localStorage.setItem(cacheKey, JSON.stringify({ version: 1, savedAt: cachedAt, data: result.data }));
+          } catch (_) {}
+          if (result.stale !== true) setError("");
+        }
+      } catch (err: any) {
+        if (active && !hasLoadedServices && err?.name !== "AbortError") {
+          setError("تعذر تحميل كتالوج الخدمات حالياً. ستبقى آخر نسخة محفوظة متاحة عند توفرها.");
+        }
+      } finally {
+        loading = false;
+      }
+    };
+
+    void loadPublicServices();
+    const refreshIntervalMs = APPROVED_CATALOG_MODE_ENABLED ? 60_000 : browserCacheTtlMs;
+    const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, refreshIntervalMs);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(refreshTimer);
+    };
+  }, [user, profile?.role, adminTab, customerPage]);
+
 
   useEffect(() => {
     // Heavy admin collections are live-loaded only while their section is open.

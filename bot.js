@@ -702,6 +702,10 @@ app.post("/api/notifications/order", async (req, res) => {
       return res.status(404).json({ ok: false, error: "New manual order not found." });
     }
     const order = orderSnap.data();
+    const orderCreatedAt = order.createdAt && typeof order.createdAt.toMillis === "function" ? order.createdAt.toMillis() : Date.parse(order.createdAt || "");
+    if (!Number.isFinite(orderCreatedAt) || Date.now() - orderCreatedAt > 15 * 60 * 1000 || orderCreatedAt > Date.now() + 60 * 1000) {
+      return res.status(403).json({ ok: false, error: "Only newly created manual orders can trigger notifications." });
+    }
     const message = "📦 <b>طلب شحن خدمة جديد</b>\nرقم الطلب: <b>" + escapeHtml(order.displayId || orderId) +
       "</b>\nالخدمة: " + escapeHtml(order.serviceName || "غير محددة") +
       "\nالعميل: " + escapeHtml(order.customerName || decoded.uid) +
@@ -724,6 +728,10 @@ app.post("/api/notifications/deposit", async (req, res) => {
       return res.status(404).json({ ok: false, error: "Deposit request not found." });
     }
     const deposit = depositSnap.data();
+    const depositCreatedAt = deposit.createdAt && typeof deposit.createdAt.toMillis === "function" ? deposit.createdAt.toMillis() : Date.parse(deposit.createdAt || "");
+    if (!Number.isFinite(depositCreatedAt) || Date.now() - depositCreatedAt > 15 * 60 * 1000 || depositCreatedAt > Date.now() + 60 * 1000) {
+      return res.status(403).json({ ok: false, error: "Only newly created deposit requests can trigger notifications." });
+    }
     const message = "💰 <b>طلب إضافة رصيد جديد</b>\nرقم الطلب: <b>" + escapeHtml(deposit.displayId || requestId) +
       "</b>\nالمبلغ: <b>" + formatMoney(deposit.amount, deposit.currency) +
       "</b>\nالطريقة: " + escapeHtml(deposit.method || "غير محددة") +

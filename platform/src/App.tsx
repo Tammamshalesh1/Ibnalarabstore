@@ -791,7 +791,15 @@ export default function App() {
     try {
       if (mode === "register") {
         // onAuthStateChanged owns profile bootstrap; avoid a duplicate create race.
-        await createUserWithEmailAndPassword(auth, email, password);
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        try {
+          const idToken = await credential.user.getIdToken();
+          await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/signup", {
+            method: "POST", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
+          });
+        } catch (notificationError) {
+          console.warn("تعذر إرسال إشعار تسجيل العميل إلى تيليجرام:", notificationError);
+        }
       } else await signInWithEmailAndPassword(auth, email, password);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إتمام العملية"); }
     finally { setBusy(false); }
@@ -1102,6 +1110,16 @@ export default function App() {
           createdAt: serverTimestamp()
         });
       });
+      try {
+        const idToken = await user.getIdToken();
+        await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/order", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ orderId: orderRef.id })
+        });
+      } catch (notificationError) {
+        console.warn("تعذر إرسال إشعار طلب الشحن إلى تيليجرام:", notificationError);
+      }
       setTarget(""); setSupplierParamValues({}); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
       setCustomerPage("orders");
       setNotice("تم إرسال طلبك وحفظه بنجاح. الطلب بانتظار مراجعة الإدارة والتنفيذ اليدوي؛ لم يتم إرسال طلب شراء آلي إلى المورد.");
@@ -1888,6 +1906,16 @@ export default function App() {
         tx.set(lockRef, { requestId: requestRef.id, userId: user.uid, createdAt: serverTimestamp() });
         tx.set(requestRef, { displayId, userId: user.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
       });
+      try {
+        const idToken = await user.getIdToken();
+        await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/deposit", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ requestId: requestRef.id })
+        });
+      } catch (notificationError) {
+        console.warn("تعذر إرسال إشعار طلب إضافة الرصيد إلى تيليجرام:", notificationError);
+      }
       setDepositAmount(""); setDepositReference("");
       setNotice("تم إرسال طلب الإيداع للمراجعة. لا يمكنك إرسال طلب آخر حتى تتم مراجعة هذا الطلب.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال طلب الإيداع"); }

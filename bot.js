@@ -4,7 +4,7 @@ const crypto = require("crypto");
 const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
-const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
+const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -436,56 +436,109 @@ async function alayhamRawGet(path) {
   }
 }
 
-async function applyAlayhamOrderStatus(orderId, supplierStatus, detail) {
+async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplierOrderId = "") {
   const orderRef = db.collection("orders").doc(orderId);
+  const externalId = String(supplierOrderId || "").trim().slice(0, 180);
+  const mappingRef = externalId
+    ? db.collection("supplierOrderMappings").doc(crypto.createHash("sha256").update(externalId).digest("hex"))
+    : null;
+  const ledgerId = "supplier-capture-" + crypto.createHash("sha256").update(String(orderId)).digest("hex");
+  const ledgerRef = db.collection("walletTransactions").doc(ledgerId);
   return db.runTransaction(async tx => {
     const orderSnap = await tx.get(orderRef);
     if (!orderSnap.exists) return { missing: true };
     const order = { ...orderSnap.data(), id: orderId };
     if (["completed", "rejected"].includes(String(order.status))) {
-      return { status: order.status, terminal: true };
+      return { status: order.status, terminal: true, supplierOrderId: order.supplierOrderId || "" };
     }
+
     const normalized = ["accept", "reject", "wait"].includes(supplierStatus) ? supplierStatus : "unknown";
-    let wallet = null;
-    let lockActiveOrderId = "";
-    let walletRef = null;
-    let lockRef = null;
-    let walletSnap = null;
-    let lockSnap = null;
-    if (normalized === "reject") {
-      walletRef = db.collection("wallets").doc(String(order.userId));
-      const lockId = crypto.createHash("sha256").update(String(order.userId) + ":" + String(order.serviceId)).digest("hex");
-      lockRef = db.collection("supplierOrderLocks").doc(lockId);
-      const reads = [tx.get(lockRef)];
-      if (order.reservationStatus === "held") reads.push(tx.get(walletRef));
-      const snapshots = await Promise.all(reads);
-      lockSnap = snapshots[0];
-      walletSnap = snapshots[1] || null;
-      wallet = walletSnap?.exists ? walletSnap.data() : null;
-      lockActiveOrderId = lockSnap.exists ? String(lockSnap.get("activeOrderId") || "") : "";
+    const walletRef = db.collection("wallets").doc(String(order.userId));
+    const lockId = crypto.createHash("sha256").update(String(order.userId) + ":" + String(order.serviceId)).digest("hex");
+    const lockRef = db.collection("supplierOrderLocks").doc(lockId);
+    const statsRef = db.collection("publicStats").doc("daily");
+    const [mappingSnap, walletSnap, lockSnap, statsSnap, ledgerSnap] = await Promise.all([
+      mappingRef ? tx.get(mappingRef) : Promise.resolve(null),
+      ["accept", "reject"].includes(normalized) ? tx.get(walletRef) : Promise.resolve(null),
+      ["accept", "reject"].includes(normalized) ? tx.get(lockRef) : Promise.resolve(null),
+      normalized === "accept" ? tx.get(statsRef) : Promise.resolve(null),
+      normalized === "accept" ? tx.get(ledgerRef) : Promise.resolve(null)
+    ]);
+
+    if (mappingSnap?.exists && String(mappingSnap.get("orderId") || "") !== orderId) {
+      tx.update(orderRef, {
+        supplierStatus: "unknown",
+        supplierOrderIdConflict: true,
+        supplierStatusDetail: "رقم عملية المورد مرتبط بطلب آخر؛ أوقفنا التحديث للمراجعة اليدوية.",
+        supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return { status: order.status || "processing", supplierStatus: "unknown", conflict: true };
     }
+
+    const wallet = walletSnap?.exists ? walletSnap.data() : null;
+    const lockActiveOrderId = lockSnap?.exists ? String(lockSnap.get("activeOrderId") || "") : "";
     const plan = planSupplierStatusTransition(order, wallet, normalized, lockActiveOrderId, detail);
     if (plan.noOp) return { status: plan.status || order.status, terminal: Boolean(plan.terminal), missing: Boolean(plan.missing) };
-    if (plan.walletPatch && walletRef) {
+    if (plan.createLedger && ledgerSnap?.exists) {
+      throw new Error("A supplier capture ledger already exists while the order is not terminal; manual reconciliation required.");
+    }
+
+    if (mappingRef && !mappingSnap?.exists) {
+      tx.set(mappingRef, {
+        supplierOrderId: externalId,
+        orderId,
+        userId: String(order.userId),
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    if (plan.walletPatch) {
       tx.update(walletRef, { ...plan.walletPatch, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
     }
     tx.update(orderRef, {
       ...plan.orderPatch,
+      ...(externalId ? { supplierOrderId: externalId, supplierOrderIdConflict: false } : {}),
       supplierCheckedAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
-    if (plan.releaseLock && lockRef && lockSnap?.exists) tx.delete(lockRef);
-    if (plan.notify) {
-      const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
-      tx.set(notificationRef, {
-        title: "تم رفض طلب الشحن من المورد",
-        message: "تم رفض طلب " + String(order.serviceName || "") +
-          (plan.orderPatch.supplierStatusDetail ? ". السبب: " + String(plan.orderPatch.supplierStatusDetail).slice(0, 220) : "") +
-          " وتم تحرير المبلغ المحجوز إلى محفظتك.",
-        kind: "order_rejected", read: false, createdAt: admin.firestore.FieldValue.serverTimestamp()
+    if (plan.releaseLock && lockSnap?.exists && lockActiveOrderId === orderId) tx.delete(lockRef);
+
+    if (plan.createLedger) {
+      tx.create(ledgerRef, {
+        userId: String(order.userId),
+        type: "purchase",
+        amount: -Number(plan.capturedAmount),
+        currency: String(order.currency),
+        description: "خصم تلقائي بعد تأكيد AlayhamCell إتمام الشحن",
+        relatedOrderId: orderId,
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdBy: "alayhamcell-auto"
+      });
+      const previousStats = statsSnap?.exists ? statsSnap.data() : {};
+      const sameDay = previousStats.dateKey === istanbulDayKey();
+      tx.set(statsRef, {
+        dateKey: istanbulDayKey(),
+        deposits: sameDay ? Number(previousStats.deposits || 0) : 0,
+        shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1
       });
     }
-    return { status: plan.status || plan.orderPatch.status, released: Boolean(plan.released) };
+
+    if (plan.notify) {
+      const completed = plan.status === "completed";
+      const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
+      tx.set(notificationRef, {
+        title: completed ? "تم الشحن وإكمال الطلب تلقائياً" : "تم رفض طلب الشحن من المورد",
+        message: completed
+          ? "أكد AlayhamCell إتمام شحن " + String(order.serviceName || "") + " بنجاح. تم إكمال الطلب وخصم المبلغ المحجوز مرة واحدة."
+          : "تم رفض طلب " + String(order.serviceName || "") +
+            (plan.orderPatch.supplierStatusDetail ? ". السبب: " + String(plan.orderPatch.supplierStatusDetail).slice(0, 220) : "") +
+            " وتم تحرير المبلغ المحجوز إلى محفظتك.",
+        kind: completed ? "order_completed" : "order_rejected",
+        read: false,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    return { status: plan.status || plan.orderPatch.status, completed: Boolean(plan.completed), released: Boolean(plan.released), supplierOrderId: externalId || order.supplierOrderId || "" };
   });
 }
 
@@ -505,12 +558,14 @@ function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid
 
 async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params) {
   let supplierStatus = "unknown";
+  let supplierOrderId = "";
   let detail = "لم تصل نتيجة مؤكدة من المورد؛ سيجري الاستعلام عن حالة الطلب.";
   try {
     // Supplier documentation supplied for this integration specifies GET for
     // /newOrder/{productId}/params. The browser calls this Render gateway with POST.
     const result = await alayhamRawGet(buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid));
     if (!result.httpOk) throw alayhamResponseError(result, "Supplier order dispatch");
+    supplierOrderId = extractSupplierOrderId(result.data, orderUuid);
     supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
     detail = buildAlayhamStatusDetail(result.data, orderUuid, supplierStatus);
   } catch (err) {
@@ -529,7 +584,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
   }
   let applied;
   try {
-    applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
+    applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplierOrderId);
   } catch (err) {
     console.error("ALAYHAMCELL_ORDER_DISPATCH_STATUS_PERSIST_FAILED", {
       orderId,
@@ -544,7 +599,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     supplierStatus,
     orderStatus: applied.status || "unknown"
   });
-  return { ...applied, supplierStatus };
+  return { ...applied, supplierStatus, supplierOrderId: applied.supplierOrderId || supplierOrderId };
 }
 
 app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
@@ -700,7 +755,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: "processing", supplierStatus: "unknown" });
     }
     const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams);
-    return res.status(200).json({ ok: true, orderId: requestId, status: result.status || "processing", supplierStatus: result.supplierStatus || "unknown" });
+    return res.status(200).json({ ok: true, orderId: requestId, status: result.status || "processing", supplierStatus: result.supplierStatus || "unknown", supplierOrderId: result.supplierOrderId || "" });
   } catch (err) {
     const message = String(err.message || "تعذر إنشاء الطلب.");
     const knownValidation = /غير متاحة|غير مكتملة|غير صالح|غير مدعوم|غير موجود|خارج حدود|يقبل كمية|أدخل|إدخال|المبلغ|الكمية|بيانات العميل|رصيدك|الحد الائتماني|نوع المحفظة|معرّف مرتبط/.test(message);
@@ -719,16 +774,20 @@ async function checkAlayhamOrder(orderId, orderData) {
     return { terminal: true, status: String(orderData.status) };
   }
   const orderUuid = String(orderData.supplierOrderUuid || "");
-  if (!orderUuid) return { skipped: true };
+  const supplierLookupId = String(orderData.supplierOrderId || orderUuid);
+  if (!supplierLookupId) return { skipped: true };
   const query = new URLSearchParams();
-  query.set("orders", JSON.stringify([orderUuid]));
+  // Prefer the supplier's own transaction ID once it has been captured.
+  // Legacy orders without it are checked by their original per-order UUID.
+  query.set("orders", JSON.stringify([supplierLookupId]));
   query.set("uuid", "1");
   try {
     const result = await alayhamRawGet("/client/api/check?" + query.toString());
     if (!result.httpOk) throw alayhamResponseError(result, "Supplier status check");
-    const supplierStatus = normalizeAlayhamStatus(result.data, orderUuid);
-    const detail = buildAlayhamStatusDetail(result.data, orderUuid, supplierStatus);
-    const applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail);
+    const supplierOrderId = extractSupplierOrderId(result.data, orderUuid);
+    const supplierStatus = normalizeAlayhamStatus(result.data, supplierLookupId);
+    const detail = buildAlayhamStatusDetail(result.data, supplierLookupId, supplierStatus);
+    const applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplierOrderId);
     console.info("ALAYHAMCELL_ORDER_CHECK_RESULT", {
       orderId,
       supplierStatus,

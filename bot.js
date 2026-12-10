@@ -18,6 +18,10 @@ const CATALOG_OPERATIONS_PAUSED = true;
 const APPROVED_CATALOG_MODE_ENABLED = process.env.APPROVED_CATALOG_MODE_ENABLED === "true";
 // Temporarily stop non-essential background Firestore polling while project quota is protected.
 const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;
+// Keep general background polling paused, but reconcile API order outcomes separately
+// with one small batch every 15 minutes so supplier rejections cannot remain stuck.
+const ALAYHAM_ORDER_RECONCILIATION_ENABLED = process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED !== "false";
+const ALAYHAM_ORDER_RECONCILIATION_BATCH_SIZE = 10;
 // Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
 const pollIntervalMs = Math.max(10 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 15 * 60 * 1000));
 
@@ -39,7 +43,7 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: ALAYHAM_ORDER_RECONCILIATION_ENABLED, telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
@@ -770,12 +774,12 @@ let alayhamOrderCheckTimer = null;
 let alayhamOrderCheckCursor = null;
 let alayhamOrderCheckRunning = false;
 async function reconcileAlayhamOrdersBatch() {
-  if (FIRESTORE_BACKGROUND_POLLING_PAUSED || !db || !process.env.ALAYHAMCELL_API_TOKEN || alayhamOrderCheckRunning) return;
+  if (!ALAYHAM_ORDER_RECONCILIATION_ENABLED || !db || !process.env.ALAYHAMCELL_API_TOKEN || alayhamOrderCheckRunning) return;
   alayhamOrderCheckRunning = true;
   try {
     let query = db.collection("orders").where("status", "==", "processing");
     if (alayhamOrderCheckCursor) query = query.startAfter(alayhamOrderCheckCursor);
-    const snapshot = await query.limit(30).get();
+    const snapshot = await query.limit(ALAYHAM_ORDER_RECONCILIATION_BATCH_SIZE).get();
     if (snapshot.empty) {
       alayhamOrderCheckCursor = null;
       return;
@@ -786,7 +790,7 @@ async function reconcileAlayhamOrdersBatch() {
       if (order.fulfillment !== "api" || ["reject", "rejected"].includes(String(order.supplierStatus || ""))) continue;
       await checkAlayhamOrder(docSnap.id, order);
     }
-    if (snapshot.size < 30) alayhamOrderCheckCursor = null;
+    if (snapshot.size < ALAYHAM_ORDER_RECONCILIATION_BATCH_SIZE) alayhamOrderCheckCursor = null;
   } catch (err) {
     console.warn("AlayhamCell order reconciliation deferred:", err.code || err.name || "Error");
     alayhamOrderCheckCursor = null;
@@ -795,8 +799,8 @@ async function reconcileAlayhamOrdersBatch() {
   }
 }
 function startAlayhamOrderReconciliation() {
-  if (FIRESTORE_BACKGROUND_POLLING_PAUSED) {
-    console.log("AlayhamCell order reconciliation is paused to protect Firestore quota.");
+  if (!ALAYHAM_ORDER_RECONCILIATION_ENABLED) {
+    console.log("AlayhamCell order reconciliation is disabled by ALAYHAM_ORDER_RECONCILIATION_ENABLED=false.");
     return;
   }
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;

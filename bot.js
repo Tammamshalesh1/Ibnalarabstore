@@ -20,7 +20,7 @@ const APPROVED_CATALOG_MODE_ENABLED = process.env.APPROVED_CATALOG_MODE_ENABLED 
 const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;
 // Keep general background polling paused, but reconcile API order outcomes separately
 // with one small batch every 15 minutes so supplier rejections cannot remain stuck.
-const ALAYHAM_ORDER_RECONCILIATION_ENABLED = process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED !== "false";
+// Automatic supplier polling stays OFF to protect the daily Firestore quota. Admins can trigger a bounded manual check.
 const ALAYHAM_ORDER_RECONCILIATION_BATCH_SIZE = 10;
 // Reduce Firestore polling pressure: default 15 minutes, never less than 10 minutes.
 const pollIntervalMs = Math.max(10 * 60 * 1000, Number(process.env.POLL_INTERVAL_MS || 15 * 60 * 1000));
@@ -43,7 +43,7 @@ const app = express();
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: ALAYHAM_ORDER_RECONCILIATION_ENABLED, telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
@@ -204,6 +204,20 @@ app.get("/api/store/services", async (_req, res) => {
   } finally {
     if (publicServicesCache.pending === pending) publicServicesCache.pending = null;
   }
+});
+
+const manualOrderReconcileLimits = new Map();
+let manualOrderReconcileRunning = false;
+
+app.use("/api/admin/orders", (req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
 });
 
 async function requireStoreAdmin(req, res, next) {
@@ -741,6 +755,55 @@ async function checkAlayhamOrder(orderId, orderData) {
 }
 
 const supplierStatusCheckRateLimits = new Map();
+app.post("/api/admin/orders/reconcile", requireStoreAdmin, async (req, res) => {
+  const orderIds = Array.isArray(req.body?.orderIds) ? [...new Set(req.body.orderIds.map(value => String(value || "").trim()))] : [];
+  if (!orderIds.length || orderIds.length > 10 || orderIds.some(id => !/^[A-Za-z0-9_-]{1,150}$/.test(id))) {
+    return res.status(400).json({ ok: false, error: "اختر من 1 إلى 10 طلبات صالحة للفحص." });
+  }
+  if (!process.env.ALAYHAMCELL_API_TOKEN) return res.status(503).json({ ok: false, error: "اتصال المورد غير مهيأ على الخادم." });
+  const now = Date.now();
+  const previous = manualOrderReconcileLimits.get(req.storeAdminUid) || 0;
+  if (now - previous < 60000) {
+    return res.status(429).json({ ok: false, error: "يمكن تنفيذ الفحص اليدوي مرة كل 60 ثانية لحماية حصة Firebase." });
+  }
+  if (manualOrderReconcileRunning) return res.status(409).json({ ok: false, error: "يوجد فحص طلبات جارٍ حالياً. انتظر حتى ينتهي." });
+  manualOrderReconcileLimits.set(req.storeAdminUid, now);
+  manualOrderReconcileRunning = true;
+  try {
+    const results = [];
+    for (const orderId of orderIds) {
+      const ref = db.collection("orders").doc(orderId);
+      const snap = await ref.get();
+      if (!snap.exists) {
+        results.push({ orderId, outcome: "not_found" });
+        continue;
+      }
+      const order = snap.data();
+      if (order.status !== "processing" || order.fulfillment !== "api" ||
+          ["reject", "rejected"].includes(String(order.supplierStatus || ""))) {
+        results.push({ orderId, outcome: "skipped" });
+        continue;
+      }
+      const result = await checkAlayhamOrder(orderId, order);
+      results.push({
+        orderId,
+        outcome: result?.supplierStatus === "reject" ? "rejected" :
+          result?.supplierStatus === "accept" ? "accepted" :
+          result?.supplierStatus === "wait" ? "waiting" :
+          result?.uncertain ? "uncertain" : "checked",
+        supplierStatus: result?.supplierStatus || "unknown"
+      });
+    }
+    const rejected = results.filter(item => item.outcome === "rejected").length;
+    return res.status(200).json({ ok: true, checked: results.length, rejected, results });
+  } catch (err) {
+    console.warn("Manual AlayhamCell order check failed:", err.code || err.name || "Error");
+    return res.status(503).json({ ok: false, error: "تعذر إكمال الفحص اليدوي. تحقق من الاتصال ثم أعد المحاولة لاحقاً." });
+  } finally {
+    manualOrderReconcileRunning = false;
+  }
+});
+
 app.post("/api/store/orders/:orderId/check", requireStoreCustomer, async (req, res) => {
   try {
     const orderId = String(req.params.orderId || "").trim();
@@ -774,7 +837,7 @@ let alayhamOrderCheckTimer = null;
 let alayhamOrderCheckCursor = null;
 let alayhamOrderCheckRunning = false;
 async function reconcileAlayhamOrdersBatch() {
-  if (!ALAYHAM_ORDER_RECONCILIATION_ENABLED || !db || !process.env.ALAYHAMCELL_API_TOKEN || alayhamOrderCheckRunning) return;
+  if (!db || !process.env.ALAYHAMCELL_API_TOKEN || alayhamOrderCheckRunning) return;
   alayhamOrderCheckRunning = true;
   try {
     let query = db.collection("orders").where("status", "==", "processing");
@@ -799,7 +862,7 @@ async function reconcileAlayhamOrdersBatch() {
   }
 }
 function startAlayhamOrderReconciliation() {
-  if (!ALAYHAM_ORDER_RECONCILIATION_ENABLED) {
+  if (process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED !== "true") {
     console.log("AlayhamCell order reconciliation is disabled by ALAYHAM_ORDER_RECONCILIATION_ENABLED=false.");
     return;
   }

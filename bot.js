@@ -5,7 +5,7 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
-const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
+const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -585,7 +585,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
 function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid) {
   const query = new URLSearchParams();
   query.set("qty", String(supplierQty));
-  query.set("playerId", String(target || params?.playerId || ""));
+  query.set("playerId", resolveSupplierPlayerId(target, params));
   query.set("order_uuid", orderUuid);
   for (const [rawKey, rawValue] of Object.entries(params || {})) {
     const key = String(rawKey).trim();

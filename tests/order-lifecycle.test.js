@@ -320,6 +320,17 @@ test("unknown explicit status records still block an unrelated known result", ()
   assert.equal(normalizeSupplierResponseStatus(payload, "missing-id"), "unknown");
 });
 
+test("supplier successful/completed result words normalize to accepted", () => {
+  for (const value of ["successful", "completed", "complete", "finished", "succeeded", "accepted", "done"]) {
+    assert.equal(normalizeSupplierStatus(value), "accept", value);
+  }
+});
+
+test("Istanbul day key uses Turkey local calendar date across UTC midnight", () => {
+  assert.equal(istanbulDayKey(new Date("2026-12-11T21:30:00.000Z")), "2026-12-12");
+  assert.equal(istanbulDayKey(new Date("2026-12-11T20:30:00.000Z")), "2026-12-11");
+});
+
 test("supplier playerId falls back to USER_ID when the customer form uses a named parameter", () => {
   assert.equal(resolveSupplierPlayerId("", { USER_ID: "111561942" }), "111561942");
   assert.equal(resolveSupplierPlayerId("94658674", { USER_ID: "111561942" }), "94658674");

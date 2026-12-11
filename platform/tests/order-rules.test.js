@@ -287,7 +287,7 @@ test("customer cannot change service currency or package quantity", async () => 
 
 test("customer can reserve a manual TRY-priced service using SYP wallet funds with a verified conversion", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 10000, USD: 0, SYP: 300000 } });
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 0, USD: 0, SYP: 300000 } });
   });
   const serviceAmount = 500;
   const amount = Math.ceil((serviceAmount / 42 * 13000 - 1e-9) * 100) / 100;
@@ -298,7 +298,7 @@ test("customer can reserve a manual TRY-priced service using SYP wallet funds wi
 
 test("customer cannot forge the SYP conversion rate or converted amount", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 10000, USD: 0, SYP: 300000 } });
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 0, USD: 0, SYP: 300000 } });
   });
   const serviceAmount = 500;
   const amount = Math.ceil((serviceAmount / 42 * 13000 - 1e-9) * 100) / 100;

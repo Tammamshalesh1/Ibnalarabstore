@@ -104,6 +104,22 @@ function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
 
+test("wallet transaction history is private to its owner and administrators", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "walletTransactions", "private-ledger-entry"), {
+      userId: "customer-1", type: "admin_credit", amount: 25, currency: "TRY",
+      description: "Private wallet entry", createdAt: new Date(), createdBy: "admin-1"
+    });
+    await setDoc(doc(db, "users", "admin-1"), {
+      uid: "admin-1", email: "admin@example.com", role: "admin"
+    });
+  });
+  await assertSucceeds(getDoc(doc(testEnv.authenticatedContext("customer-1").firestore(), "walletTransactions", "private-ledger-entry")));
+  await assertFails(getDoc(doc(testEnv.authenticatedContext("customer-2").firestore(), "walletTransactions", "private-ledger-entry")));
+  await assertSucceeds(getDoc(doc(testEnv.authenticatedContext("admin-1").firestore(), "walletTransactions", "private-ledger-entry")));
+});
+
 test("customers can read only clean numeric counters, never legacy lastDocumentId metadata", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "counters", "legacy-private"), {

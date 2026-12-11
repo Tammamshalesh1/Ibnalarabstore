@@ -47,6 +47,45 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
+/*
+ * AlayhamCell webhook bootstrap receiver.
+ * The provider's webhook payload/authentication contract is not documented in
+ * the supplied API guide, so this endpoint acknowledges receipt only.
+ * It deliberately does not trust payload data, touch Firestore, or change orders.
+ */
+const alayhamWebhookRateLimits = new Map();
+app.get("/api/webhooks/alayhamcell", (_req, res) => {
+  return res.status(200).json({ ok: true, endpoint: "alayhamcell-webhook", accepts: "POST", processing: false });
+});
+app.post("/api/webhooks/alayhamcell", (req, res) => {
+  const now = Date.now();
+  const key = String(req.ip || req.socket?.remoteAddress || "unknown").slice(0, 128);
+  const current = alayhamWebhookRateLimits.get(key);
+  if (current && current.resetAt > now && current.count >= 30) {
+    return res.status(429).json({ ok: false, error: "Too many webhook requests." });
+  }
+  if (!current || current.resetAt <= now) {
+    alayhamWebhookRateLimits.set(key, { count: 1, resetAt: now + 60 * 1000 });
+  } else {
+    current.count += 1;
+  }
+  if (alayhamWebhookRateLimits.size > 2000) {
+    for (const [ip, entry] of alayhamWebhookRateLimits) {
+      if (entry.resetAt <= now) alayhamWebhookRateLimits.delete(ip);
+    }
+  }
+  const body = req.body;
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return res.status(400).json({ ok: false, error: "Expected a JSON object." });
+  }
+  console.log("AlayhamCell webhook received (diagnostic only):", {
+    method: req.method,
+    contentType: String(req.headers["content-type"] || "").slice(0, 80),
+    fields: Object.keys(body).slice(0, 40)
+  });
+  return res.status(202).json({ ok: true, received: true, processed: false });
+});
+
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
 

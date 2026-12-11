@@ -331,6 +331,14 @@ test("Istanbul day key uses Turkey local calendar date across UTC midnight", () 
   assert.equal(istanbulDayKey(new Date("2026-12-11T20:30:00.000Z")), "2026-12-11");
 });
 
+test("supplier playerId resolves Arabic player/user ID parameter labels", () => {
+  for (const key of ["الآيدي", "الايدي", "الاي دي", "معرف اللاعب", "رقم اللاعب", "معرف المستخدم"]) {
+    assert.equal(resolveSupplierPlayerId("", { [key]: "1720501" }), "1720501", key);
+  }
+  assert.equal(resolveSupplierPlayerId("", { unrelated: "1720501" }), "");
+  assert.equal(resolveSupplierPlayerId("explicit-target", { "الآيدي": "other" }), "explicit-target");
+});
+
 test("supplier playerId falls back to USER_ID when the customer form uses a named parameter", () => {
   assert.equal(resolveSupplierPlayerId("", { USER_ID: "111561942" }), "111561942");
   assert.equal(resolveSupplierPlayerId("94658674", { USER_ID: "111561942" }), "94658674");

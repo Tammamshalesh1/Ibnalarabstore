@@ -310,6 +310,13 @@ function planOrderSettlement(order, wallet = {}, targetStatus, options = {}) {
 }
 
 
+function buildSupplierStatusLookup(orderData = {}) {
+  const supplierOrderId = String(orderData.supplierOrderId || "").trim();
+  if (supplierOrderId) return { id: supplierOrderId, useUuid: false };
+  const orderUuid = String(orderData.supplierOrderUuid || "").trim();
+  return orderUuid ? { id: orderUuid, useUuid: true } : null;
+}
+
 function resolveSupplierPlayerId(target, params = {}) {
   const explicitTarget = String(target || "").trim();
   if (explicitTarget) return explicitTarget;
@@ -337,5 +344,6 @@ module.exports = {
   planSupplierStatusTransition,
   planOrderSettlement,
   shouldDispatchSupplierOrder,
-  resolveSupplierPlayerId
+  resolveSupplierPlayerId,
+  buildSupplierStatusLookup
 };

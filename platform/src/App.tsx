@@ -548,7 +548,7 @@ export default function App() {
     }
     const walletRef = doc(db, "wallets", walletTarget);
     const ledgerQuery = query(collection(db, "walletTransactions"), where("userId", "==", walletTarget), orderBy("createdAt", "desc"), limit(50));
-    const stopWallet = onSnapshot(walletRef, snap => setAdminWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } }), e => setError("تعذر تحميل بيانات المحفظة المحددة: " + e.message));
+    const stopWallet = onSnapshot(walletRef, snap => { const data = snap.exists() ? snap.data() as Wallet : { walletType: "prepaid" as const, creditLimit: 0, creditLimitCurrency: "TRY", balances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } }; setAdminWalletData(data); setWalletTypeEdit(data.walletType || "prepaid"); setWalletCreditLimit(String(data.creditLimit || 0)); setWalletCreditCurrency(data.creditLimitCurrency || "TRY"); }, e => setError("تعذر تحميل بيانات المحفظة المحددة: " + e.message));
     const stopLedger = onSnapshot(ledgerQuery, snap => setAdminWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction)).sort((x,y) => (y.createdAt?.seconds ?? 0) - (x.createdAt?.seconds ?? 0) || (x.type === "payment" ? -1 : y.type === "payment" ? 1 : 0))), e => setError("تعذر تحميل سجل المحفظة المحددة: " + e.message));
     return () => { stopWallet(); stopLedger(); };
   }, [user, profile?.role, adminTab, walletTarget]);

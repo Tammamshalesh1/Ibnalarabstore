@@ -63,3 +63,4 @@ jobs:
         if: ${{ inputs.deploy_production == true || contains(github.event.head_commit.message, '[deploy-hosting]') }}
         run: firebase deploy --only hosting --project ibnalarabstore-d92cf
 # Enable the approved, read-only private catalog in the Firebase Hosting build.
+# PR #76 production rollout: preserve the explicit deployment gate.

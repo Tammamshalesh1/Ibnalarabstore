@@ -437,7 +437,7 @@ service cloud.firestore {
         && orderAfter.amount is number
         && orderAfter.amount > 0
         && orderAfter.currency in ['TRY','USD','SYP']
-        && newReserved[orderAfter.currency] == oldReserved.get(orderAfter.currency, 0) + orderAfter.amount
+        && newReserved.get(orderAfter.currency, 0) == oldReserved.get(orderAfter.currency, 0) + orderAfter.amount
         && newReserved.get('TRY', 0) == oldReserved.get('TRY', 0) + (orderAfter.currency == 'TRY' ? orderAfter.amount : 0)
         && newReserved.get('USD', 0) == oldReserved.get('USD', 0) + (orderAfter.currency == 'USD' ? orderAfter.amount : 0)
         && newReserved.get('SYP', 0) == oldReserved.get('SYP', 0) + (orderAfter.currency == 'SYP' ? orderAfter.amount : 0)

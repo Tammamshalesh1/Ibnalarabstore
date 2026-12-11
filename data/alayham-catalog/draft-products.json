@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-11T18:57:47.166Z",
+  "updatedAt": "2026-12-11T19:02:22.306Z",
   "products": [
     {
       "id": "5632",
@@ -3333,6 +3333,27 @@
       ],
       "qtyValues": {
         "min": "15000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5596",
+      "providerProductId": "5596",
+      "name": "YAAHLAN CHAT اتوماتيك",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.11427874862068964,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
         "max": "5000000"
       }
     },

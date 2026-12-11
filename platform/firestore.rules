@@ -238,6 +238,13 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    function walletCurrencyUsdValue(currency, rates) {
+      return currency == 'USD' ? 1
+        : currency == 'TRY' ? rates.get('usdToTry', 0)
+        : currency == 'SYP' ? rates.get('usdToSyp', 0)
+        : 0;
+    }
+
     function orderPricingIsValid() {
       let servicePath = /databases/$(database)/documents/services/$(request.resource.data.serviceId);
       let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
@@ -253,36 +260,72 @@ service cloud.firestore {
       let packagePrice = hasCustomPrice
         ? customPrices[request.resource.data.serviceId]
         : serviceDoc.get('price', 0);
+      let serviceCurrency = request.resource.data.get('serviceCurrency', serviceDoc.currency);
+      let paymentCurrency = request.resource.data.currency;
+      let serviceAmount = request.resource.data.get('serviceAmount', request.resource.data.amount);
+      let exchangeRate = request.resource.data.get('exchangeRate', 1);
+      let rates = paymentCurrency == serviceCurrency
+        ? {}
+        : get(/databases/$(database)/documents/settings/exchangeRates).data;
+      let sourceRate = paymentCurrency == serviceCurrency ? 1 : walletCurrencyUsdValue(serviceCurrency, rates);
+      let paymentRate = paymentCurrency == serviceCurrency ? 1 : walletCurrencyUsdValue(paymentCurrency, rates);
+      let expectedRate = paymentRate / sourceRate;
+      let expectedServiceAmount = customAmount
+        ? (request.resource.data.unitPrice / exchangeRate + serviceFee < minimumOrderAmount
+          ? minimumOrderAmount
+          : request.resource.data.unitPrice / exchangeRate + serviceFee)
+        : (packageQuantity is number && packageQuantity >= 1
+          ? (packagePrice / packageQuantity * request.resource.data.quantity + serviceFee < minimumOrderAmount
+            ? minimumOrderAmount
+            : packagePrice / packageQuantity * request.resource.data.quantity + serviceFee)
+          : 0);
       return serviceDoc.enabled == true
         && minimumOrderAmount is number
         && minimumOrderAmount >= 0
         && serviceFee is number
         && serviceFee >= 0
-        && request.resource.data.serviceFee == serviceFee
+        && packageQuantity is number
+        && packageQuantity >= 1
+        && packageQuantity % 1 == 0
+        && packagePrice is number
+        && packagePrice > 0
+        && packagePrice <= 100000000
+        && request.resource.data.serviceFee is number
+        && request.resource.data.serviceFee >= 0
         && request.resource.data.amount is number
         && request.resource.data.amount > 0
         && request.resource.data.amount <= 100000000
         && request.resource.data.unitPrice is number
         && request.resource.data.unitPrice > 0
-        && request.resource.data.currency == serviceDoc.currency
-        && request.resource.data.get('estimatedTime', '') == serviceDoc.get('estimatedTime', '')
-        && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '')
+        && paymentCurrency in ['TRY','USD','SYP']
+        && serviceCurrency == serviceDoc.currency
+        && serviceCurrency in ['TRY','USD','SYP']
+        && exchangeRate is number
+        && exchangeRate > 0
+        && exchangeRate <= 1000000
+        && serviceAmount is number
+        && serviceAmount > 0
+        && serviceAmount <= 100000000
+        && sourceRate is number && sourceRate > 0
+        && paymentRate is number && paymentRate > 0
+        && expectedRate > 0
+        && request.resource.data.amount >= serviceAmount * expectedRate
+        && request.resource.data.amount < serviceAmount * expectedRate + 0.010001
+        && exchangeRate * serviceAmount >= request.resource.data.amount - 0.000001
+        && exchangeRate * serviceAmount <= request.resource.data.amount + 0.000001
+        && serviceAmount >= expectedServiceAmount - 0.000001
+        && serviceAmount <= expectedServiceAmount + 0.000001
+        && request.resource.data.serviceFee >= serviceFee * exchangeRate - 0.000001
+        && request.resource.data.serviceFee <= serviceFee * exchangeRate + 0.000001
         && (customAmount
           ? request.resource.data.quantity == 1
             && request.resource.data.packageQuantity == 1
-            && request.resource.data.amount == request.resource.data.unitPrice + serviceFee
-            && request.resource.data.amount >= minimumOrderAmount
-          : packageQuantity is number
-            && packageQuantity >= 1
-            && packageQuantity % 1 == 0
-            && packagePrice is number
-            && packagePrice > 0
-            && packagePrice <= 100000000
-            && request.resource.data.packageQuantity == packageQuantity
-            && request.resource.data.unitPrice * packageQuantity == packagePrice
-            && request.resource.data.amount == (request.resource.data.unitPrice * request.resource.data.quantity + serviceFee < minimumOrderAmount
-              ? minimumOrderAmount
-              : request.resource.data.unitPrice * request.resource.data.quantity + serviceFee));
+            && request.resource.data.unitPrice > 0
+          : request.resource.data.packageQuantity == packageQuantity
+            && request.resource.data.unitPrice * packageQuantity >= packagePrice * exchangeRate - 0.000001
+            && request.resource.data.unitPrice * packageQuantity <= packagePrice * exchangeRate + 0.000001)
+        && request.resource.data.get('estimatedTime', '') == serviceDoc.get('estimatedTime', '')
+        && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '');
     }
 
     function orderWalletReservationIsValid(orderId) {
@@ -302,7 +345,7 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','serviceAmount','serviceCurrency','exchangeRate','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt'])
         && request.resource.data.displayId is int
         && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
         && getAfter(/databases/$(database)/documents/counterMetadata/orders).data.lastDocumentId == orderId

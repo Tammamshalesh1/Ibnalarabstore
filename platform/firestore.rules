@@ -457,9 +457,6 @@ service cloud.firestore {
       let orderPath = /databases/$(database)/documents/orders/$(orderId);
       let oldReserved = resource.data.get('reservedBalances', {});
       let newReserved = request.resource.data.get('reservedBalances', {});
-      // Only resolve the post-write order after confirming that it exists in
-      // the atomic transaction. This avoids evaluating getAfter on an absent
-      // or malformed order path before the guard has run.
       return orderId is string
         && orderId.size() > 0
         && !exists(orderPath)

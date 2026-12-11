@@ -325,14 +325,30 @@ function buildSupplierStatusLookup(orderData = {}) {
   return orderUuid ? { id: orderUuid, useUuid: true } : null;
 }
 
+function normalizeSupplierParamKey(key) {
+  return String(key || "")
+    .normalize("NFKC")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
 function resolveSupplierPlayerId(target, params = {}) {
   const explicitTarget = String(target || "").trim();
   if (explicitTarget) return explicitTarget;
-  // Some AlayhamCell products expose the customer identifier as USER_ID
-  // instead of the generic target field. Mirror it into playerId while
-  // retaining the original named parameter in the request.
-  for (const key of ["playerId", "player_id", "USER_ID", "user_id", "userId", "uid"]) {
-    const value = String(params?.[key] ?? "").trim();
+
+  // Supplier product definitions may label the player/user identifier in
+  // Arabic (e.g. "الآيدي") rather than the generic playerId/USER_ID field.
+  // Normalize key spelling only; never guess from arbitrary parameter values.
+  const acceptedKeys = new Set([
+    "playerid", "userid", "uid",
+    "الايدي", "الاي دي", "معرفاللاعب", "رقماللاعب",
+    "معرفالمستخدم", "رقمالمستخدم"
+  ].map(normalizeSupplierParamKey));
+  for (const [key, rawValue] of Object.entries(params || {})) {
+    if (!acceptedKeys.has(normalizeSupplierParamKey(key))) continue;
+    const value = String(rawValue ?? "").trim();
     if (value) return value;
   }
   return "";

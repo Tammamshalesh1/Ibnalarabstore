@@ -22,7 +22,7 @@ type Service = { id: string; name: string; category: string; storeCategory?: str
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
-type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; displayId?: number | string; balanceBefore?: number; balanceAfter?: number; debtBefore?: number; debtAfter?: number; amountAppliedToDebt?: number; relatedRequestId?: string; relatedOrderId?: string; createdAt?: any };
+type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; serviceName?: string; displayId?: number | string; balanceBefore?: number; balanceAfter?: number; debtBefore?: number; debtAfter?: number; amountAppliedToDebt?: number; relatedRequestId?: string; relatedOrderId?: string; createdAt?: any };
 type UserNotification = { id: string; title: string; message: string; kind: string; read?: boolean; createdAt?: any };
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 type CategoryImages = Record<string, string>;
@@ -61,7 +61,7 @@ const istanbulDayKey = (date = new Date()) => {
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const walletDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date).replace(",", "") : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
-const walletTransactionTitle = (t: WalletTransaction) => t.type === "payment" ? "Payment ID : " + (t.displayId ?? t.relatedRequestId ?? t.id.slice(0, 8)) : t.type === "admin_credit" ? (t.displayId ? "قيد " + t.displayId : "قيد إضافة رصيد") : t.type === "purchase" ? (t.description || "عملية شحن") : (t.description || "حركة محفظة");
+const walletTransactionTitle = (t: WalletTransaction) => t.type === "payment" ? "Payment ID : " + (t.displayId ?? t.relatedRequestId ?? t.id.slice(0, 8)) : t.type === "admin_credit" ? (t.displayId ? "قيد " + t.displayId : "قيد إضافة رصيد") : t.type === "purchase" ? (t.serviceName || t.description || "عملية شحن") : (t.description || "حركة محفظة");
 const walletSignedAmount = (t: WalletTransaction) => (t.amount > 0 ? "+" : "") + unitMoney(t.amount, t.currency);
 const convertWalletCurrencyAmount = (amount: number, from: string, to: string, rates: { usdToTry?: number; usdToSyp?: number }) => {
   const perUsd: Record<string, number> = { USD: 1, TRY: Number(rates.usdToTry), SYP: Number(rates.usdToSyp) };
@@ -2590,9 +2590,15 @@ export default function App() {
           }
           if (settlement.createLedger) {
             const ledgerRef = doc(collection(db, "walletTransactions"));
+            const balanceBefore = Number(wallet.balances?.[order.currency] || 0);
+            const balanceAfter = Number(settlement.walletPatch?.balances?.[order.currency] ?? balanceBefore);
+            const debtBefore = Number(wallet.debts?.[order.currency] || 0);
+            const debtAfter = Number(settlement.walletPatch?.debts?.[order.currency] ?? debtBefore);
             tx.set(ledgerRef, {
               userId: order.userId, type: "purchase", amount: -settlement.capturedAmount, currency: order.currency,
-              description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid
+              description: "خصم مقابل طلب خدمة", serviceName: order.serviceName, displayId: order.displayId,
+              balanceBefore, balanceAfter, debtBefore, debtAfter,
+              relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid
             });
             const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
             const sameDay = previousStats.dateKey === istanbulDayKey();

@@ -517,3 +517,14 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 
 /* Client app-search result buttons */
 .global-search-results>button.global-search-result{width:100%;background:transparent;color:inherit;text-align:right;font:inherit;cursor:pointer}
+
+/* Wallet ledger detail layout */
+.wallet-ledger-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wallet-ledger-row{align-items:flex-start;padding:13px 2px;gap:14px}
+.wallet-ledger-row>div{display:grid;gap:3px;min-width:0}
+.wallet-ledger-row>div b{font-size:14px;color:var(--text,#f5f7f8)}
+.wallet-ledger-row small{display:block;color:#9ba6a8;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.wallet-ledger-row>strong{white-space:nowrap;font-size:15px;font-variant-numeric:tabular-nums}
+.wallet-amount-in{color:#55d6a4}.wallet-amount-out{color:#ff8f87}
+.wallet-ledger-footnote{font-size:11px;margin-top:10px}
+@media(max-width:520px){.wallet-ledger-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-ledger-row>strong{font-size:13px}}

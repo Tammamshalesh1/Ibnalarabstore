@@ -61,6 +61,19 @@ test("converted TRY service orders reserve, capture, and release the wallet curr
   assert.equal(released.walletPatch.reservedBalances.TRY, 0);
 });
 
+test("converted TRY service orders reserve, capture, and release SYP wallet funds", () => {
+  const sypWallet = { walletType: "prepaid", balances: { TRY: 0, USD: 0, SYP: 300000 }, reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } };
+  const reservation = planWalletReservation(sypWallet, "SYP", 154761.91);
+  assert.equal(reservation.reservedBalances.SYP, 154761.91);
+  const converted = order({ currency: "SYP", amount: 154761.91, reservedAmount: 154761.91, serviceCurrency: "TRY", serviceAmount: 500, exchangeRate: 154761.91 / 500, supplierStatus: "accept" });
+  const settled = planOrderSettlement(converted, { ...sypWallet, reservedBalances: reservation.reservedBalances }, "completed");
+  assert.equal(settled.walletPatch.balances.SYP, 145238.09);
+  assert.equal(settled.walletPatch.reservedBalances.SYP, 0);
+  const released = planSupplierStatusTransition({ ...converted, supplierStatus: "dispatching" }, { ...sypWallet, reservedBalances: reservation.reservedBalances }, "reject", "order-500");
+  assert.equal(released.walletPatch.reservedBalances.SYP, 0);
+  assert.equal(released.walletPatch.reservedBalances.TRY, 0);
+});
+
 test("normalizes supplier accept, wait, reject, and unknown statuses", () => {
   assert.equal(normalizeSupplierStatus("accepted"), "accept");
   assert.equal(normalizeSupplierStatus("wait"), "wait");

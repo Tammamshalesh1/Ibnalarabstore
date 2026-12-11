@@ -5,7 +5,7 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
-const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId } = require("./order-lifecycle.cjs");
+const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -1006,13 +1006,14 @@ async function checkAlayhamOrder(orderId, orderData) {
     return { terminal: true, status: String(orderData.status) };
   }
   const orderUuid = String(orderData.supplierOrderUuid || "");
-  const supplierLookupId = String(orderData.supplierOrderId || orderUuid);
-  if (!supplierLookupId) return { skipped: true };
+  const lookup = buildSupplierStatusLookup(orderData);
+  if (!lookup) return { skipped: true };
+  const supplierLookupId = lookup.id;
   const query = new URLSearchParams();
-  // Prefer the supplier's own transaction ID once it has been captured.
-  // Legacy orders without it are checked by their original per-order UUID.
+  // uuid=1 is only for our order_uuid. Supplier-issued IDs must be checked
+  // as ordinary supplier order IDs, without the UUID flag.
   query.set("orders", JSON.stringify([supplierLookupId]));
-  query.set("uuid", "1");
+  if (lookup.useUuid) query.set("uuid", "1");
   try {
     const result = await alayhamRawGet("/client/api/check?" + query.toString());
     if (!result.httpOk) throw alayhamResponseError(result, "Supplier status check");

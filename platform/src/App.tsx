@@ -401,7 +401,7 @@ export default function App() {
 
     // Customer pages load their own records only when opened.
     if (!isAdmin && customerPage === "orders") {
-      cleanups.push(onSnapshot(query(collection(db, "orders"), where("userId", "==", user.uid), limit(50)), snap =>
+      cleanups.push(onSnapshot(query(collection(db, "orders"), where("userId", "==", user.uid), orderBy("createdAt", "desc"), limit(50)), snap =>
         setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as Order))),
         e => setError("تعذر تحميل الطلبات: " + e.message)));
     } else if (customerPage !== "orders") setOrders([]);

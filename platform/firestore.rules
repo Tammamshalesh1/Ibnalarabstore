@@ -350,7 +350,7 @@ service cloud.firestore {
         && request.resource.data.reservedAmount == request.resource.data.amount
         && currency in ['TRY','USD','SYP']
         && newWallet.get('lastReservationOrderId', '') == orderId
-        && newReserved.get(currency, 0) == oldReserved.get(currency, 0) + request.resource.data.amount;
+        && currencyAmount(newReserved, currency) == currencyAmount(oldReserved, currency) + request.resource.data.amount;
     }
 
     match /orders/{orderId} {

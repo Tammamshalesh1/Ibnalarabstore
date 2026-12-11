@@ -345,8 +345,7 @@ service cloud.firestore {
       let currency = request.resource.data.currency;
       let oldReserved = oldWallet.get('reservedBalances', {});
       let newReserved = newWallet.get('reservedBalances', {});
-      return exists(walletPath)
-        && request.resource.data.reservationStatus == 'held'
+      return request.resource.data.reservationStatus == 'held'
         && request.resource.data.reservedAmount == request.resource.data.amount
         && currency in ['TRY','USD','SYP']
         && newWallet.get('lastReservationOrderId', '') == orderId
@@ -380,8 +379,6 @@ service cloud.firestore {
         && request.resource.data.target is string
         && request.resource.data.target.size() > 0
         && request.resource.data.serviceId is string
-        && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && orderPricingIsValid();
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       // Administrators may finalize only orders that are currently processing.
@@ -465,7 +462,6 @@ service cloud.firestore {
       // or malformed order path before the guard has run.
       return orderId is string
         && orderId.size() > 0
-        && existsAfter(orderPath)
         && !exists(orderPath)
         && validReservationOrderAfter(uid, orderPath, oldReserved, newReserved, resource.data);
     }

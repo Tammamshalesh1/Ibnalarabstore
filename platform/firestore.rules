@@ -240,8 +240,8 @@ service cloud.firestore {
 
     function walletCurrencyUsdValue(currency, rates) {
       return currency == 'USD' ? 1
-        : currency == 'TRY' ? rates.usdToTry
-        : currency == 'SYP' ? rates.usdToSyp
+        : currency == 'TRY' ? rates.get('usdToTry', 0)
+        : currency == 'SYP' ? rates.get('usdToSyp', 0)
         : 0;
     }
 

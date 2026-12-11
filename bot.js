@@ -576,7 +576,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
         type: "purchase",
         amount: -Number(plan.capturedAmount),
         currency: String(order.currency),
-        description: "خصم تلقائي بعد تأكيد AlayhamCell إتمام الشحن",
+        description: "خصم مبلغ الشحن",
         relatedOrderId: orderId,
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         createdBy: "alayhamcell-auto"

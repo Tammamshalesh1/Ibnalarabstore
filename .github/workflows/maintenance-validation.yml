@@ -73,7 +73,7 @@ jobs:
           node -e 'const a=require("./npm-audit.json"); for (const [name,v] of Object.entries(a.vulnerabilities || {})) { const via=(v.via || []).map(x => typeof x === "string" ? x : [x.name,x.title,x.range,x.url].filter(Boolean).join(" | ")); console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via})); }'
 
       - name: Install Firebase CLI for local emulator tests
-        run: npm install --global firebase-tools
+        run: npm install --global firebase-tools@15.34.2
 
       - name: Install backend dependencies for HTTP integration
         run: npm install --no-save --no-package-lock --ignore-scripts

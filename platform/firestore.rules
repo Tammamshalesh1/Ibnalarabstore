@@ -431,23 +431,25 @@ service cloud.firestore {
     function validOwnerWalletReservation(uid) {
       let orderId = request.resource.data.get('lastReservationOrderId', '');
       let orderPath = /databases/$(database)/documents/orders/$(orderId);
-      let orderAfter = getAfter(orderPath).data;
       let oldReserved = resource.data.get('reservedBalances', {});
       let newReserved = request.resource.data.get('reservedBalances', {});
+      // Guard getAfter(...).data before dereferencing it. During a multi-document
+      // transaction, the order must be present in the post-write view.
       return orderId is string
         && orderId.size() > 0
+        && existsAfter(orderPath)
         && !exists(orderPath)
-        && orderAfter.userId == uid
-        && orderAfter.status == 'pending'
-        && orderAfter.reservationStatus == 'held'
-        && orderAfter.reservedAmount == orderAfter.amount
-        && orderAfter.amount is number
-        && orderAfter.amount > 0
-        && orderAfter.currency in ['TRY','USD','SYP']
-        && currencyAmount(newReserved, orderAfter.currency) == currencyAmount(oldReserved, orderAfter.currency) + orderAfter.amount
-        && newReserved.get('TRY', 0) == oldReserved.get('TRY', 0) + (orderAfter.currency == 'TRY' ? orderAfter.amount : 0)
-        && newReserved.get('USD', 0) == oldReserved.get('USD', 0) + (orderAfter.currency == 'USD' ? orderAfter.amount : 0)
-        && newReserved.get('SYP', 0) == oldReserved.get('SYP', 0) + (orderAfter.currency == 'SYP' ? orderAfter.amount : 0)
+        && getAfter(orderPath).data.userId == uid
+        && getAfter(orderPath).data.status == 'pending'
+        && getAfter(orderPath).data.reservationStatus == 'held'
+        && getAfter(orderPath).data.reservedAmount == getAfter(orderPath).data.amount
+        && getAfter(orderPath).data.amount is number
+        && getAfter(orderPath).data.amount > 0
+        && getAfter(orderPath).data.currency in ['TRY','USD','SYP']
+        && currencyAmount(newReserved, getAfter(orderPath).data.currency) == currencyAmount(oldReserved, getAfter(orderPath).data.currency) + getAfter(orderPath).data.amount
+        && newReserved.get('TRY', 0) == oldReserved.get('TRY', 0) + (getAfter(orderPath).data.currency == 'TRY' ? getAfter(orderPath).data.amount : 0)
+        && newReserved.get('USD', 0) == oldReserved.get('USD', 0) + (getAfter(orderPath).data.currency == 'USD' ? getAfter(orderPath).data.amount : 0)
+        && newReserved.get('SYP', 0) == oldReserved.get('SYP', 0) + (getAfter(orderPath).data.currency == 'SYP' ? getAfter(orderPath).data.amount : 0)
         && newReserved.get('TRY', 0) is number
         && newReserved.get('USD', 0) is number
         && newReserved.get('SYP', 0) is number
@@ -455,10 +457,10 @@ service cloud.firestore {
         && newReserved.get('USD', 0) >= 0
         && newReserved.get('SYP', 0) >= 0
         && (resource.data.get('walletType', 'prepaid') == 'prepaid'
-          ? currencyAmount(newReserved, orderAfter.currency) <= currencyAmount(resource.data.get('balances', {}), orderAfter.currency)
+          ? currencyAmount(newReserved, getAfter(orderPath).data.currency) <= currencyAmount(resource.data.get('balances', {}), getAfter(orderPath).data.currency)
           : resource.data.get('walletType', '') == 'postpaid'
-            && orderAfter.currency == resource.data.get('creditLimitCurrency', 'TRY')
-            && currencyAmount(newReserved, orderAfter.currency) + currencyAmount(resource.data.get('debts', {}), orderAfter.currency) <= resource.data.get('creditLimit', 0));
+            && getAfter(orderPath).data.currency == resource.data.get('creditLimitCurrency', 'TRY')
+            && currencyAmount(newReserved, getAfter(orderPath).data.currency) + currencyAmount(resource.data.get('debts', {}), getAfter(orderPath).data.currency) <= resource.data.get('creditLimit', 0));
     }
 
     match /supplierOrderLocks/{lockId} {

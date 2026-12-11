@@ -115,8 +115,12 @@ test("wallet transaction history is private to its owner and administrators", as
       uid: "admin-1", email: "admin@example.com", role: "admin"
     });
   });
-  await assertSucceeds(getDoc(doc(testEnv.authenticatedContext("customer-1").firestore(), "walletTransactions", "private-ledger-entry")));
-  await assertFails(getDoc(doc(testEnv.authenticatedContext("customer-2").firestore(), "walletTransactions", "private-ledger-entry")));
+  const ownerDb = testEnv.authenticatedContext("customer-1").firestore();
+  const otherDb = testEnv.authenticatedContext("customer-2").firestore();
+  await assertSucceeds(getDoc(doc(ownerDb, "walletTransactions", "private-ledger-entry")));
+  await assertSucceeds(getDocs(query(collection(ownerDb, "walletTransactions"), where("userId", "==", "customer-1"))));
+  await assertFails(getDoc(doc(otherDb, "walletTransactions", "private-ledger-entry")));
+  await assertFails(getDocs(query(collection(otherDb, "walletTransactions"), where("userId", "==", "customer-1"))));
   await assertSucceeds(getDoc(doc(testEnv.authenticatedContext("admin-1").firestore(), "walletTransactions", "private-ledger-entry")));
 });
 

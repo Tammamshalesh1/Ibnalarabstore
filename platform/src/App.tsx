@@ -9,7 +9,7 @@ import FaqPage from "./FaqPage";
 import ApprovedAlayhamCatalog from "./ApprovedAlayhamCatalog";
 import {
   addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, runTransaction, writeBatch
+  serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction, writeBatch
 } from "firebase/firestore";
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
@@ -22,7 +22,7 @@ type Service = { id: string; name: string; category: string; storeCategory?: str
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
-type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; createdAt?: any };
+type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; serviceName?: string; displayId?: number | string; balanceBefore?: number; balanceAfter?: number; debtBefore?: number; debtAfter?: number; amountAppliedToDebt?: number; relatedRequestId?: string; relatedOrderId?: string; createdAt?: any };
 type UserNotification = { id: string; title: string; message: string; kind: string; read?: boolean; createdAt?: any };
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 type CategoryImages = Record<string, string>;
@@ -60,6 +60,9 @@ const istanbulDayKey = (date = new Date()) => {
 };
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
+const walletDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date).replace(",", "") : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
+const walletTransactionTitle = (t: WalletTransaction) => t.type === "payment" ? "Payment ID : " + (t.displayId ?? t.relatedRequestId ?? t.id.slice(0, 8)) : t.type === "admin_credit" ? (t.displayId ? "قيد " + t.displayId : "قيد إضافة رصيد") : t.type === "purchase" ? (t.serviceName || t.description || "عملية شحن") : (t.description || "حركة محفظة");
+const walletSignedAmount = (t: WalletTransaction) => (t.amount > 0 ? "+" : "") + unitMoney(t.amount, t.currency);
 const convertWalletCurrencyAmount = (amount: number, from: string, to: string, rates: { usdToTry?: number; usdToSyp?: number }) => {
   const perUsd: Record<string, number> = { USD: 1, TRY: Number(rates.usdToTry), SYP: Number(rates.usdToSyp) };
   if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(perUsd[from]) || !Number.isFinite(perUsd[to]) || perUsd[from] <= 0 || perUsd[to] <= 0) return null;
@@ -197,6 +200,12 @@ export default function App() {
   const [walletData, setWalletData] = useState<Wallet>({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } });
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
+  const [walletTransactionsCursor, setWalletTransactionsCursor] = useState<any>(null);
+  const [walletTransactionsHasMore, setWalletTransactionsHasMore] = useState(false);
+  const [adminWalletData, setAdminWalletData] = useState<Wallet>({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } });
+  const [adminWalletTransactions, setAdminWalletTransactions] = useState<WalletTransaction[]>([]);
+  const [adminWalletTransactionsCursor, setAdminWalletTransactionsCursor] = useState<any>(null);
+  const [adminWalletTransactionsHasMore, setAdminWalletTransactionsHasMore] = useState(false);
   const [walletUsers, setWalletUsers] = useState<Profile[]>([]);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositCurrency, setDepositCurrency] = useState("TRY");
@@ -418,10 +427,12 @@ export default function App() {
       cleanups.push(onSnapshot(doc(db, "wallets", user.uid), snap =>
         setWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } }),
         e => setError("تعذر تحميل المحفظة: " + e.message)));
-      cleanups.push(onSnapshot(query(collection(db, "walletTransactions"), where("userId", "==", user.uid), limit(50)), snap =>
-        setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction))),
-        e => setError("تعذر تحميل سجل المحفظة: " + e.message)));
-    } else setWalletTransactions([]);
+      cleanups.push(onSnapshot(query(collection(db, "walletTransactions"), where("userId", "==", user.uid), orderBy("createdAt", "desc"), limit(50)), snap => {
+        setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction)));
+        setWalletTransactionsCursor(snap.docs[snap.docs.length - 1] || null);
+        setWalletTransactionsHasMore(snap.docs.length === 50);
+      }, e => setError("تعذر تحميل سجل المحفظة: " + e.message)));
+    } else { setWalletTransactions([]); setWalletTransactionsCursor(null); setWalletTransactionsHasMore(false); }
 
     if (notificationOpen) {
       cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc"), limit(50)), snap =>
@@ -534,6 +545,24 @@ export default function App() {
     }
     return () => cleanups.forEach(unsubscribe => unsubscribe());
   }, [user, profile?.role, adminTab]);
+
+  useEffect(() => {
+    if (!user || profile?.role !== "admin" || adminTab !== "wallets" || !walletTarget) {
+      setAdminWalletData({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } });
+      setAdminWalletTransactions([]);
+      return;
+    }
+    const walletRef = doc(db, "wallets", walletTarget);
+    const ledgerQuery = query(collection(db, "walletTransactions"), where("userId", "==", walletTarget), orderBy("createdAt", "desc"), limit(50));
+    const stopWallet = onSnapshot(walletRef, snap => { const data = snap.exists() ? snap.data() as Wallet : { walletType: "prepaid" as const, creditLimit: 0, creditLimitCurrency: "TRY", balances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } }; setAdminWalletData(data); setWalletTypeEdit(data.walletType || "prepaid"); setWalletCreditLimit(String(data.creditLimit || 0)); setWalletCreditCurrency(data.creditLimitCurrency || "TRY"); }, e => setError("تعذر تحميل بيانات المحفظة المحددة: " + e.message));
+    setAdminWalletTransactions([]); setAdminWalletTransactionsCursor(null); setAdminWalletTransactionsHasMore(false);
+    const stopLedger = onSnapshot(ledgerQuery, snap => {
+      setAdminWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction)));
+      setAdminWalletTransactionsCursor(snap.docs[snap.docs.length - 1] || null);
+      setAdminWalletTransactionsHasMore(snap.docs.length === 50);
+    }, e => setError("تعذر تحميل سجل المحفظة المحددة: " + e.message));
+    return () => { stopWallet(); stopLedger(); };
+  }, [user, profile?.role, adminTab, walletTarget]);
 
   useEffect(() => {
     setCustomerName(profile?.customerName || profile?.displayName || "");
@@ -1946,20 +1975,25 @@ export default function App() {
           const wallet = walletSnap.exists() ? walletSnap.data() : {};
           const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
           const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-          if ((wallet.walletType || "prepaid") === "postpaid") {
-            const due = Number(debts[deposit.currency] || 0);
-            const paid = Math.min(due, Number(deposit.amount));
-            debts[deposit.currency] = due - paid;
-            balances[deposit.currency] = Number(balances[deposit.currency] || 0) + Number(deposit.amount) - paid;
-          } else {
-            balances[deposit.currency] = Number(balances[deposit.currency] || 0) + Number(deposit.amount);
-          }
+          const amount = Number(deposit.amount);
+          const debtBefore = Number(debts[deposit.currency] || 0);
+          const balanceBefore = Number(balances[deposit.currency] || 0);
+          const paid = (wallet.walletType || "prepaid") === "postpaid" ? Math.min(debtBefore, amount) : 0;
+          const remainder = amount - paid;
+          if (paid > 0) debts[deposit.currency] = debtBefore - paid;
+          if (remainder > 0) balances[deposit.currency] = balanceBefore + remainder;
           const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
           const sameDay = previousStats.dateKey === istanbulDayKey();
           tx.set(statsRef, { dateKey: istanbulDayKey(), deposits: (sameDay ? Number(previousStats.deposits || 0) : 0) + 1, shipments: sameDay ? Number(previousStats.shipments || 0) : 0 });
           tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
-          const ledgerRef = doc(collection(db, "walletTransactions"));
-          tx.set(ledgerRef, { userId: deposit.userId, type: "deposit", amount: Number(deposit.amount), currency: deposit.currency, description: "اعتماد طلب إيداع", relatedRequestId: r.id, createdAt: serverTimestamp(), createdBy: user!.uid });
+          if (paid > 0) {
+            const paymentRef = doc(collection(db, "walletTransactions"));
+            tx.set(paymentRef, { userId: deposit.userId, type: "payment", amount: -paid, currency: deposit.currency, description: "سداد دين من دفعة العميل", displayId: deposit.displayId ?? r.displayId ?? r.id, amountAppliedToDebt: paid, balanceBefore, balanceAfter: balanceBefore, debtBefore, debtAfter: debtBefore - paid, relatedRequestId: r.id, createdAt: serverTimestamp(), createdBy: user!.uid });
+          }
+          if (remainder > 0) {
+            const ledgerRef = doc(collection(db, "walletTransactions"));
+            tx.set(ledgerRef, { userId: deposit.userId, type: "deposit", amount: remainder, currency: deposit.currency, description: "رصيد متبقٍ بعد تسديد الدين", displayId: deposit.displayId ?? r.displayId, balanceBefore, balanceAfter: balanceBefore + remainder, debtBefore: debtBefore - paid, debtAfter: debtBefore - paid, relatedRequestId: r.id, createdAt: serverTimestamp(), createdBy: user!.uid });
+          }
         }
         tx.update(depositRef, { status: decision, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
         if (lockSnap.exists() && lockSnap.data().requestId === r.id) tx.delete(lockRef);
@@ -1987,6 +2021,8 @@ export default function App() {
         const wallet = walletSnap.exists() ? walletSnap.data() : {};
         const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
         const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+        const balanceBefore = Number(balances[walletAddCurrency] || 0);
+        const debtBefore = Number(debts[walletAddCurrency] || 0);
         let appliedToDebt = 0;
         if ((wallet.walletType || "prepaid") === "postpaid") {
           const due = Number(debts[walletAddCurrency] || 0);
@@ -1996,7 +2032,7 @@ export default function App() {
         balances[walletAddCurrency] = Number(balances[walletAddCurrency] || 0) + amount - appliedToDebt;
         tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
         const ledgerRef = doc(collection(db, "walletTransactions"));
-        tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? `إضافة من الإدارة؛ سداد دين ${appliedToDebt} ${walletAddCurrency} وإضافة المتبقي للرصيد` : "إضافة رصيد من الإدارة", createdAt: serverTimestamp(), createdBy: user!.uid });
+        tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
       });
       setWalletAddAmount("");
       setNotice("تمت إضافة الرصيد. إذا كانت المحفظة آجلة فسيُسدد الدين أولاً ثم يضاف المتبقي كرصيد متاح.");
@@ -2004,6 +2040,27 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  async function loadMoreWalletTransactions() {
+    if (!user || !walletTransactionsCursor || !walletTransactionsHasMore) return;
+    try {
+      const next = await getDocs(query(collection(db, "walletTransactions"), where("userId", "==", user.uid), orderBy("createdAt", "desc"), startAfter(walletTransactionsCursor), limit(50)));
+      const items = next.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction));
+      setWalletTransactions(previous => { const seen = new Set(previous.map(item => item.id)); return [...previous, ...items.filter(item => !seen.has(item.id))]; });
+      setWalletTransactionsCursor(next.docs[next.docs.length - 1] || walletTransactionsCursor);
+      setWalletTransactionsHasMore(next.docs.length === 50);
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل بقية سجل المحفظة"); }
+  }
+
+  async function loadMoreAdminWalletTransactions() {
+    if (!walletTarget || !adminWalletTransactionsCursor || !adminWalletTransactionsHasMore) return;
+    try {
+      const next = await getDocs(query(collection(db, "walletTransactions"), where("userId", "==", walletTarget), orderBy("createdAt", "desc"), startAfter(adminWalletTransactionsCursor), limit(50)));
+      const items = next.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction));
+      setAdminWalletTransactions(previous => { const seen = new Set(previous.map(item => item.id)); return [...previous, ...items.filter(item => !seen.has(item.id))]; });
+      setAdminWalletTransactionsCursor(next.docs[next.docs.length - 1] || adminWalletTransactionsCursor);
+      setAdminWalletTransactionsHasMore(next.docs.length === 50);
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل بقية سجل المحفظة المحدد"); }
+  }
     async function saveUserServicePrice(e: React.FormEvent) {
     e.preventDefault();
     const price = Number(pricingAmount);
@@ -2565,9 +2622,15 @@ export default function App() {
           }
           if (settlement.createLedger) {
             const ledgerRef = doc(collection(db, "walletTransactions"));
+            const balanceBefore = Number(wallet.balances?.[order.currency] || 0);
+            const balanceAfter = Number(settlement.walletPatch?.balances?.[order.currency] ?? balanceBefore);
+            const debtBefore = Number(wallet.debts?.[order.currency] || 0);
+            const debtAfter = Number(settlement.walletPatch?.debts?.[order.currency] ?? debtBefore);
             tx.set(ledgerRef, {
               userId: order.userId, type: "purchase", amount: -settlement.capturedAmount, currency: order.currency,
-              description: "خصم مقابل طلب خدمة", relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid
+              description: "خصم مقابل طلب خدمة", serviceName: order.serviceName, displayId: order.displayId,
+              balanceBefore, balanceAfter, debtBefore, debtAfter,
+              relatedOrderId: o.id, createdAt: serverTimestamp(), createdBy: user!.uid
             });
             const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
             const sameDay = previousStats.dateKey === istanbulDayKey();
@@ -2832,7 +2895,7 @@ export default function App() {
       </> : profile?.role === "admin" && adminTab === "wallets" ? <>
         <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته (مسبقة أو آجلة)، وتعيين الحد الائتماني أو إضافة رصيد مباشر.</p>
         <form onSubmit={saveWalletSettings}>
-          <label>اختر المستخدم<select value={walletTarget} onChange={e => setWalletTarget(e.target.value)} required><option value="">اختر حساباً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
+          <label>اختر المستخدم<select value={walletTarget} onChange={e => setWalletTarget(e.target.value)} required><option value="">اختر حساباً</option><option value={user?.uid || ""}>محفظة حساب الإدارة الحالية</option>{walletUsers.filter(u => u.uid !== user?.uid).map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
           <label>نوع المحفظة<select value={walletTypeEdit} onChange={e => setWalletTypeEdit(e.target.value as "prepaid" | "postpaid")}><option value="prepaid">مسبقة الدفع</option><option value="postpaid">آجلة الدفع</option></select></label>
           {walletTypeEdit === "postpaid" && <><label>الحد الائتماني<input type="number" min="0" step="0.01" value={walletCreditLimit} onChange={e => setWalletCreditLimit(e.target.value)} /></label><label>عملة الحد الائتماني<select value={walletCreditCurrency} onChange={e => setWalletCreditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></>}
           <button disabled={busy || !walletTarget}>حفظ إعدادات المحفظة</button>
@@ -2843,6 +2906,12 @@ export default function App() {
           <div className="two"><label>المبلغ<input type="number" min="0.01" max="100000000" step="0.01" value={walletAddAmount} onChange={e => setWalletAddAmount(e.target.value)} required /></label><label>العملة<select value={walletAddCurrency} onChange={e => setWalletAddCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
           <button disabled={busy || !walletTarget}>إضافة الرصيد إلى المحفظة</button>
         </form>
+        {walletTarget && <section className="page-card wallet-card admin-wallet-ledger">
+          <div className="wallet-heading"><div><span className="eyebrow">{walletTarget === user?.uid ? "محفظة الإدارة" : "محفظة العميل المحدد"}</span><h3>ملخص المحفظة</h3></div><span className="status">{adminWalletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
+          <div className="wallet-balances">{["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>الرصيد · {c}</small><strong>{unitMoney(Number(adminWalletData.balances?.[c] || 0),c)}</strong><small>محجوز: {unitMoney(Number(adminWalletData.reservedBalances?.[c] || 0),c)}</small><small>مدين: {unitMoney(Number(adminWalletData.debts?.[c] || 0),c)}</small></div>)}</div>
+          {adminWalletData.walletType === "postpaid" && <p className="muted">الحد الائتماني: {unitMoney(Number(adminWalletData.creditLimit || 0),adminWalletData.creditLimitCurrency || "TRY")} · عملة الحد: {adminWalletData.creditLimitCurrency || "TRY"}</p>}
+          <h3>ملخص الحركات · آخر 50 حركة</h3><div className="wallet-balances wallet-ledger-summary">{["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>مشتريات · {c}</small><strong>{unitMoney(adminWalletTransactions.filter(t => t.type === "purchase" && t.currency === c).reduce((n,t) => n + Math.abs(Number(t.amount || 0)),0),c)}</strong><small>وارد: {unitMoney(adminWalletTransactions.filter(t => t.currency === c && t.amount > 0).reduce((n,t) => n + Number(t.amount || 0),0),c)}</small><small>صادر: {unitMoney(adminWalletTransactions.filter(t => t.currency === c && t.amount < 0).reduce((n,t) => n + Math.abs(Number(t.amount || 0)),0),c)}</small><small>مدين: {unitMoney(Number(adminWalletData.debts?.[c] || 0),c)}</small></div>)}</div><h3>سجل عمليات المحفظة</h3>{adminWalletTransactions.length ? adminWalletTransactions.map(t => <div className="wallet-history wallet-ledger-row" key={t.id}><div><b>{walletTransactionTitle(t)}</b><small>{walletDateTime(t.createdAt)}</small>{(t.balanceBefore !== undefined || t.balanceAfter !== undefined) && <small><s>{t.balanceBefore !== undefined ? unitMoney(t.balanceBefore,t.currency) : "—"}</s> → {t.balanceAfter !== undefined ? unitMoney(t.balanceAfter,t.currency) : "—"}</small>}{t.description && <small>{t.description}</small>}</div><strong className={t.amount < 0 ? "wallet-amount-out" : "wallet-amount-in"}>{walletSignedAmount(t)}</strong></div>) : <p className="muted">لا توجد حركات مسجلة لهذا الحساب.</p>}{adminWalletTransactionsHasMore && <button type="button" className="secondary small" onClick={() => void loadMoreAdminWalletTransactions()}>تحميل 50 حركة إضافية</button>}
+        </section>}
       </> : <>
         {customerPage === "about" && <section className="page-card about-page"><span className="eyebrow">İbnalarabstore</span><h3>من نحن</h3><p>ابن العرب ستور منصة إلكترونية للشحن والخدمات الرقمية، تهدف إلى تسهيل وصول العملاء إلى الخدمات والمنتجات الرقمية من خلال حساب واحد.</p><p>توفر المنصة كتالوجاً للخدمات، ومحفظة متعددة العملات، وإمكانية إرسال طلبات الإيداع ومتابعة طلبات الشحن من داخل الحساب.</p><p>تُراجع طلبات الإيداع من الإدارة قبل إضافة الرصيد، وتظهر حالة الطلبات وسجل العمليات ضمن حساب العميل.</p><p className="muted">للاستفسارات أو المساعدة، يمكن التواصل مع الإدارة مباشرة عبر زر واتساب الموجود في القائمة الجانبية.</p><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer">تواصل مع الإدارة عبر واتساب</a><button type="button" className="secondary" onClick={() => {setCustomerPage("home");setMenuOpen(false);}}>العودة إلى الرئيسية</button></section>}
         {customerPage === "home" && <>
@@ -2889,10 +2958,14 @@ export default function App() {
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => {
             const balance = Number(walletData.balances?.[c] || 0);
             const reserved = Number(walletData.reservedBalances?.[c] || 0);
-            return <div className="wallet-balance" key={c}><small>{c}</small><strong>{money(balance,c)}</strong><small>محجوز: {money(reserved,c)}</small><small>متاح: {money(Math.max(0,balance-reserved),c)}</small></div>;
+            return <div className="wallet-balance" key={c}><small>{c}</small><strong>{unitMoney(balance,c)}</strong><small>محجوز: {unitMoney(reserved,c)}</small><small>متاح: {unitMoney(Math.max(0,balance-reserved),c)}</small></div>;
           })}</div>
-          {walletData.walletType === "postpaid" && <p className="muted">الحد الائتماني: {money(Number(walletData.creditLimit || 0), walletData.creditLimitCurrency || "TRY")} · المستحق: {money(Number(walletData.debts?.[walletData.creditLimitCurrency || "TRY"] || 0), walletData.creditLimitCurrency || "TRY")}</p>}
-          <h3>سجل حركات المحفظة</h3>{walletTransactions.length ? walletTransactions.map(t => <div className="wallet-history" key={t.id}><span>{t.description || "حركة رصيد"}</span><b>{money(t.amount,t.currency)}</b></div>) : <p className="muted">لا توجد حركات مالية بعد.</p>}
+          {walletData.walletType === "postpaid" && <p className="muted">الحد الائتماني: {unitMoney(Number(walletData.creditLimit || 0), walletData.creditLimitCurrency || "TRY")} · المستحق: {unitMoney(Number(walletData.debts?.[walletData.creditLimitCurrency || "TRY"] || 0), walletData.creditLimitCurrency || "TRY")}</p>}
+          <h3>ملخص الحركات · آخر 50 حركة</h3>
+          <div className="wallet-balances wallet-ledger-summary">
+            {["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>إجمالي المشتريات · {c}</small><strong>{unitMoney(walletTransactions.filter(t => t.type === "purchase" && t.currency === c).reduce((n,t) => n + Math.abs(Number(t.amount || 0)),0),c)}</strong><small>الوارد: {unitMoney(walletTransactions.filter(t => t.currency === c && t.amount > 0).reduce((n,t) => n + Number(t.amount || 0),0),c)}</small><small>الصادر: {unitMoney(walletTransactions.filter(t => t.currency === c && t.amount < 0).reduce((n,t) => n + Math.abs(Number(t.amount || 0)),0),c)}</small><small>مدين: {unitMoney(Number(walletData.debts?.[c] || 0),c)}</small></div>)}
+          </div>
+          <h3>سجل عمليات المحفظة</h3>{walletTransactions.length ? walletTransactions.map(t => <div className="wallet-history wallet-ledger-row" key={t.id}><div><b>{walletTransactionTitle(t)}</b><small>{walletDateTime(t.createdAt)}</small>{(t.balanceBefore !== undefined || t.balanceAfter !== undefined) && <small><s>{t.balanceBefore !== undefined ? unitMoney(t.balanceBefore,t.currency) : "—"}</s> → {t.balanceAfter !== undefined ? unitMoney(t.balanceAfter,t.currency) : "—"}</small>}{t.description && <small>{t.description}</small>}</div><strong className={t.amount < 0 ? "wallet-amount-out" : "wallet-amount-in"}>{walletSignedAmount(t)}</strong></div>) : <p className="muted">لا توجد حركات مالية بعد.</p>}{walletTransactionsHasMore && <button type="button" className="secondary small" onClick={() => void loadMoreWalletTransactions()}>تحميل 50 حركة إضافية</button>}<p className="muted wallet-ledger-footnote">الإجماليات محسوبة من الحركات المحمّلة حتى الآن.</p>
         </section>}
         {customerPage === "deposit" && <section className="page-card"><h3>إضافة رصيد</h3><p className="muted">أرسل طلب الإيداع وسيتم مراجعته من الإدارة قبل إضافة الرصيد.</p>
           {depositRequests.some(r => r.status === "pending") ? <div className="notice"><strong>لديك طلب إيداع قيد المراجعة.</strong><p>لا يمكنك إرسال طلب جديد قبل أن تقبل الإدارة طلبك الحالي أو ترفضه. تابع حالة طلبك أدناه.</p></div> : <form onSubmit={submitDepositRequest}>

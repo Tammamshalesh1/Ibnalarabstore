@@ -454,7 +454,8 @@ service cloud.firestore {
       allow create: if isAdmin()
         && request.resource.data.keys().hasOnly([
           'userId','type','amount','currency','description','createdAt','createdBy',
-          'relatedRequestId','relatedOrderId','amountAppliedToDebt'
+          'relatedRequestId','relatedOrderId','amountAppliedToDebt','displayId','serviceName',
+          'balanceBefore','balanceAfter','debtBefore','debtAfter'
         ])
         && request.resource.data.userId is string
         && request.resource.data.userId.size() > 0
@@ -472,7 +473,13 @@ service cloud.firestore {
         && (!('relatedRequestId' in request.resource.data) || request.resource.data.relatedRequestId is string)
         && (!('relatedOrderId' in request.resource.data) || request.resource.data.relatedOrderId is string)
         && (!('amountAppliedToDebt' in request.resource.data) ||
-          (request.resource.data.amountAppliedToDebt is number && request.resource.data.amountAppliedToDebt >= 0));
+          (request.resource.data.amountAppliedToDebt is number && request.resource.data.amountAppliedToDebt >= 0))
+        && (!('displayId' in request.resource.data) || (request.resource.data.displayId is int || request.resource.data.displayId is string))
+        && (!('serviceName' in request.resource.data) || (request.resource.data.serviceName is string && request.resource.data.serviceName.size() <= 160))
+        && (!('balanceBefore' in request.resource.data) || (request.resource.data.balanceBefore is number && request.resource.data.balanceBefore >= 0))
+        && (!('balanceAfter' in request.resource.data) || (request.resource.data.balanceAfter is number && request.resource.data.balanceAfter >= 0))
+        && (!('debtBefore' in request.resource.data) || (request.resource.data.debtBefore is number && request.resource.data.debtBefore >= 0))
+        && (!('debtAfter' in request.resource.data) || (request.resource.data.debtAfter is number && request.resource.data.debtAfter >= 0));
       allow update, delete: if false;
     }
 

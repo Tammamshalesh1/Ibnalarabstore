@@ -17,16 +17,30 @@ service cloud.firestore {
           ? getAfter(/databases/$(database)/documents/depositRequests/$(targetId)).data.displayId == counterValue
             && getAfter(/databases/$(database)/documents/depositRequests/$(targetId)).data.userId == request.auth.uid
           : counterId == 'orders'
-            && getAfter(/databases/$(database)/documents/orders/$(targetId)).data.displayId == counterValue
-            && getAfter(/databases/$(database)/documents/orders/$(targetId)).data.userId == request.auth.uid;
+            && orderCounterTargetMatches(counterValue, targetId);
     }
 
-    function counterValueAdvanced(counterId) {
+    function orderCounterTargetMatches(counterValue, targetId) {
+      let orderAfter = getAfter(/databases/$(database)/documents/orders/$(targetId)).data;
+      return orderAfter.displayId == counterValue
+        && orderAfter.userId == request.auth.uid;
+    }
+
+    function counterValueAdvanced(counterId, targetId) {
       let counterPath = /databases/$(database)/documents/counters/$(counterId);
+      let counterExists = exists(counterPath);
+      let counterAfter = getAfter(counterPath).data;
       return existsAfter(counterPath)
-        && (exists(counterPath)
-          ? getAfter(counterPath).data.value == get(counterPath).data.value + 1
-          : getAfter(counterPath).data.value == (counterId == 'accounts' ? 100 : counterId == 'deposits' ? 1000 : 500));
+        && (counterExists
+          ? counterAfter.value == get(counterPath).data.value + 1
+          : counterAfter.value == (counterId == 'accounts' ? 100 : counterId == 'deposits' ? 1000 : 500))
+        && counterTargetMatches(counterId, counterAfter.value, targetId);
+    }
+
+    function counterMetadataMatches(counterId, counterValue) {
+      let metadata = getAfter(/databases/$(database)/documents/counterMetadata/$(counterId)).data;
+      return metadata.lastDocumentId is string
+        && counterTargetMatches(counterId, counterValue, metadata.lastDocumentId);
     }
 
     match /counters/{counterId} {
@@ -42,16 +56,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['value','updatedAt'])
         && request.resource.data.value is int
         && request.resource.data.value == (counterId == 'accounts' ? 100 : counterId == 'deposits' ? 1000 : 500)
-        && existsAfter(/databases/$(database)/documents/counterMetadata/$(counterId))
-        && counterTargetMatches(counterId, request.resource.data.value, getAfter(/databases/$(database)/documents/counterMetadata/$(counterId)).data.lastDocumentId);
+        && counterMetadataMatches(counterId, request.resource.data.value);
       allow update: if signedIn()
         && counterId in ['accounts','deposits','orders']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value','updatedAt','lastDocumentId'])
         && request.resource.data.keys().hasOnly(['value','updatedAt'])
         && request.resource.data.value is int
         && request.resource.data.value == resource.data.value + 1
-        && existsAfter(/databases/$(database)/documents/counterMetadata/$(counterId))
-        && counterTargetMatches(counterId, request.resource.data.value, getAfter(/databases/$(database)/documents/counterMetadata/$(counterId)).data.lastDocumentId);
+        && counterMetadataMatches(counterId, request.resource.data.value);
       allow delete: if false;
     }
 
@@ -61,8 +73,7 @@ service cloud.firestore {
         && counterId in ['accounts','deposits','orders']
         && request.resource.data.keys().hasOnly(['lastDocumentId','updatedAt'])
         && request.resource.data.lastDocumentId is string
-        && counterValueAdvanced(counterId)
-        && counterTargetMatches(counterId, getAfter(/databases/$(database)/documents/counters/$(counterId)).data.value, request.resource.data.lastDocumentId);
+        && counterValueAdvanced(counterId, request.resource.data.lastDocumentId);
       allow delete: if false;
     }
 
@@ -504,10 +515,10 @@ service cloud.firestore {
     match /wallets/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isAdmin() && validWalletDocument();
-      allow update: if (isAdmin() && validWalletDocument())
-        || (isOwner(uid)
+      allow update: if (isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservedBalances','lastReservationOrderId','updatedAt'])
-          && validOwnerWalletReservation(uid));
+          && validOwnerWalletReservation(uid))
+        || (isAdmin() && validWalletDocument());
       allow delete: if false;
     }
 

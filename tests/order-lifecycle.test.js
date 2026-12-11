@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const {
   planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus,
   extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, planSupplierStatusTransition,
-  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup
+  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup, istanbulDayKey
 } = require("../order-lifecycle.cjs");
 
 const wallet = () => ({
@@ -318,6 +318,25 @@ test("unknown explicit status records still block an unrelated known result", ()
     { order_id: "ID_other", status: "accept" }
   ] };
   assert.equal(normalizeSupplierResponseStatus(payload, "missing-id"), "unknown");
+});
+
+test("supplier successful/completed result words normalize to accepted", () => {
+  for (const value of ["successful", "completed", "complete", "finished", "succeeded", "accepted", "done"]) {
+    assert.equal(normalizeSupplierStatus(value), "accept", value);
+  }
+});
+
+test("Istanbul day key uses Turkey local calendar date across UTC midnight", () => {
+  assert.equal(istanbulDayKey(new Date("2026-12-11T21:30:00.000Z")), "2026-12-12");
+  assert.equal(istanbulDayKey(new Date("2026-12-11T20:30:00.000Z")), "2026-12-11");
+});
+
+test("supplier playerId resolves Arabic player/user ID parameter labels", () => {
+  for (const key of ["الآيدي", "الايدي", "الاي دي", "معرف اللاعب", "رقم اللاعب", "معرف المستخدم"]) {
+    assert.equal(resolveSupplierPlayerId("", { [key]: "1720501" }), "1720501", key);
+  }
+  assert.equal(resolveSupplierPlayerId("", { unrelated: "1720501" }), "");
+  assert.equal(resolveSupplierPlayerId("explicit-target", { "الآيدي": "other" }), "explicit-target");
 });
 
 test("supplier playerId falls back to USER_ID when the customer form uses a named parameter", () => {

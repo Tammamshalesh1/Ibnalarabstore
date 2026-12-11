@@ -68,7 +68,7 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
 
 function normalizeSupplierStatus(status) {
   const value = String(status || "").trim().toLowerCase();
-  if (["accepted", "done"].includes(value)) return "accept";
+  if (["accepted", "done", "successful", "completed", "complete", "finished", "succeeded"].includes(value)) return "accept";
   if (["rejected", "fail"].includes(value)) return "reject";
   return ["accept", "reject", "wait"].includes(value) ? value : "unknown";
 }
@@ -310,6 +310,14 @@ function planOrderSettlement(order, wallet = {}, targetStatus, options = {}) {
 }
 
 
+function istanbulDayKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
 function buildSupplierStatusLookup(orderData = {}) {
   const supplierOrderId = String(orderData.supplierOrderId || "").trim();
   if (supplierOrderId) return { id: supplierOrderId, useUuid: false };
@@ -317,14 +325,30 @@ function buildSupplierStatusLookup(orderData = {}) {
   return orderUuid ? { id: orderUuid, useUuid: true } : null;
 }
 
+function normalizeSupplierParamKey(key) {
+  return String(key || "")
+    .normalize("NFKC")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
 function resolveSupplierPlayerId(target, params = {}) {
   const explicitTarget = String(target || "").trim();
   if (explicitTarget) return explicitTarget;
-  // Some AlayhamCell products expose the customer identifier as USER_ID
-  // instead of the generic target field. Mirror it into playerId while
-  // retaining the original named parameter in the request.
-  for (const key of ["playerId", "player_id", "USER_ID", "user_id", "userId", "uid"]) {
-    const value = String(params?.[key] ?? "").trim();
+
+  // Supplier product definitions may label the player/user identifier in
+  // Arabic (e.g. "الآيدي") rather than the generic playerId/USER_ID field.
+  // Normalize key spelling only; never guess from arbitrary parameter values.
+  const acceptedKeys = new Set([
+    "playerid", "userid", "uid",
+    "الايدي", "الاي دي", "معرفاللاعب", "رقماللاعب",
+    "معرفالمستخدم", "رقمالمستخدم"
+  ].map(normalizeSupplierParamKey));
+  for (const [key, rawValue] of Object.entries(params || {})) {
+    if (!acceptedKeys.has(normalizeSupplierParamKey(key))) continue;
+    const value = String(rawValue ?? "").trim();
     if (value) return value;
   }
   return "";
@@ -345,5 +369,6 @@ module.exports = {
   planOrderSettlement,
   shouldDispatchSupplierOrder,
   resolveSupplierPlayerId,
-  buildSupplierStatusLookup
+  buildSupplierStatusLookup,
+  istanbulDayKey
 };

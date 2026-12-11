@@ -61,7 +61,7 @@ const istanbulDayKey = (date = new Date()) => {
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const walletDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date).replace(",", "") : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
-const walletTransactionTitle = (t: WalletTransaction) => t.type === "payment" ? "Payment ID : " + (t.displayId ?? t.relatedRequestId ?? t.id.slice(0, 8)) : t.type === "admin_credit" ? "قيد " + (t.displayId ?? t.id.slice(0, 8)) : t.type === "purchase" ? (t.description || "عملية شحن") : (t.description || "حركة محفظة");
+const walletTransactionTitle = (t: WalletTransaction) => t.type === "payment" ? "Payment ID : " + (t.displayId ?? t.relatedRequestId ?? t.id.slice(0, 8)) : t.type === "admin_credit" ? (t.displayId ? "قيد " + t.displayId : "قيد إضافة رصيد") : t.type === "purchase" ? (t.description || "عملية شحن") : (t.description || "حركة محفظة");
 const walletSignedAmount = (t: WalletTransaction) => (t.amount > 0 ? "+" : "") + unitMoney(t.amount, t.currency);
 const convertWalletCurrencyAmount = (amount: number, from: string, to: string, rates: { usdToTry?: number; usdToSyp?: number }) => {
   const perUsd: Record<string, number> = { USD: 1, TRY: Number(rates.usdToTry), SYP: Number(rates.usdToSyp) };
@@ -2920,9 +2920,9 @@ export default function App() {
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => {
             const balance = Number(walletData.balances?.[c] || 0);
             const reserved = Number(walletData.reservedBalances?.[c] || 0);
-            return <div className="wallet-balance" key={c}><small>{c}</small><strong>{money(balance,c)}</strong><small>محجوز: {money(reserved,c)}</small><small>متاح: {money(Math.max(0,balance-reserved),c)}</small></div>;
+            return <div className="wallet-balance" key={c}><small>{c}</small><strong>{unitMoney(balance,c)}</strong><small>محجوز: {unitMoney(reserved,c)}</small><small>متاح: {unitMoney(Math.max(0,balance-reserved),c)}</small></div>;
           })}</div>
-          {walletData.walletType === "postpaid" && <p className="muted">الحد الائتماني: {money(Number(walletData.creditLimit || 0), walletData.creditLimitCurrency || "TRY")} · المستحق: {money(Number(walletData.debts?.[walletData.creditLimitCurrency || "TRY"] || 0), walletData.creditLimitCurrency || "TRY")}</p>}
+          {walletData.walletType === "postpaid" && <p className="muted">الحد الائتماني: {unitMoney(Number(walletData.creditLimit || 0), walletData.creditLimitCurrency || "TRY")} · المستحق: {unitMoney(Number(walletData.debts?.[walletData.creditLimitCurrency || "TRY"] || 0), walletData.creditLimitCurrency || "TRY")}</p>}
           <h3>ملخص الحركات · آخر 50 حركة</h3>
           <div className="wallet-balances wallet-ledger-summary">
             {["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>إجمالي المشتريات · {c}</small><strong>{unitMoney(walletTransactions.filter(t => t.type === "purchase" && t.currency === c).reduce((n,t) => n + Math.abs(Number(t.amount || 0)),0),c)}</strong><small>الوارد: {unitMoney(walletTransactions.filter(t => t.currency === c && t.amount > 0).reduce((n,t) => n + Number(t.amount || 0),0),c)}</small><small>الصادر: {unitMoney(walletTransactions.filter(t => t.currency === c && t.amount < 0).reduce((n,t) => n + Math.abs(Number(t.amount || 0)),0),c)}</small><small>مدين: {unitMoney(Number(walletData.debts?.[c] || 0),c)}</small></div>)}

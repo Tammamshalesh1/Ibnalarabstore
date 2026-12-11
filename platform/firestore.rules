@@ -421,6 +421,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function currencyAmount(amounts, currency) {
+      return currency == 'TRY' ? amounts.get('TRY', 0)
+        : currency == 'USD' ? amounts.get('USD', 0)
+        : currency == 'SYP' ? amounts.get('SYP', 0)
+        : -1;
+    }
+
     function validOwnerWalletReservation(uid) {
       let orderId = request.resource.data.get('lastReservationOrderId', '');
       let orderPath = /databases/$(database)/documents/orders/$(orderId);
@@ -437,7 +444,7 @@ service cloud.firestore {
         && orderAfter.amount is number
         && orderAfter.amount > 0
         && orderAfter.currency in ['TRY','USD','SYP']
-        && newReserved.get(orderAfter.currency, 0) == oldReserved.get(orderAfter.currency, 0) + orderAfter.amount
+        && currencyAmount(newReserved, orderAfter.currency) == currencyAmount(oldReserved, orderAfter.currency) + orderAfter.amount
         && newReserved.get('TRY', 0) == oldReserved.get('TRY', 0) + (orderAfter.currency == 'TRY' ? orderAfter.amount : 0)
         && newReserved.get('USD', 0) == oldReserved.get('USD', 0) + (orderAfter.currency == 'USD' ? orderAfter.amount : 0)
         && newReserved.get('SYP', 0) == oldReserved.get('SYP', 0) + (orderAfter.currency == 'SYP' ? orderAfter.amount : 0)
@@ -448,10 +455,10 @@ service cloud.firestore {
         && newReserved.get('USD', 0) >= 0
         && newReserved.get('SYP', 0) >= 0
         && (resource.data.get('walletType', 'prepaid') == 'prepaid'
-          ? newReserved.get(orderAfter.currency, 0) <= resource.data.get('balances', {}).get(orderAfter.currency, 0)
+          ? currencyAmount(newReserved, orderAfter.currency) <= currencyAmount(resource.data.get('balances', {}), orderAfter.currency)
           : resource.data.get('walletType', '') == 'postpaid'
             && orderAfter.currency == resource.data.get('creditLimitCurrency', 'TRY')
-            && newReserved.get(orderAfter.currency, 0) + resource.data.get('debts', {}).get(orderAfter.currency, 0) <= resource.data.get('creditLimit', 0));
+            && currencyAmount(newReserved, orderAfter.currency) + currencyAmount(resource.data.get('debts', {}), orderAfter.currency) <= resource.data.get('creditLimit', 0));
     }
 
     match /supplierOrderLocks/{lockId} {

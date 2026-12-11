@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const {
   planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus,
   extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, planSupplierStatusTransition,
-  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId
+  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup
 } = require("../order-lifecycle.cjs");
 
 const wallet = () => ({

@@ -1058,7 +1058,7 @@ export default function App() {
           if (!Number.isFinite(available)) throw new Error("بيانات رصيد المحفظة غير سليمة.");
           if (available + 0.000001 < total) {
             const rates = await rateSnapshot();
-            const candidates = ["USD", "TRY", "SYP"].filter(code => code !== currency);
+            const candidates = currency === "TRY" ? ["SYP", "USD"] : ["USD", "TRY", "SYP"].filter(code => code !== currency);
             const alternative = candidates.map(code => ({ code, amount: convertWalletCurrencyAmount(total, currency, code, rates) }))
               .find(item => item.amount !== null && Number(currencyBalances[item.code] || 0) - reservedFor(item.code) + 0.000001 >= Number(item.amount));
             if (!alternative) {

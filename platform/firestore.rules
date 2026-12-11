@@ -17,16 +17,30 @@ service cloud.firestore {
           ? getAfter(/databases/$(database)/documents/depositRequests/$(targetId)).data.displayId == counterValue
             && getAfter(/databases/$(database)/documents/depositRequests/$(targetId)).data.userId == request.auth.uid
           : counterId == 'orders'
-            && getAfter(/databases/$(database)/documents/orders/$(targetId)).data.displayId == counterValue
-            && getAfter(/databases/$(database)/documents/orders/$(targetId)).data.userId == request.auth.uid;
+            && orderCounterTargetMatches(counterValue, targetId);
     }
 
-    function counterValueAdvanced(counterId) {
+    function orderCounterTargetMatches(counterValue, targetId) {
+      let orderAfter = getAfter(/databases/$(database)/documents/orders/$(targetId)).data;
+      return orderAfter.displayId == counterValue
+        && orderAfter.userId == request.auth.uid;
+    }
+
+    function counterValueAdvanced(counterId, targetId) {
       let counterPath = /databases/$(database)/documents/counters/$(counterId);
+      let counterExists = exists(counterPath);
+      let counterAfter = getAfter(counterPath).data;
       return existsAfter(counterPath)
-        && (exists(counterPath)
-          ? getAfter(counterPath).data.value == get(counterPath).data.value + 1
-          : getAfter(counterPath).data.value == (counterId == 'accounts' ? 100 : counterId == 'deposits' ? 1000 : 500));
+        && (counterExists
+          ? counterAfter.value == get(counterPath).data.value + 1
+          : counterAfter.value == (counterId == 'accounts' ? 100 : counterId == 'deposits' ? 1000 : 500))
+        && counterTargetMatches(counterId, counterAfter.value, targetId);
+    }
+
+    function counterMetadataMatches(counterId, counterValue) {
+      let metadata = getAfter(/databases/$(database)/documents/counterMetadata/$(counterId)).data;
+      return metadata.lastDocumentId is string
+        && counterTargetMatches(counterId, counterValue, metadata.lastDocumentId);
     }
 
     match /counters/{counterId} {
@@ -42,16 +56,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['value','updatedAt'])
         && request.resource.data.value is int
         && request.resource.data.value == (counterId == 'accounts' ? 100 : counterId == 'deposits' ? 1000 : 500)
-        && existsAfter(/databases/$(database)/documents/counterMetadata/$(counterId))
-        && counterTargetMatches(counterId, request.resource.data.value, getAfter(/databases/$(database)/documents/counterMetadata/$(counterId)).data.lastDocumentId);
+        && counterMetadataMatches(counterId, request.resource.data.value);
       allow update: if signedIn()
         && counterId in ['accounts','deposits','orders']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value','updatedAt','lastDocumentId'])
         && request.resource.data.keys().hasOnly(['value','updatedAt'])
         && request.resource.data.value is int
         && request.resource.data.value == resource.data.value + 1
-        && existsAfter(/databases/$(database)/documents/counterMetadata/$(counterId))
-        && counterTargetMatches(counterId, request.resource.data.value, getAfter(/databases/$(database)/documents/counterMetadata/$(counterId)).data.lastDocumentId);
+        && counterMetadataMatches(counterId, request.resource.data.value);
       allow delete: if false;
     }
 
@@ -61,8 +73,7 @@ service cloud.firestore {
         && counterId in ['accounts','deposits','orders']
         && request.resource.data.keys().hasOnly(['lastDocumentId','updatedAt'])
         && request.resource.data.lastDocumentId is string
-        && counterValueAdvanced(counterId)
-        && counterTargetMatches(counterId, getAfter(/databases/$(database)/documents/counters/$(counterId)).data.value, request.resource.data.lastDocumentId);
+        && counterValueAdvanced(counterId, request.resource.data.lastDocumentId);
       allow delete: if false;
     }
 
@@ -238,11 +249,14 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    function orderPricingIsValid() {
-      let servicePath = /databases/$(database)/documents/services/$(request.resource.data.serviceId);
-      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
-      let serviceDoc = get(servicePath).data;
-      let customer = get(userPath).data;
+    function walletCurrencyUsdValue(currency, rates) {
+      return currency == 'USD' ? 1
+        : currency == 'TRY' ? rates.get('usdToTry', 0)
+        : currency == 'SYP' ? rates.get('usdToSyp', 0)
+        : 0;
+    }
+
+    function orderSourcePricingIsValid(serviceDoc, customer) {
       let customPrices = customer.get('customPrices', {});
       let hasCustomPrice = customPrices is map
         && customPrices.keys().hasAny([request.resource.data.serviceId]);
@@ -253,36 +267,86 @@ service cloud.firestore {
       let packagePrice = hasCustomPrice
         ? customPrices[request.resource.data.serviceId]
         : serviceDoc.get('price', 0);
-      return serviceDoc.enabled == true
-        && minimumOrderAmount is number
+      let expectedServiceAmount = customAmount
+        ? (request.resource.data.unitPrice / request.resource.data.exchangeRate + serviceFee < minimumOrderAmount
+          ? minimumOrderAmount
+          : request.resource.data.unitPrice / request.resource.data.exchangeRate + serviceFee)
+        : (packageQuantity is number && packageQuantity >= 1
+          ? (packagePrice / packageQuantity * request.resource.data.quantity + serviceFee < minimumOrderAmount
+            ? minimumOrderAmount
+            : packagePrice / packageQuantity * request.resource.data.quantity + serviceFee)
+          : 0);
+      return minimumOrderAmount is number
         && minimumOrderAmount >= 0
         && serviceFee is number
         && serviceFee >= 0
-        && request.resource.data.serviceFee == serviceFee
+        && packageQuantity is number
+        && packageQuantity >= 1
+        && packageQuantity % 1 == 0
+        && packagePrice is number
+        && packagePrice > 0
+        && packagePrice <= 100000000
+        && request.resource.data.serviceAmount is number
+        && request.resource.data.serviceAmount > 0
+        && request.resource.data.serviceAmount <= 100000000
+        && request.resource.data.serviceAmount >= expectedServiceAmount - 0.000001
+        && request.resource.data.serviceAmount <= expectedServiceAmount + 0.000001
+        && request.resource.data.serviceFee is number
+        && request.resource.data.serviceFee >= serviceFee * request.resource.data.exchangeRate - 0.000001
+        && request.resource.data.serviceFee <= serviceFee * request.resource.data.exchangeRate + 0.000001
+        && (customAmount
+          ? request.resource.data.quantity == 1
+            && request.resource.data.packageQuantity == 1
+            && request.resource.data.unitPrice > 0
+          : request.resource.data.packageQuantity == packageQuantity
+            && request.resource.data.unitPrice * packageQuantity >= packagePrice * request.resource.data.exchangeRate - 0.000001
+            && request.resource.data.unitPrice * packageQuantity <= packagePrice * request.resource.data.exchangeRate + 0.000001);
+    }
+
+    function orderCurrencyConversionIsValid() {
+      let serviceCurrency = request.resource.data.get('serviceCurrency', '');
+      let paymentCurrency = request.resource.data.currency;
+      let serviceAmount = request.resource.data.get('serviceAmount', request.resource.data.amount);
+      let exchangeRate = request.resource.data.get('exchangeRate', 1);
+      let rates = paymentCurrency == serviceCurrency
+        ? {}
+        : get(/databases/$(database)/documents/settings/exchangeRates).data;
+      let sourceRate = paymentCurrency == serviceCurrency ? 1 : walletCurrencyUsdValue(serviceCurrency, rates);
+      let paymentRate = paymentCurrency == serviceCurrency ? 1 : walletCurrencyUsdValue(paymentCurrency, rates);
+      let expectedRate = paymentRate / sourceRate;
+      return paymentCurrency in ['TRY','USD','SYP']
+        && serviceCurrency in ['TRY','USD','SYP']
+        && exchangeRate is number
+        && exchangeRate > 0
+        && exchangeRate <= 1000000
+        && serviceAmount is number
+        && serviceAmount > 0
+        && serviceAmount <= 100000000
+        && sourceRate is number && sourceRate > 0
+        && paymentRate is number && paymentRate > 0
+        && expectedRate > 0
+        && request.resource.data.amount >= serviceAmount * expectedRate
+        && request.resource.data.amount < serviceAmount * expectedRate + 0.010001
+        && exchangeRate * serviceAmount >= request.resource.data.amount - 0.000001
+        && exchangeRate * serviceAmount <= request.resource.data.amount + 0.000001;
+    }
+
+    function orderPricingIsValid() {
+      let servicePath = /databases/$(database)/documents/services/$(request.resource.data.serviceId);
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      let serviceDoc = get(servicePath).data;
+      let customer = get(userPath).data;
+      return serviceDoc.enabled == true
         && request.resource.data.amount is number
         && request.resource.data.amount > 0
         && request.resource.data.amount <= 100000000
         && request.resource.data.unitPrice is number
         && request.resource.data.unitPrice > 0
-        && request.resource.data.currency == serviceDoc.currency
+        && request.resource.data.get('serviceCurrency', serviceDoc.currency) == serviceDoc.currency
+        && orderCurrencyConversionIsValid()
+        && orderSourcePricingIsValid(serviceDoc, customer)
         && request.resource.data.get('estimatedTime', '') == serviceDoc.get('estimatedTime', '')
-        && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '')
-        && (customAmount
-          ? request.resource.data.quantity == 1
-            && request.resource.data.packageQuantity == 1
-            && request.resource.data.amount == request.resource.data.unitPrice + serviceFee
-            && request.resource.data.amount >= minimumOrderAmount
-          : packageQuantity is number
-            && packageQuantity >= 1
-            && packageQuantity % 1 == 0
-            && packagePrice is number
-            && packagePrice > 0
-            && packagePrice <= 100000000
-            && request.resource.data.packageQuantity == packageQuantity
-            && request.resource.data.unitPrice * packageQuantity == packagePrice
-            && request.resource.data.amount == (request.resource.data.unitPrice * request.resource.data.quantity + serviceFee < minimumOrderAmount
-              ? minimumOrderAmount
-              : request.resource.data.unitPrice * request.resource.data.quantity + serviceFee));
+        && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '');
     }
 
     function orderWalletReservationIsValid(orderId) {
@@ -292,17 +356,16 @@ service cloud.firestore {
       let currency = request.resource.data.currency;
       let oldReserved = oldWallet.get('reservedBalances', {});
       let newReserved = newWallet.get('reservedBalances', {});
-      return exists(walletPath)
-        && request.resource.data.reservationStatus == 'held'
+      return request.resource.data.reservationStatus == 'held'
         && request.resource.data.reservedAmount == request.resource.data.amount
         && currency in ['TRY','USD','SYP']
         && newWallet.get('lastReservationOrderId', '') == orderId
-        && newReserved.get(currency, 0) == oldReserved.get(currency, 0) + request.resource.data.amount;
+        && currencyAmount(newReserved, currency) == currencyAmount(oldReserved, currency) + request.resource.data.amount;
     }
 
     match /orders/{orderId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','serviceAmount','serviceCurrency','exchangeRate','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt'])
         && request.resource.data.displayId is int
         && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
         && getAfter(/databases/$(database)/documents/counterMetadata/orders).data.lastDocumentId == orderId
@@ -327,8 +390,6 @@ service cloud.firestore {
         && request.resource.data.target is string
         && request.resource.data.target.size() > 0
         && request.resource.data.serviceId is string
-        && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && orderPricingIsValid();
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       // Administrators may finalize only orders that are currently processing.
@@ -368,37 +429,49 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    function validOwnerWalletReservation(uid) {
-      let orderId = request.resource.data.get('lastReservationOrderId', '');
-      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+    function currencyAmount(amounts, currency) {
+      return currency == 'TRY' ? amounts.get('TRY', 0)
+        : currency == 'USD' ? amounts.get('USD', 0)
+        : currency == 'SYP' ? amounts.get('SYP', 0)
+        : -1;
+    }
+
+    function validReservationOrderAfter(uid, orderPath, oldReserved, newReserved, walletData) {
       let orderAfter = getAfter(orderPath).data;
-      let oldReserved = resource.data.get('reservedBalances', {});
-      let newReserved = request.resource.data.get('reservedBalances', {});
-      return orderId is string
-        && orderId.size() > 0
-        && !exists(orderPath)
-        && orderAfter.userId == uid
+      let currency = orderAfter.currency;
+      return orderAfter.userId == uid
         && orderAfter.status == 'pending'
         && orderAfter.reservationStatus == 'held'
         && orderAfter.reservedAmount == orderAfter.amount
         && orderAfter.amount is number
         && orderAfter.amount > 0
-        && orderAfter.currency in ['TRY','USD','SYP']
-        && newReserved[orderAfter.currency] == oldReserved.get(orderAfter.currency, 0) + orderAfter.amount
-        && newReserved.get('TRY', 0) == oldReserved.get('TRY', 0) + (orderAfter.currency == 'TRY' ? orderAfter.amount : 0)
-        && newReserved.get('USD', 0) == oldReserved.get('USD', 0) + (orderAfter.currency == 'USD' ? orderAfter.amount : 0)
-        && newReserved.get('SYP', 0) == oldReserved.get('SYP', 0) + (orderAfter.currency == 'SYP' ? orderAfter.amount : 0)
+        && currency in ['TRY','USD','SYP']
+        && currencyAmount(newReserved, currency) == currencyAmount(oldReserved, currency) + orderAfter.amount
+        && newReserved.get('TRY', 0) == oldReserved.get('TRY', 0) + (currency == 'TRY' ? orderAfter.amount : 0)
+        && newReserved.get('USD', 0) == oldReserved.get('USD', 0) + (currency == 'USD' ? orderAfter.amount : 0)
+        && newReserved.get('SYP', 0) == oldReserved.get('SYP', 0) + (currency == 'SYP' ? orderAfter.amount : 0)
         && newReserved.get('TRY', 0) is number
         && newReserved.get('USD', 0) is number
         && newReserved.get('SYP', 0) is number
         && newReserved.get('TRY', 0) >= 0
         && newReserved.get('USD', 0) >= 0
         && newReserved.get('SYP', 0) >= 0
-        && (resource.data.get('walletType', 'prepaid') == 'prepaid'
-          ? newReserved.get(orderAfter.currency, 0) <= resource.data.get('balances', {}).get(orderAfter.currency, 0)
-          : resource.data.get('walletType', '') == 'postpaid'
-            && orderAfter.currency == resource.data.get('creditLimitCurrency', 'TRY')
-            && newReserved.get(orderAfter.currency, 0) + resource.data.get('debts', {}).get(orderAfter.currency, 0) <= resource.data.get('creditLimit', 0));
+        && (walletData.get('walletType', 'prepaid') == 'prepaid'
+          ? currencyAmount(newReserved, currency) <= currencyAmount(walletData.get('balances', {}), currency)
+          : walletData.get('walletType', '') == 'postpaid'
+            && currency == walletData.get('creditLimitCurrency', 'TRY')
+            && currencyAmount(newReserved, currency) + currencyAmount(walletData.get('debts', {}), currency) <= walletData.get('creditLimit', 0));
+    }
+
+    function validOwnerWalletReservation(uid) {
+      let orderId = request.resource.data.get('lastReservationOrderId', '');
+      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+      let oldReserved = resource.data.get('reservedBalances', {});
+      let newReserved = request.resource.data.get('reservedBalances', {});
+      return orderId is string
+        && orderId.size() > 0
+        && !exists(orderPath)
+        && validReservationOrderAfter(uid, orderPath, oldReserved, newReserved, resource.data);
     }
 
     match /supplierOrderLocks/{lockId} {
@@ -442,10 +515,10 @@ service cloud.firestore {
     match /wallets/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow create: if isAdmin() && validWalletDocument();
-      allow update: if (isAdmin() && validWalletDocument())
-        || (isOwner(uid)
+      allow update: if (isOwner(uid)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservedBalances','lastReservationOrderId','updatedAt'])
-          && validOwnerWalletReservation(uid));
+          && validOwnerWalletReservation(uid))
+        || (isAdmin() && validWalletDocument());
       allow delete: if false;
     }
 

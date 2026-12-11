@@ -69,6 +69,9 @@ function validOrder(overrides = {}) {
     unitPrice,
     serviceFee: 0,
     amount: Math.max(500, unitPrice * 2),
+    serviceAmount: Math.max(500, unitPrice * 2),
+    serviceCurrency: "TRY",
+    exchangeRate: 1,
     currency: "TRY",
     estimatedTime: "15-30 دقيقة",
     refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون.",
@@ -282,6 +285,50 @@ test("customer cannot change service currency or package quantity", async () => 
   await assertFails(setDoc(doc(customerDb(), "orders", "forged-package"), validOrder({ packageQuantity: 1 })));
 });
 
+test("customer can reserve a manual TRY-priced service using SYP wallet funds with a verified conversion", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 0, USD: 0, SYP: 300000 } });
+  });
+  const serviceAmount = 500;
+  const amount = Math.ceil((serviceAmount / 42 * 13000 - 1e-9) * 100) / 100;
+  const exchangeRate = amount / serviceAmount;
+  const convertedOrder = validOrder({ unitPrice: (10 / 3) * exchangeRate, amount, serviceAmount, serviceCurrency: "TRY", exchangeRate, currency: "SYP", reservedAmount: amount });
+  await assertSucceeds(createReservedOrder("syp-converted-order", convertedOrder));
+});
+
+test("customer can fall back to SYP when the TRY wallet balance is insufficient", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), {
+      balances: { TRY: 100, USD: 0, SYP: 300000 }
+    });
+  });
+  const serviceAmount = 500;
+  const amount = Math.ceil((serviceAmount / 42 * 13000 - 1e-9) * 100) / 100;
+  const exchangeRate = amount / serviceAmount;
+  const convertedOrder = validOrder({
+    unitPrice: (10 / 3) * exchangeRate,
+    amount,
+    serviceAmount,
+    serviceCurrency: "TRY",
+    exchangeRate,
+    currency: "SYP",
+    reservedAmount: amount
+  });
+  await assertSucceeds(createReservedOrder("syp-insufficient-try-order", convertedOrder));
+});
+
+test("customer cannot forge the SYP conversion rate or converted amount", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 0, USD: 0, SYP: 300000 } });
+  });
+  const serviceAmount = 500;
+  const amount = Math.ceil((serviceAmount / 42 * 13000 - 1e-9) * 100) / 100;
+  const exchangeRate = amount / serviceAmount;
+  const validConverted = validOrder({ unitPrice: (10 / 3) * exchangeRate, amount, serviceAmount, serviceCurrency: "TRY", exchangeRate, currency: "SYP", reservedAmount: amount });
+  await assertFails(createReservedOrder("forged-syp-rate", { ...validConverted, exchangeRate: exchangeRate * 2 }));
+  await assertFails(createReservedOrder("forged-syp-amount", { ...validConverted, amount: amount + 100, reservedAmount: amount + 100 }));
+});
+
 test("customer cannot create an order for another user", async () => {
   await assertFails(setDoc(doc(customerDb(), "orders", "other-user"), validOrder({ userId: "customer-2" })));
 });
@@ -383,7 +430,7 @@ test("customer can submit a variable-amount utility bill with its fixed service 
     packageQuantity: 1,
     unitPrice: 175,
     serviceFee: 75,
-    amount: 250, reservedAmount: 250
+    amount: 250, serviceAmount: 250, reservedAmount: 250
   });
 });
 

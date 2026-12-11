@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const {
   planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus,
   extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, planSupplierStatusTransition,
-  planOrderSettlement, shouldDispatchSupplierOrder
+  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup
 } = require("../order-lifecycle.cjs");
 
 const wallet = () => ({
@@ -318,4 +318,17 @@ test("unknown explicit status records still block an unrelated known result", ()
     { order_id: "ID_other", status: "accept" }
   ] };
   assert.equal(normalizeSupplierResponseStatus(payload, "missing-id"), "unknown");
+});
+
+test("supplier playerId falls back to USER_ID when the customer form uses a named parameter", () => {
+  assert.equal(resolveSupplierPlayerId("", { USER_ID: "111561942" }), "111561942");
+  assert.equal(resolveSupplierPlayerId("94658674", { USER_ID: "111561942" }), "94658674");
+  assert.equal(resolveSupplierPlayerId("", { player_id: "12345" }), "12345");
+  assert.equal(resolveSupplierPlayerId("", { email: "customer@example.com" }), "");
+});
+
+test("supplier status lookup uses supplier order IDs without uuid=1 and falls back to UUID mode", () => {
+  assert.deepEqual(buildSupplierStatusLookup({ supplierOrderId: "ID_b8ea0d67cfafa1f4", supplierOrderUuid: "internal-uuid" }), { id: "ID_b8ea0d67cfafa1f4", useUuid: false });
+  assert.deepEqual(buildSupplierStatusLookup({ supplierOrderUuid: "internal-uuid" }), { id: "internal-uuid", useUuid: true });
+  assert.equal(buildSupplierStatusLookup({}), null);
 });

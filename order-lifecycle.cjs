@@ -309,6 +309,27 @@ function planOrderSettlement(order, wallet = {}, targetStatus, options = {}) {
   };
 }
 
+
+function buildSupplierStatusLookup(orderData = {}) {
+  const supplierOrderId = String(orderData.supplierOrderId || "").trim();
+  if (supplierOrderId) return { id: supplierOrderId, useUuid: false };
+  const orderUuid = String(orderData.supplierOrderUuid || "").trim();
+  return orderUuid ? { id: orderUuid, useUuid: true } : null;
+}
+
+function resolveSupplierPlayerId(target, params = {}) {
+  const explicitTarget = String(target || "").trim();
+  if (explicitTarget) return explicitTarget;
+  // Some AlayhamCell products expose the customer identifier as USER_ID
+  // instead of the generic target field. Mirror it into playerId while
+  // retaining the original named parameter in the request.
+  for (const key of ["playerId", "player_id", "USER_ID", "user_id", "userId", "uid"]) {
+    const value = String(params?.[key] ?? "").trim();
+    if (value) return value;
+  }
+  return "";
+}
+
 function shouldDispatchSupplierOrder(prepared) {
   return Boolean(prepared && prepared.existing !== true);
 }
@@ -322,5 +343,7 @@ module.exports = {
   classifySupplierRejectionMessage,
   planSupplierStatusTransition,
   planOrderSettlement,
-  shouldDispatchSupplierOrder
+  shouldDispatchSupplierOrder,
+  resolveSupplierPlayerId,
+  buildSupplierStatusLookup
 };

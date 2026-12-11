@@ -5,7 +5,7 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
-const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder } = require("./order-lifecycle.cjs");
+const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -48,42 +48,69 @@ app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram not
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 /*
- * AlayhamCell webhook bootstrap receiver.
- * The provider's webhook payload/authentication contract is not documented in
- * the supplied API guide, so this endpoint acknowledges receipt only.
- * It deliberately does not trust payload data, touch Firestore, or change orders.
+ * AlayhamCell webhook receiver.
+ * Treat the provider callback only as a wake-up signal: verify the current
+ * order state against AlayhamCell's authenticated API before settlement.
  */
 const alayhamWebhookRateLimits = new Map();
 app.get("/api/webhooks/alayhamcell", (_req, res) => {
-  return res.status(200).json({ ok: true, endpoint: "alayhamcell-webhook", accepts: "POST", processing: false });
+  return res.status(200).json({ ok: true, endpoint: "alayhamcell-webhook", accepts: "POST", processing: true });
 });
-app.post("/api/webhooks/alayhamcell", (req, res) => {
+app.post("/api/webhooks/alayhamcell", async (req, res) => {
   const now = Date.now();
   const key = String(req.ip || req.socket?.remoteAddress || "unknown").slice(0, 128);
   const current = alayhamWebhookRateLimits.get(key);
   if (current && current.resetAt > now && current.count >= 30) {
     return res.status(429).json({ ok: false, error: "Too many webhook requests." });
   }
-  if (!current || current.resetAt <= now) {
-    alayhamWebhookRateLimits.set(key, { count: 1, resetAt: now + 60 * 1000 });
-  } else {
-    current.count += 1;
-  }
+  if (!current || current.resetAt <= now) alayhamWebhookRateLimits.set(key, { count: 1, resetAt: now + 60 * 1000 });
+  else current.count += 1;
   if (alayhamWebhookRateLimits.size > 2000) {
-    for (const [ip, entry] of alayhamWebhookRateLimits) {
-      if (entry.resetAt <= now) alayhamWebhookRateLimits.delete(ip);
-    }
+    for (const [ip, entry] of alayhamWebhookRateLimits) if (entry.resetAt <= now) alayhamWebhookRateLimits.delete(ip);
   }
+
   const body = req.body;
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return res.status(400).json({ ok: false, error: "Expected a JSON object." });
   }
-  console.log("AlayhamCell webhook received (diagnostic only):", {
-    method: req.method,
-    contentType: String(req.headers["content-type"] || "").slice(0, 80),
-    fields: Object.keys(body).slice(0, 40)
-  });
-  return res.status(202).json({ ok: true, received: true, processed: false });
+  const externalId = String(body.orderId ?? body.order_id ?? body.id ?? "").trim();
+  if (!/^ID_[A-Za-z0-9_-]{4,170}$/i.test(externalId)) {
+    return res.status(400).json({ ok: false, error: "Invalid supplier order ID." });
+  }
+  if (!db || !process.env.ALAYHAMCELL_API_TOKEN) {
+    return res.status(503).json({ ok: false, error: "Supplier status verification is unavailable." });
+  }
+  try {
+    const mappingKey = crypto.createHash("sha256").update(externalId).digest("hex");
+    const mappingSnap = await db.collection("supplierOrderMappings").doc(mappingKey).get();
+    if (!mappingSnap.exists) {
+      console.warn("AlayhamCell webhook received without a known order mapping.");
+      return res.status(202).json({ ok: true, received: true, matched: false });
+    }
+    const orderId = String(mappingSnap.get("orderId") || "");
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(orderId)) {
+      return res.status(202).json({ ok: true, received: true, matched: false });
+    }
+    const orderRef = db.collection("orders").doc(orderId);
+    const orderSnap = await orderRef.get();
+    if (!orderSnap.exists || orderSnap.get("fulfillment") !== "api" ||
+        String(orderSnap.get("supplierOrderId") || "") !== externalId) {
+      return res.status(202).json({ ok: true, received: true, matched: false });
+    }
+    const result = await checkAlayhamOrder(orderId, orderSnap.data());
+    console.info("AlayhamCell webhook verified:", {
+      matched: true,
+      outcome: result.uncertain ? "uncertain" : result.skipped ? "skipped" : "checked"
+    });
+    return res.status(200).json({
+      ok: true, received: true, matched: true,
+      verified: result.uncertain !== true && result.skipped !== true,
+      status: result.status || "processing"
+    });
+  } catch (err) {
+    console.warn("AlayhamCell webhook processing failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"));
+    return res.status(503).json({ ok: false, error: "Supplier status could not be verified; retry later." });
+  }
 });
 
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
@@ -585,7 +612,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
 function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid) {
   const query = new URLSearchParams();
   query.set("qty", String(supplierQty));
-  query.set("playerId", String(target || params?.playerId || ""));
+  query.set("playerId", resolveSupplierPlayerId(target, params));
   query.set("order_uuid", orderUuid);
   for (const [rawKey, rawValue] of Object.entries(params || {})) {
     const key = String(rawKey).trim();
@@ -1006,13 +1033,14 @@ async function checkAlayhamOrder(orderId, orderData) {
     return { terminal: true, status: String(orderData.status) };
   }
   const orderUuid = String(orderData.supplierOrderUuid || "");
-  const supplierLookupId = String(orderData.supplierOrderId || orderUuid);
-  if (!supplierLookupId) return { skipped: true };
+  const lookup = buildSupplierStatusLookup(orderData);
+  if (!lookup) return { skipped: true };
+  const supplierLookupId = lookup.id;
   const query = new URLSearchParams();
-  // Prefer the supplier's own transaction ID once it has been captured.
-  // Legacy orders without it are checked by their original per-order UUID.
+  // uuid=1 is only for our order_uuid. Supplier-issued IDs must be checked
+  // as ordinary supplier order IDs, without the UUID flag.
   query.set("orders", JSON.stringify([supplierLookupId]));
-  query.set("uuid", "1");
+  if (lookup.useUuid) query.set("uuid", "1");
   try {
     const result = await alayhamRawGet("/client/api/check?" + query.toString());
     if (!result.httpOk) throw alayhamResponseError(result, "Supplier status check");

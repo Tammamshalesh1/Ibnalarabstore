@@ -428,40 +428,46 @@ service cloud.firestore {
         : -1;
     }
 
-    function validOwnerWalletReservation(uid) {
-      let orderId = request.resource.data.get('lastReservationOrderId', '');
-      let orderPath = /databases/$(database)/documents/orders/$(orderId);
-      let orderAfter = getAfter(orderPath);
-      let oldReserved = resource.data.get('reservedBalances', {});
-      let newReserved = request.resource.data.get('reservedBalances', {});
-      // Guard getAfter(...).data before dereferencing it. During a multi-document
-      // transaction, the order must be present in the post-write view.
-      return orderId is string
-        && orderId.size() > 0
-        && existsAfter(orderPath)
-        && !exists(orderPath)
-        && orderAfter.data.userId == uid
-        && orderAfter.data.status == 'pending'
-        && orderAfter.data.reservationStatus == 'held'
-        && orderAfter.data.reservedAmount == orderAfter.data.amount
-        && orderAfter.data.amount is number
-        && orderAfter.data.amount > 0
-        && orderAfter.data.currency in ['TRY','USD','SYP']
-        && currencyAmount(newReserved, orderAfter.data.currency) == currencyAmount(oldReserved, orderAfter.data.currency) + orderAfter.data.amount
-        && newReserved.get('TRY', 0) == oldReserved.get('TRY', 0) + (orderAfter.data.currency == 'TRY' ? orderAfter.data.amount : 0)
-        && newReserved.get('USD', 0) == oldReserved.get('USD', 0) + (orderAfter.data.currency == 'USD' ? orderAfter.data.amount : 0)
-        && newReserved.get('SYP', 0) == oldReserved.get('SYP', 0) + (orderAfter.data.currency == 'SYP' ? orderAfter.data.amount : 0)
+    function validReservationOrderAfter(uid, orderPath, oldReserved, newReserved, walletData) {
+      let orderAfter = getAfter(orderPath).data;
+      let currency = orderAfter.currency;
+      return orderAfter.userId == uid
+        && orderAfter.status == 'pending'
+        && orderAfter.reservationStatus == 'held'
+        && orderAfter.reservedAmount == orderAfter.amount
+        && orderAfter.amount is number
+        && orderAfter.amount > 0
+        && currency in ['TRY','USD','SYP']
+        && currencyAmount(newReserved, currency) == currencyAmount(oldReserved, currency) + orderAfter.amount
+        && newReserved.get('TRY', 0) == oldReserved.get('TRY', 0) + (currency == 'TRY' ? orderAfter.amount : 0)
+        && newReserved.get('USD', 0) == oldReserved.get('USD', 0) + (currency == 'USD' ? orderAfter.amount : 0)
+        && newReserved.get('SYP', 0) == oldReserved.get('SYP', 0) + (currency == 'SYP' ? orderAfter.amount : 0)
         && newReserved.get('TRY', 0) is number
         && newReserved.get('USD', 0) is number
         && newReserved.get('SYP', 0) is number
         && newReserved.get('TRY', 0) >= 0
         && newReserved.get('USD', 0) >= 0
         && newReserved.get('SYP', 0) >= 0
-        && (resource.data.get('walletType', 'prepaid') == 'prepaid'
-          ? currencyAmount(newReserved, orderAfter.data.currency) <= currencyAmount(resource.data.get('balances', {}), orderAfter.data.currency)
-          : resource.data.get('walletType', '') == 'postpaid'
-            && orderAfter.data.currency == resource.data.get('creditLimitCurrency', 'TRY')
-            && currencyAmount(newReserved, orderAfter.data.currency) + currencyAmount(resource.data.get('debts', {}), orderAfter.data.currency) <= resource.data.get('creditLimit', 0));
+        && (walletData.get('walletType', 'prepaid') == 'prepaid'
+          ? currencyAmount(newReserved, currency) <= currencyAmount(walletData.get('balances', {}), currency)
+          : walletData.get('walletType', '') == 'postpaid'
+            && currency == walletData.get('creditLimitCurrency', 'TRY')
+            && currencyAmount(newReserved, currency) + currencyAmount(walletData.get('debts', {}), currency) <= walletData.get('creditLimit', 0));
+    }
+
+    function validOwnerWalletReservation(uid) {
+      let orderId = request.resource.data.get('lastReservationOrderId', '');
+      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+      let oldReserved = resource.data.get('reservedBalances', {});
+      let newReserved = request.resource.data.get('reservedBalances', {});
+      // Only resolve the post-write order after confirming that it exists in
+      // the atomic transaction. This avoids evaluating getAfter on an absent
+      // or malformed order path before the guard has run.
+      return orderId is string
+        && orderId.size() > 0
+        && existsAfter(orderPath)
+        && !exists(orderPath)
+        && validReservationOrderAfter(uid, orderPath, oldReserved, newReserved, resource.data);
     }
 
     match /supplierOrderLocks/{lockId} {

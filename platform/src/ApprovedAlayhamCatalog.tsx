@@ -173,6 +173,82 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     } finally { setLoading(false); }
   }
 
+  async function refreshApprovedPricesFromSupplier() {
+    if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
+    setLoading(true); setError(""); setNotice("");
+    try {
+      // Explicit admin action: supplier API + private GitHub catalog only.
+      // This path never reads or writes Firestore.
+      const [approvedResult, idToken] = await Promise.all([
+        catalogFileRequest("approved", "GET"),
+        user.getIdToken()
+      ]);
+      const currentPayload = approvedResult.data || {};
+      const approvedRows = Array.isArray(currentPayload.products) ? currentPayload.products : [];
+      if (!approvedRows.length) throw new Error("لا توجد خدمات معتمدة لتحديث أسعارها.");
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/products", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const liveResult = await response.json();
+      if (!response.ok || liveResult?.ok !== true || !Array.isArray(liveResult?.data) || !liveResult.data.length) {
+        throw new Error(liveResult?.error || "تعذر جلب أسعار المورد الحالية.");
+      }
+      const liveProducts = parseProducts(liveResult.data, "TRY");
+      const liveById = new Map(liveProducts.map(product => [product.id, product]));
+      let updated = 0, unchanged = 0, missing = 0, unavailable = 0, invalid = 0;
+      const nextRows = approvedRows.map((saved: any) => {
+        const live = liveById.get(String(saved.providerProductId || saved.id));
+        if (!live) { missing++; return saved; }
+        if (!live.available) { unavailable++; return saved; }
+        if (!Number.isFinite(live.supplierPrice) || live.supplierPrice <= 0) { invalid++; return saved; }
+        const percent = Number(saved.profitPercent ??
+          (currentPayload.pricing?.mode === "global" ? currentPayload.pricing?.globalProfitPercent : NaN));
+        if (!Number.isFinite(percent) || percent < 0 || percent > 500) { invalid++; return saved; }
+        const nextSupplierPrice = Number(live.supplierPrice.toFixed(6));
+        const nextCustomerPrice = Number((nextSupplierPrice * (1 + percent / 100)).toFixed(6));
+        if (!Number.isFinite(nextCustomerPrice) || nextCustomerPrice < nextSupplierPrice || nextCustomerPrice <= 0) {
+          invalid++; return saved;
+        }
+        if (Number(saved.supplierPrice) !== nextSupplierPrice || Number(saved.customerPrice) !== nextCustomerPrice) updated++;
+        else unchanged++;
+        return {
+          ...saved,
+          supplierPrice: nextSupplierPrice,
+          ...(live.basePrice != null && Number.isFinite(live.basePrice) ? { basePrice: live.basePrice } : {}),
+          customerPrice: nextCustomerPrice,
+          profitPercent: percent,
+          currency: "TRY"
+        };
+      });
+      if (updated === 0) {
+        setNotice("اكتمل فحص " + approvedRows.length + " خدمة؛ لا توجد أسعار متغيرة قابلة للتحديث. لم يتم حفظ أو نشر أي تغيير. غير الموجودة: " + missing + "، غير المتاحة: " + unavailable + "، غير الصالحة: " + invalid + ".");
+        return;
+      }
+      const nextPayload = { ...currentPayload, schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(), products: nextRows };
+      await catalogFileRequest("approved", "PUT", nextPayload);
+      const publishResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/publish", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const published = await publishResponse.json();
+      if (!publishResponse.ok || published?.ok !== true || published?.published !== true) {
+        throw new Error(published?.error || "تم حفظ الأسعار الجديدة لكن تعذر تأكيد نشرها للعملاء.");
+      }
+      const refreshed = parseProducts({ products: nextRows }, "TRY");
+      setProducts(refreshed);
+      setSelectedIds(refreshed.map(product => product.id));
+      setProductPercents(Object.fromEntries(refreshed.map(product => [product.id, String(product.profitPercent ?? "")])));
+      setCustomerPriceOverrides({});
+      setExistingCount(refreshed.length);
+      setNotice("تم تحديث " + updated + " تكلفة مورد وإعادة حساب سعر البيع وفق نسبة الربح المحفوظة لكل خدمة، ثم نشرها للعملاء. لم تُضف أو تُحذف خدمات، ولم تتم قراءة أو كتابة Firestore. خدمات لم تظهر لدى المورد: " + missing + "، غير متاحة: " + unavailable + "، غير صالحة: " + invalid + ".");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تحديث أسعار المورد.");
+    } finally { setLoading(false); }
+  }
+
   async function importSupplierFile(file?: File) {
     if (!file) return;
     setError(""); setNotice("");
@@ -287,10 +363,11 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         const { product, customerPrice, profitPercent } = update;
         const existingIndex = indexById.get(product.id);
         if (existingIndex !== undefined) {
-          // A price-only edit preserves the saved supplier cost, product metadata,
-          // supplier parameters, and availability decision.
+          // Keep the supplier cost in sync with the live row selected by the admin.
           mergedProducts[existingIndex] = {
             ...mergedProducts[existingIndex],
+            supplierPrice: product.supplierPrice,
+            ...(product.basePrice != null ? { basePrice: product.basePrice } : {}),
             customerPrice,
             profitPercent
           };
@@ -441,6 +518,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       <p className="muted">يجلب الاتصال المباشر المنتجات عبر خادم Render بعد التحقق من هوية المدير وقائمة السماح على الخادم. مفتاح المورد لا يصل إلى المتصفح، ولا تُقرأ مستندات Firestore لهذا التحقق. الجلب للعرض فقط ولا يعتمد المنتجات أو يحفظها.</p>
       <div className="service-actions">
         <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>{loading ? "جارٍ الاتصال بالمورد..." : "جلب كتالوج المورد مباشرة"}</button>
+        <button type="button" className="secondary" disabled={loading || !user} onClick={() => void refreshApprovedPricesFromSupplier()}>{loading ? "جارٍ تحديث الأسعار..." : "تحديث أسعار الخدمات المعتمدة حسب المورد"}</button>
         <label className="secondary small">استيراد ملف كتالوج المورد JSON<input type="file" accept=".json,application/json" onChange={event => { void importSupplierFile(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
         
       </div>
@@ -448,7 +526,8 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       <div className="service-actions">
         <button type="button" disabled={loading || !user} onClick={() => void publishApprovedCatalog()}>{loading ? "جارٍ تحديث كتالوج العملاء..." : "نشر / تحديث الكتالوج للعملاء"}</button>
       </div>
-      <p className="muted">هذا الزر يقرأ ملف المنتجات المعتمدة من GitHub ويحدّث نسخة الخادم العامة فوراً. لا يغيّر ملف الأسعار أو JSON، ولا يكتب أو يقرأ من Firestore.</p>
+      <p className="muted">تحديث الأسعار يجلب الأسعار الحالية من المورد، ويحدّث تكلفة الخدمات المعتمدة المطابقة فقط، ثم يعيد حساب سعر البيع وفق نسبة الربح المحفوظة لكل خدمة وينشرها. الخدمات المفقودة أو غير المتاحة لا تُحذف ولا تتغير. لا تتم قراءة أو كتابة Firestore.</p>
+      <p className="muted">هذا التحديث يدوي عند الضغط، وليس مزامنة دورية في الخلفية. كما يعيد السعر اليدوي إلى معادلة نسبة الربح لضمان ثبات هامشك.</p>
     </section>
     <section className="page-card">
       <h4>سياسة الربح</h4>
@@ -456,7 +535,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         <label className="checkbox-label"><input type="radio" name="approved-pricing-mode" checked={mode === "global"} onChange={() => setMode("global")} /> نسبة موحدة لكل المنتجات المحددة</label>
         <label className="checkbox-label"><input type="radio" name="approved-pricing-mode" checked={mode === "per_product"} onChange={() => setMode("per_product")} /> نسبة مستقلة لكل منتج</label>
       </div>
-      {mode === "global" ? <label>نسبة الربح العامة (%)<input type="number" min="0" max="500" step="0.01" value={globalPercent} onChange={event => setGlobalPercent(event.target.value)} placeholder="مثال: 20" /></label>
+      {mode === "global" ? <label>نسبة الربح العامة (%)<input type="number" min="0" max="500" step="0.01" value={globalPercent} onChange={event => { setGlobalPercent(event.target.value); setCustomerPriceOverrides({}); }} placeholder="مثال: 20" /></label>
         : <p className="muted">أدخل نسبة الربح بجانب كل منتج تريد اعتماده. لا تُستخدم النسبة العامة في هذا الوضع.</p>}
       <p className="muted">سعر العميل = سعر المورد × (1 + نسبة الربح ÷ 100). العملة الافتراضية المؤكدة لحساب المورد هي TRY؛ وتُستخدم تلقائياً إذا خلا سجل المنتج من رمز العملة.</p>
     </section>
@@ -486,7 +565,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
             <td>{product.basePrice != null && Number.isFinite(product.basePrice) ? money(product.basePrice, "") : "غير متوفر من المورد"}</td>
             <td>{product.currency || "عملة غير محددة"}</td>
-            <td>{mode === "global" ? (globalPercent ? globalPercent + "%" : "مطلوب") : <input aria-label={"نسبة ربح " + product.name} type="number" min="0" max="500" step="0.01" value={productPercents[product.id] ?? ""} onChange={event => setProductPercents(current => ({ ...current, [product.id]: event.target.value }))} placeholder="النسبة %" />}</td>
+            <td>{mode === "global" ? (globalPercent ? globalPercent + "%" : "مطلوب") : <input aria-label={"نسبة ربح " + product.name} type="number" min="0" max="500" step="0.01" value={productPercents[product.id] ?? ""} onChange={event => { setProductPercents(current => ({ ...current, [product.id]: event.target.value })); setCustomerPriceOverrides(current => { const next = { ...current }; delete next[product.id]; return next; }); }} placeholder="النسبة %" />}</td>
             <td><input aria-label={"سعر العميل " + product.name} type="number" min="0.000001" step="0.000001" value={customerPriceOverrides[product.id] ?? (customerPrice === null ? "" : String(Number(customerPrice.toFixed(6))))} onChange={event => setCustomerPriceOverrides(current => { const next = { ...current }; if (event.target.value.trim() === "") delete next[product.id]; else next[product.id] = event.target.value; return next; })} placeholder={customerPrice === null ? "أدخل سعر العميل" : String(Number(customerPrice.toFixed(6)))} /><div className="muted">{customerPrice === null ? "أدخل نسبة الربح وسعر صالح" : "السعر المحسوب تلقائياً عند ترك الحقل دون تعديل"}</div></td>
             <td>{product.available ? "متاح" : "غير متاح"}</td>
           </tr>;

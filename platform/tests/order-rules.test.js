@@ -124,6 +124,21 @@ test("wallet transaction history is private to its owner and administrators", as
   await assertSucceeds(getDoc(doc(testEnv.authenticatedContext("admin-1").firestore(), "walletTransactions", "private-ledger-entry")));
 });
 
+test("admins can create payment ledger entries with validated balance and debt snapshots", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), {
+      uid: "admin-1", email: "admin@example.com", role: "admin"
+    });
+  });
+  await assertSucceeds(setDoc(doc(testEnv.authenticatedContext("admin-1").firestore(), "walletTransactions", "payment-entry"), {
+    userId: "customer-1", type: "payment", amount: -100, currency: "TRY",
+    description: "Payment — debt settlement", displayId: 19431,
+    balanceBefore: 250, balanceAfter: 250, debtBefore: 500, debtAfter: 400,
+    amountAppliedToDebt: 100, relatedRequestId: "deposit-1",
+    createdAt: new Date(), createdBy: "admin-1"
+  }));
+});
+
 test("customers can read only clean numeric counters, never legacy lastDocumentId metadata", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "counters", "legacy-private"), {

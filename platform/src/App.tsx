@@ -424,7 +424,7 @@ export default function App() {
         setWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } }),
         e => setError("تعذر تحميل المحفظة: " + e.message)));
       cleanups.push(onSnapshot(query(collection(db, "walletTransactions"), where("userId", "==", user.uid), orderBy("createdAt", "desc"), limit(50)), snap =>
-        setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction)).sort((x,y) => (y.createdAt?.seconds ?? 0) - (x.createdAt?.seconds ?? 0))),
+        setWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction)).sort((x,y) => (y.createdAt?.seconds ?? 0) - (x.createdAt?.seconds ?? 0) || (x.type === "payment" ? -1 : y.type === "payment" ? 1 : 0))),
         e => setError("تعذر تحميل سجل المحفظة: " + e.message)));
     } else setWalletTransactions([]);
 
@@ -549,7 +549,7 @@ export default function App() {
     const walletRef = doc(db, "wallets", walletTarget);
     const ledgerQuery = query(collection(db, "walletTransactions"), where("userId", "==", walletTarget), orderBy("createdAt", "desc"), limit(50));
     const stopWallet = onSnapshot(walletRef, snap => setAdminWalletData(snap.exists() ? snap.data() as Wallet : { walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } }), e => setError("تعذر تحميل بيانات المحفظة المحددة: " + e.message));
-    const stopLedger = onSnapshot(ledgerQuery, snap => setAdminWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction)).sort((x,y) => (y.createdAt?.seconds ?? 0) - (x.createdAt?.seconds ?? 0))), e => setError("تعذر تحميل سجل المحفظة المحددة: " + e.message));
+    const stopLedger = onSnapshot(ledgerQuery, snap => setAdminWalletTransactions(snap.docs.map(d => ({ id: d.id, ...d.data() } as WalletTransaction)).sort((x,y) => (y.createdAt?.seconds ?? 0) - (x.createdAt?.seconds ?? 0) || (x.type === "payment" ? -1 : y.type === "payment" ? 1 : 0))), e => setError("تعذر تحميل سجل المحفظة المحددة: " + e.message));
     return () => { stopWallet(); stopLedger(); };
   }, [user, profile?.role, adminTab, walletTarget]);
 
@@ -2020,15 +2020,8 @@ export default function App() {
         }
         balances[walletAddCurrency] = Number(balances[walletAddCurrency] || 0) + amount - appliedToDebt;
         tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
-        if (appliedToDebt > 0) {
-          const paymentRef = doc(collection(db, "walletTransactions"));
-          tx.set(paymentRef, { userId: walletTarget, type: "payment", amount: -appliedToDebt, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: "Payment — تسديد دين من الإدارة", balanceBefore, balanceAfter: balanceBefore, debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
-        }
-        const creditedAmount = amount - appliedToDebt;
-        if (creditedAmount > 0) {
-          const ledgerRef = doc(collection(db, "walletTransactions"));
-          tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount: creditedAmount, currency: walletAddCurrency, description: "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore: Number(debts[walletAddCurrency] || 0), debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
-        }
+        const ledgerRef = doc(collection(db, "walletTransactions"));
+        tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
       });
       setWalletAddAmount("");
       setNotice("تمت إضافة الرصيد. إذا كانت المحفظة آجلة فسيُسدد الدين أولاً ثم يضاف المتبقي كرصيد متاح.");

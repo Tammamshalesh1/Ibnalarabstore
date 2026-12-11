@@ -68,7 +68,7 @@ function normalizeSupplierResponseStatus(payload, orderUuid) {
 
 function normalizeSupplierStatus(status) {
   const value = String(status || "").trim().toLowerCase();
-  if (["accepted", "done"].includes(value)) return "accept";
+  if (["accepted", "done", "successful", "completed", "complete", "finished", "succeeded"].includes(value)) return "accept";
   if (["rejected", "fail"].includes(value)) return "reject";
   return ["accept", "reject", "wait"].includes(value) ? value : "unknown";
 }
@@ -310,6 +310,14 @@ function planOrderSettlement(order, wallet = {}, targetStatus, options = {}) {
 }
 
 
+function istanbulDayKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
 function buildSupplierStatusLookup(orderData = {}) {
   const supplierOrderId = String(orderData.supplierOrderId || "").trim();
   if (supplierOrderId) return { id: supplierOrderId, useUuid: false };
@@ -345,5 +353,6 @@ module.exports = {
   planOrderSettlement,
   shouldDispatchSupplierOrder,
   resolveSupplierPlayerId,
-  buildSupplierStatusLookup
+  buildSupplierStatusLookup,
+  istanbulDayKey
 };

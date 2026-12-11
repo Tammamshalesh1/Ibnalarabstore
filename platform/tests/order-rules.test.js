@@ -409,7 +409,7 @@ test("customer can submit a variable-amount utility bill with its fixed service 
     packageQuantity: 1,
     unitPrice: 175,
     serviceFee: 75,
-    amount: 250, reservedAmount: 250
+    amount: 250, serviceAmount: 250, reservedAmount: 250
   });
 });
 

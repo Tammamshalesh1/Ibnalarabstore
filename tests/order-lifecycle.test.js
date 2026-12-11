@@ -326,3 +326,9 @@ test("supplier playerId falls back to USER_ID when the customer form uses a name
   assert.equal(resolveSupplierPlayerId("", { player_id: "12345" }), "12345");
   assert.equal(resolveSupplierPlayerId("", { email: "customer@example.com" }), "");
 });
+
+test("supplier status lookup uses supplier order IDs without uuid=1 and falls back to UUID mode", () => {
+  assert.deepEqual(buildSupplierStatusLookup({ supplierOrderId: "ID_b8ea0d67cfafa1f4", supplierOrderUuid: "internal-uuid" }), { id: "ID_b8ea0d67cfafa1f4", useUuid: false });
+  assert.deepEqual(buildSupplierStatusLookup({ supplierOrderUuid: "internal-uuid" }), { id: "internal-uuid", useUuid: true });
+  assert.equal(buildSupplierStatusLookup({}), null);
+});

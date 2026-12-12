@@ -228,6 +228,7 @@ app.get("/api/store/services", async (_req, res) => {
       if (!snapshot.services.length) return res.status(503).json({ ok: false, paused: true, error: "لا توجد منتجات معتمدة ومفعّلة للنشر حالياً." });
       return res.status(200).json({
         ok: true, data: snapshot.services.map(item => item.publicService),
+        categoryOrder: snapshot.categoryOrder || [],
         catalogRevision: snapshot.revision, source: "approved-private-catalog"
       });
     } catch (err) {
@@ -1318,10 +1319,10 @@ app.use("/api/admin/alayhamcell", (req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST, PATCH, OPTIONS");
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.sendStatus(204);
-  if (!["GET", "PUT", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  if (!["GET", "PUT", "POST", "PATCH"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
   next();
 });
 
@@ -1494,6 +1495,113 @@ for (const kind of ["draft", "approved"]) {
   app.get("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin, (req, res) => handleCatalogFileRead(kind, req, res));
   app.put("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin, (req, res) => handleCatalogFileWrite(kind, req, res));
 }
+
+// Manage customer-facing categories in the private approved JSON catalog only.
+// No Firestore reads/writes, service collection access, supplier sync or order mutations.
+app.patch("/api/admin/alayhamcell/categories", requireAlayhamCatalogAdmin, async (req, res) => {
+  const now = Date.now(), uid = req.alayhamAdminUid;
+  const last = catalogWriteLimits.get(uid) || 0;
+  if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث الأقسام." });
+
+  const action = String(req.body?.action || "");
+  const category = String(req.body?.category || "").trim();
+  const categories = Array.isArray(req.body?.categories)
+    ? [...new Set(req.body.categories.map(value => String(value || "").trim()).filter(Boolean))]
+    : (category ? [category] : []);
+  const targetCategory = String(req.body?.targetCategory || "").trim();
+  const newName = String(req.body?.newName || "").trim();
+  const direction = Number(req.body?.direction);
+
+  if (!["rename", "move", "delete"].includes(action) ||
+      !categories.length || categories.length > 50 ||
+      categories.some(value => value.length > 120) ||
+      (action === "rename" && (!category || !newName || newName.length > 120)) ||
+      (action === "move" && (!category || ![-1, 1].includes(direction))) ||
+      (action === "delete" && (!targetCategory || targetCategory.length > 120))) {
+    return res.status(400).json({ ok: false, error: "بيانات إدارة الأقسام غير صالحة." });
+  }
+
+  catalogWriteLimits.set(uid, now);
+  try {
+    const stored = await readCatalogFile("approved");
+    const payload = stored.payload;
+    const productCategories = [...new Set(payload.products.map(item => String(item.category || "").trim()).filter(Boolean))];
+    const currentOrder = Array.isArray(payload.categoryOrder) ? payload.categoryOrder.filter(value => productCategories.includes(value)) : [];
+    const order = [...currentOrder, ...productCategories.filter(value => !currentOrder.includes(value))];
+
+    if (categories.some(value => !productCategories.includes(value))) {
+      return res.status(404).json({ ok: false, error: "أحد الأقسام المحددة لم يعد موجوداً. حدّث القائمة وحاول مجدداً." });
+    }
+
+    let nextProducts = payload.products;
+    let nextOrder = order;
+    let resultMessage = "";
+
+    if (action === "rename") {
+      if (categories.length !== 1 || category !== categories[0]) {
+        return res.status(400).json({ ok: false, error: "اختر قسماً واحداً لتغيير اسمه." });
+      }
+      if (productCategories.includes(newName) && newName !== category) {
+        return res.status(409).json({ ok: false, error: "يوجد قسم بهذا الاسم مسبقاً." });
+      }
+      nextProducts = payload.products.map(item => item.category === category ? { ...item, category: newName } : item);
+      nextOrder = order.map(value => value === category ? newName : value);
+      resultMessage = "تم تغيير اسم القسم.";
+    } else if (action === "move") {
+      const index = order.indexOf(category), next = index + direction;
+      if (index < 0 || next < 0 || next >= order.length) {
+        return res.status(409).json({ ok: false, error: "لا يمكن نقل القسم بهذا الاتجاه." });
+      }
+      nextOrder = [...order];
+      [nextOrder[index], nextOrder[next]] = [nextOrder[next], nextOrder[index]];
+      resultMessage = "تم تحديث ترتيب الأقسام.";
+    } else {
+      if (categories.includes(targetCategory)) {
+        return res.status(400).json({ ok: false, error: "اختر قسماً مستقبلاً غير محدد للحذف." });
+      }
+      if (!productCategories.includes(targetCategory)) {
+        return res.status(404).json({ ok: false, error: "القسم المستهدف غير موجود." });
+      }
+      if (categories.length >= productCategories.length) {
+        return res.status(409).json({ ok: false, error: "يجب الإبقاء على قسم واحد على الأقل." });
+      }
+      nextProducts = payload.products.map(item => categories.includes(String(item.category || "").trim())
+        ? { ...item, category: targetCategory }
+        : item);
+      nextOrder = order.filter(value => !categories.includes(value));
+      resultMessage = "تم حذف الأقسام المحددة ونقل منتجاتها إلى القسم المختار.";
+    }
+
+    const nextPayload = {
+      ...payload,
+      updatedAt: new Date().toISOString(),
+      categoryOrder: nextOrder,
+      products: nextProducts
+    };
+    const snapshot = buildApprovedCatalogSnapshot(nextPayload);
+    await writeCatalogFile("approved", nextPayload, stored.sha);
+    approvedCatalogCache.generation++;
+    approvedCatalogCache.snapshot = snapshot;
+    approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+    approvedCatalogCache.pending = null;
+
+    return res.status(200).json({
+      ok: true, saved: true, published: true, action,
+      categoryOrder: snapshot.categoryOrder,
+      categories: snapshot.categoryOrder,
+      productCount: snapshot.services.length,
+      message: resultMessage,
+      firestoreAccess: false,
+      historicalOrdersChanged: false
+    });
+  } catch (err) {
+    console.warn("Approved catalog category update failed:", err.statusCode || err.name || "Error");
+    return res.status(err.statusCode || 503).json({
+      ok: false,
+      error: err.statusCode === 409 ? err.message : "تعذر تحديث الأقسام في الكتالوج المعتمد. لم يتم تعديل Firestore."
+    });
+  }
+});
 
 // Remove one explicitly selected service from the customer-approved catalog.
 // This is GitHub-backed only: historical orders, customer accounts and Firestore are untouched.

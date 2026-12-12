@@ -326,7 +326,7 @@ service cloud.firestore {
             && baseAmount >= minimumOrderAmount
             && baseAmount <= 100000000
             && request.resource.data.unitPrice >= customAmountPriceForCustomer(baseAmount, markupInfo) - 0.000001
-            && request.resource.data.unitPrice <= customAmountPriceForCustomer(baseAmount, customer, request.resource.data.serviceId) + 0.000001
+            && request.resource.data.unitPrice <= customAmountPriceForCustomer(baseAmount, markupInfo) + 0.000001
             && request.resource.data.amount >= expectedOrderTotal(request.resource.data.unitPrice, 1, serviceFee, minimumOrderAmount) - 0.000001
             && request.resource.data.amount <= expectedOrderTotal(request.resource.data.unitPrice, 1, serviceFee, minimumOrderAmount) + 0.000001
           : !('baseAmount' in request.resource.data)

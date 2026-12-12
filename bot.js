@@ -5,6 +5,7 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
+const pricingCorePromise = import("./shared/pricing-core.mjs");
 const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup, istanbulDayKey } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
@@ -396,6 +397,7 @@ function alayhamCurrency() {
 // Customer-facing order gateway. Firebase ID tokens are verified only on Render;
 // the AlayhamCell API token is never returned to the browser.
 const storeOrderRateLimits = new Map();
+const storePriceRateLimits = new Map();
 async function requireStoreCustomer(req, res, next) {
   try {
     if (!db) return res.status(503).json({ ok: false, error: "خدمة الطلبات غير متاحة مؤقتاً." });
@@ -404,15 +406,23 @@ async function requireStoreCustomer(req, res, next) {
     const decoded = await admin.auth().verifyIdToken(match[1]);
     // Throttle before the profile read so repeated requests do not each bill a
     // Firestore read. Token verification is local to Firebase Auth's verifier.
+    const isPriceLookup = req.method === "POST" && req.path === "/api/store/prices";
     const now = Date.now();
-    const previous = storeOrderRateLimits.get(decoded.uid) || 0;
-    if (now - previous < 900) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل إرسال طلب آخر." });
-    storeOrderRateLimits.set(decoded.uid, now);
+    if (isPriceLookup) {
+      const previous = storePriceRateLimits.get(decoded.uid) || 0;
+      if (now - previous < 1000) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل تحديث أسعار الخدمات." });
+      storePriceRateLimits.set(decoded.uid, now);
+    } else {
+      const previous = storeOrderRateLimits.get(decoded.uid) || 0;
+      if (now - previous < 900) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل إرسال طلب آخر." });
+      storeOrderRateLimits.set(decoded.uid, now);
+    }
     const userSnap = await db.collection("users").doc(decoded.uid).get();
     if (!userSnap.exists || userSnap.get("disabled") === true) {
       return res.status(403).json({ ok: false, error: "الحساب غير متاح لإرسال الطلبات." });
     }
     req.storeUid = decoded.uid;
+    req.storeProfile = userSnap.data();
     next();
   } catch (err) {
     const code = String(err.code || err.name || "Error").toLowerCase();
@@ -863,6 +873,29 @@ app.post("/api/notifications/deposit", async (req, res) => {
   }
 });
 
+app.post("/api/store/prices", requireStoreCustomer, async (req, res) => {
+  try {
+    if (!APPROVED_CATALOG_MODE_ENABLED) {
+      return res.status(503).json({ ok: false, error: "تسعير خدمات المورد للمستخدم يتطلب تفعيل الكتالوج المعتمد على الخادم." });
+    }
+    const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
+    const { calculateServicePackagePrice } = await pricingCorePromise;
+    const prices = {};
+    for (const entry of snapshot.services) {
+      if (entry.privateService.provider !== "alayhamcell") continue;
+      prices[entry.id] = calculateServicePackagePrice({
+        service: entry.privateService,
+        profile: req.storeProfile,
+        serviceId: entry.id
+      });
+    }
+    return res.status(200).json({ ok: true, prices, catalogRevision: snapshot.revision });
+  } catch (err) {
+    console.error("Customer catalog pricing failed:", err.code || err.name || "Error");
+    return res.status(503).json({ ok: false, error: "تعذر حساب أسعار خدمات المورد لهذا الحساب حالياً." });
+  }
+});
+
 app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
   const uid = req.storeUid;
   const requestId = String(req.body?.requestId || "");
@@ -959,42 +992,24 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const target = String(req.body?.target || "").trim().slice(0, 500);
       if (!requiredParams.length && !target && productType !== "amount") throw new Error("بيانات العميل المطلوبة غير مكتملة.");
 
-      const packageQuantity = Number(service.packageQuantity ?? 1);
-      const basePrice = service.price;
-      // A service-level app override takes precedence over the customer-wide markup.
-      const customPrices = user.customPrices && typeof user.customPrices === "object" ? user.customPrices : {};
-      const customServiceMarkupPercents = user.customServiceMarkupPercents && typeof user.customServiceMarkupPercents === "object"
-        ? user.customServiceMarkupPercents : {};
-      const hasAppMarkup = Object.prototype.hasOwnProperty.call(customServiceMarkupPercents, serviceId);
-      const hasGeneralMarkup = user.customMarkupPercent !== undefined;
-      const rawMarkupPercent = hasAppMarkup ? customServiceMarkupPercents[serviceId] : user.customMarkupPercent;
-      const hasPercentageMarkup = hasAppMarkup || hasGeneralMarkup;
-      const hasCustomPrice = Object.prototype.hasOwnProperty.call(customPrices, serviceId);
-      const rawCustomPrice = hasCustomPrice ? customPrices[serviceId] : undefined;
-      if (hasPercentageMarkup && (typeof rawMarkupPercent !== "number" || !Number.isFinite(rawMarkupPercent) ||
-          rawMarkupPercent < 0 || rawMarkupPercent > 1000)) {
-        throw new Error("نسبة الربح الخاصة بهذا العميل غير صالحة. راجع إعدادات التسعير من لوحة الإدارة.");
-      }
-      const salePrice = hasPercentageMarkup
-        ? Number((Number(basePrice) * (1 + rawMarkupPercent / 100)).toFixed(6))
-        : (hasCustomPrice ? rawCustomPrice : basePrice);
-      if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 ||
-          typeof salePrice !== "number" || !Number.isFinite(salePrice) || salePrice <= 0) {
-        throw new Error("سعر البيع أو كمية الباقة غير صالحين في قاعدة البيانات.");
-      }
+      const { calculateOrderPricing } = await pricingCorePromise;
+      const pricing = calculateOrderPricing({
+        service,
+        profile: user,
+        serviceId,
+        quantity: customerQty,
+        requestedAmount: isCustomAmount ? requestedAmount : null
+      });
+      const packageQuantity = pricing.packageQuantity;
+      const salePrice = pricing.packagePrice;
+      const unitPrice = pricing.unitPrice;
+      const serviceFee = pricing.serviceFee;
+      const total = pricing.total;
+      const currency = String(service.currency || "");
+      if (!["TRY", "USD", "SYP"].includes(currency)) throw new Error("عملة سعر البيع غير مدعومة.");
       if (approvedCatalogEntry && salePrice + 0.000001 < Number(service.supplierPrice)) {
         throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف الطلب لحماية المتجر.");
       }
-      const currency = String(service.currency || "");
-      if (!["TRY", "USD", "SYP"].includes(currency)) throw new Error("عملة سعر البيع غير مدعومة.");
-      const serviceFee = Number(service.serviceFee ?? 0);
-      if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة غير صالحة.");
-      const minimum = Number(service.minimumOrderAmount ?? 500);
-      if (!Number.isFinite(minimum) || minimum < 0) throw new Error("الحد الأدنى للطلب غير صالح في قاعدة البيانات.");
-      const unitPrice = salePrice / packageQuantity;
-      const total = Math.max(Number.isFinite(minimum) && minimum > 0 ? minimum : 0,
-        unitPrice * customerQty + serviceFee);
-      if (!Number.isFinite(total) || total <= 0 || total > 100000000) throw new Error("تعذر حساب إجمالي الطلب.");
 
       let paymentCurrency = currency;
       let paymentTotal = total;

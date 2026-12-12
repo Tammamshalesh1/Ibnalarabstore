@@ -47,6 +47,8 @@ beforeEach(async () => {
       packageQuantity: 3,
       price: 10,
       currency: "TRY",
+      provider: "manual",
+      fulfillment: "manual",
       estimatedTime: "15-30 دقيقة",
       refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون."
     });
@@ -260,6 +262,56 @@ test("customer can create the exact app order payload for an enabled packaged se
   await createReservedOrder("valid-order", validOrder());
 });
 
+test("customer without a personal markup pays the catalog price of 110 TRY", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "services", "service-1"), {
+      packageQuantity: 1, price: 110, minimumOrderAmount: 1, serviceFee: 0
+    });
+  });
+  await createReservedOrder("catalog-price-110-order", validOrder({
+    quantity: 1, packageQuantity: 1, unitPrice: 110, amount: 110, reservedAmount: 110
+  }));
+});
+
+test("customer 8% markup replaces the catalog margin in Firestore order validation", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users", "customer-1"), { customMarkupPercent: 8 });
+    await updateDoc(doc(db, "services", "service-1"), {
+      packageQuantity: 1, price: 100, minimumOrderAmount: 1, serviceFee: 0
+    });
+  });
+  await createReservedOrder("eight-percent-manual-order", validOrder({
+    quantity: 1,
+    packageQuantity: 1,
+    unitPrice: 108,
+    serviceFee: 0,
+    amount: 108,
+    reservedAmount: 108
+  }));
+});
+
+test("service-specific markup overrides the general user markup in Firestore rules", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users", "customer-1"), {
+      customMarkupPercent: 20,
+      customServiceMarkupPercents: { "service-1": 8 }
+    });
+    await updateDoc(doc(db, "services", "service-1"), {
+      packageQuantity: 1, price: 100, minimumOrderAmount: 1, serviceFee: 0
+    });
+  });
+  await createReservedOrder("app-eight-percent-order", validOrder({
+    quantity: 1,
+    packageQuantity: 1,
+    unitPrice: 108,
+    serviceFee: 0,
+    amount: 108,
+    reservedAmount: 108
+  }));
+});
+
 test("customer can create order using a numeric custom package price", async () => {
   const customUnitPrice = 9.99 / 3;
   await testEnv.withSecurityRulesDisabled(async (context) => {
@@ -301,15 +353,64 @@ test("two concurrent-style orders cannot reuse the same available balance", asyn
   await assertFails(createReservedOrder("second-order", validOrder()));
 });
 
-test("customer cannot forge the unit price or amount", async () => {
-  await assertFails(setDoc(doc(customerDb(), "orders", "forged-price"), validOrder({
-    unitPrice: 1,
-    amount: 2
+test("manual order pricing remains correct when TRY service is paid from a USD wallet", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "services", "service-1"), {
+      packageQuantity: 1, price: 108, minimumOrderAmount: 1, serviceFee: 0
+    });
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), {
+      balances: { TRY: 10000, USD: 10000, SYP: 0 }
+    });
+  });
+  const serviceAmount = 108;
+  const paymentAmount = Math.ceil((serviceAmount / 42 - 1e-9) * 100) / 100;
+  await createReservedOrder("try-service-usd-payment", validOrder({
+    quantity: 1,
+    packageQuantity: 1,
+    unitPrice: paymentAmount,
+    serviceFee: 0,
+    amount: paymentAmount,
+    reservedAmount: paymentAmount,
+    currency: "USD",
+    serviceAmount,
+    serviceCurrency: "TRY",
+    exchangeRate: paymentAmount / serviceAmount
+  }));
+});
+
+test("customer cannot forge the exchange rate for a cross-currency order", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "services", "service-1"), {
+      packageQuantity: 1, price: 108, minimumOrderAmount: 1, serviceFee: 0
+    });
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), {
+      balances: { TRY: 10000, USD: 10000, SYP: 0 }
+    });
+  });
+  await assertFails(createReservedOrder("forged-usd-exchange-rate", validOrder({
+    quantity: 1,
+    packageQuantity: 1,
+    unitPrice: 2.16,
+    serviceFee: 0,
+    amount: 2.16,
+    reservedAmount: 2.16,
+    currency: "USD",
+    serviceAmount: 108,
+    serviceCurrency: "TRY",
+    exchangeRate: 0.02
+  })));
+});
+
+test("customer cannot forge the unit price or amount in a fully reserved order transaction", async () => {
+  await assertFails(createReservedOrder("forged-price", validOrder({
+    unitPrice: 1, amount: 2, reservedAmount: 2
   })));
 });
 
 test("customer cannot submit an amount inconsistent with price times quantity", async () => {
-  await assertFails(setDoc(doc(customerDb(), "orders", "forged-amount"), validOrder({ amount: 1 })));
+  await assertFails(createReservedOrder("forged-amount", validOrder({
+    amount: 1, reservedAmount: 1
+  })));
 });
 
 test("customer cannot change service currency or package quantity", async () => {
@@ -416,10 +517,63 @@ test("customer can submit a variable-amount utility bill with its fixed service 
     serviceName: "Electricity bill",
     quantity: 1,
     packageQuantity: 1,
+    baseAmount: 175,
     unitPrice: 175,
     serviceFee: 75,
     amount: 250, reservedAmount: 250
   });
+});
+
+test("customer markup is applied to a variable amount before fee and reservation", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users", "customer-1"), { customMarkupPercent: 8 });
+    await setDoc(doc(db, "services", "marked-up-utility-bill"), {
+      name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
+      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 2,
+      estimatedTime: "15-30 دقيقة",
+      refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون.",
+      fulfillment: "manual"
+    });
+  });
+  await createReservedOrder("marked-up-utility-order", {
+    ...validOrder(),
+    serviceId: "marked-up-utility-bill",
+    serviceName: "Electricity bill",
+    quantity: 1,
+    packageQuantity: 1,
+    baseAmount: 100,
+    unitPrice: 108,
+    serviceFee: 2,
+    amount: 110,
+    reservedAmount: 110
+  });
+});
+
+test("customer with 8% markup cannot underpay a variable-amount order", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users", "customer-1"), { customMarkupPercent: 8 });
+    await setDoc(doc(db, "services", "underpaid-marked-up-utility"), {
+      name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
+      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 2,
+      estimatedTime: "15-30 دقيقة",
+      refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون.",
+      fulfillment: "manual"
+    });
+  });
+  await assertFails(createReservedOrder("underpaid-marked-up-utility-order", {
+    ...validOrder(),
+    serviceId: "underpaid-marked-up-utility",
+    serviceName: "Electricity bill",
+    quantity: 1,
+    packageQuantity: 1,
+    baseAmount: 100,
+    unitPrice: 100,
+    serviceFee: 2,
+    amount: 102,
+    reservedAmount: 102
+  }));
 });
 
 test("customer cannot forge the fixed service fee on a variable-amount bill", async () => {
@@ -430,15 +584,18 @@ test("customer cannot forge the fixed service fee on a variable-amount bill", as
       estimatedTime: "15-30 دقيقة", refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون."
     });
   });
-  await assertFails(setDoc(doc(customerDb(), "orders", "utility-bill-forged-fee"), {
+  await assertFails(createReservedOrder("utility-bill-forged-fee", {
     ...validOrder(), serviceId: "utility-bill", serviceName: "Electricity bill",
-    quantity: 1, packageQuantity: 1, unitPrice: 175, serviceFee: 0, amount: 175
+    quantity: 1, packageQuantity: 1, baseAmount: 175, unitPrice: 175,
+    serviceFee: 0, amount: 175, reservedAmount: 175
   }));
 });
 
 test("customer order must respect the 500 TRY minimum", async () => {
   await createReservedOrder("minimum-order", validOrder({ amount: 500, reservedAmount: 500 }));
-  await assertFails(setDoc(doc(customerDb(), "orders", "below-minimum"), validOrder({ amount: 499.99 })));
+  await assertFails(createReservedOrder("below-minimum", validOrder({
+    amount: 499.99, reservedAmount: 499.99
+  })));
 });
 
 

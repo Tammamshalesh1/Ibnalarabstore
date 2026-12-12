@@ -36,7 +36,7 @@ function makeService(overrides = {}) {
     price: 600,
     supplierPrice: "400",
     currency: "TRY",
-    minimumOrderAmount: 500,
+    minimumOrderAmount: 1,
     serviceFee: 0,
     ...overrides
   };
@@ -182,11 +182,11 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     assert.equal(orderSnap.exists, true);
     assert.equal(orderSnap.get("reservationStatus"), "held");
-    assert.equal(orderSnap.get("amount"), 720, "The general 20% user markup must be applied by the server.");
-    assert.equal(orderSnap.get("unitPrice"), 720, "The general markup must be reflected in the stored order unit price.");
+    assert.equal(orderSnap.get("amount"), 480, "The general 20% user markup must replace the catalog margin and use the 400 TRY supplier cost.");
+    assert.equal(orderSnap.get("unitPrice"), 480, "The server-calculated unit price must be supplier cost plus the user percentage.");
     assert.equal(orderSnap.get("supplierStatus"), "unknown");
     assert.equal(walletSnap.get("balances.TRY"), 5000, "Reservation must not debit the actual balance.");
-    assert.equal(walletSnap.get("reservedBalances.TRY"), 720);
+    assert.equal(walletSnap.get("reservedBalances.TRY"), 480);
     assert.equal(counterSnap.get("value"), 500);
     assert.equal(metadataSnap.get("lastDocumentId"), requestId);
     assert.equal((await testDb.collection("supplierOrderLocks").get()).size, 0, "New requests must not create a per-service unresolved-order lock.");
@@ -203,7 +203,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const duplicateBody = await duplicate.json();
     assert.equal(duplicate.status, 200, "Duplicate request failed: " + JSON.stringify(duplicateBody));
     assert.equal(duplicateBody.duplicate, true);
-    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 720, "Duplicate request must not reserve funds twice.");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 480, "Duplicate request must not reserve funds twice.");
     assert.equal((await testDb.collection("orders").get()).size, 1, "Duplicate request must not create a second order.");
 
     // A distinct request for the same service is accepted while the first order
@@ -221,10 +221,32 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(nextRequest.status, 200, "A different request must not be blocked by the unresolved previous order: " + JSON.stringify(nextRequestBody));
     assert.equal(nextRequestBody.ok, true);
     const appOverrideOrder = await testDb.collection("orders").doc(nextRequestId).get();
-    assert.equal(appOverrideOrder.get("amount"), 1560, "The 30% app-specific markup must override the general 20% markup.");
-    assert.equal(appOverrideOrder.get("unitPrice"), 780, "The app-specific percentage must be reflected in the server-calculated unit price.");
-    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 2280);
+    assert.equal(appOverrideOrder.get("amount"), 1040, "The 30% app-specific markup must replace catalog margin and override the general 20% markup.");
+    assert.equal(appOverrideOrder.get("unitPrice"), 520, "The app-specific percentage must be calculated from supplier cost.");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520);
     assert.equal((await testDb.collection("orders").get()).size, 2);
+
+    const eightPercentCustomer = await createAuthToken();
+    await seedCustomer(eightPercentCustomer, 1000);
+    await testDb.collection("users").doc(eightPercentCustomer.uid).update({ customMarkupPercent: 8 });
+    await testDb.collection("services").doc("eight-percent-service").set(makeService({
+      price: 110,
+      supplierPrice: "100",
+      minimumOrderAmount: 1
+    }));
+    const eightPercentRequestId = randomUUID();
+    const eightPercentResponse = await postOrder(eightPercentCustomer, {
+      requestId: eightPercentRequestId,
+      serviceId: "eight-percent-service",
+      quantity: 1,
+      target: "EMULATOR-PLAYER-008"
+    });
+    const eightPercentBody = await eightPercentResponse.json();
+    assert.equal(eightPercentResponse.status, 200, "8% replacement pricing request failed: " + JSON.stringify(eightPercentBody));
+    const eightPercentOrder = await testDb.collection("orders").doc(eightPercentRequestId).get();
+    assert.equal(eightPercentOrder.get("amount"), 108, "Supplier cost 100 with a user margin of 8% must reserve exactly 108, not 118.8.");
+    assert.equal(eightPercentOrder.get("unitPrice"), 108);
+    assert.equal((await testDb.collection("wallets").doc(eightPercentCustomer.uid).get()).get("reservedBalances.TRY"), 108);
 
     const poorCustomer = await createAuthToken();
     await seedCustomer(poorCustomer, 10);

@@ -1,0 +1,95 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+test("catalog 10% and customer 8% are independent: supplier cost 100 yields 110 and 108", async () => {
+  const pricing = await import("../shared/pricing-core.mjs");
+  const catalogPrice = pricing.calculateCatalogPrice(100, 10);
+  const customerPrice = pricing.calculateServicePackagePrice({
+    service: { id: "svc", provider: "alayhamcell", supplierPrice: 100, price: catalogPrice },
+    profile: { customMarkupPercent: 8 }
+  });
+  assert.equal(catalogPrice, 110);
+  assert.equal(customerPrice, 108);
+});
+
+test("an ordinary supplier customer keeps the approved catalog price", async () => {
+  const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
+  assert.equal(calculateServicePackagePrice({
+    service: { id: "svc", provider: "alayhamcell", supplierPrice: 100, price: 110 },
+    profile: {}
+  }), 110);
+});
+
+test("a zero-percent user override replaces the catalog margin", async () => {
+  const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
+  assert.equal(calculateServicePackagePrice({
+    service: { id: "svc", provider: "alayhamcell", supplierPrice: 100, price: 110 },
+    profile: { customMarkupPercent: 0 }
+  }), 100);
+});
+
+test("a service-specific user percentage overrides the general user percentage", async () => {
+  const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
+  assert.equal(calculateServicePackagePrice({
+    service: { id: "svc", provider: "alayhamcell", supplierPrice: 100, price: 110 },
+    profile: { customMarkupPercent: 20, customServiceMarkupPercents: { svc: 8 } }
+  }), 108);
+});
+
+test("manual services apply the user percentage to the administrator-set base price", async () => {
+  const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
+  assert.equal(calculateServicePackagePrice({
+    service: { id: "manual", price: 100, provider: "manual" },
+    profile: { customMarkupPercent: 8 }
+  }), 108);
+});
+
+test("legacy fixed customer price remains active only when no percentage is configured", async () => {
+  const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
+  const service = { id: "legacy", price: 110 };
+  assert.equal(calculateServicePackagePrice({ service, profile: { customPrices: { legacy: 95 } } }), 95);
+  assert.equal(calculateServicePackagePrice({
+    service, profile: { customPrices: { legacy: 95 }, customMarkupPercent: 8 }
+  }), 118.8);
+});
+
+test("custom-amount manual orders apply the percentage to the entered amount and reserve that result", async () => {
+  const { calculateOrderPricing } = await import("../shared/pricing-core.mjs");
+  const result = calculateOrderPricing({
+    service: { id: "amount", price: 1, allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 2 },
+    profile: { customMarkupPercent: 8 },
+    requestedAmount: 100
+  });
+  assert.equal(result.unitPrice, 108);
+  assert.equal(result.total, 110);
+});
+
+test("package quantity, service fee and minimum are included after applying the same price", async () => {
+  const { calculateOrderPricing } = await import("../shared/pricing-core.mjs");
+  const result = calculateOrderPricing({
+    service: { id: "pack", provider: "alayhamcell", supplierPrice: 100, price: 110, packageQuantity: 10, minimumOrderAmount: 1, serviceFee: 2 },
+    profile: { customMarkupPercent: 8 },
+    quantity: 3
+  });
+  assert.equal(result.packagePrice, 108);
+  assert.equal(result.unitPrice, 10.8);
+  assert.equal(result.total, 34.4);
+});
+
+test("legacy fixed supplier price cannot undercut supplier cost", async () => {
+  const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
+  assert.throws(() => calculateServicePackagePrice({
+    service: { id: "svc", provider: "alayhamcell", supplierPrice: 100, price: 110 },
+    profile: { customPrices: { svc: 99 } }
+  }), /أقل من تكلفة المورد/);
+});
+
+test("invalid explicit markup fails closed instead of silently using another price", async () => {
+  const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
+  assert.throws(() => calculateServicePackagePrice({
+    service: { id: "svc", provider: "alayhamcell", supplierPrice: 100, price: 110 },
+    profile: { customMarkupPercent: -1 }
+  }), /نسبة الربح/);
+});

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T10:18:16.242Z",
+  "updatedAt": "2026-12-12T10:47:30.773Z",
   "pricing": {
     "mode": "per_product"
   },
@@ -4196,8 +4196,8 @@
       "supplierPrice": 0.095583,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.103,
-      "profitPercent": 7.760199,
+      "customerPrice": 0.105,
+      "profitPercent": 9.85263,
       "available": true,
       "productType": "amount",
       "parentId": "449",

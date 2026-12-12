@@ -2,7 +2,7 @@
 
 const CURRENCIES = new Set(["TRY", "USD", "SYP"]);
 const PRODUCT_TYPES = new Set(["package", "amount", "specificpackage"]);
-const TOP_LEVEL_KEYS = new Set(["schemaVersion", "provider", "updatedAt", "pricing", "products"]);
+const TOP_LEVEL_KEYS = new Set(["schemaVersion", "provider", "updatedAt", "pricing", "products", "categoryOrder"]);
 const PRODUCT_KEYS = new Set([
   "id", "providerProductId", "name", "nameAr", "category", "imageUrl",
   "supplierPrice", "basePrice", "currency", "customerPrice", "profitPercent",
@@ -83,6 +83,11 @@ function validateCatalogPayload(kind, body) {
         (!finiteNumber(body.pricing.globalProfitPercent) || body.pricing.globalProfitPercent < 0 || body.pricing.globalProfitPercent > 500)) return false;
   }
   if (kind === "approved" && !body.pricing) return false;
+  if (body.categoryOrder !== undefined) {
+    if (kind !== "approved" || !Array.isArray(body.categoryOrder) || body.categoryOrder.length > 100 ||
+        body.categoryOrder.some(value => !boundedText(value, 120, true)) ||
+        new Set(body.categoryOrder).size !== body.categoryOrder.length) return false;
+  }
 
   const seen = new Set();
   for (const item of body.products) {

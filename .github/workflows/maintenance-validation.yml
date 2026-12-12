@@ -86,7 +86,19 @@ jobs:
 
       - name: Run Firestore rules tests on the local demo emulator
         working-directory: platform
-        run: npm run test:rules
+        shell: bash
+        run: |
+          set +e
+          npm run test:rules
+          test_status=$?
+          if [ -f firestore-debug.log ]; then
+            echo "::group::Firestore Emulator rules evaluation diagnostics"
+            tail -n 500 firestore-debug.log
+            echo "::endgroup::"
+          else
+            echo "firestore-debug.log was not produced in platform/"
+          fi
+          exit "$test_status"
 
       - name: Build storefront
         working-directory: platform

@@ -248,14 +248,11 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    function userMarkupConfig(customer, serviceId) {
+    function userMarkupPercent(customer, serviceId) {
       let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
       let hasAppMarkup = appMarkupPercents is map
         && appMarkupPercents.keys().hasAny([serviceId]);
-      return {
-        hasMarkup: hasAppMarkup || ('customMarkupPercent' in customer),
-        percent: hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', 0)
-      };
+      return hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', 0);
     }
 
     function customerPackagePrice(serviceDoc, customer, serviceId, hasMarkup, markupPercent) {
@@ -280,9 +277,10 @@ service cloud.firestore {
     function orderPricingIsValid() {
       let serviceDoc = get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data;
       let customer = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      let markupConfig = userMarkupConfig(customer, request.resource.data.serviceId);
-      let hasMarkup = markupConfig.hasMarkup;
-      let markupPercent = markupConfig.percent;
+      let markupPercent = userMarkupPercent(customer, request.resource.data.serviceId);
+      let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
+      let hasMarkup = ('customMarkupPercent' in customer)
+        || (appMarkupPercents is map && appMarkupPercents.keys().hasAny([request.resource.data.serviceId]));
       let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
       let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
       let serviceFee = serviceDoc.get('serviceFee', 0);

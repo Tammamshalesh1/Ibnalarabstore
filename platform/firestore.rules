@@ -349,8 +349,8 @@ service cloud.firestore {
             && packagePrice > 0
             && packagePrice <= 100000000
             && request.resource.data.packageQuantity == packageQuantity
-            && request.resource.data.unitPrice * packageQuantity >= packagePrice - 0.000001
-            && request.resource.data.unitPrice * packageQuantity <= packagePrice + 0.000001
+            && request.resource.data.unitPrice >= packagePrice / packageQuantity - 0.000001
+            && request.resource.data.unitPrice <= packagePrice / packageQuantity + 0.000001
             && request.resource.data.amount >= expectedOrderTotal(request.resource.data.unitPrice, request.resource.data.quantity, serviceFee, minimumOrderAmount) - 0.000001
             && request.resource.data.amount <= expectedOrderTotal(request.resource.data.unitPrice, request.resource.data.quantity, serviceFee, minimumOrderAmount) + 0.000001);
     }

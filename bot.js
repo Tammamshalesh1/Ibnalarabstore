@@ -909,8 +909,21 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const packageQuantity = Number(service.packageQuantity ?? 1);
       const basePrice = service.price;
       const customPrices = user.customPrices && typeof user.customPrices === "object" ? user.customPrices : {};
+      const customServiceMarkupPercents = user.customServiceMarkupPercents && typeof user.customServiceMarkupPercents === "object"
+        ? user.customServiceMarkupPercents : {};
+      const hasAppMarkup = Object.prototype.hasOwnProperty.call(customServiceMarkupPercents, serviceId);
+      const hasGeneralMarkup = user.customMarkupPercent !== undefined;
+      const rawMarkupPercent = hasAppMarkup ? customServiceMarkupPercents[serviceId] : user.customMarkupPercent;
+      const hasPercentageMarkup = hasAppMarkup || hasGeneralMarkup;
       const hasCustomPrice = Object.prototype.hasOwnProperty.call(customPrices, serviceId);
-      const salePrice = hasCustomPrice ? customPrices[serviceId] : basePrice;
+      const rawCustomPrice = hasCustomPrice ? customPrices[serviceId] : undefined;
+      if (hasPercentageMarkup && (typeof rawMarkupPercent !== "number" || !Number.isFinite(rawMarkupPercent) ||
+          rawMarkupPercent < 0 || rawMarkupPercent > 1000)) {
+        throw new Error("نسبة الربح الخاصة بهذا العميل غير صالحة. راجع إعدادات التسعير من لوحة الإدارة.");
+      }
+      const salePrice = hasPercentageMarkup
+        ? Number((Number(basePrice) * (1 + rawMarkupPercent / 100)).toFixed(6))
+        : (hasCustomPrice ? rawCustomPrice : basePrice);
       if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 ||
           typeof salePrice !== "number" || !Number.isFinite(salePrice) || salePrice <= 0) {
         throw new Error("سعر البيع أو كمية الباقة غير صالحين في قاعدة البيانات.");

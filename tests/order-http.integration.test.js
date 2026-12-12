@@ -183,6 +183,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(orderSnap.exists, true);
     assert.equal(orderSnap.get("reservationStatus"), "held");
     assert.equal(orderSnap.get("amount"), 720, "The general 20% user markup must be applied by the server.");
+    assert.equal(orderSnap.get("unitPrice"), 720, "The general markup must be reflected in the stored order unit price.");
     assert.equal(orderSnap.get("supplierStatus"), "unknown");
     assert.equal(walletSnap.get("balances.TRY"), 5000, "Reservation must not debit the actual balance.");
     assert.equal(walletSnap.get("reservedBalances.TRY"), 720);
@@ -221,6 +222,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(nextRequestBody.ok, true);
     const appOverrideOrder = await testDb.collection("orders").doc(nextRequestId).get();
     assert.equal(appOverrideOrder.get("amount"), 1560, "The 30% app-specific markup must override the general 20% markup.");
+    assert.equal(appOverrideOrder.get("unitPrice"), 780, "The app-specific percentage must be reflected in the server-calculated unit price.");
     assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 2280);
     assert.equal((await testDb.collection("orders").get()).size, 2);
 

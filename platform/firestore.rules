@@ -249,7 +249,7 @@ service cloud.firestore {
     }
 
     function userHasMarkup(customer, serviceId) {
-      let appMarkupPercents = customer.get('customServiceMarkupPercents', null);
+      let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
       let hasAppMarkup = appMarkupPercents is map
         ? appMarkupPercents.keys().hasAny([serviceId])
         : false;
@@ -265,7 +265,7 @@ service cloud.firestore {
     }
 
     function packageUnitPriceIsValid(serviceDoc, customer, serviceId, hasMarkup, markupPercent, unitPrice, packageQuantity) {
-      let customPrices = customer.get('customPrices', null);
+      let customPrices = customer.get('customPrices', {});
       let hasCustomPrice = customPrices is map
         ? customPrices.keys().hasAny([serviceId])
         : false;

@@ -469,6 +469,8 @@ test("customer markup is applied to a variable amount before fee and reservation
     await setDoc(doc(db, "services", "marked-up-utility-bill"), {
       name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
       currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 2,
+      estimatedTime: "15-30 دقيقة",
+      refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون.",
       fulfillment: "manual"
     });
   });

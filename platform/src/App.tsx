@@ -186,6 +186,7 @@ export default function App() {
   const [storeCategoryOrder, setStoreCategoryOrder] = useState<string[]>([]);
   const [approvedCategoryOrder, setApprovedCategoryOrder] = useState<string[]>([]);
   const [selectedAdminCategories, setSelectedAdminCategories] = useState<string[]>([]);
+  const [categoryDeleteDestination, setCategoryDeleteDestination] = useState("");
   const [newStoreCategoryName, setNewStoreCategoryName] = useState("");
   const [deleteCategoryTarget, setDeleteCategoryTarget] = useState(mainStoreCategories[0]);
   const [favoriteServiceIds, setFavoriteServiceIds] = useState<string[]>([]);
@@ -665,6 +666,69 @@ export default function App() {
     catch (err: any) { setError("تعذر نقل القسم: " + (err?.message || "خطأ غير معروف")); }
     finally { setBusy(false); }
   };
+  const manageApprovedCategory = async (
+    action: "rename" | "move" | "delete",
+    payload: { category?: string; newName?: string; direction?: -1 | 1; categories?: string[]; targetCategory?: string }
+  ) => {
+    if (!APPROVED_CATALOG_MODE_ENABLED) {
+      setError("إدارة الأقسام عبر الكتالوج المعتمد غير مفعّلة في هذه النسخة.");
+      return;
+    }
+    if (!user || busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/categories", {
+        method: "PATCH",
+        headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ action, ...payload })
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || result?.saved !== true || result?.published !== true) {
+        throw new Error(result?.error || "تعذر حفظ تغييرات الأقسام.");
+      }
+      if (Array.isArray(result.categoryOrder)) setApprovedCategoryOrder(result.categoryOrder);
+      if (action === "rename" && payload.category && payload.newName) {
+        setServices(current => current.map(service => getMainServiceCategory(service) === payload.category
+          ? { ...service, category: payload.newName!, storeCategory: payload.newName! }
+          : service));
+      } else if (action === "delete" && payload.categories?.length && payload.targetCategory) {
+        const removed = new Set(payload.categories);
+        setServices(current => current.map(service => removed.has(getMainServiceCategory(service))
+          ? { ...service, category: payload.targetCategory!, storeCategory: payload.targetCategory! }
+          : service));
+      }
+      setSelectedAdminCategories([]);
+      setNotice(result.message || "تم حفظ تغييرات الأقسام ونشرها للعملاء.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تحديث الأقسام.");
+    } finally { setBusy(false); }
+  };
+
+  const renameApprovedCategory = (category: string) => {
+    const nextName = window.prompt("اكتب الاسم الجديد للقسم:", category)?.trim();
+    if (!nextName || nextName === category) return;
+    if (storeCategories.includes(nextName)) { setError("يوجد قسم بهذا الاسم مسبقاً."); return; }
+    void manageApprovedCategory("rename", { category, newName: nextName });
+  };
+
+  const deleteApprovedCategories = (categories: string[]) => {
+    const targetCategory = categoryDeleteDestination;
+    if (!categories.length) { setError("حدد قسماً واحداً على الأقل."); return; }
+    if (!targetCategory || categories.includes(targetCategory)) {
+      setError("اختر قسماً مستقبلاً غير محدد للحذف.");
+      return;
+    }
+    if (categories.length >= storeCategories.length) {
+      setError("يجب الإبقاء على قسم واحد على الأقل.");
+      return;
+    }
+    const names = categories.join("، ");
+    if (!window.confirm("سيتم حذف الأقسام: " + names + "\nونقل جميع منتجاتها إلى: " + targetCategory + "\nلن تُحذف المنتجات أو الطلبات السابقة أو حسابات العملاء أو الأرصدة. متابعة؟")) return;
+    void manageApprovedCategory("delete", { categories, targetCategory });
+  };
+
   const moveSelectedServices = async () => {
     if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
     if (!selectedAdminServiceIds.length) return;
@@ -2777,6 +2841,43 @@ export default function App() {
         <h3>إرسال رسالة عامة لجميع المستخدمين</h3>
         <section className="page-card"><p className="muted">ستظهر الرسالة فوراً في مركز الإشعارات لدى جميع المستخدمين المسجلين، ويمكن استخدامها للإعلانات والتنبيهات والصيانة.</p>
           <form onSubmit={sendAnnouncement}><label>عنوان الرسالة<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={100} required /></label><label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label><button disabled={busy}>إرسال للجميع</button></form>
+        </section>
+      </> : profile?.role === "admin" && adminTab === "categories" ? <>
+        <section className="page-card">
+          <h3>إدارة أقسام المتجر</h3>
+          <p className="muted">تغييرات الأقسام تُحفظ في ملف الكتالوج المعتمد على GitHub وتُنشر للعملاء مباشرة. لا تُستخدم Firestore ولا تتأثر الطلبات السابقة أو حسابات العملاء أو أرصدتهم.</p>
+          <div className="service-actions" style={{alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
+            <button type="button" className="secondary small" disabled={busy || !storeCategories.length} onClick={() => setSelectedAdminCategories(selectedAdminCategories.length === storeCategories.length ? [] : [...storeCategories])}>
+              {selectedAdminCategories.length === storeCategories.length ? "إلغاء تحديد الكل" : "تحديد كل الأقسام"}
+            </button>
+            <span className="muted">المحدد: {selectedAdminCategories.length} / {storeCategories.length}</span>
+          </div>
+          <div className="admin-modal-service-list">
+            {storeCategories.map((category, index) => {
+              const count = services.filter(service => getMainServiceCategory(service) === category && isCustomerCatalogServiceVisible(service)).length;
+              return <div className="admin-modal-service-item" key={category}>
+                <input type="checkbox" aria-label={"تحديد القسم " + category} checked={selectedAdminCategories.includes(category)} onChange={e => setSelectedAdminCategories(current => e.target.checked ? [...current, category] : current.filter(value => value !== category))} />
+                <span><b>{categoryLabel(category)}</b><small>{count.toLocaleString("ar")} منتج منشور</small></span>
+                <div className="service-actions" style={{gap:6,flexWrap:"wrap"}}>
+                  <button type="button" className="secondary small" disabled={busy} onClick={() => renameApprovedCategory(category)}>تعديل الاسم</button>
+                  <button type="button" className="secondary small" aria-label={"نقل " + category + " للأعلى"} title="نقل للأعلى" disabled={busy || index === 0} onClick={() => void manageApprovedCategory("move", { category, direction: -1 })}>↑</button>
+                  <button type="button" className="secondary small" aria-label={"نقل " + category + " للأسفل"} title="نقل للأسفل" disabled={busy || index === storeCategories.length - 1} onClick={() => void manageApprovedCategory("move", { category, direction: 1 })}>↓</button>
+                  <button type="button" className="secondary small danger-button" disabled={busy || storeCategories.length < 2} onClick={() => deleteApprovedCategories([category])}>حذف</button>
+                </div>
+              </div>;
+            })}
+            {!storeCategories.length && <p className="muted">لا توجد أقسام في الكتالوج المعتمد.</p>}
+          </div>
+          <div className="page-card" style={{marginTop:14}}>
+            <h4>حذف الأقسام المحددة</h4>
+            <label>انقل المنتجات إلى القسم<select value={categoryDeleteDestination} onChange={e => setCategoryDeleteDestination(e.target.value)}>
+              <option value="">اختر القسم المستهدف</option>
+              {storeCategories.filter(category => !selectedAdminCategories.includes(category)).map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}
+            </select></label>
+            <button type="button" className="danger" disabled={busy || !selectedAdminCategories.length || selectedAdminCategories.length >= storeCategories.length || !categoryDeleteDestination || selectedAdminCategories.includes(categoryDeleteDestination)} onClick={() => deleteApprovedCategories(selectedAdminCategories)}>
+              حذف المحدد ونقل المنتجات ({selectedAdminCategories.length})
+            </button>
+          </div>
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
         <section className="page-card"><h3>حالة الكتالوج وإدارة الخدمات</h3>

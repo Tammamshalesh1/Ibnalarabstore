@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { calculateCatalogPrice } from "../../shared/pricing-core.mjs";
 
 type CatalogProduct = {
   id: string;
@@ -207,7 +208,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
           (currentPayload.pricing?.mode === "global" ? currentPayload.pricing?.globalProfitPercent : NaN));
         if (!Number.isFinite(percent) || percent < 0 || percent > 500) { invalid++; return saved; }
         const nextSupplierPrice = Number(live.supplierPrice.toFixed(6));
-        const nextCustomerPrice = Number((nextSupplierPrice * (1 + percent / 100)).toFixed(6));
+        const nextCustomerPrice = calculateCatalogPrice(nextSupplierPrice, percent);
         if (!Number.isFinite(nextCustomerPrice) || nextCustomerPrice < nextSupplierPrice || nextCustomerPrice <= 0) {
           invalid++; return saved;
         }
@@ -364,7 +365,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
       const computedCustomerPrice = overrideRaw == null || overrideRaw.trim() === ""
-        ? product.supplierPrice * (1 + percent / 100) : Number(overrideRaw);
+        ? calculateCatalogPrice(product.supplierPrice, percent) : Number(overrideRaw);
       if (!product.id || !product.name || !product.available ||
           !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 || !product.currency ||
           !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500 ||
@@ -501,7 +502,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         invalid.push(product.name || product.id || "منتج بدون معرّف");
         return null as any;
       }
-      const customerPrice = Number((overrideRaw == null || overrideRaw.trim() === "" ? product.supplierPrice * (1 + percent / 100) : Number(overrideRaw)).toFixed(6));
+      const customerPrice = overrideRaw == null || overrideRaw.trim() === "" ? calculateCatalogPrice(product.supplierPrice, percent) : Number(Number(overrideRaw).toFixed(6));
       return { ...product, profitPercent: percent, customerPrice };
     }).filter(Boolean);
     if (invalid.length) {
@@ -588,7 +589,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         <tbody>{visibleProducts.map(product => {
           const rawPercent = mode === "global" ? globalPercent : productPercents[product.id] ?? "";
           const percent = Number(rawPercent);
-          const autoPrice = product.supplierPrice * (1 + percent / 100);
+          const autoPrice = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 ? calculateCatalogPrice(product.supplierPrice, percent) : NaN;
           const overrideRaw = customerPriceOverrides[product.id];
           const effectivePrice = overrideRaw == null || overrideRaw.trim() === "" ? autoPrice : Number(overrideRaw);
           const valid = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 && Boolean(product.currency) && Number.isFinite(effectivePrice) && effectivePrice > 0;

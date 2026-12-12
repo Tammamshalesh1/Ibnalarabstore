@@ -40,7 +40,10 @@ export function calculateServicePackagePrice({ service, profile, serviceId = ser
   if (markup.hasPercentageMarkup) {
     const supplierBacked = String(service.provider || "") === "alayhamcell";
     const rawSupplierPrice = supplierBacked ? Number(service.supplierPrice) : NaN;
-    const basePrice = supplierBacked && Number.isFinite(rawSupplierPrice) && rawSupplierPrice > 0
+    if (supplierBacked && (!Number.isFinite(rawSupplierPrice) || rawSupplierPrice <= 0)) {
+      throw new Error("تكلفة المورد غير متاحة؛ أوقفنا التسعير حتى لا تُضاف نسبة العميل فوق سعر الكتالوج.");
+    }
+    const basePrice = supplierBacked
       ? positivePrice(rawSupplierPrice, "تكلفة المورد غير صالحة.")
       : storedPrice;
     return roundPrice(basePrice * (1 + markup.percent / 100));

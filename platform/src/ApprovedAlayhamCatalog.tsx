@@ -496,8 +496,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const rawPercent = mode === "global" ? globalPercent : (productPercents[product.id] ?? "");
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
+      const canCalculate = Number.isFinite(percent) && percent >= 0 && percent <= 500 &&
+        Number.isFinite(product.supplierPrice) && product.supplierPrice > 0;
       const computedCustomerPrice = overrideRaw == null || overrideRaw.trim() === ""
-        ? product.supplierPrice * (1 + percent / 100) : Number(overrideRaw);
+        ? (canCalculate ? calculateCatalogPrice(product.supplierPrice, percent) : NaN) : Number(overrideRaw);
       if (!product.id || !product.name || !product.available || !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 ||
           !product.currency || !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500 ||
           !Number.isFinite(computedCustomerPrice) || computedCustomerPrice <= 0) {

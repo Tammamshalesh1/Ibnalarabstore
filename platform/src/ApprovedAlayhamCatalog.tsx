@@ -288,7 +288,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   async function removeApprovedProduct(product: CatalogProduct) {
     if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
     const confirmed = window.confirm(
-      "هل تريد إزالة «" + product.name + "» من كتالوج العملاء؟\\n\\nستختفي من قائمة الخدمات الجديدة بعد النشر. لن تُحذف الطلبات السابقة أو حسابات العملاء أو أرصدتهم، ولن يتم تعديل Firestore."
+      "هل تريد إزالة «" + product.name + "» من كتالوج العملاء؟\n\nستختفي من قائمة الخدمات الجديدة بعد النشر. لن تُحذف الطلبات السابقة أو حسابات العملاء أو أرصدتهم، ولن يتم تعديل Firestore."
     );
     if (!confirmed) return;
     setLoading(true); setError(""); setNotice("");

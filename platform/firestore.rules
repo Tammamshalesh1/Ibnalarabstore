@@ -272,7 +272,6 @@ service cloud.firestore {
         || (customer.get('customServiceMarkupPercents', {}) is map
           && customer.get('customServiceMarkupPercents', {}).keys().hasAny([request.resource.data.serviceId]));
       let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
-      let packageQuantity = serviceDoc.get('packageQuantity', 1);
       let customPrices = customer.get('customPrices', {});
       let packagePrice = hasMarkup
         ? serviceDoc.get('price', 0) * (1 + markupPercent / 100)
@@ -286,15 +285,7 @@ service cloud.firestore {
         && request.resource.data.serviceFee == serviceDoc.get('serviceFee', 0)
         && request.resource.data.get('estimatedTime', '') == serviceDoc.get('estimatedTime', '')
         && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '')
-        && (customAmount
-          || (packageQuantity is number
-            && packageQuantity >= 1
-            && packageQuantity % 1 == 0
-            && request.resource.data.packageQuantity == packageQuantity
-            && packagePrice is number
-            && packagePrice > 0
-            && request.resource.data.unitPrice >= packagePrice / packageQuantity - 0.000001
-            && request.resource.data.unitPrice <= packagePrice / packageQuantity + 0.000001));
+        && (customAmount || (packagePrice is number && packagePrice > 0));
     }
 
     function orderWalletReservationIsValid(orderId) {

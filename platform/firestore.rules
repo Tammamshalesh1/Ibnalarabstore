@@ -265,17 +265,12 @@ service cloud.firestore {
     }
 
     function orderCrossCurrencyRateValid(serviceCurrency, paymentCurrency, serviceAmount, paymentAmount, exchangeRate) {
-      let ratesPath = /databases/$(database)/documents/settings/exchangeRates;
-      let rates = exists(ratesPath) ? get(ratesPath).data : {};
+      let rates = get(/databases/$(database)/documents/settings/exchangeRates).data;
       let fromPerUsd = serviceCurrency == 'USD' ? 1
-        : (serviceCurrency == 'TRY' ? rates.get('usdToTry', 0) : rates.get('usdToSyp', 0));
+        : (serviceCurrency == 'TRY' ? rates.usdToTry : rates.usdToSyp);
       let toPerUsd = paymentCurrency == 'USD' ? 1
-        : (paymentCurrency == 'TRY' ? rates.get('usdToTry', 0) : rates.get('usdToSyp', 0));
-      return serviceCurrency in ['TRY','USD','SYP']
-        && paymentCurrency in ['TRY','USD','SYP']
-        && fromPerUsd is number && fromPerUsd > 0
-        && toPerUsd is number && toPerUsd > 0
-        && paymentAmount * fromPerUsd >= serviceAmount * toPerUsd - 0.000001
+        : (paymentCurrency == 'TRY' ? rates.usdToTry : rates.usdToSyp);
+      return paymentAmount * fromPerUsd >= serviceAmount * toPerUsd - 0.000001
         && paymentAmount * fromPerUsd <= serviceAmount * toPerUsd + fromPerUsd * 0.01 + 0.000001
         && exchangeRate * serviceAmount >= paymentAmount - 0.000001
         && exchangeRate * serviceAmount <= paymentAmount + 0.000001;

@@ -279,20 +279,44 @@ service cloud.firestore {
         : (customPrices is map && customPrices.keys().hasAny([request.resource.data.serviceId])
           ? customPrices[request.resource.data.serviceId]
           : serviceDoc.get('price', 0));
+      let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
+      let serviceFee = serviceDoc.get('serviceFee', 0);
       return serviceDoc.enabled == true
         && serviceDoc.get('provider', '') != 'alayhamcell'
         && serviceDoc.get('fulfillment', 'manual') == 'manual'
         && request.resource.data.currency == serviceDoc.currency
-        && request.resource.data.serviceFee == serviceDoc.get('serviceFee', 0)
+        && minimumOrderAmount is number
+        && minimumOrderAmount >= 0
+        && serviceFee is number
+        && serviceFee >= 0
+        && request.resource.data.serviceFee == serviceFee
         && request.resource.data.get('estimatedTime', '') == serviceDoc.get('estimatedTime', '')
         && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '')
-        && (customAmount || (packagePrice is number && packagePrice > 0
-          && packageQuantity is number
-          && packageQuantity >= 1
-          && packageQuantity % 1 == 0
-          && request.resource.data.packageQuantity == packageQuantity
-          && request.resource.data.unitPrice * packageQuantity >= packagePrice - 0.000001
-          && request.resource.data.unitPrice * packageQuantity <= packagePrice + 0.000001));
+        && (!hasMarkup || (markupPercent is number && markupPercent >= 0 && markupPercent <= 1000))
+        && (customAmount
+          ? request.resource.data.quantity == 1
+            && request.resource.data.packageQuantity == 1
+            && 'baseAmount' in request.resource.data
+            && request.resource.data.baseAmount is number
+            && request.resource.data.baseAmount > 0
+            && request.resource.data.baseAmount >= minimumOrderAmount
+            && request.resource.data.baseAmount <= 100000000
+            && request.resource.data.unitPrice >= customerAmountPrice(request.resource.data.baseAmount, hasMarkup, markupPercent) - 0.000001
+            && request.resource.data.unitPrice <= customerAmountPrice(request.resource.data.baseAmount, hasMarkup, markupPercent) + 0.000001
+            && request.resource.data.amount >= expectedOrderTotal(request.resource.data.unitPrice, 1, serviceFee, minimumOrderAmount) - 0.000001
+            && request.resource.data.amount <= expectedOrderTotal(request.resource.data.unitPrice, 1, serviceFee, minimumOrderAmount) + 0.000001
+          : !('baseAmount' in request.resource.data)
+            && packagePrice is number
+            && packagePrice > 0
+            && packagePrice <= 100000000
+            && packageQuantity is number
+            && packageQuantity >= 1
+            && packageQuantity % 1 == 0
+            && request.resource.data.packageQuantity == packageQuantity
+            && request.resource.data.unitPrice * packageQuantity >= packagePrice - 0.000001
+            && request.resource.data.unitPrice * packageQuantity <= packagePrice + 0.000001
+            && request.resource.data.amount >= expectedOrderTotal(request.resource.data.unitPrice, request.resource.data.quantity, serviceFee, minimumOrderAmount) - 0.000001
+            && request.resource.data.amount <= expectedOrderTotal(request.resource.data.unitPrice, request.resource.data.quantity, serviceFee, minimumOrderAmount) + 0.000001);
     }
 
     function orderWalletReservationIsValid(orderId) {

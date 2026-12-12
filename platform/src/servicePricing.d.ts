@@ -1,7 +1,7 @@
 export interface PricingService {
   id?: string;
   provider?: string;
-  price: number;
+  price?: number;
   currency?: string;
   supplierCurrency?: string;
   supplierPrice?: string | number;

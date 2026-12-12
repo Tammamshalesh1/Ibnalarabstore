@@ -99,10 +99,19 @@ service cloud.firestore {
           && request.resource.data.get('photoDataUrl', '') is string
           && request.resource.data.get('photoDataUrl', '').size() <= 240000)
         || (isAdmin()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customPrices', 'updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'customPrices', 'customMarkupPercent', 'customServiceMarkupPercents', 'updatedAt'
+          ])
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.email == resource.data.email
-          && request.resource.data.role == resource.data.role);
+          && request.resource.data.role == resource.data.role
+          && (!('customMarkupPercent' in request.resource.data)
+            || (request.resource.data.customMarkupPercent is number
+              && request.resource.data.customMarkupPercent >= 0
+              && request.resource.data.customMarkupPercent <= 1000))
+          && (!('customServiceMarkupPercents' in request.resource.data)
+            || (request.resource.data.customServiceMarkupPercents is map
+              && request.resource.data.customServiceMarkupPercents.size() <= 500)));
       allow delete: if false;
 
       match /favorites/{serviceId} {

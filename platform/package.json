@@ -10,7 +10,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-ibnalarabstore-rules \"node --test tests/order-rules.test.js\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-ibnalarabstore-rules \"node --test tests/order-rules.test.js\"",
+    "test:pricing": "node --test tests/service-pricing.test.mjs"
   },
   "dependencies": {
     "firebase": "^13.5.0",

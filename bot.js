@@ -5,6 +5,7 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
+const { calculateSupplierAwareSalePrice } = require("./supplier-pricing.cjs");
 const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup, istanbulDayKey } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
@@ -975,8 +976,10 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
           rawMarkupPercent < 0 || rawMarkupPercent > 1000)) {
         throw new Error("نسبة الربح الخاصة بهذا العميل غير صالحة. راجع إعدادات التسعير من لوحة الإدارة.");
       }
+      // A user percentage replaces the catalog markup: calculate from the supplier cost,
+      // not service.price, which already includes the catalog's default margin.
       const salePrice = hasPercentageMarkup
-        ? Number((Number(basePrice) * (1 + rawMarkupPercent / 100)).toFixed(6))
+        ? calculateSupplierAwareSalePrice(service, rawMarkupPercent)
         : (hasCustomPrice ? rawCustomPrice : basePrice);
       if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 ||
           typeof salePrice !== "number" || !Number.isFinite(salePrice) || salePrice <= 0) {

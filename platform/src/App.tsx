@@ -7,6 +7,7 @@ import { getCategoryArtwork } from "./categoryArtwork";
 import LegalPage from "./LegalPage";
 import FaqPage from "./FaqPage";
 import ApprovedAlayhamCatalog from "./ApprovedAlayhamCatalog";
+import { calculateUserServicePrice, getUserMarkupBasePrice } from "./servicePricing";
 import StoreCategoryManagement from "./StoreCategoryManagement";
 import {
   addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
@@ -791,17 +792,8 @@ export default function App() {
 
   const adminModalService = useMemo(() => services.find(service => service.id === adminServiceModalId), [services, adminServiceModalId]);
 
-  const getEffectiveUserServicePrice = (service: Service, pricingProfile: Profile | null | undefined = profile) => {
-    const overrides = pricingProfile?.customServiceMarkupPercents;
-    const hasAppOverride = !!overrides && Object.prototype.hasOwnProperty.call(overrides, service.id);
-    const appPercent = hasAppOverride ? Number(overrides?.[service.id]) : NaN;
-    const generalPercent = Number(pricingProfile?.customMarkupPercent);
-    const hasAppPercent = hasAppOverride && Number.isFinite(appPercent) && appPercent >= 0 && appPercent <= 1000;
-    const hasGeneralPercent = pricingProfile?.customMarkupPercent !== undefined && Number.isFinite(generalPercent) && generalPercent >= 0 && generalPercent <= 1000;
-    if (hasAppPercent || hasGeneralPercent) return Number((Number(service.price) * (1 + (hasAppPercent ? appPercent : generalPercent) / 100)).toFixed(6));
-    const legacyPrice = Number(pricingProfile?.customPrices?.[service.id]);
-    return Number.isFinite(legacyPrice) && legacyPrice > 0 ? legacyPrice : Number(service.price);
-  };
+  const getEffectiveUserServicePrice = (service: Service, pricingProfile: Profile | null | undefined = profile) =>
+    calculateUserServicePrice(service, pricingProfile);
   const chosen = useMemo(() => {
     const service = services.find(s => s.id === selected);
     return service ? { ...service, price: getEffectiveUserServicePrice(service) } : undefined;
@@ -1122,7 +1114,10 @@ export default function App() {
       const customAmountService = serviceData.allowCustomAmount === true;
       const packageQuantity = customAmountService ? 1 : rawPackageQuantity;
       const percentageFactor = hasPercentageMarkup ? 1 + Number(rawMarkupPercent) / 100 : 1;
-      const packagePrice = hasPercentageMarkup ? (customAmountService ? requestedAmount : rawServicePrice) * percentageFactor : (customAmountService ? requestedAmount : (hasCustomPrice ? rawCustomPrice : rawServicePrice));
+      // AlayhamCell's saved service.price already includes the catalog margin.
+      // A user percentage must replace that margin, so calculate it from supplierPrice.
+      const percentageBasePrice = customAmountService ? requestedAmount : getUserMarkupBasePrice(serviceData);
+      const packagePrice = hasPercentageMarkup ? percentageBasePrice * percentageFactor : (customAmountService ? requestedAmount : (hasCustomPrice ? rawCustomPrice : rawServicePrice));
       if (typeof serviceData.currency !== "string" || !serviceData.currency.trim()) throw new Error("عملة الخدمة غير محددة.");
       const currency = serviceData.currency;
       if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة.");

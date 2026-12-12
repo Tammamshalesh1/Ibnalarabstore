@@ -33,8 +33,9 @@ function makeService(overrides = {}) {
     supplierParams: [],
     supplierQtyValues: [1, 2],
     packageQuantity: 1,
-    price: 600,
-    supplierPrice: "400",
+    price: 550,
+    supplierPrice: "500",
+    supplierCurrency: "TRY",
     currency: "TRY",
     minimumOrderAmount: 500,
     serviceFee: 0,
@@ -182,11 +183,11 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     assert.equal(orderSnap.exists, true);
     assert.equal(orderSnap.get("reservationStatus"), "held");
-    assert.equal(orderSnap.get("amount"), 720, "The general 20% user markup must be applied by the server.");
-    assert.equal(orderSnap.get("unitPrice"), 720, "The general markup must be reflected in the stored order unit price.");
+    assert.equal(orderSnap.get("amount"), 600, "The 20% user markup must replace the saved 10% catalog margin.");
+    assert.equal(orderSnap.get("unitPrice"), 600, "The replacement markup must be reflected in the stored order unit price.");
     assert.equal(orderSnap.get("supplierStatus"), "unknown");
     assert.equal(walletSnap.get("balances.TRY"), 5000, "Reservation must not debit the actual balance.");
-    assert.equal(walletSnap.get("reservedBalances.TRY"), 720);
+    assert.equal(walletSnap.get("reservedBalances.TRY"), 600);
     assert.equal(counterSnap.get("value"), 500);
     assert.equal(metadataSnap.get("lastDocumentId"), requestId);
     assert.equal((await testDb.collection("supplierOrderLocks").get()).size, 0, "New requests must not create a per-service unresolved-order lock.");
@@ -203,7 +204,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const duplicateBody = await duplicate.json();
     assert.equal(duplicate.status, 200, "Duplicate request failed: " + JSON.stringify(duplicateBody));
     assert.equal(duplicateBody.duplicate, true);
-    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 720, "Duplicate request must not reserve funds twice.");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 600, "Duplicate request must not reserve funds twice.");
     assert.equal((await testDb.collection("orders").get()).size, 1, "Duplicate request must not create a second order.");
 
     // A distinct request for the same service is accepted while the first order
@@ -221,9 +222,9 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(nextRequest.status, 200, "A different request must not be blocked by the unresolved previous order: " + JSON.stringify(nextRequestBody));
     assert.equal(nextRequestBody.ok, true);
     const appOverrideOrder = await testDb.collection("orders").doc(nextRequestId).get();
-    assert.equal(appOverrideOrder.get("amount"), 1560, "The 30% app-specific markup must override the general 20% markup.");
-    assert.equal(appOverrideOrder.get("unitPrice"), 780, "The app-specific percentage must be reflected in the server-calculated unit price.");
-    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 2280);
+    assert.equal(appOverrideOrder.get("amount"), 1300, "The 30% app-specific markup must override the general 20% markup and replace the catalog margin.");
+    assert.equal(appOverrideOrder.get("unitPrice"), 650, "The app-specific percentage must be reflected in the server-calculated unit price.");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1900);
     assert.equal((await testDb.collection("orders").get()).size, 2);
 
     const poorCustomer = await createAuthToken();

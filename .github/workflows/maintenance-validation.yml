@@ -22,6 +22,7 @@ on:
       - "bot.js"
       - "catalog-validation.js"
       - "approved-catalog.js"
+      - "shared/**"
       - "tests/**"
       - "package.json"
       - "platform/**"

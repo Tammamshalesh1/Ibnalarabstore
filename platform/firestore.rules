@@ -351,11 +351,11 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt','baseAmount','serviceAmount','serviceCurrency','exchangeRate'])
-        && request.resource.data.displayId is int
-        && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
-        && getAfter(/databases/$(database)/documents/counterMetadata/orders).data.lastDocumentId == orderId
+      allow create: if debug(signedIn())
+        && debug(request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt','baseAmount','serviceAmount','serviceCurrency','exchangeRate']))
+        && debug(request.resource.data.displayId is int)
+        && debug(getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId)
+        && debug(getAfter(/databases/$(database)/documents/counterMetadata/orders).data.lastDocumentId == orderId)
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.get('customerEmail', '') is string
         && request.resource.data.get('customerEmail', '').size() <= 254
@@ -363,7 +363,7 @@ service cloud.firestore {
         && request.resource.data.get('customerName', '').size() <= 160
         && request.resource.data.status == 'pending'
         && request.resource.data.fulfillment == 'manual'
-        && orderWalletReservationIsValid(orderId)
+        && debug(orderWalletReservationIsValid(orderId))
         && request.resource.data.amount is number
         && request.resource.data.amount > 0
         && request.resource.data.unitPrice is number
@@ -379,7 +379,7 @@ service cloud.firestore {
         && request.resource.data.serviceId is string
         && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && orderPricingIsValid();
+        && debug(orderPricingIsValid());
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       // Administrators may finalize only orders that are currently processing.
       // Completed/rejected orders and pending orders are immutable from the client.

@@ -5,10 +5,15 @@ on:
     branches:
       - main
     # Firestore rules have their own dedicated deployment workflow.
-    # Do not run the Hosting pipeline for rules-only changes.
+    # Do not run Hosting for rules-only changes.
     paths-ignore:
       - 'platform/firestore.rules'
       - '.github/workflows/firestore-rules-only.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'platform/**'
       - '.github/workflows/firebase-hosting.yml'
   workflow_dispatch:
     inputs:
@@ -24,7 +29,7 @@ on:
         default: false
 
 concurrency:
-  group: firebase-hosting-deploy-v3
+  group: firebase-hosting-deploy-v4
   cancel-in-progress: false
 
 jobs:
@@ -52,7 +57,9 @@ jobs:
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
 
-      - name: Test Firestore security rules
+      # This test script uses the Firestore Emulator with a demo-* project ID.
+      # It does not connect to or read/write the production Firestore database.
+      - name: Test Firestore security rules on Emulator
         run: npm run test:rules
 
       - name: Build
@@ -61,18 +68,20 @@ jobs:
           VITE_APPROVED_CATALOG_MODE_ENABLED: "true"
 
       - name: Authenticate to Google Cloud
-        if: ${{ inputs.deploy_production == true || inputs.deploy_hosting_only == true || contains(github.event.head_commit.message, '[deploy-hosting]') || contains(github.event.head_commit.message, '[deploy-hosting-only]') }}
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && (inputs.deploy_production == true || inputs.deploy_hosting_only == true)) }}
         uses: google-github-actions/auth@v3
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
-      - name: Deploy Firestore security rules
-        if: ${{ inputs.deploy_production == true || contains(github.event.head_commit.message, '[deploy-hosting]') }}
+      # Production Firestore rules/indexes remain manual-only.
+      - name: Deploy Firestore security rules and indexes
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_production == true }}
         run: firebase deploy --only firestore:rules,firestore:indexes --project ibnalarabstore-d92cf
 
-      - name: Deploy Hosting
-        if: ${{ inputs.deploy_production == true || inputs.deploy_hosting_only == true || contains(github.event.head_commit.message, '[deploy-hosting]') || contains(github.event.head_commit.message, '[deploy-hosting-only]') }}
+      # A push to main deploys Hosting only, and only after emulator tests and build pass.
+      - name: Deploy Firebase Hosting only
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && (inputs.deploy_production == true || inputs.deploy_hosting_only == true)) }}
         run: firebase deploy --only hosting --project ibnalarabstore-d92cf
 
-# Hosting-only deployment is explicitly separated from Firestore rules/indexes deployment.
-# The [deploy-hosting-only] commit marker deploys Hosting without touching Firestore.
+# Pull requests run emulator tests and build only; they never authenticate or deploy.
+# Normal main pushes deploy Hosting only. Firestore rules/indexes require explicit manual dispatch.

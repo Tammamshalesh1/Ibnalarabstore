@@ -1,6 +1,6 @@
 import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createUserWithEmailAndPassword, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
+import { createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
@@ -839,6 +839,26 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
+  const getAuthErrorMessage = (authError: unknown) => {
+    const code = typeof authError === "object" && authError !== null && "code" in authError
+      ? String((authError as { code?: unknown }).code || "")
+      : "";
+    const messages: Record<string, string> = {
+      "auth/email-already-in-use": "هذا الحساب مسجّل مسبقاً، اضغط على تسجيل الدخول.",
+      "auth/invalid-email": "البريد الإلكتروني غير صحيح.",
+      "auth/weak-password": "كلمة المرور ضعيفة؛ استخدم 6 أحرف على الأقل.",
+      "auth/user-not-found": "لا يوجد حساب بهذا البريد الإلكتروني. يمكنك إنشاء حساب جديد.",
+      "auth/wrong-password": "كلمة المرور غير صحيحة.",
+      "auth/invalid-credential": "بيانات تسجيل الدخول غير صحيحة.",
+      "auth/popup-closed-by-user": "تم إغلاق نافذة Google قبل إكمال تسجيل الدخول.",
+      "auth/popup-blocked": "المتصفح منع نافذة Google؛ اسمح بالنوافذ المنبثقة ثم حاول مجدداً.",
+      "auth/account-exists-with-different-credential": "هذا البريد مسجّل بطريقة دخول أخرى. سجّل الدخول بالطريقة الأصلية أولاً.",
+      "auth/operation-not-allowed": "طريقة تسجيل الدخول هذه غير مفعّلة حالياً في إعدادات Firebase.",
+      "auth/network-request-failed": "تعذر الاتصال بخدمة تسجيل الدخول. تحقق من اتصال الإنترنت وحاول مجدداً."
+    };
+    return messages[code] || (authError instanceof Error ? authError.message : "تعذر إتمام العملية.");
+  };
+
   async function submitAuth(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
     try {
@@ -854,7 +874,17 @@ export default function App() {
           console.warn("تعذر إرسال إشعار تسجيل العميل إلى تيليجرام:", notificationError);
         }
       } else await signInWithEmailAndPassword(auth, email, password);
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إتمام العملية"); }
+    } catch (authError) { setError(getAuthErrorMessage(authError)); }
+    finally { setBusy(false); }
+  }
+
+  async function signInWithGoogle() {
+    setBusy(true); setError("");
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await signInWithPopup(auth, provider);
+    } catch (authError) { setError(getAuthErrorMessage(authError)); }
     finally { setBusy(false); }
   }
 
@@ -2712,10 +2742,14 @@ export default function App() {
       <form onSubmit={submitAuth}>
         <label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
         <label>كلمة المرور<input type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} required /></label>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert" aria-live="polite">{error}</p>}
         <button disabled={busy}>{busy ? "يرجى الانتظار..." : mode === "register" ? "إنشاء الحساب" : "دخول"}</button>
       </form>
-      <button className="link" onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
+      <div className="auth-divider"><span>أو</span></div>
+      <button type="button" className="secondary google-auth-button" disabled={busy} onClick={() => void signInWithGoogle()}>
+        {busy ? "يرجى الانتظار..." : "المتابعة باستخدام Google"}
+      </button>
+      <button type="button" className="link" disabled={busy} onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
       <section className="global-search-panel" aria-label="البحث العام">

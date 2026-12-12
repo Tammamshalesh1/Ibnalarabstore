@@ -18,7 +18,7 @@ function normalizeSupplierParams(value) {
 function resolveStoreCategory(product) {
   // Preserve the supplier's original category exactly: spelling, language,
   // whitespace and case are all part of the imported catalog label.
-  return String(product.category ?? "");
+  return String(product.storeCategory ?? product.category ?? "");
 }
 
 function buildPrivateService(product) {

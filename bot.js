@@ -1318,10 +1318,10 @@ app.use("/api/admin/alayhamcell", (req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST, DELETE, OPTIONS");
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.sendStatus(204);
-  if (!["GET", "PUT", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  if (!["GET", "PUT", "POST", "DELETE"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
   next();
 });
 

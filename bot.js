@@ -908,6 +908,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
 
       const packageQuantity = Number(service.packageQuantity ?? 1);
       const basePrice = service.price;
+      // A service-level app override takes precedence over the customer-wide markup.
       const customPrices = user.customPrices && typeof user.customPrices === "object" ? user.customPrices : {};
       const customServiceMarkupPercents = user.customServiceMarkupPercents && typeof user.customServiceMarkupPercents === "object"
         ? user.customServiceMarkupPercents : {};

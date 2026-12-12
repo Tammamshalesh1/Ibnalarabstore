@@ -1,6 +1,9 @@
 name: Temporary Firebase security upgrade validation
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - security/firebase-sdk-13-audit-fix

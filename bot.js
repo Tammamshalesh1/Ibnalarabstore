@@ -405,7 +405,7 @@ async function requireStoreCustomer(req, res, next) {
     const decoded = await admin.auth().verifyIdToken(match[1]);
     // Throttle before the profile read so repeated requests do not each bill a
     // Firestore read. Token verification is local to Firebase Auth's verifier.
-    const isPriceLookup = req.method === "POST" && req.path === "/prices";
+    const isPriceLookup = req.method === "POST" && req.path === "/api/store/prices";
     if (!isPriceLookup) {
       const now = Date.now();
       const previous = storeOrderRateLimits.get(decoded.uid) || 0;
@@ -873,31 +873,16 @@ app.post("/api/store/prices", requireStoreCustomer, async (req, res) => {
     if (!APPROVED_CATALOG_MODE_ENABLED) {
       return res.status(503).json({ ok: false, error: "تسعير خدمات المورد للمستخدم يتطلب تفعيل الكتالوج المعتمد على الخادم." });
     }
-    const requestedIds = Array.isArray(req.body?.serviceIds) ? req.body.serviceIds : [];
-    if (!requestedIds.length || requestedIds.length > 10000 ||
-        requestedIds.some(id => typeof id !== "string" || !id.trim() || id.length > 180)) {
-      return res.status(400).json({ ok: false, error: "قائمة الخدمات المطلوبة للتسعير غير صالحة." });
-    }
-    const serviceIds = Array.from(new Set(requestedIds));
     const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
-    const requested = new Set(serviceIds);
+    const { calculateServicePackagePrice } = await pricingCorePromise;
     const prices = {};
     for (const entry of snapshot.services) {
-      if (!requested.has(entry.id) || entry.privateService.provider !== "alayhamcell") continue;
-      const { calculateServicePackagePrice } = await pricingCorePromise;
+      if (entry.privateService.provider !== "alayhamcell") continue;
       prices[entry.id] = calculateServicePackagePrice({
         service: entry.privateService,
         profile: req.storeProfile,
         serviceId: entry.id
       });
-    }
-    for (const id of serviceIds) {
-      if (!Object.prototype.hasOwnProperty.call(prices, id)) {
-        const publicMatch = snapshot.services.find(entry => entry.id === id);
-        if (publicMatch && publicMatch.privateService.provider === "alayhamcell") {
-          return res.status(503).json({ ok: false, error: "تعذر حساب سعر إحدى خدمات المورد. لم يتم عرض سعر غير متحقق منه." });
-        }
-      }
     }
     return res.status(200).json({ ok: true, prices, catalogRevision: snapshot.revision });
   } catch (err) {

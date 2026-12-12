@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T20:34:45.444Z",
+  "updatedAt": "2026-12-12T20:35:17.739Z",
   "pricing": {
     "mode": "per_product"
   },
@@ -6811,30 +6811,6 @@
       "qtyValues": {
         "min": "30000",
         "max": "50000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5149",
-      "providerProductId": "5149",
-      "name": "SAHRA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.038882,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.043714,
-      "profitPercent": 12.427459,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "6000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

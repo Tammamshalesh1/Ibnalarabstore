@@ -4,7 +4,7 @@ const CURRENCIES = new Set(["TRY", "USD", "SYP"]);
 const PRODUCT_TYPES = new Set(["package", "amount", "specificpackage"]);
 const TOP_LEVEL_KEYS = new Set(["schemaVersion", "provider", "updatedAt", "pricing", "products"]);
 const PRODUCT_KEYS = new Set([
-  "id", "providerProductId", "name", "nameAr", "category", "imageUrl",
+  "id", "providerProductId", "name", "nameAr", "category", "storeCategory", "imageUrl",
   "supplierPrice", "basePrice", "currency", "customerPrice", "profitPercent",
   "available", "productType", "parentId", "params", "qtyValues", "raw"
 ]);
@@ -92,7 +92,7 @@ function validateCatalogPayload(kind, body) {
     seen.add(id);
     if (item.providerProductId !== id || !boundedText(item.name, 180, true) ||
         !boundedText(item.nameAr ?? "", 180) || !boundedText(item.category, 120, true) ||
-        !boundedText(item.imageUrl ?? "", 2048)) return false;
+        !boundedText(item.storeCategory ?? "", 120) || !boundedText(item.imageUrl ?? "", 2048)) return false;
     if (item.imageUrl && (!/^https:\/\//i.test(item.imageUrl) || /[\r\n]/.test(item.imageUrl))) return false;
     if (!finiteNumber(item.supplierPrice) || item.supplierPrice <= 0 || item.supplierPrice > 100000000) return false;
     if (item.basePrice !== undefined && item.basePrice !== null &&

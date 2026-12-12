@@ -256,18 +256,40 @@ service cloud.firestore {
       let customPrices = customer.get('customPrices', {});
       let hasCustomPrice = customPrices is map
         && customPrices.keys().hasAny([request.resource.data.serviceId]);
+      let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
+      let hasAppMarkup = appMarkupPercents is map
+        && appMarkupPercents.keys().hasAny([request.resource.data.serviceId]);
+      let hasGeneralMarkup = 'customMarkupPercent' in customer;
+      let hasPercentageMarkup = hasAppMarkup || hasGeneralMarkup;
+      let markupPercent = hasAppMarkup
+        ? appMarkupPercents[request.resource.data.serviceId]
+        : customer.get('customMarkupPercent', 0);
       let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
       let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
       let serviceFee = serviceDoc.get('serviceFee', 0);
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
-      let packagePrice = hasCustomPrice
-        ? customPrices[request.resource.data.serviceId]
-        : serviceDoc.get('price', 0);
+      let baseAmount = request.resource.data.get('baseAmount', null);
+      let basePackagePrice = serviceDoc.get('price', 0);
+      let packagePrice = hasPercentageMarkup
+        ? basePackagePrice * (1 + markupPercent / 100)
+        : (hasCustomPrice ? customPrices[request.resource.data.serviceId] : basePackagePrice);
+      let customAmountPrice = hasPercentageMarkup
+        ? baseAmount * (1 + markupPercent / 100)
+        : baseAmount;
+      let expectedCustomAmountTotal = customAmountPrice + serviceFee < minimumOrderAmount
+        ? minimumOrderAmount
+        : customAmountPrice + serviceFee;
+      let expectedPackageTotal = request.resource.data.unitPrice * request.resource.data.quantity + serviceFee < minimumOrderAmount
+        ? minimumOrderAmount
+        : request.resource.data.unitPrice * request.resource.data.quantity + serviceFee;
       return serviceDoc.enabled == true
+        && serviceDoc.get('provider', '') != 'alayhamcell'
+        && serviceDoc.get('fulfillment', 'manual') == 'manual'
         && minimumOrderAmount is number
         && minimumOrderAmount >= 0
         && serviceFee is number
         && serviceFee >= 0
+        && (!hasPercentageMarkup || (markupPercent is number && markupPercent >= 0 && markupPercent <= 1000))
         && request.resource.data.serviceFee == serviceFee
         && request.resource.data.amount is number
         && request.resource.data.amount > 0
@@ -280,19 +302,26 @@ service cloud.firestore {
         && (customAmount
           ? request.resource.data.quantity == 1
             && request.resource.data.packageQuantity == 1
-            && request.resource.data.amount == request.resource.data.unitPrice + serviceFee
-            && request.resource.data.amount >= minimumOrderAmount
-          : packageQuantity is number
+            && baseAmount is number
+            && baseAmount > 0
+            && baseAmount >= minimumOrderAmount
+            && baseAmount <= 100000000
+            && request.resource.data.unitPrice >= customAmountPrice - 0.000001
+            && request.resource.data.unitPrice <= customAmountPrice + 0.000001
+            && request.resource.data.amount >= expectedCustomAmountTotal - 0.000001
+            && request.resource.data.amount <= expectedCustomAmountTotal + 0.000001
+          : !('baseAmount' in request.resource.data)
+            && packageQuantity is number
             && packageQuantity >= 1
             && packageQuantity % 1 == 0
             && packagePrice is number
             && packagePrice > 0
             && packagePrice <= 100000000
             && request.resource.data.packageQuantity == packageQuantity
-            && request.resource.data.unitPrice * packageQuantity == packagePrice
-            && request.resource.data.amount == (request.resource.data.unitPrice * request.resource.data.quantity + serviceFee < minimumOrderAmount
-              ? minimumOrderAmount
-              : request.resource.data.unitPrice * request.resource.data.quantity + serviceFee));
+            && request.resource.data.unitPrice * packageQuantity >= packagePrice - 0.000001
+            && request.resource.data.unitPrice * packageQuantity <= packagePrice + 0.000001
+            && request.resource.data.amount >= expectedPackageTotal - 0.000001
+            && request.resource.data.amount <= expectedPackageTotal + 0.000001);
     }
 
     function orderWalletReservationIsValid(orderId) {
@@ -312,7 +341,7 @@ service cloud.firestore {
 
     match /orders/{orderId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt','baseAmount','serviceAmount','serviceCurrency','exchangeRate'])
         && request.resource.data.displayId is int
         && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
         && getAfter(/databases/$(database)/documents/counterMetadata/orders).data.lastDocumentId == orderId

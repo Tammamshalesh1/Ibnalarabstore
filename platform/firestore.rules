@@ -268,7 +268,7 @@ service cloud.firestore {
       let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
       let serviceFee = serviceDoc.get('serviceFee', 0);
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
-      let baseAmount = request.resource.data.get('baseAmount', null);
+      let baseAmount = request.resource.data.get('baseAmount', 0);
       let basePackagePrice = serviceDoc.get('price', 0);
       let packagePrice = hasPercentageMarkup
         ? basePackagePrice * (1 + markupPercent / 100)

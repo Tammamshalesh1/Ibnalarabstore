@@ -291,7 +291,8 @@ service cloud.firestore {
           && packageQuantity >= 1
           && packageQuantity % 1 == 0
           && request.resource.data.packageQuantity == packageQuantity
-          && request.resource.data.unitPrice >= packagePrice / packageQuantity - 0.000001));
+          && request.resource.data.unitPrice * packageQuantity >= packagePrice - 0.000001
+          && request.resource.data.unitPrice * packageQuantity <= packagePrice + 0.000001));
     }
 
     function orderWalletReservationIsValid(orderId) {

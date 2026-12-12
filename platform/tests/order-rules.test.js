@@ -358,6 +358,9 @@ test("manual order pricing remains correct when TRY service is paid from a USD w
     await updateDoc(doc(context.firestore(), "services", "service-1"), {
       packageQuantity: 1, price: 108, minimumOrderAmount: 1, serviceFee: 0
     });
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), {
+      balances: { TRY: 10000, USD: 10000, SYP: 0 }
+    });
   });
   const serviceAmount = 108;
   const paymentAmount = Math.ceil((serviceAmount / 42 - 1e-9) * 100) / 100;
@@ -379,6 +382,9 @@ test("customer cannot forge the exchange rate for a cross-currency order", async
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await updateDoc(doc(context.firestore(), "services", "service-1"), {
       packageQuantity: 1, price: 108, minimumOrderAmount: 1, serviceFee: 0
+    });
+    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), {
+      balances: { TRY: 10000, USD: 10000, SYP: 0 }
     });
   });
   await assertFails(createReservedOrder("forged-usd-exchange-rate", validOrder({

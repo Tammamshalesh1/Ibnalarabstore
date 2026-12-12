@@ -690,24 +690,27 @@ export default function App() {
     const names = visible.map(service => ({
       service,
       name: String(service.name || "").replace(/ — شحن .+$/, "").trim()
-    }));
+    })).map(entry => ({ ...entry, words: entry.name.split(/\s+/).filter(Boolean) }));
+    // Count all leading prefixes once instead of comparing every service with
+    // every other service (which becomes expensive on a large supplier catalog).
+    const prefixCounts = new Map<string, number>();
+    for (const entry of names) {
+      for (let length = 1; length <= entry.words.length; length++) {
+        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar");
+        prefixCounts.set(key, (prefixCounts.get(key) || 0) + 1);
+      }
+    }
     const groups = new Map<string, { appName: string; services: Service[] }>();
     for (const entry of names) {
-      const words = entry.name.split(/\s+/).filter(Boolean);
-      let appWords = words;
-      let bestShared = 0;
-      for (const other of names) {
-        if (other.service.id === entry.service.id) continue;
-        const otherWords = other.name.split(/\s+/).filter(Boolean);
-        let shared = 0;
-        while (shared < words.length && shared < otherWords.length &&
-          words[shared].toLocaleLowerCase("ar") === otherWords[shared].toLocaleLowerCase("ar")) shared++;
-        if (shared > bestShared) {
-          bestShared = shared;
-          appWords = words.slice(0, shared);
+      let appWords = entry.words;
+      for (let length = entry.words.length; length > 0; length--) {
+        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar");
+        if ((prefixCounts.get(key) || 0) > 1) {
+          appWords = entry.words.slice(0, length);
+          break;
         }
       }
-      const appName = (bestShared > 0 ? appWords : words).join(" ") || entry.name || "تطبيق";
+      const appName = appWords.join(" ") || entry.name || "تطبيق";
       const key = appName.toLocaleLowerCase("ar");
       const existing = groups.get(key);
       if (existing) existing.services.push(entry.service);

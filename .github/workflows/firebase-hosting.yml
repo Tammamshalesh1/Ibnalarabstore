@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+    # Firestore rules have their own dedicated deployment workflow.
+    # Do not run the Hosting pipeline for rules-only changes.
+    paths-ignore:
+      - 'platform/firestore.rules'
+      - '.github/workflows/firestore-rules-only.yml'
   workflow_dispatch:
     inputs:
       deploy_production:

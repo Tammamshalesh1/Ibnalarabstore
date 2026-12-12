@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T11:08:44.806Z",
+  "updatedAt": "2026-12-12T11:30:48.536Z",
   "pricing": {
     "mode": "per_product"
   },
@@ -4115,7 +4115,8 @@
         "5500",
         "6000",
         "7200"
-      ]
+      ],
+      "storeCategory": "رصيد MTN"
     },
     {
       "id": "1261",

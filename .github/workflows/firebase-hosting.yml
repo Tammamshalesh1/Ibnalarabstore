@@ -58,7 +58,7 @@ jobs:
         run: npm install -g firebase-tools
 
       - name: Test supplier-aware user pricing
-        run: npm run test:pricing
+        run: npm --prefix .. run test:pricing && npm run test:pricing
 
       # This test script uses the Firestore Emulator with a demo-* project ID.
       # It does not connect to or read/write the production Firestore database.

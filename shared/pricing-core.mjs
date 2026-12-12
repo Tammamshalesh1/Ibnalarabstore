@@ -51,7 +51,17 @@ export function calculateServicePackagePrice({ service, profile, serviceId = ser
 
   const customPrices = profile?.customPrices;
   if (customPrices && Object.prototype.hasOwnProperty.call(customPrices, serviceId)) {
-    return positivePrice(customPrices[serviceId], "السعر الخاص بهذا العميل ليس رقماً صالحاً.");
+    const fixedPrice = positivePrice(customPrices[serviceId], "السعر الخاص بهذا العميل ليس رقماً صالحاً.");
+    if (String(service.provider || "") === "alayhamcell") {
+      const supplierCost = Number(service.supplierPrice);
+      if (!Number.isFinite(supplierCost) || supplierCost <= 0) {
+        throw new Error("تكلفة المورد غير متاحة للتحقق من السعر الخاص بهذا العميل.");
+      }
+      if (fixedPrice + 0.000001 < supplierCost) {
+        throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف التسعير لحماية المتجر.");
+      }
+    }
+    return fixedPrice;
   }
   return storedPrice;
 }

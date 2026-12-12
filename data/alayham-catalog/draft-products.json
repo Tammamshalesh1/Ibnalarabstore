@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T11:08:38.071Z",
+  "updatedAt": "2026-12-12T11:45:59.165Z",
   "products": [
     {
       "id": "5632",
@@ -559,27 +559,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "500000"
-      }
-    },
-    {
-      "id": "5660",
-      "providerProductId": "5660",
-      "name": "HABBY CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.029261,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2000",
-        "max": "2000000"
       }
     },
     {

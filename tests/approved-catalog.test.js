@@ -55,6 +55,15 @@ test("preserves the supplier category exactly without translation or remapping",
   assert.equal(item.publicService.category, category);
   assert.equal(item.publicService.storeCategory, category);
 });
+test("uses administrator storeCategory override while preserving the supplier category", () => {
+  const supplierCategory = "Chat section";
+  const storeCategory = "تطبيقات الدردشة";
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ category: supplierCategory, storeCategory })).services[0];
+  assert.equal(item.privateService.category, supplierCategory);
+  assert.equal(item.privateService.storeCategory, storeCategory);
+  assert.equal(item.publicService.category, supplierCategory);
+  assert.equal(item.publicService.storeCategory, storeCategory);
+});
 test("keeps supplier category spelling, case, and whitespace unchanged", () => {
   const category = "  Chat services / WhatsApp  ";
   const item = buildApprovedCatalogSnapshot(approvedPayload({ category })).services[0];

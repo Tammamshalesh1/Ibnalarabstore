@@ -250,20 +250,25 @@ service cloud.firestore {
 
     function userHasMarkup(customer, serviceId) {
       let appMarkupPercents = customer.get('customServiceMarkupPercents', null);
-      return (appMarkupPercents is map && appMarkupPercents.keys().hasAny([serviceId]))
-        || ('customMarkupPercent' in customer);
+      let hasAppMarkup = appMarkupPercents is map
+        ? appMarkupPercents.keys().hasAny([serviceId])
+        : false;
+      return hasAppMarkup || ('customMarkupPercent' in customer);
     }
 
     function userMarkupPercent(customer, serviceId) {
       let appMarkupPercents = customer.get('customServiceMarkupPercents', null);
-      return appMarkupPercents is map && appMarkupPercents.keys().hasAny([serviceId])
-        ? appMarkupPercents[serviceId]
-        : customer.get('customMarkupPercent', 0);
+      let hasAppMarkup = appMarkupPercents is map
+        ? appMarkupPercents.keys().hasAny([serviceId])
+        : false;
+      return hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', 0);
     }
 
     function packageUnitPriceIsValid(serviceDoc, customer, serviceId, hasMarkup, markupPercent, unitPrice, packageQuantity) {
       let customPrices = customer.get('customPrices', null);
-      let hasCustomPrice = customPrices is map && customPrices.keys().hasAny([serviceId]);
+      let hasCustomPrice = customPrices is map
+        ? customPrices.keys().hasAny([serviceId])
+        : false;
       let basePrice = serviceDoc.get('price', 0);
       let packagePrice = hasMarkup
         ? basePrice * (1 + markupPercent / 100)

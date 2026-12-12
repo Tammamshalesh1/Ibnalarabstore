@@ -260,6 +260,45 @@ test("customer can create the exact app order payload for an enabled packaged se
   await createReservedOrder("valid-order", validOrder());
 });
 
+test("customer 8% markup replaces the catalog margin in Firestore order validation", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users", "customer-1"), { customMarkupPercent: 8 });
+    await updateDoc(doc(db, "services", "service-1"), {
+      packageQuantity: 1, price: 110, minimumOrderAmount: 1, serviceFee: 0
+    });
+  });
+  await createReservedOrder("eight-percent-manual-order", validOrder({
+    quantity: 1,
+    packageQuantity: 1,
+    unitPrice: 108,
+    serviceFee: 0,
+    amount: 108,
+    reservedAmount: 108
+  }));
+});
+
+test("service-specific markup overrides the general user markup in Firestore rules", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users", "customer-1"), {
+      customMarkupPercent: 20,
+      customServiceMarkupPercents: { "service-1": 8 }
+    });
+    await updateDoc(doc(db, "services", "service-1"), {
+      packageQuantity: 1, price: 110, minimumOrderAmount: 1, serviceFee: 0
+    });
+  });
+  await createReservedOrder("app-eight-percent-order", validOrder({
+    quantity: 1,
+    packageQuantity: 1,
+    unitPrice: 108,
+    serviceFee: 0,
+    amount: 108,
+    reservedAmount: 108
+  }));
+});
+
 test("customer can create order using a numeric custom package price", async () => {
   const customUnitPrice = 9.99 / 3;
   await testEnv.withSecurityRulesDisabled(async (context) => {
@@ -416,9 +455,34 @@ test("customer can submit a variable-amount utility bill with its fixed service 
     serviceName: "Electricity bill",
     quantity: 1,
     packageQuantity: 1,
+    baseAmount: 175,
     unitPrice: 175,
     serviceFee: 75,
     amount: 250, reservedAmount: 250
+  });
+});
+
+test("customer markup is applied to a variable amount before fee and reservation", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await updateDoc(doc(db, "users", "customer-1"), { customMarkupPercent: 8 });
+    await setDoc(doc(db, "services", "marked-up-utility-bill"), {
+      name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
+      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 2,
+      fulfillment: "manual"
+    });
+  });
+  await createReservedOrder("marked-up-utility-order", {
+    ...validOrder(),
+    serviceId: "marked-up-utility-bill",
+    serviceName: "Electricity bill",
+    quantity: 1,
+    packageQuantity: 1,
+    baseAmount: 100,
+    unitPrice: 108,
+    serviceFee: 2,
+    amount: 110,
+    reservedAmount: 110
   });
 });
 
@@ -432,7 +496,7 @@ test("customer cannot forge the fixed service fee on a variable-amount bill", as
   });
   await assertFails(setDoc(doc(customerDb(), "orders", "utility-bill-forged-fee"), {
     ...validOrder(), serviceId: "utility-bill", serviceName: "Electricity bill",
-    quantity: 1, packageQuantity: 1, unitPrice: 175, serviceFee: 0, amount: 175
+    quantity: 1, packageQuantity: 1, baseAmount: 175, unitPrice: 175, serviceFee: 0, amount: 175
   }));
 });
 

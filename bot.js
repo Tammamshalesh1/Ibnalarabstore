@@ -715,8 +715,15 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
 }
 
 
+const STORE_ALLOWED_NOTIFICATION_ORIGINS = new Set([
+  STORE_ORIGIN,
+  "https://ibnalarabstore.vercel.app",
+  "https://ibnalarabstore-tammam2.vercel.app",
+  "https://ibnalarabstore-git-main-tammam2.vercel.app"
+]);
 app.use("/api/notifications", (req, res, next) => {
-  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  const origin = String(req.headers.origin || "");
+  if (STORE_ALLOWED_NOTIFICATION_ORIGINS.has(origin)) res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -725,7 +732,6 @@ app.use("/api/notifications", (req, res, next) => {
   if (req.method !== "POST") return res.status(405).json({ ok: false, error: "Method not allowed." });
   next();
 });
-const notificationEventRateLimits = new Map();
 async function verifyNotificationEventToken(req) {
   const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
   if (!match || !db) throw Object.assign(new Error("Authentication required."), { statusCode: 401 });

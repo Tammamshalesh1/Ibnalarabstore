@@ -7,7 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       deploy_production:
-        description: 'Deploy to Firebase production after CI passes'
+        description: 'Deploy Hosting, Firestore rules, and indexes after CI passes'
+        required: false
+        type: boolean
+        default: false
+      deploy_hosting_only:
+        description: 'Deploy Firebase Hosting only; do not deploy Firestore rules or indexes'
         required: false
         type: boolean
         default: false
@@ -50,7 +55,7 @@ jobs:
           VITE_APPROVED_CATALOG_MODE_ENABLED: "true"
 
       - name: Authenticate to Google Cloud
-        if: ${{ inputs.deploy_production == true || contains(github.event.head_commit.message, '[deploy-hosting]') }}
+        if: ${{ inputs.deploy_production == true || inputs.deploy_hosting_only == true || contains(github.event.head_commit.message, '[deploy-hosting]') || contains(github.event.head_commit.message, '[deploy-hosting-only]') }}
         uses: google-github-actions/auth@v3
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -60,7 +65,8 @@ jobs:
         run: firebase deploy --only firestore:rules,firestore:indexes --project ibnalarabstore-d92cf
 
       - name: Deploy Hosting
-        if: ${{ inputs.deploy_production == true || contains(github.event.head_commit.message, '[deploy-hosting]') }}
+        if: ${{ inputs.deploy_production == true || inputs.deploy_hosting_only == true || contains(github.event.head_commit.message, '[deploy-hosting]') || contains(github.event.head_commit.message, '[deploy-hosting-only]') }}
         run: firebase deploy --only hosting --project ibnalarabstore-d92cf
-# Enable the approved, read-only private catalog in the Firebase Hosting build.
-# PR #76 production rollout: preserve the explicit deployment gate.
+
+# Hosting-only deployment is explicitly separated from Firestore rules/indexes deployment.
+# The [deploy-hosting-only] commit marker deploys Hosting without touching Firestore.

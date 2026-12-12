@@ -249,24 +249,27 @@ service cloud.firestore {
     }
 
     function userHasMarkup(customer, serviceId) {
+      let appMapExists = customer.keys().hasAny(['customServiceMarkupPercents']);
       let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
-      let hasAppMarkup = appMarkupPercents is map
+      let hasAppMarkup = appMapExists && appMarkupPercents is map
         ? appMarkupPercents.keys().hasAny([serviceId])
         : false;
-      return hasAppMarkup || ('customMarkupPercent' in customer);
+      return hasAppMarkup || customer.keys().hasAny(['customMarkupPercent']);
     }
 
     function userMarkupPercent(customer, serviceId) {
-      let appMarkupPercents = customer.get('customServiceMarkupPercents', null);
-      let hasAppMarkup = appMarkupPercents is map
+      let appMapExists = customer.keys().hasAny(['customServiceMarkupPercents']);
+      let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
+      let hasAppMarkup = appMapExists && appMarkupPercents is map
         ? appMarkupPercents.keys().hasAny([serviceId])
         : false;
       return hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', 0);
     }
 
     function packageUnitPriceIsValid(serviceDoc, customer, serviceId, hasMarkup, markupPercent, unitPrice, packageQuantity) {
+      let customPriceMapExists = customer.keys().hasAny(['customPrices']);
       let customPrices = customer.get('customPrices', {});
-      let hasCustomPrice = customPrices is map
+      let hasCustomPrice = customPriceMapExists && customPrices is map
         ? customPrices.keys().hasAny([serviceId])
         : false;
       let basePrice = serviceDoc.get('price', 0);

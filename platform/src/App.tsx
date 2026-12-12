@@ -2739,10 +2739,10 @@ export default function App() {
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
       <p className="muted">أنشئ حسابك للوصول إلى خدمات المنصة.</p>
+      {error && <p className="error auth-error-banner" role="alert" aria-live="polite">{error}</p>}
       <form onSubmit={submitAuth}>
         <label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
         <label>كلمة المرور<input type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} required /></label>
-        {error && <p className="error" role="alert" aria-live="polite">{error}</p>}
         <button disabled={busy}>{busy ? "يرجى الانتظار..." : mode === "register" ? "إنشاء الحساب" : "دخول"}</button>
       </form>
       <div className="auth-divider"><span>أو</span></div>

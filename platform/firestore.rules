@@ -275,15 +275,15 @@ service cloud.firestore {
     }
 
     function orderPricingIsValid() {
-      let serviceDoc = get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data;
-      let customer = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      let markupPercent = userMarkupPercent(customer, request.resource.data.serviceId);
+      let serviceDoc = debug(get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data);
+      let customer = debug(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
+      let markupPercent = debug(userMarkupPercent(customer, request.resource.data.serviceId));
       let hasMarkup = markupPercent != null;
       let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
       let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
       let serviceFee = serviceDoc.get('serviceFee', 0);
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
-      let packagePrice = customerPackagePrice(serviceDoc, customer, request.resource.data.serviceId, hasMarkup, markupPercent);
+      let packagePrice = debug(customerPackagePrice(serviceDoc, customer, request.resource.data.serviceId, hasMarkup, markupPercent));
       return serviceDoc.enabled == true
         && serviceDoc.get('provider', '') != 'alayhamcell'
         && serviceDoc.get('fulfillment', 'manual') == 'manual'
@@ -335,9 +335,9 @@ service cloud.firestore {
 
     function orderWalletReservationIsValid(orderId) {
       let walletPath = /databases/$(database)/documents/wallets/$(request.auth.uid);
-      let oldWallet = get(walletPath).data;
-      let newWallet = getAfter(walletPath).data;
-      let currency = request.resource.data.currency;
+      let oldWallet = debug(get(walletPath).data);
+      let newWallet = debug(getAfter(walletPath).data);
+      let currency = debug(request.resource.data.currency);
       let oldReserved = oldWallet.get('reservedBalances', {});
       let newReserved = newWallet.get('reservedBalances', {});
       return exists(walletPath)

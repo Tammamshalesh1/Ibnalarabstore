@@ -1,4 +1,5 @@
 import { planOrderSettlement } from "../../order-lifecycle.cjs";
+import { calculateCatalogPrice, calculateOrderPricing, calculateServicePackagePrice } from "../../shared/pricing-core.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, getAdditionalUserInfo, GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
@@ -473,6 +474,8 @@ export default function App() {
     let loading = false;
     let hasLoadedServices = false;
     let cachedAt = 0;
+    let pricedCatalogRevision = "";
+    let pricedServices: Service[] | null = null;
     const controller = new AbortController();
     try {
       const raw = window.localStorage.getItem(cacheKey);
@@ -498,11 +501,38 @@ export default function App() {
           throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
         }
         if (active && (result.data.length > 0 || !hasLoadedServices)) {
-          setServices(result.data as Service[]);
+          const publicCatalog = result.data as Service[];
+          let customerCatalog = publicCatalog;
+          if (APPROVED_CATALOG_MODE_ENABLED) {
+            const supplierIds = publicCatalog.filter(item => item.provider === "alayhamcell").map(item => item.id);
+            if (supplierIds.length) {
+              if (!pricedCatalogRevision || pricedCatalogRevision !== String(result.catalogRevision || "")) {
+                const idToken = await user.getIdToken();
+                const pricingResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/prices", {
+                  method: "POST",
+                  headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+                  body: JSON.stringify({ serviceIds: supplierIds }),
+                  signal: controller.signal
+                });
+                const pricingResult = await pricingResponse.json().catch(() => ({}));
+                if (!pricingResponse.ok || pricingResult?.ok !== true || !pricingResult.prices ||
+                    supplierIds.some(id => typeof pricingResult.prices[id] !== "number" || !Number.isFinite(pricingResult.prices[id]) || pricingResult.prices[id] <= 0)) {
+                  throw new Error(pricingResult?.error || "تعذر حساب أسعار الخدمات لهذا الحساب.");
+                }
+                pricedServices = publicCatalog.map(item => item.provider === "alayhamcell"
+                  ? { ...item, price: pricingResult.prices[item.id] }
+                  : item);
+                pricedCatalogRevision = String(result.catalogRevision || "");
+              }
+              customerCatalog = pricedServices || publicCatalog;
+            }
+          }
+          setServices(customerCatalog);
           hasLoadedServices = true;
           cachedAt = Date.now();
           try {
-            window.localStorage.setItem(cacheKey, JSON.stringify({ version: 1, savedAt: cachedAt, data: result.data }));
+            // Persist only the public catalog, never customer-specific prices.
+            window.localStorage.setItem(cacheKey, JSON.stringify({ version: 1, savedAt: cachedAt, data: publicCatalog }));
           } catch (_) {}
           if (result.stale !== true) setError("");
         }
@@ -523,7 +553,7 @@ export default function App() {
       controller.abort();
       window.clearInterval(refreshTimer);
     };
-  }, [user, profile?.role, adminTab, customerPage]);
+  }, [user, profile?.role, profile?.customMarkupPercent, JSON.stringify(profile?.customServiceMarkupPercents || {}), JSON.stringify(profile?.customPrices || {}), adminTab, customerPage]);
 
 
   useEffect(() => {
@@ -792,15 +822,10 @@ export default function App() {
   const adminModalService = useMemo(() => services.find(service => service.id === adminServiceModalId), [services, adminServiceModalId]);
 
   const getEffectiveUserServicePrice = (service: Service, pricingProfile: Profile | null | undefined = profile) => {
-    const overrides = pricingProfile?.customServiceMarkupPercents;
-    const hasAppOverride = !!overrides && Object.prototype.hasOwnProperty.call(overrides, service.id);
-    const appPercent = hasAppOverride ? Number(overrides?.[service.id]) : NaN;
-    const generalPercent = Number(pricingProfile?.customMarkupPercent);
-    const hasAppPercent = hasAppOverride && Number.isFinite(appPercent) && appPercent >= 0 && appPercent <= 1000;
-    const hasGeneralPercent = pricingProfile?.customMarkupPercent !== undefined && Number.isFinite(generalPercent) && generalPercent >= 0 && generalPercent <= 1000;
-    if (hasAppPercent || hasGeneralPercent) return Number((Number(service.price) * (1 + (hasAppPercent ? appPercent : generalPercent) / 100)).toFixed(6));
-    const legacyPrice = Number(pricingProfile?.customPrices?.[service.id]);
-    return Number.isFinite(legacyPrice) && legacyPrice > 0 ? legacyPrice : Number(service.price);
+    // Supplier-backed prices are already resolved privately by Render for this
+    // authenticated customer. Never derive or expose supplier cost in the browser.
+    if (service.provider === "alayhamcell") return Number(service.price);
+    return calculateServicePackagePrice({ service, profile: pricingProfile, serviceId: service.id });
   };
   const chosen = useMemo(() => {
     const service = services.find(s => s.id === selected);
@@ -1102,40 +1127,25 @@ export default function App() {
       // Firestore Rules تقارن القيم الخام المخزنة، لذلك لا نحول النصوص إلى أرقام بصمت.
       const rawPackageQuantity = serviceData.packageQuantity ?? 1;
       const rawServicePrice = serviceData.price;
-      const customPrices = userData.customPrices;
-      const customServiceMarkupPercents = userData.customServiceMarkupPercents;
-      const hasAppMarkup = !!customServiceMarkupPercents && Object.prototype.hasOwnProperty.call(customServiceMarkupPercents, chosen.id);
-      const appMarkupPercent = hasAppMarkup ? customServiceMarkupPercents[chosen.id] : undefined;
-      const hasGeneralMarkup = userData.customMarkupPercent !== undefined;
-      const rawMarkupPercent = hasAppMarkup ? appMarkupPercent : userData.customMarkupPercent;
-      const hasPercentageMarkup = hasAppMarkup || hasGeneralMarkup;
-      const hasCustomPrice = !!customPrices && Object.prototype.hasOwnProperty.call(customPrices, chosen.id);
-      const rawCustomPrice = hasCustomPrice ? customPrices[chosen.id] : undefined;
       if (typeof rawPackageQuantity !== "number" || !Number.isSafeInteger(rawPackageQuantity)) {
         throw new Error("قيمة كمية الباقة في قاعدة البيانات ليست رقماً صحيحاً. افتح الخدمة من لوحة الإدارة واضغط تعديل ثم حفظ لتصحيحها.");
       }
       if (typeof rawServicePrice !== "number" || !Number.isFinite(rawServicePrice) || rawServicePrice <= 0) {
         throw new Error("سعر الخدمة العام في قاعدة البيانات ليس رقماً صالحاً. افتح الخدمة من لوحة الإدارة واضغط تعديل ثم حفظ لتصحيحه.");
       }
-      if (hasPercentageMarkup && (typeof rawMarkupPercent !== "number" || !Number.isFinite(rawMarkupPercent) || rawMarkupPercent < 0 || rawMarkupPercent > 1000)) throw new Error("نسبة الربح الخاصة بهذا العميل غير صالحة. راجع إعدادات التسعير من لوحة الإدارة.");
-      if (!hasPercentageMarkup && hasCustomPrice && (typeof rawCustomPrice !== "number" || !Number.isFinite(rawCustomPrice) || rawCustomPrice <= 0)) throw new Error("السعر الخاص بهذا العميل ليس رقماً صالحاً. أعد حفظ السعر الخاص من لوحة الإدارة أو ألغِ السعر الخاص مؤقتاً.");
-      const customAmountService = serviceData.allowCustomAmount === true;
-      const packageQuantity = customAmountService ? 1 : rawPackageQuantity;
-      const percentageFactor = hasPercentageMarkup ? 1 + Number(rawMarkupPercent) / 100 : 1;
-      const packagePrice = hasPercentageMarkup ? (customAmountService ? requestedAmount : rawServicePrice) * percentageFactor : (customAmountService ? requestedAmount : (hasCustomPrice ? rawCustomPrice : rawServicePrice));
       if (typeof serviceData.currency !== "string" || !serviceData.currency.trim()) throw new Error("عملة الخدمة غير محددة.");
       const currency = serviceData.currency;
-      if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة.");
-      if (!Number.isFinite(packagePrice) || packagePrice <= 0) throw new Error("سعر الخدمة أو المبلغ المطلوب غير صحيح.");
-      if (!currency) throw new Error("عملة الخدمة غير محددة في قاعدة البيانات.");
-      const unitPrice = customAmountService ? requestedAmount : packagePrice / packageQuantity;
-      const minimumOrderAmount = Number(serviceData.minimumOrderAmount ?? 500);
-      const serviceFee = Number(serviceData.serviceFee ?? 0);
-      if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1000000) throw new Error("رسوم الخدمة المحفوظة غير صحيحة.");
-      const total = Math.max(minimumOrderAmount, customAmountService ? requestedAmount + serviceFee : unitPrice * qty + serviceFee);
-      if (!Number.isFinite(unitPrice) || !Number.isFinite(total) || total <= 0 || total > 100000000) {
-        throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
-      }
+      const pricing = calculateOrderPricing({
+        service: { ...serviceData, id: chosen.id },
+        profile: userData,
+        serviceId: chosen.id,
+        quantity: qty,
+        requestedAmount: isCustomAmount ? requestedAmount : null
+      });
+      const packageQuantity = pricing.packageQuantity;
+      const unitPrice = pricing.unitPrice;
+      const serviceFee = pricing.serviceFee;
+      const total = pricing.total;
 
       orderStage = "حجز المبلغ وحفظ الطلب بمعاملة ذرية";
       setNotice("جارٍ التحقق من الرصيد المتاح وحجز قيمة الطلب...");
@@ -2482,7 +2492,7 @@ export default function App() {
           const markupRaw = apiServiceMarkupOverrides[id] ?? apiMarkupPercent;
           const markupPercent = Number(markupRaw);
           if (!Number.isFinite(markupPercent) || markupPercent < 0 || markupPercent > 500) { skipped++; continue; }
-          const customerPrice = Math.round(supplierPrice * (1 + markupPercent / 100) * 1000000) / 1000000;
+          const customerPrice = calculateCatalogPrice(supplierPrice, markupPercent);
           if (!Number.isFinite(customerPrice) || customerPrice <= 0 || customerPrice > 100000000) { skipped++; continue; }
           const imageUrl = ""; // Ignore supplier image URLs; artwork is rendered locally.
           const params = Array.isArray(item.params) ? item.params.map((value: any) => String(value).trim()).filter(Boolean) : item.params && typeof item.params === "object" ? Object.keys(item.params).map(String) : [];

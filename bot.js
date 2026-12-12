@@ -730,10 +730,9 @@ async function verifyNotificationEventToken(req) {
   const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
   if (!match || !db) throw Object.assign(new Error("Authentication required."), { statusCode: 401 });
   const decoded = await admin.auth().verifyIdToken(match[1]);
-  const now = Date.now();
-  const previous = notificationEventRateLimits.get(decoded.uid) || 0;
-  if (now - previous < 1000) throw Object.assign(new Error("Please wait before retrying."), { statusCode: 429 });
-  notificationEventRateLimits.set(decoded.uid, now);
+  // Authentication, event ownership/recency, admin-role checks and durable
+  // per-event deduplication protect these one-shot requests. Do not throttle
+  // legitimate consecutive admin credits or browser retries with a global UID timer.
   return decoded;
 }
 
@@ -780,6 +779,54 @@ app.post("/api/notifications/order", async (req, res) => {
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.warn("Telegram manual order event notification failed:", err.code || err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: "Notification could not be processed." });
+  }
+});
+
+app.post("/api/notifications/admin-credit", async (req, res) => {
+  try {
+    const decoded = await verifyNotificationEventToken(req);
+    const adminSnap = await db.collection("users").doc(decoded.uid).get();
+    if (!adminSnap.exists || String(adminSnap.get("role") || "").toLowerCase() !== "admin") {
+      return res.status(403).json({ ok: false, error: "Administrator access required." });
+    }
+    const transactionId = String(req.body?.transactionId || "");
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(transactionId)) {
+      return res.status(400).json({ ok: false, error: "Invalid wallet transaction ID." });
+    }
+    const transactionSnap = await db.collection("walletTransactions").doc(transactionId).get();
+    if (!transactionSnap.exists) return res.status(404).json({ ok: false, error: "Wallet credit transaction not found." });
+    const credit = transactionSnap.data();
+    if (credit.type !== "admin_credit" || String(credit.createdBy || "") !== decoded.uid ||
+        !credit.userId || !Number.isFinite(Number(credit.amount)) || Number(credit.amount) <= 0) {
+      return res.status(403).json({ ok: false, error: "This transaction is not an authorized administrator credit." });
+    }
+    const createdAt = credit.createdAt && typeof credit.createdAt.toMillis === "function"
+      ? credit.createdAt.toMillis() : Date.parse(credit.createdAt || "");
+    if (!Number.isFinite(createdAt) || Date.now() - createdAt > 15 * 60 * 1000 || createdAt > Date.now() + 60 * 1000) {
+      return res.status(403).json({ ok: false, error: "Only newly committed wallet credits can trigger notifications." });
+    }
+    const [customerSnap, walletSnap] = await Promise.all([
+      db.collection("users").doc(String(credit.userId)).get(),
+      db.collection("wallets").doc(String(credit.userId)).get()
+    ]);
+    const customer = customerSnap.exists ? customerSnap.data() : {};
+    const walletType = walletSnap.exists ? walletSnap.get("walletType") : "prepaid";
+    const appliedToDebt = Math.max(0, Number(credit.amountAppliedToDebt || 0));
+    const balanceAdded = Math.max(0, Number(credit.amount) - appliedToDebt);
+    const message = [
+      "💳 <b>إضافة رصيد من الإدارة</b>",
+      "العميل: " + escapeHtml(customer.displayName || customer.customerName || customer.email || credit.userId),
+      "رقم الحساب: <code>" + escapeHtml(customer.accountNumber ?? "غير متوفر") + "</code>",
+      "نوع المحفظة: " + (walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"),
+      "المبلغ: <b>" + formatMoney(credit.amount, credit.currency) + "</b>",
+      ...(appliedToDebt > 0 ? ["المستخدم لسداد الدين: " + formatMoney(appliedToDebt, credit.currency)] : []),
+      "الرصيد المضاف فعلياً: <b>" + formatMoney(balanceAdded, credit.currency) + "</b>"
+    ].join("\n");
+    await sendEventNotification("admin_credit_" + transactionId, message);
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.warn("Telegram administrator wallet-credit notification failed:", err.code || err.statusCode || err.message);
     return res.status(err.statusCode || 503).json({ ok: false, error: "Notification could not be processed." });
   }
 });
@@ -2354,10 +2401,11 @@ async function sendAdminMessage(message) {
 
 async function sendEventNotification(eventId, message) {
   if (!db) throw new Error("Firebase Admin is unavailable.");
+  if (!bot || !chatId) throw new Error("Telegram bot or administrator chat ID is not configured.");
   const eventRef = db.collection("telegramNotificationEvents").doc(eventId);
   try {
-    // One create-only write per event is enough for durable deduplication.
-    // No follow-up Firestore write is performed after sending the Telegram message.
+    // A single create-only write deduplicates a successfully claimed event.
+    // If Telegram rejects the message, remove the claim so a client retry can deliver it.
     await eventRef.create({
       kind: eventId.split("_", 1)[0],
       status: "claimed",
@@ -2367,8 +2415,16 @@ async function sendEventNotification(eventId, message) {
     if (err.code === 6 || String(err.code || "").toLowerCase().includes("already-exists")) return false;
     throw err;
   }
-  await sendAdminMessage(message);
-  return true;
+  try {
+    await sendAdminMessage(message);
+    return true;
+  } catch (err) {
+    try { await eventRef.delete(); }
+    catch (cleanupError) {
+      console.error("Could not release failed Telegram notification claim:", cleanupError.code || cleanupError.message);
+    }
+    throw err;
+  }
 }
 async function getCustomerAccountNumber(data) {
   if (data.accountNumber !== undefined && data.accountNumber !== null && data.accountNumber !== "") {

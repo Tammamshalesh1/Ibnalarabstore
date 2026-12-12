@@ -1419,9 +1419,14 @@ async function readCatalogFile(kind) {
     throw err;
   }
 }
-async function writeCatalogFile(kind, payload) {
+async function writeCatalogFile(kind, payload, expectedSha = null) {
   const path = catalogFilePath(kind);
   const current = await readCatalogFile(kind);
+  if (expectedSha !== null && current.sha !== expectedSha) {
+    const error = new Error("تغير ملف الكتالوج أثناء العملية؛ أعد تحميل القائمة وحاول مجدداً.");
+    error.statusCode = 409;
+    throw error;
+  }
   const content = JSON.stringify(payload, null, 2) + "\n";
   if (Buffer.byteLength(content, "utf8") > CATALOG_FILE_LIMIT) {
     const error = new Error("حجم ملف القائمة تجاوز الحد الآمن.");
@@ -1489,6 +1494,67 @@ for (const kind of ["draft", "approved"]) {
   app.get("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin, (req, res) => handleCatalogFileRead(kind, req, res));
   app.put("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin, (req, res) => handleCatalogFileWrite(kind, req, res));
 }
+
+// Remove one explicitly selected service from the customer-approved catalog.
+// This is GitHub-backed only: historical orders, customer accounts and Firestore are untouched.
+app.delete("/api/admin/alayhamcell/approved/:productId", requireAlayhamCatalogAdmin, async (req, res) => {
+  const now = Date.now(), uid = req.alayhamAdminUid;
+  const last = catalogWriteLimits.get(uid) || 0;
+  if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
+  const productId = String(req.params.productId || "").trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(productId)) {
+    return res.status(400).json({ ok: false, error: "معرّف الخدمة غير صالح." });
+  }
+  catalogWriteLimits.set(uid, now);
+  try {
+    const stored = await readCatalogFile("approved");
+    const currentProducts = stored.payload.products;
+    const nextProducts = currentProducts.filter(item =>
+      String(item.id) !== productId && String(item.providerProductId || item.id) !== productId
+    );
+    if (nextProducts.length === currentProducts.length) {
+      return res.status(404).json({ ok: false, error: "الخدمة غير موجودة في كتالوج العملاء المعتمد." });
+    }
+    if (!nextProducts.length) {
+      return res.status(409).json({ ok: false, error: "لا يمكن إزالة آخر خدمة؛ يجب أن يبقى منتج واحد معتمد على الأقل." });
+    }
+
+    const nextPayload = {
+      ...stored.payload,
+      updatedAt: new Date().toISOString(),
+      products: nextProducts
+    };
+    // Validate/build the exact replacement before changing the durable GitHub file.
+    const snapshot = buildApprovedCatalogSnapshot(nextPayload);
+    if (snapshot.services.some(item =>
+      item.privateService.supplierProductId === productId ||
+      item.id === productId
+    )) {
+      return res.status(409).json({ ok: false, error: "تعذر التحقق من إزالة الخدمة من النسخة الجديدة." });
+    }
+
+    await writeCatalogFile("approved", nextPayload, stored.sha);
+    // Publish the already-validated snapshot immediately; no Firestore access.
+    approvedCatalogCache.generation++;
+    approvedCatalogCache.snapshot = snapshot;
+    approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+    approvedCatalogCache.pending = null;
+    return res.status(200).json({
+      ok: true, removed: true, published: true,
+      removedProductId: productId, count: snapshot.services.length,
+      revision: snapshot.revision, source: "approved-private-catalog",
+      firestoreAccess: false, historicalOrdersChanged: false
+    });
+  } catch (err) {
+    console.warn("Approved catalog service removal failed:", err.statusCode || err.name || "Error");
+    return res.status(err.statusCode || 503).json({
+      ok: false,
+      error: err.statusCode === 409
+        ? err.message
+        : "تعذر إزالة الخدمة ونشر القائمة الجديدة. لم يتم تعديل Firestore."
+    });
+  }
+});
 
 // Explicit publish action: refreshes the public in-memory snapshot from the approved
 // private GitHub file. This route is allowlist-authenticated and never touches Firestore.

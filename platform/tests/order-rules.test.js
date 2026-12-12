@@ -286,7 +286,7 @@ test("service-specific markup overrides the general user markup in Firestore rul
       customServiceMarkupPercents: { "service-1": 8 }
     });
     await updateDoc(doc(db, "services", "service-1"), {
-      packageQuantity: 1, price: 110, minimumOrderAmount: 1, serviceFee: 0
+      packageQuantity: 1, price: 100, minimumOrderAmount: 1, serviceFee: 0
     });
   });
   await createReservedOrder("app-eight-percent-order", validOrder({

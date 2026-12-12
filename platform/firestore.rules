@@ -248,11 +248,14 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    function userMarkupPercent(customer, serviceId) {
+    function userMarkupConfig(customer, serviceId) {
       let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
       let hasAppMarkup = appMarkupPercents is map
         && appMarkupPercents.keys().hasAny([serviceId]);
-      return hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', null);
+      return {
+        hasMarkup: hasAppMarkup || ('customMarkupPercent' in customer),
+        percent: hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', 0)
+      };
     }
 
     function customerPackagePrice(serviceDoc, customer, serviceId, hasMarkup, markupPercent) {
@@ -275,15 +278,16 @@ service cloud.firestore {
     }
 
     function orderPricingIsValid() {
-      let serviceDoc = debug(get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data);
-      let customer = debug(get(/databases/$(database)/documents/users/$(request.auth.uid)).data);
-      let markupPercent = debug(userMarkupPercent(customer, request.resource.data.serviceId));
-      let hasMarkup = markupPercent != null;
+      let serviceDoc = get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data;
+      let customer = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let markupConfig = userMarkupConfig(customer, request.resource.data.serviceId);
+      let hasMarkup = markupConfig.hasMarkup;
+      let markupPercent = markupConfig.percent;
       let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
       let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
       let serviceFee = serviceDoc.get('serviceFee', 0);
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
-      let packagePrice = debug(customerPackagePrice(serviceDoc, customer, request.resource.data.serviceId, hasMarkup, markupPercent));
+      let packagePrice = customerPackagePrice(serviceDoc, customer, request.resource.data.serviceId, hasMarkup, markupPercent);
       return serviceDoc.enabled == true
         && serviceDoc.get('provider', '') != 'alayhamcell'
         && serviceDoc.get('fulfillment', 'manual') == 'manual'
@@ -335,9 +339,9 @@ service cloud.firestore {
 
     function orderWalletReservationIsValid(orderId) {
       let walletPath = /databases/$(database)/documents/wallets/$(request.auth.uid);
-      let oldWallet = debug(get(walletPath).data);
-      let newWallet = debug(getAfter(walletPath).data);
-      let currency = debug(request.resource.data.currency);
+      let oldWallet = get(walletPath).data;
+      let newWallet = getAfter(walletPath).data;
+      let currency = request.resource.data.currency;
       let oldReserved = oldWallet.get('reservedBalances', {});
       let newReserved = newWallet.get('reservedBalances', {});
       return exists(walletPath)

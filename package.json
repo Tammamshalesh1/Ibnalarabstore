@@ -12,7 +12,7 @@
     "test:github-read": "node --test tests/github-catalog-read-check.test.js"
   },
   "engines": {
-    "node": "22.x"
+    "node": "24.x"
   },
   "dependencies": {
     "express": "^4.21.2",

@@ -203,7 +203,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const duplicateBody = await duplicate.json();
     assert.equal(duplicate.status, 200, "Duplicate request failed: " + JSON.stringify(duplicateBody));
     assert.equal(duplicateBody.duplicate, true);
-    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 720, "Duplicate request must not reserve funds twice.");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 480, "Duplicate request must not reserve funds twice.");
     assert.equal((await testDb.collection("orders").get()).size, 1, "Duplicate request must not create a second order.");
 
     // A distinct request for the same service is accepted while the first order

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T11:45:59.165Z",
+  "updatedAt": "2026-12-12T20:39:13.937Z",
   "products": [
     {
       "id": "5632",
@@ -2158,27 +2158,6 @@
       "qtyValues": {
         "min": "15000",
         "max": "5000000"
-      }
-    },
-    {
-      "id": "5763",
-      "providerProductId": "5763",
-      "name": "SAHRA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.049934,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "6000000"
       }
     },
     {

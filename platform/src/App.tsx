@@ -511,11 +511,12 @@ export default function App() {
                 const pricingResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/prices", {
                   method: "POST",
                   headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-                  body: JSON.stringify({ serviceIds: supplierIds }),
+                  body: JSON.stringify({}),
                   signal: controller.signal
                 });
                 const pricingResult = await pricingResponse.json().catch(() => ({}));
                 if (!pricingResponse.ok || pricingResult?.ok !== true || !pricingResult.prices ||
+                    String(pricingResult.catalogRevision || "") !== String(result.catalogRevision || "") ||
                     supplierIds.some(id => typeof pricingResult.prices[id] !== "number" || !Number.isFinite(pricingResult.prices[id]) || pricingResult.prices[id] <= 0)) {
                   throw new Error(pricingResult?.error || "تعذر حساب أسعار الخدمات لهذا الحساب.");
                 }

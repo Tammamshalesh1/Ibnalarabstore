@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T11:32:14.956Z",
+  "updatedAt": "2026-12-12T11:45:11.328Z",
   "pricing": {
     "mode": "per_product"
   },
@@ -3930,30 +3930,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "1000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5617",
-      "providerProductId": "5617",
-      "name": "Habi CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.00695,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.00834,
-      "profitPercent": 20,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "Enter player's hands"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

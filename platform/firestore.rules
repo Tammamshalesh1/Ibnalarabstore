@@ -256,7 +256,7 @@ service cloud.firestore {
     }
 
     function customerAmountPrice(baseAmount, hasMarkup, markupPercent) {
-      return hasMarkup ? baseAmount * (1 + markupPercent / 100) : baseAmount;
+      return hasMarkup ? baseAmount * (1 + markupPercent * 0.01) : baseAmount;
     }
 
     function expectedOrderTotal(unitPrice, quantity, serviceFee, minimumOrderAmount) {
@@ -275,7 +275,7 @@ service cloud.firestore {
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
       let customPrices = customer.get('customPrices', {});
       let packagePrice = hasMarkup
-        ? serviceDoc.get('price', 0) * (1 + markupPercent / 100)
+        ? serviceDoc.get('price', 0) * (1 + markupPercent * 0.01)
         : (customPrices is map && customPrices.keys().hasAny([request.resource.data.serviceId])
           ? customPrices[request.resource.data.serviceId]
           : serviceDoc.get('price', 0));

@@ -1034,7 +1034,7 @@ export default function App() {
     const isCustomAmount = chosen.allowCustomAmount === true;
     const qty = isCustomAmount ? 1 : Number(quantity);
     const requestedAmount = Number(billingAmount);
-    if (isCustomAmount ? (!Number.isFinite(requestedAmount) || requestedAmount < Number(chosen.minimumOrderAmount ?? 1) || requestedAmount > 100000000) : (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000)) {
+    if (isCustomAmount ? (!Number.isFinite(requestedAmount) || requestedAmount < Number(chosen.minimumOrderAmount ?? 500) || requestedAmount > 100000000) : (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000)) {
       setError(isCustomAmount ? "أدخل مبلغاً صحيحاً لا يقل عن الحد الأدنى المعروض." : "أدخل كمية صحيحة من 1 إلى 100000000."); return;
     }
     if (!targetValue && chosen.provider !== "alayhamcell") { setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب."); return; }
@@ -1251,6 +1251,7 @@ export default function App() {
           packageQuantity,
           unitPrice: unitPrice * paymentFactor,
           serviceFee: serviceFee * paymentFactor,
+          ...(customAmountService ? { baseAmount: requestedAmount } : {}),
           amount: paymentTotal,
           reservedAmount: paymentTotal,
           serviceAmount: total,
@@ -3059,7 +3060,7 @@ export default function App() {
                 <form onSubmit={createOrder} className="order-modal-form">
                   <div className="order-modal-summary">
                     <label><span>الإجمالي</span><strong>{money(getOrderPreviewTotal(chosen, quantity, billingAmount),chosen.currency)}</strong></label>
-                    {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??1} max="100000000" step="0.01" value={billingAmount} onChange={e=>setBillingAmount(e.target.value)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>setQuantity(e.target.value)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required /></label>}
+                    {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??500} max="100000000" step="0.01" value={billingAmount} onChange={e=>setBillingAmount(e.target.value)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>setQuantity(e.target.value)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required /></label>}
                   </div>
                   {!chosen.allowCustomAmount && <p className="order-modal-hint">سعر الوحدة: {unitMoney(chosen.price/(chosen.packageQuantity??1),chosen.currency)} · رسوم الخدمة: {money(Number(chosen.serviceFee??0),chosen.currency)}</p>}{chosen.currency === "TRY" && exchangeRates && Number(exchangeRates.usdToTry) > 0 && <p className="order-modal-hint">القيمة التقريبية بالدولار: {money((getOrderPreviewTotal(chosen, quantity, billingAmount))/exchangeRates.usdToTry,"USD")} · إذا لم يكفِ رصيد الليرة وكان رصيد الدولار متاحاً، سيُخصم المبلغ المحوّل بالدولار وفق سعر الصرف المحفوظ.</p>}
                   <div className="service-terms-inline"><p><b>وقت التنفيذ المتوقع:</b> {chosen.estimatedTime || "غير محدد بعد؛ اسأل الإدارة قبل تأكيد الطلب."}</p><p><b>سياسة الاسترداد:</b> {chosen.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة. تواصل مع الإدارة قبل الطلب."}</p></div>

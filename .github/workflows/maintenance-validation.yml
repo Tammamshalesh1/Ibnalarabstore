@@ -10,6 +10,7 @@ on:
       - "approved-catalog.js"
       - "order-lifecycle.cjs"
       - "order-lifecycle.d.cts"
+      - "shared/**"
       - "tests/**"
       - "package.json"
       - "platform/**"
@@ -53,6 +54,7 @@ jobs:
           node --check approved-catalog.js
           node --check github-catalog-read-check.cjs
           node --check order-lifecycle.cjs
+          node --check shared/pricing-core.mjs
 
       - name: Test read-only private GitHub catalog diagnostic (mocked API)
         run: npm run test:github-read

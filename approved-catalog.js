@@ -87,7 +87,10 @@ function buildApprovedCatalogSnapshot(payload) {
   const revision = crypto.createHash("sha256")
     .update(JSON.stringify(payload))
     .digest("hex");
-  return { revision, updatedAt: payload.updatedAt || null, services };
+  const availableCategories = [...new Set(payload.products.map(product => String(product.category || "").trim()).filter(Boolean))];
+  const savedOrder = Array.isArray(payload.categoryOrder) ? payload.categoryOrder.filter(category => availableCategories.includes(category)) : [];
+  const categoryOrder = [...savedOrder, ...availableCategories.filter(category => !savedOrder.includes(category))];
+  return { revision, updatedAt: payload.updatedAt || null, categoryOrder, services };
 }
 
 module.exports = {

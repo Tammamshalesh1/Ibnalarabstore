@@ -258,7 +258,7 @@ service cloud.firestore {
         ? appMarkupPercents[serviceId]
         : customer.get('customMarkupPercent', 0);
       let valid = !hasMarkup || (percent is number && percent >= 0 && percent <= 1000);
-      return { hasMarkup: hasMarkup, percent: percent, valid: valid };
+      return { 'hasMarkup': hasMarkup, 'percent': percent, 'valid': valid };
     }
 
     function packagePriceForCustomer(serviceDoc, customer, serviceId, markupInfo) {

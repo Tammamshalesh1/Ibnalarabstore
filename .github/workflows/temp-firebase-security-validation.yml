@@ -1,0 +1,54 @@
+name: Temporary Firebase security upgrade validation
+
+on:
+  push:
+    branches:
+      - security/firebase-sdk-13-audit-fix
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Regenerate lockfile
+        working-directory: platform
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Install exact dependencies
+        working-directory: platform
+        run: npm ci
+      - name: Security audit
+        working-directory: platform
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > npm-audit-report.json
+          audit_exit=$?
+          node -e "const r=require('./npm-audit-report.json'); console.log(JSON.stringify({metadata:r.metadata?.vulnerabilities, advisories:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,range:v.range,fixAvailable:v.fixAvailable,via:v.via.map(x=>typeof x==='string'?x:{name:x.name,title:x.title,url:x.url,range:x.range})}))},null,2))"
+          echo "AUDIT_EXIT=$audit_exit" >> "$GITHUB_ENV"
+      - name: Build platform
+        working-directory: platform
+        run: npm run build
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools@15.34.2
+      - name: Test Firestore rules against emulator only
+        working-directory: platform
+        run: npm run test:rules
+      - name: Upload validation outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-security-upgrade-validation
+          path: |
+            platform/package-lock.json
+            platform/npm-audit-report.json
+          retention-days: 1
+      - name: Fail if audit still reports vulnerabilities
+        if: env.AUDIT_EXIT != '0'
+        run: exit 1

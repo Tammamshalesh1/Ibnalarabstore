@@ -353,6 +353,48 @@ test("two concurrent-style orders cannot reuse the same available balance", asyn
   await assertFails(createReservedOrder("second-order", validOrder()));
 });
 
+test("manual order pricing remains correct when TRY service is paid from a USD wallet", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "services", "service-1"), {
+      packageQuantity: 1, price: 108, minimumOrderAmount: 1, serviceFee: 0
+    });
+  });
+  const serviceAmount = 108;
+  const paymentAmount = Math.ceil((serviceAmount / 42 - 1e-9) * 100) / 100;
+  await createReservedOrder("try-service-usd-payment", validOrder({
+    quantity: 1,
+    packageQuantity: 1,
+    unitPrice: paymentAmount,
+    serviceFee: 0,
+    amount: paymentAmount,
+    reservedAmount: paymentAmount,
+    currency: "USD",
+    serviceAmount,
+    serviceCurrency: "TRY",
+    exchangeRate: paymentAmount / serviceAmount
+  }));
+});
+
+test("customer cannot forge the exchange rate for a cross-currency order", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), "services", "service-1"), {
+      packageQuantity: 1, price: 108, minimumOrderAmount: 1, serviceFee: 0
+    });
+  });
+  await assertFails(createReservedOrder("forged-usd-exchange-rate", validOrder({
+    quantity: 1,
+    packageQuantity: 1,
+    unitPrice: 2.16,
+    serviceFee: 0,
+    amount: 2.16,
+    reservedAmount: 2.16,
+    currency: "USD",
+    serviceAmount: 108,
+    serviceCurrency: "TRY",
+    exchangeRate: 0.02
+  })));
+});
+
 test("customer cannot forge the unit price or amount in a fully reserved order transaction", async () => {
   await assertFails(createReservedOrder("forged-price", validOrder({
     unitPrice: 1, amount: 2, reservedAmount: 2

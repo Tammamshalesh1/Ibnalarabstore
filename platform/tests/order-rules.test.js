@@ -893,3 +893,37 @@ test("admin cannot change a pending order; only processing orders may be finaliz
     reviewedBy: "admin-1", reviewedAt: serverTimestamp()
   }));
 });
+
+
+test("admins can save general and per-service customer markup percentages", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), {
+      uid: "admin-1", email: "admin@example.com", role: "admin"
+    });
+  });
+  const adminDb = testEnv.authenticatedContext("admin-1").firestore();
+  await assertSucceeds(updateDoc(doc(adminDb, "users", "customer-1"), {
+    customMarkupPercent: 20,
+    customServiceMarkupPercents: { "service-1": 15 },
+    updatedAt: serverTimestamp()
+  }));
+});
+
+test("customers cannot change their own markup settings", async () => {
+  const db = customerDb();
+  await assertFails(updateDoc(doc(db, "users", "customer-1"), {
+    customMarkupPercent: 20
+  }));
+});
+
+test("admins cannot save an out-of-range general markup percentage", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), {
+      uid: "admin-1", email: "admin@example.com", role: "admin"
+    });
+  });
+  const adminDb = testEnv.authenticatedContext("admin-1").firestore();
+  await assertFails(updateDoc(doc(adminDb, "users", "customer-1"), {
+    customMarkupPercent: 1001
+  }));
+});

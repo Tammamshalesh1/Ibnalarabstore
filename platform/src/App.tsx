@@ -846,15 +846,13 @@ export default function App() {
         requestedAmount: amount
       }).total;
     }
-    if (service.provider === "alayhamcell") {
-      const packageQuantity = Number(service.packageQuantity ?? 1);
-      const unitPrice = Number(service.price) / packageQuantity;
-      return Math.max(Number(service.minimumOrderAmount ?? 500), unitPrice * Math.max(0, Number(quantityValue) || 0) + Number(service.serviceFee ?? 0));
-    }
     const rawService = services.find(item => item.id === service.id) || service;
+    const pricedService = service.provider === "alayhamcell"
+      ? { ...service, provider: "manual" }
+      : rawService;
     return calculateOrderPricing({
-      service: rawService,
-      profile,
+      service: pricedService,
+      profile: service.provider === "alayhamcell" ? {} : profile,
       serviceId: service.id,
       quantity: Math.max(1, Number(quantityValue) || 1)
     }).total;

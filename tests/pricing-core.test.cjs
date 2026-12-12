@@ -78,6 +78,14 @@ test("package quantity, service fee and minimum are included after applying the 
   assert.equal(result.total, 34.4);
 });
 
+test("legacy fixed supplier price cannot undercut supplier cost", async () => {
+  const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
+  assert.throws(() => calculateServicePackagePrice({
+    service: { id: "svc", provider: "alayhamcell", supplierPrice: 100, price: 110 },
+    profile: { customPrices: { svc: 99 } }
+  }), /أقل من تكلفة المورد/);
+});
+
 test("invalid explicit markup fails closed instead of silently using another price", async () => {
   const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
   assert.throws(() => calculateServicePackagePrice({

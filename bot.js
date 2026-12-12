@@ -397,6 +397,7 @@ function alayhamCurrency() {
 // Customer-facing order gateway. Firebase ID tokens are verified only on Render;
 // the AlayhamCell API token is never returned to the browser.
 const storeOrderRateLimits = new Map();
+const storePriceRateLimits = new Map();
 async function requireStoreCustomer(req, res, next) {
   try {
     if (!db) return res.status(503).json({ ok: false, error: "خدمة الطلبات غير متاحة مؤقتاً." });
@@ -406,8 +407,12 @@ async function requireStoreCustomer(req, res, next) {
     // Throttle before the profile read so repeated requests do not each bill a
     // Firestore read. Token verification is local to Firebase Auth's verifier.
     const isPriceLookup = req.method === "POST" && req.path === "/api/store/prices";
-    if (!isPriceLookup) {
-      const now = Date.now();
+    const now = Date.now();
+    if (isPriceLookup) {
+      const previous = storePriceRateLimits.get(decoded.uid) || 0;
+      if (now - previous < 1000) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل تحديث أسعار الخدمات." });
+      storePriceRateLimits.set(decoded.uid, now);
+    } else {
       const previous = storeOrderRateLimits.get(decoded.uid) || 0;
       if (now - previous < 900) return res.status(429).json({ ok: false, error: "انتظر لحظة قبل إرسال طلب آخر." });
       storeOrderRateLimits.set(decoded.uid, now);

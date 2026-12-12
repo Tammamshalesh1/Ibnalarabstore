@@ -13,7 +13,7 @@ import {
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction, writeBatch
 } from "firebase/firestore";
 
-type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number> };
+type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number>; customMarkupPercent?: number; customServiceMarkupPercents?: Record<string, number> };
 const getAlayhamcellServiceId = (item: any): string =>
   String(item?.providerProductId ?? item?.id ?? "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
 
@@ -220,6 +220,10 @@ export default function App() {
   const [selectedPricingUser, setSelectedPricingUser] = useState("");
   const [pricingServiceId, setPricingServiceId] = useState("");
   const [pricingAmount, setPricingAmount] = useState("");
+  const [pricingMode, setPricingMode] = useState<"general" | "app">("general");
+  const [pricingGeneralPercent, setPricingGeneralPercent] = useState("");
+  const [pricingAppName, setPricingAppName] = useState("");
+  const [pricingAppPercent, setPricingAppPercent] = useState("");
   const [walletAddAmount, setWalletAddAmount] = useState("");
   const [walletAddCurrency, setWalletAddCurrency] = useState("TRY");
   const [customerPage, setCustomerPage] = useState<"home" | "orders" | "wallet" | "deposit" | "account" | "about" | "favorites">("home");
@@ -686,24 +690,27 @@ export default function App() {
     const names = visible.map(service => ({
       service,
       name: String(service.name || "").replace(/ — شحن .+$/, "").trim()
-    }));
+    })).map(entry => ({ ...entry, words: entry.name.split(/\s+/).filter(Boolean) }));
+    // Count all leading prefixes once instead of comparing every service with
+    // every other service (which becomes expensive on a large supplier catalog).
+    const prefixCounts = new Map<string, number>();
+    for (const entry of names) {
+      for (let length = 1; length <= entry.words.length; length++) {
+        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar");
+        prefixCounts.set(key, (prefixCounts.get(key) || 0) + 1);
+      }
+    }
     const groups = new Map<string, { appName: string; services: Service[] }>();
     for (const entry of names) {
-      const words = entry.name.split(/\s+/).filter(Boolean);
-      let appWords = words;
-      let bestShared = 0;
-      for (const other of names) {
-        if (other.service.id === entry.service.id) continue;
-        const otherWords = other.name.split(/\s+/).filter(Boolean);
-        let shared = 0;
-        while (shared < words.length && shared < otherWords.length &&
-          words[shared].toLocaleLowerCase("ar") === otherWords[shared].toLocaleLowerCase("ar")) shared++;
-        if (shared > bestShared) {
-          bestShared = shared;
-          appWords = words.slice(0, shared);
+      let appWords = entry.words;
+      for (let length = entry.words.length; length > 0; length--) {
+        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar");
+        if ((prefixCounts.get(key) || 0) > 1) {
+          appWords = entry.words.slice(0, length);
+          break;
         }
       }
-      const appName = (bestShared > 0 ? appWords : words).join(" ") || entry.name || "تطبيق";
+      const appName = appWords.join(" ") || entry.name || "تطبيق";
       const key = appName.toLocaleLowerCase("ar");
       const existing = groups.get(key);
       if (existing) existing.services.push(entry.service);
@@ -784,10 +791,21 @@ export default function App() {
 
   const adminModalService = useMemo(() => services.find(service => service.id === adminServiceModalId), [services, adminServiceModalId]);
 
+  const getEffectiveUserServicePrice = (service: Service, pricingProfile: Profile | null | undefined = profile) => {
+    const overrides = pricingProfile?.customServiceMarkupPercents;
+    const hasAppOverride = !!overrides && Object.prototype.hasOwnProperty.call(overrides, service.id);
+    const appPercent = hasAppOverride ? Number(overrides?.[service.id]) : NaN;
+    const generalPercent = Number(pricingProfile?.customMarkupPercent);
+    const hasAppPercent = hasAppOverride && Number.isFinite(appPercent) && appPercent >= 0 && appPercent <= 1000;
+    const hasGeneralPercent = pricingProfile?.customMarkupPercent !== undefined && Number.isFinite(generalPercent) && generalPercent >= 0 && generalPercent <= 1000;
+    if (hasAppPercent || hasGeneralPercent) return Number((Number(service.price) * (1 + (hasAppPercent ? appPercent : generalPercent) / 100)).toFixed(6));
+    const legacyPrice = Number(pricingProfile?.customPrices?.[service.id]);
+    return Number.isFinite(legacyPrice) && legacyPrice > 0 ? legacyPrice : Number(service.price);
+  };
   const chosen = useMemo(() => {
     const service = services.find(s => s.id === selected);
-    return service ? { ...service, price: Number(profile?.customPrices?.[service.id] ?? service.price) } : undefined;
-  }, [services, selected, profile?.customPrices]);
+    return service ? { ...service, price: getEffectiveUserServicePrice(service) } : undefined;
+  }, [services, selected, profile?.customPrices, profile?.customMarkupPercent, profile?.customServiceMarkupPercents]);
 
   async function enablePushNotifications() {
     if (!user) { setPushStatus("سجّل الدخول أولاً لتفعيل إشعارات الهاتف."); return; }
@@ -1027,6 +1045,12 @@ export default function App() {
       const rawPackageQuantity = serviceData.packageQuantity ?? 1;
       const rawServicePrice = serviceData.price;
       const customPrices = userData.customPrices;
+      const customServiceMarkupPercents = userData.customServiceMarkupPercents;
+      const hasAppMarkup = !!customServiceMarkupPercents && Object.prototype.hasOwnProperty.call(customServiceMarkupPercents, chosen.id);
+      const appMarkupPercent = hasAppMarkup ? customServiceMarkupPercents[chosen.id] : undefined;
+      const hasGeneralMarkup = userData.customMarkupPercent !== undefined;
+      const rawMarkupPercent = hasAppMarkup ? appMarkupPercent : userData.customMarkupPercent;
+      const hasPercentageMarkup = hasAppMarkup || hasGeneralMarkup;
       const hasCustomPrice = !!customPrices && Object.prototype.hasOwnProperty.call(customPrices, chosen.id);
       const rawCustomPrice = hasCustomPrice ? customPrices[chosen.id] : undefined;
       if (typeof rawPackageQuantity !== "number" || !Number.isSafeInteger(rawPackageQuantity)) {
@@ -1035,12 +1059,12 @@ export default function App() {
       if (typeof rawServicePrice !== "number" || !Number.isFinite(rawServicePrice) || rawServicePrice <= 0) {
         throw new Error("سعر الخدمة العام في قاعدة البيانات ليس رقماً صالحاً. افتح الخدمة من لوحة الإدارة واضغط تعديل ثم حفظ لتصحيحه.");
       }
-      if (hasCustomPrice && (typeof rawCustomPrice !== "number" || !Number.isFinite(rawCustomPrice) || rawCustomPrice <= 0)) {
-        throw new Error("السعر الخاص بهذا العميل ليس رقماً صالحاً. أعد حفظ السعر الخاص من لوحة الإدارة أو ألغِ السعر الخاص مؤقتاً.");
-      }
+      if (hasPercentageMarkup && (typeof rawMarkupPercent !== "number" || !Number.isFinite(rawMarkupPercent) || rawMarkupPercent < 0 || rawMarkupPercent > 1000)) throw new Error("نسبة الربح الخاصة بهذا العميل غير صالحة. راجع إعدادات التسعير من لوحة الإدارة.");
+      if (!hasPercentageMarkup && hasCustomPrice && (typeof rawCustomPrice !== "number" || !Number.isFinite(rawCustomPrice) || rawCustomPrice <= 0)) throw new Error("السعر الخاص بهذا العميل ليس رقماً صالحاً. أعد حفظ السعر الخاص من لوحة الإدارة أو ألغِ السعر الخاص مؤقتاً.");
       const customAmountService = serviceData.allowCustomAmount === true;
       const packageQuantity = customAmountService ? 1 : rawPackageQuantity;
-      const packagePrice = customAmountService ? requestedAmount : (hasCustomPrice ? rawCustomPrice : rawServicePrice);
+      const percentageFactor = hasPercentageMarkup ? 1 + Number(rawMarkupPercent) / 100 : 1;
+      const packagePrice = hasPercentageMarkup ? (customAmountService ? requestedAmount : rawServicePrice) * percentageFactor : (customAmountService ? requestedAmount : (hasCustomPrice ? rawCustomPrice : rawServicePrice));
       if (typeof serviceData.currency !== "string" || !serviceData.currency.trim()) throw new Error("عملة الخدمة غير محددة.");
       const currency = serviceData.currency;
       if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة.");
@@ -2062,42 +2086,44 @@ export default function App() {
       setAdminWalletTransactionsHasMore(next.docs.length === 50);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل بقية سجل المحفظة المحدد"); }
   }
-    async function saveUserServicePrice(e: React.FormEvent) {
+    async function saveUserGeneralMarkup(e: React.FormEvent) {
     e.preventDefault();
-    const price = Number(pricingAmount);
-    if (!selectedPricingUser || !pricingServiceId || !Number.isFinite(price) || price <= 0 || price > 100000000) {
-      setError("اختر المستخدم والخدمة وأدخل سعراً صحيحاً أكبر من الصفر."); return;
-    }
+    const percent = Number(pricingGeneralPercent);
+    if (!selectedPricingUser || pricingGeneralPercent.trim() === "" || !Number.isFinite(percent) || percent < 0 || percent > 1000) { setError("أدخل نسبة ربح عامة صحيحة بين 0 و1000%."); return; }
     setBusy(true); setError(""); setNotice("");
-    try {
-      await runTransaction(db, async tx => {
-        const userRef = doc(db, "users", selectedPricingUser);
-        const serviceRef = doc(db, "services", pricingServiceId);
-        const [userSnap, serviceSnap] = await Promise.all([tx.get(userRef), tx.get(serviceRef)]);
-        if (!userSnap.exists() || !serviceSnap.exists()) throw new Error("المستخدم أو الخدمة غير موجودة.");
-        const customPrices = { ...(userSnap.data().customPrices || {}), [pricingServiceId]: price };
-        tx.update(userRef, { customPrices, updatedAt: serverTimestamp() });
-      });
-      setNotice("تم حفظ السعر الخاص لهذا المستخدم لهذه الخدمة.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ السعر الخاص"); }
+    try { await updateDoc(doc(db, "users", selectedPricingUser), { customMarkupPercent: percent, updatedAt: serverTimestamp() }); setNotice("تم حفظ نسبة الربح العامة لهذا المستخدم."); }
+    catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ نسبة الربح العامة"); }
     finally { setBusy(false); }
   }
 
-    async function resetUserServicePrice() {
-    if (!selectedPricingUser || !pricingServiceId) return;
+  async function saveUserAppMarkup(e: React.FormEvent) {
+    e.preventDefault();
+    const percent = Number(pricingAppPercent);
+    const group = customerSearchAppGroups.find(item => item.appName === pricingAppName);
+    if (!selectedPricingUser || !group || pricingAppPercent.trim() === "" || !Number.isFinite(percent) || percent < 0 || percent > 1000) { setError("اختر تطبيقاً وأدخل نسبة ربح صحيحة بين 0 و1000%."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      await runTransaction(db, async tx => {
-        const userRef = doc(db, "users", selectedPricingUser);
-        const userSnap = await tx.get(userRef);
-        if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
-        const customPrices = { ...(userSnap.data().customPrices || {}) };
-        delete customPrices[pricingServiceId];
-        tx.update(userRef, { customPrices, updatedAt: serverTimestamp() });
-      });
-      setPricingAmount("");
-      setNotice("تم إلغاء السعر الخاص، وسيعود المستخدم إلى سعر الخدمة العام.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إلغاء السعر الخاص"); }
+      const currentUser = walletUsers.find(item => item.uid === selectedPricingUser);
+      const customServiceMarkupPercents = { ...(currentUser?.customServiceMarkupPercents || {}) };
+      group.services.forEach(service => { customServiceMarkupPercents[service.id] = percent; });
+      await updateDoc(doc(db, "users", selectedPricingUser), { customServiceMarkupPercents, updatedAt: serverTimestamp() });
+      setNotice("تم حفظ نسبة ربح " + percent + "% لتطبيق " + group.appName + " على " + group.services.length + " خدمة.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ نسبة ربح التطبيق"); }
+    finally { setBusy(false); }
+  }
+
+  async function resetUserAppMarkup() {
+    const group = customerSearchAppGroups.find(item => item.appName === pricingAppName);
+    if (!selectedPricingUser || !group) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const currentUser = walletUsers.find(item => item.uid === selectedPricingUser);
+      const customServiceMarkupPercents = { ...(currentUser?.customServiceMarkupPercents || {}) };
+      group.services.forEach(service => { delete customServiceMarkupPercents[service.id]; });
+      await updateDoc(doc(db, "users", selectedPricingUser), { customServiceMarkupPercents, updatedAt: serverTimestamp() });
+      setPricingAppPercent("");
+      setNotice("تم إلغاء نسبة التطبيق المحدد، وسيعود إلى النسبة العامة إن وُجدت.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إلغاء نسبة التطبيق"); }
     finally { setBusy(false); }
   }
 
@@ -2887,13 +2913,12 @@ export default function App() {
         <p className="muted">عرض حسابات المسجلين في المنصة والانتقال مباشرة إلى إدارة محفظة كل مستخدم.</p>
         <label>بحث بالبريد الإلكتروني أو الاسم أو رقم الحساب<input value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="اكتب للبحث..." /></label>
         
-        {selectedPricingUser && <section className="panel user-pricing-panel"><div className="section-heading"><h3>تحديد سعر خاص للمستخدم</h3><button type="button" className="secondary small" onClick={() => setSelectedPricingUser("")}>إغلاق</button></div><p className="muted">السعر المدخل هو سعر الباقة بالكامل، ويُطبق لهذا المستخدم فقط. اترك السعر العام لبقية المستخدمين دون تغيير.</p>
-          <label>المستخدم<select value={selectedPricingUser} onChange={e => { setSelectedPricingUser(e.target.value); const u = walletUsers.find(x => x.uid === e.target.value); setPricingAmount(pricingServiceId ? String(u?.customPrices?.[pricingServiceId] ?? "") : ""); }}><option value="">اختر مستخدماً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
-          <label>الخدمة<select value={pricingServiceId} onChange={e => { setPricingServiceId(e.target.value); const u = walletUsers.find(x => x.uid === selectedPricingUser); setPricingAmount(String(u?.customPrices?.[e.target.value] ?? "")); }}><option value="">اختر خدمة</option>{services.map(s => <option key={s.id} value={s.id}>{s.name} — السعر العام {money(s.price,s.currency)}</option>)}</select></label>
-          {pricingServiceId && <p className="muted">السعر الخاص الحالي: {walletUsers.find(u => u.uid === selectedPricingUser)?.customPrices?.[pricingServiceId] !== undefined ? money(Number(walletUsers.find(u => u.uid === selectedPricingUser)?.customPrices?.[pricingServiceId]), services.find(s => s.id === pricingServiceId)?.currency || "TRY") : "لا يوجد — يستخدم السعر العام"}</p>}
-          <form onSubmit={saveUserServicePrice}><label>السعر الخاص للباقة<input type="number" min="0.01" max="100000000" step="0.01" value={pricingAmount} onChange={e => setPricingAmount(e.target.value)} required /></label><div className="service-actions"><button disabled={busy || !pricingServiceId}>حفظ السعر الخاص</button><button type="button" className="secondary" disabled={busy || !pricingServiceId} onClick={resetUserServicePrice}>إلغاء السعر الخاص</button></div></form>
+        {selectedPricingUser && <section className="panel user-pricing-panel"><div className="section-heading"><h3>تحديد نسب الربح للمستخدم</h3><button type="button" className="secondary small" onClick={() => setSelectedPricingUser("")}>إغلاق</button></div>
+          <label>المستخدم<select value={selectedPricingUser} onChange={e => { const nextUser = walletUsers.find(x => x.uid === e.target.value); setSelectedPricingUser(e.target.value); setPricingGeneralPercent(nextUser?.customMarkupPercent !== undefined ? String(nextUser.customMarkupPercent) : ""); setPricingAppPercent(""); }}><option value="">اختر مستخدماً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
+          <div className="service-actions pricing-mode-actions"><button type="button" className={pricingMode === "general" ? "" : "secondary"} aria-pressed={pricingMode === "general"} onClick={() => setPricingMode("general")}>نسبة ربح عامة %</button><button type="button" className={pricingMode === "app" ? "" : "secondary"} aria-pressed={pricingMode === "app"} onClick={() => setPricingMode("app")}>نسبة ربح لكل تطبيق %</button></div>
+          {pricingMode === "general" ? <form onSubmit={saveUserGeneralMarkup}><p className="muted">تُضاف هذه النسبة إلى السعر الأساسي لجميع تطبيقات وخدمات المستخدم، ما لم تحدد نسبة خاصة لتطبيق معين.</p><label>نسبة الربح العامة %<input type="number" min="0" max="1000" step="0.01" value={pricingGeneralPercent} onChange={e => setPricingGeneralPercent(e.target.value)} placeholder="مثال: 20" required /></label><p className="muted">النسبة المحفوظة حالياً: {walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent !== undefined ? Number(walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent) + "%" : "لم يتم تحديد نسبة عامة"}</p><button disabled={busy}>حفظ النسبة العامة</button></form> : <form onSubmit={saveUserAppMarkup}><p className="muted">حدد التطبيق ثم نسبة الربح. تُطبّق على جميع خدمات هذا التطبيق، وتكون لها الأولوية على النسبة العامة.</p><label>التطبيق<select value={pricingAppName} onChange={e => { setPricingAppName(e.target.value); const group = customerSearchAppGroups.find(item => item.appName === e.target.value); const u = walletUsers.find(item => item.uid === selectedPricingUser); const values = group?.services.map(service => u?.customServiceMarkupPercents?.[service.id]).filter(value => value !== undefined) ?? []; setPricingAppPercent(values.length && values.every(value => value === values[0]) ? String(values[0]) : ""); }} required><option value="">اختر التطبيق</option>{customerSearchAppGroups.map(group => <option key={group.appName} value={group.appName}>{group.appName} ({group.services.length} خدمة)</option>)}</select></label><label>نسبة ربح التطبيق %<input type="number" min="0" max="1000" step="0.01" value={pricingAppPercent} onChange={e => setPricingAppPercent(e.target.value)} placeholder="مثال: 30" required /></label><div className="service-actions"><button disabled={busy || !pricingAppName}>حفظ نسبة التطبيق</button><button type="button" className="secondary" disabled={busy || !pricingAppName} onClick={resetUserAppMarkup}>إلغاء نسبة التطبيق</button></div></form>}
         </section>}
-        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + (u.accountNumber || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button type="button" className="secondary small" aria-expanded={selectedPricingUser === u.uid} onClick={() => { setSelectedPricingUser(u.uid); setPricingServiceId(services[0]?.id || ""); setPricingAmount(services[0] ? String(u.customPrices?.[services[0].id] ?? "") : ""); }}>تحديد أسعار الخدمات</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}      </> : profile?.role === "admin" && adminTab === "wallets" ? <>
+        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + (u.accountNumber || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button type="button" className="secondary small" aria-expanded={selectedPricingUser === u.uid} onClick={() => { setSelectedPricingUser(u.uid); setPricingMode("general"); setPricingGeneralPercent(u.customMarkupPercent !== undefined ? String(u.customMarkupPercent) : ""); setPricingAppName(customerSearchAppGroups[0]?.appName || ""); setPricingAppPercent(""); }}>تحديد نسب الربح</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}      </> : profile?.role === "admin" && adminTab === "wallets" ? <>
         <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته (مسبقة أو آجلة)، وتعيين الحد الائتماني أو إضافة رصيد مباشر.</p>
         <form onSubmit={saveWalletSettings}>
           <label>اختر المستخدم<select value={walletTarget} onChange={e => setWalletTarget(e.target.value)} required><option value="">اختر حساباً</option><option value={user?.uid || ""}>محفظة حساب الإدارة الحالية</option>{walletUsers.filter(u => u.uid !== user?.uid).map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
@@ -2927,7 +2952,7 @@ export default function App() {
               {activeStorefrontServices.map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled} onClick={() => { if (!s.enabled) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} serviceId={s.supplierProductId || s.id} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
-                {(s.enabled || s.provider === "alayhamcell") && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(Number(profile?.customPrices?.[s.id] ?? s.price),s.currency)}</span>}
+                {(s.enabled || s.provider === "alayhamcell") && <span className="service-catalog-price">{s.allowCustomAmount ? "مبلغ حسب الطلب" : money(getEffectiveUserServicePrice(s),s.currency)}</span>}
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
                 {!s.enabled && <span className="service-catalog-state">غير متاح حالياً</span>}
               </button><button type="button" className="favorite-service-toggle" aria-label={favoriteServiceIds.includes(s.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} onClick={() => void toggleFavorite(s.id)}>{favoriteServiceIds.includes(s.id) ? "♥" : "♡"}</button></div>)}
@@ -2935,13 +2960,13 @@ export default function App() {
             {activeStorefrontServices.length === 0 && <section className="page-card"><p className="muted">لا توجد منتجات معروضة في هذا القسم حالياً.</p></section>}
             {orderModalOpen && chosen && <div className="order-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setOrderModalOpen(false); setSelected(""); } }}>
               <section className="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
-                <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : money(Number(profile?.customPrices?.[chosen.id] ?? chosen.price),chosen.currency)}</span><div className="order-modal-service"><span className="order-heart">♥</span><b id="order-modal-title">{chosen.name}</b></div></div>
+                <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : money(chosen.price,chosen.currency)}</span><div className="order-modal-service"><span className="order-heart">♥</span><b id="order-modal-title">{chosen.name}</b></div></div>
                 <form onSubmit={createOrder} className="order-modal-form">
                   <div className="order-modal-summary">
-                    <label><span>الإجمالي</span><strong>{money(chosen.allowCustomAmount ? (Number(billingAmount)||0)+Number(chosen.serviceFee??0) : Math.max(Number(chosen.minimumOrderAmount??500),(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1))*Math.max(0,Number(quantity)||0)+Number(chosen.serviceFee??0)),chosen.currency)}</strong></label>
+                    <label><span>الإجمالي</span><strong>{money(chosen.allowCustomAmount ? (Number(billingAmount)||0)+Number(chosen.serviceFee??0) : Math.max(Number(chosen.minimumOrderAmount??500),(chosen.price/(chosen.packageQuantity??1))*Math.max(0,Number(quantity)||0)+Number(chosen.serviceFee??0)),chosen.currency)}</strong></label>
                     {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??1} max="100000000" step="0.01" value={billingAmount} onChange={e=>setBillingAmount(e.target.value)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>setQuantity(e.target.value)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required /></label>}
                   </div>
-                  {!chosen.allowCustomAmount && <p className="order-modal-hint">سعر الوحدة: {unitMoney(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1),chosen.currency)} · رسوم الخدمة: {money(Number(chosen.serviceFee??0),chosen.currency)}</p>}{chosen.currency === "TRY" && exchangeRates && Number(exchangeRates.usdToTry) > 0 && <p className="order-modal-hint">القيمة التقريبية بالدولار: {money((chosen.allowCustomAmount ? (Number(billingAmount)||0)+Number(chosen.serviceFee??0) : Math.max(Number(chosen.minimumOrderAmount??500),(Number(profile?.customPrices?.[chosen.id]??chosen.price)/(chosen.packageQuantity??1))*Math.max(0,Number(quantity)||0)+Number(chosen.serviceFee??0)))/exchangeRates.usdToTry,"USD")} · إذا لم يكفِ رصيد الليرة وكان رصيد الدولار متاحاً، سيُخصم المبلغ المحوّل بالدولار وفق سعر الصرف المحفوظ.</p>}
+                  {!chosen.allowCustomAmount && <p className="order-modal-hint">سعر الوحدة: {unitMoney(chosen.price/(chosen.packageQuantity??1),chosen.currency)} · رسوم الخدمة: {money(Number(chosen.serviceFee??0),chosen.currency)}</p>}{chosen.currency === "TRY" && exchangeRates && Number(exchangeRates.usdToTry) > 0 && <p className="order-modal-hint">القيمة التقريبية بالدولار: {money((chosen.allowCustomAmount ? (Number(billingAmount)||0)+Number(chosen.serviceFee??0) : Math.max(Number(chosen.minimumOrderAmount??500),(chosen.price/(chosen.packageQuantity??1))*Math.max(0,Number(quantity)||0)+Number(chosen.serviceFee??0)))/exchangeRates.usdToTry,"USD")} · إذا لم يكفِ رصيد الليرة وكان رصيد الدولار متاحاً، سيُخصم المبلغ المحوّل بالدولار وفق سعر الصرف المحفوظ.</p>}
                   <div className="service-terms-inline"><p><b>وقت التنفيذ المتوقع:</b> {chosen.estimatedTime || "غير محدد بعد؛ اسأل الإدارة قبل تأكيد الطلب."}</p><p><b>سياسة الاسترداد:</b> {chosen.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة. تواصل مع الإدارة قبل الطلب."}</p></div>
                   {Array.isArray(chosen.supplierParams) && chosen.supplierParams.length > 0 ? chosen.supplierParams.map((param: string) => <label className="order-target-field" key={param}>{param}<input value={supplierParamValues[param] || ""} onChange={e=>setSupplierParamValues(current=>({ ...current, [param]: e.target.value }))} placeholder={"أدخل " + param} required /></label>) : <label className="order-target-field"><input value={target} onChange={e=>setTarget(e.target.value)} placeholder={chosen.allowCustomAmount?"أدخل رقم الهاتف أو رقم الاشتراك / الفاتورة":chosen.provider === "alayhamcell"?"بيانات إضافية (إن لزمت)":"يرجى إدخال معرّف الـ ID المستخدم"} required={chosen.provider !== "alayhamcell"} /></label>}
                   {error && <p className="error">{error}</p>}
@@ -2952,7 +2977,7 @@ export default function App() {
             </div>}
           </>}
         </>}
-        {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {money(Number(profile?.customPrices?.[service.id] ?? service.price),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => {setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
+        {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {money(getEffectiveUserServicePrice(service),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => {setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
         {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · سعر الصرف وقت الطلب: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
         {customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>

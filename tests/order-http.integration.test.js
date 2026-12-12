@@ -147,6 +147,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     const customer = await createAuthToken();
     await seedCustomer(customer, 5000);
+    await testDb.collection("users").doc(customer.uid).update({ customMarkupPercent: 20 });
     await testDb.collection("services").doc("http-test-service").set(makeService());
 
     const unauthenticated = await fetch(baseUrl + "/api/store/orders", {
@@ -181,10 +182,11 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     assert.equal(orderSnap.exists, true);
     assert.equal(orderSnap.get("reservationStatus"), "held");
-    assert.equal(orderSnap.get("amount"), 600);
+    assert.equal(orderSnap.get("amount"), 720, "The general 20% user markup must be applied by the server.");
+    assert.equal(orderSnap.get("unitPrice"), 720, "The general markup must be reflected in the stored order unit price.");
     assert.equal(orderSnap.get("supplierStatus"), "unknown");
     assert.equal(walletSnap.get("balances.TRY"), 5000, "Reservation must not debit the actual balance.");
-    assert.equal(walletSnap.get("reservedBalances.TRY"), 600);
+    assert.equal(walletSnap.get("reservedBalances.TRY"), 720);
     assert.equal(counterSnap.get("value"), 500);
     assert.equal(metadataSnap.get("lastDocumentId"), requestId);
     assert.equal((await testDb.collection("supplierOrderLocks").get()).size, 0, "New requests must not create a per-service unresolved-order lock.");
@@ -201,12 +203,13 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const duplicateBody = await duplicate.json();
     assert.equal(duplicate.status, 200, "Duplicate request failed: " + JSON.stringify(duplicateBody));
     assert.equal(duplicateBody.duplicate, true);
-    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 600, "Duplicate request must not reserve funds twice.");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 720, "Duplicate request must not reserve funds twice.");
     assert.equal((await testDb.collection("orders").get()).size, 1, "Duplicate request must not create a second order.");
 
     // A distinct request for the same service is accepted while the first order
     // remains unresolved; the old service-level lock must not block it.
     await new Promise(resolve => setTimeout(resolve, 1000));
+    await testDb.collection("users").doc(customer.uid).update({ customServiceMarkupPercents: { "http-test-service": 30 } });
     const nextRequestId = randomUUID();
     const nextRequest = await postOrder(customer, {
       requestId: nextRequestId,
@@ -217,7 +220,10 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const nextRequestBody = await nextRequest.json();
     assert.equal(nextRequest.status, 200, "A different request must not be blocked by the unresolved previous order: " + JSON.stringify(nextRequestBody));
     assert.equal(nextRequestBody.ok, true);
-    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1800);
+    const appOverrideOrder = await testDb.collection("orders").doc(nextRequestId).get();
+    assert.equal(appOverrideOrder.get("amount"), 1560, "The 30% app-specific markup must override the general 20% markup.");
+    assert.equal(appOverrideOrder.get("unitPrice"), 780, "The app-specific percentage must be reflected in the server-calculated unit price.");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 2280);
     assert.equal((await testDb.collection("orders").get()).size, 2);
 
     const poorCustomer = await createAuthToken();

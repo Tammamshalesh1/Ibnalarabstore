@@ -265,7 +265,14 @@ service cloud.firestore {
     }
 
     function orderPricingIsValid() {
-      return true;
+      let serviceDoc = get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data;
+      return serviceDoc.enabled == true
+        && serviceDoc.get('provider', '') != 'alayhamcell'
+        && serviceDoc.get('fulfillment', 'manual') == 'manual'
+        && request.resource.data.currency == serviceDoc.currency
+        && request.resource.data.serviceFee == serviceDoc.get('serviceFee', 0)
+        && request.resource.data.get('estimatedTime', '') == serviceDoc.get('estimatedTime', '')
+        && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '');
     }
 
     function orderWalletReservationIsValid(orderId) {

@@ -1,6 +1,6 @@
 import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
+import { createUserWithEmailAndPassword, getAdditionalUserInfo, GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
@@ -859,6 +859,16 @@ export default function App() {
     return messages[code] || (authError instanceof Error ? authError.message : "تعذر إتمام العملية.");
   };
 
+  async function sendTelegramEvent(authUser: User, endpoint: string, payload?: Record<string, string>) {
+    const idToken = await authUser.getIdToken();
+    const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/" + endpoint, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+      ...(payload ? { body: JSON.stringify(payload) } : {})
+    });
+    if (!response.ok) throw new Error("Telegram notification endpoint returned HTTP " + response.status);
+  }
+
   async function submitAuth(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
     try {
@@ -866,10 +876,7 @@ export default function App() {
         // onAuthStateChanged owns profile bootstrap; avoid a duplicate create race.
         const credential = await createUserWithEmailAndPassword(auth, email, password);
         try {
-          const idToken = await credential.user.getIdToken();
-          await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/signup", {
-            method: "POST", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
-          });
+          await sendTelegramEvent(credential.user, "signup");
         } catch (notificationError) {
           console.warn("تعذر إرسال إشعار تسجيل العميل إلى تيليجرام:", notificationError);
         }
@@ -883,7 +890,14 @@ export default function App() {
     try {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
-      await signInWithPopup(auth, provider);
+      const credential = await signInWithPopup(auth, provider);
+      if (getAdditionalUserInfo(credential)?.isNewUser) {
+        try {
+          await sendTelegramEvent(credential.user, "signup");
+        } catch (notificationError) {
+          console.warn("تعذر إرسال إشعار تسجيل حساب Google الجديد إلى تيليجرام:", notificationError);
+        }
+      }
     } catch (authError) { setError(getAuthErrorMessage(authError)); }
     finally { setBusy(false); }
   }
@@ -1200,12 +1214,7 @@ export default function App() {
         });
       });
       try {
-        const idToken = await user.getIdToken();
-        await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/order", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ orderId: orderRef.id })
-        });
+        await sendTelegramEvent(user, "order", { orderId: orderRef.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار طلب الشحن إلى تيليجرام:", notificationError);
       }
@@ -1996,12 +2005,7 @@ export default function App() {
         tx.set(requestRef, { displayId, userId: user.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
       });
       try {
-        const idToken = await user.getIdToken();
-        await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/deposit", {
-          method: "POST",
-          headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ requestId: requestRef.id })
-        });
+        await sendTelegramEvent(user, "deposit", { requestId: requestRef.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار طلب إضافة الرصيد إلى تيليجرام:", notificationError);
       }
@@ -2068,6 +2072,7 @@ export default function App() {
     }
     setBusy(true); setError(""); setNotice("");
     try {
+      const ledgerRef = doc(collection(db, "walletTransactions"));
       await runTransaction(db, async tx => {
         const userRef = doc(db, "users", walletTarget);
         const walletRef = doc(db, "wallets", walletTarget);
@@ -2086,9 +2091,13 @@ export default function App() {
         }
         balances[walletAddCurrency] = Number(balances[walletAddCurrency] || 0) + amount - appliedToDebt;
         tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
-        const ledgerRef = doc(collection(db, "walletTransactions"));
         tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
       });
+      try {
+        await sendTelegramEvent(user!, "admin-credit", { transactionId: ledgerRef.id });
+      } catch (notificationError) {
+        console.warn("تعذر إرسال إشعار إضافة رصيد المحفظة إلى تيليجرام:", notificationError);
+      }
       setWalletAddAmount("");
       setNotice("تمت إضافة الرصيد. إذا كانت المحفظة آجلة فسيُسدد الدين أولاً ثم يضاف المتبقي كرصيد متاح.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة الرصيد"); }

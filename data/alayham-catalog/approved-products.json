@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T20:39:21.680Z",
+  "updatedAt": "2026-12-12T20:41:22.249Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 20
@@ -493,30 +493,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5651",
-      "providerProductId": "5651",
-      "name": "YOHO WAKA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.006605,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007926,
-      "profitPercent": 20,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "50000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

@@ -714,7 +714,9 @@ export default function App() {
   };
 
   const deleteApprovedCategories = (categories: string[]) => {
-    const targetCategory = categoryDeleteDestination;
+    const targetCategory = categoryDeleteDestination && !categories.includes(categoryDeleteDestination)
+      ? categoryDeleteDestination
+      : storeCategories.find(value => !categories.includes(value)) || "";
     if (!categories.length) { setError("حدد قسماً واحداً على الأقل."); return; }
     if (!targetCategory || categories.includes(targetCategory)) {
       setError("اختر قسماً مستقبلاً غير محدد للحذف.");

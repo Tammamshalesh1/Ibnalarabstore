@@ -1003,6 +1003,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const packageQuantity = pricing.packageQuantity;
       const salePrice = pricing.packagePrice;
       const unitPrice = pricing.unitPrice;
+      const serviceFee = pricing.serviceFee;
       const total = pricing.total;
       const currency = String(service.currency || "");
       if (!["TRY", "USD", "SYP"].includes(currency)) throw new Error("عملة سعر البيع غير مدعومة.");

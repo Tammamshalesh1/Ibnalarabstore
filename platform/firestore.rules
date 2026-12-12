@@ -321,6 +321,13 @@ service cloud.firestore {
         && request.resource.data.unitPrice is number
         && request.resource.data.unitPrice > 0
         && request.resource.data.currency == serviceDoc.currency
+        && (!('serviceAmount' in request.resource.data)
+          || (request.resource.data.serviceAmount is number
+            && request.resource.data.serviceAmount == request.resource.data.amount))
+        && (!('serviceCurrency' in request.resource.data)
+          || request.resource.data.serviceCurrency == serviceDoc.currency)
+        && (!('exchangeRate' in request.resource.data)
+          || (request.resource.data.exchangeRate is number && request.resource.data.exchangeRate == 1))
         && request.resource.data.get('estimatedTime', '') == serviceDoc.get('estimatedTime', '')
         && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '')
         && (customAmount

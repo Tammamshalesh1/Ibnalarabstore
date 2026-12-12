@@ -285,6 +285,40 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     } finally { setLoading(false); }
   }
 
+  async function removeApprovedProduct(product: CatalogProduct) {
+    if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
+    const confirmed = window.confirm(
+      "هل تريد إزالة «" + product.name + "» من كتالوج العملاء؟\\n\\nستختفي من قائمة الخدمات الجديدة بعد النشر. لن تُحذف الطلبات السابقة أو حسابات العملاء أو أرصدتهم، ولن يتم تعديل Firestore."
+    );
+    if (!confirmed) return;
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(
+        "https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/approved/" + encodeURIComponent(product.id),
+        {
+          method: "DELETE",
+          headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+          cache: "no-store"
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || result?.removed !== true || result?.published !== true) {
+        throw new Error(result?.error || "تعذر إزالة الخدمة من كتالوج العملاء.");
+      }
+      const nextProducts = products.filter(item => item.id !== product.id);
+      setProducts(nextProducts);
+      setSelectedIds(current => current.filter(id => id !== product.id));
+      setProductPercents(current => { const next = { ...current }; delete next[product.id]; return next; });
+      setCustomerPriceOverrides(current => { const next = { ...current }; delete next[product.id]; return next; });
+      setExistingCount(Number(result.count));
+      setNotice("تمت إزالة «" + product.name + "» من ملف الاعتماد ونشر القائمة الجديدة للعملاء. المتبقي: " +
+        Number(result.count).toLocaleString("ar") + " خدمة. الطلبات السابقة وحسابات العملاء والأرصدة لم تتغير، ولم تتم قراءة أو كتابة Firestore.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر إزالة الخدمة.");
+    } finally { setLoading(false); }
+  }
+
   async function catalogFileRequest(kind: "draft" | "approved", method: "GET" | "PUT", payload?: unknown) {
     if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
     const idToken = await user.getIdToken();
@@ -561,7 +595,11 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
           const customerPrice = valid ? effectivePrice : null;
           return <tr key={product.id || product.name}>
             <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || (!product.available && !selectedIds.includes(product.id))} onChange={event => setSelectedIds(current => event.target.checked ? Array.from(new Set([...current, product.id])) : current.filter(id => id !== product.id))} /></td>
-            <td><strong>{product.name || "بدون اسم"}</strong><div className="muted">{product.category} · {product.id || "بلا معرّف"}</div></td>
+            <td>
+              <strong>{product.name || "بدون اسم"}</strong>
+              <div className="muted">{product.category} · {product.id || "بلا معرّف"}</div>
+              <button type="button" className="secondary small" disabled={loading || !user || !product.id} onClick={() => void removeApprovedProduct(product)}>إزالة من كتالوج العملاء</button>
+            </td>
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
             <td>{product.basePrice != null && Number.isFinite(product.basePrice) ? money(product.basePrice, "") : "غير متوفر من المورد"}</td>
             <td>{product.currency || "عملة غير محددة"}</td>
@@ -579,7 +617,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         <button type="button" className="secondary" disabled={loading} onClick={() => void loadSavedCatalog("approved")}>تحميل المنتجات المعتمدة</button>
         <button type="button" className="secondary" disabled={!products.some(product => selectedIds.includes(product.id))} onClick={exportApproved}>تصدير ملف JSON محلياً</button>
       </div>
-      <p className="muted">حفظ التعديلات يحدّث الخدمات المحددة فقط داخل ملف الاعتماد، ويحافظ على بقية الخدمات، ثم يحدّث نسخة العملاء مباشرة دون إعادة استيراد الكاتالوج أو استخدام Firestore.</p>
+      <p className="muted">حفظ التعديلات يحدّث الخدمات المحددة فقط داخل ملف الاعتماد، ويحافظ على بقية الخدمات. زر «إزالة من كتالوج العملاء» يحذف الخدمة المحددة من ملف الاعتماد وينشر النسخة الجديدة فوراً؛ لا يحذف الطلبات السابقة أو حسابات العملاء أو الأرصدة، ولا يستخدم Firestore.</p>
     </section>
     <section className="page-card">
       <h4>تعديل الأسعار مباشرة</h4>

@@ -1161,8 +1161,9 @@ export default function App() {
       }
       if (typeof serviceData.currency !== "string" || !serviceData.currency.trim()) throw new Error("عملة الخدمة غير محددة.");
       const currency = serviceData.currency;
+      const customAmountService = serviceData.allowCustomAmount === true;
       const pricing = calculateOrderPricing({
-        service: { ...serviceData, id: chosen.id },
+        service: { ...serviceData, id: chosen.id, price: rawServicePrice as number, packageQuantity: rawPackageQuantity as number },
         profile: userData,
         serviceId: chosen.id,
         quantity: qty,

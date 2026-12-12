@@ -47,6 +47,8 @@ beforeEach(async () => {
       packageQuantity: 3,
       price: 10,
       currency: "TRY",
+      provider: "manual",
+      fulfillment: "manual",
       estimatedTime: "15-30 دقيقة",
       refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون."
     });

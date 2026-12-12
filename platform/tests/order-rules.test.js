@@ -265,7 +265,7 @@ test("customer 8% markup replaces the catalog margin in Firestore order validati
     const db = context.firestore();
     await updateDoc(doc(db, "users", "customer-1"), { customMarkupPercent: 8 });
     await updateDoc(doc(db, "services", "service-1"), {
-      packageQuantity: 1, price: 110, minimumOrderAmount: 1, serviceFee: 0
+      packageQuantity: 1, price: 100, minimumOrderAmount: 1, serviceFee: 0
     });
   });
   await createReservedOrder("eight-percent-manual-order", validOrder({

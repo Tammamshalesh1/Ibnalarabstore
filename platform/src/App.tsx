@@ -861,12 +861,23 @@ export default function App() {
 
   async function sendTelegramEvent(authUser: User, endpoint: string, payload?: Record<string, string>) {
     const idToken = await authUser.getIdToken();
-    const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/" + endpoint, {
-      method: "POST",
-      headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-      ...(payload ? { body: JSON.stringify(payload) } : {})
-    });
-    if (!response.ok) throw new Error("Telegram notification endpoint returned HTTP " + response.status);
+    let lastError: Error = new Error("Telegram notification could not be delivered.");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/notifications/" + endpoint, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
+          ...(payload ? { body: JSON.stringify(payload) } : {})
+        });
+        if (response.ok) return;
+        lastError = new Error("Telegram notification endpoint returned HTTP " + response.status);
+        if (response.status < 500 && response.status !== 429) throw lastError;
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+      }
+      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 350));
+    }
+    throw lastError;
   }
 
   async function submitAuth(e: React.FormEvent) {

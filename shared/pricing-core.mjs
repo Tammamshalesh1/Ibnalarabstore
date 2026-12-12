@@ -8,7 +8,7 @@ export function roundPrice(value) {
 export function resolveUserMarkup(profile, serviceId) {
   const appOverrides = profile?.customServiceMarkupPercents;
   const hasAppOverride = !!appOverrides && Object.prototype.hasOwnProperty.call(appOverrides, serviceId);
-  const hasGeneralOverride = profile?.customMarkupPercent !== undefined && profile?.customMarkupPercent !== null;
+  const hasGeneralOverride = profile?.customMarkupPercent !== undefined;
   if (!hasAppOverride && !hasGeneralOverride) {
     return { hasPercentageMarkup: false, percent: null };
   }

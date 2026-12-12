@@ -255,16 +255,6 @@ service cloud.firestore {
       return hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', 0);
     }
 
-    function customerPackagePrice(serviceDoc, customer, serviceId, hasMarkup, markupPercent) {
-      let customPrices = customer.get('customPrices', {});
-      let hasCustomPrice = customPrices is map
-        && customPrices.keys().hasAny([serviceId]);
-      let basePrice = serviceDoc.get('price', 0);
-      return hasMarkup
-        ? basePrice * (1 + markupPercent / 100)
-        : (hasCustomPrice ? customPrices[serviceId] : basePrice);
-    }
-
     function customerAmountPrice(baseAmount, hasMarkup, markupPercent) {
       return hasMarkup ? baseAmount * (1 + markupPercent / 100) : baseAmount;
     }
@@ -278,14 +268,19 @@ service cloud.firestore {
       let serviceDoc = get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data;
       let customer = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       let markupPercent = userMarkupPercent(customer, request.resource.data.serviceId);
-      let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
       let hasMarkup = ('customMarkupPercent' in customer)
-        || (appMarkupPercents is map && appMarkupPercents.keys().hasAny([request.resource.data.serviceId]));
+        || (customer.get('customServiceMarkupPercents', {}) is map
+          && customer.get('customServiceMarkupPercents', {}).keys().hasAny([request.resource.data.serviceId]));
       let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
       let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
       let serviceFee = serviceDoc.get('serviceFee', 0);
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
-      let packagePrice = customerPackagePrice(serviceDoc, customer, request.resource.data.serviceId, hasMarkup, markupPercent);
+      let customPrices = customer.get('customPrices', {});
+      let packagePrice = hasMarkup
+        ? serviceDoc.get('price', 0) * (1 + markupPercent / 100)
+        : (customPrices is map && customPrices.keys().hasAny([request.resource.data.serviceId])
+          ? customPrices[request.resource.data.serviceId]
+          : serviceDoc.get('price', 0));
       return serviceDoc.enabled == true
         && serviceDoc.get('provider', '') != 'alayhamcell'
         && serviceDoc.get('fulfillment', 'manual') == 'manual'
@@ -351,11 +346,11 @@ service cloud.firestore {
     }
 
     match /orders/{orderId} {
-      allow create: if debug(signedIn())
-        && debug(request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt','baseAmount','serviceAmount','serviceCurrency','exchangeRate']))
-        && debug(request.resource.data.displayId is int)
-        && debug(getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId)
-        && debug(getAfter(/databases/$(database)/documents/counterMetadata/orders).data.lastDocumentId == orderId)
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt','baseAmount','serviceAmount','serviceCurrency','exchangeRate'])
+        && request.resource.data.displayId is int
+        && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
+        && getAfter(/databases/$(database)/documents/counterMetadata/orders).data.lastDocumentId == orderId
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.get('customerEmail', '') is string
         && request.resource.data.get('customerEmail', '').size() <= 254
@@ -363,7 +358,7 @@ service cloud.firestore {
         && request.resource.data.get('customerName', '').size() <= 160
         && request.resource.data.status == 'pending'
         && request.resource.data.fulfillment == 'manual'
-        && debug(orderWalletReservationIsValid(orderId))
+        && orderWalletReservationIsValid(orderId)
         && request.resource.data.amount is number
         && request.resource.data.amount > 0
         && request.resource.data.unitPrice is number
@@ -379,7 +374,7 @@ service cloud.firestore {
         && request.resource.data.serviceId is string
         && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && debug(orderPricingIsValid());
+        && orderPricingIsValid();
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       // Administrators may finalize only orders that are currently processing.
       // Completed/rejected orders and pending orders are immutable from the client.

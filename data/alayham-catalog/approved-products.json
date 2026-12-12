@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T11:31:16.002Z",
+  "updatedAt": "2026-12-12T11:31:47.801Z",
   "pricing": {
     "mode": "per_product"
   },
@@ -84,7 +84,8 @@
         "62320",
         "105465",
         "210930"
-      ]
+      ],
+      "storeCategory": "syriate lرصيد"
     },
     {
       "id": "5634",

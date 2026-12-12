@@ -71,6 +71,29 @@ test("preserves source product order and original category labels in the approve
   const snapshot = buildApprovedCatalogSnapshot(payload);
   assert.deepEqual(snapshot.services.map(item => item.publicService.storeCategory), ["Games", "Chat", "Games", "Telecom"]);
 });
+test("preserves administrator category ordering in the published snapshot", () => {
+  const payload = approvedPayload();
+  payload.products = [
+    { ...payload.products[0], id: "p1", providerProductId: "p1", category: "Games" },
+    { ...payload.products[0], id: "p2", providerProductId: "p2", category: "Chat" },
+    { ...payload.products[0], id: "p3", providerProductId: "p3", category: "Telecom" }
+  ];
+  payload.categoryOrder = ["Telecom", "Games", "Chat"];
+  const snapshot = buildApprovedCatalogSnapshot(payload);
+  assert.deepEqual(snapshot.categoryOrder, ["Telecom", "Games", "Chat"]);
+});
+
+test("ignores stale category-order entries and appends newly discovered categories", () => {
+  const payload = approvedPayload();
+  payload.products = [
+    { ...payload.products[0], id: "p1", providerProductId: "p1", category: "Games" },
+    { ...payload.products[0], id: "p2", providerProductId: "p2", category: "Chat" }
+  ];
+  payload.categoryOrder = ["Old category", "Chat"];
+  const snapshot = buildApprovedCatalogSnapshot(payload);
+  assert.deepEqual(snapshot.categoryOrder, ["Chat", "Games"]);
+});
+
 test("enables approved specificPackage products and preserves supplier denomination choices", () => {
   const item = buildApprovedCatalogSnapshot(approvedPayload({ productType: "specificPackage", qtyValues: ["230", "1018"] })).services[0];
   assert.equal(item.publicService.catalogVisible, true);

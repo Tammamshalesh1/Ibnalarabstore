@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T20:39:13.937Z",
+  "updatedAt": "2026-12-12T20:42:25.678Z",
   "products": [
     {
       "id": "5632",
@@ -430,27 +430,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
-      }
-    },
-    {
-      "id": "5651",
-      "providerProductId": "5651",
-      "name": "YOHO WAKA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.006605,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "50000000"
       }
     },
     {

@@ -248,45 +248,25 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    function userHasMarkup(customer, serviceId) {
-      let appMapExists = customer.keys().hasAny(['customServiceMarkupPercents']);
-      let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
-      let hasAppMarkup = appMapExists && appMarkupPercents is map
-        ? appMarkupPercents.keys().hasAny([serviceId])
-        : false;
-      return hasAppMarkup || customer.keys().hasAny(['customMarkupPercent']);
-    }
-
     function userMarkupPercent(customer, serviceId) {
-      let appMapExists = customer.keys().hasAny(['customServiceMarkupPercents']);
       let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
-      let hasAppMarkup = appMapExists && appMarkupPercents is map
-        ? appMarkupPercents.keys().hasAny([serviceId])
-        : false;
-      return hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', 0);
+      let hasAppMarkup = appMarkupPercents is map
+        && appMarkupPercents.keys().hasAny([serviceId]);
+      return hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', null);
     }
 
-    function packageUnitPriceIsValid(serviceDoc, customer, serviceId, hasMarkup, markupPercent, unitPrice, packageQuantity) {
-      let customPriceMapExists = customer.keys().hasAny(['customPrices']);
+    function customerPackagePrice(serviceDoc, customer, serviceId, hasMarkup, markupPercent) {
       let customPrices = customer.get('customPrices', {});
-      let hasCustomPrice = customPriceMapExists && customPrices is map
-        ? customPrices.keys().hasAny([serviceId])
-        : false;
+      let hasCustomPrice = customPrices is map
+        && customPrices.keys().hasAny([serviceId]);
       let basePrice = serviceDoc.get('price', 0);
-      let packagePrice = hasMarkup
+      return hasMarkup
         ? basePrice * (1 + markupPercent / 100)
         : (hasCustomPrice ? customPrices[serviceId] : basePrice);
-      return packagePrice is number
-        && packagePrice > 0
-        && packagePrice <= 100000000
-        && unitPrice >= packagePrice / packageQuantity - 0.000001
-        && unitPrice <= packagePrice / packageQuantity + 0.000001;
     }
 
-    function customAmountUnitPriceIsValid(baseAmount, hasMarkup, markupPercent, unitPrice) {
-      let expectedPrice = hasMarkup ? baseAmount * (1 + markupPercent / 100) : baseAmount;
-      return unitPrice >= expectedPrice - 0.000001
-        && unitPrice <= expectedPrice + 0.000001;
+    function customerAmountPrice(baseAmount, hasMarkup, markupPercent) {
+      return hasMarkup ? baseAmount * (1 + markupPercent / 100) : baseAmount;
     }
 
     function expectedOrderTotal(unitPrice, quantity, serviceFee, minimumOrderAmount) {
@@ -295,16 +275,15 @@ service cloud.firestore {
     }
 
     function orderPricingIsValid() {
-      let servicePath = /databases/$(database)/documents/services/$(request.resource.data.serviceId);
-      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
-      let serviceDoc = get(servicePath).data;
-      let customer = get(userPath).data;
-      let hasMarkup = userHasMarkup(customer, request.resource.data.serviceId);
+      let serviceDoc = get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data;
+      let customer = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       let markupPercent = userMarkupPercent(customer, request.resource.data.serviceId);
+      let hasMarkup = markupPercent != null;
       let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
       let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
       let serviceFee = serviceDoc.get('serviceFee', 0);
       let packageQuantity = serviceDoc.get('packageQuantity', 1);
+      let packagePrice = customerPackagePrice(serviceDoc, customer, request.resource.data.serviceId, hasMarkup, markupPercent);
       return serviceDoc.enabled == true
         && serviceDoc.get('provider', '') != 'alayhamcell'
         && serviceDoc.get('fulfillment', 'manual') == 'manual'
@@ -336,7 +315,8 @@ service cloud.firestore {
             && request.resource.data.get('baseAmount', 0) > 0
             && request.resource.data.get('baseAmount', 0) >= minimumOrderAmount
             && request.resource.data.get('baseAmount', 0) <= 100000000
-            && customAmountUnitPriceIsValid(request.resource.data.get('baseAmount', 0), hasMarkup, markupPercent, request.resource.data.unitPrice)
+            && request.resource.data.unitPrice >= customerAmountPrice(request.resource.data.get('baseAmount', 0), hasMarkup, markupPercent) - 0.000001
+            && request.resource.data.unitPrice <= customerAmountPrice(request.resource.data.get('baseAmount', 0), hasMarkup, markupPercent) + 0.000001
             && request.resource.data.amount >= expectedOrderTotal(request.resource.data.unitPrice, 1, serviceFee, minimumOrderAmount) - 0.000001
             && request.resource.data.amount <= expectedOrderTotal(request.resource.data.unitPrice, 1, serviceFee, minimumOrderAmount) + 0.000001
           : !('baseAmount' in request.resource.data)
@@ -344,7 +324,11 @@ service cloud.firestore {
             && packageQuantity >= 1
             && packageQuantity % 1 == 0
             && request.resource.data.packageQuantity == packageQuantity
-            && packageUnitPriceIsValid(serviceDoc, customer, request.resource.data.serviceId, hasMarkup, markupPercent, request.resource.data.unitPrice, packageQuantity)
+            && packagePrice is number
+            && packagePrice > 0
+            && packagePrice <= 100000000
+            && request.resource.data.unitPrice >= packagePrice / packageQuantity - 0.000001
+            && request.resource.data.unitPrice <= packagePrice / packageQuantity + 0.000001
             && request.resource.data.amount >= expectedOrderTotal(request.resource.data.unitPrice, request.resource.data.quantity, serviceFee, minimumOrderAmount) - 0.000001
             && request.resource.data.amount <= expectedOrderTotal(request.resource.data.unitPrice, request.resource.data.quantity, serviceFee, minimumOrderAmount) + 0.000001);
     }

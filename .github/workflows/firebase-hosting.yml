@@ -9,6 +9,7 @@ on:
     paths-ignore:
       - 'platform/firestore.rules'
       - '.github/workflows/firestore-rules-only.yml'
+      - '.github/workflows/firebase-hosting.yml'
   workflow_dispatch:
     inputs:
       deploy_production:

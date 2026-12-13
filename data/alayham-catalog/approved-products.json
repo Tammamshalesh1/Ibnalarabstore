@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:54:31.465Z",
+  "updatedAt": "2026-12-13T21:54:40.504Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -3976,30 +3976,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "1344",
-      "providerProductId": "1344",
-      "name": "PartyU",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.211038,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.227921,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "10000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

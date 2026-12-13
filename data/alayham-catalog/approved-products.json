@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T22:01:30.161Z",
+  "updatedAt": "2026-12-13T22:01:44.005Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1696,30 +1696,6 @@
       "qtyValues": {
         "min": "5000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5552",
-      "providerProductId": "5552",
-      "name": "XENA LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.006893,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007444,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "10000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

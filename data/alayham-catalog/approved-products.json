@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:45:01.426Z",
+  "updatedAt": "2026-12-13T21:45:17.412Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2586,30 +2586,6 @@
       ],
       "qtyValues": {
         "min": "12000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5807",
-      "providerProductId": "5807",
-      "name": "DOLI LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.005093,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.0055,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "13000",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

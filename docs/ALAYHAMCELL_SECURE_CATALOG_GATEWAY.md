@@ -26,3 +26,16 @@ The new route will return HTTP 503 until `ALAYHAMCELL_ADMIN_UIDS` is configured 
 ## Explicitly out of scope
 
 No Firestore production operation, catalog sync, import, product approval, customer storefront publication, supplier order, wallet reservation, or production deployment is performed by this gateway change.
+
+
+## Read-only new-product discovery
+
+The admin route `GET /api/admin/alayhamcell/discover` compares the current supplier product feed with the approved allowlist stored on the private `catalog-data` branch. Matching uses the supplier's stable product ID only; product names are never used as identity, so duplicate names remain separate products.
+
+- The route returns only supplier rows whose IDs are not in the approved file.
+- It does not save drafts, edit the approved file, publish the storefront catalog, create Firestore documents, or query Firestore.
+- The admin UI selects available discoveries for review. A product is added only after the administrator explicitly saves and publishes the selected products.
+- Each manual discovery check makes one supplier products API request and one private GitHub approved-file read. It does not run automatically in the background; the administrator starts it from the catalog screen.
+
+- The discovery response also reports valid supplier-price changes for already-approved IDs in a separate `priceChanges` array. It rounds comparisons to the catalog's six-decimal precision, ignores missing/invalid/non-positive prices, and never treats a changed price as a new product.
+- Price-change findings are informational only. They do not alter supplier cost, customer price, profit margin, approval state, or publication. Applying a price refresh remains a separate explicit administrator action.

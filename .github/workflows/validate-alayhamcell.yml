@@ -27,6 +27,8 @@ jobs:
 
       - name: Validate Render notifier syntax
         run: npm install --package-lock=false --ignore-scripts && npm run check
+      - name: Run catalog and supplier discovery tests
+        run: npm run test:catalog
 
       - name: Install platform dependencies
         working-directory: platform

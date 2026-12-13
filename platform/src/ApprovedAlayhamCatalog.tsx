@@ -91,6 +91,9 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [existingCount, setExistingCount] = useState(0);
+  const [discoverySummary, setDiscoverySummary] = useState("");
+  const [discoveredPriceChanges, setDiscoveredPriceChanges] = useState<Array<{ id: string; name: string; oldSupplierPrice: number; newSupplierPrice: number; currency: string }>>([]);
+  const [showingDiscoveredProducts, setShowingDiscoveredProducts] = useState(false);
 
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ar")), [products]);
   const visibleProducts = useMemo(() => products.filter(product => {
@@ -136,6 +139,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const parsed = parseProducts(payload);
       const pricing = payload?.pricing || {};
       setProducts(parsed);
+      setShowingDiscoveredProducts(false);
       setExistingCount(parsed.length);
       setMode(pricing.mode === "per_product" ? "per_product" : "global");
       setGlobalPercent(pricing.globalProfitPercent == null ? "" : String(pricing.globalProfitPercent));
@@ -187,12 +191,55 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
       preserveSelectionAndPricing(parsed);
       setProducts(parsed);
+      setShowingDiscoveredProducts(false);
       const currencySource = result?.currencySource === "api_profile" ? "استجابة الملف الشخصي من API"
         : result?.currencySource === "api_products" ? "استجابة المنتجات من API"
         : result?.currencySource === "account_setting" ? "إعداد عملة الحساب على Render (مبني على الرمز الظاهر بحساب المورد)" : "غير متاح";
       setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد. العملة: " + (supplierCurrency || "غير محددة") + " — المصدر: " + currencySource + ". سعر المورد مأخوذ من price، والسعر الأساسي محفوظ منفصلاً من base_price. لم يتم حفظ شيء في Firebase.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر الاتصال بمورّد AlayhamCell.");
+    } finally { setLoading(false); }
+  }
+
+  async function discoverNewSupplierProducts() {
+    if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
+    setLoading(true); setError(""); setNotice(""); setDiscoverySummary(""); setDiscoveredPriceChanges([]);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/discover", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) {
+        throw new Error(result?.error || "تعذر فحص المنتجات الجديدة.");
+      }
+      const parsed = parseProducts(result.data, "TRY");
+      const priceChanges = Array.isArray(result.priceChanges) ? result.priceChanges : [];
+      setDiscoveredPriceChanges(priceChanges);
+      const available = parsed.filter(product => product.id && product.available);
+      setExistingCount(Number(result.approvedCount || 0));
+      setDiscoverySummary("تمت مقارنة " + Number(result.supplierCount || 0).toLocaleString("ar") +
+        " منتجاً لدى المورد مع " + Number(result.approvedCount || 0).toLocaleString("ar") +
+        " منتجاً معتمداً في متجرك.");
+      if (!parsed.length) {
+        setNotice(priceChanges.length
+          ? "لا توجد منتجات جديدة. تم العثور على " + priceChanges.length + " تغيير سعر لخدمات موجودة؛ راجعها بشكل منفصل. لم يتم حفظ أو نشر أي تغيير."
+          : "اكتمل الفحص: لا توجد منتجات جديدة أو تغييرات أسعار قابلة للرصد. لم يتم حفظ أو نشر أي تغيير.");
+        return;
+      }
+      setProducts(parsed);
+      setShowingDiscoveredProducts(true);
+      setSelectedIds(available.map(product => product.id));
+      setProductPercents(Object.fromEntries(parsed.map(product => [product.id, mode === "global" ? globalPercent : ""])));
+      setCustomerPriceOverrides({});
+      setSearch("");
+      setCategory("all");
+      setNotice("اكتشفنا " + parsed.length.toLocaleString("ar") + " منتجاً جديداً، منها " +
+        available.length.toLocaleString("ar") + " متاحاً. تم تحديد المنتجات المتاحة فقط؛ راجعها واضبط هامش الربح ثم اضغط «حفظ التعديلات ونشرها فوراً» لإضافتها. لم تتم إضافة أو نشر أي منتج تلقائياً، ولم تتم قراءة أو كتابة Firestore.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر فحص المنتجات الجديدة.");
     } finally { setLoading(false); }
   }
 
@@ -465,6 +512,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       if (!response.ok || published?.ok !== true || published?.published !== true) {
         throw new Error(published?.error || "تم حفظ الأسعار لكن تعذر تحديث نسخة العملاء فوراً.");
       }
+      setShowingDiscoveredProducts(false);
       setNotice("تم حفظ تعديلات " + updates.length + " خدمة ونشرها فوراً للعملاء. بقيت بقية الخدمات كما هي. لم تتم قراءة أو كتابة أي بيانات في Firestore.");
     } catch (err) {
       const message = err instanceof Error ? err.message : "حدث خطأ غير متوقع.";
@@ -495,6 +543,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
           )
         : parsed;
       setProducts(displayProducts);
+      setShowingDiscoveredProducts(false);
       setSelectedIds(displayProducts.map(product => product.id).filter(Boolean));
       setProductPercents(Object.fromEntries(displayProducts.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
       setCustomerPriceOverrides(kind === "approved" ? Object.fromEntries(displayProducts.filter(p => Number.isFinite(p.customerPrice) && Number(p.customerPrice) > 0).map(p => [p.id, String(p.customerPrice)])) : {});
@@ -588,11 +637,23 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       <p className="muted">يجلب الاتصال المباشر المنتجات عبر خادم Render بعد التحقق من هوية المدير وقائمة السماح على الخادم. مفتاح المورد لا يصل إلى المتصفح، ولا تُقرأ مستندات Firestore لهذا التحقق. الجلب للعرض فقط ولا يعتمد المنتجات أو يحفظها.</p>
       <div className="service-actions">
         <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>{loading ? "جارٍ الاتصال بالمورد..." : "جلب كتالوج المورد مباشرة"}</button>
+        <button type="button" className="secondary" disabled={loading || !user} onClick={() => void discoverNewSupplierProducts()}>{loading ? "جارٍ فحص المنتجات..." : "فحص المنتجات الجديدة فقط"}</button>
         <button type="button" className="secondary" disabled={loading || !user} onClick={() => void refreshApprovedPricesFromSupplier()}>{loading ? "جارٍ تحديث الأسعار..." : "تحديث أسعار الخدمات المعتمدة حسب المورد"}</button>
         <label className="secondary small">استيراد ملف كتالوج المورد JSON<input type="file" accept=".json,application/json" onChange={event => { void importSupplierFile(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
         
       </div>
       <p className="muted">المنتجات الموجودة حالياً في ملف الاعتماد: {existingCount.toLocaleString("ar")}.</p>
+      {discoverySummary && <p className="muted">{discoverySummary}</p>}
+      {discoveredPriceChanges.length > 0 && <div className="page-card">
+        <h4>تغييرات أسعار الخدمات الموجودة ({discoveredPriceChanges.length})</h4>
+        <p className="muted">هذه خدمات موجودة بنفس معرّف المورد؛ لم تُصنّف كمنتجات جديدة، ولم يتم تعديل سعر المورد أو سعر العميل في ملف الاعتماد ولم يتم حفظ أي شيء. لمراجعة التحديث الفعلي استخدم زر «تحديث أسعار الخدمات المعتمدة حسب المورد» بشكل منفصل.</p>
+        <div className="table-wrap"><table><thead><tr><th>الخدمة</th><th>معرّف المورد</th><th>السعر السابق</th><th>السعر الحالي</th><th>العملة</th></tr></thead>
+          <tbody>{discoveredPriceChanges.map(change => <tr key={change.id}>
+            <td>{change.name || "بدون اسم"}</td><td>{change.id}</td>
+            <td>{money(change.oldSupplierPrice, "")}</td><td>{money(change.newSupplierPrice, "")}</td><td>{change.currency || "TRY"}</td>
+          </tr>)}</tbody></table></div>
+      </div>}
+      <p className="muted">فحص المنتجات الجديدة يقارن معرّفات المورد فقط بملف المنتجات المعتمدة على فرع catalog-data. ويعرض تغييرات أسعار المعرّفات الموجودة في قائمة منفصلة دون تطبيقها. لا يعتمد على تشابه الأسماء، ولا يضيف منتجات تلقائياً. عند الفحص ستظهر النتائج الجديدة وحدها في الجدول؛ حمّل المنتجات المعتمدة مجدداً للعودة إلى قائمتك الحالية.</p>
       <div className="service-actions">
         <button type="button" disabled={loading || !user} onClick={() => void publishApprovedCatalog()}>{loading ? "جارٍ تحديث كتالوج العملاء..." : "نشر / تحديث الكتالوج للعملاء"}</button>
       </div>
@@ -638,7 +699,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
                 {duplicateNameInfo.get(product.id)!.pricesDiffer ? " — أسعار مختلفة" : " — السعر متطابق"}
               </div>}
               <div className="muted">{product.category} · {product.id || "بلا معرّف"}</div>
-              <button type="button" className="secondary small" disabled={loading || !user || !product.id} onClick={() => void removeApprovedProduct(product)}>إزالة من كتالوج العملاء</button>
+              {!showingDiscoveredProducts && <button type="button" className="secondary small" disabled={loading || !user || !product.id} onClick={() => void removeApprovedProduct(product)}>إزالة من كتالوج العملاء</button>}
             </td>
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
             <td>{product.basePrice != null && Number.isFinite(product.basePrice) ? money(product.basePrice, "") : "غير متوفر من المورد"}</td>

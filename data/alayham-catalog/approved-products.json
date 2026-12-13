@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:46:55.312Z",
+  "updatedAt": "2026-12-13T21:47:10.312Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2442,30 +2442,6 @@
       ],
       "qtyValues": {
         "min": "2100",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5805",
-      "providerProductId": "5805",
-      "name": "HART LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.005783,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.006246,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "12000",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

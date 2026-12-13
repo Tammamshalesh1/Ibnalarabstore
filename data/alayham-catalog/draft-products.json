@@ -1,50 +1,8 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T13:17:47.912Z",
+  "updatedAt": "2026-12-13T21:20:32.548Z",
   "products": [
-    {
-      "id": "5632",
-      "providerProductId": "5632",
-      "name": "SUPER LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.47266,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "150",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "5633",
-      "providerProductId": "5633",
-      "name": "HIGO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.06816,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
-      }
-    },
     {
       "id": "4610",
       "providerProductId": "4610",
@@ -76,132 +34,6 @@
       ]
     },
     {
-      "id": "5634",
-      "providerProductId": "5634",
-      "name": "LAMA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.022135,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "3000",
-        "max": "10000000"
-      }
-    },
-    {
-      "id": "5635",
-      "providerProductId": "5635",
-      "name": "TALK TALK",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.054074,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "5636",
-      "providerProductId": "5636",
-      "name": "YOYO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.046816,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "أيدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "5637",
-      "providerProductId": "5637",
-      "name": "OLAMET",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.009391,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "50000000"
-      }
-    },
-    {
-      "id": "5638",
-      "providerProductId": "5638",
-      "name": "TADA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.07847,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "5639",
-      "providerProductId": "5639",
-      "name": "WEGO PARTY",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.005564,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      }
-    },
-    {
       "id": "5640",
       "providerProductId": "5640",
       "name": "GALA STAR",
@@ -223,90 +55,6 @@
       }
     },
     {
-      "id": "5641",
-      "providerProductId": "5641",
-      "name": "BINMO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.026562,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2500",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "5642",
-      "providerProductId": "5642",
-      "name": "LIGHT CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.018944,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "3000",
-        "max": "1000000"
-      }
-    },
-    {
-      "id": "5643",
-      "providerProductId": "5643",
-      "name": "HAKI CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.055307,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "2500000"
-      }
-    },
-    {
-      "id": "5644",
-      "providerProductId": "5644",
-      "name": "MAJLIS",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.067992,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
-      }
-    },
-    {
       "id": "5645",
       "providerProductId": "5645",
       "name": "KIYO LIVE",
@@ -324,111 +72,6 @@
       ],
       "qtyValues": {
         "min": "2500",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "5646",
-      "providerProductId": "5646",
-      "name": "AMAR CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.051283,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "أدخل رقم الأيدي"
-      ],
-      "qtyValues": {
-        "min": "2000",
-        "max": "10000000"
-      }
-    },
-    {
-      "id": "5647",
-      "providerProductId": "5647",
-      "name": "OOHLA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.044863,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "5648",
-      "providerProductId": "5648",
-      "name": "CHAMET",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.011061,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "أدخل أيدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
-      }
-    },
-    {
-      "id": "5649",
-      "providerProductId": "5649",
-      "name": "AZAL LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.050512,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "1000000"
-      }
-    },
-    {
-      "id": "5650",
-      "providerProductId": "5650",
-      "name": "COCCO LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.006458,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
         "max": "5000000"
       }
     },
@@ -474,27 +117,6 @@
       ],
       "qtyValues": {
         "min": "1500",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "5655",
-      "providerProductId": "5655",
-      "name": "DiMO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.05878,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
         "max": "500000"
       }
     },
@@ -1342,27 +964,6 @@
       }
     },
     {
-      "id": "5710",
-      "providerProductId": "5710",
-      "name": "SO MATCH",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.007893,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "أدخل أيدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
-      }
-    },
-    {
       "id": "5711",
       "providerProductId": "5711",
       "name": "HAWA CHAT",
@@ -1633,27 +1234,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "1000000"
-      }
-    },
-    {
-      "id": "5726",
-      "providerProductId": "5726",
-      "name": "HALA ME",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.005375,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2000",
-        "max": "500000"
       }
     },
     {
@@ -3595,7 +3175,7 @@
       "nameAr": "",
       "category": "Balances Department",
       "imageUrl": "",
-      "supplierPrice": 0.367956,
+      "supplierPrice": 0.3644,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -4126,7 +3706,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.003439,
+      "supplierPrice": 0.00343,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -4252,7 +3832,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.012081,
+      "supplierPrice": 0.012141,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -4315,7 +3895,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.012298,
+      "supplierPrice": 0.0123,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -4630,7 +4210,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.066303,
+      "supplierPrice": 0.065979,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -5446,48 +5026,6 @@
       }
     },
     {
-      "id": "1419",
-      "providerProductId": "1419",
-      "name": "HALA ME",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 1.882925,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "1420",
-      "providerProductId": "1420",
-      "name": "MAJLIS",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 2.528217,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
-      }
-    },
-    {
       "id": "1422",
       "providerProductId": "1422",
       "name": "HIPLAY CHAT",
@@ -5641,7 +5179,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.00089,
+      "supplierPrice": 0.000886,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -5866,25 +5404,6 @@
       }
     },
     {
-      "id": "4588",
-      "providerProductId": "4588",
-      "name": "SoulStar",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.005254,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [],
-      "qtyValues": {
-        "min": "10000",
-        "max": "10000000"
-      }
-    },
-    {
       "id": "4589",
       "providerProductId": "4589",
       "name": "SoulStar",
@@ -5996,7 +5515,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.003439,
+      "supplierPrice": 0.00343,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -6521,7 +6040,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.00073,
+      "supplierPrice": 0.000732,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -6668,7 +6187,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.001084,
+      "supplierPrice": 0.001076,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -6815,7 +6334,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.000808,
+      "supplierPrice": 0.00081,
       "basePrice": null,
       "currency": "TRY",
       "available": true,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:44:00.487Z",
+  "updatedAt": "2026-12-13T21:44:19.014Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2778,30 +2778,6 @@
       ],
       "qtyValues": {
         "min": "22000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5813",
-      "providerProductId": "5813",
-      "name": "CLOZ CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.049011,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.052932,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

@@ -129,6 +129,11 @@ export function calculateOrderPricing({
   };
 }
 
+export function isValidCatalogSupplierPrice(value) {
+  const price = Number(value);
+  return Number.isFinite(price) && price > 0 && price <= 100_000_000;
+}
+
 export function calculateCatalogPrice(supplierPrice, markupPercent) {
   const cost = positivePrice(supplierPrice, "تكلفة المورد غير صالحة.");
   const percent = Number(markupPercent);

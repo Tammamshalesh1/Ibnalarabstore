@@ -93,3 +93,16 @@ test("invalid explicit markup fails closed instead of silently using another pri
     profile: { customMarkupPercent: -1 }
   }), /نسبة الربح/);
 });
+
+
+test("catalog supplier cost validation matches the calculator safety boundary", async () => {
+  const { isValidCatalogSupplierPrice, calculateCatalogPrice } = await import("../shared/pricing-core.mjs");
+  assert.equal(isValidCatalogSupplierPrice(100_000_000), true);
+  assert.equal(isValidCatalogSupplierPrice(100_000_000.01), false);
+  assert.equal(isValidCatalogSupplierPrice(100), true);
+  for (const value of [0, -1, NaN, Infinity, -Infinity, "not-a-price"]) {
+    assert.equal(isValidCatalogSupplierPrice(value), false);
+    assert.throws(() => calculateCatalogPrice(value, 20), /تكلفة المورد غير صالحة/);
+  }
+  assert.equal(calculateCatalogPrice(100, 20), 120);
+});

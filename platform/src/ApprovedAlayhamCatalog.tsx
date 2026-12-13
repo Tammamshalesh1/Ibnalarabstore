@@ -489,7 +489,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       // separate and use its ID as the stable identity, even for duplicate names.
       const displayProducts = kind === "approved"
         ? [...parsed].sort((a, b) =>
-            a.name.localeCompare(b.name, "ar", { sensitivity: "base", numeric: true }) ||
+            a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }) ||
             a.supplierPrice - b.supplierPrice ||
             a.id.localeCompare(b.id, "en")
           )

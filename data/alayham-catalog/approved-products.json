@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T22:00:29.698Z",
+  "updatedAt": "2026-12-13T22:00:56.283Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1864,30 +1864,6 @@
       "qtyValues": {
         "min": "5500",
         "max": "50000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5566",
-      "providerProductId": "5566",
-      "name": "WAHO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.006437,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.006952,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

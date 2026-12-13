@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:58:15.620Z",
+  "updatedAt": "2026-12-13T21:58:26.437Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2272,30 +2272,6 @@
       "qtyValues": {
         "min": "15000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5618",
-      "providerProductId": "5618",
-      "name": "SOYO",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.054371,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.058721,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "250000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

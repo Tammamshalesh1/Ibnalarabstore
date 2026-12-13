@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:52:13.333Z",
+  "updatedAt": "2026-12-13T21:52:27.212Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2755,30 +2755,6 @@
       "qtyValues": {
         "min": "200",
         "max": "30000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5630",
-      "providerProductId": "5630",
-      "name": "MICO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.105851,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.114319,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "10000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

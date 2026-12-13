@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { calculateCatalogPrice } from "../../shared/pricing-core.mjs";
+import { calculateCatalogPrice, isValidCatalogSupplierPrice } from "../../shared/pricing-core.mjs";
 
 type CatalogProduct = {
   id: string;
@@ -225,7 +225,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const parsed = parseProducts(result.data, "TRY");
       const priceChanges = Array.isArray(result.priceChanges) ? result.priceChanges : [];
       setDiscoveredPriceChanges(priceChanges);
-      const available = parsed.filter(product => product.id && product.available);
+      const available = parsed.filter(product => product.id && product.available && isValidCatalogSupplierPrice(product.supplierPrice));
       setExistingCount(Number(result.approvedCount || 0));
       setDiscoverySummary("تمت مقارنة " + Number(result.supplierCount || 0).toLocaleString("ar") +
         " منتجاً لدى المورد مع " + Number(result.approvedCount || 0).toLocaleString("ar") +
@@ -281,7 +281,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         const live = liveById.get(String(saved.providerProductId || saved.id));
         if (!live) { missing++; return saved; }
         if (!live.available) { unavailable++; return saved; }
-        if (!Number.isFinite(live.supplierPrice) || live.supplierPrice <= 0) { invalid++; return saved; }
+        if (!isValidCatalogSupplierPrice(live.supplierPrice)) { invalid++; return saved; }
         const percent = Number(saved.profitPercent ??
           (currentPayload.pricing?.mode === "global" ? currentPayload.pricing?.globalProfitPercent : NaN));
         if (!Number.isFinite(percent) || percent < 0 || percent > 500) { invalid++; return saved; }
@@ -443,11 +443,11 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
       const canCalculate = Number.isFinite(percent) && percent >= 0 && percent <= 500 &&
-        Number.isFinite(product.supplierPrice) && product.supplierPrice > 0;
+        isValidCatalogSupplierPrice(product.supplierPrice);
       const computedCustomerPrice = overrideRaw == null || overrideRaw.trim() === ""
         ? (canCalculate ? calculateCatalogPrice(product.supplierPrice, percent) : NaN) : Number(overrideRaw);
       if (!product.id || !product.name || !product.available ||
-          !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 || !product.currency ||
+          !isValidCatalogSupplierPrice(product.supplierPrice) || !product.currency ||
           !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500 ||
           !Number.isFinite(computedCustomerPrice) || computedCustomerPrice <= 0 ||
           computedCustomerPrice + 0.000001 < product.supplierPrice) {
@@ -586,10 +586,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const percent = Number(rawPercent);
       const overrideRaw = customerPriceOverrides[product.id];
       const canCalculate = Number.isFinite(percent) && percent >= 0 && percent <= 500 &&
-        Number.isFinite(product.supplierPrice) && product.supplierPrice > 0;
+        isValidCatalogSupplierPrice(product.supplierPrice);
       const computedCustomerPrice = overrideRaw == null || overrideRaw.trim() === ""
         ? (canCalculate ? calculateCatalogPrice(product.supplierPrice, percent) : NaN) : Number(overrideRaw);
-      if (!product.id || !product.name || !product.available || !Number.isFinite(product.supplierPrice) || product.supplierPrice <= 0 ||
+      if (!product.id || !product.name || !product.available || !isValidCatalogSupplierPrice(product.supplierPrice) ||
           !product.currency || !Number.isFinite(percent) || rawPercent.trim() === "" || percent < 0 || percent > 500 ||
           !Number.isFinite(computedCustomerPrice) || computedCustomerPrice <= 0) {
         invalid.push(product.name || product.id || "منتج بدون معرّف");
@@ -699,13 +699,13 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         <tbody>{paginatedProducts.map(product => {
           const rawPercent = mode === "global" ? globalPercent : productPercents[product.id] ?? "";
           const percent = Number(rawPercent);
-          const autoPrice = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 ? calculateCatalogPrice(product.supplierPrice, percent) : NaN;
+          const autoPrice = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && isValidCatalogSupplierPrice(product.supplierPrice) ? calculateCatalogPrice(product.supplierPrice, percent) : NaN;
           const overrideRaw = customerPriceOverrides[product.id];
           const effectivePrice = overrideRaw == null || overrideRaw.trim() === "" ? autoPrice : Number(overrideRaw);
-          const valid = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 && Boolean(product.currency) && Number.isFinite(effectivePrice) && effectivePrice > 0;
+          const valid = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && isValidCatalogSupplierPrice(product.supplierPrice) && Boolean(product.currency) && Number.isFinite(effectivePrice) && effectivePrice > 0;
           const customerPrice = valid ? effectivePrice : null;
           return <tr key={product.id || product.name}>
-            <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || (!product.available && !selectedIds.includes(product.id))} onChange={event => setSelectedIds(current => event.target.checked ? Array.from(new Set([...current, product.id])) : current.filter(id => id !== product.id))} /></td>
+            <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || !isValidCatalogSupplierPrice(product.supplierPrice) || (!product.available && !selectedIds.includes(product.id))} onChange={event => setSelectedIds(current => event.target.checked ? Array.from(new Set([...current, product.id])) : current.filter(id => id !== product.id))} /></td>
             <td>
               <strong>{product.name || "بدون اسم"}</strong>
               {duplicateNameInfo.has(product.id) && <div className="muted" role="note">
@@ -715,7 +715,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
               <div className="muted">{product.category} · {product.id || "بلا معرّف"}</div>
               {!showingDiscoveredProducts && <button type="button" className="secondary small" disabled={loading || !user || !product.id} onClick={() => void removeApprovedProduct(product)}>إزالة من كتالوج العملاء</button>}
             </td>
-            <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
+            <td>{isValidCatalogSupplierPrice(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح (يجب أن يكون أكبر من 0 ولا يتجاوز 100,000,000)"}</td>
             <td>{product.basePrice != null && Number.isFinite(product.basePrice) ? money(product.basePrice, "") : "غير متوفر من المورد"}</td>
             <td>{product.currency || "عملة غير محددة"}</td>
             <td>{mode === "global" ? (globalPercent ? globalPercent + "%" : "مطلوب") : <input aria-label={"نسبة ربح " + product.name} type="number" min="0" max="500" step="0.01" value={productPercents[product.id] ?? ""} onChange={event => { setProductPercents(current => ({ ...current, [product.id]: event.target.value })); setCustomerPriceOverrides(current => { const next = { ...current }; delete next[product.id]; return next; }); }} placeholder="النسبة %" />}</td>

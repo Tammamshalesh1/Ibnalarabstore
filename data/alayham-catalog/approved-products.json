@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:46:18.347Z",
+  "updatedAt": "2026-12-13T21:46:43.096Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -883,30 +883,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "2000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5707",
-      "providerProductId": "5707",
-      "name": "HAMI PARTY",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.006356,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.006864,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "أدخل أيدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

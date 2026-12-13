@@ -3,7 +3,7 @@ const express = require("express");
 const crypto = require("crypto");
 const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
-const { findNewSupplierProducts } = require("./catalog-discovery");
+const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog-discovery");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
@@ -1469,12 +1469,15 @@ app.get("/api/admin/alayhamcell/discover", requireAlayhamCatalogAdmin, async (_r
       return res.status(502).json({ ok: false, error: "تجاوزت قائمة المنتجات الحد الآمن للمقارنة؛ لم يتم حفظ أو تعديل أي شيء." });
     }
     const data = findNewSupplierProducts(stored.payload.products, supplierProducts);
+    const priceChanges = findSupplierPriceChanges(stored.payload.products, supplierProducts);
     return res.status(200).json({
       ok: true,
       data,
+      priceChanges,
       approvedCount: stored.payload.products.length,
       supplierCount: supplierProducts.length,
       newCount: data.length,
+      priceChangeCount: priceChanges.length,
       source: "live-supplier-vs-approved-allowlist",
       firestoreAccess: false,
       saved: false,

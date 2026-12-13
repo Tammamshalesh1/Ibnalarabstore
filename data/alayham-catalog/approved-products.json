@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:39:11.577Z",
+  "updatedAt": "2026-12-13T21:40:29.001Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -5494,30 +5494,6 @@
       "qtyValues": {
         "min": "5000",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "1408",
-      "providerProductId": "1408",
-      "name": "ALULU CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.752655,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.812867,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2500",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:54:01.436Z",
+  "updatedAt": "2026-12-13T21:54:12.582Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2272,30 +2272,6 @@
       "qtyValues": {
         "min": "22000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5817",
-      "providerProductId": "5817",
-      "name": "OUR TALK",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.001966,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.002123,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "33000",
-        "max": "50000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

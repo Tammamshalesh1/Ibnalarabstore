@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:40:29.001Z",
+  "updatedAt": "2026-12-13T21:41:32.992Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1507,30 +1507,6 @@
       "qtyValues": {
         "min": "600",
         "max": "50000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5737",
-      "providerProductId": "5737",
-      "name": "AMO",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.003976,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.004294,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "600000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

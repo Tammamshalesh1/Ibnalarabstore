@@ -1,36 +1,12 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:46:06.684Z",
+  "updatedAt": "2026-12-13T20:47:18.394Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
   },
   "products": [
-    {
-      "id": "5633",
-      "providerProductId": "5633",
-      "name": "HIGO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.06816,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.073613,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
     {
       "id": "4610",
       "providerProductId": "4610",

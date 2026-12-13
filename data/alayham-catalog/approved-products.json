@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:50:58.243Z",
+  "updatedAt": "2026-12-13T21:51:17.874Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2803,30 +2803,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5625",
-      "providerProductId": "5625",
-      "name": "LiT CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.011277,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.012179,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

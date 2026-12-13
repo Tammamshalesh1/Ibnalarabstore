@@ -29,4 +29,44 @@ function findNewSupplierProducts(approvedProducts, supplierProducts) {
   return discovered;
 }
 
-module.exports = { supplierProductId, findNewSupplierProducts };
+/**
+ * Report supplier-cost changes for already-approved IDs. This is informational
+ * only: it never mutates the approved rows or treats a price change as a new item.
+ */
+function findSupplierPriceChanges(approvedProducts, supplierProducts) {
+  if (!Array.isArray(approvedProducts) || !Array.isArray(supplierProducts)) {
+    throw new TypeError("Expected approved and supplier product arrays.");
+  }
+  const liveById = new Map();
+  for (const product of supplierProducts) {
+    const id = supplierProductId(product);
+    if (!id || liveById.has(id)) continue;
+    liveById.set(id, product);
+  }
+  const changes = [];
+  const seenApprovedIds = new Set();
+  for (const approved of approvedProducts) {
+    const id = supplierProductId(approved);
+    if (!id || seenApprovedIds.has(id)) continue;
+    seenApprovedIds.add(id);
+    const live = liveById.get(id);
+    if (!live) continue;
+    const oldPrice = Number(approved.supplierPrice ?? approved.supplier_price);
+    const newPrice = Number(live.price ?? live.supplierPrice ?? live.supplier_price);
+    if (!Number.isFinite(oldPrice) || oldPrice <= 0 ||
+        !Number.isFinite(newPrice) || newPrice <= 0) continue;
+    const oldRounded = Number(oldPrice.toFixed(6));
+    const newRounded = Number(newPrice.toFixed(6));
+    if (oldRounded === newRounded) continue;
+    changes.push({
+      id,
+      name: String(live.name ?? live.title ?? approved.name ?? ""),
+      oldSupplierPrice: oldRounded,
+      newSupplierPrice: newRounded,
+      currency: "TRY"
+    });
+  }
+  return changes;
+}
+
+module.exports = { supplierProductId, findNewSupplierProducts, findSupplierPriceChanges };

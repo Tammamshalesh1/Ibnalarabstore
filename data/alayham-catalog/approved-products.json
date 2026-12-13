@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:47:25.479Z",
+  "updatedAt": "2026-12-13T21:47:38.960Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1473,30 +1473,6 @@
       "basePrice": null,
       "currency": "TRY",
       "customerPrice": 0.002865,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "50000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5751",
-      "providerProductId": "5751",
-      "name": "HAYUKI",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.003325,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.003591,
       "profitPercent": 8,
       "available": true,
       "productType": "amount",

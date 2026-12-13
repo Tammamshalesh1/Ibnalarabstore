@@ -94,6 +94,8 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [discoverySummary, setDiscoverySummary] = useState("");
   const [discoveredPriceChanges, setDiscoveredPriceChanges] = useState<Array<{ id: string; name: string; oldSupplierPrice: number; newSupplierPrice: number; currency: string }>>([]);
   const [showingDiscoveredProducts, setShowingDiscoveredProducts] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 50;
 
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ar")), [products]);
   const visibleProducts = useMemo(() => products.filter(product => {
@@ -106,6 +108,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     return (category === "all" || product.category === category) &&
       (!term || searchableValues.some(value => normalizeSearchValue(value).includes(term)));
   }), [products, search, category]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleProducts.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedProducts = useMemo(() => visibleProducts.slice((safePage - 1) * pageSize, safePage * pageSize), [visibleProducts, safePage]);
 
   const duplicateNameInfo = useMemo(() => {
     const groups = new Map<string, CatalogProduct[]>();
@@ -139,6 +145,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const parsed = parseProducts(payload);
       const pricing = payload?.pricing || {};
       setProducts(parsed);
+      setCurrentPage(1);
       setShowingDiscoveredProducts(false);
       setExistingCount(parsed.length);
       setMode(pricing.mode === "per_product" ? "per_product" : "global");
@@ -230,12 +237,14 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         return;
       }
       setProducts(parsed);
+      setCurrentPage(1);
       setShowingDiscoveredProducts(true);
       setSelectedIds(available.map(product => product.id));
       setProductPercents(Object.fromEntries(parsed.map(product => [product.id, mode === "global" ? globalPercent : ""])));
       setCustomerPriceOverrides({});
       setSearch("");
       setCategory("all");
+      setCurrentPage(1);
       setNotice("اكتشفنا " + parsed.length.toLocaleString("ar") + " منتجاً جديداً، منها " +
         available.length.toLocaleString("ar") + " متاحاً. تم تحديد المنتجات المتاحة فقط؛ راجعها واضبط هامش الربح ثم اضغط «حفظ التعديلات ونشرها فوراً» لإضافتها. لم تتم إضافة أو نشر أي منتج تلقائياً، ولم تتم قراءة أو كتابة Firestore.");
     } catch (err) {
@@ -673,16 +682,21 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     <section className="page-card">
       <h4>استعراض واختيار المنتجات</h4>
       <div className="two">
-        <label>بحث بالاسم أو المعرّف أو النوع<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="ابحث عن منتج..." /></label>
-        <label>القسم<select value={category} onChange={event => setCategory(event.target.value)}><option value="all">كل الأقسام</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>بحث بالاسم أو المعرّف أو النوع<input type="search" value={search} onChange={event => { setSearch(event.target.value); setCurrentPage(1); }} placeholder="ابحث عن منتج..." /></label>
+        <label>القسم<select value={category} onChange={event => { setCategory(event.target.value); setCurrentPage(1); }}><option value="all">كل الأقسام</option>{categories.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
       </div>
       <div className="admin-orders-total">
         <strong>المنتجات: {visibleProducts.length} · المحدد: {products.filter(product => selectedIds.includes(product.id)).length}</strong>
         <button type="button" className="secondary small" disabled={!visibleProducts.length} onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...visibleProducts.filter(p => p.available).map(p => p.id).filter(Boolean)])))}>تحديد النتائج الظاهرة</button>
         <button type="button" className="secondary small" onClick={() => setSelectedIds([])}>إلغاء التحديد</button>
       </div>
+      {visibleProducts.length > 0 && <div className="service-actions" aria-label="التنقل بين صفحات المنتجات">
+        <button type="button" className="secondary small" disabled={safePage <= 1} onClick={() => setCurrentPage(page => Math.max(1, page - 1))}>الصفحة السابقة</button>
+        <span className="muted">صفحة {safePage} من {totalPages} · عرض {Math.min(pageSize, visibleProducts.length - (safePage - 1) * pageSize)} من {visibleProducts.length} منتجاً (50 كحد أقصى)</span>
+        <button type="button" className="secondary small" disabled={safePage >= totalPages} onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}>الصفحة التالية</button>
+      </div>}
       {products.length ? <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج الأصلي</th><th>سعر المورد (price)</th><th>السعر الأساسي (base_price)</th><th>العملة</th><th>نسبة الربح</th><th>سعر العميل (قابل للتعديل)</th><th>التوفر</th></tr></thead>
-        <tbody>{visibleProducts.map(product => {
+        <tbody>{paginatedProducts.map(product => {
           const rawPercent = mode === "global" ? globalPercent : productPercents[product.id] ?? "";
           const percent = Number(rawPercent);
           const autoPrice = rawPercent.trim() !== "" && Number.isFinite(percent) && percent >= 0 && percent <= 500 && Number.isFinite(product.supplierPrice) && product.supplierPrice > 0 ? calculateCatalogPrice(product.supplierPrice, percent) : NaN;

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:43:14.243Z",
+  "updatedAt": "2026-12-13T21:43:28.992Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2419,30 +2419,6 @@
       "qtyValues": {
         "min": "4500",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5534",
-      "providerProductId": "5534",
-      "name": "BIGO LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 1.142623,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 1.234033,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "50",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

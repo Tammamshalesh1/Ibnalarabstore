@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:47:56.882Z",
+  "updatedAt": "2026-12-13T21:48:23.097Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -592,30 +592,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5687",
-      "providerProductId": "5687",
-      "name": "HIPARTY",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.006677,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007211,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

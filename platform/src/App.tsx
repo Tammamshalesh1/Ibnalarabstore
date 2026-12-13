@@ -1028,7 +1028,9 @@ export default function App() {
     e.preventDefault();
     if (!user) { setError("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً."); return; }
     if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
-    let targetValue = target.trim();
+    const submittedTarget = submittedTarget;
+    const submittedSupplierParams = { ...supplierParamValues };
+    let targetValue = submittedTarget;
     const isCustomAmount = chosen.allowCustomAmount === true;
     const qty = isCustomAmount ? 1 : Number(quantity);
     const requestedAmount = Number(billingAmount);
@@ -1036,6 +1038,18 @@ export default function App() {
       setError(isCustomAmount ? "أدخل مبلغاً صحيحاً لا يقل عن الحد الأدنى المعروض." : "أدخل كمية صحيحة من 1 إلى 100000000."); return;
     }
     if (!targetValue && chosen.provider !== "alayhamcell") { setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب."); return; }
+    if (chosen.provider === "alayhamcell") {
+      const requiredSupplierParams = Array.isArray(chosen.supplierParams)
+        ? chosen.supplierParams.map(value => String(value).trim()).filter(Boolean)
+        : [];
+      const missingSupplierParam = requiredSupplierParams.find(key => !String(submittedSupplierParams[key] || "").trim());
+      if (missingSupplierParam) { setError("أدخل البيانات المطلوبة: " + missingSupplierParam); return; }
+      if (!requiredSupplierParams.length && chosen.supplierProductType !== "amount" && !submittedTarget) {
+        setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب.");
+        return;
+      }
+    }
+    if (submittedTarget.length > 2000) { setError("البيانات المدخلة طويلة جداً؛ اختصرها إلى 2000 حرف."); return; }
     // طلب الإيداع المعلّق لا يُعد رصيداً متاحاً للشحن.
     if (depositRequests.some(request => request.userId === user.uid && request.status === "pending")) {
       setError("لا يوجد رصيد كافي");
@@ -1044,13 +1058,23 @@ export default function App() {
     }
 
     let orderStage = "بدء العملية";
-    setBusy(true); setError(""); setNotice("جارٍ التحقق من بيانات الخدمة والحساب...");
+    setBusy(true);
+    setError("");
+    setTarget("");
+    setSupplierParamValues({});
+    setQuantity("1");
+    setBillingAmount("");
+    setSelected("");
+    setOrderModalOpen(false);
+    setActiveCategory("");
+    setCustomerPage("orders");
+    setNotice("جار تنفيد الطلب يا غالي");
     try {
       if (chosen.provider === "alayhamcell") {
         orderStage = "إرسال طلب شراء آمن إلى Render";
         const requestFingerprint = JSON.stringify({
           uid: user.uid, serviceId: chosen.id, quantity: qty, amount: isCustomAmount ? requestedAmount : null,
-          target: target.trim(), supplierParams: supplierParamValues
+          target: submittedTarget, supplierParams: submittedSupplierParams
         });
         const storageKey = "ibnalarabstore-pending-order:" + user.uid + ":" + chosen.id;
         let requestId = "";
@@ -1091,7 +1115,7 @@ export default function App() {
           body: JSON.stringify({
             requestId, serviceId: chosen.id, quantity: qty,
             amount: isCustomAmount ? requestedAmount : null,
-            target: target.trim(), supplierParams: supplierParamValues
+            target: submittedTarget, supplierParams: submittedSupplierParams
           })
         });
         const result = await response.json().catch(() => ({}));
@@ -1132,11 +1156,11 @@ export default function App() {
       }
       const supplierParams = Array.isArray(serviceData.supplierParams) ? serviceData.supplierParams.map((value: any) => String(value).trim()).filter(Boolean) : [];
       if (supplierParams.length) {
-        const missing = supplierParams.find((key: string) => !String(supplierParamValues[key] || "").trim());
+        const missing = supplierParams.find((key: string) => !String(submittedSupplierParams[key] || "").trim());
         if (missing) throw new Error("أدخل البيانات المطلوبة: " + missing);
-        targetValue = supplierParams.map((key: string) => key + ": " + String(supplierParamValues[key]).trim()).join(" | ");
+        targetValue = supplierParams.map((key: string) => key + ": " + String(submittedSupplierParams[key]).trim()).join(" | ");
       } else if (serviceData.provider === "alayhamcell") {
-        targetValue = target.trim() || "لا يتطلب بيانات إضافية";
+        targetValue = submittedTarget || "لا يتطلب بيانات إضافية";
       }
       if (!targetValue) throw new Error("أدخل البيانات المطلوبة للخدمة.");
       if (targetValue.length > 2000) throw new Error("البيانات المدخلة طويلة جداً؛ اختصرها إلى 2000 حرف.");
@@ -1175,7 +1199,6 @@ export default function App() {
       const total = pricing.total;
 
       orderStage = "حجز المبلغ وحفظ الطلب بمعاملة ذرية";
-      setNotice("جارٍ التحقق من الرصيد المتاح وحجز قيمة الطلب...");
       const orderRef = doc(collection(db, "orders"));
       await runTransaction(db, async tx => {
         const walletRef = doc(db, "wallets", user.uid);

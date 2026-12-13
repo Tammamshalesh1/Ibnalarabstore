@@ -604,9 +604,9 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
       const completed = plan.status === "completed";
       const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
       tx.set(notificationRef, {
-        title: completed ? "تم الشحن وإكمال الطلب تلقائياً" : "تم رفض طلب الشحن من المورد",
+        title: completed ? "تم الشحن بنجاح" : "تم رفض طلب الشحن من المورد",
         message: completed
-          ? "أكد AlayhamCell إتمام شحن " + String(order.serviceName || "") + " بنجاح. تم إكمال الطلب وخصم المبلغ المحجوز مرة واحدة."
+          ? ""
           : "تم رفض طلب " + String(order.serviceName || "") +
             (plan.orderPatch.supplierStatusDetail ? ". السبب: " + String(plan.orderPatch.supplierStatusDetail).slice(0, 220) : "") +
             " وتم تحرير المبلغ المحجوز إلى محفظتك.",

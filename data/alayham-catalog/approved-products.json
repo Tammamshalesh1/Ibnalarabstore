@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:52:27.212Z",
+  "updatedAt": "2026-12-13T21:52:48.754Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -136,30 +136,6 @@
       "qtyValues": {
         "min": "1500",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5656",
-      "providerProductId": "5656",
-      "name": "MIGO LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.006867,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007416,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "8400000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

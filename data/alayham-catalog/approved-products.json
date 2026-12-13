@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:51:36.612Z",
+  "updatedAt": "2026-12-13T21:51:47.968Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2803,30 +2803,6 @@
       "qtyValues": {
         "min": "200",
         "max": "30000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5628",
-      "providerProductId": "5628",
-      "name": "MANGO LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.01578,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.017042,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

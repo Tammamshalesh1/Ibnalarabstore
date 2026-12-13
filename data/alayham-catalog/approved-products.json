@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:48:41.892Z",
+  "updatedAt": "2026-12-13T21:49:09.029Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2971,30 +2971,6 @@
       "qtyValues": {
         "min": "5000",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5629",
-      "providerProductId": "5629",
-      "name": "HIYOO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.031487,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.034006,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2500",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:53:36.526Z",
+  "updatedAt": "2026-12-13T21:53:47.367Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -665,33 +665,6 @@
         "min": "500",
         "max": "500000"
       },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5696",
-      "providerProductId": "5696",
-      "name": "Nimo TV",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.766354,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.827662,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "837",
-      "params": [
-        "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": [
-        "230",
-        "1018",
-        "1753",
-        "2892",
-        "6153"
-      ],
       "storeCategory": "تطبيقات الدردشه"
     },
     {

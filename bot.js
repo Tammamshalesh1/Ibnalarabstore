@@ -54,7 +54,7 @@ app.use((req, res, next) => {
   res.setHeader("X-Request-Id", requestId);
   res.on("finish", () => {
     if (res.statusCode < 400) return;
-    const route = req.baseUrl + (req.route?.path || req.path.replace(/\/[A-Za-z0-9_-]{12,}/g, "/:id"));
+    const route = req.route?.path ? req.baseUrl + req.route.path : req.baseUrl + "/:unmatched";
     console.warn("HTTP_REQUEST_FAILURE", JSON.stringify({
       requestId, method: req.method, route: route.slice(0, 180),
       status: res.statusCode, durationMs: Date.now() - startedAt
@@ -82,6 +82,8 @@ app.options("/api/diagnostics/client-error", (_req, res) => {
   return res.sendStatus(204);
 });
 app.post("/api/diagnostics/client-error", (req, res) => {
+  const origin = req.get("origin");
+  if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
   const now = Date.now();
@@ -2995,7 +2997,7 @@ function startAutomaticAlayhamcellSync() {
 app.use((err, req, res, next) => {
   console.error("EXPRESS_UNHANDLED_ERROR", JSON.stringify({
     method: req.method,
-    route: String(req.baseUrl + (req.route?.path || req.path)).slice(0, 180),
+    route: String(req.route?.path ? req.baseUrl + req.route.path : req.baseUrl + "/:unmatched").slice(0, 180),
     name: redactDiagnosticText(err?.name || "Error", 80),
     message: redactDiagnosticText(err?.message || "Unhandled server error", 1000),
     stack: redactDiagnosticText(err?.stack, 2500)

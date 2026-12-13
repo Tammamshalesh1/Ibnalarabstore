@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:52:12.568Z",
+  "updatedAt": "2026-12-13T20:52:57.741Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -39,30 +39,6 @@
         "210930"
       ],
       "storeCategory": "syriate lرصيد"
-    },
-    {
-      "id": "5638",
-      "providerProductId": "5638",
-      "name": "TADA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.07847,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.084748,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
     },
     {
       "id": "5639",

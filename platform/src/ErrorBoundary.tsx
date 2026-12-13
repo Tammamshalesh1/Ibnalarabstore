@@ -15,7 +15,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
     reportClientError({
       type: "react_render_error",
       message: error.message,
-      stack: [error.stack, info.componentStack].filter(Boolean).join("\\n")
+      stack: [error.stack, info.componentStack].filter(Boolean).join("\n")
     });
   }
 

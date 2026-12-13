@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:45:42.398Z",
+  "updatedAt": "2026-12-13T21:46:06.887Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -712,30 +712,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "1000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5692",
-      "providerProductId": "5692",
-      "name": "GIMME LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.008629,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.009319,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

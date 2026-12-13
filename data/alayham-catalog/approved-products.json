@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:50:29.063Z",
+  "updatedAt": "2026-12-13T21:50:47.964Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -208,30 +208,6 @@
       "qtyValues": {
         "min": "8500",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5663",
-      "providerProductId": "5663",
-      "name": "LAMI CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.017484,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.018883,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2500",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

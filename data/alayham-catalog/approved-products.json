@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:03:22.657Z",
+  "updatedAt": "2026-12-13T21:04:34.120Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -85,30 +85,6 @@
       "qtyValues": {
         "min": "2500",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5648",
-      "providerProductId": "5648",
-      "name": "CHAMET",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.011061,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.011946,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "أدخل أيدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

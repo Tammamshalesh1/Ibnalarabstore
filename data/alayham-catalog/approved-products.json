@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:49:26.140Z",
+  "updatedAt": "2026-12-13T21:49:36.269Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2851,30 +2851,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5622",
-      "providerProductId": "5622",
-      "name": "HONEY JAR",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.493041,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.532484,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "200",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

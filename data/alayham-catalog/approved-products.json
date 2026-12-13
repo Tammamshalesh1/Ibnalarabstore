@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T22:00:56.283Z",
+  "updatedAt": "2026-12-13T22:01:19.549Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -424,30 +424,6 @@
       "qtyValues": {
         "min": "6000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5691",
-      "providerProductId": "5691",
-      "name": "WESTAR",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.064915,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.070108,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

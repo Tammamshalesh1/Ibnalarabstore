@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:58:05.895Z",
+  "updatedAt": "2026-12-13T21:58:15.620Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -544,30 +544,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "1000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5693",
-      "providerProductId": "5693",
-      "name": "SOUL U",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.056476,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.060994,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

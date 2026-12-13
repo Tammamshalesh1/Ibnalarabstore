@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:58:59.155Z",
+  "updatedAt": "2026-12-13T21:59:14.276Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -232,30 +232,6 @@
       "qtyValues": {
         "min": "500",
         "max": "250000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5672",
-      "providerProductId": "5672",
-      "name": "TANGO",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.342379,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.369769,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "Please enter your profile link."
-      ],
-      "qtyValues": {
-        "min": "200",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

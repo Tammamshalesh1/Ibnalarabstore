@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:00:53.259Z",
+  "updatedAt": "2026-12-13T21:02:25.667Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -85,30 +85,6 @@
       "qtyValues": {
         "min": "2500",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5646",
-      "providerProductId": "5646",
-      "name": "AMAR CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.051283,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.055386,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "أدخل رقم الأيدي"
-      ],
-      "qtyValues": {
-        "min": "2000",
-        "max": "10000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

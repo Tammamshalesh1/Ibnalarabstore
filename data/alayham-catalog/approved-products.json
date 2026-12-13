@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:58:10.091Z",
+  "updatedAt": "2026-12-13T21:00:21.461Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -5950,30 +5950,6 @@
       "qtyValues": {
         "min": "500",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "1420",
-      "providerProductId": "1420",
-      "name": "MAJLIS",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 2.528217,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 2.730474,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

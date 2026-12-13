@@ -104,6 +104,28 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       (!term || searchableValues.some(value => normalizeSearchValue(value).includes(term)));
   }), [products, search, category]);
 
+  const duplicateNameInfo = useMemo(() => {
+    const groups = new Map<string, CatalogProduct[]>();
+    for (const product of products) {
+      const key = normalizeSearchValue(product.name);
+      if (!key) continue;
+      const group = groups.get(key) || [];
+      group.push(product);
+      groups.set(key, group);
+    }
+    const info = new Map<string, { count: number; pricesDiffer: boolean }>();
+    for (const group of groups.values()) {
+      if (group.length < 2) continue;
+      const priceKeys = new Set(group.map(product =>
+        [product.supplierPrice, product.customerPrice ?? ""].join("|")
+      ));
+      for (const product of group) {
+        info.set(product.id, { count: group.length, pricesDiffer: priceKeys.size > 1 });
+      }
+    }
+    return info;
+  }, [products]);
+
   async function loadApprovedFile() {
     setLoading(true); setError(""); setNotice("");
     try {
@@ -463,11 +485,20 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         setError("لا توجد منتجات معتمدة محفوظة بعد. قائمة المراجعة لم تُحذف؛ حمّلها من زر «تحميل قائمة المراجعة» ثم اضغط «حفظ التعديلات ونشرها فوراً».");
         return;
       }
-      setProducts(parsed);
-      setSelectedIds(parsed.map(product => product.id).filter(Boolean));
-      setProductPercents(Object.fromEntries(parsed.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
-      setCustomerPriceOverrides(kind === "approved" ? Object.fromEntries(parsed.filter(p => Number.isFinite(p.customerPrice) && Number(p.customerPrice) > 0).map(p => [p.id, String(p.customerPrice)])) : {});
-      setExistingCount(parsed.length);
+      // Alphabetize only the approved catalog view. Keep every supplier product
+      // separate and use its ID as the stable identity, even for duplicate names.
+      const displayProducts = kind === "approved"
+        ? [...parsed].sort((a, b) =>
+            a.name.localeCompare(b.name, "ar", { sensitivity: "base", numeric: true }) ||
+            a.supplierPrice - b.supplierPrice ||
+            a.id.localeCompare(b.id, "en")
+          )
+        : parsed;
+      setProducts(displayProducts);
+      setSelectedIds(displayProducts.map(product => product.id).filter(Boolean));
+      setProductPercents(Object.fromEntries(displayProducts.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
+      setCustomerPriceOverrides(kind === "approved" ? Object.fromEntries(displayProducts.filter(p => Number.isFinite(p.customerPrice) && Number(p.customerPrice) > 0).map(p => [p.id, String(p.customerPrice)])) : {});
+      setExistingCount(displayProducts.length);
       const pricing = result.data?.pricing || {};
       if (kind === "approved" && result.data?.pricing) {
         setMode(pricing.mode === "per_product" ? "per_product" : "global");
@@ -602,6 +633,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
             <td><input type="checkbox" aria-label={"اختيار " + product.name} checked={selectedIds.includes(product.id)} disabled={!product.id || (!product.available && !selectedIds.includes(product.id))} onChange={event => setSelectedIds(current => event.target.checked ? Array.from(new Set([...current, product.id])) : current.filter(id => id !== product.id))} /></td>
             <td>
               <strong>{product.name || "بدون اسم"}</strong>
+              {duplicateNameInfo.has(product.id) && <div className="muted" role="note">
+                ⚠ اسم مكرر ({duplicateNameInfo.get(product.id)!.count})
+                {duplicateNameInfo.get(product.id)!.pricesDiffer ? " — أسعار مختلفة" : " — السعر متطابق"}
+              </div>}
               <div className="muted">{product.category} · {product.id || "بلا معرّف"}</div>
               <button type="button" className="secondary small" disabled={loading || !user || !product.id} onClick={() => void removeApprovedProduct(product)}>إزالة من كتالوج العملاء</button>
             </td>

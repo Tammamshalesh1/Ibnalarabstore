@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:55:58.096Z",
+  "updatedAt": "2026-12-13T21:56:13.061Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2007,30 +2007,6 @@
       ],
       "qtyValues": {
         "min": "5000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5803",
-      "providerProductId": "5803",
-      "name": "ROOH CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.030392,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.032823,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "2100",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

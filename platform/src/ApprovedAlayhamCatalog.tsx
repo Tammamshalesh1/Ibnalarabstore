@@ -646,7 +646,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       {discoverySummary && <p className="muted">{discoverySummary}</p>}
       {discoveredPriceChanges.length > 0 && <div className="page-card">
         <h4>تغييرات أسعار الخدمات الموجودة ({discoveredPriceChanges.length})</h4>
-        <p className="muted">هذه خدمات موجودة بنفس معرّف المورد؛ لم تُصنّف كمنتجات جديدة، ولم يتغير سعرها أو سعر العميل ولم يتم حفظ أي شيء. لمراجعة التحديث الفعلي استخدم زر «تحديث أسعار الخدمات المعتمدة حسب المورد» بشكل منفصل.</p>
+        <p className="muted">هذه خدمات موجودة بنفس معرّف المورد؛ لم تُصنّف كمنتجات جديدة، ولم يتم تعديل سعر المورد أو سعر العميل في ملف الاعتماد ولم يتم حفظ أي شيء. لمراجعة التحديث الفعلي استخدم زر «تحديث أسعار الخدمات المعتمدة حسب المورد» بشكل منفصل.</p>
         <div className="table-wrap"><table><thead><tr><th>الخدمة</th><th>معرّف المورد</th><th>السعر السابق</th><th>السعر الحالي</th><th>العملة</th></tr></thead>
           <tbody>{discoveredPriceChanges.map(change => <tr key={change.id}>
             <td>{change.name || "بدون اسم"}</td><td>{change.id}</td>

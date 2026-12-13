@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:42:59.694Z",
+  "updatedAt": "2026-12-13T21:43:14.243Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -423,30 +423,6 @@
       ],
       "qtyValues": {
         "min": "200",
-        "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5673",
-      "providerProductId": "5673",
-      "name": "BEELA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.072839,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.078666,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
         "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"

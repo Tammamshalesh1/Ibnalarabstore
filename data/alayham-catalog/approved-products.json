@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T22:00:22.111Z",
+  "updatedAt": "2026-12-13T22:00:29.698Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1744,30 +1744,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "10000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5809",
-      "providerProductId": "5809",
-      "name": "VOCA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.007038,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007601,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

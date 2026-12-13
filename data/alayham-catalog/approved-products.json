@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:42:44.593Z",
+  "updatedAt": "2026-12-13T21:42:59.694Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -3211,30 +3211,6 @@
       "qtyValues": {
         "min": "5",
         "max": "1000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5616",
-      "providerProductId": "5616",
-      "name": "AYOME CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.06028,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.065102,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

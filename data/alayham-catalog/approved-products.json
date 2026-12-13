@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T22:01:44.005Z",
+  "updatedAt": "2026-12-13T22:02:04.768Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -3811,30 +3811,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "50000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "1398",
-      "providerProductId": "1398",
-      "name": "YOBI CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 2.720552,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 2.938196,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

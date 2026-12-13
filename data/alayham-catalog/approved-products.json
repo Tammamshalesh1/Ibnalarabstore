@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:51:47.968Z",
+  "updatedAt": "2026-12-13T21:52:02.835Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1531,30 +1531,6 @@
       "qtyValues": {
         "min": "1300",
         "max": "1300000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5762",
-      "providerProductId": "5762",
-      "name": "MAZA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.004057,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.004382,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

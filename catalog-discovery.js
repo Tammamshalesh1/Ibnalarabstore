@@ -2,10 +2,11 @@
 
 function supplierProductId(product) {
   if (!product || typeof product !== "object" || Array.isArray(product)) return "";
-  return String(
-    product.providerProductId ?? product.provider_product_id ??
-    product.product_id ?? product.product_code ?? product.sku ?? product.id ?? ""
-  ).trim();
+  for (const key of ["providerProductId", "provider_product_id", "product_id", "product_code", "sku", "id"]) {
+    const value = String(product[key] ?? "").trim();
+    if (value) return value;
+  }
+  return "";
 }
 
 /**

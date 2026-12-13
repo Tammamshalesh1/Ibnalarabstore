@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:54:12.582Z",
+  "updatedAt": "2026-12-13T21:54:31.465Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1240,30 +1240,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5492",
-      "providerProductId": "5492",
-      "name": "PARTY STAR",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.067506,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.072906,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "2000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

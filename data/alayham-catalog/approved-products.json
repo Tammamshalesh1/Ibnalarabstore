@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:52:57.741Z",
+  "updatedAt": "2026-12-13T20:54:09.314Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -39,30 +39,6 @@
         "210930"
       ],
       "storeCategory": "syriate lرصيد"
-    },
-    {
-      "id": "5639",
-      "providerProductId": "5639",
-      "name": "WEGO PARTY",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.005564,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.006009,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
     },
     {
       "id": "5640",

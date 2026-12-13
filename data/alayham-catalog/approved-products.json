@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:47:18.394Z",
+  "updatedAt": "2026-12-13T20:48:17.932Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -39,30 +39,6 @@
         "210930"
       ],
       "storeCategory": "syriate lرصيد"
-    },
-    {
-      "id": "5634",
-      "providerProductId": "5634",
-      "name": "LAMA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.022135,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.023906,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "3000",
-        "max": "10000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
     },
     {
       "id": "5635",

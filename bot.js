@@ -54,7 +54,7 @@ app.use((req, res, next) => {
   res.setHeader("X-Request-Id", requestId);
   res.on("finish", () => {
     if (res.statusCode < 400) return;
-    const route = req.baseUrl + (req.route?.path || req.path.replace(/\\/[A-Za-z0-9_-]{12,}/g, "/:id"));
+    const route = req.baseUrl + (req.route?.path || req.path.replace(/\/[A-Za-z0-9_-]{12,}/g, "/:id"));
     console.warn("HTTP_REQUEST_FAILURE", JSON.stringify({
       requestId, method: req.method, route: route.slice(0, 180),
       status: res.statusCode, durationMs: Date.now() - startedAt
@@ -66,10 +66,10 @@ app.use((req, res, next) => {
 const clientErrorRateLimits = new Map();
 function redactDiagnosticText(value, maxLength = 1200) {
   return String(value ?? "")
-    .replace(/Bearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{8,}\\b/g, "[TOKEN]")
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[EMAIL]")
-    .replace(/(https?:\\/\\/[^\\s?]+)\\?[^\\s]*/gi, "$1?[REDACTED]")
+    .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/g, "[TOKEN]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[EMAIL]")
+    .replace(/(https?:\/\/[^\s?]+)\?[^\s]*/gi, "$1?[REDACTED]")
     .slice(0, maxLength);
 }
 

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:13:04.647Z",
+  "updatedAt": "2026-12-13T21:17:20.214Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -5758,30 +5758,6 @@
       "qtyValues": {
         "min": "3000",
         "max": "1000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "1419",
-      "providerProductId": "1419",
-      "name": "HALA ME",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 1.882925,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 2.033559,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

@@ -92,6 +92,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [loading, setLoading] = useState(false);
   const [existingCount, setExistingCount] = useState(0);
   const [discoverySummary, setDiscoverySummary] = useState("");
+  const [discoveredPriceChanges, setDiscoveredPriceChanges] = useState<Array<{ id: string; name: string; oldSupplierPrice: number; newSupplierPrice: number; currency: string }>>([]);
   const [showingDiscoveredProducts, setShowingDiscoveredProducts] = useState(false);
 
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ar")), [products]);
@@ -202,7 +203,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
 
   async function discoverNewSupplierProducts() {
     if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
-    setLoading(true); setError(""); setNotice(""); setDiscoverySummary("");
+    setLoading(true); setError(""); setNotice(""); setDiscoverySummary(""); setDiscoveredPriceChanges([]);
     try {
       const idToken = await user.getIdToken();
       const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/discover", {
@@ -215,13 +216,17 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         throw new Error(result?.error || "تعذر فحص المنتجات الجديدة.");
       }
       const parsed = parseProducts(result.data, "TRY");
+      const priceChanges = Array.isArray(result.priceChanges) ? result.priceChanges : [];
+      setDiscoveredPriceChanges(priceChanges);
       const available = parsed.filter(product => product.id && product.available);
       setExistingCount(Number(result.approvedCount || 0));
       setDiscoverySummary("تمت مقارنة " + Number(result.supplierCount || 0).toLocaleString("ar") +
         " منتجاً لدى المورد مع " + Number(result.approvedCount || 0).toLocaleString("ar") +
         " منتجاً معتمداً في متجرك.");
       if (!parsed.length) {
-        setNotice("اكتمل الفحص: لا توجد منتجات جديدة غير موجودة في قائمة الاعتماد. لم يتم حفظ أو نشر أي تغيير.");
+        setNotice(priceChanges.length
+          ? "لا توجد منتجات جديدة. تم العثور على " + priceChanges.length + " تغيير سعر لخدمات موجودة؛ راجعها بشكل منفصل. لم يتم حفظ أو نشر أي تغيير."
+          : "اكتمل الفحص: لا توجد منتجات جديدة أو تغييرات أسعار قابلة للرصد. لم يتم حفظ أو نشر أي تغيير.");
         return;
       }
       setProducts(parsed);
@@ -639,7 +644,16 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       </div>
       <p className="muted">المنتجات الموجودة حالياً في ملف الاعتماد: {existingCount.toLocaleString("ar")}.</p>
       {discoverySummary && <p className="muted">{discoverySummary}</p>}
-      <p className="muted">فحص المنتجات الجديدة يقارن معرّفات المورد فقط بملف المنتجات المعتمدة على فرع catalog-data. لا يعتمد على تشابه الأسماء، ولا يضيف منتجات تلقائياً. عند الفحص ستظهر النتائج الجديدة وحدها في الجدول؛ حمّل المنتجات المعتمدة مجدداً للعودة إلى قائمتك الحالية.</p>
+      {discoveredPriceChanges.length > 0 && <div className="page-card">
+        <h4>تغييرات أسعار الخدمات الموجودة ({discoveredPriceChanges.length})</h4>
+        <p className="muted">هذه خدمات موجودة بنفس معرّف المورد؛ لم تُصنّف كمنتجات جديدة، ولم يتغير سعرها أو سعر العميل ولم يتم حفظ أي شيء. لمراجعة التحديث الفعلي استخدم زر «تحديث أسعار الخدمات المعتمدة حسب المورد» بشكل منفصل.</p>
+        <div className="table-wrap"><table><thead><tr><th>الخدمة</th><th>معرّف المورد</th><th>السعر السابق</th><th>السعر الحالي</th><th>العملة</th></tr></thead>
+          <tbody>{discoveredPriceChanges.map(change => <tr key={change.id}>
+            <td>{change.name || "بدون اسم"}</td><td>{change.id}</td>
+            <td>{money(change.oldSupplierPrice, "")}</td><td>{money(change.newSupplierPrice, "")}</td><td>{change.currency || "TRY"}</td>
+          </tr>)}</tbody></table></div>
+      </div>}
+      <p className="muted">فحص المنتجات الجديدة يقارن معرّفات المورد فقط بملف المنتجات المعتمدة على فرع catalog-data. ويعرض تغييرات أسعار المعرّفات الموجودة في قائمة منفصلة دون تطبيقها. لا يعتمد على تشابه الأسماء، ولا يضيف منتجات تلقائياً. عند الفحص ستظهر النتائج الجديدة وحدها في الجدول؛ حمّل المنتجات المعتمدة مجدداً للعودة إلى قائمتك الحالية.</p>
       <div className="service-actions">
         <button type="button" disabled={loading || !user} onClick={() => void publishApprovedCatalog()}>{loading ? "جارٍ تحديث كتالوج العملاء..." : "نشر / تحديث الكتالوج للعملاء"}</button>
       </div>

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:49:09.029Z",
+  "updatedAt": "2026-12-13T21:49:26.140Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -4917,30 +4917,6 @@
       ],
       "qtyValues": {
         "min": "10000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "1412",
-      "providerProductId": "1412",
-      "name": "HOKI CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.286904,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.309856,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "Enter player's hands"
-      ],
-      "qtyValues": {
-        "min": "1000",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

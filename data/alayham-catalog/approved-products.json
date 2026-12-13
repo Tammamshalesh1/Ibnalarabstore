@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:48:17.932Z",
+  "updatedAt": "2026-12-13T20:49:38.960Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -39,30 +39,6 @@
         "210930"
       ],
       "storeCategory": "syriate lرصيد"
-    },
-    {
-      "id": "5635",
-      "providerProductId": "5635",
-      "name": "TALK TALK",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.054074,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.0584,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
     },
     {
       "id": "5636",

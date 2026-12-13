@@ -1028,7 +1028,7 @@ export default function App() {
     e.preventDefault();
     if (!user) { setError("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً."); return; }
     if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
-    const submittedTarget = submittedTarget;
+    const submittedTarget = target.trim();
     const submittedSupplierParams = { ...supplierParamValues };
     let targetValue = submittedTarget;
     const isCustomAmount = chosen.allowCustomAmount === true;

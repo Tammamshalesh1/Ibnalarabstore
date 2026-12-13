@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:43:28.992Z",
+  "updatedAt": "2026-12-13T21:43:42.040Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -232,30 +232,6 @@
       "qtyValues": {
         "min": "2500",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5665",
-      "providerProductId": "5665",
-      "name": "BOBO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.003096,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.003344,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

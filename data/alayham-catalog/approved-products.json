@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:58:26.437Z",
+  "updatedAt": "2026-12-13T21:58:44.137Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -4194,30 +4194,6 @@
       ],
       "qtyValues": {
         "min": "10000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "1413",
-      "providerProductId": "1413",
-      "name": "TAALA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.810306,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.87513,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
-      ],
-      "qtyValues": {
-        "min": "3000",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

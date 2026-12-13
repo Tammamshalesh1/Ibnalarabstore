@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:55:52.395Z",
+  "updatedAt": "2026-12-13T21:55:58.096Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -2416,30 +2416,6 @@
       "qtyValues": {
         "min": "15000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "6368",
-      "providerProductId": "6368",
-      "name": "recharge num store",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 65.723744,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 70.981644,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1133",
-      "params": [
-        "Enter the username"
-      ],
-      "qtyValues": {
-        "min": "5",
-        "max": "1000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

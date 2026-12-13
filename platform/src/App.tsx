@@ -243,6 +243,7 @@ export default function App() {
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementMessage, setAnnouncementMessage] = useState("");
   const [dailyCounters, setDailyCounters] = useState({ dateKey: "", deposits: 0, shipments: 0 });
+  const [storeGreeting, setStoreGreeting] = useState("");
   const [istanbulToday, setIstanbulToday] = useState(() => istanbulDayKey());
 
   useEffect(() => {
@@ -251,6 +252,27 @@ export default function App() {
     const timer = window.setInterval(refreshDay, 30000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!user || profile?.role !== "customer" || customerPage !== "home") {
+      setStoreGreeting("");
+      return;
+    }
+    const hourParts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Istanbul", hour: "2-digit", hourCycle: "h23"
+    }).formatToParts(new Date());
+    const hour = Number(hourParts.find(part => part.type === "hour")?.value ?? 0);
+    const customerDisplayName = [profile.customerName, profile.surname]
+      .map(value => String(value || "").trim()).filter(Boolean).join(" ") || String(profile.displayName || "").trim();
+    const greetingName = customerDisplayName ? " يا " + customerDisplayName : "";
+    if (hour >= 5 && hour < 12) {
+      setStoreGreeting("صباح الخير" + greetingName + " 🌹 نورت متجر ابن العرب، نتمنى لك يوماً جميلاً ومليئاً بالخير والنجاح.");
+    } else if (hour >= 12 && hour < 18) {
+      setStoreGreeting("أهلاً وسهلاً" + greetingName + " ☀️ نورت ابن العرب، نتمنى لك وقتاً سعيداً وتجربة تسوق ممتعة.");
+    } else {
+      setStoreGreeting("مساء الخير" + greetingName + " 🌙 سعداء بزيارتك لمتجر ابن العرب، نتمنى لك أمسية سعيدة وتجربة تسوق ممتعة.");
+    }
+  }, [user?.uid, profile?.role, profile?.displayName, profile?.customerName, profile?.surname, customerPage]);
   useEffect(() => {
     if (profile?.role !== "admin") return;
     const applyApiPricingData = (data: Record<string, any>) => {
@@ -2836,6 +2858,7 @@ export default function App() {
       <button type="button" className="link" disabled={busy} onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
+      {profile?.role === "customer" && customerPage === "home" && storeGreeting && <section className="page-card store-greeting" role="status" aria-live="polite"><p>{storeGreeting}</p></section>}
       <section className="global-search-panel" aria-label="البحث العام">
         <label htmlFor="global-site-search">البحث العام في الموقع</label>
         <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={profile?.role === "admin" ? "ابحث عن اسم الخدمة أو أيديها لتعديلها أو تفعيلها أو حذفها..." : "اكتب اسم التطبيق لعرض خدمات الشحن الخاصة به..."} />

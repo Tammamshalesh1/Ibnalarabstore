@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T22:02:04.768Z",
+  "updatedAt": "2026-12-13T22:02:15.824Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1311,30 +1311,6 @@
       ],
       "qtyValues": {
         "min": "1000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5781",
-      "providerProductId": "5781",
-      "name": "YOHOO STAR",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.003274,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.003536,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "10000",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

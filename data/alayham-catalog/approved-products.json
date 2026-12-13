@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:59:54.617Z",
+  "updatedAt": "2026-12-13T22:00:05.779Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1648,30 +1648,6 @@
       "qtyValues": {
         "min": "11000",
         "max": "10000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5797",
-      "providerProductId": "5797",
-      "name": "VILAA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.001979,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.002137,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "40000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

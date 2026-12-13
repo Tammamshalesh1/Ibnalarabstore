@@ -3,6 +3,7 @@ const express = require("express");
 const crypto = require("crypto");
 const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
+const { findNewSupplierProducts } = require("./catalog-discovery");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
@@ -1447,6 +1448,43 @@ app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_r
       currencyDetected: Boolean(currencyInfo.currency)
     });
   } catch (err) { return handleAlayhamError(res, err); }
+});
+
+// Compare the live supplier feed against the approved catalog allowlist.
+// This is a read-only discovery operation: it never writes catalog files or Firestore.
+app.get("/api/admin/alayhamcell/discover", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const [stored, supplierResponse] = await Promise.all([
+      readCatalogFile("approved"),
+      alayhamGet("/client/api/products")
+    ]);
+    const supplierProducts = Array.isArray(supplierResponse) ? supplierResponse
+      : Array.isArray(supplierResponse?.products) ? supplierResponse.products
+      : Array.isArray(supplierResponse?.data) ? supplierResponse.data
+      : Array.isArray(supplierResponse?.items) ? supplierResponse.items : null;
+    if (!supplierProducts) {
+      return res.status(502).json({ ok: false, error: "استجابة المورد لا تحتوي على قائمة منتجات معروفة." });
+    }
+    if (supplierProducts.length > 10000 || stored.payload.products.length > 10000) {
+      return res.status(502).json({ ok: false, error: "تجاوزت قائمة المنتجات الحد الآمن للمقارنة؛ لم يتم حفظ أو تعديل أي شيء." });
+    }
+    const data = findNewSupplierProducts(stored.payload.products, supplierProducts);
+    return res.status(200).json({
+      ok: true,
+      data,
+      approvedCount: stored.payload.products.length,
+      supplierCount: supplierProducts.length,
+      newCount: data.length,
+      source: "live-supplier-vs-approved-allowlist",
+      firestoreAccess: false,
+      saved: false,
+      published: false
+    });
+  } catch (err) {
+    if (err && err.statusCode) return handleAlayhamError(res, err);
+    console.warn("AlayhamCell new-product discovery failed:", err.code || err.name || "Error");
+    return res.status(502).json({ ok: false, error: "تعذر مقارنة كتالوج المورد بالقائمة المعتمدة. لم يتم حفظ أو نشر أي منتج." });
+  }
 });
 
 // Private GitHub-backed catalog drafts and approvals. No Firestore access is used.

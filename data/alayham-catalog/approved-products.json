@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:32:13.956Z",
+  "updatedAt": "2026-12-13T21:36:25.796Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -3283,30 +3283,6 @@
       "qtyValues": {
         "min": "5",
         "max": "1000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5608",
-      "providerProductId": "5608",
-      "name": "4FUN CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.00391,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.004223,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "50000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

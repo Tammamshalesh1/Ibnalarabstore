@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:51:17.874Z",
+  "updatedAt": "2026-12-13T21:51:36.612Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1027,30 +1027,6 @@
       "qtyValues": {
         "min": "1",
         "max": "5000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5719",
-      "providerProductId": "5719",
-      "name": "MAAN CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.017031,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.018393,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

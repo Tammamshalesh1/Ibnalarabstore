@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:56:27.710Z",
+  "updatedAt": "2026-12-13T21:56:45.863Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -328,30 +328,6 @@
       "qtyValues": {
         "min": "500",
         "max": "250000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5676",
-      "providerProductId": "5676",
-      "name": "SALAM CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.000631,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.000681,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "105000",
-        "max": "50000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T13:18:09.181Z",
+  "updatedAt": "2026-12-13T20:43:32.711Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1531,30 +1531,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5710",
-      "providerProductId": "5710",
-      "name": "SO MATCH",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.007893,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.008524,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "أدخل أيدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

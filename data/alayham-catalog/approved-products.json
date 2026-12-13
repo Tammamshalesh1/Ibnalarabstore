@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:47:10.312Z",
+  "updatedAt": "2026-12-13T21:47:25.479Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1219,30 +1219,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5732",
-      "providerProductId": "5732",
-      "name": "Haya Chat",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.969017,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 1.046538,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "250000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

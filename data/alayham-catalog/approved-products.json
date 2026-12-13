@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:04:34.120Z",
+  "updatedAt": "2026-12-13T21:05:29.506Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -85,30 +85,6 @@
       "qtyValues": {
         "min": "2500",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5649",
-      "providerProductId": "5649",
-      "name": "AZAL LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.050512,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.054553,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

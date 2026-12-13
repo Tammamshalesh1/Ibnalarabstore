@@ -41,4 +41,5 @@ export function calculateOrderPricing(args: {
   hasPercentageMarkup: boolean;
   appliedMarkupPercent: number | null;
 };
+export function isValidCatalogSupplierPrice(value: unknown): boolean;
 export function calculateCatalogPrice(supplierPrice: number, markupPercent: number): number;

@@ -46,6 +46,61 @@ const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
 
+// Central request diagnostics: record every failed API response without query strings,
+// request bodies, customer identifiers, IP addresses, or authorization headers.
+app.use((req, res, next) => {
+  const requestId = crypto.randomUUID();
+  const startedAt = Date.now();
+  res.setHeader("X-Request-Id", requestId);
+  res.on("finish", () => {
+    if (res.statusCode < 400) return;
+    const route = req.baseUrl + (req.route?.path || req.path.replace(/\\/[A-Za-z0-9_-]{12,}/g, "/:id"));
+    console.warn("HTTP_REQUEST_FAILURE", JSON.stringify({
+      requestId, method: req.method, route: route.slice(0, 180),
+      status: res.statusCode, durationMs: Date.now() - startedAt
+    }));
+  });
+  next();
+});
+
+const clientErrorRateLimits = new Map();
+function redactDiagnosticText(value, maxLength = 1200) {
+  return String(value ?? "")
+    .replace(/Bearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{8,}\\b/g, "[TOKEN]")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[EMAIL]")
+    .replace(/(https?:\\/\\/[^\\s?]+)\\?[^\\s]*/gi, "$1?[REDACTED]")
+    .slice(0, maxLength);
+}
+
+// Browser diagnostics are forwarded to Render logs; they are never written to Firestore.
+app.post("/api/diagnostics/client-error", (req, res) => {
+  const now = Date.now();
+  const key = String(req.ip || req.socket?.remoteAddress || "unknown").slice(0, 128);
+  const current = clientErrorRateLimits.get(key);
+  if (current && current.resetAt > now && current.count >= 20) {
+    return res.status(429).json({ ok: false });
+  }
+  if (!current || current.resetAt <= now) clientErrorRateLimits.set(key, { count: 1, resetAt: now + 60_000 });
+  else current.count++;
+  if (clientErrorRateLimits.size > 1500) {
+    for (const [entryKey, entry] of clientErrorRateLimits) if (entry.resetAt <= now) clientErrorRateLimits.delete(entryKey);
+  }
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const type = String(body.type || "client_error").replace(/[^a-z0-9_-]/gi, "_").slice(0, 48);
+  console.error("CLIENT_DIAGNOSTIC", JSON.stringify({
+    type,
+    message: redactDiagnosticText(body.message, 1000),
+    stack: redactDiagnosticText(body.stack, 2500),
+    source: redactDiagnosticText(body.source, 240),
+    line: Number.isSafeInteger(body.line) ? body.line : null,
+    column: Number.isSafeInteger(body.column) ? body.column : null,
+    occurredAt: redactDiagnosticText(body.occurredAt, 48),
+    receivedAt: new Date().toISOString()
+  }));
+  return res.status(202).json({ ok: true });
+});
+
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
@@ -2926,6 +2981,29 @@ function startAutomaticAlayhamcellSync() {
     syncAlayhamcellCatalog().catch(err => console.error("Scheduled AlayhamCell sync failed:", err.message));
   }, alayhamSyncIntervalMs);
 }
+
+// Final Express error boundary for synchronous/forwarded route failures.
+app.use((err, req, res, next) => {
+  console.error("EXPRESS_UNHANDLED_ERROR", JSON.stringify({
+    method: req.method,
+    route: String(req.baseUrl + (req.route?.path || req.path)).slice(0, 180),
+    name: redactDiagnosticText(err?.name || "Error", 80),
+    message: redactDiagnosticText(err?.message || "Unhandled server error", 1000),
+    stack: redactDiagnosticText(err?.stack, 2500)
+  }));
+  if (res.headersSent) return next(err);
+  return res.status(500).json({ ok: false, error: "حدث خطأ داخلي. تم تسجيل رقم التشخيص على الخادم." });
+});
+
+// Node's default fatal handling remains intact; this monitor only observes uncaught exceptions.
+process.on("uncaughtExceptionMonitor", (err, origin) => {
+  console.error("PROCESS_UNCAUGHT_EXCEPTION", JSON.stringify({
+    origin: redactDiagnosticText(origin, 80),
+    name: redactDiagnosticText(err?.name || "Error", 80),
+    message: redactDiagnosticText(err?.message || "Uncaught exception", 1000),
+    stack: redactDiagnosticText(err?.stack, 2500)
+  }));
+});
 
 const port = Number(process.env.PORT || 10000);
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));

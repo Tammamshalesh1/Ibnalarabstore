@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:52:48.754Z",
+  "updatedAt": "2026-12-13T21:53:05.444Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -4701,30 +4701,6 @@
       ],
       "qtyValues": {
         "min": "10000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "1417",
-      "providerProductId": "1417",
-      "name": "MOLI STAR",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.302301,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.326485,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "8000",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

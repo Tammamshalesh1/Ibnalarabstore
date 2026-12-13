@@ -1044,7 +1044,16 @@ export default function App() {
     }
 
     let orderStage = "بدء العملية";
-    setBusy(true); setError(""); setNotice("جارٍ التحقق من بيانات الخدمة والحساب...");
+    const isSupplierDirectOrder = chosen.provider === "alayhamcell";
+    setBusy(true); setError("");
+    if (isSupplierDirectOrder) {
+      // Close the purchase dialog immediately; the request continues below.
+      setOrderModalOpen(false);
+      setCustomerPage("orders");
+      setNotice("جار تنفيد الطلب يا غالي");
+    } else {
+      setNotice("جارٍ التحقق من بيانات الخدمة والحساب...");
+    }
     try {
       if (chosen.provider === "alayhamcell") {
         orderStage = "إرسال طلب شراء آمن إلى Render";
@@ -1106,14 +1115,7 @@ export default function App() {
         }
         setTarget(""); setSupplierParamValues({}); setQuantity("1"); setBillingAmount("");
         setSelected(""); setOrderModalOpen(false); setActiveCategory(""); setCustomerPage("orders");
-        setNotice(result.blocked === true
-          ? "تعذر إتمام الطلب حالياً. يرجى المحاولة لاحقاً."
-          : result.supplierStatus === "reject"
-            ? "تعذر إتمام الطلب حالياً. تم تحرير المبلغ المحجوز إلى محفظتك."
-            : "تم تسجيل طلب الشراء وإرساله من الخادم الآمن. حالة الطلب: " +
-            (result.supplierStatus === "accept" ? "أكد المورد إتمام الشحن وتم إكمال الطلب تلقائياً" :
-             result.supplierStatus === "wait" ? "بانتظار تأكيد المورد" : "قيد التحقق من المورد") +
-            ". لن يُعاد إرسال عملية الشراء عند انقطاع الاتصال.");
+
         return;
       }
       // اقرأ أحدث نسخة من مستند الخدمة وملف العميل لتجنب إرسال بيانات قديمة من الواجهة.
@@ -1278,6 +1280,13 @@ export default function App() {
       const code = err?.code ? String(err.code) : "validation";
       const message = err?.message ? String(err.message) : "حدث خطأ غير معروف";
       setNotice("");
+      if (isSupplierDirectOrder) {
+        // Restore the form on a definite/returned failure so the customer can
+        // review the inputs; the saved idempotency key protects uncertain retries.
+        setCustomerPage("home");
+        setSelected(chosen.id);
+        setOrderModalOpen(true);
+      }
       const insufficientFunds =
         message.includes("رصيدك المتاح غير كافٍ") ||
         message.includes("الحد الائتماني المتاح غير كافٍ") ||

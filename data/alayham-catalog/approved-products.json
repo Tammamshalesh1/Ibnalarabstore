@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T22:02:32.693Z",
+  "updatedAt": "2026-12-13T22:02:48.134Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1240,30 +1240,6 @@
       "qtyValues": {
         "min": "1300",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5777",
-      "providerProductId": "5777",
-      "name": "YOPARTI",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.014281,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.015423,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:49:36.269Z",
+  "updatedAt": "2026-12-13T21:49:50.396Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1171,30 +1171,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "1000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5730",
-      "providerProductId": "5730",
-      "name": "IMU CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.007087,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007654,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

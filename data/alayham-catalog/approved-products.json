@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:05:29.506Z",
+  "updatedAt": "2026-12-13T21:06:25.698Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -84,30 +84,6 @@
       ],
       "qtyValues": {
         "min": "2500",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5650",
-      "providerProductId": "5650",
-      "name": "COCCO LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.006458,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.006975,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

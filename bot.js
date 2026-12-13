@@ -74,7 +74,16 @@ function redactDiagnosticText(value, maxLength = 1200) {
 }
 
 // Browser diagnostics are forwarded to Render logs; they are never written to Firestore.
+app.options("/api/diagnostics/client-error", (_req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Vary", "Origin");
+  return res.sendStatus(204);
+});
 app.post("/api/diagnostics/client-error", (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
   const now = Date.now();
   const key = String(req.ip || req.socket?.remoteAddress || "unknown").slice(0, 128);
   const current = clientErrorRateLimits.get(key);

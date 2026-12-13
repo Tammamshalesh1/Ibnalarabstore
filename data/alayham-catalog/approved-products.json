@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:59:44.263Z",
+  "updatedAt": "2026-12-13T21:59:54.617Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -256,30 +256,6 @@
       "qtyValues": {
         "min": "500",
         "max": "250000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5679",
-      "providerProductId": "5679",
-      "name": "UP LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.981113,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 1.059602,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

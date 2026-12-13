@@ -91,6 +91,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [existingCount, setExistingCount] = useState(0);
+  const [discoverySummary, setDiscoverySummary] = useState("");
 
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ar")), [products]);
   const visibleProducts = useMemo(() => products.filter(product => {
@@ -193,6 +194,43 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       setNotice("تم جلب " + parsed.length + " منتجاً مباشرة من المورد. العملة: " + (supplierCurrency || "غير محددة") + " — المصدر: " + currencySource + ". سعر المورد مأخوذ من price، والسعر الأساسي محفوظ منفصلاً من base_price. لم يتم حفظ شيء في Firebase.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر الاتصال بمورّد AlayhamCell.");
+    } finally { setLoading(false); }
+  }
+
+  async function discoverNewSupplierProducts() {
+    if (!user) { setError("سجّل الدخول بحساب المدير أولاً."); return; }
+    setLoading(true); setError(""); setNotice(""); setDiscoverySummary("");
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/discover", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) {
+        throw new Error(result?.error || "تعذر فحص المنتجات الجديدة.");
+      }
+      const parsed = parseProducts(result.data, "TRY");
+      const available = parsed.filter(product => product.id && product.available);
+      setExistingCount(Number(result.approvedCount || 0));
+      setDiscoverySummary("تمت مقارنة " + Number(result.supplierCount || 0).toLocaleString("ar") +
+        " منتجاً لدى المورد مع " + Number(result.approvedCount || 0).toLocaleString("ar") +
+        " منتجاً معتمداً في متجرك.");
+      if (!parsed.length) {
+        setNotice("اكتمل الفحص: لا توجد منتجات جديدة غير موجودة في قائمة الاعتماد. لم يتم حفظ أو نشر أي تغيير.");
+        return;
+      }
+      setProducts(parsed);
+      setSelectedIds(available.map(product => product.id));
+      setProductPercents(Object.fromEntries(parsed.map(product => [product.id, mode === "global" ? globalPercent : ""])));
+      setCustomerPriceOverrides({});
+      setSearch("");
+      setCategory("all");
+      setNotice("اكتشفنا " + parsed.length.toLocaleString("ar") + " منتجاً جديداً، منها " +
+        available.length.toLocaleString("ar") + " متاحاً. تم تحديد المنتجات المتاحة فقط؛ راجعها واضبط هامش الربح ثم اضغط «حفظ التعديلات ونشرها فوراً» لإضافتها. لم تتم إضافة أو نشر أي منتج تلقائياً، ولم تتم قراءة أو كتابة Firestore.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر فحص المنتجات الجديدة.");
     } finally { setLoading(false); }
   }
 
@@ -588,11 +626,14 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       <p className="muted">يجلب الاتصال المباشر المنتجات عبر خادم Render بعد التحقق من هوية المدير وقائمة السماح على الخادم. مفتاح المورد لا يصل إلى المتصفح، ولا تُقرأ مستندات Firestore لهذا التحقق. الجلب للعرض فقط ولا يعتمد المنتجات أو يحفظها.</p>
       <div className="service-actions">
         <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>{loading ? "جارٍ الاتصال بالمورد..." : "جلب كتالوج المورد مباشرة"}</button>
+        <button type="button" className="secondary" disabled={loading || !user} onClick={() => void discoverNewSupplierProducts()}>{loading ? "جارٍ فحص المنتجات..." : "فحص المنتجات الجديدة فقط"}</button>
         <button type="button" className="secondary" disabled={loading || !user} onClick={() => void refreshApprovedPricesFromSupplier()}>{loading ? "جارٍ تحديث الأسعار..." : "تحديث أسعار الخدمات المعتمدة حسب المورد"}</button>
         <label className="secondary small">استيراد ملف كتالوج المورد JSON<input type="file" accept=".json,application/json" onChange={event => { void importSupplierFile(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
         
       </div>
       <p className="muted">المنتجات الموجودة حالياً في ملف الاعتماد: {existingCount.toLocaleString("ar")}.</p>
+      {discoverySummary && <p className="muted">{discoverySummary}</p>}
+      <p className="muted">فحص المنتجات الجديدة يقارن معرّفات المورد فقط بملف المنتجات المعتمدة على فرع catalog-data. لا يعتمد على تشابه الأسماء، ولا يضيف منتجات تلقائياً. عند الفحص ستظهر النتائج الجديدة وحدها في الجدول؛ حمّل المنتجات المعتمدة مجدداً للعودة إلى قائمتك الحالية.</p>
       <div className="service-actions">
         <button type="button" disabled={loading || !user} onClick={() => void publishApprovedCatalog()}>{loading ? "جارٍ تحديث كتالوج العملاء..." : "نشر / تحديث الكتالوج للعملاء"}</button>
       </div>

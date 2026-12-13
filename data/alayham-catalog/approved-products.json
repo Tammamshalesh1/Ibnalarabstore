@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:08:17.951Z",
+  "updatedAt": "2026-12-13T21:13:04.647Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -6214,28 +6214,6 @@
       "qtyValues": {
         "min": "150000",
         "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "4588",
-      "providerProductId": "4588",
-      "name": "SoulStar",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.005254,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.005674,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [],
-      "qtyValues": {
-        "min": "10000",
-        "max": "10000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

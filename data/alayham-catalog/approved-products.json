@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:44:19.014Z",
+  "updatedAt": "2026-12-13T21:44:40.148Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -858,30 +858,6 @@
       ],
       "qtyValues": {
         "min": "10000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5699",
-      "providerProductId": "5699",
-      "name": "DANA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.011086,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.011973,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "5300",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

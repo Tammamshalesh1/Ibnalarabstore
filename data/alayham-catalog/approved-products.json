@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:51:28.307Z",
+  "updatedAt": "2026-12-13T20:52:12.568Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -39,30 +39,6 @@
         "210930"
       ],
       "storeCategory": "syriate lرصيد"
-    },
-    {
-      "id": "5637",
-      "providerProductId": "5637",
-      "name": "OLAMET",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.009391,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.010142,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "50000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
     },
     {
       "id": "5638",

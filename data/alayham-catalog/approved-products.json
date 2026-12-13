@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:46:43.096Z",
+  "updatedAt": "2026-12-13T21:46:55.312Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1195,30 +1195,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "1000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5728",
-      "providerProductId": "5728",
-      "name": "HAMSTER",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.066862,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.072211,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

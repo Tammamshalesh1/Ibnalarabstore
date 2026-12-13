@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:06:25.698Z",
+  "updatedAt": "2026-12-13T21:08:17.951Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -135,30 +135,6 @@
       ],
       "qtyValues": {
         "min": "1500",
-        "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5655",
-      "providerProductId": "5655",
-      "name": "DiMO CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.05878,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.063482,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
         "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:59:14.276Z",
+  "updatedAt": "2026-12-13T21:59:28.675Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -424,30 +424,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5689",
-      "providerProductId": "5689",
-      "name": "TOPTOP CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.004551,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.004915,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "10000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

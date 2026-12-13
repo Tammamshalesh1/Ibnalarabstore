@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:56:26.090Z",
+  "updatedAt": "2026-12-13T20:57:19.592Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -61,30 +61,6 @@
       "qtyValues": {
         "min": "3300",
         "max": "4000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5642",
-      "providerProductId": "5642",
-      "name": "LIGHT CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.018944,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.02046,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "3000",
-        "max": "1000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

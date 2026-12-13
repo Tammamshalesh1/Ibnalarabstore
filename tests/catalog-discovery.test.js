@@ -18,6 +18,7 @@ test("uses stable provider IDs and never product names for matching", () => {
 
 test("supports alternate supplier ID fields and deduplicates live rows", () => {
   assert.equal(supplierProductId({ provider_product_id: 7 }), "7");
+  assert.equal(supplierProductId({ providerProductId: "", id: "24" }), "24");
   const live = [{ product_id: "22", name: "First" }, { id: "22", name: "Duplicate row" }, { sku: "23", name: "Second" }];
   assert.deepEqual(findNewSupplierProducts([], live).map(supplierProductId), ["22", "23"]);
 });

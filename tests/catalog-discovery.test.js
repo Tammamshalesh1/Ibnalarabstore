@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { findNewSupplierProducts, supplierProductId } = require("../catalog-discovery");
+const { findNewSupplierProducts, findSupplierPriceChanges, supplierProductId } = require("../catalog-discovery");
 
 test("detects only supplier IDs absent from the approved allowlist", () => {
   const approved = [{ id: "101", providerProductId: "101" }, { id: "102", providerProductId: "102" }];
@@ -33,6 +33,34 @@ test("does not mutate either input list", () => {
   const beforeApproved = JSON.stringify(approved);
   const beforeLive = JSON.stringify(live);
   findNewSupplierProducts(approved, live);
+  assert.equal(JSON.stringify(approved), beforeApproved);
+  assert.equal(JSON.stringify(live), beforeLive);
+});
+
+test("reports changed prices separately for the same approved supplier ID", () => {
+  const approved = [
+    { providerProductId: "31", id: "31", name: "Same product", supplierPrice: 2.5 },
+    { providerProductId: "32", id: "32", name: "No price change", supplierPrice: 4 },
+    { providerProductId: "33", id: "33", name: "Missing live price", supplierPrice: 1 }
+  ];
+  const live = [
+    { id: "31", name: "Same product", price: 3.25 },
+    { id: "32", name: "No price change", price: 4.0000001 },
+    { id: "33", name: "Missing live price", price: 0 },
+    { id: "34", name: "A genuinely new product", price: 9 }
+  ];
+  assert.deepEqual(findSupplierPriceChanges(approved, live), [{
+    id: "31", name: "Same product", oldSupplierPrice: 2.5, newSupplierPrice: 3.25, currency: "TRY"
+  }]);
+  assert.deepEqual(findNewSupplierProducts(approved, live).map(item => item.id), ["34"]);
+});
+
+test("does not report invalid prices or mutate price comparison inputs", () => {
+  const approved = [{ id: "1", supplierPrice: 2 }];
+  const live = [{ id: "1", price: "not-a-price" }];
+  const beforeApproved = JSON.stringify(approved);
+  const beforeLive = JSON.stringify(live);
+  assert.deepEqual(findSupplierPriceChanges(approved, live), []);
   assert.equal(JSON.stringify(approved), beforeApproved);
   assert.equal(JSON.stringify(live), beforeLive);
 });

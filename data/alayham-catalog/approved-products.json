@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:54:40.504Z",
+  "updatedAt": "2026-12-13T21:54:54.692Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1120,30 +1120,6 @@
       "qtyValues": {
         "min": "8000",
         "max": "10000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5742",
-      "providerProductId": "5742",
-      "name": "PAWA LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.005388,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.005819,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

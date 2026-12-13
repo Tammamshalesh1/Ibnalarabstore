@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:36:25.796Z",
+  "updatedAt": "2026-12-13T21:38:13.528Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -3283,30 +3283,6 @@
       "qtyValues": {
         "min": "5",
         "max": "1000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5615",
-      "providerProductId": "5615",
-      "name": "AHLAN CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.024043,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.025966,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

@@ -92,6 +92,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [loading, setLoading] = useState(false);
   const [existingCount, setExistingCount] = useState(0);
   const [discoverySummary, setDiscoverySummary] = useState("");
+  const [showingDiscoveredProducts, setShowingDiscoveredProducts] = useState(false);
 
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, "ar")), [products]);
   const visibleProducts = useMemo(() => products.filter(product => {
@@ -137,6 +138,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const parsed = parseProducts(payload);
       const pricing = payload?.pricing || {};
       setProducts(parsed);
+      setShowingDiscoveredProducts(false);
       setExistingCount(parsed.length);
       setMode(pricing.mode === "per_product" ? "per_product" : "global");
       setGlobalPercent(pricing.globalProfitPercent == null ? "" : String(pricing.globalProfitPercent));
@@ -188,6 +190,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       if (!parsed.length) throw new Error("اتصل الخادم بالمورد، لكن لم تصل أي منتجات.");
       preserveSelectionAndPricing(parsed);
       setProducts(parsed);
+      setShowingDiscoveredProducts(false);
       const currencySource = result?.currencySource === "api_profile" ? "استجابة الملف الشخصي من API"
         : result?.currencySource === "api_products" ? "استجابة المنتجات من API"
         : result?.currencySource === "account_setting" ? "إعداد عملة الحساب على Render (مبني على الرمز الظاهر بحساب المورد)" : "غير متاح";
@@ -222,6 +225,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         return;
       }
       setProducts(parsed);
+      setShowingDiscoveredProducts(true);
       setSelectedIds(available.map(product => product.id));
       setProductPercents(Object.fromEntries(parsed.map(product => [product.id, mode === "global" ? globalPercent : ""])));
       setCustomerPriceOverrides({});
@@ -503,6 +507,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       if (!response.ok || published?.ok !== true || published?.published !== true) {
         throw new Error(published?.error || "تم حفظ الأسعار لكن تعذر تحديث نسخة العملاء فوراً.");
       }
+      setShowingDiscoveredProducts(false);
       setNotice("تم حفظ تعديلات " + updates.length + " خدمة ونشرها فوراً للعملاء. بقيت بقية الخدمات كما هي. لم تتم قراءة أو كتابة أي بيانات في Firestore.");
     } catch (err) {
       const message = err instanceof Error ? err.message : "حدث خطأ غير متوقع.";
@@ -533,6 +538,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
           )
         : parsed;
       setProducts(displayProducts);
+      setShowingDiscoveredProducts(false);
       setSelectedIds(displayProducts.map(product => product.id).filter(Boolean));
       setProductPercents(Object.fromEntries(displayProducts.map((p: any) => [p.id, p.profitPercent == null ? "" : String(p.profitPercent)])));
       setCustomerPriceOverrides(kind === "approved" ? Object.fromEntries(displayProducts.filter(p => Number.isFinite(p.customerPrice) && Number(p.customerPrice) > 0).map(p => [p.id, String(p.customerPrice)])) : {});
@@ -679,7 +685,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
                 {duplicateNameInfo.get(product.id)!.pricesDiffer ? " — أسعار مختلفة" : " — السعر متطابق"}
               </div>}
               <div className="muted">{product.category} · {product.id || "بلا معرّف"}</div>
-              <button type="button" className="secondary small" disabled={loading || !user || !product.id} onClick={() => void removeApprovedProduct(product)}>إزالة من كتالوج العملاء</button>
+              {!showingDiscoveredProducts && <button type="button" className="secondary small" disabled={loading || !user || !product.id} onClick={() => void removeApprovedProduct(product)}>إزالة من كتالوج العملاء</button>}
             </td>
             <td>{Number.isFinite(product.supplierPrice) ? money(product.supplierPrice, "") : "سعر غير صالح"}</td>
             <td>{product.basePrice != null && Number.isFinite(product.basePrice) ? money(product.basePrice, "") : "غير متوفر من المورد"}</td>

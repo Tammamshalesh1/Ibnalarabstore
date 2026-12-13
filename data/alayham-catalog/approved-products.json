@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:50:12.968Z",
+  "updatedAt": "2026-12-13T21:50:29.063Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1651,30 +1651,6 @@
       "qtyValues": {
         "min": "50000",
         "max": "50000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5766",
-      "providerProductId": "5766",
-      "name": "KESSMET CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.009368,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.010117,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

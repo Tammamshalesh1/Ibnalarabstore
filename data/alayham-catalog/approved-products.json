@@ -1,36 +1,12 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:43:32.711Z",
+  "updatedAt": "2026-12-13T20:46:06.684Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
   },
   "products": [
-    {
-      "id": "5632",
-      "providerProductId": "5632",
-      "name": "SUPER LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.47266,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.510473,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "150",
-        "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
     {
       "id": "5633",
       "providerProductId": "5633",

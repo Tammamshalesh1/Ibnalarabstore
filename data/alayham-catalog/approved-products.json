@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:49:50.396Z",
+  "updatedAt": "2026-12-13T21:50:12.968Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -5470,30 +5470,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "1000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5152",
-      "providerProductId": "5152",
-      "name": "JOYO",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.05520117416939999,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.059617,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

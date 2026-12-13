@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-12T20:42:25.678Z",
+  "updatedAt": "2026-12-13T13:15:24.656Z",
   "products": [
     {
       "id": "5632",
@@ -3769,7 +3769,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.002332,
+      "supplierPrice": 0.002323,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -3832,7 +3832,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.037551,
+      "supplierPrice": 0.037526,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -3853,7 +3853,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.005397,
+      "supplierPrice": 0.005458,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -3916,7 +3916,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.925045,
+      "supplierPrice": 0.932951,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -4021,7 +4021,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.9604659623222221,
+      "supplierPrice": 0.964174,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -4399,7 +4399,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.006220294303212851,
+      "supplierPrice": 0.006244,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -4483,7 +4483,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.367309904122,
+      "supplierPrice": 0.368728,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -4966,7 +4966,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.0068109048699999996,
+      "supplierPrice": 0.00687,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -4987,7 +4987,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.32095,
+      "supplierPrice": 0.004505,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -5095,7 +5095,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.009114,
+      "supplierPrice": 0.009079,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -5326,7 +5326,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.005616,
+      "supplierPrice": 0.005638,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -5924,27 +5924,6 @@
       "qtyValues": {
         "min": "30000",
         "max": "50000000"
-      }
-    },
-    {
-      "id": "5149",
-      "providerProductId": "5149",
-      "name": "SAHRA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.038882,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "6000000"
       }
     },
     {
@@ -6563,7 +6542,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.000892,
+      "supplierPrice": 0.000874,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -6689,7 +6668,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.001073,
+      "supplierPrice": 0.001084,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
@@ -7058,6 +7037,27 @@
       "qtyValues": {
         "min": "30000",
         "max": "3000000"
+      }
+    },
+    {
+      "id": "5149",
+      "providerProductId": "5149",
+      "name": "SAHRA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.038882,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1500",
+        "max": "6000000"
       }
     }
   ]

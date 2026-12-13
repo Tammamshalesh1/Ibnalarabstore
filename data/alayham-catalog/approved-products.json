@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T21:46:06.887Z",
+  "updatedAt": "2026-12-13T21:46:18.347Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -304,30 +304,6 @@
       "qtyValues": {
         "min": "150000",
         "max": "10000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5670",
-      "providerProductId": "5670",
-      "name": "GOLD CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.071584,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.077311,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

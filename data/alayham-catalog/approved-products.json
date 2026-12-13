@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T20:57:19.592Z",
+  "updatedAt": "2026-12-13T20:58:10.091Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -61,30 +61,6 @@
       "qtyValues": {
         "min": "3300",
         "max": "4000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5643",
-      "providerProductId": "5643",
-      "name": "HAKI CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.055307,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.059732,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "2500000"
       },
       "storeCategory": "تطبيقات الدردشه"
     },

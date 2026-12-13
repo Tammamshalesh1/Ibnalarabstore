@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-13T22:02:15.824Z",
+  "updatedAt": "2026-12-13T22:02:32.693Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 8
@@ -1959,30 +1959,6 @@
       ],
       "qtyValues": {
         "min": "15000",
-        "max": "5000000"
-      },
-      "storeCategory": "تطبيقات الدردشه"
-    },
-    {
-      "id": "5619",
-      "providerProductId": "5619",
-      "name": "YOOY CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.005729,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.006187,
-      "profitPercent": 8,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
         "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشه"

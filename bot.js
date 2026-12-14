@@ -846,7 +846,7 @@ function formatOrderNotificationDateTime(value) {
   if (!Number.isFinite(date.getTime())) return { date: "غير متوفر", time: "غير متوفر" };
   return {
     date: new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric" }).format(date),
-    time: new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date)
+    time: new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Istanbul", hour: "numeric", minute: "2-digit", hourCycle: "h12" }).format(date)
   };
 }
 

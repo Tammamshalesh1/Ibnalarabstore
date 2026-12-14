@@ -695,7 +695,7 @@ function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid
     const key = String(rawKey).trim();
     const value = String(rawValue ?? "").trim();
     if (!key || !value) continue;
-    const normalizedReservedKey = key.normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, "");
+    const normalizedReservedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
     if (["qty", "playerid", "orderuuid"].includes(normalizedReservedKey) || isSupplierPlayerIdParam(key)) continue;
     query.set(key, value);
   }

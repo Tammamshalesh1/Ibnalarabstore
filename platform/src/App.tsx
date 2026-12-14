@@ -2900,7 +2900,7 @@ export default function App() {
             </form>
             <p className="muted">قد يطلب Google تأكيد هويتك في نافذة منبثقة. لا تشارك كلمة المرور مع أي شخص.</p>
           </>}
-      </section>
+      </section>}
       {profile?.role === "customer" && customerPage === "home" && storeGreeting && <section className="page-card store-greeting" role="status" aria-live="polite"><p>{storeGreeting}</p></section>}
       <section className="global-search-panel" aria-label="البحث العام">
         <label htmlFor="global-site-search">البحث العام في الموقع</label>

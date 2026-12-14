@@ -866,14 +866,14 @@ app.post("/api/notifications/order", async (req, res) => {
       return res.status(403).json({ ok: false, error: "Only newly created manual orders can trigger notifications." });
     }
     const orderDateTime = formatOrderNotificationDateTime(order.createdAt);
-    const message = "📦 <b>طلب شحن خدمة جديد</b>\\nرقم الطلب: <b>" + escapeHtml(order.displayId || orderId) +
-      "</b>\\nالخدمة: " + escapeHtml(order.serviceName || "غير محددة") +
-      "\\nالعميل: " + escapeHtml(order.customerName || decoded.uid) +
-      "\\nالكمية: " + escapeHtml(order.quantity ?? "—") +
-      "\\nالمعرّف / الحساب: " + escapeHtml(order.target || "—") +
-      "\\nالقيمة: <b>" + formatMoney(order.amount, order.currency) + "</b>" +
-      "\\n📅 التاريخ: " + escapeHtml(orderDateTime.date) +
-      "\\n🕒 الوقت: " + escapeHtml(orderDateTime.time) + " (توقيت تركيا)";
+    const message = "📦 <b>طلب شحن خدمة جديد</b>\nرقم الطلب: <b>" + escapeHtml(order.displayId || orderId) +
+      "</b>\nالخدمة: " + escapeHtml(order.serviceName || "غير محددة") +
+      "\nالعميل: " + escapeHtml(order.customerName || decoded.uid) +
+      "\nالكمية: " + escapeHtml(order.quantity ?? "—") +
+      "\nالمعرّف / الحساب: " + escapeHtml(order.target || "—") +
+      "\nالقيمة: <b>" + formatMoney(order.amount, order.currency) + "</b>" +
+      "\n📅 التاريخ: " + escapeHtml(orderDateTime.date) +
+      "\n🕒 الوقت: " + escapeHtml(orderDateTime.time) + " (توقيت تركيا)";
     await sendEventNotification("order_" + orderId, message);
     return res.status(200).json({ ok: true });
   } catch (err) {
@@ -1167,14 +1167,14 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     }
     try {
       await sendEventNotification("order_" + requestId,
-        "📦 <b>طلب شحن خدمة جديد</b>\\nرقم الطلب: <b>" + escapeHtml(prepared.displayId || requestId) +
-        "</b>\\nالخدمة: " + escapeHtml(prepared.serviceName) +
-        "\\nالعميل: " + escapeHtml(prepared.customerName) +
-        "\\nالكمية: " + escapeHtml(prepared.quantity ?? "—") +
-        "\\nالمعرّف / الحساب: " + escapeHtml(prepared.target || "—") +
-        "\\nالقيمة: <b>" + formatMoney(prepared.amount, prepared.currency) + "</b>" +
-        "\\n📅 التاريخ: " + escapeHtml(formatOrderNotificationDateTime(prepared.createdAt).date) +
-        "\\n🕒 الوقت: " + escapeHtml(formatOrderNotificationDateTime(prepared.createdAt).time) + " (توقيت تركيا)");
+        "📦 <b>طلب شحن خدمة جديد</b>\nرقم الطلب: <b>" + escapeHtml(prepared.displayId || requestId) +
+        "</b>\nالخدمة: " + escapeHtml(prepared.serviceName) +
+        "\nالعميل: " + escapeHtml(prepared.customerName) +
+        "\nالكمية: " + escapeHtml(prepared.quantity ?? "—") +
+        "\nالمعرّف / الحساب: " + escapeHtml(prepared.target || "—") +
+        "\nالقيمة: <b>" + formatMoney(prepared.amount, prepared.currency) + "</b>" +
+        "\n📅 التاريخ: " + escapeHtml(formatOrderNotificationDateTime(prepared.createdAt).date) +
+        "\n🕒 الوقت: " + escapeHtml(formatOrderNotificationDateTime(prepared.createdAt).time) + " (توقيت تركيا)");
     } catch (notificationError) {
       // Notification failure must never prevent the actual supplier dispatch.
       console.warn("Telegram order event notification failed:", notificationError.code || notificationError.message);
@@ -2407,7 +2407,7 @@ if (bot) {
       const authUsers = await collectAuthUsers();
       lines.push("Firebase Auth users: " + authUsers.length);
       lines.push("لم يتم تعديل أو حذف أي بيانات.");
-      await ctx.reply(lines.join("\\n"));
+      await ctx.reply(lines.join("\n"));
     } catch (err) {
       console.error("Store audit failed:", err.stack || err.message);
       await ctx.reply("فشل الجرد: " + String(err.code || err.message).slice(0, 300));
@@ -2462,7 +2462,7 @@ if (bot) {
         lines.push("");
       }
       lines.push("لم يتم تعديل أو حذف أي بيانات.");
-      const message = lines.join("\\n");
+      const message = lines.join("\n");
       for (let i = 0; i < message.length; i += 3500) {
         await ctx.reply(message.slice(i, i + 3500));
       }

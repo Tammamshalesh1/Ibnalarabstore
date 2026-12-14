@@ -1840,7 +1840,10 @@ const PROTECTED_COLLECTIONS_FOR_AUDIT = [
   "publicStats", "counters", "counterMetadata"
 ];
 
-app.get("/api/admin/services/deletion/count", requireStoreAdmin, async (_req, res) => {
+app.get("/api/admin/services/deletion/count", (req, res, next) => {
+  if (CATALOG_OPERATIONS_PAUSED) return res.status(423).json({ ok: false, paused: true, error: "عمليات الكتالوج والحذف متوقفة لحماية بيانات المتجر وحصة Firebase." });
+  next();
+}, requireStoreAdmin, async (_req, res) => {
   if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
   if (!ensureTargetFirebaseProject(res)) return;
   try {
@@ -1859,7 +1862,10 @@ app.get("/api/admin/services/deletion/count", requireStoreAdmin, async (_req, re
   }
 });
 
-app.post("/api/admin/services/deletion/direct", requireStoreAdmin, async (req, res) => {
+app.post("/api/admin/services/deletion/direct", (req, res, next) => {
+  if (CATALOG_OPERATIONS_PAUSED) return res.status(423).json({ ok: false, paused: true, error: "حذف الخدمات متوقف أثناء حماية الكتالوج وحصة Firebase." });
+  next();
+}, requireStoreAdmin, async (req, res) => {
   if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
   if (!ensureTargetFirebaseProject(res)) return;
   const expectedCount = Number(req.body?.expectedCount);

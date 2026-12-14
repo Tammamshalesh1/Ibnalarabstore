@@ -857,29 +857,95 @@ export default function App() {
     return service ? { ...service, price: getEffectiveUserServicePrice(service) } : undefined;
   }, [services, selected, profile?.customPrices, profile?.customMarkupPercent, profile?.customServiceMarkupPercents]);
 
-  const getOrderPreviewTotal = (service: Service, quantityValue: string, amountValue: string) => {
-    if (service.allowCustomAmount) {
-      const amount = Number(amountValue);
-      if (!Number.isFinite(amount) || amount <= 0) return Number(service.serviceFee ?? 0);
-      const rawService = services.find(item => item.id === service.id) || service;
-      return calculateOrderPricing({
-        service: rawService,
-        profile,
-        serviceId: service.id,
-        quantity: 1,
-        requestedAmount: amount
-      }).total;
+  const getQuantityValidationError = (service: Service, rawValue: string) => {
+    const value = rawValue.trim();
+    if (!value) return "";
+    const parsed = Number(value);
+    if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 100000000) {
+      return "أدخل كمية صحيحة من 1 إلى 100000000.";
     }
-    const rawService = services.find(item => item.id === service.id) || service;
-    const pricedService = service.provider === "alayhamcell"
-      ? { ...service, provider: "manual" }
-      : rawService;
-    return calculateOrderPricing({
-      service: pricedService,
-      profile: service.provider === "alayhamcell" ? {} : profile,
-      serviceId: service.id,
-      quantity: Math.max(1, Number(quantityValue) || 1)
-    }).total;
+    if (service.provider === "alayhamcell") {
+      const options = service.supplierQtyValues;
+      if (Array.isArray(options) && !options.some((option: any) => Number(option) === parsed)) {
+        return "هذه الكمية غير متاحة لهذه الخدمة. اختر إحدى الكميات المحددة.";
+      }
+      if (options && typeof options === "object" && !Array.isArray(options)) {
+        const min = Number(options.min ?? 1);
+        const max = Number(options.max ?? min);
+        if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min) {
+          if (parsed < min) return "الحد الأدنى لهذه الخدمة هو " + min.toLocaleString("ar") + ".";
+          if (parsed > max) return "الحد الأعلى لهذه الخدمة هو " + max.toLocaleString("ar") + ".";
+        }
+      } else if (!options && parsed !== 1) {
+        return "هذه الخدمة تقبل كمية واحدة فقط.";
+      }
+    }
+    return "";
+  };
+
+  const quantityValidationError = chosen && orderModalOpen && !chosen.allowCustomAmount
+    ? getQuantityValidationError(chosen, quantity)
+    : "";
+  const customAmountValidationError = chosen?.allowCustomAmount && orderModalOpen && billingAmount.trim()
+    ? (!Number.isFinite(Number(billingAmount)) || Number(billingAmount) < Number(chosen.minimumOrderAmount ?? 500) || Number(billingAmount) > 100000000
+      ? "أدخل مبلغاً صحيحاً بين الحد الأدنى والحد الأعلى المسموح."
+      : "")
+    : "";
+  const checkoutInputInvalid = Boolean(
+    chosen && (chosen.allowCustomAmount
+      ? !billingAmount.trim() || Boolean(customAmountValidationError)
+      : !quantity.trim() || Boolean(quantityValidationError))
+  );
+
+  const getOrderPreviewTotal = (service: Service, quantityValue: string, amountValue: string) => {
+    const fallbackTotal = Number.isFinite(Number(service.serviceFee)) ? Number(service.serviceFee) : 0;
+    try {
+      if (service.allowCustomAmount) {
+        const amount = Number(amountValue);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return fallbackTotal;
+        const rawService = services.find(item => item.id === service.id) || service;
+        return calculateOrderPricing({
+          service: rawService,
+          profile,
+          serviceId: service.id,
+          quantity: 1,
+          requestedAmount: amount
+        }).total;
+      }
+
+      // The preview runs during React render, while the customer may temporarily
+      // enter an empty, fractional, negative, or oversized value. Never pass an
+      // invalid input to the strict pricing function from render.
+      const previewQuantity = Number(quantityValue);
+      if (!Number.isSafeInteger(previewQuantity) || previewQuantity < 1 || previewQuantity > 100000000) {
+        return fallbackTotal;
+      }
+      if (service.provider === "alayhamcell") {
+        const options = service.supplierQtyValues;
+        if (Array.isArray(options) && !options.some((value: any) => Number(value) === previewQuantity)) return fallbackTotal;
+        if (options && typeof options === "object" && !Array.isArray(options)) {
+          const min = Number(options.min ?? 1);
+          const max = Number(options.max ?? min);
+          if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 1 || max < min ||
+              previewQuantity < min || previewQuantity > max) return fallbackTotal;
+        }
+        if (!options && previewQuantity !== 1) return fallbackTotal;
+      }
+
+      const rawService = services.find(item => item.id === service.id) || service;
+      const pricedService = service.provider === "alayhamcell"
+        ? { ...service, provider: "manual" }
+        : rawService;
+      return calculateOrderPricing({
+        service: pricedService,
+        profile: service.provider === "alayhamcell" ? {} : profile,
+        serviceId: service.id,
+        quantity: previewQuantity
+      }).total;
+    } catch {
+      // A malformed legacy service record must not crash the entire storefront.
+      return fallbackTotal;
+    }
   };
 
   async function enablePushNotifications() {
@@ -3172,13 +3238,15 @@ export default function App() {
                 <form onSubmit={createOrder} className="order-modal-form">
                   <div className="order-modal-summary">
                     <label><span>الإجمالي</span><strong>{money(getOrderPreviewTotal(chosen, quantity, billingAmount),chosen.currency)}</strong></label>
-                    {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??500} max="100000000" step="0.01" value={billingAmount} onChange={e=>setBillingAmount(e.target.value)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>setQuantity(e.target.value)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} required /></label>}
+                    {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??500} max="100000000" step="0.01" value={billingAmount} onChange={e=>{setBillingAmount(e.target.value);setError("");}} aria-invalid={Boolean(customAmountValidationError)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>{setQuantity(e.target.value);setError("");}} aria-invalid={Boolean(quantityValidationError)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step="1" value={quantity} onChange={e=>{setQuantity(e.target.value);setError("");}} aria-invalid={Boolean(quantityValidationError)} required /></label>}
                   </div>
                   {!chosen.allowCustomAmount && <p className="order-modal-hint">سعر الوحدة: {unitMoney(chosen.price/(chosen.packageQuantity??1),chosen.currency)} · رسوم الخدمة: {money(Number(chosen.serviceFee??0),chosen.currency)}</p>}{chosen.currency === "TRY" && exchangeRates && Number(exchangeRates.usdToTry) > 0 && <p className="order-modal-hint">القيمة التقريبية بالدولار: {money((getOrderPreviewTotal(chosen, quantity, billingAmount))/exchangeRates.usdToTry,"USD")} · إذا لم يكفِ رصيد الليرة وكان رصيد الدولار متاحاً، سيُخصم المبلغ المحوّل بالدولار وفق سعر الصرف المحفوظ.</p>}
                   <div className="service-terms-inline"><p><b>وقت التنفيذ المتوقع:</b> {chosen.estimatedTime || "غير محدد بعد؛ اسأل الإدارة قبل تأكيد الطلب."}</p><p><b>سياسة الاسترداد:</b> {chosen.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة. تواصل مع الإدارة قبل الطلب."}</p></div>
                   {Array.isArray(chosen.supplierParams) && chosen.supplierParams.length > 0 ? chosen.supplierParams.map((param: string) => <label className="order-target-field" key={param}>{param}<input value={supplierParamValues[param] || ""} onChange={e=>setSupplierParamValues(current=>({ ...current, [param]: e.target.value }))} placeholder={"أدخل " + param} required /></label>) : <label className="order-target-field"><input value={target} onChange={e=>setTarget(e.target.value)} placeholder={chosen.allowCustomAmount?"أدخل رقم الهاتف أو رقم الاشتراك / الفاتورة":chosen.provider === "alayhamcell"?"بيانات إضافية (إن لزمت)":"يرجى إدخال معرّف الـ ID المستخدم"} required={chosen.provider !== "alayhamcell"} /></label>}
-                  {error && <p className="error">{error}</p>}
-                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy}>{busy?"جارٍ الإرسال...":chosen.provider === "alayhamcell" ? "شراء مباشر" : "إرسال الطلب"}</button></div>
+                  {quantityValidationError && <p className="error" role="alert" aria-live="polite">{quantityValidationError}</p>}
+                  {customAmountValidationError && <p className="error" role="alert" aria-live="polite">{customAmountValidationError}</p>}
+                  {error && <p className="error" role="alert">{error}</p>}
+                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy || checkoutInputInvalid}>{busy?"جارٍ الإرسال...":chosen.provider === "alayhamcell" ? "شراء مباشر" : "إرسال الطلب"}</button></div>
                   <div className="order-modal-foot"><span className="order-auto-dot">●</span><b>{chosen.provider === "alayhamcell" ? "شراء مباشر آمن عبر المورد" : "طلب يدوي: تراجعه الإدارة قبل التنفيذ"}</b></div>
                 </form>
               </section>

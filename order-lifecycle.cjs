@@ -334,20 +334,23 @@ function normalizeSupplierParamKey(key) {
     .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
+const SUPPLIER_PLAYER_ID_PARAM_KEYS = new Set([
+  "playerid", "userid", "uid",
+  "الايدي", "الاي دي", "معرفاللاعب", "رقماللاعب",
+  "معرفالمستخدم", "رقمالمستخدم"
+].map(normalizeSupplierParamKey));
+
+function isSupplierPlayerIdParam(key) {
+  return SUPPLIER_PLAYER_ID_PARAM_KEYS.has(normalizeSupplierParamKey(key));
+}
+
 function resolveSupplierPlayerId(target, params = {}) {
   const explicitTarget = String(target || "").trim();
   if (explicitTarget) return explicitTarget;
 
-  // Supplier product definitions may label the player/user identifier in
-  // Arabic (e.g. "الآيدي") rather than the generic playerId/USER_ID field.
-  // Normalize key spelling only; never guess from arbitrary parameter values.
-  const acceptedKeys = new Set([
-    "playerid", "userid", "uid",
-    "الايدي", "الاي دي", "معرفاللاعب", "رقماللاعب",
-    "معرفالمستخدم", "رقمالمستخدم"
-  ].map(normalizeSupplierParamKey));
+  // Resolve known player/user ID labels without modifying the supplied value.
   for (const [key, rawValue] of Object.entries(params || {})) {
-    if (!acceptedKeys.has(normalizeSupplierParamKey(key))) continue;
+    if (!isSupplierPlayerIdParam(key)) continue;
     const value = String(rawValue ?? "").trim();
     if (value) return value;
   }
@@ -369,6 +372,7 @@ module.exports = {
   planOrderSettlement,
   shouldDispatchSupplierOrder,
   resolveSupplierPlayerId,
+  isSupplierPlayerIdParam,
   buildSupplierStatusLookup,
   istanbulDayKey
 };

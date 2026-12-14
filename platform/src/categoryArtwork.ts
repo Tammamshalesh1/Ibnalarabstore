@@ -1,8 +1,3 @@
-import chatAppsImage from "../../public/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٣٣٠_806.png";
-import mtnBalanceImage from "../../public/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٣٠٤_734.png";
-import chatSectionImage from "../../public/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٤٠٣_832.png";
-import syriatelBalanceImage from "../../public/images/categories/nWTy9D1VS3YDra1DmgyyOTOQcJS7Th1SWflz42C8tZGm0BEXdUanuNCwV-vijiJ9wK3GRy9Mgnzuzklhr1DAEFKhtVzZ8bzdCZAGy9sax7HTGM8tgezu8MST98uc0wESafAud18-XpZMpZ2hehgRaGlDOTfo1ZbuwBcPm0RpxAh9pebykJKSvZ4Aoj1cP9lc.jpeg";
-import yaahlanChatImage from "../../public/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٤١٧_657.png";
 
 type Art = { colors: [string,string,string,string]; icon: string; accent: string };
 
@@ -44,6 +39,8 @@ const uploadedCategoryArtwork: Record<string, string> = {
 };
 
 export function getCategoryArtwork(category: string): string {
+  const uploadedImage = uploadedCategoryArtwork[String(category || "").trim().toLocaleLowerCase("ar")];
+  if (uploadedImage) return uploadedImage;
   const uploadedImage = uploadedCategoryArtwork[String(category || "").trim().toLocaleLowerCase("ar")];
   if (uploadedImage) return uploadedImage;
   const design = designs[category] || { colors:["#142b3a","#416b8c","#a6d9f4","#e4f6ff"], accent:"#b7e4ff", icon:'<rect x="112" y="112" width="176" height="176" rx="42"/><path d="M150 200h100M200 150v100"/>' };

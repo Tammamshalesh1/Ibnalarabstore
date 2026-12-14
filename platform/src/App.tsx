@@ -1088,6 +1088,30 @@ export default function App() {
     if (isCustomAmount ? (!Number.isFinite(requestedAmount) || requestedAmount < Number(chosen.minimumOrderAmount ?? 500) || requestedAmount > 100000000) : (!Number.isSafeInteger(qty) || qty < 1 || qty > 100000000)) {
       setError(isCustomAmount ? "أدخل مبلغاً صحيحاً لا يقل عن الحد الأدنى المعروض." : "أدخل كمية صحيحة من 1 إلى 100000000."); return;
     }
+    // Validate supplier quantity options before closing the checkout modal or
+    // contacting the order endpoint. The server repeats this check as authority.
+    if (chosen.provider === "alayhamcell" && !isCustomAmount) {
+      const qtyOptions = chosen.supplierQtyValues;
+      if (Array.isArray(qtyOptions)) {
+        const options = qtyOptions.map((value: any) => Number(value));
+        if (!options.includes(qty)) {
+          setError("الكمية التي أدخلتها غير متاحة لهذه الخدمة. اختر إحدى الكميات المحددة في القائمة.");
+          return;
+        }
+      } else if (qtyOptions && typeof qtyOptions === "object") {
+        const min = Number(qtyOptions.min ?? 1);
+        const max = Number(qtyOptions.max ?? min);
+        if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min &&
+            (qty < min || qty > max)) {
+          setError("الكمية غير مسموحة لهذه الخدمة. الحد الأدنى " + min.toLocaleString("ar") +
+            " والحد الأعلى " + max.toLocaleString("ar") + ".");
+          return;
+        }
+      } else if (qty !== 1) {
+        setError("هذه الخدمة تقبل كمية واحدة فقط.");
+        return;
+      }
+    }
     if (!targetValue && chosen.provider !== "alayhamcell") { setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب."); return; }
     if (chosen.provider === "alayhamcell") {
       const requiredSupplierParams = Array.isArray(chosen.supplierParams)

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-14T21:34:09.306Z",
+  "updatedAt": "2026-12-14T21:34:22.478Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 20
@@ -5515,29 +5515,6 @@
       "qtyValues": {
         "min": "1500",
         "max": "6000000"
-      }
-    },
-    {
-      "id": "4635",
-      "providerProductId": "4635",
-      "name": "sham cash",
-      "nameAr": "",
-      "category": "Balances",
-      "imageUrl": "",
-      "supplierPrice": 64.59336,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 77.512032,
-      "profitPercent": 20,
-      "available": true,
-      "productType": "amount",
-      "parentId": "705",
-      "params": [
-        "Enter wallet address"
-      ],
-      "qtyValues": {
-        "min": "20",
-        "max": "5000"
       }
     },
     {

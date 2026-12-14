@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const {
   planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus,
   extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, planSupplierStatusTransition,
-  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup, istanbulDayKey
+  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, istanbulDayKey
 } = require("../order-lifecycle.cjs");
 
 const wallet = () => ({
@@ -329,6 +329,15 @@ test("supplier successful/completed result words normalize to accepted", () => {
 test("Istanbul day key uses Turkey local calendar date across UTC midnight", () => {
   assert.equal(istanbulDayKey(new Date("2026-12-11T21:30:00.000Z")), "2026-12-12");
   assert.equal(istanbulDayKey(new Date("2026-12-11T20:30:00.000Z")), "2026-12-11");
+});
+
+test("supplier playerId aliases are excluded from extra supplier parameters", () => {
+  for (const key of ["playerId", "player_id", "USER_ID", "uid", "الآيدي", "معرف اللاعب", "رقم المستخدم"]) {
+    assert.equal(isSupplierPlayerIdParam(key), true, key);
+  }
+  for (const key of ["server", "zone", "email", "package_id"]) {
+    assert.equal(isSupplierPlayerIdParam(key), false, key);
+  }
 });
 
 test("supplier playerId resolves Arabic player/user ID parameter labels", () => {

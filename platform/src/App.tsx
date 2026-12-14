@@ -78,7 +78,7 @@ const mainStoreCategories = ["شحن الألعاب", "رصيد MTN", "رصيد 
 const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string; provider?: string }) => {
   const searchableValue = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
   if (/(syriatel|سيريتل|سيرياتيل)/i.test(searchableValue)) return "رصيد Syriatel";
-  if (/(\\bmtn\\b|ام\\s*تي\\s*ان|إم\\s*تي\\s*إن)/i.test(searchableValue)) return "رصيد MTN";
+  if (/(\bmtn\b|ام\s*تي\s*ان|إم\s*تي\s*إن)/i.test(searchableValue)) return "رصيد MTN";
   // Supplier categories are authoritative only in approved-catalog mode.
   // Keep the legacy category mapping unchanged when that mode is not enabled.
   if (APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell") {

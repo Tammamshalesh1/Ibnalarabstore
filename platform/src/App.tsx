@@ -50,9 +50,9 @@ type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string;
 function ServiceArtwork({ name, category = "", className = "" }: ServiceArtworkProps) {
   return <img className={className} src={makeLocalServiceArtwork(name, category)} alt={name} loading="eager" decoding="sync" />;
 }
-type CategoryArtworkProps = { name: string; imageUrl?: string };
-function CategoryArtwork({ name }: CategoryArtworkProps) {
-  return <img src={getCategoryArtwork(name)} alt={name} loading="eager" decoding="sync" fetchPriority="high" />;
+type CategoryArtworkProps = { name: string; imageUrl?: string; displayName?: string };
+function CategoryArtwork({ name, displayName }: CategoryArtworkProps) {
+  return <img src={getCategoryArtwork(name, displayName)} alt={displayName || name} loading="eager" decoding="sync" fetchPriority="high" />;
 }
 
 const istanbulDayKey = (date = new Date()) => {
@@ -3111,7 +3111,7 @@ export default function App() {
         <div className="category-grid admin-category-grid">
           <button type="button" className="category-card" onClick={() => setAdminCategoryModal("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة · فتح الخدمات</span></button>
           {adminServiceGroups.map(group => <button type="button" className="category-card" key={group.category} onClick={() => setAdminCategoryModal(group.category)}>
-            <span className="category-image">{group.category === "غير مصنف" ? "?" : <CategoryArtwork name={group.category} imageUrl={categoryImages[group.category]} />}</span>
+            <span className="category-image">{group.category === "غير مصنف" ? "?" : <CategoryArtwork name={group.category} displayName={categoryLabel(group.category)} imageUrl={categoryImages[group.category]} />}</span>
             <strong>{categoryLabel(group.category)}</strong><span className="category-open-hint">{group.services.length} خدمة · فتح الخدمات</span>
           </button>)}
         </div>
@@ -3218,7 +3218,7 @@ export default function App() {
           {!activeCategory ? <>
             <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>{profile?.role === "admin" ? "وضع المتجر — الطلبات من حساب المدير ومحفظته" : "اختر القسم المناسب لطلب خدمتك"}</p></div>{profile?.role === "admin" && <button type="button" className="secondary small" onClick={() => {setAdminTab("services");setActiveCategory("");}}>العودة إلى لوحة الإدارة</button>}</div>
             <div className="category-grid">{visibleStoreCategories.map(category => <button type="button" className="category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
-              <span className="category-image"><CategoryArtwork name={category} imageUrl={categoryImages[category]} /></span><strong>{categoryLabel(category)}</strong><span className="category-open-hint">عرض الخدمات ←</span>
+              <span className="category-image"><CategoryArtwork name={category} displayName={categoryLabel(category)} imageUrl={categoryImages[category]} /></span><strong>{categoryLabel(category)}</strong><span className="category-open-hint">عرض الخدمات ←</span>
             </button>)}</div>
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelectedSearchApp(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{selectedSearchApp || categoryLabel(activeCategory)}</h3><p className="muted">{selectedSearchApp ? "خدمات الشحن الخاصة بهذا التطبيق فقط" : "الخدمات المتاحة ضمن هذا القسم فقط"}</p></div>

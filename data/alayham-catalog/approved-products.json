@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-14T21:34:22.478Z",
+  "updatedAt": "2026-12-14T21:36:07.259Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 20
@@ -5516,57 +5516,6 @@
         "min": "1500",
         "max": "6000000"
       }
-    },
-    {
-      "id": "6374",
-      "providerProductId": "6374",
-      "name": "SYRIATEL",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": 0.529407,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.635288,
-      "profitPercent": 20,
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "1134",
-      "params": [
-        "ادخل رقم الهاتف"
-      ],
-      "qtyValues": [
-        "1.92",
-        "2.88",
-        "20.19",
-        "25.96",
-        "40.38",
-        "45.19",
-        "52.88",
-        "62.5",
-        "77.88",
-        "81.73",
-        "96.15",
-        "100.96",
-        "115.38",
-        "125",
-        "144.23",
-        "163.46",
-        "183.65",
-        "240.38",
-        "288.46",
-        "370.19",
-        "432.69",
-        "576.92",
-        "625",
-        "721.15",
-        "769.23",
-        "951.92",
-        "1057.69",
-        "1923.07",
-        "2115.38",
-        "2403.84"
-      ]
     },
     {
       "id": "814",

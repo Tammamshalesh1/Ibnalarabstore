@@ -66,6 +66,7 @@ jobs:
         run: npm run build
         env:
           VITE_APPROVED_CATALOG_MODE_ENABLED: "true"
+          VITE_RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ secrets.APP_CHECK_SITE_KEY }}
 
       - name: Authenticate to Google Cloud
         if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && (inputs.deploy_production == true || inputs.deploy_hosting_only == true)) }}

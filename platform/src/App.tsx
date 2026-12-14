@@ -1,7 +1,7 @@
 import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { calculateCatalogPrice, calculateOrderPricing, calculateServicePackagePrice } from "../../shared/pricing-core.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createUserWithEmailAndPassword, getAdditionalUserInfo, GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
+import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
@@ -103,7 +103,9 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [mode, setMode] = useState<"login" | "register">("register");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminPasswordConfirm, setAdminPasswordConfirm] = useState("");
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -989,6 +991,33 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+
+  async function linkAdminEmailPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user || user.uid !== "MSch8kbQtcbJd8bZwZUyMqIahcs2" || user.email?.toLowerCase() !== "tammamshalesh1@gmail.com" || profile?.role !== "admin") {
+      setError("هذه العملية متاحة لحساب المدير المحدد فقط.");
+      return;
+    }
+    if (adminPassword.length < 6) { setError("كلمة المرور يجب ألا تقل عن 6 أحرف."); return; }
+    if (adminPassword !== adminPasswordConfirm) { setError("تأكيد كلمة المرور غير مطابق."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const googleProvider = new GoogleAuthProvider();
+      googleProvider.setCustomParameters({ prompt: "select_account" });
+      await reauthenticateWithPopup(user, googleProvider);
+      const emailCredential = EmailAuthProvider.credential(user.email, adminPassword);
+      const linkedCredential = await linkWithCredential(user, emailCredential);
+      setUser(linkedCredential.user);
+      setAdminPassword("");
+      setAdminPasswordConfirm("");
+      setNotice("تم ربط البريد وكلمة المرور بحساب المدير الحالي بنجاح. بقي UID والصلاحيات كما هي.");
+    } catch (authError) {
+      const code = (authError as { code?: string })?.code;
+      if (code === "auth/provider-already-linked") setError("مزود البريد وكلمة المرور مرتبط بهذا الحساب بالفعل.");
+      else if (code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") setError("هذا البريد مرتبط بحساب Firebase آخر. لم يتم دمج الحسابات أو تغيير أي بيانات.");
+      else setError(getAuthErrorMessage(authError));
+    } finally { setBusy(false); }
+  }
 
   async function saveCustomerProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -2858,6 +2887,20 @@ export default function App() {
       <button type="button" className="link" disabled={busy} onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
+      {profile?.role === "admin" && user.uid === "MSch8kbQtcbJd8bZwZUyMqIahcs2" && user.email?.toLowerCase() === "tammamshalesh1@gmail.com" && <section className="page-card">
+        <h3>إعداد الدخول بالبريد وكلمة المرور</h3>
+        {user.providerData.some(provider => provider.providerId === "password")
+          ? <p className="notice" role="status">البريد وكلمة المرور مرتبطان بهذا الحساب بالفعل. يمكنك تسجيل الخروج والدخول بالبريد وكلمة المرور.</p>
+          : <>
+            <p className="muted">أنت مسجل الدخول بحساب Google الحالي. أضف كلمة مرور لربط مزود Password بنفس حساب Firebase دون إنشاء حساب جديد أو تغيير UID أو صلاحيات المدير.</p>
+            <form onSubmit={linkAdminEmailPassword}>
+              <label>كلمة المرور الجديدة<input type="password" autoComplete="new-password" minLength={6} value={adminPassword} onChange={e => setAdminPassword(e.target.value)} required /></label>
+              <label>تأكيد كلمة المرور<input type="password" autoComplete="new-password" minLength={6} value={adminPasswordConfirm} onChange={e => setAdminPasswordConfirm(e.target.value)} required /></label>
+              <button disabled={busy || !adminPassword || !adminPasswordConfirm}>{busy ? "جارٍ ربط كلمة المرور..." : "ربط البريد وكلمة المرور بحسابي"}</button>
+            </form>
+            <p className="muted">قد يطلب Google تأكيد هويتك في نافذة منبثقة. لا تشارك كلمة المرور مع أي شخص.</p>
+          </>}
+      </section>
       {profile?.role === "customer" && customerPage === "home" && storeGreeting && <section className="page-card store-greeting" role="status" aria-live="polite"><p>{storeGreeting}</p></section>}
       <section className="global-search-panel" aria-label="البحث العام">
         <label htmlFor="global-site-search">البحث العام في الموقع</label>

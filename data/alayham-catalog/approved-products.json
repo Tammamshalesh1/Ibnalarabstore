@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-14T19:47:09.111Z",
+  "updatedAt": "2026-12-14T20:01:57.132Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 12
@@ -38,7 +38,7 @@
         "105465",
         "210930"
       ],
-      "storeCategory": "syriate رصيد"
+      "storeCategory": "syriatel رصيد"
     },
     {
       "id": "5640",

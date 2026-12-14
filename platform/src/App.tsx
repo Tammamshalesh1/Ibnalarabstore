@@ -858,28 +858,54 @@ export default function App() {
   }, [services, selected, profile?.customPrices, profile?.customMarkupPercent, profile?.customServiceMarkupPercents]);
 
   const getOrderPreviewTotal = (service: Service, quantityValue: string, amountValue: string) => {
-    if (service.allowCustomAmount) {
-      const amount = Number(amountValue);
-      if (!Number.isFinite(amount) || amount <= 0) return Number(service.serviceFee ?? 0);
+    const fallbackTotal = Number.isFinite(Number(service.serviceFee)) ? Number(service.serviceFee) : 0;
+    try {
+      if (service.allowCustomAmount) {
+        const amount = Number(amountValue);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return fallbackTotal;
+        const rawService = services.find(item => item.id === service.id) || service;
+        return calculateOrderPricing({
+          service: rawService,
+          profile,
+          serviceId: service.id,
+          quantity: 1,
+          requestedAmount: amount
+        }).total;
+      }
+
+      // The preview runs during React render, while the customer may temporarily
+      // enter an empty, fractional, negative, or oversized value. Never pass an
+      // invalid input to the strict pricing function from render.
+      const previewQuantity = Number(quantityValue);
+      if (!Number.isSafeInteger(previewQuantity) || previewQuantity < 1 || previewQuantity > 100000000) {
+        return fallbackTotal;
+      }
+      if (service.provider === "alayhamcell") {
+        const options = service.supplierQtyValues;
+        if (Array.isArray(options) && !options.some((value: any) => Number(value) === previewQuantity)) return fallbackTotal;
+        if (options && typeof options === "object" && !Array.isArray(options)) {
+          const min = Number(options.min ?? 1);
+          const max = Number(options.max ?? min);
+          if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 1 || max < min ||
+              previewQuantity < min || previewQuantity > max) return fallbackTotal;
+        }
+        if (!options && previewQuantity !== 1) return fallbackTotal;
+      }
+
       const rawService = services.find(item => item.id === service.id) || service;
+      const pricedService = service.provider === "alayhamcell"
+        ? { ...service, provider: "manual" }
+        : rawService;
       return calculateOrderPricing({
-        service: rawService,
-        profile,
+        service: pricedService,
+        profile: service.provider === "alayhamcell" ? {} : profile,
         serviceId: service.id,
-        quantity: 1,
-        requestedAmount: amount
+        quantity: previewQuantity
       }).total;
+    } catch {
+      // A malformed legacy service record must not crash the entire storefront.
+      return fallbackTotal;
     }
-    const rawService = services.find(item => item.id === service.id) || service;
-    const pricedService = service.provider === "alayhamcell"
-      ? { ...service, provider: "manual" }
-      : rawService;
-    return calculateOrderPricing({
-      service: pricedService,
-      profile: service.provider === "alayhamcell" ? {} : profile,
-      serviceId: service.id,
-      quantity: Math.max(1, Number(quantityValue) || 1)
-    }).total;
   };
 
   async function enablePushNotifications() {

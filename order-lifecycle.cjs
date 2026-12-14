@@ -344,14 +344,23 @@ function isSupplierPlayerIdParam(key) {
   return SUPPLIER_PLAYER_ID_PARAM_KEYS.has(normalizeSupplierParamKey(key));
 }
 
+function cleanSupplierPlayerIdValue(rawValue) {
+  // The customer-facing label is not part of the identifier sent to AlayhamCell.
+  // Remove only a recognized leading field label; preserve the actual ID verbatim.
+  return String(rawValue ?? "").trim().replace(
+    /^(?:USER[ _-]*ID|PLAYER[ _-]*ID|UID|معرف\s*المستخدم|رقم\s*المستخدم|معرف\s*اللاعب|رقم\s*اللاعب|الآ?يدي)\s*[:：=#-]\s*/i,
+    ""
+  ).trim();
+}
+
 function resolveSupplierPlayerId(target, params = {}) {
-  const explicitTarget = String(target || "").trim();
+  const explicitTarget = cleanSupplierPlayerIdValue(target);
   if (explicitTarget) return explicitTarget;
 
-  // Resolve known player/user ID labels without modifying the supplied value.
+  // Resolve known player/user ID labels and remove any repeated display label.
   for (const [key, rawValue] of Object.entries(params || {})) {
     if (!isSupplierPlayerIdParam(key)) continue;
-    const value = String(rawValue ?? "").trim();
+    const value = cleanSupplierPlayerIdValue(rawValue);
     if (value) return value;
   }
   return "";

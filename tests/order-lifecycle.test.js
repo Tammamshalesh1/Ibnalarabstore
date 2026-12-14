@@ -360,3 +360,12 @@ test("supplier status lookup uses supplier order IDs without uuid=1 and falls ba
   assert.deepEqual(buildSupplierStatusLookup({ supplierOrderUuid: "internal-uuid" }), { id: "internal-uuid", useUuid: true });
   assert.equal(buildSupplierStatusLookup({}), null);
 });
+
+
+test("supplier playerId strips a leading USER ID label and sends only the identifier", () => {
+  assert.equal(resolveSupplierPlayerId("USER ID: 108493512"), "108493512");
+  assert.equal(resolveSupplierPlayerId("USER_ID: 108493512"), "108493512");
+  assert.equal(resolveSupplierPlayerId("PLAYER ID: 108493512"), "108493512");
+  assert.equal(resolveSupplierPlayerId("الآيدي: 108493512"), "108493512");
+  assert.equal(resolveSupplierPlayerId("108493512"), "108493512");
+});

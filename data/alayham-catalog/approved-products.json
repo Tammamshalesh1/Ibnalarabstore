@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-14T21:34:03.851Z",
+  "updatedAt": "2026-12-14T21:34:09.306Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 20
@@ -5539,63 +5539,6 @@
         "min": "20",
         "max": "5000"
       }
-    },
-    {
-      "id": "5486",
-      "providerProductId": "5486",
-      "name": "SYRIATEL 1 ثانية",
-      "nameAr": "",
-      "category": "قسم ال SYRIATEL",
-      "imageUrl": "",
-      "supplierPrice": 0.005899,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007079,
-      "profitPercent": 20,
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "1055",
-      "params": [
-        "ادخل رقم الهاتف"
-      ],
-      "qtyValues": [
-        "100",
-        "150",
-        "250",
-        "500",
-        "750",
-        "800",
-        "900",
-        "1000",
-        "1500",
-        "1950",
-        "2013",
-        "2301",
-        "3068",
-        "4026",
-        "5273",
-        "6807",
-        "7190",
-        "7766",
-        "8149",
-        "9587",
-        "10067",
-        "10546",
-        "14381",
-        "16011",
-        "18312",
-        "19175",
-        "23969",
-        "28763",
-        "31639",
-        "36912",
-        "43144",
-        "47938",
-        "57526",
-        "62320",
-        "76701",
-        "94918"
-      ]
     },
     {
       "id": "6374",

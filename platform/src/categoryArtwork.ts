@@ -1,3 +1,4 @@
+
 type Art = { colors: [string,string,string,string]; icon: string; accent: string };
 
 const designs: Record<string, Art> = {
@@ -25,7 +26,27 @@ const designs: Record<string, Art> = {
   "فواتير الهاتف والإنترنت - سوريا": { colors:["#171d45","#5267a8","#b4c8ff","#e5edff"], accent:"#bdceff", icon:'<path d="M88 165q112-104 224 0M126 205q74-69 148 0M164 246q36-34 72 0"/><circle cx="200" cy="290" r="10"/><path d="M200 70v38"/>' }
 };
 
+const chatAppsImage = "/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٣٣٠_806.png";
+const chatSectionImage = "/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٤٠٣_832.png";
+const mtnBalanceImage = "/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٣٠٤_734.png";
+const syriatelBalanceImage = "/images/categories/nWTy9D1VS3YDra1DmgyyOTOQcJS7Th1SWflz42C8tZGm0BEXdUanuNCwV-vijiJ9wK3GRy9Mgnzuzklhr1DAEFKhtVzZ8bzdCZAGy9sax7HTGM8tgezu8MST98uc0wESafAud18-XpZMpZ2hehgRaGlDOTfo1ZbuwBcPm0RpxAh9pebykJKSvZ4Aoj1cP9lc.jpeg";
+const yaahlanChatImage = "/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٤١٧_657.png";
+
+const uploadedCategoryArtwork: Record<string, string> = {
+  "تطبيقات الدردشة": chatAppsImage,
+  "قسم الدردشة": chatSectionImage,
+  "chat section": chatSectionImage,
+  "رصيد mtn": mtnBalanceImage,
+  "mtn": mtnBalanceImage,
+  "رصيد syriatel": syriatelBalanceImage,
+  "syriatel": syriatelBalanceImage,
+  "yaahlan chat": yaahlanChatImage,
+  "ياهلان شات": yaahlanChatImage
+};
+
 export function getCategoryArtwork(category: string): string {
+  const uploadedImage = uploadedCategoryArtwork[String(category || "").trim().toLocaleLowerCase("ar")];
+  if (uploadedImage) return uploadedImage;
   const design = designs[category] || { colors:["#142b3a","#416b8c","#a6d9f4","#e4f6ff"], accent:"#b7e4ff", icon:'<rect x="112" y="112" width="176" height="176" rx="42"/><path d="M150 200h100M200 150v100"/>' };
   const [deep, mid, glow, pale] = design.colors;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">

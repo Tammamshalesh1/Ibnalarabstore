@@ -1,45 +1,12 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-14T21:40:44.503Z",
+  "updatedAt": "2026-12-14T21:41:11.712Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 20
   },
   "products": [
-    {
-      "id": "4610",
-      "providerProductId": "4610",
-      "name": "Syriatel packages",
-      "nameAr": "",
-      "category": "syriatel",
-      "imageUrl": "",
-      "supplierPrice": 0.007057,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007904,
-      "profitPercent": 12,
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "647",
-      "params": [
-        "Enter a phone number"
-      ],
-      "qtyValues": [
-        "1000",
-        "2013",
-        "4026",
-        "10067",
-        "10546",
-        "16011",
-        "23969",
-        "43144",
-        "62320",
-        "105465",
-        "210930"
-      ],
-      "storeCategory": "syriatel رصيد"
-    },
     {
       "id": "5640",
       "providerProductId": "5640",

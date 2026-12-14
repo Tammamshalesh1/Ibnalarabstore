@@ -43,8 +43,40 @@ const uploadedCategoryArtwork: Record<string, string> = {
   "ياهلان شات": yaahlanChatImage
 };
 
-export function getCategoryArtwork(category: string): string {
-  const uploadedImage = uploadedCategoryArtwork[String(category || "").trim().toLocaleLowerCase("ar")];
+const normalizeCategoryArtworkName = (value: string): string =>
+  String(value || "")
+    .normalize("NFKC")
+    .toLocaleLowerCase("ar")
+    .replace(/[\u0640\u064B-\u065F\u0670]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+
+const uploadedCategoryArtworkAliases = Object.entries(uploadedCategoryArtwork).map(([name, image]) => ({
+  name: normalizeCategoryArtworkName(name),
+  image
+}));
+
+const findUploadedCategoryArtwork = (value: string): string | undefined => {
+  const normalized = normalizeCategoryArtworkName(value);
+  if (!normalized) return undefined;
+
+  const exactMatch = uploadedCategoryArtworkAliases.find(alias => alias.name === normalized);
+  if (exactMatch) return exactMatch.image;
+
+  // Handles combined display labels such as "YAAHLAN CHAT – ياأهلان شات".
+  const containedMatches = uploadedCategoryArtworkAliases.filter(alias =>
+    normalized.startsWith(alias.name + " ") ||
+    normalized.endsWith(" " + alias.name) ||
+    normalized.includes(" " + alias.name + " ")
+  );
+  const uniqueImages = [...new Set(containedMatches.map(alias => alias.image))];
+  return uniqueImages.length === 1 ? uniqueImages[0] : undefined;
+};
+
+export function getCategoryArtwork(category: string, displayName?: string): string {
+  const uploadedImage = findUploadedCategoryArtwork(category) ||
+    (displayName ? findUploadedCategoryArtwork(displayName) : undefined);
   if (uploadedImage) return uploadedImage;
   const design = designs[category] || { colors:["#142b3a","#416b8c","#a6d9f4","#e4f6ff"], accent:"#b7e4ff", icon:'<rect x="112" y="112" width="176" height="176" rx="42"/><path d="M150 200h100M200 150v100"/>' };
   const [deep, mid, glow, pale] = design.colors;

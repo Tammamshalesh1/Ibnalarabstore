@@ -7,7 +7,7 @@ const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
-const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, buildSupplierStatusLookup, istanbulDayKey } = require("./order-lifecycle.cjs");
+const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, istanbulDayKey } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -694,7 +694,9 @@ function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid
   for (const [rawKey, rawValue] of Object.entries(params || {})) {
     const key = String(rawKey).trim();
     const value = String(rawValue ?? "").trim();
-    if (!key || !value || ["qty", "playerId", "order_uuid"].includes(key)) continue;
+    if (!key || !value) continue;
+    const normalizedReservedKey = key.normalize("NFKC").toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, "");
+    if (["qty", "playerid", "orderuuid"].includes(normalizedReservedKey) || isSupplierPlayerIdParam(key)) continue;
     query.set(key, value);
   }
   return "/client/api/newOrder/" + encodeURIComponent(String(productId)) + "/params?" + query.toString();

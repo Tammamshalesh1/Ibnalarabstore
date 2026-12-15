@@ -78,6 +78,25 @@ function getCurrentScheduleSlot(date = new Date()) {
   return { dateKey: parts.year + "-" + parts.month + "-" + parts.day, hour, slotIndex, key: parts.year + "-" + parts.month + "-" + parts.day + "-" + hour };
 }
 
+function getNextScheduleSlot(date = new Date()) {
+  const start = Math.ceil(date.getTime() / 60000) * 60000;
+  for (let minuteOffset = 0; minuteOffset <= 36 * 60; minuteOffset++) {
+    const candidate = new Date(start + minuteOffset * 60000);
+    const parts = getIstanbulParts(candidate);
+    const hour = Number(parts.hour);
+    const slotIndex = SCHEDULE_HOURS.indexOf(hour);
+    if (Number(parts.minute) === 0 && slotIndex >= 0) {
+      return {
+        dateKey: parts.year + "-" + parts.month + "-" + parts.day,
+        hour, slotIndex,
+        key: parts.year + "-" + parts.month + "-" + parts.day + "-" + hour,
+        at: candidate
+      };
+    }
+  }
+  throw new Error("Could not determine the next Istanbul Facebook publishing slot.");
+}
+
 function dayNumber(dateKey) {
   const [year, month, day] = String(dateKey).split("-").map(Number);
   if (!year || !month || !day) throw new Error("Invalid Istanbul schedule date.");

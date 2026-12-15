@@ -2739,12 +2739,18 @@ if (bot) {
     if (!(await requireAdminChat(ctx))) return;
     try {
       const page = await checkFacebookPage();
-      await ctx.reply("تم التحقق من اتصال Meta بنجاح.\nالصفحة المرتبطة: " + page.name + "\nمعرّف الصفحة: " + page.id + "\nلم يتم نشر أي منشور.");
+      const latestPost = await getLatestFacebookPagePost();
+      const historyStatus = latestPost ? "تمت قراءة أحدث منشور بنجاح." : "لم يظهر أي منشور سابق في سجل الصفحة.";
+      await ctx.reply(
+        "اتصال Meta ناجح، وهوية الصفحة صحيحة.\nالصفحة المرتبطة: " + page.name +
+        "\nمعرّف الصفحة: " + page.id + "\n" + historyStatus +
+        "\nهذا الفحص للقراءة فقط ولا يثبت صلاحية النشر pages_manage_posts؛ لا يمكن تأكيد صلاحية الكتابة دون تنفيذ نشر فعلي بموافقتك.\nلم يتم نشر أي منشور."
+      );
     } catch (err) {
-      console.warn("Facebook Page connection check failed:", err.code || err.facebookCode || err.name);
+      console.warn("Facebook Page read-only preflight failed:", err.code || err.facebookCode || err.name);
       const message = err.code === "FACEBOOK_NOT_CONFIGURED"
         ? "إعدادات الربط غير مكتملة. أضف بيانات الصفحة إلى Render."
-        : "فشل التحقق من صفحة فيسبوك. راجع App Review والصلاحيات وصلاحية Page Access Token في Meta.";
+        : "تعذر التحقق من الصفحة أو قراءة سجل منشوراتها. راجع صلاحيات pages_show_list وpages_read_engagement ورمز وصول الصفحة.";
       await ctx.reply(message);
     }
   });

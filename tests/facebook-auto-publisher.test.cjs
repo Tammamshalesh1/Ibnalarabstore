@@ -66,7 +66,8 @@ test("Groq generates a post and the next generation receives the prior conversat
   assert.match(first, /0536 630 38 97/);
   assert.match(first, /https:\/\/ibnalarabstore-d92cf\.web\.app/);
   assert.match(requests[1].messages.map(message => message.content).join("\\n"), /هل ترغب بتنظيم مشترياتك الرقمية/);
-  assert.match(requests[1].messages[1].content, /رسائل المساعد السابقة/);
+  assert.match(requests[1].messages[0].content, /رسائل المساعد السابقة/);
+  assert.match(requests[1].messages[2].content, /هل ترغب بتنظيم مشترياتك الرقمية/);
   assert.equal(getGenerationConversation().filter(message => message.role === "assistant").length, 2);
   assert.match(second, /حافظ على أمان حساباتك/);
 });

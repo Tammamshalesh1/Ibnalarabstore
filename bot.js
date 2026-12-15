@@ -13,7 +13,7 @@ const { Input } = require("telegraf");
 const admin = require("firebase-admin");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
-const { SCHEDULE_HOURS, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
+const { SCHEDULE_MINUTES, SCHEDULE_TIMES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2674,7 +2674,7 @@ function startFacebookAutoPublisher() {
     return;
   }
   if (facebookAutoPublisherTimer) return;
-  console.log("Facebook automatic publishing enabled for Istanbul hours: " + SCHEDULE_HOURS.join(", ") + ".");
+  console.log("Facebook automatic publishing enabled for Istanbul times: " + SCHEDULE_TIMES.join(", ") + " (10 posts per 24 hours).");
   facebookAutoPublisherTimer = setInterval(() => {
     runFacebookAutoPublisherTick().catch(err => console.error("Facebook scheduler tick failed:", err.code || err.message));
   }, 60 * 1000);

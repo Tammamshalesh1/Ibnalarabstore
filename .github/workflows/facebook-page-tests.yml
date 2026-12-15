@@ -1,0 +1,38 @@
+name: Facebook Page integration tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "bot.js"
+      - "facebook-page.cjs"
+      - "tests/facebook-page.test.cjs"
+      - ".github/workflows/facebook-page-tests.yml"
+  push:
+    branches: [feature/facebook-page-publishing]
+    paths:
+      - "bot.js"
+      - "facebook-page.cjs"
+      - "tests/facebook-page.test.cjs"
+      - ".github/workflows/facebook-page-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  facebook-page-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check JavaScript syntax
+        run: |
+          node --check bot.js
+          node --check facebook-page.cjs
+          node --check tests/facebook-page.test.cjs
+      - name: Run isolated Facebook integration tests
+        run: node --test tests/facebook-page.test.cjs

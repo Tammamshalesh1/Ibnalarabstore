@@ -123,8 +123,16 @@ function buildPrompt({ dateKey, slotIndex }) {
   ].join("\n\n");
 }
 
-async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
-  const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
+async function requestOpenRouter({
+  apiKey, model, messages, fetchImpl,
+  sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms))
+}) {
+  const endpoint = "https://openrouter.ai/api/v1/chat/completions";
+  let response;
+  // Free providers can be temporarily saturated. Retry only rate limits,
+  // honoring Retry-After when supplied, with a small bounded backoff.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    response = await fetchImpl(endpoint, {
     method: "POST",
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -145,7 +153,15 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
       response_format: { type: "json_object" }
     }),
     signal: AbortSignal.timeout(30000)
-  });
+    });
+    if (response.ok || response.status !== 429 || attempt === 2) break;
+    const retryAfter = response.headers?.get?.("retry-after");
+    const retrySeconds = retryAfter && Number.isFinite(Number(retryAfter))
+      ? Number(retryAfter)
+      : 1 + attempt;
+    const delayMs = Math.max(250, Math.min(10000, retrySeconds * 1000));
+    await sleepImpl(delayMs);
+  }
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     let status = "";

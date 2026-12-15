@@ -1,7 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  SCHEDULE_HOURS,
+  SCHEDULE_MINUTES,
+  SCHEDULE_TIMES,
   getCurrentScheduleSlot,
   getNextScheduleSlot,
   generateUniqueFacebookPost,
@@ -92,18 +93,7 @@ function manusFetch({
   };
 }
 
-test("publishing schedule uses the five agreed Istanbul hours", () => {
-  assert.deepEqual(SCHEDULE_HOURS, [9, 12, 15, 18, 21]);
-});
-
-test("Istanbul schedule slot is detected at the exact scheduled hour", () => {
-  assert.deepEqual(
-    getCurrentScheduleSlot(new Date("2026-12-15T06:00:00.000Z")),
-    { dateKey: "2026-12-15", hour: 9, slotIndex: 0, key: "2026-12-15-9" }
-  );
-  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).key, "2026-12-15-9");
-  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).hour, 12);
-});
+test("publishing schedule has ten evenly spaced Istanbul times across 24 hours", () => {\n  assert.deepEqual(SCHEDULE_MINUTES, [0, 144, 288, 432, 576, 720, 864, 1008, 1152, 1296]);\n  assert.deepEqual(SCHEDULE_TIMES, ["00:00", "02:24", "04:48", "07:12", "09:36", "12:00", "14:24", "16:48", "19:12", "21:36"]);\n  assert.equal(SCHEDULE_MINUTES.length, 10);\n  assert.ok(SCHEDULE_MINUTES.every((value, index, all) => index === 0 || value - all[index - 1] === 144));\n});\n\ntest("Istanbul schedule slot is detected only at the exact scheduled minute", () => {\n  assert.deepEqual(\n    getCurrentScheduleSlot(new Date("2026-12-15T06:00:00.000Z")),\n    { dateKey: "2026-12-15", hour: 9, minute: 0, slotIndex: 0, key: "2026-12-15-09-00" }\n  );\n  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:01:00.000Z")), null);\n  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).hour, 11);\n  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).minute, 24);\n});
 
 test("topic focus rotates across daily publishing slots", () => {
   const topics = SCHEDULE_HOURS.map((_, slot) => getTopicForSlot("2026-12-15", slot));

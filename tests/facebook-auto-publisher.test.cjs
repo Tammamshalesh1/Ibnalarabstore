@@ -56,3 +56,11 @@ test("similarity score is symmetric and bounded", () => {
   assert.equal(similarityScore(a, b), similarityScore(b, a));
   assert.ok(similarityScore(a, b) >= 0 && similarityScore(a, b) <= 1);
 });
+
+test("next preview slot uses Istanbul local time and advances to the next hour", () => {
+  const next = getNextScheduleSlot(new Date("2026-12-15T06:30:00.000Z"));
+  assert.equal(next.dateKey, "2026-12-15");
+  assert.equal(next.hour, 12);
+  assert.equal(next.slotIndex, 1);
+  assert.equal(next.at.toISOString(), "2026-12-15T09:00:00.000Z");
+});

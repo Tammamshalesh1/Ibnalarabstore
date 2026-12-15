@@ -131,10 +131,7 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
       model,
       messages,
       temperature: 0.9,
-      // Free routed models may spend the whole output budget on hidden reasoning.
-      // Keep reasoning low/excluded and reserve enough tokens for the actual post.
-      reasoning: { effort: "low", exclude: true },
-      max_tokens: 1200,
+      max_tokens: 1600,
       response_format: { type: "json_object" }
     }),
     signal: AbortSignal.timeout(30000)
@@ -212,7 +209,7 @@ async function requestGeminiFallback({ apiKey, model, messages, fetchImpl }) {
 async function generateUniqueFacebookPost({
   dateKey, slotIndex,
   openRouterApiKey = process.env.OPENROUTER_API_KEY,
-  openRouterModel = process.env.OPENROUTER_MODEL || "openai/gpt-oss-120b:free",
+  openRouterModel = process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free",
   geminiApiKey = process.env.GEMINI_API_KEY,
   geminiModel = process.env.GEMINI_MODEL || "gemini-3.8-flash",
   fetchImpl = globalThis.fetch

@@ -129,39 +129,50 @@ async function requestOpenRouter({
 }) {
   const endpoint = "https://openrouter.ai/api/v1/chat/completions";
   let response;
-  // Free providers can be temporarily saturated. Retry only rate limits,
-  // honoring Retry-After when supplied, with a small bounded backoff.
+  let lastTransientError = null;
+  // Free providers can be saturated or slow. Retry rate limits, temporary
+  // server errors, timeouts and transient network failures with bounded backoff.
   for (let attempt = 0; attempt < 3; attempt++) {
-    response = await fetchImpl(endpoint, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      // If this free endpoint is saturated, let OpenRouter try other free
-      // models before returning a 429. This remains OpenRouter-only.
-      models: [
-        "nvidia/nemotron-3.5-lightning:free",
-        "z-ai/glm-5.3:free"
-      ],
-      provider: { allow_fallbacks: true },
-      messages,
-      temperature: 0.8,
-      // These free reasoning models can spend the entire output budget thinking.
-      // Low effort plus a larger completion budget leaves room for the actual post.
-      reasoning: { effort: "low" },
-      max_tokens: 4096,
-      response_format: { type: "json_object" }
-    }),
-    signal: AbortSignal.timeout(30000)
-    });
-    if (response.ok || response.status !== 429 || attempt === 2) break;
-    const retryAfter = response.headers?.get?.("retry-after");
-    const retrySeconds = retryAfter && Number.isFinite(Number(retryAfter))
-      ? Number(retryAfter)
-      : 1 + attempt;
-    const delayMs = Math.max(250, Math.min(10000, retrySeconds * 1000));
-    await sleepImpl(delayMs);
+    try {
+      response = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          models: [
+            "nvidia/nemotron-3.5-lightning:free",
+            "z-ai/glm-5.3:free"
+          ],
+          provider: { allow_fallbacks: true },
+          messages,
+          temperature: 0.8,
+          reasoning: { effort: "low" },
+          max_tokens: 4096,
+          response_format: { type: "json_object" }
+        }),
+        // Free inference endpoints may take longer than 30 seconds under load.
+        signal: AbortSignal.timeout(60000)
+      });
+      if (response.ok || (response.status !== 429 && response.status < 500) || attempt === 2) break;
+      const retryAfter = response.headers?.get?.("retry-after");
+      const retrySeconds = retryAfter && Number.isFinite(Number(retryAfter))
+        ? Number(retryAfter)
+        : 1 + attempt;
+      const delayMs = Math.max(250, Math.min(10000, retrySeconds * 1000));
+      await sleepImpl(delayMs);
+    } catch (error) {
+      lastTransientError = error;
+      const transient = error?.name === "TimeoutError" ||
+        error?.name === "AbortError" ||
+        error?.code === "ECONNRESET" ||
+        error?.code === "ETIMEDOUT" ||
+        error?.code === "EAI_AGAIN" ||
+        error?.code === "ECONNREFUSED";
+      if (!transient || attempt === 2) throw error;
+      await sleepImpl((attempt + 1) * 1000);
+    }
   }
+  if (!response && lastTransientError) throw lastTransientError;
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     let status = "";
@@ -212,7 +223,8 @@ async function generateUniqueFacebookPost({
   dateKey, slotIndex,
   openRouterApiKey = process.env.OPENROUTER_API_KEY,
   openRouterModel = process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free",
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms))
 }) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
   if (!openRouterApiKey) {
@@ -229,7 +241,7 @@ async function generateUniqueFacebookPost({
     { role: "user", content: prompt }
   ];
 
-  const raw = await requestOpenRouter({ apiKey: openRouterApiKey, model: openRouterModel, messages, fetchImpl });
+  const raw = await requestOpenRouter({ apiKey: openRouterApiKey, model: openRouterModel, messages, fetchImpl, sleepImpl });
   const provider = "openrouter";
 
   let parsed;

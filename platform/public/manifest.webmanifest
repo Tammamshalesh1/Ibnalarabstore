@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "ابن العرب ستور",
+  "short_name": "ابن العرب",
+  "description": "منصة ابن العرب ستور للشحن والخدمات الرقمية وإدارة المحفظة ومتابعة الطلبات",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "any",
+  "background_color": "#101828",
+  "theme_color": "#101828",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

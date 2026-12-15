@@ -56,11 +56,11 @@ test("OpenRouter generates a post and the next generation receives the prior con
   };
   const first = await generateUniqueFacebookPost({
     dateKey: "2026-12-15", slotIndex: 0, openRouterApiKey: "openrouter-test-key",
-    geminiApiKey: "", fetchImpl
+    fetchImpl
   });
   const second = await generateUniqueFacebookPost({
     dateKey: "2026-12-15", slotIndex: 1, openRouterApiKey: "openrouter-test-key",
-    geminiApiKey: "", fetchImpl
+    fetchImpl
   });
   assert.match(first, /واتساب حصراً/);
   assert.match(first, /0536 630 38 97/);
@@ -89,12 +89,12 @@ test("OpenRouter free router limits reasoning and reports empty completions with
   await assert.rejects(
     generateUniqueFacebookPost({
       dateKey: "2026-12-15", slotIndex: 0,
-      openRouterApiKey: "openrouter-test-key", geminiApiKey: "", fetchImpl
+      openRouterApiKey: "openrouter-test-key", fetchImpl
     }),
     /finish_reason=length, model=example\/free-model, completion_tokens=1200/
   );
-  assert.deepEqual(sentBody.reasoning, { effort: "low", exclude: true });
-  assert.equal(sentBody.max_tokens, 1200);
+  assert.equal(sentBody.reasoning, undefined);
+  assert.equal(sentBody.max_tokens, 1600);
   assert.equal(getGenerationConversation().length, 0);
 });
 
@@ -103,8 +103,7 @@ test("OpenRouter accepts multipart text content from routed providers", async ()
   const post = "احرص على مراجعة تفاصيل الخدمة قبل الطلب، وقارن الخيارات المتاحة بهدوء حتى تختار ما يناسب احتياجك. وضوح المتطلبات يساعدك على تجربة أفضل ويجنبك الالتباس أثناء تنفيذ طلبك.";
   const result = await generateUniqueFacebookPost({
     dateKey: "2026-12-15", slotIndex: 1,
-    openRouterApiKey: "openrouter-test-key", geminiApiKey: "",
-    fetchImpl: async () => ({
+    openRouterApiKey: "openrouter-test-key",     fetchImpl: async () => ({
       ok: true,
       json: async () => ({
         choices: [{ message: { content: [{ type: "text", text: JSON.stringify({ post }) }] } }]
@@ -114,35 +113,29 @@ test("OpenRouter accepts multipart text content from routed providers", async ()
   assert.match(result, /احرص على مراجعة تفاصيل الخدمة/);
 });
 
-test("OpenRouter failure uses Gemini only as a configured fallback and preserves the same chat context", async () => {
+test("OpenRouter failure does not call Gemini even if a legacy Gemini key is supplied", async () => {
   resetGenerationConversation();
   const urls = [];
-  const fetchImpl = async (url) => {
-    urls.push(url);
-    if (url.includes("openrouter.ai")) {
-      return { ok: false, status: 429, text: async () => JSON.stringify({ error: { code: "rate_limit_exceeded" } }) };
-    }
-    return {
-      ok: true,
-      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
-        post: "راجع تفاصيل الخدمات الرقمية بعناية قبل اختيار ما يناسبك، وتأكد من المتطلبات الموضحة داخل المتجر. التنظيم في خطواتك يساعدك على تجربة أسهل، ويمكنك التواصل معنا عبر القنوات المخصصة للاستفسارات."
-      }) }] } }] })
-    };
-  };
-  const result = await generateUniqueFacebookPost({
-    dateKey: "2026-12-15", slotIndex: 2,
-    openRouterApiKey: "openrouter-test-key", geminiApiKey: "gemini-test-key", fetchImpl
-  });
-  assert.match(result, /واتساب حصراً/);
-  assert.equal(urls.length, 2);
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 2,
+      openRouterApiKey: "openrouter-test-key", geminiApiKey: "legacy-gemini-key",
+      fetchImpl: async (url) => {
+        urls.push(url);
+        return { ok: false, status: 429, text: async () => JSON.stringify({ error: { code: "rate_limit_exceeded" } }) };
+      }
+    }),
+    /OpenRouter content generation failed with HTTP 429/
+  );
+  assert.equal(urls.length, 1);
   assert.ok(urls[0].includes("openrouter.ai"));
-  assert.ok(urls[1].includes("generativelanguage.googleapis.com"));
+  assert.equal(urls.some(url => url.includes("generativelanguage.googleapis.com")), false);
 });
 
 test("generation fails clearly when no free API credentials are configured", async () => {
   resetGenerationConversation();
   await assert.rejects(
-    generateUniqueFacebookPost({ dateKey: "2026-12-15", slotIndex: 0, openRouterApiKey: "", geminiApiKey: "" }),
+    generateUniqueFacebookPost({ dateKey: "2026-12-15", slotIndex: 0, openRouterApiKey: "" }),
     /OPENROUTER_API_KEY/
   );
 });
@@ -161,7 +154,7 @@ test("generation does not read Facebook history or perform a separate duplicate 
   };
   await generateUniqueFacebookPost({
     dateKey: "2026-12-15", slotIndex: 3,
-    openRouterApiKey: "openrouter-test-key", geminiApiKey: "", fetchImpl
+    openRouterApiKey: "openrouter-test-key", fetchImpl
   });
   assert.equal(calls, 1);
   assert.equal(getGenerationConversation().filter(message => message.role === "assistant").length, 1);

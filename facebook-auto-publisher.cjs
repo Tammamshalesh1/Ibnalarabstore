@@ -168,55 +168,15 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
   return content;
 }
 
-async function requestGeminiFallback({ apiKey, model, messages, fetchImpl }) {
-  const systemInstruction = messages.find(message => message.role === "system")?.content || "";
-  const contents = messages.filter(message => message.role !== "system").map(message => ({
-    role: message.role === "assistant" ? "model" : "user",
-    parts: [{ text: message.content }]
-  }));
-  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
-    encodeURIComponent(model) + ":generateContent";
-  const response = await fetchImpl(endpoint, {
-    method: "POST",
-    headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents,
-      generationConfig: {
-        temperature: 0.9,
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: "OBJECT",
-          properties: { post: { type: "STRING" } },
-          required: ["post"]
-        }
-      }
-    }),
-    signal: AbortSignal.timeout(30000)
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    let status = "";
-    try { status = String(JSON.parse(detail).error?.status || ""); } catch {}
-    throw new Error("Gemini fallback failed with HTTP " + response.status + (status ? " (" + status.slice(0, 100) + ")" : ""));
-  }
-  const payload = await response.json();
-  const raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
-  if (!raw) throw new Error("Gemini fallback returned an empty completion.");
-  return raw;
-}
-
 async function generateUniqueFacebookPost({
   dateKey, slotIndex,
   openRouterApiKey = process.env.OPENROUTER_API_KEY,
   openRouterModel = process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free",
-  geminiApiKey = process.env.GEMINI_API_KEY,
-  geminiModel = process.env.GEMINI_MODEL || "gemini-3.8-flash",
   fetchImpl = globalThis.fetch
 }) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
-  if (!openRouterApiKey && !geminiApiKey) {
-    throw new Error("AI credentials are not configured; set OPENROUTER_API_KEY (free OpenRouter models) or GEMINI_API_KEY.");
+  if (!openRouterApiKey) {
+    throw new Error("OpenRouter credentials are not configured; set OPENROUTER_API_KEY.");
   }
 
   const prompt = buildPrompt({ dateKey, slotIndex });
@@ -229,29 +189,8 @@ async function generateUniqueFacebookPost({
     { role: "user", content: prompt }
   ];
 
-  let raw;
-  let provider = "";
-  let primaryError = null;
-  if (openRouterApiKey) {
-    try {
-      raw = await requestOpenRouter({ apiKey: openRouterApiKey, model: openRouterModel, messages, fetchImpl });
-      provider = "openrouter";
-    } catch (error) {
-      primaryError = error;
-      if (!geminiApiKey) throw error;
-    }
-  }
-  if (!raw && geminiApiKey) {
-    try {
-      raw = await requestGeminiFallback({ apiKey: geminiApiKey, model: geminiModel, messages, fetchImpl });
-      provider = "gemini_fallback";
-    } catch (fallbackError) {
-      if (primaryError) {
-        throw new Error("OpenRouter failed (" + primaryError.message + "); Gemini fallback failed (" + fallbackError.message + ").");
-      }
-      throw fallbackError;
-    }
-  }
+  const raw = await requestOpenRouter({ apiKey: openRouterApiKey, model: openRouterModel, messages, fetchImpl });
+  const provider = "openrouter";
 
   let parsed;
   try { parsed = JSON.parse(raw || "{}"); }

@@ -20,8 +20,8 @@ messaging.onBackgroundMessage((payload) => {
   const title = payload.notification?.title || payload.data?.title || "İbnalarabstore";
   const options = {
     body: payload.notification?.body || payload.data?.body || "لديك إشعار جديد",
-    icon: "/favicon.ico",
-    badge: "/favicon.ico",
+    icon: "/favicon.svg",
+    badge: "/favicon.svg",
     data: payload.data || {}
   };
   self.registration.showNotification(title, options);

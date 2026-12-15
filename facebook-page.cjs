@@ -62,6 +62,32 @@ async function checkFacebookPage(env = process.env) {
   return { id: String(result.id), name: String(result.name) };
 }
 
+async function getRecentFacebookPagePosts(env = process.env) {
+  const config = getFacebookConfig(env);
+  validateFacebookConfig(config);
+  const params = new URLSearchParams({
+    fields: "message,created_time",
+    limit: "100",
+    access_token: config.pageAccessToken
+  });
+  const result = await facebookRequest(encodeURIComponent(config.pageId) + "/published_posts?" + params.toString(), {}, env);
+  if (!Array.isArray(result.data)) {
+    const error = new Error("Facebook returned an invalid published-post history.");
+    error.code = "FACEBOOK_INVALID_POST_HISTORY";
+    throw error;
+  }
+  return result.data.map(post => {
+    const createdTime = String(post?.created_time || "");
+    const timestamp = Date.parse(createdTime);
+    if (!createdTime || !Number.isFinite(timestamp)) {
+      const error = new Error("Facebook returned a published post without a valid creation time.");
+      error.code = "FACEBOOK_INVALID_POST_HISTORY";
+      throw error;
+    }
+    return { message: String(post?.message || ""), createdTime, timestamp };
+  });
+}
+
 async function getLatestFacebookPagePost(env = process.env) {
   const config = getFacebookConfig(env);
   validateFacebookConfig(config);
@@ -153,6 +179,7 @@ module.exports = {
   validateFacebookConfig,
   checkFacebookPage,
   getLatestFacebookPagePost,
+  getRecentFacebookPagePosts,
   getFacebookPostCooldownMs,
   extractFacebookPostMessage,
   publishFacebookPagePost

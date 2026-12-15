@@ -5,6 +5,7 @@ const {
   validateFacebookConfig,
   checkFacebookPage,
   getLatestFacebookPagePost,
+  getRecentFacebookPagePosts,
   getFacebookPostCooldownMs,
   extractFacebookPostMessage,
   publishFacebookPagePost
@@ -126,4 +127,31 @@ test("post cooldown has a safe default and a five-minute minimum", () => {
   assert.equal(getFacebookPostCooldownMs("1000"), 5 * 60 * 1000);
   assert.equal(getFacebookPostCooldownMs("3600000"), 60 * 60 * 1000);
   assert.equal(getFacebookPostCooldownMs("invalid"), 30 * 60 * 1000);
+});
+
+test("recent published Page history returns messages and timestamps for deduplication", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async (url) => {
+    assert.match(String(url), /fields=message%2Ccreated_time/);
+    assert.match(String(url), /limit=100/);
+    return {
+      ok: true,
+      json: async () => ({ data: [
+        { message: "Post one", created_time: "2026-12-15T10:00:00+0000" },
+        { message: "Post two", created_time: "2026-12-15T07:00:00+0000" }
+      ] })
+    };
+  };
+  const history = await getRecentFacebookPagePosts(env);
+  assert.equal(history.length, 2);
+  assert.equal(history[0].message, "Post one");
+  assert.equal(history[0].timestamp, Date.parse("2026-12-15T10:00:00+0000"));
+});
+
+test("recent published Page history fails closed when Meta returns malformed data", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async () => ({ ok: true, json: async () => ({ data: [{ message: "Missing timestamp" }] }) });
+  await assert.rejects(getRecentFacebookPagePosts(env), { code: "FACEBOOK_INVALID_POST_HISTORY" });
 });

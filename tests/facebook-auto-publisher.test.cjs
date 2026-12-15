@@ -54,17 +54,17 @@ test("next preview slot uses Istanbul local time and advances to the next hour",
   assert.equal(next.at.toISOString(), "2026-12-15T09:00:00.000Z");
 });
 
-test("AI generator creates a post, adds the fixed verified footer, and excludes prior page history", async () => {
+test("Gemini generator creates a post, adds the fixed verified footer, and excludes prior page history", async () => {
   let requestBody;
   const fetchImpl = async (url, options) => {
-    assert.equal(url, "https://api.openai.com/v1/chat/completions");
-    assert.equal(options.headers.Authorization, "Bearer test-key");
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+    assert.equal(options.headers["x-goog-api-key"], "test-key");
     requestBody = JSON.parse(options.body);
     return {
       ok: true,
-      json: async () => ({ choices: [{ message: { content: JSON.stringify({
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
         post: "هل ترغب بتنظيم مشترياتك الرقمية؟ ابدأ بقراءة وصف الخدمة بعناية، وتأكد من الخيارات والمتطلبات الظاهرة قبل إرسال الطلب. بهذه الخطوة البسيطة تصبح تجربتك أوضح وتساعدك على اختيار ما يناسب احتياجك دون استعجال."
-      }) } }] })
+      }) }] } }] })
     };
   };
   const history = [{ message: "منشور سابق مختلف عن حماية الحساب وكلمة المرور ومشاركة البيانات الشخصية." }];
@@ -74,10 +74,11 @@ test("AI generator creates a post, adds the fixed verified footer, and excludes 
   assert.match(result, /واتساب حصراً/);
   assert.match(result, /0536 630 38 97/);
   assert.match(result, /https:\/\/ibnalarabstore-d92cf\.web\.app/);
-  assert.match(requestBody.messages[1].content, /آخر المنشورات المنشورة على الصفحة/);
+  assert.match(requestBody.contents[0].parts[0].text, /آخر المنشورات المنشورة على الصفحة/);
+  assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
 });
 
-test("AI generator retries a near-duplicate and accepts a genuinely different idea", async () => {
+test("Gemini generator retries a near-duplicate and accepts a genuinely different idea", async () => {
   const previous = "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة، وراجع وصف كل خدمة وتفاصيلها قبل أن ترسل طلبك حتى تختار ما يناسب احتياجك.";
   const responses = [
     "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة اليوم، وراجع وصف كل خدمة وتفاصيلها قبل أن ترسل طلبك حتى تختار ما يناسب احتياجك.",
@@ -86,7 +87,7 @@ test("AI generator retries a near-duplicate and accepts a genuinely different id
   let calls = 0;
   const fetchImpl = async () => ({
     ok: true,
-    json: async () => ({ choices: [{ message: { content: JSON.stringify({ post: responses[calls++] }) } }] })
+    json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ post: responses[calls++] }) }] } }] })
   });
   const result = await generateUniqueFacebookPost({
     dateKey: "2026-12-15", slotIndex: 1, history: [{ message: previous }],
@@ -96,20 +97,20 @@ test("AI generator retries a near-duplicate and accepts a genuinely different id
   assert.match(result, /حافظ على أمان حسابك/);
 });
 
-test("AI generator fails closed when API credentials are absent", async () => {
+test("Gemini generator fails closed when API credentials are absent", async () => {
   await assert.rejects(
     generateUniqueFacebookPost({ dateKey: "2026-12-15", slotIndex: 0, history: [], apiKey: "" }),
-    /OPENAI_API_KEY/
+    /GEMINI_API_KEY/
   );
 });
 
-test("AI generator fails closed when all generated options duplicate existing page posts", async () => {
+test("Gemini generator fails closed when all generated options duplicate existing page posts", async () => {
   const previous = "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب، وخذ وقتك لقراءة تفاصيل كل خدمة ومتطلباتها حتى تتأكد من اختيارك الصحيح قبل المتابعة.";
   const fetchImpl = async () => ({
     ok: true,
-    json: async () => ({ choices: [{ message: { content: JSON.stringify({
+    json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
       post: "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب اليوم، وخذ وقتك لقراءة تفاصيل كل خدمة ومتطلباتها حتى تتأكد من اختيارك الصحيح قبل المتابعة."
-    }) } }] })
+    }) }] } }] })
   });
   await assert.rejects(
     generateUniqueFacebookPost({

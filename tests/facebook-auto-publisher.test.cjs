@@ -12,31 +12,81 @@ const {
   getGenerationConversation
 } = require("../facebook-auto-publisher.cjs");
 
-function manusFetch(posts, calls = []) {
-  let taskNumber = 0;
+const samplePost = "هل تحب أن تكون تجربتك الرقمية أوضح وأسهل؟ تصفّح تفاصيل الخدمات المتاحة في المتجر، واقرأ المتطلبات الظاهرة قبل تقديم الطلب. بهذه الخطوات تعرف الخيارات المناسبة لك وتتابع احتياجك بثقة وراحة، من دون استعجال أو التباس.";
+
+function outputEvents(post, success = true, error = null) {
+  return {
+    ok: true,
+    messages: [
+      { type: "status_update", status_update: { agent_status: "stopped" } },
+      {
+        type: "structured_output_result",
+        structured_output_result: {
+          success,
+          value: { post: success ? post : "" },
+          error
+        }
+      }
+    ]
+  };
+}
+
+function stoppedWithoutOutput() {
+  return {
+    ok: true,
+    messages: [{ type: "status_update", status_update: { agent_status: "stopped" } }]
+  };
+}
+
+function httpResponse(payload, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => payload
+  };
+}
+
+function pickSequence(sequence, index, fallback) {
+  if (!sequence?.length) return fallback;
+  return sequence[Math.min(index, sequence.length - 1)];
+}
+
+function responseFor(spec) {
+  if (spec && Object.hasOwn(spec, "httpStatus")) {
+    return httpResponse(spec.payload, spec.httpStatus);
+  }
+  return httpResponse(spec);
+}
+
+function manusFetch({
+  posts = [samplePost],
+  calls = [],
+  messageResponses,
+  detailResponses,
+  createStatus = 200,
+  createPayload
+} = {}) {
+  let creates = 0;
+  let messagePolls = 0;
+  let detailPolls = 0;
   return async (url, options = {}) => {
     calls.push({ url, options });
     if (url === "https://api.manus.ai/v2/task.create") {
-      taskNumber++;
-      const request = JSON.parse(options.body);
-      return {
-        ok: true, status: 200,
-        json: async () => ({ ok: true, task_id: "task-" + taskNumber, request_id: "req-" + taskNumber })
-      };
+      creates++;
+      return httpResponse(createPayload || { ok: true, task_id: "task-" + creates, request_id: "req-" + creates }, createStatus);
     }
     if (url.startsWith("https://api.manus.ai/v2/task.listMessages?")) {
       const taskId = new URL(url).searchParams.get("task_id");
-      const index = Number(taskId.split("-")[1]) - 1;
-      return {
-        ok: true, status: 200,
-        json: async () => ({
-          ok: true,
-          messages: [
-            { type: "status_update", status_update: { agent_status: "stopped" } },
-            { type: "assistant_message", assistant_message: { delivery_kind: "result", content: JSON.stringify({ post: posts[index] }) } }
-          ]
-        })
-      };
+      const postIndex = Number(taskId.split("-")[1]) - 1;
+      const spec = pickSequence(messageResponses, messagePolls++, outputEvents(posts[postIndex] || samplePost));
+      return responseFor(spec);
+    }
+    if (url.startsWith("https://api.manus.ai/v2/task.detail?")) {
+      const spec = pickSequence(detailResponses, detailPolls++, {
+        ok: true,
+        task: { status: "stopped", has_running_background_jobs: false }
+      });
+      return responseFor(spec);
     }
     throw new Error("Unexpected Manus URL: " + url);
   };
@@ -68,14 +118,11 @@ test("similarity utility remains symmetric and bounded", () => {
   assert.equal(findSimilarFacebookPost("same text", ["same text"]).duplicate, true);
 });
 
-test("Manus API v2 generates posts and receives previous generated conversation as context", async () => {
+test("Manus API v2 returns structured posts and receives previous generated conversation as context", async () => {
   resetGenerationConversation();
-  const generated = [
-    "هل ترغب بتنظيم مشترياتك الرقمية؟ ابدأ بقراءة وصف الخدمة بعناية، وتأكد من الخيارات والمتطلبات الظاهرة قبل إرسال الطلب. بهذه الخطوة البسيطة تصبح تجربتك أوضح وتساعدك على اختيار ما يناسب احتياجك دون استعجال.",
-    "حافظ على أمان حساباتك الرقمية ولا تشارك كلمات المرور أو رموز التحقق مع أي شخص. استخدم دائماً قنوات التواصل الرسمية عند الحاجة للمساعدة، وراجع إعدادات الحماية بشكل دوري لتبقى تجربتك أكثر اطمئناناً."
-  ];
+  const generated = [samplePost, "حافظ على أمان حساباتك الرقمية ولا تشارك كلمات المرور أو رموز التحقق مع أي شخص. استخدم قنوات التواصل الرسمية عند الحاجة للمساعدة، وراجع إعدادات الحماية بصورة دورية لتبقى تجربتك أكثر اطمئناناً."];
   const calls = [];
-  const fetchImpl = manusFetch(generated, calls);
+  const fetchImpl = manusFetch({ posts: generated, calls });
   const first = await generateUniqueFacebookPost({
     dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
     fetchImpl, pollIntervalMs: 0, sleepImpl: async () => {}
@@ -91,31 +138,262 @@ test("Manus API v2 generates posts and receives previous generated conversation 
   assert.equal(createCalls.length, 2);
   assert.equal(createCalls[0].options.headers["x-manus-api-key"], "manus-test-key");
   assert.equal(createCalls[1].options.headers["x-manus-api-key"], "manus-test-key");
-  const secondPrompt = JSON.parse(createCalls[1].options.body).message.content[0].text;
-  assert.match(secondPrompt, /هل ترغب بتنظيم مشترياتك الرقمية/);
-  assert.match(secondPrompt, /رسائل المساعد السابقة/);
+  const secondRequest = JSON.parse(createCalls[1].options.body);
+  assert.match(secondRequest.message.content[0].text, /هل تحب أن تكون تجربتك الرقمية أوضح/);
+  assert.match(secondRequest.message.content[0].text, /رسائل المساعد السابقة/);
   assert.equal(getGenerationConversation().filter(message => message.role === "assistant").length, 2);
   assert.match(second, /حافظ على أمان حساباتك/);
   assert.ok(calls.every(call => call.url.startsWith("https://api.manus.ai/")));
   assert.equal(calls.some(call => /openrouter|generativelanguage/i.test(call.url)), false);
 });
 
-test("Manus task is private and uses the Lite profile without a second extraction pass", async () => {
+test("task creation sends the required private structured-output schema", async () => {
   resetGenerationConversation();
   const calls = [];
-  const post = "راجع وصف الخدمة والمتطلبات بهدوء قبل إرسال طلبك، فمعرفة التفاصيل تساعدك على اختيار الخدمة المناسبة وتنظيم تجربتك الرقمية بصورة أوضح وأكثر سهولة.";
   await generateUniqueFacebookPost({
     dateKey: "2026-12-15", slotIndex: 1, manusApiKey: "manus-test-key",
-    fetchImpl: manusFetch([post], calls), pollIntervalMs: 0, sleepImpl: async () => {}
+    fetchImpl: manusFetch({ calls }), pollIntervalMs: 0, sleepImpl: async () => {}
   });
-  const body = JSON.parse(calls.find(call => call.url.endsWith("/v2/task.create")).options.body);
+  const createCall = calls.find(call => call.url.endsWith("/v2/task.create"));
+  const body = JSON.parse(createCall.options.body);
   assert.equal(body.share_visibility, "private");
   assert.equal(body.agent_profile, "2.0-lite");
-  assert.equal(body.structured_output_schema, undefined);
-  assert.match(body.message.content[0].text, /JSON/);
+  assert.deepEqual(body.structured_output_schema, {
+    type: "object",
+    properties: { post: { type: "string" } },
+    required: ["post"],
+    additionalProperties: false
+  });
+  assert.match(createCall.options.body, /structured_output_schema/);
+  const listCall = calls.find(call => call.url.includes("/v2/task.listMessages?"));
+  assert.equal(new URL(listCall.url).searchParams.get("limit"), "200");
+  const detailCall = calls.find(call => call.url.includes("/v2/task.detail?"));
+  assert.equal(new URL(detailCall.url).searchParams.get("task_id"), "task-1");
+  assert.equal(calls.some(call => call.url.includes("facebook.com")), false);
 });
 
-test("Manus task creation is not retried after an ambiguous response", async () => {
+test("waits for background work and an explicit stopped status before accepting structured output", async () => {
+  resetGenerationConversation();
+  const calls = [];
+  const details = [
+    { ok: true, task: { status: "stopped", has_running_background_jobs: true } },
+    { ok: true, task: { status: "stopped" } },
+    { ok: true, task: { status: "stopped", has_running_background_jobs: false } }
+  ];
+  const post = await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+    fetchImpl: manusFetch({ calls, detailResponses: details }),
+    pollIntervalMs: 0, sleepImpl: async () => {}
+  });
+  assert.match(post, /هل تحب أن تكون تجربتك الرقمية أوضح/);
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.detail?")).length, 3);
+});
+
+test("continues polling when task.detail says the main task is still running", async () => {
+  resetGenerationConversation();
+  const details = [
+    { ok: true, task: { status: "running", has_running_background_jobs: false } },
+    { ok: true, task: { status: "stopped", has_running_background_jobs: false } }
+  ];
+  const calls = [];
+  await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+    fetchImpl: manusFetch({ calls, detailResponses: details }),
+    pollIntervalMs: 0, sleepImpl: async () => {}
+  });
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.detail?")).length, 2);
+});
+
+test("reports structured extraction failures without logging returned content", async () => {
+  resetGenerationConversation();
+  const calls = [];
+  const fetchImpl = manusFetch({
+    calls,
+    messageResponses: [outputEvents("", false, "synthetic extraction detail")]
+  });
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+      fetchImpl, pollIntervalMs: 0, sleepImpl: async () => {}
+    }),
+    error => {
+      assert.equal(error.diagnostics.taskStatus, "stopped");
+      assert.equal(error.diagnostics.hasStructuredOutput, true);
+      assert.equal(error.diagnostics.extractionReason, "structured_output_unsuccessful");
+      assert.equal(JSON.stringify(error.diagnostics).includes("synthetic extraction detail"), false);
+      return true;
+    }
+  );
+  assert.equal(getGenerationConversation().length, 0);
+});
+
+test("rejects empty or non-string structured post values", async () => {
+  for (const post of ["", 17, null]) {
+    resetGenerationConversation();
+    const calls = [];
+    await assert.rejects(
+      generateUniqueFacebookPost({
+        dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+        fetchImpl: manusFetch({ calls, messageResponses: [outputEvents(post)] }),
+        pollIntervalMs: 0, sleepImpl: async () => {}
+      }),
+      error => error.diagnostics.extractionReason === "structured_output_post_empty_or_invalid"
+    );
+  }
+});
+
+test("waits until the deadline rather than accepting stopped without structured output", async () => {
+  resetGenerationConversation();
+  let creates = 0;
+  const calls = [];
+  const fetchImpl = manusFetch({
+    calls,
+    messageResponses: [stoppedWithoutOutput()]
+  });
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+      fetchImpl: async (url, options) => {
+        if (url.endsWith("/v2/task.create")) creates++;
+        return fetchImpl(url, options);
+      },
+      maxWaitMs: 8, pollIntervalMs: 1,
+      sleepImpl: ms => new Promise(resolve => setTimeout(resolve, Math.max(1, ms)))
+    }),
+    error => {
+      assert.equal(error.diagnostics.taskStatus, "stopped");
+      assert.equal(error.diagnostics.hasStructuredOutput, false);
+      assert.equal(error.diagnostics.extractionReason, "structured_output_missing_after_stop");
+      return true;
+    }
+  );
+  assert.equal(creates, 1);
+});
+
+test("reports API create status and error code without echoing the API response", async () => {
+  resetGenerationConversation();
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+      fetchImpl: manusFetch({
+        createStatus: 401,
+        createPayload: { ok: false, error: { code: "unauthenticated", message: "sensitive response detail" } }
+      })
+    }),
+    error => {
+      assert.equal(error.diagnostics.httpStatus, 401);
+      assert.equal(error.diagnostics.manusErrorCode, "unauthenticated");
+      assert.equal(error.diagnostics.extractionReason, "task_create_rejected");
+      assert.equal(JSON.stringify(error.diagnostics).includes("sensitive response detail"), false);
+      return true;
+    }
+  );
+});
+
+test("reports task.detail HTTP errors safely", async () => {
+  resetGenerationConversation();
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+      fetchImpl: manusFetch({
+        detailResponses: [{
+          httpStatus: 403,
+          payload: { ok: false, error: { code: "forbidden", message: "private response detail" } }
+        }]
+      }),
+      pollIntervalMs: 0, sleepImpl: async () => {}
+    }),
+    error => {
+      assert.equal(error.diagnostics.httpStatus, 403);
+      assert.equal(error.diagnostics.manusErrorCode, "forbidden");
+      assert.equal(error.diagnostics.taskStatus, "stopped");
+      assert.equal(error.diagnostics.extractionReason, "task_detail_http_error");
+      assert.equal(JSON.stringify(error.diagnostics).includes("private response detail"), false);
+      return true;
+    }
+  );
+});
+
+test("retries transient task.detail failures before reading the final result", async () => {
+  resetGenerationConversation();
+  const calls = [];
+  await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+    fetchImpl: manusFetch({
+      calls,
+      detailResponses: [
+        { httpStatus: 503, payload: { ok: false, error: { code: "temporary_unavailable" } } },
+        { ok: true, task: { status: "stopped", has_running_background_jobs: false } }
+      ]
+    }),
+    pollIntervalMs: 0, sleepImpl: async () => {}
+  });
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.detail?")).length, 2);
+});
+
+test("retries a transient messages response without creating another task", async () => {
+  resetGenerationConversation();
+  const calls = [];
+  const fetchImpl = manusFetch({
+    calls,
+    messageResponses: [
+      { httpStatus: 503, payload: { ok: false, error: { code: "temporary_unavailable" } } },
+      outputEvents(samplePost)
+    ]
+  });
+  await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+    fetchImpl, pollIntervalMs: 0, sleepImpl: async () => {}
+  });
+  assert.equal(calls.filter(call => call.url.endsWith("/v2/task.create")).length, 1);
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.listMessages?")).length, 2);
+});
+
+test("fails closed when Manus is waiting for user input", async () => {
+  resetGenerationConversation();
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+      fetchImpl: manusFetch({
+        messageResponses: [{
+          ok: true,
+          messages: [{ type: "status_update", status_update: { agent_status: "waiting" } }]
+        }]
+      }),
+      pollIntervalMs: 0, sleepImpl: async () => {}
+    }),
+    error => error.diagnostics.extractionReason === "task_waiting_for_input" &&
+      error.diagnostics.taskStatus === "waiting"
+  );
+});
+
+test("task errors are classified without including upstream message text", async () => {
+  resetGenerationConversation();
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
+      fetchImpl: manusFetch({
+        messageResponses: [{
+          ok: true,
+          messages: [
+            { type: "status_update", status_update: { agent_status: "error" } },
+            { type: "error_message", error_message: { error_type: "agent_failure", content: "private agent detail" } }
+          ]
+        }]
+      }),
+      pollIntervalMs: 0, sleepImpl: async () => {}
+    }),
+    error => {
+      assert.equal(error.diagnostics.manusErrorCode, "agent_failure");
+      assert.equal(error.diagnostics.taskStatus, "error");
+      assert.equal(error.diagnostics.extractionReason, "manus_task_error");
+      assert.equal(JSON.stringify(error.diagnostics).includes("private agent detail"), false);
+      return true;
+    }
+  );
+});
+
+test("does not retry task.create after an ambiguous response", async () => {
   resetGenerationConversation();
   let creates = 0;
   await assert.rejects(
@@ -129,53 +407,42 @@ test("Manus task creation is not retried after an ambiguous response", async () 
         throw new Error("Unexpected polling");
       }
     }),
-    /connection lost/
+    /task creation request failed/
   );
   assert.equal(creates, 1);
 });
 
-test("Manus task timeout reports its task ID without creating a second task", async () => {
+test("deadline does not create a duplicate task", async () => {
   resetGenerationConversation();
   let creates = 0;
+  const calls = [];
   await assert.rejects(
     generateUniqueFacebookPost({
       dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
       maxWaitMs: 0,
-      fetchImpl: async url => {
+      fetchImpl: async (url, options) => {
+        calls.push({ url, options });
         if (url.endsWith("/v2/task.create")) {
           creates++;
-          return { ok: true, status: 200, json: async () => ({ ok: true, task_id: "task-timeout" }) };
+          return httpResponse({ ok: true, task_id: "task-deadline" });
         }
         throw new Error("Polling should not start");
       }
     }),
-    error => error.taskId === "task-timeout" && /was not submitted again/.test(error.message)
+    error => error.diagnostics.extractionReason === "task_deadline_exceeded"
   );
   assert.equal(creates, 1);
 });
 
 test("generation fails clearly when MANUS_API_KEY is missing", async () => {
   resetGenerationConversation();
-  await assert.rejects(
-    generateUniqueFacebookPost({ dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "" }),
-    /MANUS_API_KEY/
-  );
-});
-
-test("Manus errors and incomplete results do not add conversation messages", async () => {
-  resetGenerationConversation();
+  let calls = 0;
   await assert.rejects(
     generateUniqueFacebookPost({
-      dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "manus-test-key",
-      fetchImpl: async url => url.endsWith("/v2/task.create")
-        ? { ok: true, status: 200, json: async () => ({ ok: true, task_id: "task-bad" }) }
-        : { ok: true, status: 200, json: async () => ({ ok: true, messages: [
-            { type: "status_update", status_update: { agent_status: "error" } },
-            { type: "error_message", error_message: { content: "agent failed" } }
-          ] }) },
-      pollIntervalMs: 0, sleepImpl: async () => {}
+      dateKey: "2026-12-15", slotIndex: 0, manusApiKey: "",
+      fetchImpl: async () => { calls++; throw new Error("Must not call Manus"); }
     }),
-    /Manus task failed: agent failed/
+    /MANUS_API_KEY/
   );
-  assert.equal(getGenerationConversation().length, 0);
+  assert.equal(calls, 0);
 });

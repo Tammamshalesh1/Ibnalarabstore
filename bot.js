@@ -2832,14 +2832,19 @@ if (bot) {
         { disable_web_page_preview: true }
       );
     } catch (err) {
+      const diagnostics = err.diagnostics || {};
       console.error("Facebook AI preview failed:", JSON.stringify({
         code: err.code || "UNKNOWN",
         operation: err.facebookOperation || "content_generation",
-        httpStatus: err.facebookHttpStatus || null,
+        httpStatus: diagnostics.httpStatus ?? err.facebookHttpStatus ?? err.httpStatus ?? null,
+        manusErrorCode: diagnostics.manusErrorCode ?? null,
+        taskStatus: diagnostics.taskStatus ?? null,
+        hasStructuredOutput: typeof diagnostics.hasStructuredOutput === "boolean" ? diagnostics.hasStructuredOutput : null,
+        extractionReason: diagnostics.extractionReason ?? null,
         facebookCode: err.facebookCode || null,
         facebookSubcode: err.facebookSubcode || null,
         facebookType: err.facebookType || null,
-        message: redactDiagnosticText(err.facebookMessage || err.message, 300)
+        message: redactDiagnosticText(diagnostics.safeMessage || err.facebookMessage || err.message, 300)
       }));
       await ctx.reply("تعذّر توليد المعاينة عبر Manus AI. تأكد من إعداد MANUS_API_KEY في Render ثم راجع سجل Render. لم يتم نشر أي منشور.");
     }

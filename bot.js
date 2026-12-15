@@ -2816,7 +2816,7 @@ if (bot) {
       "النشر التلقائي: " + (enabled ? "مفعّل في إعدادات الخادم" : "متوقف وآمن افتراضياً") +
       "\nالمواعيد بتوقيت تركيا: " + SCHEDULE_HOURS.map(hour => String(hour).padStart(2, "0") + ":00").join("، ") +
       "\nعدد المنشورات اليومي: 5" +
-      "\nتوليد المحتوى: " + (process.env.GROQ_API_KEY ? "Groq API المجاني" : process.env.GEMINI_API_KEY ? "Gemini كخيار احتياطي" : "غير جاهز؛ يلزم GROQ_API_KEY") + "\nمنع التكرار: سياق محادثة التوليد نفسه، دون قراءة منشورات الصفحة." +
+      "\nتوليد المحتوى: " + (process.env.OPENROUTER_API_KEY ? "OpenRouter والنماذج المجانية" : process.env.GEMINI_API_KEY ? "Gemini كخيار احتياطي" : "غير جاهز؛ يلزم OPENROUTER_API_KEY") + "\nمنع التكرار: سياق محادثة التوليد نفسه، دون قراءة منشورات الصفحة." +
       "\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
     );
   });
@@ -2841,7 +2841,7 @@ if (bot) {
         facebookType: err.facebookType || null,
         message: redactDiagnosticText(err.facebookMessage || err.message, 300)
       }));
-      await ctx.reply("تعذّر توليد المعاينة. تأكد من إعداد GROQ_API_KEY في Render (أو GEMINI_API_KEY كاحتياطي) ثم راجع سجل Render. لم يتم نشر أي منشور.");
+      await ctx.reply("تعذّر توليد المعاينة. تأكد من إعداد OPENROUTER_API_KEY في Render (أو GEMINI_API_KEY كاحتياطي) ثم راجع سجل Render. لم يتم نشر أي منشور.");
     }
   });
 

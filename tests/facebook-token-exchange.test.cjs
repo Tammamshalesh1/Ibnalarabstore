@@ -33,6 +33,7 @@ function successfulFetch(calls = []) {
       return response({ id: env.FACEBOOK_PAGE_ID, name: "Internet Türkiye" });
     }
     if (parsed.pathname.endsWith("/published_posts")) return response({ data: [] });
+    if (parsed.pathname.endsWith("/debug_token")) return response({ data: { is_valid: true, app_id: env.FACEBOOK_APP_ID, type: "PAGE", expires_at: 0, data_access_expires_at: 0 } });
     throw new Error("Unexpected Graph API request: " + parsed.pathname);
   };
 }
@@ -48,8 +49,10 @@ test("exchanges a user token and validates the configured Page without publishin
   assert.equal(result.pageName, "Internet Türkiye");
   assert.equal(result.pageAccessToken, "page-token-12345678901234567890");
   assert.equal(result.userTokenExpiresIn, 5184000);
+  assert.equal(result.pageTokenExpiresAt, 0);
+  assert.equal(result.dataAccessExpiresAt, 0);
   assert.deepEqual(result.grantedPermissions, REQUIRED_PERMISSIONS);
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);
   assert.equal(calls.some(call => call.url.includes("/feed")), false);
 });
 

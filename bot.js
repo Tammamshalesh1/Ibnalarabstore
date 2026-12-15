@@ -2749,7 +2749,7 @@ if (bot) {
 
   bot.command("fbpost", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
-    const message = String(ctx.message?.text || "").replace(/^\\/fbpost(?:@\\w+)?\\s*/i, "").trim();
+    const message = String(ctx.message?.text || "").trim().split(/\\s+/).slice(1).join(" ").trim();
     if (!message) return ctx.reply("اكتب نص المنشور بعد الأمر هكذا:\n/fbpost مزايا ابن العرب ستور...");
     const cooldownMs = Math.max(5 * 60 * 1000, Number(process.env.FACEBOOK_POST_COOLDOWN_MS || 30 * 60 * 1000));
     const previousPostAt = globalThis.__facebookPageLastPostAt || 0;

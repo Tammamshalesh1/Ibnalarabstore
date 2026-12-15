@@ -12,7 +12,7 @@ const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, getRecentFacebookPagePosts, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
-const { SCHEDULE_HOURS, getCurrentScheduleSlot, getNextScheduleSlot, buildDailyFacebookPost, findSimilarFacebookPost } = require("./facebook-auto-publisher.cjs");
+const { SCHEDULE_HOURS, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost, findSimilarFacebookPost } = require("./facebook-auto-publisher.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2622,7 +2622,7 @@ async function runFacebookAutoPublisherTick() {
     const config = getFacebookConfig();
     if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
     const history = await getRecentFacebookPagePosts();
-    const message = buildDailyFacebookPost(slot.dateKey, slot.slotIndex);
+    const message = await generateUniqueFacebookPost({ dateKey: slot.dateKey, slotIndex: slot.slotIndex, history });
     const duplicate = findSimilarFacebookPost(message, history, 0.68);
     if (duplicate.duplicate) {
       console.warn("Facebook auto-publish skipped a duplicate or near-duplicate post:", {
@@ -2817,13 +2817,19 @@ if (bot) {
 
   bot.command("fbautopreview", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
-    const next = getNextScheduleSlot(new Date());
-    const post = buildDailyFacebookPost(next.dateKey, next.slotIndex);
-    await ctx.reply(
-      "معاينة المنشور المجدول القادم (لن يتم نشره):\n" +
-      "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n\n" + post,
-      { disable_web_page_preview: true }
-    );
+    try {
+      const next = getNextScheduleSlot(new Date());
+      const history = await getRecentFacebookPagePosts();
+      const post = await generateUniqueFacebookPost({ dateKey: next.dateKey, slotIndex: next.slotIndex, history });
+      await ctx.reply(
+        "معاينة منشور مولّد بالذكاء الاصطناعي (لن يتم نشره):\\n" +
+        "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\\n\\n" + post,
+        { disable_web_page_preview: true }
+      );
+    } catch (err) {
+      console.error("Facebook AI preview failed:", err.code || err.message);
+      await ctx.reply("تعذّر توليد المعاينة. تأكد من إعداد OPENAI_API_KEY ثم راجع سجل Render. لم يتم نشر أي منشور.");
+    }
   });
 
   bot.command("fbstatus", async (ctx) => {

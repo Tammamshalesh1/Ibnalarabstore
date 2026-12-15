@@ -13,7 +13,7 @@ const { Input } = require("telegraf");
 const admin = require("firebase-admin");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
-const { SCHEDULE_MINUTES, SCHEDULE_TIMES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
+const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2674,7 +2674,7 @@ function startFacebookAutoPublisher() {
     return;
   }
   if (facebookAutoPublisherTimer) return;
-  console.log("Facebook automatic publishing enabled for Istanbul times: " + SCHEDULE_TIMES.join(", ") + " (10 posts per 24 hours).");
+  console.log("Facebook automatic publishing enabled: every " + SCHEDULE_INTERVAL_MINUTES + " minutes (continuous cadence).");
   facebookAutoPublisherTimer = setInterval(() => {
     runFacebookAutoPublisherTick().catch(err => console.error("Facebook scheduler tick failed:", err.code || err.message));
   }, 60 * 1000);
@@ -2814,8 +2814,8 @@ if (bot) {
     const enabled = process.env.FACEBOOK_AUTO_PUBLISH_ENABLED === "true";
     await ctx.reply(
       "النشر التلقائي: " + (enabled ? "مفعّل في إعدادات الخادم" : "متوقف وآمن افتراضياً") +
-      "\nالمواعيد بتوقيت تركيا: " + SCHEDULE_TIMES.join("، ") +
-      "\nعدد المنشورات اليومي: 10" +
+      "\nالفاصل الثابت بين المنشورات: ساعتان و39 دقيقة" +
+      "\nالمعدل التقريبي: 9 منشورات خلال 24 ساعة" +
       "\nتوليد المحتوى: " + (process.env.MANUS_API_KEY ? "Manus AI فقط" : "غير جاهز؛ يلزم MANUS_API_KEY") + "\nمنع التكرار: سياق محادثة التوليد نفسه، دون قراءة منشورات الصفحة." +
       "\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
     );

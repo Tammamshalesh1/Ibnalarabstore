@@ -589,7 +589,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
     : null;
   const ledgerId = "supplier-capture-" + crypto.createHash("sha256").update(String(orderId)).digest("hex");
   const ledgerRef = db.collection("walletTransactions").doc(ledgerId);
-  return db.runTransaction(async tx => {
+  const result = await db.runTransaction(async tx => {
     const orderSnap = await tx.get(orderRef);
     if (!orderSnap.exists) return { missing: true };
     const order = { ...orderSnap.data(), id: orderId };
@@ -667,13 +667,14 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
       });
     }
 
+    let notificationRef = null;
     if (plan.notify) {
       const completed = plan.status === "completed";
-      const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
+      notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
       tx.set(notificationRef, {
         title: completed ? "تم الشحن بنجاح" : "تم رفض طلب الشحن من المورد",
         message: completed
-          ? ""
+          ? "تم تنفيذ طلب " + String(order.serviceName || "الخدمة") + " بنجاح."
           : "تم رفض طلب " + String(order.serviceName || "") +
             (plan.orderPatch.supplierStatusDetail ? ". السبب: " + String(plan.orderPatch.supplierStatusDetail).slice(0, 220) : "") +
             " وتم تحرير المبلغ المحجوز إلى محفظتك.",
@@ -682,8 +683,19 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       });
     }
-    return { status: plan.status || plan.orderPatch.status, completed: Boolean(plan.completed), released: Boolean(plan.released), supplierOrderId: externalId || order.supplierOrderId || "" };
+    return {
+      status: plan.status || plan.orderPatch.status,
+      completed: Boolean(plan.completed),
+      released: Boolean(plan.released),
+      supplierOrderId: externalId || order.supplierOrderId || "",
+      ...(plan.notify ? { notificationId: notificationRef.id, userId: String(order.userId) } : {})
+    };
   });
+  if (result.notificationId && result.userId) {
+    await sendWebPushForNotification(result.userId, result.notificationId)
+      .catch(err => console.warn("Automatic supplier Web Push failed:", err.code || err.message));
+  }
+  return result;
 }
 
 function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid) {
@@ -821,6 +833,102 @@ async function verifyNotificationEventToken(req) {
   return decoded;
 }
 
+
+async function sendWebPushForNotification(uid, notificationId) {
+  if (!db) throw Object.assign(new Error("Firebase Admin is unavailable."), { statusCode: 503 });
+  const notificationRef = db.collection("users").doc(uid).collection("notifications").doc(notificationId);
+  const claim = await db.runTransaction(async tx => {
+    const snap = await tx.get(notificationRef);
+    if (!snap.exists) return { state: "missing" };
+    const data = snap.data() || {};
+    if (data.pushSentAt) return { state: "already-sent" };
+    const startedAt = data.pushDispatchStartedAt && typeof data.pushDispatchStartedAt.toMillis === "function"
+      ? data.pushDispatchStartedAt.toMillis() : 0;
+    if (startedAt && Date.now() - startedAt < 120000) return { state: "in-progress" };
+    tx.update(notificationRef, {
+      pushDispatchStartedAt: admin.firestore.FieldValue.serverTimestamp(),
+      pushDispatchState: "sending"
+    });
+    return { state: "claimed", data };
+  });
+  if (claim.state !== "claimed") return { state: claim.state };
+
+  try {
+    const tokenSnapshot = await db.collection("users").doc(uid).collection("pushTokens").limit(500).get();
+    const tokenDocs = tokenSnapshot.docs.filter(doc => {
+      const token = doc.get("token");
+      return typeof token === "string" && token.length >= 80 && token.length <= 4096;
+    });
+    if (!tokenDocs.length) {
+      await notificationRef.update({
+        pushDispatchState: "no_tokens",
+        pushDispatchFinishedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return { state: "no_tokens", successCount: 0, failureCount: 0 };
+    }
+
+    const title = String(claim.data.title || "İbnalarabstore").slice(0, 100);
+    const body = String(claim.data.message || "لديك إشعار جديد").slice(0, 650);
+    const rawUrl = String(claim.data.url || "/");
+    const url = rawUrl.startsWith("/") && !rawUrl.startsWith("//") ? rawUrl : "/";
+    const response = await admin.messaging().sendEachForMulticast({
+      tokens: tokenDocs.map(doc => String(doc.get("token"))),
+      data: {
+        title, body, url,
+        kind: String(claim.data.kind || "general").slice(0, 60),
+        notificationId
+      },
+      webpush: { headers: { Urgency: "high" } }
+    });
+
+    const invalidRefs = response.responses.flatMap((result, index) => {
+      const code = result.error?.code || "";
+      return code === "messaging/registration-token-not-registered" ||
+        code === "messaging/invalid-registration-token" ? [tokenDocs[index].ref] : [];
+    });
+    if (invalidRefs.length) {
+      const batch = db.batch();
+      invalidRefs.forEach(ref => batch.delete(ref));
+      await batch.commit();
+    }
+    await notificationRef.update({
+      pushDispatchState: "sent",
+      pushSentAt: admin.firestore.FieldValue.serverTimestamp(),
+      pushSuccessCount: response.successCount,
+      pushFailureCount: response.failureCount,
+      pushDispatchFinishedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { state: "sent", successCount: response.successCount, failureCount: response.failureCount };
+  } catch (err) {
+    await notificationRef.update({
+      pushDispatchState: "failed",
+      pushDispatchFinishedAt: admin.firestore.FieldValue.serverTimestamp()
+    }).catch(() => {});
+    throw err;
+  }
+}
+
+app.post("/api/notifications/push", async (req, res) => {
+  try {
+    const decoded = await verifyNotificationEventToken(req);
+    const adminSnap = await db.collection("users").doc(decoded.uid).get();
+    if (!adminSnap.exists || !["admin", "Admin"].includes(String(adminSnap.get("role") || ""))) {
+      return res.status(403).json({ ok: false, error: "Administrator access required." });
+    }
+    const uid = String(req.body?.uid || "");
+    const notificationId = String(req.body?.notificationId || "");
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(uid) || !/^[A-Za-z0-9_-]{1,150}$/.test(notificationId)) {
+      return res.status(400).json({ ok: false, error: "Invalid push notification reference." });
+    }
+    const result = await sendWebPushForNotification(uid, notificationId);
+    if (result.state === "missing") return res.status(404).json({ ok: false, error: "Notification not found." });
+    return res.status(200).json({ ok: true, ...result });
+  } catch (err) {
+    console.warn("Customer Web Push delivery failed:", err.code || err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: "Web Push could not be delivered." });
+  }
+});
+
 // Event-driven only: invoked after a customer action; no polling or history scan.
 app.post("/api/notifications/signup", async (req, res) => {
   try {
@@ -925,6 +1033,20 @@ app.post("/api/notifications/admin-credit", async (req, res) => {
       "الرصيد المضاف فعلياً: <b>" + formatMoney(balanceAdded, credit.currency) + "</b>"
     ].join("\n");
     await sendEventNotification("admin_credit_" + transactionId, message);
+    const notificationId = "wallet-credit-" + transactionId;
+    const notificationRef = db.collection("users").doc(String(credit.userId)).collection("notifications").doc(notificationId);
+    await db.runTransaction(async tx => {
+      const existing = await tx.get(notificationRef);
+      if (!existing.exists) tx.create(notificationRef, {
+        title: "تم إضافة رصيد إلى محفظتك",
+        message: "أضافت الإدارة " + formatMoney(credit.amount, credit.currency) + " إلى محفظتك." +
+          (appliedToDebt > 0 ? " تم استخدام جزء من المبلغ لتسديد الدين." : ""),
+        kind: "wallet_credit",
+        read: false,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    });
+    await sendWebPushForNotification(String(credit.userId), notificationId);
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.warn("Telegram administrator wallet-credit notification failed:", err.code || err.statusCode || err.message);

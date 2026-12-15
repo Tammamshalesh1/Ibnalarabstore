@@ -6,7 +6,7 @@
 - The browser registers `/firebase-messaging-sw.js` and stores its FCM registration token under `users/{uid}/pushTokens`.
 - The service worker displays data-only push messages while the site is in the background.
 - Foreground messages use the storefront's in-app notice and do not create duplicate operating-system notifications.
-- Trusted Firebase Functions send pushes after an order status changes, a deposit request is approved/rejected, or an administrator credits a wallet.
+- The existing Render backend sends pushes after an order status changes, a deposit request is approved/rejected, or an administrator credits a wallet.
 - Invalid/unregistered FCM tokens are removed from that customer's token subcollection.
 - The web app manifest and service worker provide the installable app shell and a basic offline fallback for the main document.
 

@@ -94,7 +94,9 @@ test("OpenRouter free router limits reasoning and reports empty completions with
     /finish_reason=length, model=example\/free-model, completion_tokens=1200/
   );
   assert.equal(sentBody.reasoning, undefined);
-  assert.equal(sentBody.max_tokens, 1600);
+  assert.deepEqual(sentBody.models, ["nvidia/nemotron-3.5-lightning:free", "z-ai/glm-5.3:free"]);
+  assert.equal(sentBody.provider.allow_fallbacks, true);
+  assert.equal(sentBody.max_tokens, 1200);
   assert.equal(getGenerationConversation().length, 0);
 });
 

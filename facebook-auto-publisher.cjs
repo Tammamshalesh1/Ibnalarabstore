@@ -1,4 +1,5 @@
-const SCHEDULE_HOURS = Object.freeze([9, 12, 15, 18, 21]);
+const SCHEDULE_MINUTES = Object.freeze([0, 144, 288, 432, 576, 720, 864, 1008, 1152, 1296]);
+const SCHEDULE_TIMES = Object.freeze(SCHEDULE_MINUTES.map(value => String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0")));
 const STORE_URL = "https://ibnalarabstore-d92cf.web.app";
 const CONTACT_FOOTER = [
   "📞 للتواصل عبر واتساب حصراً:",
@@ -44,9 +45,15 @@ function getIstanbulParts(date = new Date()) {
 function getCurrentScheduleSlot(date = new Date()) {
   const parts = getIstanbulParts(date);
   const hour = Number(parts.hour);
-  const slotIndex = SCHEDULE_HOURS.indexOf(hour);
+  const minute = Number(parts.minute);
+  const minuteOfDay = hour * 60 + minute;
+  const slotIndex = SCHEDULE_MINUTES.indexOf(minuteOfDay);
   if (slotIndex < 0) return null;
-  return { dateKey: parts.year + "-" + parts.month + "-" + parts.day, hour, slotIndex, key: parts.year + "-" + parts.month + "-" + parts.day + "-" + hour };
+  const dateKey = parts.year + "-" + parts.month + "-" + parts.day;
+  return {
+    dateKey, hour, minute, slotIndex,
+    key: dateKey + "-" + String(hour).padStart(2, "0") + "-" + String(minute).padStart(2, "0")
+  };
 }
 
 function getNextScheduleSlot(date = new Date()) {
@@ -54,13 +61,13 @@ function getNextScheduleSlot(date = new Date()) {
   for (let minuteOffset = 0; minuteOffset <= 36 * 60; minuteOffset++) {
     const candidate = new Date(start + minuteOffset * 60000);
     const parts = getIstanbulParts(candidate);
-    const hour = Number(parts.hour);
-    const slotIndex = SCHEDULE_HOURS.indexOf(hour);
-    if (Number(parts.minute) === 0 && slotIndex >= 0) {
+    const minuteOfDay = Number(parts.hour) * 60 + Number(parts.minute);
+    const slotIndex = SCHEDULE_MINUTES.indexOf(minuteOfDay);
+    if (slotIndex >= 0) {
+      const dateKey = parts.year + "-" + parts.month + "-" + parts.day;
       return {
-        dateKey: parts.year + "-" + parts.month + "-" + parts.day,
-        hour, slotIndex,
-        key: parts.year + "-" + parts.month + "-" + parts.day + "-" + hour,
+        dateKey, hour: Number(parts.hour), minute: Number(parts.minute), slotIndex,
+        key: dateKey + "-" + String(parts.hour).padStart(2, "0") + "-" + String(parts.minute).padStart(2, "0"),
         at: candidate
       };
     }
@@ -112,14 +119,14 @@ function getTopicForSlot(dateKey, slotIndex) {
 function buildPrompt({ dateKey, slotIndex }) {
   return [
     "أنت كاتب تسويق عربي محترف لصفحة متجر ابن العرب ستور.",
-    "اكتب منشوراً عربياً جديداً بالكامل باللهجة العربية البيضاء القريبة من الشامية، جذاباً وطبيعياً وغير متكلف.",
+    "اكتب منشوراً عربياً جديداً بالكامل باللهجة العربية البيضاء القريبة من الشامية، جذاباً وطبيعياً وغير متكلف.\n\nالهوية والموضوع إلزاميان ولا يجوز الخروج عنهما: كل منشور يجب أن يخدم ابن العرب ستور مباشرة، ويعرّف بالمتجر أو يشرح تجربة استخدامه أو يسلّط الضوء على الخدمات الرقمية والخيارات المتاحة فيه أو يقدّم نصيحة مرتبطة مباشرة باستخدام الخدمات الرقمية بأمان. اربط أي نصيحة عامة بوضوح بتجربة العميل الرقمية وبالمتجر. ممنوع كتابة منشورات عامة لا علاقة لها بالمتجر، أو أخبار وسياسة ورياضة وترفيه وتهنئات ومناسبات ومواعظ أو مواضيع شخصية أو إعلانات لجهات أخرى. لا تجعل نصائح الأمن الرقمي موضوعاً مستقلاً؛ يجب أن تكون مرتبطة باستخدام الحسابات والخدمات الرقمية التي يتعامل معها العميل. اذكر ابن العرب ستور أو اربط الفكرة به بوضوح داخل متن كل منشور. إذا لم تستطع إنتاج فكرة مرتبطة بالمتجر، اكتب منشوراً تعريفياً آمناً عن استكشاف الخدمات المتاحة داخل المتجر بدلاً من تغيير الموضوع.",
     "مهم جداً: اقرأ رسائل المساعد السابقة في هذه المحادثة؛ إنها منشورات تم توليدها سابقاً. لا تكرر أياً منها، ولا تعِد صياغتها، ولا تستخدم نفس الفكرة أو الافتتاحية أو ترتيب الحجج أو الدعوة للتفاعل. اختر فكرة وزاوية وبنية وافتتاحية جديدة فعلاً.",
     "موضوع التركيز المقترح لهذا الموعد: " + getTopicForSlot(dateKey, slotIndex) + ". يمكنك اختيار زاوية مختلفة إذا كانت الموضوعات السابقة في المحادثة قريبة منها.",
     "لا تخترع أسعاراً أو خصومات أو عروضاً أو خدمات محددة أو ضمانات أو أوقات تنفيذ. لا تدّعِ توفر خدمة بعينها؛ اطلب من القارئ مراجعة المتاح داخل المتجر.",
     "لا تضع أرقام الهاتف أو رابط المتجر؛ ستتم إضافتها آلياً بعد النص.",
     "اكتب بين 70 و130 كلمة تقريباً، مع فقرات واضحة وإيموجي باعتدال.",
     "أعد JSON فقط بالشكل: {\"post\":\"نص المنشور\"}.",
-    "تاريخ وموعد النشر: " + dateKey + "، الموعد رقم " + (Number(slotIndex) + 1) + " من خمسة."
+    "تاريخ وموعد النشر: " + dateKey + "، الموعد رقم " + (Number(slotIndex) + 1) + " من عشرة."
   ].join("\n\n");
 }
 
@@ -425,7 +432,8 @@ async function generateUniqueFacebookPost({
 
 module.exports = {
 
-  SCHEDULE_HOURS,
+  SCHEDULE_MINUTES,
+  SCHEDULE_TIMES,
   getIstanbulParts,
   getCurrentScheduleSlot,
   getNextScheduleSlot,

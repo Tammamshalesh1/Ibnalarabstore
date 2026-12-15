@@ -62,6 +62,37 @@ async function checkFacebookPage(env = process.env) {
   return { id: String(result.id), name: String(result.name) };
 }
 
+async function getLatestFacebookPagePost(env = process.env) {
+  const config = getFacebookConfig(env);
+  validateFacebookConfig(config);
+  const params = new URLSearchParams({
+    fields: "created_time",
+    limit: "1",
+    access_token: config.pageAccessToken
+  });
+  const result = await facebookRequest(encodeURIComponent(config.pageId) + "/published_posts?" + params.toString(), {}, env);
+  if (!Array.isArray(result.data)) {
+    const error = new Error("Facebook returned an invalid published-post history.");
+    error.code = "FACEBOOK_INVALID_POST_HISTORY";
+    throw error;
+  }
+  if (result.data.length === 0) return null;
+  const createdTime = String(result.data[0]?.created_time || "");
+  const timestamp = Date.parse(createdTime);
+  if (!createdTime || !Number.isFinite(timestamp)) {
+    const error = new Error("Facebook returned a published post without a valid creation time.");
+    error.code = "FACEBOOK_INVALID_POST_HISTORY";
+    throw error;
+  }
+  return { createdTime, timestamp };
+}
+
+function getFacebookPostCooldownMs(value) {
+  const parsed = Number(value);
+  const configured = Number.isFinite(parsed) && parsed > 0 ? parsed : 30 * 60 * 1000;
+  return Math.max(5 * 60 * 1000, configured);
+}
+
 async function publishFacebookPagePost({ message, link }, env = process.env) {
   const text = String(message || "").trim();
   const safeLink = link == null ? "" : String(link).trim();
@@ -113,5 +144,7 @@ module.exports = {
   getFacebookConfig,
   validateFacebookConfig,
   checkFacebookPage,
+  getLatestFacebookPagePost,
+  getFacebookPostCooldownMs,
   publishFacebookPagePost
 };

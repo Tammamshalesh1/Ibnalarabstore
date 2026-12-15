@@ -73,7 +73,6 @@ async function sendPushToUser(uid, payload, eventKey) {
       .map(doc => ({ ref: doc.ref, token: String(doc.get("token") || "").trim() }))
       .filter(entry => entry.token.length >= 80 && entry.token.length <= 4096);
     if (!registrations.length) {
-      await eventRef.update({ status: "no_tokens", completedAt: admin.firestore.FieldValue.serverTimestamp() });
       return { sent: 0, noTokens: true };
     }
 
@@ -112,12 +111,6 @@ async function sendPushToUser(uid, payload, eventKey) {
     if (successCount === 0 && failureCount > 0) {
       throw new Error("FCM did not accept the notification for any registered device.");
     }
-    await eventRef.update({
-      status: "sent",
-      successCount,
-      failureCount,
-      completedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
     return { sent: successCount, failed: failureCount };
   } catch (err) {
     await eventRef.delete().catch(cleanupError => {

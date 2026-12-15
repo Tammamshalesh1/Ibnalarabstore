@@ -2821,7 +2821,7 @@ if (bot) {
       const history = await getRecentFacebookPagePosts();
       const post = await generateUniqueFacebookPost({ dateKey: next.dateKey, slotIndex: next.slotIndex, history });
       await ctx.reply(
-        "معاينة منشور مولّد بالذكاء الاصطناعي (لن يتم نشره):\\n" +
+        "معاينة منشور مولّد بالذكاء الاصطناعي (لن يتم نشره):\n" +
         "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\\n\\n" + post,
         { disable_web_page_preview: true }
       );

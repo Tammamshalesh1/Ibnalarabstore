@@ -11,7 +11,7 @@ const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierRe
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
-const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, publishFacebookPagePost } = require("./facebook-page.cjs");
+const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2757,7 +2757,7 @@ if (bot) {
 
   bot.command("fbpost", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
-    const message = String(ctx.message?.text || "").trim().split(/\s+/).slice(1).join(" ").trim();
+    const message = extractFacebookPostMessage(ctx.message?.text);
     if (!message) return ctx.reply("اكتب نص المنشور بعد الأمر هكذا:\n/fbpost مزايا ابن العرب ستور...");
     if (facebookPostInFlight) {
       return ctx.reply("يوجد طلب نشر قيد المعالجة حالياً. انتظر حتى ينتهي قبل إرسال طلب آخر.");

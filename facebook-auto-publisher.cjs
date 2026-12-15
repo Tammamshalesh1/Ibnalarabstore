@@ -129,9 +129,16 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
     body: JSON.stringify({
       model,
+      // If this free endpoint is saturated, let OpenRouter try other free
+      // models before returning a 429. This remains OpenRouter-only.
+      models: [
+        "nvidia/nemotron-3.5-lightning:free",
+        "z-ai/glm-5.3:free"
+      ],
+      provider: { allow_fallbacks: true },
       messages,
-      temperature: 0.9,
-      max_tokens: 1600,
+      temperature: 0.8,
+      max_tokens: 1200,
       response_format: { type: "json_object" }
     }),
     signal: AbortSignal.timeout(30000)
@@ -139,9 +146,23 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     let status = "";
-    try { status = String(JSON.parse(detail).error?.code || JSON.parse(detail).error?.type || ""); } catch {}
-    const error = new Error("OpenRouter content generation failed with HTTP " + response.status + (status ? " (" + status.slice(0, 100) + ")" : ""));
+    let providerMessage = "";
+    try {
+      const parsed = JSON.parse(detail);
+      status = String(parsed.error?.code || parsed.error?.type || "");
+      providerMessage = String(parsed.error?.message || "");
+    } catch {
+      providerMessage = String(detail || "");
+    }
+    const retryAfter = response.headers?.get?.("retry-after");
+    const diagnostic = [status, providerMessage].filter(Boolean).join(": ").replace(/\\s+/g, " ").slice(0, 220);
+    const error = new Error(
+      "OpenRouter content generation failed with HTTP " + response.status +
+      (diagnostic ? " (" + diagnostic + ")" : "") +
+      (retryAfter ? " [retry-after " + retryAfter + "s]" : "")
+    );
     error.httpStatus = response.status;
+    error.retryAfter = retryAfter || null;
     throw error;
   }
   const payload = await response.json();

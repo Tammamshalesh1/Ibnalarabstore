@@ -124,11 +124,6 @@ export default function App() {
       pushMessageUnsubscribeRef.current = null;
     };
   }, [user]);
-  const pushMessageUnsubscribeRef = useRef<(() => void) | null>(null);
-  useEffect(() => () => {
-    pushMessageUnsubscribeRef.current?.();
-    pushMessageUnsubscribeRef.current = null;
-  }, []);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

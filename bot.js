@@ -2601,6 +2601,7 @@ async function sendBackupDownloadLinks(ctx, backup) {
 let facebookPostInFlight = false;
 let facebookAutoPublisherTimer = null;
 const facebookAutoProcessedSlots = new Set();
+const facebookAutoCooldownNotifiedSlots = new Set();
 
 async function notifyFacebookAutoPublisher(message) {
   try {
@@ -2633,8 +2634,11 @@ async function runFacebookAutoPublisherTick() {
     const cooldownMs = getFacebookPostCooldownMs(process.env.FACEBOOK_POST_COOLDOWN_MS);
     if (latestPost && Date.now() - latestPost.timestamp < cooldownMs) {
       const remainingMinutes = Math.ceil((cooldownMs - (Date.now() - latestPost.timestamp)) / 60000);
-      console.warn("Facebook auto-publish skipped because the Page cooldown is active:", { slot: slot.key, remainingMinutes });
-      await notifyFacebookAutoPublisher("تم تأجيل المنشور المجدول احتراماً لمهلة حماية الصفحة. المتبقي تقريباً " + remainingMinutes + " دقيقة. لم يتم النشر.");
+      console.warn("Facebook auto-publish is waiting for the Page cooldown:", { slot: slot.key, remainingMinutes });
+      if (!facebookAutoCooldownNotifiedSlots.has(slot.key)) {
+        facebookAutoCooldownNotifiedSlots.add(slot.key);
+        await notifyFacebookAutoPublisher("تم تأجيل المنشور المجدول احتراماً لمهلة حماية الصفحة. المتبقي تقريباً " + remainingMinutes + " دقيقة. سيُعاد الفحص تلقائياً خلال ساعة الموعد.");
+      }
       return;
     }
 

@@ -119,7 +119,10 @@ async function generateUniqueFacebookPost({
   apiKey = process.env.GEMINI_API_KEY,
   model = process.env.GEMINI_MODEL || "gemini-3.8-flash",
   fetchImpl = globalThis.fetch,
-  maxAttempts = 3
+  maxAttempts = 3,
+  maxTransientRetries = 2,
+  retryDelayMs = 1000,
+  sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms))
 }) {
   if (!apiKey) throw new Error("GEMINI_API_KEY is not configured; free Gemini content generation remains unavailable.");
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
@@ -127,7 +130,7 @@ async function generateUniqueFacebookPost({
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
       encodeURIComponent(model) + ":generateContent";
-    const response = await fetchImpl(endpoint, {
+    const requestOptions = {
       method: "POST",
       headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -147,12 +150,38 @@ async function generateUniqueFacebookPost({
             required: ["post"]
           }
         }
-      }),
-      signal: AbortSignal.timeout(30000)
-    });
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new Error("Gemini content generation failed with HTTP " + response.status + ": " + detail.slice(0, 300));
+      })
+    };
+    let response;
+    for (let retry = 0; ; retry++) {
+      try {
+        response = await fetchImpl(endpoint, { ...requestOptions, signal: AbortSignal.timeout(30000) });
+      } catch (error) {
+        if (retry >= maxTransientRetries) {
+          throw new Error("Gemini network request failed after " + (retry + 1) + " attempts: " + String(error?.name || "NetworkError"));
+        }
+        await sleepImpl(retryDelayMs * Math.pow(2, retry));
+        continue;
+      }
+      if (response.ok) break;
+      const retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
+      if (!retryable || retry >= maxTransientRetries) {
+        const detail = await response.text().catch(() => "");
+        let safeDetail = "";
+        try {
+          const parsedError = JSON.parse(detail);
+          safeDetail = String(parsedError.error?.status || parsedError.error?.message || "");
+        } catch {
+          safeDetail = "";
+        }
+        throw new Error("Gemini content generation failed with HTTP " + response.status +
+          (safeDetail ? " (" + safeDetail.slice(0, 160) + ")" : ""));
+      }
+      const retryAfter = Number(response.headers?.get?.("retry-after"));
+      const delay = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 10000)
+        : retryDelayMs * Math.pow(2, retry);
+      await sleepImpl(delay);
     }
     const payload = await response.json();
     const raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();

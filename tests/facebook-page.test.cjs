@@ -4,6 +4,8 @@ const {
   getFacebookConfig,
   validateFacebookConfig,
   checkFacebookPage,
+  getLatestFacebookPagePost,
+  getFacebookPostCooldownMs,
   publishFacebookPagePost
 } = require("../facebook-page.cjs");
 
@@ -62,4 +64,38 @@ test("publishing rejects non-HTTPS links before making a request", async () => {
     publishFacebookPagePost({ message: "Test", link: "http://example.com" }, env),
     { code: "FACEBOOK_INVALID_LINK" }
   );
+});
+
+test("latest published Page post timestamp is read without posting", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async (url, options) => {
+    assert.match(String(url), /123456789\/published_posts\?/);
+    assert.equal(options.method, undefined);
+    return { ok: true, json: async () => ({ data: [{ created_time: "2026-12-15T10:00:00+0000" }] }) };
+  };
+  const latest = await getLatestFacebookPagePost(env);
+  assert.equal(latest.createdTime, "2026-12-15T10:00:00+0000");
+  assert.equal(latest.timestamp, Date.parse("2026-12-15T10:00:00+0000"));
+});
+
+test("empty published Page history is allowed", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async () => ({ ok: true, json: async () => ({ data: [] }) });
+  assert.equal(await getLatestFacebookPagePost(env), null);
+});
+
+test("invalid published Page history fails closed", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async () => ({ ok: true, json: async () => ({ data: [{ created_time: "not-a-date" }] }) });
+  await assert.rejects(getLatestFacebookPagePost(env), { code: "FACEBOOK_INVALID_POST_HISTORY" });
+});
+
+test("post cooldown has a safe default and a five-minute minimum", () => {
+  assert.equal(getFacebookPostCooldownMs(undefined), 30 * 60 * 1000);
+  assert.equal(getFacebookPostCooldownMs("1000"), 5 * 60 * 1000);
+  assert.equal(getFacebookPostCooldownMs("3600000"), 60 * 60 * 1000);
+  assert.equal(getFacebookPostCooldownMs("invalid"), 30 * 60 * 1000);
 });

@@ -2864,11 +2864,14 @@ if (bot) {
     }
     try {
       const result = await exchangeFacebookPageToken({ userAccessToken: shortLivedUserToken });
+      const expiryNotice = result.pageTokenExpiresAt || result.dataAccessExpiresAt
+        ? "تنبيه: بيانات Meta تشير إلى انتهاء/انتهاء صلاحية الوصول في " + new Date(Math.max(result.pageTokenExpiresAt, result.dataAccessExpiresAt) * 1000).toISOString() + "."
+        : "تحقق Meta من الرمز وأفاد بأنه لا يملك تاريخ انتهاء محدداً حالياً؛ لكنه قد يُلغى لاحقاً عند سحب الصلاحيات أو تغيير أمان الحساب.";
       const reply = await ctx.reply(
         "تم التحقق بنجاح من صفحة " + result.pageName + " (" + result.pageId + ").\n" +
         "انسخ رمز الصفحة التالي إلى متغير FACEBOOK_PAGE_ACCESS_TOKEN في Render. لن يتم تغيير أي إعداد تلقائياً.\n\n" +
         "<code>" + result.pageAccessToken + "</code>\n\n" +
-        "سيُحذف هذا الرد تلقائياً بعد 3 دقائق. لا تشارك الرمز مع أي شخص.",
+        expiryNotice + "\nسيُحذف هذا الرد تلقائياً بعد 3 دقائق. لا تشارك الرمز مع أي شخص.",
         { parse_mode: "HTML" }
       );
       const cleanup = setTimeout(() => {

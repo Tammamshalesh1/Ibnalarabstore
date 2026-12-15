@@ -96,11 +96,22 @@ async function exchangeFacebookPageToken({ userAccessToken, env = process.env, f
     access_token: String(page.access_token)
   }, fetchImpl, "published_posts_read_check");
 
+  const debug = await graphGet(version + "/debug_token", {
+    input_token: String(page.access_token),
+    access_token: appId + "|" + appSecret
+  }, fetchImpl, "page_token_debug");
+  const debugData = debug.data || {};
+  if (debugData.is_valid !== true || String(debugData.app_id || "") !== appId) {
+    throw makeError("FACEBOOK_TOKEN_EXCHANGE_INVALID_PAGE_TOKEN", "Meta could not validate the Page token for this app.");
+  }
+
   return {
     pageId,
     pageName: String(identity.name),
     pageAccessToken: String(page.access_token),
     userTokenExpiresIn: Number(exchanged.expires_in || 0),
+    pageTokenExpiresAt: Number(debugData.expires_at || 0),
+    dataAccessExpiresAt: Number(debugData.data_access_expires_at || 0),
     grantedPermissions: REQUIRED_PERMISSIONS
   };
 }

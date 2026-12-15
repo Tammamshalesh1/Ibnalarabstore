@@ -2295,6 +2295,11 @@ export default function App() {
         const notificationRef = doc(collection(db, "users", deposit.userId, "notifications"));
         tx.set(notificationRef, { title: decision === "approved" ? "تمت الموافقة على الإيداع" : "تم رفض طلب الإيداع", message: "طلب الإيداع " + r.id + " بقيمة " + money(Number(deposit.amount), String(deposit.currency)) + (decision === "approved" ? " تمت الموافقة عليه وتحديث المحفظة." : " تم رفضه. راجع الإدارة عند الحاجة."), kind: "deposit_" + decision, read: false, createdAt: serverTimestamp() });
       });
+      try {
+        await sendTelegramEvent(user!, "deposit-status", { requestId: r.id });
+      } catch (notificationError) {
+        console.warn("تعذر إرسال إشعار حالة الإيداع إلى المتصفح:", notificationError);
+      }
       setNotice(decision === "approved" ? "تم اعتماد الإيداع وتحديث رصيد المستخدم." : "تم رفض طلب الإيداع.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت مراجعة طلب الإيداع"); }
     finally { setBusy(false); }
@@ -2959,6 +2964,11 @@ export default function App() {
         const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
         tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status) + (status === "rejected" ? " وتم تحرير المبلغ المحجوز." : ""), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
       });
+      try {
+        await sendTelegramEvent(user!, "order-status", { orderId: o.id });
+      } catch (notificationError) {
+        console.warn("تعذر إرسال إشعار حالة الطلب إلى المتصفح:", notificationError);
+      }
       setNotice(status === "completed" ? "تم إكمال الطلب وتثبيت الخصم دون تكرار." : status === "rejected" ? "تم رفض الطلب وإعادة المبلغ المحجوز إلى الرصيد المتاح." : "تم تحديث حالة الطلب وإرسال إشعار للعميل.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
     finally { setBusy(false); }

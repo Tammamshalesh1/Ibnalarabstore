@@ -69,7 +69,7 @@ test("Meta Graph API failures expose safe diagnostic fields without leaking acce
     assert.equal(error.facebookCode, 190);
     assert.equal(error.facebookSubcode, 463);
     assert.equal(error.facebookType, "OAuthException");
-    assert.match(error.facebookMessage, /\\[REDACTED\\]/);
+    assert.match(error.facebookMessage, /\[REDACTED\]/);
     assert.doesNotMatch(error.facebookMessage, /test-page-token/);
     assert.equal(error.message, "Facebook Graph API request failed.");
     return true;

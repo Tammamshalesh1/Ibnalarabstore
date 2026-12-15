@@ -6,8 +6,10 @@ on:
     paths:
       - "bot.js"
       - "facebook-page.cjs"
+      - "facebook-token-exchange.cjs"
       - "facebook-auto-publisher.cjs"
       - "tests/facebook-page.test.cjs"
+      - "tests/facebook-token-exchange.test.cjs"
       - "tests/facebook-auto-publisher.test.cjs"
       - ".github/workflows/facebook-page-tests.yml"
   push:
@@ -37,8 +39,10 @@ jobs:
         run: |
           node --check bot.js
           node --check facebook-page.cjs
+          node --check facebook-token-exchange.cjs
           node --check facebook-auto-publisher.cjs
           node --check tests/facebook-page.test.cjs
+          node --check tests/facebook-token-exchange.test.cjs
           node --check tests/facebook-auto-publisher.test.cjs
       - name: Run isolated Facebook integration tests
-        run: node --test tests/facebook-page.test.cjs tests/facebook-auto-publisher.test.cjs
+        run: node --test tests/facebook-page.test.cjs tests/facebook-token-exchange.test.cjs tests/facebook-auto-publisher.test.cjs

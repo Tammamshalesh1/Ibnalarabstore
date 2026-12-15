@@ -179,6 +179,7 @@ module.exports = {
   validateFacebookConfig,
   checkFacebookPage,
   getLatestFacebookPagePost,
+  getRecentFacebookPagePosts,
   getFacebookPostCooldownMs,
   extractFacebookPostMessage,
   publishFacebookPagePost

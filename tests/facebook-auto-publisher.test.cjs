@@ -72,6 +72,48 @@ test("OpenRouter generates a post and the next generation receives the prior con
   assert.match(second, /حافظ على أمان حساباتك/);
 });
 
+test("OpenRouter free router limits reasoning and reports empty completions with finish diagnostics", async () => {
+  resetGenerationConversation();
+  let sentBody;
+  const fetchImpl = async (_url, options) => {
+    sentBody = JSON.parse(options.body);
+    return {
+      ok: true,
+      json: async () => ({
+        model: "example/free-model",
+        usage: { completion_tokens: 1200 },
+        choices: [{ finish_reason: "length", message: { content: null } }]
+      })
+    };
+  };
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 0,
+      openRouterApiKey: "openrouter-test-key", geminiApiKey: "", fetchImpl
+    }),
+    /finish_reason=length, model=example\/free-model, completion_tokens=1200/
+  );
+  assert.deepEqual(sentBody.reasoning, { effort: "low", exclude: true });
+  assert.equal(sentBody.max_tokens, 1200);
+  assert.equal(getGenerationConversation().length, 0);
+});
+
+test("OpenRouter accepts multipart text content from routed providers", async () => {
+  resetGenerationConversation();
+  const post = "احرص على مراجعة تفاصيل الخدمة قبل الطلب، وقارن الخيارات المتاحة بهدوء حتى تختار ما يناسب احتياجك. وضوح المتطلبات يساعدك على تجربة أفضل ويجنبك الالتباس أثناء تنفيذ طلبك.";
+  const result = await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 1,
+    openRouterApiKey: "openrouter-test-key", geminiApiKey: "",
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: [{ type: "text", text: JSON.stringify({ post }) }] } }]
+      })
+    })
+  });
+  assert.match(result, /احرص على مراجعة تفاصيل الخدمة/);
+});
+
 test("OpenRouter failure uses Gemini only as a configured fallback and preserves the same chat context", async () => {
   resetGenerationConversation();
   const urls = [];

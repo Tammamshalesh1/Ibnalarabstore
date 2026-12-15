@@ -131,7 +131,10 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
       model,
       messages,
       temperature: 0.9,
-      max_tokens: 500,
+      // Free routed models may spend the whole output budget on hidden reasoning.
+      // Keep reasoning low/excluded and reserve enough tokens for the actual post.
+      reasoning: { effort: "low", exclude: true },
+      max_tokens: 1200,
       response_format: { type: "json_object" }
     }),
     signal: AbortSignal.timeout(30000)
@@ -145,8 +148,26 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
     throw error;
   }
   const payload = await response.json();
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) throw new Error("OpenRouter returned an empty completion.");
+  const choice = payload.choices?.[0];
+  const message = choice?.message;
+  const apiError = payload.error || choice?.error;
+  if (apiError) {
+    const code = String(apiError.code || apiError.metadata?.error_type || "provider_error").slice(0, 80);
+    const error = new Error("OpenRouter generation error (" + code + "): " + String(apiError.message || "provider rejected request").slice(0, 240));
+    error.httpStatus = Number(apiError.code) || null;
+    throw error;
+  }
+  const content = typeof message?.content === "string"
+    ? message.content.trim()
+    : Array.isArray(message?.content)
+      ? message.content.map(part => typeof part === "string" ? part : part?.text || "").join("").trim()
+      : "";
+  if (!content) {
+    const reason = String(choice?.finish_reason || "unknown").slice(0, 60);
+    const modelUsed = String(payload.model || "unknown").slice(0, 100);
+    const tokens = Number(payload.usage?.completion_tokens || 0);
+    throw new Error("OpenRouter returned no text (finish_reason=" + reason + ", model=" + modelUsed + ", completion_tokens=" + tokens + ").");
+  }
   return content;
 }
 

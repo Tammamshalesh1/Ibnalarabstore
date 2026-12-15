@@ -130,8 +130,9 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
     body: JSON.stringify({
       model,
       messages,
-      temperature: 0.9,
-      max_tokens: 1600,
+      temperature: 0.85,
+      reasoning: { enabled: false },
+      max_tokens: 1200,
       response_format: { type: "json_object" }
     }),
     signal: AbortSignal.timeout(30000)
@@ -171,7 +172,7 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
 async function generateUniqueFacebookPost({
   dateKey, slotIndex,
   openRouterApiKey = process.env.OPENROUTER_API_KEY,
-  openRouterModel = process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free",
+  openRouterModel = process.env.OPENROUTER_MODEL || "google/gemma-4-26b-a4b-it:free",
   fetchImpl = globalThis.fetch
 }) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");

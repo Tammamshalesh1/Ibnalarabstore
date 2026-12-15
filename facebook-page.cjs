@@ -22,7 +22,18 @@ function validateFacebookConfig(config) {
   }
 }
 
-async function facebookRequest(path, options = {}, env = process.env) {
+function sanitizeFacebookErrorMessage(value, accessToken) {
+  let message = String(value ?? "");
+  if (accessToken) message = message.split(accessToken).join("[REDACTED]");
+  return message
+    .replace(/access_token(?:=|%3D)[^&\\s]+/gi, "access_token=[REDACTED]")
+    .replace(/Bearer\\s+[^\\s,;]+/gi, "Bearer [REDACTED]")
+    .replace(/\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{8,}\\b/g, "[TOKEN]")
+    .replace(/https?:\\/\\/[^\\s]+/gi, "[URL]")
+    .slice(0, 300);
+}
+
+async function facebookRequest(path, options = {}, env = process.env, operation = "graph_api") {
   const config = getFacebookConfig(env);
   validateFacebookConfig(config);
   const cleanPath = path.startsWith("/") ? path.slice(1) : path;
@@ -34,13 +45,20 @@ async function facebookRequest(path, options = {}, env = process.env) {
   } catch {
     const error = new Error("Facebook returned an unreadable response.");
     error.code = "FACEBOOK_INVALID_RESPONSE";
+    error.facebookOperation = operation;
+    error.facebookHttpStatus = response.status || null;
     throw error;
   }
   if (!response.ok || payload?.error) {
-    const error = new Error(String(payload?.error?.message || "Facebook API request failed.").slice(0, 500));
+    const metaError = payload?.error || {};
+    const error = new Error("Facebook Graph API request failed.");
     error.code = "FACEBOOK_API_ERROR";
-    error.facebookCode = payload?.error?.code || null;
-    error.facebookSubcode = payload?.error?.error_subcode || null;
+    error.facebookOperation = operation;
+    error.facebookHttpStatus = response.status || null;
+    error.facebookCode = metaError.code ?? null;
+    error.facebookSubcode = metaError.error_subcode ?? null;
+    error.facebookType = metaError.type ?? null;
+    error.facebookMessage = sanitizeFacebookErrorMessage(metaError.message, config.pageAccessToken);
     throw error;
   }
   return payload;
@@ -53,7 +71,7 @@ async function checkFacebookPage(env = process.env) {
     fields: "id,name",
     access_token: config.pageAccessToken
   });
-  const result = await facebookRequest(encodeURIComponent(config.pageId) + "?" + params.toString(), {}, env);
+  const result = await facebookRequest(encodeURIComponent(config.pageId) + "?" + params.toString(), {}, env, "page_identity");
   if (String(result.id || "") !== config.pageId || !result.name) {
     const error = new Error("Facebook returned a different or incomplete Page identity.");
     error.code = "FACEBOOK_PAGE_MISMATCH";
@@ -70,7 +88,7 @@ async function getRecentFacebookPagePosts(env = process.env) {
     limit: "100",
     access_token: config.pageAccessToken
   });
-  const result = await facebookRequest(encodeURIComponent(config.pageId) + "/published_posts?" + params.toString(), {}, env);
+  const result = await facebookRequest(encodeURIComponent(config.pageId) + "/published_posts?" + params.toString(), {}, env, "published_posts_history");
   if (!Array.isArray(result.data)) {
     const error = new Error("Facebook returned an invalid published-post history.");
     error.code = "FACEBOOK_INVALID_POST_HISTORY";
@@ -96,7 +114,7 @@ async function getLatestFacebookPagePost(env = process.env) {
     limit: "1",
     access_token: config.pageAccessToken
   });
-  const result = await facebookRequest(encodeURIComponent(config.pageId) + "/published_posts?" + params.toString(), {}, env);
+  const result = await facebookRequest(encodeURIComponent(config.pageId) + "/published_posts?" + params.toString(), {}, env, "latest_published_post");
   if (!Array.isArray(result.data)) {
     const error = new Error("Facebook returned an invalid published-post history.");
     error.code = "FACEBOOK_INVALID_POST_HISTORY";
@@ -163,7 +181,7 @@ async function publishFacebookPagePost({ message, link }, env = process.env) {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body
-  }, env);
+  }, env, "publish_post");
   if (!result.id) {
     const error = new Error("Facebook did not return a published post ID.");
     error.code = "FACEBOOK_MISSING_POST_ID";

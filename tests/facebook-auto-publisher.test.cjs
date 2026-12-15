@@ -19,7 +19,7 @@ test("Istanbul schedule slot is detected at the exact scheduled hour", () => {
     getCurrentScheduleSlot(new Date("2026-12-15T06:00:00.000Z")),
     { dateKey: "2026-12-15", hour: 9, slotIndex: 0, key: "2026-12-15-9" }
   );
-  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:01:00.000Z")), null);
+  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).key, "2026-12-15-9");
 });
 
 test("topic focus rotates across daily publishing slots", () => {

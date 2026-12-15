@@ -102,12 +102,12 @@ test("publishing schedule has ten evenly spaced Istanbul times across 24 hours",
 
 test("Istanbul schedule slot is detected only at the exact scheduled minute", () => {
   assert.deepEqual(
-    getCurrentScheduleSlot(new Date("2026-12-15T06:00:00.000Z")),
-    { dateKey: "2026-12-15", hour: 9, minute: 0, slotIndex: 0, key: "2026-12-15-09-00" }
+    getCurrentScheduleSlot(new Date("2026-12-15T06:36:00.000Z")),
+    { dateKey: "2026-12-15", hour: 9, minute: 36, slotIndex: 4, key: "2026-12-15-09-36" }
   );
-  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:01:00.000Z")), null);
-  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).hour, 11);
-  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).minute, 24);
+  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:37:00.000Z")), null);
+  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).hour, 9);
+  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).minute, 36);
 });
 
 test("topic focus rotates across daily publishing slots", () => {

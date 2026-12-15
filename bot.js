@@ -2602,6 +2602,14 @@ let facebookPostInFlight = false;
 let facebookAutoPublisherTimer = null;
 const facebookAutoProcessedSlots = new Set();
 
+async function notifyFacebookAutoPublisher(message) {
+  try {
+    await bot.telegram.sendMessage(chatId, message);
+  } catch (err) {
+    console.warn("Facebook scheduler could not notify the administrator:", err.code || err.message);
+  }
+}
+
 async function runFacebookAutoPublisherTick() {
   if (process.env.FACEBOOK_AUTO_PUBLISH_ENABLED !== "true") return;
   const slot = getCurrentScheduleSlot(new Date());
@@ -2620,7 +2628,7 @@ async function runFacebookAutoPublisherTick() {
       console.warn("Facebook auto-publish skipped a duplicate or near-duplicate post:", {
         slot: slot.key, similarity: Number(duplicate.score.toFixed(3))
       });
-      await bot.telegram.sendMessage(chatId, "تم تخطي منشور فيسبوك المجدول لأن محتواه مشابه لمنشور سابق. لم يتم النشر.");
+      await notifyFacebookAutoPublisher("تم تخطي منشور فيسبوك المجدول لأن محتواه مشابه لمنشور سابق. لم يتم النشر.");
       return;
     }
 
@@ -2629,13 +2637,13 @@ async function runFacebookAutoPublisherTick() {
     if (latestPost && Date.now() - latestPost.timestamp < cooldownMs) {
       const remainingMinutes = Math.ceil((cooldownMs - (Date.now() - latestPost.timestamp)) / 60000);
       console.warn("Facebook auto-publish skipped because the Page cooldown is active:", { slot: slot.key, remainingMinutes });
-      await bot.telegram.sendMessage(chatId, "تم تأجيل المنشور المجدول احتراماً لمهلة حماية الصفحة. المتبقي تقريباً " + remainingMinutes + " دقيقة. لم يتم النشر.");
+      await notifyFacebookAutoPublisher("تم تأجيل المنشور المجدول احتراماً لمهلة حماية الصفحة. المتبقي تقريباً " + remainingMinutes + " دقيقة. لم يتم النشر.");
       return;
     }
 
     const result = await publishFacebookPagePost({ message });
     console.log("Facebook scheduled post published:", { slot: slot.key, postId: result.id });
-    await bot.telegram.sendMessage(chatId,
+    await notifyFacebookAutoPublisher(
       "✅ تم نشر منشور فيسبوك المجدول بنجاح.\n" +
       "الموعد: " + String(slot.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n" +
       "الرابط: https://www.facebook.com/" + encodeURIComponent(result.id)
@@ -2643,7 +2651,7 @@ async function runFacebookAutoPublisherTick() {
   } catch (err) {
     console.error("Facebook auto-publishing failed closed:", err.code || err.name || err.message);
     try {
-      await bot.telegram.sendMessage(chatId, "⚠️ لم يتم نشر منشور فيسبوك المجدول بسبب تعذر التحقق من سجل الصفحة أو اكتمال النشر. لن أعيد المحاولة تلقائياً في هذه الفترة لحماية الصفحة.");
+      await notifyFacebookAutoPublisher("⚠️ لم يتم تأكيد نشر منشور فيسبوك المجدول بسبب تعذر التحقق من سجل الصفحة أو اكتمال النشر. لن أعيد المحاولة تلقائياً في هذه الفترة لحماية الصفحة.");
     } catch (notifyError) {
       console.warn("Could not notify administrator about Facebook auto-publishing failure:", notifyError.code || notifyError.message);
     }

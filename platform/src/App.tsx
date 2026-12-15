@@ -101,6 +101,30 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const pushMessageUnsubscribeRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    let active = true;
+    const attachForegroundListener = async () => {
+      if (!user || !("Notification" in window) || Notification.permission !== "granted") return;
+      try {
+        if (!(await isSupported()) || !active) return;
+        pushMessageUnsubscribeRef.current?.();
+        pushMessageUnsubscribeRef.current = onMessage(getMessaging(), payload => {
+          const title = payload.data?.title || payload.notification?.title || "ابن العرب ستور";
+          const body = payload.data?.body || payload.notification?.body || "لديك إشعار جديد";
+          setNotice(title + " — " + body);
+        });
+      } catch {
+        // Push is optional; an unsupported browser must not affect storefront use.
+      }
+    };
+    void attachForegroundListener();
+    return () => {
+      active = false;
+      pushMessageUnsubscribeRef.current?.();
+      pushMessageUnsubscribeRef.current = null;
+    };
+  }, [user]);
+  const pushMessageUnsubscribeRef = useRef<(() => void) | null>(null);
   useEffect(() => () => {
     pushMessageUnsubscribeRef.current?.();
     pushMessageUnsubscribeRef.current = null;
@@ -972,14 +996,8 @@ export default function App() {
       await setDoc(doc(db, "users", user.uid, "pushTokens", encodeURIComponent(token)), {
         token, platform: "web", updatedAt: serverTimestamp(), createdAt: serverTimestamp()
       }, { merge: true });
-      pushMessageUnsubscribeRef.current?.();
-      pushMessageUnsubscribeRef.current = onMessage(messaging, payload => {
-        const title = payload.data?.title || payload.notification?.title || "ابن العرب ستور";
-        const body = payload.data?.body || payload.notification?.body || "لديك إشعار جديد";
-        // The storefront is already visible here; use its in-app notice instead
-        // of creating a second system notification over the foreground page.
-        setNotice(title + " — " + body);
-      });
+      // Foreground listener is attached once permission is granted and is
+      // restored automatically after reload; avoid duplicate subscriptions here.
       setPushStatus("تم تفعيل إشعارات هذا الجهاز وحفظ تسجيله في Firebase.");
     } catch (e) {
       const message = e instanceof Error ? e.message : "تعذر تفعيل إشعارات الهاتف";

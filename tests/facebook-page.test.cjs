@@ -5,6 +5,7 @@ const {
   validateFacebookConfig,
   checkFacebookPage,
   getLatestFacebookPagePost,
+  getRecentFacebookPagePosts,
   getFacebookPostCooldownMs,
   extractFacebookPostMessage,
   publishFacebookPagePost

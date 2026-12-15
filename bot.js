@@ -2634,7 +2634,7 @@ async function runFacebookAutoPublisherTick() {
     console.log("Facebook scheduled post published:", { slot: slot.key, postId: result.id });
     await notifyFacebookAutoPublisher(
       "✅ تم نشر منشور فيسبوك المجدول بنجاح.\n" +
-      "الموعد: " + String(slot.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n" +
+      "الموعد: " + String(slot.hour).padStart(2, "0") + ":" + String(slot.minute).padStart(2, "0") + " بتوقيت تركيا\n" +
       "الرابط: https://www.facebook.com/" + encodeURIComponent(result.id)
     );
   } catch (err) {

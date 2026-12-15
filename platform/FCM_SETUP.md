@@ -37,9 +37,9 @@ Push delivery runs through the existing `ibnalarabstore-telegram` Render service
 
 The existing Render backend sends data-only Web Push messages for:
 
+- Manual order receipt and administrator status changes (processing, completed, rejected), after the authenticated event is verified.
 - AlayhamCell order completion or rejection, immediately after the server commits the status change.
-- Administrator order completion or rejection, after the authenticated admin action is verified.
-- Administrator deposit approval or rejection, after the authenticated admin action is verified.
+- Deposit request receipt and administrator approval/rejection, after the authenticated event is verified.
 - Administrator wallet credits, using the existing authenticated `/api/notifications/admin-credit` event.
 
 The backend reads only the target customer's `users/{uid}/pushTokens` subcollection for each event. It never scans all customers. Invalid FCM tokens are removed, and a small event marker prevents duplicate pushes when the client retries a request. Customer browsers do not add any new Firestore listeners.

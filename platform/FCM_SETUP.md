@@ -33,15 +33,18 @@ For iPhone/iPad, Web Push is supported for web apps added to the Home Screen on 
 
 ## Automatic event notifications
 
-The trusted server-side functions are:
+Push delivery runs through the existing `ibnalarabstore-telegram` Render service, which already initializes Firebase Admin with the `FIREBASE_SERVICE_ACCOUNT` environment variable. No new service account, Cloud Function, Firestore listener, or Render environment variable is required.
 
-- `notifyCustomerOrderStatus`: sends when an existing order changes status.
-- `notifyCustomerDepositStatus`: sends when a deposit changes to `approved` or `rejected`.
-- `notifyCustomerWalletCredit`: sends for `admin_credit` wallet transactions.
+The existing Render backend sends data-only Web Push messages for:
 
-These functions send data-only messages so the service worker owns background notification display. They do not add Firestore listeners to customer browsers. For each event, the server reads only that customer's push-token subcollection. Stale tokens are deleted.
+- AlayhamCell order completion or rejection, immediately after the server commits the status change.
+- Administrator order completion or rejection, after the authenticated admin action is verified.
+- Administrator deposit approval or rejection, after the authenticated admin action is verified.
+- Administrator wallet credits, using the existing authenticated `/api/notifications/admin-credit` event.
 
-Global announcements remain available in the in-store announcements panel. Automatic push fan-out for every announcement is intentionally not enabled in this change because it would require scanning all customers' token documents and could create avoidable Firestore reads. A future targeted campaign sender should use explicit audience selection and bounded batches.
+The backend reads only the target customer's `users/{uid}/pushTokens` subcollection for each event. It never scans all customers. Invalid FCM tokens are removed, and a small event marker prevents duplicate pushes when the client retries a request. Customer browsers do not add any new Firestore listeners.
+
+Global announcements remain available in the in-store announcements panel. Automatic push fan-out for every announcement is intentionally not enabled because it would require scanning customers' token documents and could create avoidable Firestore reads. A future targeted campaign sender should use explicit audience selection and bounded batches.
 
 ## PWA install
 
@@ -51,7 +54,7 @@ Browsers expose their own install action (for example, Chrome's **Install app** 
 
 ## Deployment and safety
 
-- Pull-request CI builds the frontend and validates the Functions TypeScript package.
+- Pull-request CI builds the frontend and runs the existing Render notifier's Node.js syntax checks.
 - No production deploy is performed by this branch or its pull-request workflow.
-- Deploying these Firestore-triggered Cloud Functions requires the Firebase project to meet the current Cloud Functions billing requirements (Blaze). Do not upgrade billing or deploy Functions without the project owner's separate approval.
+- This implementation uses the existing Render service and Firebase Admin credentials; it does not require Cloud Functions deployment or a Firebase Blaze upgrade for push delivery. The Render production service remains on its existing main-branch deployment path; this pull request does not deploy it.
 - Keep service-account credentials in the trusted runtime's secret manager/environment only.

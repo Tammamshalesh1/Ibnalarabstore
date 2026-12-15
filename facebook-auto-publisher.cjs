@@ -123,137 +123,153 @@ function buildPrompt({ dateKey, slotIndex }) {
   ].join("\n\n");
 }
 
-async function requestOpenRouter({
-  apiKey, model, messages, fetchImpl,
-  sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms))
+async function requestManusTask({
+  apiKey, messages, fetchImpl,
+  sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  pollIntervalMs = 2000,
+  maxWaitMs = 150000
 }) {
-  const endpoint = "https://openrouter.ai/api/v1/chat/completions";
-  let response;
-  let lastTransientError = null;
-  // Free providers can be saturated or slow. Retry rate limits, temporary
-  // server errors, timeouts and transient network failures with bounded backoff.
-  for (let attempt = 0; attempt < 3; attempt++) {
+  const endpoint = "https://api.manus.ai";
+  const transcript = messages.map(message => {
+    const role = message.role === "assistant" ? "منشور سابق ولّده النظام" :
+      message.role === "system" ? "تعليمات ثابتة" : "طلب وتعليمات";
+    return role + ":\n" + String(message.content || "");
+  }).join("\n\n---\n\n");
+
+  // Do not retry task.create: if the response is lost after Manus accepted it,
+  // retrying could create and charge for a duplicate task.
+  const createResponse = await fetchImpl(endpoint + "/v2/task.create", {
+    method: "POST",
+    headers: {
+      "x-manus-api-key": apiKey,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      title: "IbnAlArabStore Facebook post",
+      share_visibility: "private",
+      agent_profile: "2.0-lite",
+      message: {
+        content: [
+          {
+            type: "text",
+            text: "اكتب منشور فيسبوك واحداً وفق التعليمات والسياق التالي. لا تنفذ أي إجراءات خارجية ولا تنشر شيئاً. أعد نتيجة post فقط.\n\n" + transcript,
+            visibility: "visible"
+          }
+        ]
+      },
+    }),
+    signal: AbortSignal.timeout(20000)
+  });
+
+  const createPayload = await createResponse.json().catch(() => ({}));
+  if (!createResponse.ok || createPayload.ok === false) {
+    const detail = String(createPayload.error?.message || createPayload.error?.code || "").slice(0, 220);
+    const error = new Error("Manus task creation failed with HTTP " + createResponse.status + (detail ? ": " + detail : ""));
+    error.httpStatus = createResponse.status;
+    throw error;
+  }
+  const taskId = createPayload.task_id;
+  if (!taskId) throw new Error("Manus API did not return a task_id.");
+
+  const deadline = Date.now() + maxWaitMs;
+  let lastStatus = "running";
+  let lastError = "";
+  let stoppedWithoutResultPolls = 0;
+  while (Date.now() < deadline) {
+    let response;
     try {
-      response = await fetchImpl(endpoint, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          models: [
-            "nvidia/nemotron-3.5-lightning:free",
-            "z-ai/glm-5.3:free"
-          ],
-          provider: { allow_fallbacks: true },
-          messages,
-          temperature: 0.8,
-          reasoning: { effort: "low" },
-          max_tokens: 4096,
-          response_format: { type: "json_object" }
-        }),
-        // Free inference endpoints may take longer than 30 seconds under load.
-        signal: AbortSignal.timeout(60000)
+      const url = endpoint + "/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=asc&limit=100";
+      response = await fetchImpl(url, {
+        method: "GET",
+        headers: { "x-manus-api-key": apiKey },
+        signal: AbortSignal.timeout(15000)
       });
-      if (response.ok || (response.status !== 429 && response.status < 500) || attempt === 2) break;
-      const retryAfter = response.headers?.get?.("retry-after");
-      const retrySeconds = retryAfter && Number.isFinite(Number(retryAfter))
-        ? Number(retryAfter)
-        : 1 + attempt;
-      const delayMs = Math.max(250, Math.min(10000, retrySeconds * 1000));
-      await sleepImpl(delayMs);
     } catch (error) {
-      lastTransientError = error;
-      const transient = error?.name === "TimeoutError" ||
-        error?.name === "AbortError" ||
-        error?.code === "ECONNRESET" ||
-        error?.code === "ETIMEDOUT" ||
-        error?.code === "EAI_AGAIN" ||
-        error?.code === "ECONNREFUSED";
-      if (!transient || attempt === 2) throw error;
-      await sleepImpl((attempt + 1) * 1000);
+      const transient = error?.name === "TimeoutError" || error?.name === "AbortError" ||
+        ["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "ECONNREFUSED"].includes(error?.code);
+      if (!transient) throw error;
+      await sleepImpl(Math.min(pollIntervalMs, 3000));
+      continue;
     }
-  }
-  if (!response && lastTransientError) throw lastTransientError;
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    let status = "";
-    let providerMessage = "";
-    try {
-      const parsed = JSON.parse(detail);
-      status = String(parsed.error?.code || parsed.error?.type || "");
-      providerMessage = String(parsed.error?.message || "");
-    } catch {
-      providerMessage = String(detail || "");
+
+    if (!response.ok) {
+      if (response.status === 429 || response.status >= 500) {
+        await sleepImpl(Math.min(pollIntervalMs, 5000));
+        continue;
+      }
+      const detail = await response.text().catch(() => "");
+      throw new Error("Manus task polling failed with HTTP " + response.status + (detail ? ": " + detail.slice(0, 180) : ""));
     }
-    const retryAfter = response.headers?.get?.("retry-after");
-    const diagnostic = [status, providerMessage].filter(Boolean).join(": ").replace(/\s+/g, " ").slice(0, 220);
-    const error = new Error(
-      "OpenRouter content generation failed with HTTP " + response.status +
-      (diagnostic ? " (" + diagnostic + ")" : "") +
-      (retryAfter ? " [retry-after " + retryAfter + "s]" : "")
-    );
-    error.httpStatus = response.status;
-    error.retryAfter = retryAfter || null;
-    throw error;
+
+    const payload = await response.json();
+    if (payload.ok === false) {
+      throw new Error("Manus task polling failed: " + String(payload.error?.message || payload.error?.code || "unknown error").slice(0, 220));
+    }
+    const events = Array.isArray(payload.messages) ? payload.messages : [];
+    for (const event of events) {
+      if (event.type === "error_message") lastError = String(event.error_message?.content || "Manus task failed");
+      if (event.type === "status_update") lastStatus = String(event.status_update?.agent_status || lastStatus);
+    }
+    if (lastStatus === "error") throw new Error("Manus task failed: " + lastError.slice(0, 220));
+    if (lastStatus === "waiting") throw new Error("Manus task is waiting for user input; refusing to publish an incomplete result.");
+    if (lastStatus === "stopped") {
+      const assistantEvents = events.filter(event => event.type === "assistant_message");
+      const finalEvent = assistantEvents.slice().reverse().find(event => event.assistant_message?.delivery_kind === "result") || assistantEvents[assistantEvents.length - 1];
+      const assistantText = String(finalEvent?.assistant_message?.content || "").trim();
+      const cleaned = assistantText.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
+      const match = cleaned.match(/\{[\s\S]*\}/);
+      if (match) {
+        try {
+          const parsed = JSON.parse(match[0]);
+          if (typeof parsed.post === "string" && parsed.post.trim()) return parsed;
+        } catch {}
+      }
+      stoppedWithoutResultPolls++;
+      if (stoppedWithoutResultPolls <= 3) {
+        await sleepImpl(Math.min(pollIntervalMs, 1000));
+        continue;
+      }
+      const resultError = new Error("Manus task stopped without returning a valid JSON post.");
+      resultError.taskId = taskId;
+      throw resultError;
+    }
+    await sleepImpl(pollIntervalMs);
   }
-  const payload = await response.json();
-  const choice = payload.choices?.[0];
-  const message = choice?.message;
-  const apiError = payload.error || choice?.error;
-  if (apiError) {
-    const code = String(apiError.code || apiError.metadata?.error_type || "provider_error").slice(0, 80);
-    const error = new Error("OpenRouter generation error (" + code + "): " + String(apiError.message || "provider rejected request").slice(0, 240));
-    error.httpStatus = Number(apiError.code) || null;
-    throw error;
-  }
-  const content = typeof message?.content === "string"
-    ? message.content.trim()
-    : Array.isArray(message?.content)
-      ? message.content.map(part => typeof part === "string" ? part : part?.text || "").join("").trim()
-      : "";
-  if (!content) {
-    const reason = String(choice?.finish_reason || "unknown").slice(0, 60);
-    const modelUsed = String(payload.model || "unknown").slice(0, 100);
-    const tokens = Number(payload.usage?.completion_tokens || 0);
-    throw new Error("OpenRouter returned no text (finish_reason=" + reason + ", model=" + modelUsed + ", completion_tokens=" + tokens + ").");
-  }
-  return content;
+
+  const timeoutError = new Error("Manus task " + taskId + " did not finish within " + maxWaitMs + "ms; it was not submitted again.");
+  timeoutError.taskId = taskId;
+  throw timeoutError;
 }
 
 async function generateUniqueFacebookPost({
   dateKey, slotIndex,
-  openRouterApiKey = process.env.OPENROUTER_API_KEY,
-  openRouterModel = process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free",
+  manusApiKey = process.env.MANUS_API_KEY,
   fetchImpl = globalThis.fetch,
-  sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms))
+  sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  pollIntervalMs = 2000,
+  maxWaitMs = 150000
 }) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
-  if (!openRouterApiKey) {
-    throw new Error("OpenRouter credentials are not configured; set OPENROUTER_API_KEY.");
-  }
+  if (!manusApiKey) throw new Error("Manus credentials are not configured; set MANUS_API_KEY in Render.");
 
   const prompt = buildPrompt({ dateKey, slotIndex });
   const messages = [
     {
       role: "system",
-      content: "أنت مولّد منشورات تسويقية عربية لمتجر ابن العرب ستور. اعتبر رسائل المساعد السابقة في سجل المحادثة منشورات سابقة، وابتعد عن تكرار أفكارها وصياغاتها. لا تفحص صفحة فيسبوك ولا تطلب سجل منشوراتها. التزم بالحقائق فقط وأعد JSON صالحاً."
+      content: "أنت كاتب منشورات تسويقية عربية لمتجر ابن العرب ستور. اعتبر رسائل المساعد السابقة منشورات تم توليدها سابقاً، وابتعد عن تكرار أفكارها وصياغاتها. لا تفحص صفحة فيسبوك ولا تطلب سجل منشوراتها. التزم بالحقائق فقط."
     },
     ...generationConversation.map(message => ({ ...message })),
     { role: "user", content: prompt }
   ];
 
-  const raw = await requestOpenRouter({ apiKey: openRouterApiKey, model: openRouterModel, messages, fetchImpl, sleepImpl });
-  const provider = "openrouter";
-
-  let parsed;
-  try { parsed = JSON.parse(raw || "{}"); }
-  catch { throw new Error(provider + " returned invalid JSON for the Facebook post."); }
-  const body = String(parsed.post || "").trim();
+  const parsed = await requestManusTask({
+    apiKey: manusApiKey, messages, fetchImpl, sleepImpl, pollIntervalMs, maxWaitMs
+  });
+  const body = String(parsed?.post || "").trim();
   if (body.length < 100 || body.length > 3000) {
-    throw new Error(provider + " generated a Facebook post outside the allowed length.");
+    throw new Error("Manus generated a Facebook post outside the allowed length.");
   }
 
-  // Add the successful exchange to the same AI conversation. The next request
-  // receives it as context, so the model avoids repetition while composing.
   generationConversation.push(
     { role: "user", content: prompt },
     { role: "assistant", content: body }
@@ -264,11 +280,13 @@ async function generateUniqueFacebookPost({
 }
 
 module.exports = {
+
   SCHEDULE_HOURS,
   getIstanbulParts,
   getCurrentScheduleSlot,
   getNextScheduleSlot,
   generateUniqueFacebookPost,
+  requestManusTask,
   similarityScore,
   findSimilarFacebookPost,
   getTopicForSlot,

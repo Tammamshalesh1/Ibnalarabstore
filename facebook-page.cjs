@@ -15,7 +15,7 @@ function validateFacebookConfig(config) {
     error.code = "FACEBOOK_NOT_CONFIGURED";
     throw error;
   }
-  if (!/^v\\d+\\.\\d+$/.test(config.graphApiVersion)) {
+  if (!/^v\d+\.\d+$/.test(config.graphApiVersion)) {
     const error = new Error("Invalid Facebook Graph API version.");
     error.code = "FACEBOOK_INVALID_API_VERSION";
     throw error;
@@ -25,8 +25,8 @@ function validateFacebookConfig(config) {
 async function facebookRequest(path, options = {}, env = process.env) {
   const config = getFacebookConfig(env);
   validateFacebookConfig(config);
-  const url = "https://graph.facebook.com/" + config.graphApiVersion + "/" +
-    path.replace(/^\\/+/, "");
+  const cleanPath = path.startsWith("/") ? path.slice(1) : path;
+  const url = "https://graph.facebook.com/" + config.graphApiVersion + "/" + cleanPath;
   const response = await fetch(url, options);
   let payload;
   try {

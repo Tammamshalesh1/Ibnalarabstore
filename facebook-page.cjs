@@ -95,7 +95,7 @@ function getFacebookPostCooldownMs(value) {
 
 function extractFacebookPostMessage(commandText) {
   const raw = String(commandText || "");
-  const command = raw.match(/^\/fbpost(?:@\w+)?(?:[ \\t]+|\\r?\\n|$)/i);
+  const command = raw.match(/^\/fbpost(?:@\w+)?(?:[ \t]+|\r?\n|$)/i);
   if (!command) return "";
   // Trim only the outer edges; preserve all intentional spaces and line breaks.
   return raw.slice(command[0].length).trim();
@@ -154,5 +154,6 @@ module.exports = {
   checkFacebookPage,
   getLatestFacebookPagePost,
   getFacebookPostCooldownMs,
+  extractFacebookPostMessage,
   publishFacebookPagePost
 };

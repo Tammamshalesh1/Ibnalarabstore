@@ -155,7 +155,7 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
       providerMessage = String(detail || "");
     }
     const retryAfter = response.headers?.get?.("retry-after");
-    const diagnostic = [status, providerMessage].filter(Boolean).join(": ").replace(/\\s+/g, " ").slice(0, 220);
+    const diagnostic = [status, providerMessage].filter(Boolean).join(": ").replace(/\s+/g, " ").slice(0, 220);
     const error = new Error(
       "OpenRouter content generation failed with HTTP " + response.status +
       (diagnostic ? " (" + diagnostic + ")" : "") +

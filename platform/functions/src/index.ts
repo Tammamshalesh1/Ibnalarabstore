@@ -1,10 +1,78 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getMessaging } from "firebase-admin/messaging";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 
 initializeApp();
 const db = getFirestore();
 const allowedCurrencies = ["TRY", "USD", "SYP"] as const;
+
+// Deliver existing in-app customer notifications as Web Push. The trigger is
+// deliberately attached to the existing notification path: no polling,
+// extra client listeners, or catalog reads are introduced.
+export const deliverCustomerWebPush = onDocumentCreated({
+  document: "users/{uid}/notifications/{notificationId}",
+  region: "europe-west3",
+  maxInstances: 5
+}, async (event) => {
+  const notification = event.data?.data();
+  const uid = String(event.params.uid || "");
+  if (!notification || !uid) return;
+
+  const title = String(notification.title || "İbnalarabstore").slice(0, 100);
+  // Keep the data-only payload comfortably below FCM's 4 KB limit, including
+  // multi-byte Arabic characters. The service worker displays it in background.
+  const body = String(notification.message || "لديك إشعار جديد").slice(0, 650);
+  const rawUrl = String(notification.url || "/");
+  const url = rawUrl.startsWith("/") && !rawUrl.startsWith("//") ? rawUrl : "/";
+  const tokensSnapshot = await db.collection("users").doc(uid)
+    .collection("pushTokens").limit(500).get();
+  if (tokensSnapshot.empty) return;
+
+  const tokenDocs = tokensSnapshot.docs.filter((doc) => {
+    const token = doc.get("token");
+    return typeof token === "string" && token.length >= 80 && token.length <= 4096;
+  });
+  if (!tokenDocs.length) return;
+
+  const messaging = getMessaging();
+  for (let offset = 0; offset < tokenDocs.length; offset += 500) {
+    const batchDocs = tokenDocs.slice(offset, offset + 500);
+    const response = await messaging.sendEachForMulticast({
+      tokens: batchDocs.map((doc) => String(doc.get("token"))),
+      data: {
+        title,
+        body,
+        url,
+        kind: String(notification.kind || "general").slice(0, 60),
+        notificationId: String(event.params.notificationId)
+      },
+      webpush: { headers: { Urgency: "high" } }
+    });
+
+    const invalidTokenRefs = response.responses.flatMap((result, index) => {
+      const code = result.error?.code || "";
+      return code === "messaging/registration-token-not-registered" ||
+        code === "messaging/invalid-registration-token"
+        ? [batchDocs[index].ref] : [];
+    });
+    if (invalidTokenRefs.length) {
+      const cleanup = db.batch();
+      invalidTokenRefs.forEach((ref) => cleanup.delete(ref));
+      await cleanup.commit();
+    }
+    if (response.failureCount) {
+      console.warn("Web Push partial delivery failure", {
+        uid,
+        notificationId: event.params.notificationId,
+        successCount: response.successCount,
+        failureCount: response.failureCount
+      });
+    }
+  }
+});
+
 
 async function requireAdmin(uid?: string) {
   if (!uid) throw new HttpsError("unauthenticated", "يجب تسجيل الدخول.");

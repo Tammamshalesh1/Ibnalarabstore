@@ -46,6 +46,87 @@ const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
 
+// Send browser push notifications from the existing Render service. This uses
+// the already-configured Firebase Admin service account; no Firestore listener
+// or collection-wide token scan is required.
+async function sendPushToUser(uid, payload, eventKey) {
+  if (!db || !uid || !eventKey) return { sent: 0, skipped: true };
+  const eventId = crypto.createHash("sha256").update(String(eventKey)).digest("hex");
+  const eventRef = db.collection("pushNotificationEvents").doc(eventId);
+  try {
+    await eventRef.create({
+      uid: String(uid),
+      kind: String(payload.kind || "general"),
+      status: "claimed",
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  } catch (err) {
+    if (err.code === 6 || String(err.code || "").toLowerCase().includes("already-exists")) {
+      return { sent: 0, duplicate: true };
+    }
+    throw err;
+  }
+
+  try {
+    const tokenSnapshot = await db.collection("users").doc(String(uid)).collection("pushTokens").get();
+    const registrations = tokenSnapshot.docs
+      .map(doc => ({ ref: doc.ref, token: String(doc.get("token") || "").trim() }))
+      .filter(entry => entry.token.length >= 80 && entry.token.length <= 4096);
+    if (!registrations.length) {
+      await eventRef.update({ status: "no_tokens", completedAt: admin.firestore.FieldValue.serverTimestamp() });
+      return { sent: 0, noTokens: true };
+    }
+
+    let successCount = 0;
+    let failureCount = 0;
+    for (let offset = 0; offset < registrations.length; offset += 500) {
+      const chunk = registrations.slice(offset, offset + 500);
+      const response = await admin.messaging().sendEachForMulticast({
+        tokens: chunk.map(entry => entry.token),
+        data: {
+          title: String(payload.title || "ابن العرب ستور").slice(0, 120),
+          body: String(payload.body || "لديك إشعار جديد").slice(0, 500),
+          kind: String(payload.kind || "general"),
+          url: "/",
+          ...(payload.orderId ? { orderId: String(payload.orderId) } : {}),
+          ...(payload.requestId ? { requestId: String(payload.requestId) } : {})
+        },
+        webpush: { headers: { TTL: "86400" } }
+      });
+      successCount += response.successCount;
+      failureCount += response.failureCount;
+
+      const stale = response.responses
+        .map((result, index) => ({ result, registration: chunk[index] }))
+        .filter(({ result }) => !result.success && (
+          result.error?.code === "messaging/registration-token-not-registered" ||
+          result.error?.code === "messaging/invalid-registration-token"
+        ));
+      if (stale.length) {
+        const batch = db.batch();
+        stale.forEach(({ registration }) => batch.delete(registration.ref));
+        await batch.commit();
+      }
+    }
+
+    if (successCount === 0 && failureCount > 0) {
+      throw new Error("FCM did not accept the notification for any registered device.");
+    }
+    await eventRef.update({
+      status: "sent",
+      successCount,
+      failureCount,
+      completedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { sent: successCount, failed: failureCount };
+  } catch (err) {
+    await eventRef.delete().catch(cleanupError => {
+      console.warn("Could not release failed push notification claim:", cleanupError.code || cleanupError.message);
+    });
+    throw err;
+  }
+}
+
 // Central request diagnostics: record every failed API response without query strings,
 // request bodies, customer identifiers, IP addresses, or authorization headers.
 app.use((req, res, next) => {
@@ -582,6 +663,7 @@ async function alayhamRawGet(path) {
 }
 
 async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplierOrderId = "") {
+  const applied = await db.runTransaction(async tx => {
   const orderRef = db.collection("orders").doc(orderId);
   const externalId = String(supplierOrderId || "").trim().slice(0, 180);
   const mappingRef = externalId
@@ -682,8 +764,30 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
         createdAt: admin.firestore.FieldValue.serverTimestamp()
       });
     }
-    return { status: plan.status || plan.orderPatch.status, completed: Boolean(plan.completed), released: Boolean(plan.released), supplierOrderId: externalId || order.supplierOrderId || "" };
+    return {
+      status: plan.status || plan.orderPatch.status,
+      completed: Boolean(plan.completed),
+      released: Boolean(plan.released),
+      supplierOrderId: externalId || order.supplierOrderId || "",
+      notify: Boolean(plan.notify),
+      userId: String(order.userId || ""),
+      displayId: order.displayId || orderId,
+      serviceName: String(order.serviceName || "")
+    };
   });
+  if (applied?.notify && applied.userId) {
+    const completed = applied.status === "completed";
+    await sendPushToUser(applied.userId, {
+      title: "تحديث الطلب #" + String(applied.displayId),
+      body: completed
+        ? "اكتمل تنفيذ طلب " + (applied.serviceName || "الخدمة") + " بنجاح."
+        : "تم رفض طلب " + (applied.serviceName || "الخدمة") + " من المورد وتم تحرير المبلغ المحجوز إلى محفظتك.",
+      kind: "order",
+      orderId
+    }, "alayham-order-status:" + orderId + ":" + String(applied.status))
+      .catch(err => console.warn("Customer push for AlayhamCell order failed:", err.code || err.message));
+  }
+  return applied;
 }
 
 function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid) {
@@ -924,10 +1028,94 @@ app.post("/api/notifications/admin-credit", async (req, res) => {
       ...(appliedToDebt > 0 ? ["المستخدم لسداد الدين: " + formatMoney(appliedToDebt, credit.currency)] : []),
       "الرصيد المضاف فعلياً: <b>" + formatMoney(balanceAdded, credit.currency) + "</b>"
     ].join("\n");
+    await sendPushToUser(String(credit.userId), {
+      title: "تحديث محفظتك",
+      body: balanceAdded > 0
+        ? "أضافت الإدارة " + formatMoney(balanceAdded, credit.currency) + " إلى رصيدك المتاح."
+        : "تم تسجيل دفعة إلى محفظتك واستخدامها لتسديد الدين.",
+      kind: "wallet"
+    }, "admin-wallet-credit:" + transactionId).catch(err => {
+      console.warn("Customer push for administrator wallet credit failed:", err.code || err.message);
+    });
     await sendEventNotification("admin_credit_" + transactionId, message);
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.warn("Telegram administrator wallet-credit notification failed:", err.code || err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: "Notification could not be processed." });
+  }
+});
+
+app.post("/api/notifications/order-status", async (req, res) => {
+  try {
+    const decoded = await verifyNotificationEventToken(req);
+    const adminSnap = await db.collection("users").doc(decoded.uid).get();
+    if (!adminSnap.exists || !["admin", "Admin"].includes(String(adminSnap.get("role") || ""))) {
+      return res.status(403).json({ ok: false, error: "Administrator access required." });
+    }
+    const orderId = String(req.body?.orderId || "");
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(orderId)) return res.status(400).json({ ok: false, error: "Invalid order ID." });
+    const orderSnap = await db.collection("orders").doc(orderId).get();
+    if (!orderSnap.exists) return res.status(404).json({ ok: false, error: "Order not found." });
+    const order = orderSnap.data();
+    const status = String(order.status || "");
+    if (!["completed", "rejected"].includes(status) || String(order.reviewedBy || "") !== decoded.uid) {
+      return res.status(403).json({ ok: false, error: "This order status change is not authorized for this administrator." });
+    }
+    const reviewedAt = order.reviewedAt && typeof order.reviewedAt.toMillis === "function"
+      ? order.reviewedAt.toMillis() : Date.parse(order.reviewedAt || "");
+    if (!Number.isFinite(reviewedAt) || Date.now() - reviewedAt > 15 * 60 * 1000 || reviewedAt > Date.now() + 60 * 1000) {
+      return res.status(403).json({ ok: false, error: "Only recent order status changes can trigger notifications." });
+    }
+    await sendPushToUser(String(order.userId || ""), {
+      title: "تحديث الطلب #" + String(order.displayId || orderId),
+      body: status === "completed"
+        ? "اكتمل تنفيذ طلبك بنجاح."
+        : "تم رفض طلبك وإعادة المبلغ المحجوز إلى محفظتك.",
+      kind: "order",
+      orderId
+    }, "admin-order-status:" + orderId + ":" + status + ":" + reviewedAt)
+      .catch(err => console.warn("Customer push for administrator order status failed:", err.code || err.message));
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.warn("Order status push event failed:", err.code || err.statusCode || err.message);
+    return res.status(err.statusCode || 503).json({ ok: false, error: "Notification could not be processed." });
+  }
+});
+
+app.post("/api/notifications/deposit-status", async (req, res) => {
+  try {
+    const decoded = await verifyNotificationEventToken(req);
+    const adminSnap = await db.collection("users").doc(decoded.uid).get();
+    if (!adminSnap.exists || !["admin", "Admin"].includes(String(adminSnap.get("role") || ""))) {
+      return res.status(403).json({ ok: false, error: "Administrator access required." });
+    }
+    const requestId = String(req.body?.requestId || "");
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(requestId)) return res.status(400).json({ ok: false, error: "Invalid deposit request ID." });
+    const depositSnap = await db.collection("depositRequests").doc(requestId).get();
+    if (!depositSnap.exists) return res.status(404).json({ ok: false, error: "Deposit request not found." });
+    const deposit = depositSnap.data();
+    const status = String(deposit.status || "");
+    if (!["approved", "rejected"].includes(status) || String(deposit.reviewedBy || "") !== decoded.uid) {
+      return res.status(403).json({ ok: false, error: "This deposit decision is not authorized for this administrator." });
+    }
+    const reviewedAt = deposit.reviewedAt && typeof deposit.reviewedAt.toMillis === "function"
+      ? deposit.reviewedAt.toMillis() : Date.parse(deposit.reviewedAt || "");
+    if (!Number.isFinite(reviewedAt) || Date.now() - reviewedAt > 15 * 60 * 1000 || reviewedAt > Date.now() + 60 * 1000) {
+      return res.status(403).json({ ok: false, error: "Only recent deposit decisions can trigger notifications." });
+    }
+    const amountText = formatMoney(deposit.amount, deposit.currency);
+    await sendPushToUser(String(deposit.userId || ""), {
+      title: status === "approved" ? "تم قبول طلب الإيداع" : "تم رفض طلب الإيداع",
+      body: status === "approved"
+        ? "تمت الموافقة على طلب الإيداع بقيمة " + amountText + " وتحديث محفظتك."
+        : "تم رفض طلب الإيداع بقيمة " + amountText + ". يمكنك مراجعة التفاصيل داخل المتجر.",
+      kind: "deposit",
+      requestId
+    }, "admin-deposit-status:" + requestId + ":" + status + ":" + reviewedAt)
+      .catch(err => console.warn("Customer push for deposit decision failed:", err.code || err.message));
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    console.warn("Deposit status push event failed:", err.code || err.statusCode || err.message);
     return res.status(err.statusCode || 503).json({ ok: false, error: "Notification could not be processed." });
   }
 });

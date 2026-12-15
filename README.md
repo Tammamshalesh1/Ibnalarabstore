@@ -36,7 +36,7 @@
 - `FACEBOOK_PAGE_ACCESS_TOKEN`: Page Access Token محفوظ كسِر في Render فقط.
 - `FACEBOOK_GRAPH_API_VERSION`: اختياري، الافتراضي `v27.0`.
 - `GEMINI_API_KEY`: مفتاح Gemini API المجاني من Google AI Studio لتوليد نصوص تسويقية جديدة. يُحفظ كسِر في Render فقط؛ لا تضعه في GitHub أو المحادثات.
-- `GEMINI_MODEL`: اختياري، الافتراضي `gemini-2.5-flash`. يخضع الاستخدام لحدود الخطة المجانية التي تحددها Google، وقد تتغير.
+- `GEMINI_MODEL`: اختياري، الافتراضي `gemini-3.8-flash`. يخضع الاستخدام لحدود الخطة المجانية التي تحددها Google، وقد تتغير.
 
 ### النشر الآلي المجدول (معطل افتراضياً)
 

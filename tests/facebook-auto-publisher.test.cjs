@@ -57,7 +57,7 @@ test("next preview slot uses Istanbul local time and advances to the next hour",
 test("Gemini generator creates a post, adds the fixed verified footer, and excludes prior page history", async () => {
   let requestBody;
   const fetchImpl = async (url, options) => {
-    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
     assert.equal(options.headers["x-goog-api-key"], "test-key");
     requestBody = JSON.parse(options.body);
     return {

@@ -26,10 +26,10 @@ function sanitizeFacebookErrorMessage(value, accessToken) {
   let message = String(value ?? "");
   if (accessToken) message = message.split(accessToken).join("[REDACTED]");
   return message
-    .replace(/access_token(?:=|%3D)[^&\\s]+/gi, "access_token=[REDACTED]")
-    .replace(/Bearer\\s+[^\\s,;]+/gi, "Bearer [REDACTED]")
-    .replace(/\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{8,}\\b/g, "[TOKEN]")
-    .replace(/https?:\\/\\/[^\\s]+/gi, "[URL]")
+    .replace(/access_token(?:=|%3D)[^&\s]+/gi, "access_token=[REDACTED]")
+    .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/g, "[TOKEN]")
+    .replace(/https?:\/\/[^\s]+/gi, "[URL]")
     .slice(0, 300);
 }
 

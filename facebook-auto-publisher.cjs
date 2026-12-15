@@ -174,6 +174,7 @@ async function requestManusTask({
   const deadline = Date.now() + maxWaitMs;
   let lastStatus = "running";
   let lastError = "";
+  let stoppedWithoutResultPolls = 0;
   while (Date.now() < deadline) {
     let response;
     try {
@@ -223,7 +224,14 @@ async function requestManusTask({
           if (typeof parsed.post === "string" && parsed.post.trim()) return parsed;
         } catch {}
       }
-      throw new Error("Manus task stopped without returning a valid JSON post.");
+      stoppedWithoutResultPolls++;
+      if (stoppedWithoutResultPolls <= 3) {
+        await sleepImpl(Math.min(pollIntervalMs, 1000));
+        continue;
+      }
+      const resultError = new Error("Manus task stopped without returning a valid JSON post.");
+      resultError.taskId = taskId;
+      throw resultError;
     }
     await sleepImpl(pollIntervalMs);
   }

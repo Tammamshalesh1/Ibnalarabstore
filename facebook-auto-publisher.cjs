@@ -123,8 +123,8 @@ function buildPrompt({ dateKey, slotIndex }) {
   ].join("\n\n");
 }
 
-async function requestGroq({ apiKey, model, messages, fetchImpl }) {
-  const response = await fetchImpl("https://api.groq.com/openai/v1/chat/completions", {
+async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
+  const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -140,13 +140,13 @@ async function requestGroq({ apiKey, model, messages, fetchImpl }) {
     const detail = await response.text().catch(() => "");
     let status = "";
     try { status = String(JSON.parse(detail).error?.code || JSON.parse(detail).error?.type || ""); } catch {}
-    const error = new Error("Groq content generation failed with HTTP " + response.status + (status ? " (" + status.slice(0, 100) + ")" : ""));
+    const error = new Error("OpenRouter content generation failed with HTTP " + response.status + (status ? " (" + status.slice(0, 100) + ")" : ""));
     error.httpStatus = response.status;
     throw error;
   }
   const payload = await response.json();
   const content = payload.choices?.[0]?.message?.content;
-  if (!content) throw new Error("Groq returned an empty completion.");
+  if (!content) throw new Error("OpenRouter returned an empty completion.");
   return content;
 }
 
@@ -190,15 +190,15 @@ async function requestGeminiFallback({ apiKey, model, messages, fetchImpl }) {
 
 async function generateUniqueFacebookPost({
   dateKey, slotIndex,
-  groqApiKey = process.env.GROQ_API_KEY,
-  groqModel = process.env.GROQ_MODEL || "openai/gpt-oss-120b",
+  openRouterApiKey = process.env.OPENROUTER_API_KEY,
+  openRouterModel = process.env.OPENROUTER_MODEL || "openai/gpt-oss-120b:free",
   geminiApiKey = process.env.GEMINI_API_KEY,
   geminiModel = process.env.GEMINI_MODEL || "gemini-3.8-flash",
   fetchImpl = globalThis.fetch
 }) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
-  if (!groqApiKey && !geminiApiKey) {
-    throw new Error("AI credentials are not configured; set GROQ_API_KEY (free Groq plan) or GEMINI_API_KEY.");
+  if (!openRouterApiKey && !geminiApiKey) {
+    throw new Error("AI credentials are not configured; set OPENROUTER_API_KEY (free OpenRouter models) or GEMINI_API_KEY.");
   }
 
   const prompt = buildPrompt({ dateKey, slotIndex });
@@ -214,10 +214,10 @@ async function generateUniqueFacebookPost({
   let raw;
   let provider = "";
   let primaryError = null;
-  if (groqApiKey) {
+  if (openRouterApiKey) {
     try {
-      raw = await requestGroq({ apiKey: groqApiKey, model: groqModel, messages, fetchImpl });
-      provider = "groq";
+      raw = await requestOpenRouter({ apiKey: openRouterApiKey, model: openRouterModel, messages, fetchImpl });
+      provider = "openrouter";
     } catch (error) {
       primaryError = error;
       if (!geminiApiKey) throw error;
@@ -229,7 +229,7 @@ async function generateUniqueFacebookPost({
       provider = "gemini_fallback";
     } catch (fallbackError) {
       if (primaryError) {
-        throw new Error("Groq failed (" + primaryError.message + "); Gemini fallback failed (" + fallbackError.message + ").");
+        throw new Error("OpenRouter failed (" + primaryError.message + "); Gemini fallback failed (" + fallbackError.message + ").");
       }
       throw fallbackError;
     }

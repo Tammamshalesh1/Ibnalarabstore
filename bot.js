@@ -2813,7 +2813,7 @@ if (bot) {
       "النشر التلقائي: " + (enabled ? "مفعّل في إعدادات الخادم" : "متوقف وآمن افتراضياً") +
       "\nالمواعيد بتوقيت تركيا: " + SCHEDULE_HOURS.map(hour => String(hour).padStart(2, "0") + ":00").join("، ") +
       "\nعدد المنشورات اليومي: 5" +
-      "\nتوليد المحتوى: " + (process.env.OPENAI_API_KEY ? "ذكاء اصطناعي" : "غير جاهز؛ يلزم OPENAI_API_KEY") + "\nمصدر منع التكرار: آخر 100 منشور منشور على الصفحة عبر Meta." +
+      "\nتوليد المحتوى: " + (process.env.GEMINI_API_KEY ? "Gemini (الخطة المجانية حسب حدود Google)" : "غير جاهز؛ يلزم GEMINI_API_KEY") + "\nمصدر منع التكرار: آخر 100 منشور منشور على الصفحة عبر Meta." +
       "\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
     );
   });
@@ -2831,7 +2831,7 @@ if (bot) {
       );
     } catch (err) {
       console.error("Facebook AI preview failed:", err.code || err.message);
-      await ctx.reply("تعذّر توليد المعاينة. تأكد من إعداد OPENAI_API_KEY ثم راجع سجل Render. لم يتم نشر أي منشور.");
+      await ctx.reply("تعذّر توليد المعاينة. تأكد من إعداد GEMINI_API_KEY في Render ثم راجع سجل Render. لم يتم نشر أي منشور.");
     }
   });
 

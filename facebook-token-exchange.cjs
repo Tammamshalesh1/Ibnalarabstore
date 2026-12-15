@@ -40,10 +40,10 @@ async function exchangeFacebookPageToken({ userAccessToken, env = process.env, f
   if (!appId || !appSecret || !pageId) {
     throw makeError("FACEBOOK_TOKEN_EXCHANGE_NOT_CONFIGURED", "Facebook app credentials or target Page ID are not configured.");
   }
-  if (!/^v\\d+\\.\\d+$/.test(version)) {
+  if (!version.startsWith("v") || version.slice(1).split(".").length !== 2 || !version.slice(1).split(".").every(part => part.length > 0 && [...part].every(char => char >= "0" && char <= "9"))) {
     throw makeError("FACEBOOK_TOKEN_EXCHANGE_INVALID_VERSION", "Facebook Graph API version is invalid.");
   }
-  if (shortToken.length < 20 || shortToken.length > 4096 || /\\s/.test(shortToken)) {
+  if (shortToken.length < 20 || shortToken.length > 4096 || [...shortToken].some(char => char <= " ")) {
     throw makeError("FACEBOOK_TOKEN_EXCHANGE_INVALID_INPUT", "Provide a valid short-lived User Access Token.");
   }
 

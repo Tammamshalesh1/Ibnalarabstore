@@ -1,6 +1,8 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { getMessaging } from "firebase-admin/messaging";
 
 initializeApp();
 const db = getFirestore();
@@ -217,3 +219,131 @@ export const adminChangeOrderStatus = onCall({ region: "europe-west3" }, async (
   });
   return { ok: true };
 });
+
+
+type PushPayload = {
+  title: string;
+  body: string;
+  kind: "order" | "deposit" | "wallet";
+  url?: string;
+  orderId?: string;
+  requestId?: string;
+};
+
+const pushMessaging = getMessaging();
+
+/**
+ * Sends data-only Web Push messages to the signed-in customer's registered
+ * browsers. The service worker displays the notification in the background;
+ * foreground clients render an in-app notice. No Firestore listener is added.
+ */
+async function sendPushToUser(uid: string, payload: PushPayload) {
+  if (!uid) return;
+  const tokenSnapshot = await db.collection("users").doc(uid).collection("pushTokens").get();
+  const registrations = tokenSnapshot.docs
+    .map((doc) => ({ ref: doc.ref, token: String(doc.get("token") || "").trim() }))
+    .filter((entry) => entry.token.length >= 80 && entry.token.length <= 4096);
+
+  for (let offset = 0; offset < registrations.length; offset += 500) {
+    const chunk = registrations.slice(offset, offset + 500);
+    const response = await pushMessaging.sendEachForMulticast({
+      tokens: chunk.map((entry) => entry.token),
+      data: {
+        title: payload.title.slice(0, 120),
+        body: payload.body.slice(0, 500),
+        kind: payload.kind,
+        url: payload.url || "/",
+        ...(payload.orderId ? { orderId: payload.orderId } : {}),
+        ...(payload.requestId ? { requestId: payload.requestId } : {})
+      },
+      webpush: { headers: { TTL: "86400" } }
+    });
+
+    const stale = response.responses
+      .map((result, index) => ({ result, registration: chunk[index] }))
+      .filter(({ result }) => !result.success && (
+        result.error?.code === "messaging/registration-token-not-registered" ||
+        result.error?.code === "messaging/invalid-registration-token"
+      ));
+    if (stale.length) {
+      const batch = db.batch();
+      stale.forEach(({ registration }) => batch.delete(registration.ref));
+      await batch.commit();
+    }
+  }
+}
+
+const orderPushCopy: Record<string, string> = {
+  pending: "تم استلام طلبك وهو قيد المراجعة.",
+  processing: "بدأ تنفيذ طلبك.",
+  completed: "اكتمل تنفيذ طلبك بنجاح.",
+  rejected: "تعذر تنفيذ طلبك. يمكنك مراجعة التفاصيل داخل المتجر."
+};
+
+export const notifyCustomerOrderStatus = onDocumentUpdated(
+  { document: "orders/{orderId}", region: "europe-west3" },
+  async (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (!before || !after || before.status === after.status) return;
+    const status = String(after.status || "");
+    const body = orderPushCopy[status];
+    const uid = String(after.userId || "");
+    if (!body || !uid) return;
+    await sendPushToUser(uid, {
+      title: "تحديث الطلب #" + String(after.displayId || event.params.orderId),
+      body,
+      kind: "order",
+      orderId: event.params.orderId,
+      url: "/"
+    });
+  }
+);
+
+export const notifyCustomerDepositStatus = onDocumentUpdated(
+  { document: "depositRequests/{requestId}", region: "europe-west3" },
+  async (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (!before || !after || before.status === after.status) return;
+    const status = String(after.status || "");
+    if (status !== "approved" && status !== "rejected") return;
+    const uid = String(after.userId || "");
+    if (!uid) return;
+    const amount = Number(after.amount);
+    const currency = String(after.currency || "TRY");
+    const amountText = Number.isFinite(amount)
+      ? new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(amount) + " " + currency
+      : "";
+    await sendPushToUser(uid, {
+      title: status === "approved" ? "تم قبول طلب الإيداع" : "تم رفض طلب الإيداع",
+      body: status === "approved"
+        ? "تمت الموافقة على طلب الإيداع" + (amountText ? " بقيمة " + amountText : "") + "."
+        : "تم رفض طلب الإيداع. يمكنك مراجعة التفاصيل داخل المتجر.",
+      kind: "deposit",
+      requestId: event.params.requestId,
+      url: "/"
+    });
+  }
+);
+
+export const notifyCustomerWalletCredit = onDocumentCreated(
+  { document: "walletTransactions/{transactionId}", region: "europe-west3" },
+  async (event) => {
+    const transaction = event.data?.data();
+    if (!transaction || transaction.type !== "admin_credit") return;
+    const uid = String(transaction.userId || "");
+    if (!uid) return;
+    const amount = Number(transaction.amount);
+    const currency = String(transaction.currency || "TRY");
+    const amountText = Number.isFinite(amount)
+      ? new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(amount) + " " + currency
+      : "";
+    await sendPushToUser(uid, {
+      title: "تمت إضافة رصيد إلى محفظتك",
+      body: "أضافت الإدارة رصيداً إلى محفظتك" + (amountText ? " بقيمة " + amountText : "") + ".",
+      kind: "wallet",
+      url: "/"
+    });
+  }
+);

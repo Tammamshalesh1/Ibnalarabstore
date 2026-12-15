@@ -150,13 +150,12 @@ async function generateUniqueFacebookPost({
             required: ["post"]
           }
         }
-      }),
-      signal: AbortSignal.timeout(30000)
+      })
     };
     let response;
     for (let retry = 0; ; retry++) {
       try {
-        response = await fetchImpl(endpoint, requestOptions);
+        response = await fetchImpl(endpoint, { ...requestOptions, signal: AbortSignal.timeout(30000) });
       } catch (error) {
         if (retry >= maxTransientRetries) {
           throw new Error("Gemini network request failed after " + (retry + 1) + " attempts: " + String(error?.name || "NetworkError"));

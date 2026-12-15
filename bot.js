@@ -2814,8 +2814,8 @@ if (bot) {
     const enabled = process.env.FACEBOOK_AUTO_PUBLISH_ENABLED === "true";
     await ctx.reply(
       "النشر التلقائي: " + (enabled ? "مفعّل في إعدادات الخادم" : "متوقف وآمن افتراضياً") +
-      "\nالمواعيد بتوقيت تركيا: " + SCHEDULE_HOURS.map(hour => String(hour).padStart(2, "0") + ":00").join("، ") +
-      "\nعدد المنشورات اليومي: 5" +
+      "\nالمواعيد بتوقيت تركيا: " + SCHEDULE_TIMES.join("، ") +
+      "\nعدد المنشورات اليومي: 10" +
       "\nتوليد المحتوى: " + (process.env.MANUS_API_KEY ? "Manus AI فقط" : "غير جاهز؛ يلزم MANUS_API_KEY") + "\nمنع التكرار: سياق محادثة التوليد نفسه، دون قراءة منشورات الصفحة." +
       "\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
     );
@@ -2828,7 +2828,7 @@ if (bot) {
       const post = await generateUniqueFacebookPost({ dateKey: next.dateKey, slotIndex: next.slotIndex });
       await ctx.reply(
         "معاينة منشور مولّد بالذكاء الاصطناعي (لن يتم نشره):\n" +
-        "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n\n" + post,
+        "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":" + String(next.minute).padStart(2, "0") + " بتوقيت تركيا\n\n" + post,
         { disable_web_page_preview: true }
       );
     } catch (err) {

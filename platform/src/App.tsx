@@ -100,6 +100,11 @@ export default function App() {
   });
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const pushMessageUnsubscribeRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => {
+    pushMessageUnsubscribeRef.current?.();
+    pushMessageUnsubscribeRef.current = null;
+  }, []);
   const [authReady, setAuthReady] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -967,11 +972,13 @@ export default function App() {
       await setDoc(doc(db, "users", user.uid, "pushTokens", encodeURIComponent(token)), {
         token, platform: "web", updatedAt: serverTimestamp(), createdAt: serverTimestamp()
       }, { merge: true });
-      onMessage(messaging, payload => {
-        const title = payload.notification?.title || payload.data?.title || "İbnalarabstore";
-        const body = payload.notification?.body || payload.data?.body || "لديك إشعار جديد";
+      pushMessageUnsubscribeRef.current?.();
+      pushMessageUnsubscribeRef.current = onMessage(messaging, payload => {
+        const title = payload.data?.title || payload.notification?.title || "ابن العرب ستور";
+        const body = payload.data?.body || payload.notification?.body || "لديك إشعار جديد";
+        // The storefront is already visible here; use its in-app notice instead
+        // of creating a second system notification over the foreground page.
         setNotice(title + " — " + body);
-        if (Notification.permission === "granted") new Notification(title, { body, icon: "/favicon.ico" });
       });
       setPushStatus("تم تفعيل إشعارات هذا الجهاز وحفظ تسجيله في Firebase.");
     } catch (e) {

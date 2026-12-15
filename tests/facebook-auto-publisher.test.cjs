@@ -110,7 +110,7 @@ test("Manus task is private and uses the Lite profile without a second extractio
   });
   const body = JSON.parse(calls.find(call => call.url.endsWith("/v2/task.create")).options.body);
   assert.equal(body.share_visibility, "private");
-  assert.equal(body.agent_profile, "lite");
+  assert.equal(body.agent_profile, "2.0-lite");
   assert.equal(body.structured_output_schema, undefined);
   assert.match(body.message.content[0].text, /JSON/);
 });

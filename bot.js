@@ -2633,8 +2633,8 @@ async function runFacebookAutoPublisherTick() {
     if (facebookAutoProcessedSlots.size > 100) facebookAutoProcessedSlots.delete(facebookAutoProcessedSlots.values().next().value);
     console.log("Facebook scheduled post published:", { slot: slot.key, postId: result.id });
     await notifyFacebookAutoPublisher(
-      "✅ تم نشر منشور فيسبوك المجدول بنجاح.\\n" +
-      "الموعد: " + String(slot.hour).padStart(2, "0") + ":00 بتوقيت تركيا\\n" +
+      "✅ تم نشر منشور فيسبوك المجدول بنجاح.\n" +
+      "الموعد: " + String(slot.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n" +
       "الرابط: https://www.facebook.com/" + encodeURIComponent(result.id)
     );
   } catch (err) {
@@ -2816,7 +2816,7 @@ if (bot) {
       "النشر التلقائي: " + (enabled ? "مفعّل في إعدادات الخادم" : "متوقف وآمن افتراضياً") +
       "\nالمواعيد بتوقيت تركيا: " + SCHEDULE_HOURS.map(hour => String(hour).padStart(2, "0") + ":00").join("، ") +
       "\nعدد المنشورات اليومي: 5" +
-      "\nتوليد المحتوى: " + (process.env.GEMINI_API_KEY ? "Gemini (الخطة المجانية حسب حدود Google)" : "غير جاهز؛ يلزم GEMINI_API_KEY") + "\nمصدر منع التكرار: آخر 100 منشور منشور على الصفحة عبر Meta." +
+      "\nتوليد المحتوى: " + (process.env.GROQ_API_KEY ? "Groq API المجاني" : process.env.GEMINI_API_KEY ? "Gemini كخيار احتياطي" : "غير جاهز؛ يلزم GROQ_API_KEY") + "\nمنع التكرار: سياق محادثة التوليد نفسه، دون قراءة منشورات الصفحة." +
       "\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
     );
   });
@@ -2828,7 +2828,7 @@ if (bot) {
       const post = await generateUniqueFacebookPost({ dateKey: next.dateKey, slotIndex: next.slotIndex });
       await ctx.reply(
         "معاينة منشور مولّد بالذكاء الاصطناعي (لن يتم نشره):\n" +
-        "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\\n\\n" + post,
+        "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n\n" + post,
         { disable_web_page_preview: true }
       );
     } catch (err) {

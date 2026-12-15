@@ -109,11 +109,12 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [pushListenerEnabled, setPushListenerEnabled] = useState(false);
   const pushMessageUnsubscribeRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     let active = true;
     const attachForegroundListener = async () => {
-      if (!user || !("Notification" in window) || Notification.permission !== "granted") return;
+      if (!user || (!pushListenerEnabled && (!("Notification" in window) || Notification.permission !== "granted"))) return;
       try {
         if (!(await isSupported()) || !active) return;
         pushMessageUnsubscribeRef.current?.();
@@ -132,7 +133,7 @@ export default function App() {
       pushMessageUnsubscribeRef.current?.();
       pushMessageUnsubscribeRef.current = null;
     };
-  }, [user]);
+  }, [user, pushListenerEnabled]);
   const [globalSearch, setGlobalSearch] = useState("");
   const [selectedSearchApp, setSelectedSearchApp] = useState("");
   const [services, setServices] = useState<Service[]>([]);
@@ -991,6 +992,7 @@ export default function App() {
       await setDoc(doc(db, "users", user.uid, "pushTokens", encodeURIComponent(token)), {
         token, platform: "web", updatedAt: serverTimestamp(), createdAt: serverTimestamp()
       }, { merge: true });
+      setPushListenerEnabled(true);
       // Foreground listener is attached once permission is granted and is
       // restored automatically after reload; avoid duplicate subscriptions here.
       setPushStatus("تم تفعيل إشعارات هذا الجهاز وحفظ تسجيله في Firebase.");
@@ -1020,9 +1022,9 @@ export default function App() {
     return messages[code] || (authError instanceof Error ? authError.message : "تعذر إتمام العملية.");
   };
 
-  async function sendTelegramEvent(authUser: User, endpoint: string, payload?: Record<string, string>) {
+  async function sendNotificationEvent(authUser: User, endpoint: string, payload?: Record<string, string>) {
     const idToken = await authUser.getIdToken();
-    let lastError: Error = new Error("Telegram notification could not be delivered.");
+    let lastError: Error = new Error("Notification event could not be delivered.");
     for (let attempt = 0; attempt < 2; attempt++) {
       let response: Response;
       try {

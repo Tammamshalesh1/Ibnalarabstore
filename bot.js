@@ -11,7 +11,7 @@ const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierRe
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
-const { getFacebookConfig, checkFacebookPage, publishFacebookPagePost } = require("./facebook-page.cjs");
+const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, publishFacebookPagePost } = require("./facebook-page.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2597,6 +2597,8 @@ async function sendBackupDownloadLinks(ctx, backup) {
   return expiresAt;
 }
 
+let facebookPostInFlight = false;
+
 if (bot) {
   bot.command("storeaudit", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
@@ -2751,15 +2753,24 @@ if (bot) {
     if (!(await requireAdminChat(ctx))) return;
     const message = String(ctx.message?.text || "").trim().split(/\s+/).slice(1).join(" ").trim();
     if (!message) return ctx.reply("اكتب نص المنشور بعد الأمر هكذا:\n/fbpost مزايا ابن العرب ستور...");
-    const cooldownMs = Math.max(5 * 60 * 1000, Number(process.env.FACEBOOK_POST_COOLDOWN_MS || 30 * 60 * 1000));
-    const previousPostAt = globalThis.__facebookPageLastPostAt || 0;
-    const remainingMs = cooldownMs - (Date.now() - previousPostAt);
-    if (remainingMs > 0) {
-      return ctx.reply("لحماية الصفحة من النشر المتكرر، انتظر " + Math.ceil(remainingMs / 60000) + " دقيقة قبل نشر منشور آخر.");
+    if (facebookPostInFlight) {
+      return ctx.reply("يوجد طلب نشر قيد المعالجة حالياً. انتظر حتى ينتهي قبل إرسال طلب آخر.");
     }
+
+    facebookPostInFlight = true;
     try {
+      const cooldownMs = getFacebookPostCooldownMs(process.env.FACEBOOK_POST_COOLDOWN_MS);
+      // Read the latest published Page post from Meta on every attempt. This
+      // survives Render restarts and also accounts for posts made outside this bot.
+      const latestPost = await getLatestFacebookPagePost();
+      if (latestPost) {
+        const remainingMs = cooldownMs - (Date.now() - latestPost.timestamp);
+        if (remainingMs > 0) {
+          return ctx.reply("لحماية الصفحة من النشر المتكرر، انتظر " + Math.ceil(remainingMs / 60000) + " دقيقة قبل نشر منشور آخر.");
+        }
+      }
+
       const result = await publishFacebookPagePost({ message });
-      globalThis.__facebookPageLastPostAt = Date.now();
       await ctx.reply("تم نشر المنشور بنجاح على صفحة فيسبوك.\nمعرّف المنشور: " + result.id + "\nhttps://www.facebook.com/" + encodeURIComponent(result.id));
     } catch (err) {
       console.warn("Facebook Page publishing failed:", err.code || err.facebookCode || err.name);
@@ -2767,8 +2778,10 @@ if (bot) {
         ? "ربط فيسبوك غير مكتمل. أضف بيانات الصفحة إلى Render أولاً."
         : err.code === "FACEBOOK_POST_TOO_LONG" || err.code === "FACEBOOK_INVALID_LINK" || err.code === "FACEBOOK_EMPTY_POST"
           ? err.message
-          : "لم يتم تأكيد النشر من Meta. راجع صلاحيات pages_manage_posts وpages_read_engagement ورمز وصول الصفحة، ثم أعد المحاولة بعد التحقق من سجل Meta.";
+          : "تعذر التحقق من سجل منشورات الصفحة أو النشر. لم نتابع النشر لحماية الصفحة. تحقق من صلاحيات pages_read_engagement وpages_manage_posts ورمز وصول الصفحة.";
       await ctx.reply(messageText);
+    } finally {
+      facebookPostInFlight = false;
     }
   });
 

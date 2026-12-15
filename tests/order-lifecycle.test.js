@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const {
   planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus,
   extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, planSupplierStatusTransition,
-  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, istanbulDayKey
+  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildAlayhamOrderPath, buildSupplierStatusLookup, istanbulDayKey
 } = require("../order-lifecycle.cjs");
 
 const wallet = () => ({
@@ -368,4 +368,35 @@ test("supplier playerId strips a leading USER ID label and sends only the identi
   assert.equal(resolveSupplierPlayerId("PLAYER ID: 108493512"), "108493512");
   assert.equal(resolveSupplierPlayerId("الآيدي: 108493512"), "108493512");
   assert.equal(resolveSupplierPlayerId("108493512"), "108493512");
+});
+
+test("supplier playerId recognizes instructional Arabic and English field labels", () => {
+  for (const key of [
+    "أدخل أيدي اللاعب", "أدخل_أيدي_اللاعب", "ادخل ايدي اللاعب",
+    "Enter Player ID", "Enter User ID", "أيدي اللاعب", "ايدي المستخدم"
+  ]) {
+    assert.equal(isSupplierPlayerIdParam(key), true, key);
+  }
+  assert.equal(resolveSupplierPlayerId("", { "أدخل_أيدي_اللاعب": "6010574" }), "6010574");
+  assert.equal(resolveSupplierPlayerId("أدخل أيدي اللاعب: 6010574"), "6010574");
+  assert.equal(resolveSupplierPlayerId("Enter Player ID: 6010574"), "6010574");
+});
+
+test("Alayham order URL canonicalizes player ID and preserves unrelated product parameters", () => {
+  const path = buildAlayhamOrderPath(
+    "SO MATCH", 100000, "أدخل أيدي اللاعب: 6010574",
+    { "أدخل_أيدي_اللاعب": "6010574", server: "EU", package_id: "42", zone: "middle-east" },
+    "internal-order-uuid"
+  );
+  const [pathname, queryString] = path.split("?");
+  const query = new URLSearchParams(queryString);
+  assert.equal(pathname, "/client/api/newOrder/SO%20MATCH/params");
+  assert.equal(query.get("playerId"), "6010574");
+  assert.equal(query.get("qty"), "100000");
+  assert.equal(query.get("order_uuid"), "internal-order-uuid");
+  assert.equal(query.get("server"), "EU");
+  assert.equal(query.get("package_id"), "42");
+  assert.equal(query.get("zone"), "middle-east");
+  assert.equal(query.has("أدخل_أيدي_اللاعب"), false);
+  assert.equal([...query.keys()].filter(key => key === "playerId").length, 1);
 });

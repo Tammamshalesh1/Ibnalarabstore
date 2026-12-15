@@ -109,6 +109,31 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [pushListenerEnabled, setPushListenerEnabled] = useState(false);
+  const pushMessageUnsubscribeRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    let active = true;
+    const attachForegroundListener = async () => {
+      if (!user || !("Notification" in window) || Notification.permission !== "granted") return;
+      try {
+        if (!(await isSupported()) || !active) return;
+        pushMessageUnsubscribeRef.current?.();
+        pushMessageUnsubscribeRef.current = onMessage(getMessaging(), payload => {
+          const title = payload.data?.title || payload.notification?.title || "ابن العرب ستور";
+          const body = payload.data?.body || payload.notification?.body || "لديك إشعار جديد";
+          setNotice(title + " — " + body);
+        });
+      } catch {
+        // Push is optional; an unsupported browser must not affect storefront use.
+      }
+    };
+    void attachForegroundListener();
+    return () => {
+      active = false;
+      pushMessageUnsubscribeRef.current?.();
+      pushMessageUnsubscribeRef.current = null;
+    };
+  }, [user, pushListenerEnabled]);
   const [globalSearch, setGlobalSearch] = useState("");
   const [selectedSearchApp, setSelectedSearchApp] = useState("");
   const [services, setServices] = useState<Service[]>([]);
@@ -967,17 +992,38 @@ export default function App() {
       await setDoc(doc(db, "users", user.uid, "pushTokens", encodeURIComponent(token)), {
         token, platform: "web", updatedAt: serverTimestamp(), createdAt: serverTimestamp()
       }, { merge: true });
-      onMessage(messaging, payload => {
-        const title = payload.notification?.title || payload.data?.title || "İbnalarabstore";
-        const body = payload.notification?.body || payload.data?.body || "لديك إشعار جديد";
-        setNotice(title + " — " + body);
-        if (Notification.permission === "granted") new Notification(title, { body, icon: "/favicon.ico" });
-      });
+      setPushListenerEnabled(true);
+      // Foreground listener is attached once permission is granted and is
+      // restored automatically after reload; avoid duplicate subscriptions here.
       setPushStatus("تم تفعيل إشعارات هذا الجهاز وحفظ تسجيله في Firebase.");
     } catch (e) {
       const message = e instanceof Error ? e.message : "تعذر تفعيل إشعارات الهاتف";
       setPushStatus(message);
     } finally { setBusy(false); }
+  }
+
+  async function signOutWithPushCleanup() {
+    const currentUser = auth.currentUser;
+    try {
+      if (currentUser && "Notification" in window && Notification.permission === "granted" &&
+          "serviceWorker" in navigator && await isSupported()) {
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        if (registration) {
+          const token = await getToken(getMessaging(), {
+            vapidKey: firebaseVapidKey,
+            serviceWorkerRegistration: registration
+          });
+          if (token) {
+            await deleteDoc(doc(db, "users", currentUser.uid, "pushTokens", encodeURIComponent(token)));
+          }
+        }
+      }
+    } catch (cleanupError) {
+      // Sign-out must remain available even when the browser is offline.
+      console.warn("تعذر حذف تسجيل إشعارات الجهاز أثناء تسجيل الخروج:", cleanupError);
+    }
+    setPushListenerEnabled(false);
+    await signOut(auth);
   }
 
   const getAuthErrorMessage = (authError: unknown) => {
@@ -1000,9 +1046,9 @@ export default function App() {
     return messages[code] || (authError instanceof Error ? authError.message : "تعذر إتمام العملية.");
   };
 
-  async function sendTelegramEvent(authUser: User, endpoint: string, payload?: Record<string, string>) {
+  async function sendNotificationEvent(authUser: User, endpoint: string, payload?: Record<string, string>) {
     const idToken = await authUser.getIdToken();
-    let lastError: Error = new Error("Telegram notification could not be delivered.");
+    let lastError: Error = new Error("Notification event could not be delivered.");
     for (let attempt = 0; attempt < 2; attempt++) {
       let response: Response;
       try {
@@ -1031,7 +1077,7 @@ export default function App() {
         // onAuthStateChanged owns profile bootstrap; avoid a duplicate create race.
         const credential = await createUserWithEmailAndPassword(auth, email, password);
         try {
-          await sendTelegramEvent(credential.user, "signup");
+          await sendNotificationEvent(credential.user, "signup");
         } catch (notificationError) {
           console.warn("تعذر إرسال إشعار تسجيل العميل إلى تيليجرام:", notificationError);
         }
@@ -1048,7 +1094,7 @@ export default function App() {
       const credential = await signInWithPopup(auth, provider);
       if (getAdditionalUserInfo(credential)?.isNewUser) {
         try {
-          await sendTelegramEvent(credential.user, "signup");
+          await sendNotificationEvent(credential.user, "signup");
         } catch (notificationError) {
           console.warn("تعذر إرسال إشعار تسجيل حساب Google الجديد إلى تيليجرام:", notificationError);
         }
@@ -1430,7 +1476,7 @@ export default function App() {
         });
       });
       try {
-        await sendTelegramEvent(user, "order", { orderId: orderRef.id });
+        await sendNotificationEvent(user, "order", { orderId: orderRef.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار طلب الشحن إلى تيليجرام:", notificationError);
       }
@@ -2221,7 +2267,7 @@ export default function App() {
         tx.set(requestRef, { displayId, userId: user.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
       });
       try {
-        await sendTelegramEvent(user, "deposit", { requestId: requestRef.id });
+        await sendNotificationEvent(user, "deposit", { requestId: requestRef.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار طلب إضافة الرصيد إلى تيليجرام:", notificationError);
       }
@@ -2275,6 +2321,11 @@ export default function App() {
         const notificationRef = doc(collection(db, "users", deposit.userId, "notifications"));
         tx.set(notificationRef, { title: decision === "approved" ? "تمت الموافقة على الإيداع" : "تم رفض طلب الإيداع", message: "طلب الإيداع " + r.id + " بقيمة " + money(Number(deposit.amount), String(deposit.currency)) + (decision === "approved" ? " تمت الموافقة عليه وتحديث المحفظة." : " تم رفضه. راجع الإدارة عند الحاجة."), kind: "deposit_" + decision, read: false, createdAt: serverTimestamp() });
       });
+      try {
+        await sendNotificationEvent(user!, "deposit-status", { requestId: r.id });
+      } catch (notificationError) {
+        console.warn("تعذر إرسال إشعار حالة الإيداع إلى المتصفح:", notificationError);
+      }
       setNotice(decision === "approved" ? "تم اعتماد الإيداع وتحديث رصيد المستخدم." : "تم رفض طلب الإيداع.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت مراجعة طلب الإيداع"); }
     finally { setBusy(false); }
@@ -2310,7 +2361,7 @@ export default function App() {
         tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
       });
       try {
-        await sendTelegramEvent(user!, "admin-credit", { transactionId: ledgerRef.id });
+        await sendNotificationEvent(user!, "admin-credit", { transactionId: ledgerRef.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار إضافة رصيد المحفظة إلى تيليجرام:", notificationError);
       }
@@ -2939,6 +2990,11 @@ export default function App() {
         const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
         tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status) + (status === "rejected" ? " وتم تحرير المبلغ المحجوز." : ""), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
       });
+      try {
+        await sendNotificationEvent(user!, "order-status", { orderId: o.id });
+      } catch (notificationError) {
+        console.warn("تعذر إرسال إشعار حالة الطلب إلى المتصفح:", notificationError);
+      }
       setNotice(status === "completed" ? "تم إكمال الطلب وتثبيت الخصم دون تكرار." : status === "rejected" ? "تم رفض الطلب وإعادة المبلغ المحجوز إلى الرصيد المتاح." : "تم تحديث حالة الطلب وإرسال إشعار للعميل.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحديث الطلب"); }
     finally { setBusy(false); }
@@ -2960,7 +3016,7 @@ export default function App() {
       </> : <>
         {([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"favorites",label:"خدماتي المفضلة",icon:"♥"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"},{id:"about",label:"من نحن",icon:"ⓘ"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}
         <a className="side-menu-item side-menu-link" href="/terms" onClick={() => setMenuOpen(false)}><span>شروط الاستخدام</span><b>▤</b></a><a className="side-menu-item side-menu-link" href="/privacy-policy" onClick={() => setMenuOpen(false)}><span>سياسة الخصوصية</span><b>♧</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer"><span>تواصل مع الإدارة عبر واتساب</span><b>☏</b></a>
-      </>}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}
+      </>}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => void signOutWithPushCleanup()}>تسجيل الخروج</button></div></aside></>}
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
       <p className="muted">أنشئ حسابك للوصول إلى خدمات المنصة.</p>
@@ -2976,7 +3032,7 @@ export default function App() {
       </button>
       <button type="button" className="link" disabled={busy} onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
     </section> : <section className="panel dashboard">
-      <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
+      <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => void signOutWithPushCleanup()}>تسجيل الخروج</button></div>
       {profile?.role === "admin" && user.uid === "MSch8kbQtcbJd8bZwZUyMqIahcs2" && user.email?.toLowerCase() === "tammamshalesh1@gmail.com" && <section className="page-card">
         <h3>إعداد الدخول بالبريد وكلمة المرور</h3>
         {user.providerData.some(provider => provider.providerId === "password")
@@ -3291,7 +3347,7 @@ export default function App() {
             <label>رقم حساب العميل<input value={profile?.accountNumber ?? "جارٍ التجهيز..."} readOnly /></label>
             <button disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ الملف الشخصي"}</button>
           </form>
-          <button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></section>}
+          <button className="secondary" onClick={() => void signOutWithPushCleanup()}>تسجيل الخروج</button></section>}
       </>}
     </section>}
     {user && profile?.role !== "admin" && <nav className="bottom-nav"><button className={customerPage==="home"?"selected":""} type="button" onClick={() => {setCustomerPage("home");setActiveCategory("");setSelected("");}}>⌂<small>الرئيسية</small></button><button className={customerPage==="orders"?"selected":""} type="button" onClick={() => setCustomerPage("orders")}>🛒<small>طلباتي</small></button><button className={customerPage==="wallet"?"selected":""} type="button" onClick={() => setCustomerPage("wallet")}>▣<small>محفظتي</small></button><button className={customerPage==="account"?"selected":""} type="button" onClick={() => setCustomerPage("account")}>♙<small>حسابي</small></button></nav>}

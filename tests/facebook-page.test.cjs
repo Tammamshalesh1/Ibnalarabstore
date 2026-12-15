@@ -6,6 +6,7 @@ const {
   checkFacebookPage,
   getLatestFacebookPagePost,
   getFacebookPostCooldownMs,
+  extractFacebookPostMessage,
   publishFacebookPagePost
 } = require("../facebook-page.cjs");
 

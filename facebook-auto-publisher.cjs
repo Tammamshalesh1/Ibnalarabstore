@@ -123,6 +123,33 @@ function buildPrompt({ dateKey, slotIndex }) {
   ].join("\n\n");
 }
 
+function getManusErrorCode(payload) {
+  const value = payload?.error?.code || payload?.error?.error_type || "";
+  const code = String(value).trim().replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 80);
+  return code || null;
+}
+
+function createManusDiagnosticError(message, diagnostics) {
+  const error = new Error(message);
+  error.diagnostics = {
+    httpStatus: null,
+    manusErrorCode: null,
+    taskStatus: null,
+    hasStructuredOutput: false,
+    extractionReason: null,
+    ...diagnostics
+  };
+  return error;
+}
+
+async function readJsonResponse(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
 async function requestManusTask({
   apiKey, messages, fetchImpl,
   sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -130,6 +157,18 @@ async function requestManusTask({
   maxWaitMs = 150000
 }) {
   const endpoint = "https://api.manus.ai";
+  let lastHttpStatus = null;
+  let lastManusErrorCode = null;
+  let lastStatus = "running";
+  let hasStructuredOutput = false;
+  let lastExtractionReason = null;
+  const diagnostics = () => ({
+    httpStatus: lastHttpStatus,
+    manusErrorCode: lastManusErrorCode,
+    taskStatus: lastStatus,
+    hasStructuredOutput,
+    extractionReason: lastExtractionReason
+  });
   const transcript = messages.map(message => {
     const role = message.role === "assistant" ? "منشور سابق ولّده النظام" :
       message.role === "system" ? "تعليمات ثابتة" : "طلب وتعليمات";
@@ -138,47 +177,61 @@ async function requestManusTask({
 
   // Do not retry task.create: if the response is lost after Manus accepted it,
   // retrying could create and charge for a duplicate task.
-  const createResponse = await fetchImpl(endpoint + "/v2/task.create", {
-    method: "POST",
-    headers: {
-      "x-manus-api-key": apiKey,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      title: "IbnAlArabStore Facebook post",
-      share_visibility: "private",
-      agent_profile: "2.0-lite",
-      message: {
-        content: [
-          {
-            type: "text",
-            text: "اكتب منشور فيسبوك واحداً وفق التعليمات والسياق التالي. لا تنفذ أي إجراءات خارجية ولا تنشر شيئاً. أعد نتيجة post فقط.\n\n" + transcript,
-            visibility: "visible"
-          }
-        ]
+  let createResponse;
+  try {
+    createResponse = await fetchImpl(endpoint + "/v2/task.create", {
+      method: "POST",
+      headers: {
+        "x-manus-api-key": apiKey,
+        "Content-Type": "application/json"
       },
-    }),
-    signal: AbortSignal.timeout(20000)
-  });
+      body: JSON.stringify({
+        title: "IbnAlArabStore Facebook post",
+        share_visibility: "private",
+        agent_profile: "2.0-lite",
+        message: {
+          content: [
+            {
+              type: "text",
+              text: "اكتب منشور فيسبوك واحداً وفق التعليمات والسياق التالي. لا تنفذ أي إجراءات خارجية ولا تنشر شيئاً. أعد نتيجة post فقط.\n\n" + transcript,
+              visibility: "visible"
+            }
+          ]
+        },
+        structured_output_schema: {
+          type: "object",
+          properties: { post: { type: "string" } },
+          required: ["post"],
+          additionalProperties: false
+        }
+      }),
+      signal: AbortSignal.timeout(20000)
+    });
+  } catch {
+    lastExtractionReason = "task_create_transport_error";
+    throw createManusDiagnosticError("Manus task creation request failed before a response was received.", diagnostics());
+  }
 
-  const createPayload = await createResponse.json().catch(() => ({}));
+  lastHttpStatus = createResponse.status;
+  const createPayload = await readJsonResponse(createResponse) || {};
+  lastManusErrorCode = getManusErrorCode(createPayload);
   if (!createResponse.ok || createPayload.ok === false) {
-    const detail = String(createPayload.error?.message || createPayload.error?.code || "").slice(0, 220);
-    const error = new Error("Manus task creation failed with HTTP " + createResponse.status + (detail ? ": " + detail : ""));
-    error.httpStatus = createResponse.status;
-    throw error;
+    lastStatus = "create_failed";
+    lastExtractionReason = "task_create_rejected";
+    throw createManusDiagnosticError("Manus task creation failed.", diagnostics());
   }
   const taskId = createPayload.task_id;
-  if (!taskId) throw new Error("Manus API did not return a task_id.");
+  if (!taskId) {
+    lastStatus = "create_failed";
+    lastExtractionReason = "task_id_missing";
+    throw createManusDiagnosticError("Manus API did not return a task_id.", diagnostics());
+  }
 
   const deadline = Date.now() + maxWaitMs;
-  let lastStatus = "running";
-  let lastError = "";
-  let stoppedWithoutResultPolls = 0;
   while (Date.now() < deadline) {
     let response;
     try {
-      const url = endpoint + "/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=asc&limit=100";
+      const url = endpoint + "/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=asc&limit=200";
       response = await fetchImpl(url, {
         method: "GET",
         headers: { "x-manus-api-key": apiKey },
@@ -187,58 +240,145 @@ async function requestManusTask({
     } catch (error) {
       const transient = error?.name === "TimeoutError" || error?.name === "AbortError" ||
         ["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "ECONNREFUSED"].includes(error?.code);
-      if (!transient) throw error;
+      if (!transient) {
+        lastHttpStatus = null;
+        lastExtractionReason = "task_poll_transport_error";
+        throw createManusDiagnosticError("Manus task polling request failed.", diagnostics());
+      }
+      lastHttpStatus = null;
       await sleepImpl(Math.min(pollIntervalMs, 3000));
       continue;
     }
 
+    lastHttpStatus = response.status;
+    const payload = await readJsonResponse(response);
+    lastManusErrorCode = getManusErrorCode(payload);
     if (!response.ok) {
       if (response.status === 429 || response.status >= 500) {
         await sleepImpl(Math.min(pollIntervalMs, 5000));
         continue;
       }
-      const detail = await response.text().catch(() => "");
-      throw new Error("Manus task polling failed with HTTP " + response.status + (detail ? ": " + detail.slice(0, 180) : ""));
+      lastExtractionReason = "task_poll_http_error";
+      throw createManusDiagnosticError("Manus task polling failed.", diagnostics());
     }
 
-    const payload = await response.json();
+    if (!payload) {
+      lastExtractionReason = "task_poll_invalid_json";
+      throw createManusDiagnosticError("Manus task polling returned an unreadable response.", diagnostics());
+    }
     if (payload.ok === false) {
-      throw new Error("Manus task polling failed: " + String(payload.error?.message || payload.error?.code || "unknown error").slice(0, 220));
+      lastExtractionReason = "task_poll_api_error";
+      throw createManusDiagnosticError("Manus task polling failed.", diagnostics());
     }
     const events = Array.isArray(payload.messages) ? payload.messages : [];
+    let structuredOutput = null;
     for (const event of events) {
-      if (event.type === "error_message") lastError = String(event.error_message?.content || "Manus task failed");
-      if (event.type === "status_update") lastStatus = String(event.status_update?.agent_status || lastStatus);
-    }
-    if (lastStatus === "error") throw new Error("Manus task failed: " + lastError.slice(0, 220));
-    if (lastStatus === "waiting") throw new Error("Manus task is waiting for user input; refusing to publish an incomplete result.");
-    if (lastStatus === "stopped") {
-      const assistantEvents = events.filter(event => event.type === "assistant_message");
-      const finalEvent = assistantEvents.slice().reverse().find(event => event.assistant_message?.delivery_kind === "result") || assistantEvents[assistantEvents.length - 1];
-      const assistantText = String(finalEvent?.assistant_message?.content || "").trim();
-      const cleaned = assistantText.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
-      const match = cleaned.match(/\{[\s\S]*\}/);
-      if (match) {
-        try {
-          const parsed = JSON.parse(match[0]);
-          if (typeof parsed.post === "string" && parsed.post.trim()) return parsed;
-        } catch {}
+      if (event.type === "error_message") {
+        lastManusErrorCode = getManusErrorCode({ error: { error_type: event.error_message?.error_type } });
       }
-      stoppedWithoutResultPolls++;
-      if (stoppedWithoutResultPolls <= 3) {
+      if (event.type === "status_update") lastStatus = String(event.status_update?.agent_status || lastStatus);
+      if (event.type === "structured_output_result") {
+        hasStructuredOutput = true;
+        structuredOutput = event.structured_output_result || null;
+      }
+    }
+    if (lastStatus === "error") {
+      lastExtractionReason = "manus_task_error";
+      throw createManusDiagnosticError("Manus task failed.", diagnostics());
+    }
+    if (lastStatus === "waiting") {
+      lastExtractionReason = "task_waiting_for_input";
+      throw createManusDiagnosticError("Manus task is waiting for user input; refusing to publish an incomplete result.", diagnostics());
+    }
+    if (lastStatus === "stopped") {
+      let detailResponse;
+      try {
+        const detailUrl = endpoint + "/v2/task.detail?task_id=" + encodeURIComponent(taskId);
+        detailResponse = await fetchImpl(detailUrl, {
+          method: "GET",
+          headers: { "x-manus-api-key": apiKey },
+          signal: AbortSignal.timeout(15000)
+        });
+      } catch (error) {
+        const transient = error?.name === "TimeoutError" || error?.name === "AbortError" ||
+          ["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "ECONNREFUSED"].includes(error?.code);
+        if (!transient) {
+          lastHttpStatus = null;
+          lastExtractionReason = "task_detail_transport_error";
+          throw createManusDiagnosticError("Manus task detail request failed.", diagnostics());
+        }
+        lastHttpStatus = null;
+        lastExtractionReason = "task_detail_temporarily_unavailable";
+        await sleepImpl(Math.min(pollIntervalMs, 3000));
+        continue;
+      }
+
+      lastHttpStatus = detailResponse.status;
+      const detailPayload = await readJsonResponse(detailResponse);
+      lastManusErrorCode = getManusErrorCode(detailPayload);
+      if (!detailResponse.ok || !detailPayload || detailPayload.ok === false) {
+        if (detailResponse.status === 429 || detailResponse.status >= 500) {
+          lastExtractionReason = "task_detail_temporarily_unavailable";
+          await sleepImpl(Math.min(pollIntervalMs, 5000));
+          continue;
+        }
+        lastExtractionReason = "task_detail_http_error";
+        throw createManusDiagnosticError("Manus task detail request failed.", diagnostics());
+      }
+
+      const task = detailPayload.task || {};
+      if (task.status) lastStatus = String(task.status);
+      if (lastStatus === "error") {
+        lastExtractionReason = "manus_task_error";
+        throw createManusDiagnosticError("Manus task failed.", diagnostics());
+      }
+      if (lastStatus === "waiting") {
+        lastExtractionReason = "task_waiting_for_input";
+        throw createManusDiagnosticError("Manus task is waiting for user input; refusing to publish an incomplete result.", diagnostics());
+      }
+      if (task.status !== "stopped") {
+        lastExtractionReason = task.status ? "task_not_stopped" : "task_status_unknown";
         await sleepImpl(Math.min(pollIntervalMs, 1000));
         continue;
       }
-      const resultError = new Error("Manus task stopped without returning a valid JSON post.");
-      resultError.taskId = taskId;
-      throw resultError;
+      if (task.has_running_background_jobs !== false) {
+        lastExtractionReason = task.has_running_background_jobs === true
+          ? "background_jobs_running"
+          : "background_job_status_unknown";
+        await sleepImpl(Math.min(pollIntervalMs, 1000));
+        continue;
+      }
+
+      if (!structuredOutput) {
+        lastExtractionReason = "structured_output_missing_after_stop";
+        await sleepImpl(Math.min(pollIntervalMs, 1000));
+        continue;
+      }
+      if (structuredOutput.success !== true) {
+        lastExtractionReason = "structured_output_unsuccessful";
+        throw createManusDiagnosticError("Manus structured output extraction failed.", diagnostics());
+      }
+      const post = structuredOutput.value?.post;
+      if (typeof post !== "string" || !post.trim()) {
+        lastExtractionReason = "structured_output_post_empty_or_invalid";
+        throw createManusDiagnosticError("Manus structured output did not contain a non-empty post.", diagnostics());
+      }
+      lastExtractionReason = null;
+      return { post: post.trim() };
     }
     await sleepImpl(pollIntervalMs);
   }
 
-  const timeoutError = new Error("Manus task " + taskId + " did not finish within " + maxWaitMs + "ms; it was not submitted again.");
-  timeoutError.taskId = taskId;
-  throw timeoutError;
+  if (lastStatus === "stopped" && !hasStructuredOutput && !lastExtractionReason) {
+    lastExtractionReason = "structured_output_missing_after_stop";
+  }
+  if (lastStatus === "stopped" && !hasStructuredOutput && lastExtractionReason === "background_jobs_running") {
+    lastExtractionReason = "background_jobs_still_running_at_deadline";
+  }
+  throw createManusDiagnosticError("Manus task did not produce a complete result within the allowed time; it was not submitted again.", {
+    ...diagnostics(),
+    extractionReason: lastExtractionReason || "task_deadline_exceeded"
+  });
 }
 
 async function generateUniqueFacebookPost({
@@ -267,7 +407,11 @@ async function generateUniqueFacebookPost({
   });
   const body = String(parsed?.post || "").trim();
   if (body.length < 100 || body.length > 3000) {
-    throw new Error("Manus generated a Facebook post outside the allowed length.");
+    throw createManusDiagnosticError("Manus generated a Facebook post outside the allowed length.", {
+      taskStatus: "stopped",
+      hasStructuredOutput: true,
+      extractionReason: "post_length_out_of_range"
+    });
   }
 
   generationConversation.push(

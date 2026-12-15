@@ -179,7 +179,8 @@ function findSimilarFacebookPost(message, history, threshold = 0.68) {
 module.exports = {
   SCHEDULE_HOURS,
   getIstanbulParts,
-  getCurrentScheduleSlot,\n  getNextScheduleSlot,
+  getCurrentScheduleSlot,
+  getNextScheduleSlot,
   buildDailyFacebookPost,
   similarityScore,
   findSimilarFacebookPost

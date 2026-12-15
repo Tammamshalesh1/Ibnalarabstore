@@ -6,14 +6,18 @@ on:
     paths:
       - "bot.js"
       - "facebook-page.cjs"
+      - "facebook-auto-publisher.cjs"
       - "tests/facebook-page.test.cjs"
+      - "tests/facebook-auto-publisher.test.cjs"
       - ".github/workflows/facebook-page-tests.yml"
   push:
     branches: [feature/facebook-page-publishing, feature/facebook-auto-publishing]
     paths:
       - "bot.js"
       - "facebook-page.cjs"
+      - "facebook-auto-publisher.cjs"
       - "tests/facebook-page.test.cjs"
+      - "tests/facebook-auto-publisher.test.cjs"
       - ".github/workflows/facebook-page-tests.yml"
 
 permissions:
@@ -33,6 +37,8 @@ jobs:
         run: |
           node --check bot.js
           node --check facebook-page.cjs
+          node --check facebook-auto-publisher.cjs
           node --check tests/facebook-page.test.cjs
+          node --check tests/facebook-auto-publisher.test.cjs
       - name: Run isolated Facebook integration tests
         run: node --test tests/facebook-page.test.cjs tests/facebook-auto-publisher.test.cjs

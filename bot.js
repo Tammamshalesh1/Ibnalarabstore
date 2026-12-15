@@ -11,7 +11,8 @@ const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierRe
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
-const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
+const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, getRecentFacebookPagePosts, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
+const { SCHEDULE_HOURS, getCurrentScheduleSlot, getNextScheduleSlot, buildDailyFacebookPost, findSimilarFacebookPost } = require("./facebook-auto-publisher.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2598,6 +2599,74 @@ async function sendBackupDownloadLinks(ctx, backup) {
 }
 
 let facebookPostInFlight = false;
+let facebookAutoPublisherTimer = null;
+const facebookAutoProcessedSlots = new Set();
+
+async function runFacebookAutoPublisherTick() {
+  if (process.env.FACEBOOK_AUTO_PUBLISH_ENABLED !== "true") return;
+  const slot = getCurrentScheduleSlot(new Date());
+  if (!slot || facebookAutoProcessedSlots.has(slot.key)) return;
+  // Claim the slot in memory before network calls so overlapping timer ticks cannot publish twice.
+  facebookAutoProcessedSlots.add(slot.key);
+  if (facebookAutoProcessedSlots.size > 100) facebookAutoProcessedSlots.delete(facebookAutoProcessedSlots.values().next().value);
+
+  try {
+    const config = getFacebookConfig();
+    if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
+    const history = await getRecentFacebookPagePosts();
+    const message = buildDailyFacebookPost(slot.dateKey, slot.slotIndex);
+    const duplicate = findSimilarFacebookPost(message, history, 0.68);
+    if (duplicate.duplicate) {
+      console.warn("Facebook auto-publish skipped a duplicate or near-duplicate post:", {
+        slot: slot.key, similarity: Number(duplicate.score.toFixed(3))
+      });
+      await bot.telegram.sendMessage(chatId, "تم تخطي منشور فيسبوك المجدول لأن محتواه مشابه لمنشور سابق. لم يتم النشر.");
+      return;
+    }
+
+    const latestPost = history[0];
+    const cooldownMs = getFacebookPostCooldownMs(process.env.FACEBOOK_POST_COOLDOWN_MS);
+    if (latestPost && Date.now() - latestPost.timestamp < cooldownMs) {
+      const remainingMinutes = Math.ceil((cooldownMs - (Date.now() - latestPost.timestamp)) / 60000);
+      console.warn("Facebook auto-publish skipped because the Page cooldown is active:", { slot: slot.key, remainingMinutes });
+      await bot.telegram.sendMessage(chatId, "تم تأجيل المنشور المجدول احتراماً لمهلة حماية الصفحة. المتبقي تقريباً " + remainingMinutes + " دقيقة. لم يتم النشر.");
+      return;
+    }
+
+    const result = await publishFacebookPagePost({ message });
+    console.log("Facebook scheduled post published:", { slot: slot.key, postId: result.id });
+    await bot.telegram.sendMessage(chatId,
+      "✅ تم نشر منشور فيسبوك المجدول بنجاح.\n" +
+      "الموعد: " + String(slot.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n" +
+      "الرابط: https://www.facebook.com/" + encodeURIComponent(result.id)
+    );
+  } catch (err) {
+    console.error("Facebook auto-publishing failed closed:", err.code || err.name || err.message);
+    try {
+      await bot.telegram.sendMessage(chatId, "⚠️ لم يتم نشر منشور فيسبوك المجدول بسبب تعذر التحقق من سجل الصفحة أو اكتمال النشر. لن أعيد المحاولة تلقائياً في هذه الفترة لحماية الصفحة.");
+    } catch (notifyError) {
+      console.warn("Could not notify administrator about Facebook auto-publishing failure:", notifyError.code || notifyError.message);
+    }
+  }
+}
+
+function startFacebookAutoPublisher() {
+  if (process.env.FACEBOOK_AUTO_PUBLISH_ENABLED !== "true") {
+    console.log("Facebook automatic publishing is disabled; set FACEBOOK_AUTO_PUBLISH_ENABLED=true only after administrator approval.");
+    return;
+  }
+  if (!bot || !chatId) {
+    console.warn("Facebook automatic publishing was not started because Telegram administrator notification is not configured.");
+    return;
+  }
+  if (facebookAutoPublisherTimer) return;
+  console.log("Facebook automatic publishing enabled for Istanbul hours: " + SCHEDULE_HOURS.join(", ") + ".");
+  facebookAutoPublisherTimer = setInterval(() => {
+    runFacebookAutoPublisherTick().catch(err => console.error("Facebook scheduler tick failed:", err.code || err.message));
+  }, 60 * 1000);
+  if (typeof facebookAutoPublisherTimer.unref === "function") facebookAutoPublisherTimer.unref();
+  runFacebookAutoPublisherTick().catch(err => console.error("Initial Facebook scheduler tick failed:", err.code || err.message));
+}
 
 if (bot) {
   bot.command("storeaudit", async (ctx) => {
@@ -2724,6 +2793,29 @@ if (bot) {
       console.error("Store backup failed:", err.stack || err.message);
       await ctx.reply("تعذر إكمال إرسال النسخة الاحتياطية: " + String(err.code || err.message).slice(0, 250) + ". قد تكون بعض الأجزاء وصلت؛ لا تحذف أي بيانات وسنستكمل الأجزاء الناقصة بعد فحص السجلات.");
     }
+  });
+
+  bot.command("fbautostatus", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const enabled = process.env.FACEBOOK_AUTO_PUBLISH_ENABLED === "true";
+    await ctx.reply(
+      "النشر التلقائي: " + (enabled ? "مفعّل في إعدادات الخادم" : "متوقف وآمن افتراضياً") +
+      "\\nالمواعيد بتوقيت تركيا: " + SCHEDULE_HOURS.map(hour => String(hour).padStart(2, "0") + ":00").join("، ") +
+      "\\nعدد المنشورات اليومي: 5" +
+      "\\nمصدر منع التكرار: آخر 100 منشور منشور على الصفحة عبر Meta." +
+      "\\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
+    );
+  });
+
+  bot.command("fbautopreview", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const next = getNextScheduleSlot(new Date());
+    const post = buildDailyFacebookPost(next.dateKey, next.slotIndex);
+    await ctx.reply(
+      "معاينة المنشور المجدول القادم (لن يتم نشره):\\n" +
+      "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\\n\\n" + post,
+      { disable_web_page_preview: true }
+    );
   });
 
   bot.command("fbstatus", async (ctx) => {
@@ -3387,7 +3479,7 @@ async function start() {
     }
   }
   console.log("Telegram bot started in webhook mode (long polling disabled).");
-  if (!db) {
+  // Start the Meta-backed scheduler only on the production webhook owner; it remains disabled by default.\n  startFacebookAutoPublisher();\n  if (!db) {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
     return;
   }

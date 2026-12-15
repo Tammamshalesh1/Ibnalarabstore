@@ -45,7 +45,7 @@ test("OpenRouter generates a post and the next generation receives the prior con
     "حافظ على أمان حساباتك الرقمية ولا تشارك كلمات المرور أو رموز التحقق مع أي شخص. استخدم دائماً قنوات التواصل الرسمية عند الحاجة للمساعدة، وراجع إعدادات الحماية بشكل دوري لتبقى تجربتك أكثر اطمئناناً."
   ];
   const fetchImpl = async (url, options) => {
-    assert.equal(url, "https://api.openrouter.ai/openai/v1/chat/completions");
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
     assert.equal(options.headers.Authorization, "Bearer openrouter-test-key");
     const body = JSON.parse(options.body);
     requests.push(body);

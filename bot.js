@@ -972,6 +972,14 @@ app.post("/api/notifications/order", async (req, res) => {
       "\nالقيمة: <b>" + formatMoney(order.amount, order.currency) + "</b>" +
       "\n📅 التاريخ: " + escapeHtml(orderDateTime.date) +
       "\n🕒 الوقت: " + escapeHtml(orderDateTime.time) + " (توقيت تركيا)";
+    await sendPushToUser(decoded.uid, {
+      title: "تم استلام طلبك #" + String(order.displayId || orderId),
+      body: "استلمنا طلب " + String(order.serviceName || "الخدمة") + " وسيتم التعامل معه.",
+      kind: "order",
+      orderId
+    }, "customer-new-order:" + orderId).catch(err => {
+      console.warn("Customer push for new manual order failed:", err.code || err.message);
+    });
     await sendEventNotification("order_" + orderId, message);
     return res.status(200).json({ ok: true });
   } catch (err) {
@@ -1050,7 +1058,7 @@ app.post("/api/notifications/order-status", async (req, res) => {
     if (!orderSnap.exists) return res.status(404).json({ ok: false, error: "Order not found." });
     const order = orderSnap.data();
     const status = String(order.status || "");
-    if (!["completed", "rejected"].includes(status) || String(order.reviewedBy || "") !== decoded.uid) {
+    if (!["processing", "completed", "rejected"].includes(status) || String(order.reviewedBy || "") !== decoded.uid) {
       return res.status(403).json({ ok: false, error: "This order status change is not authorized for this administrator." });
     }
     const reviewedAt = order.reviewedAt && typeof order.reviewedAt.toMillis === "function"
@@ -1060,9 +1068,11 @@ app.post("/api/notifications/order-status", async (req, res) => {
     }
     await sendPushToUser(String(order.userId || ""), {
       title: "تحديث الطلب #" + String(order.displayId || orderId),
-      body: status === "completed"
-        ? "اكتمل تنفيذ طلبك بنجاح."
-        : "تم رفض طلبك وإعادة المبلغ المحجوز إلى محفظتك.",
+      body: status === "processing"
+        ? "بدأ تنفيذ طلبك."
+        : status === "completed"
+          ? "اكتمل تنفيذ طلبك بنجاح."
+          : "تم رفض طلبك وإعادة المبلغ المحجوز إلى محفظتك.",
       kind: "order",
       orderId
     }, "admin-order-status:" + orderId + ":" + status + ":" + reviewedAt)
@@ -1130,6 +1140,14 @@ app.post("/api/notifications/deposit", async (req, res) => {
       "</b>\nالمبلغ: <b>" + formatMoney(deposit.amount, deposit.currency) +
       "</b>\nالطريقة: " + escapeHtml(deposit.method || "غير محددة") +
       "\nالعميل: <code>" + escapeHtml(decoded.uid) + "</code>";
+    await sendPushToUser(decoded.uid, {
+      title: "تم استلام طلب الإيداع",
+      body: "استلمنا طلب إيداع بقيمة " + formatMoney(deposit.amount, deposit.currency) + " وسيتم مراجعته.",
+      kind: "deposit",
+      requestId
+    }, "customer-new-deposit:" + requestId).catch(err => {
+      console.warn("Customer push for new deposit request failed:", err.code || err.message);
+    });
     await sendEventNotification("deposit_" + requestId, message);
     return res.status(200).json({ ok: true });
   } catch (err) {

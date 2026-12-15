@@ -223,7 +223,8 @@ async function generateUniqueFacebookPost({
   dateKey, slotIndex,
   openRouterApiKey = process.env.OPENROUTER_API_KEY,
   openRouterModel = process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free",
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms))
 }) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
   if (!openRouterApiKey) {
@@ -240,7 +241,7 @@ async function generateUniqueFacebookPost({
     { role: "user", content: prompt }
   ];
 
-  const raw = await requestOpenRouter({ apiKey: openRouterApiKey, model: openRouterModel, messages, fetchImpl });
+  const raw = await requestOpenRouter({ apiKey: openRouterApiKey, model: openRouterModel, messages, fetchImpl, sleepImpl });
   const provider = "openrouter";
 
   let parsed;

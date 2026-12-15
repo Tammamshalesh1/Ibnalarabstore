@@ -1,8 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  SCHEDULE_MINUTES,
-  SCHEDULE_TIMES,
+  SCHEDULE_INTERVAL_MINUTES,
   getCurrentScheduleSlot,
   getNextScheduleSlot,
   generateUniqueFacebookPost,
@@ -93,25 +92,29 @@ function manusFetch({
   };
 }
 
-test("publishing schedule has ten evenly spaced Istanbul times across 24 hours", () => {
-  assert.deepEqual(SCHEDULE_MINUTES, [0, 144, 288, 432, 576, 720, 864, 1008, 1152, 1296]);
-  assert.deepEqual(SCHEDULE_TIMES, ["00:00", "02:24", "04:48", "07:12", "09:36", "12:00", "14:24", "16:48", "19:12", "21:36"]);
-  assert.equal(SCHEDULE_MINUTES.length, 10);
-  assert.ok(SCHEDULE_MINUTES.every((value, index, all) => index === 0 || value - all[index - 1] === 144));
+test("publishing interval is fixed at 159 minutes", () => {
+  assert.equal(SCHEDULE_INTERVAL_MINUTES, 159);
 });
 
-test("Istanbul schedule slot is detected only at the exact scheduled minute", () => {
-  assert.deepEqual(
-    getCurrentScheduleSlot(new Date("2026-12-15T06:36:00.000Z")),
-    { dateKey: "2026-12-15", hour: 9, minute: 36, slotIndex: 4, key: "2026-12-15-09-36" }
-  );
-  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:37:00.000Z")), null);
-  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).hour, 9);
-  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).minute, 36);
+test("continuous schedule preserves an exact 159-minute interval across midnight", () => {
+  const first = getNextScheduleSlot(new Date("2026-12-15T00:00:00.000Z"));
+  const second = getNextScheduleSlot(new Date(first.at.getTime() + 1));
+  assert.equal(second.at.getTime() - first.at.getTime(), 159 * 60 * 1000);
+  assert.equal(getCurrentScheduleSlot(first.at).key, first.key);
+  assert.equal(getCurrentScheduleSlot(new Date(first.at.getTime() + 60 * 1000)), null);
+  assert.equal(getCurrentScheduleSlot(second.at).key, second.key);
 });
 
-test("topic focus rotates across daily publishing slots", () => {
-  const topics = SCHEDULE_MINUTES.map((_, slot) => getTopicForSlot("2026-12-15", slot));
+test("next slot remains cadence-anchored after multiple days", () => {
+  const now = new Date("2026-12-20T12:34:00.000Z");
+  const next = getNextScheduleSlot(now);
+  const following = getNextScheduleSlot(new Date(next.at.getTime() + 1));
+  assert.equal(following.at.getTime() - next.at.getTime(), 159 * 60 * 1000);
+  assert.ok(next.at.getTime() > now.getTime());
+});
+
+test("topic focus rotates across sequential publishing slots", () => {
+  const topics = Array.from({ length: 8 }, (_, slot) => getTopicForSlot("2026-12-15", slot));
   assert.equal(new Set(topics).size, 8);
 });
 

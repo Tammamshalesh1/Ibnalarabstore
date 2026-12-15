@@ -2614,10 +2614,6 @@ async function runFacebookAutoPublisherTick() {
   if (process.env.FACEBOOK_AUTO_PUBLISH_ENABLED !== "true") return;
   const slot = getCurrentScheduleSlot(new Date());
   if (!slot || facebookAutoProcessedSlots.has(slot.key)) return;
-  // Claim the slot in memory before network calls so overlapping timer ticks cannot publish twice.
-  facebookAutoProcessedSlots.add(slot.key);
-  if (facebookAutoProcessedSlots.size > 100) facebookAutoProcessedSlots.delete(facebookAutoProcessedSlots.values().next().value);
-
   try {
     const config = getFacebookConfig();
     if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
@@ -2628,6 +2624,7 @@ async function runFacebookAutoPublisherTick() {
       console.warn("Facebook auto-publish skipped a duplicate or near-duplicate post:", {
         slot: slot.key, similarity: Number(duplicate.score.toFixed(3))
       });
+      facebookAutoProcessedSlots.add(slot.key);
       await notifyFacebookAutoPublisher("تم تخطي منشور فيسبوك المجدول لأن محتواه مشابه لمنشور سابق. لم يتم النشر.");
       return;
     }
@@ -2642,6 +2639,8 @@ async function runFacebookAutoPublisherTick() {
     }
 
     const result = await publishFacebookPagePost({ message });
+    facebookAutoProcessedSlots.add(slot.key);
+    if (facebookAutoProcessedSlots.size > 100) facebookAutoProcessedSlots.delete(facebookAutoProcessedSlots.values().next().value);
     console.log("Facebook scheduled post published:", { slot: slot.key, postId: result.id });
     await notifyFacebookAutoPublisher(
       "✅ تم نشر منشور فيسبوك المجدول بنجاح.\n" +

@@ -331,13 +331,15 @@ function normalizeSupplierParamKey(key) {
     .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
     .replace(/[أإآٱ]/g, "ا")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    // Supplier labels sometimes include a UI instruction instead of a field name.
+    .replace(/^(?:ادخل|enter)/, "");
 }
 
 const SUPPLIER_PLAYER_ID_PARAM_KEYS = new Set([
   "playerid", "userid", "uid",
-  "الايدي", "الاي دي", "معرفاللاعب", "رقماللاعب",
-  "معرفالمستخدم", "رقمالمستخدم"
+  "الايدي", "ايدي", "ايدياللاعب", "ايديالمستخدم",
+  "معرفاللاعب", "رقماللاعب", "معرفالمستخدم", "رقمالمستخدم"
 ].map(normalizeSupplierParamKey));
 
 function isSupplierPlayerIdParam(key) {
@@ -345,10 +347,9 @@ function isSupplierPlayerIdParam(key) {
 }
 
 function cleanSupplierPlayerIdValue(rawValue) {
-  // The customer-facing label is not part of the identifier sent to AlayhamCell.
-  // Remove only a recognized leading field label; preserve the actual ID verbatim.
+  // Strip only a recognized leading display label; keep the identifier itself verbatim.
   return String(rawValue ?? "").trim().replace(
-    /^(?:USER[ _-]*ID|PLAYER[ _-]*ID|UID|معرف\s*المستخدم|رقم\s*المستخدم|معرف\s*اللاعب|رقم\s*اللاعب|الآ?يدي)\s*[:：=#-]\s*/i,
+    /^(?:(?:أدخل|ادخل|enter)[ _-]*)?(?:(?:USER|PLAYER)[ _-]*ID|UID|(?:معرف|رقم|أيدي|ايدي|الآ?يدي)[ _-]*(?:اللاعب|المستخدم)?)\s*[:：=#-]\s*/i,
     ""
   ).trim();
 }
@@ -357,13 +358,29 @@ function resolveSupplierPlayerId(target, params = {}) {
   const explicitTarget = cleanSupplierPlayerIdValue(target);
   if (explicitTarget) return explicitTarget;
 
-  // Resolve known player/user ID labels and remove any repeated display label.
   for (const [key, rawValue] of Object.entries(params || {})) {
     if (!isSupplierPlayerIdParam(key)) continue;
     const value = cleanSupplierPlayerIdValue(rawValue);
     if (value) return value;
   }
   return "";
+}
+
+function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid) {
+  const playerId = resolveSupplierPlayerId(target, params);
+  const query = new URLSearchParams();
+  query.set("qty", String(supplierQty));
+  query.set("playerId", playerId);
+  query.set("order_uuid", orderUuid);
+  for (const [rawKey, rawValue] of Object.entries(params || {})) {
+    const key = String(rawKey).trim();
+    const value = String(rawValue ?? "").trim();
+    if (!key || !value) continue;
+    const normalizedReservedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (["qty", "playerid", "orderuuid"].includes(normalizedReservedKey) || isSupplierPlayerIdParam(key)) continue;
+    query.set(key, value);
+  }
+  return "/client/api/newOrder/" + encodeURIComponent(String(productId)) + "/params?" + query.toString();
 }
 
 function shouldDispatchSupplierOrder(prepared) {
@@ -382,6 +399,7 @@ module.exports = {
   shouldDispatchSupplierOrder,
   resolveSupplierPlayerId,
   isSupplierPlayerIdParam,
+  buildAlayhamOrderPath,
   buildSupplierStatusLookup,
   istanbulDayKey
 };

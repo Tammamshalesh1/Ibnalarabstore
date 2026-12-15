@@ -10,7 +10,7 @@
     "test:catalog": "node --test tests/catalog-validation.test.js tests/approved-catalog.test.js tests/catalog-discovery.test.js tests/order-lifecycle.test.js tests/alayham-balance.test.js tests/pricing-core.test.cjs",
     "test:integration": "node --test tests/order-http.integration.test.js",
     "test:github-read": "node --test tests/github-catalog-read-check.test.js",
-    "test:facebook": "node --test tests/facebook-page.test.cjs"
+    "test:facebook": "node --test tests/facebook-page.test.cjs tests/facebook-auto-publisher.test.cjs"
   },
   "engines": {
     "node": "24.x"

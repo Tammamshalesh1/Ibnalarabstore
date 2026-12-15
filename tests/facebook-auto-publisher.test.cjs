@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   SCHEDULE_HOURS,
   getCurrentScheduleSlot,
+  getNextScheduleSlot,
   buildDailyFacebookPost,
   similarityScore,
   findSimilarFacebookPost

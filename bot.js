@@ -2800,10 +2800,10 @@ if (bot) {
     const enabled = process.env.FACEBOOK_AUTO_PUBLISH_ENABLED === "true";
     await ctx.reply(
       "النشر التلقائي: " + (enabled ? "مفعّل في إعدادات الخادم" : "متوقف وآمن افتراضياً") +
-      "\\nالمواعيد بتوقيت تركيا: " + SCHEDULE_HOURS.map(hour => String(hour).padStart(2, "0") + ":00").join("، ") +
-      "\\nعدد المنشورات اليومي: 5" +
-      "\\nمصدر منع التكرار: آخر 100 منشور منشور على الصفحة عبر Meta." +
-      "\\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
+      "\nالمواعيد بتوقيت تركيا: " + SCHEDULE_HOURS.map(hour => String(hour).padStart(2, "0") + ":00").join("، ") +
+      "\nعدد المنشورات اليومي: 5" +
+      "\nمصدر منع التكرار: آخر 100 منشور منشور على الصفحة عبر Meta." +
+      "\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
     );
   });
 
@@ -2812,8 +2812,8 @@ if (bot) {
     const next = getNextScheduleSlot(new Date());
     const post = buildDailyFacebookPost(next.dateKey, next.slotIndex);
     await ctx.reply(
-      "معاينة المنشور المجدول القادم (لن يتم نشره):\\n" +
-      "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\\n\\n" + post,
+      "معاينة المنشور المجدول القادم (لن يتم نشره):\n" +
+      "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n\n" + post,
       { disable_web_page_preview: true }
     );
   });
@@ -3479,7 +3479,9 @@ async function start() {
     }
   }
   console.log("Telegram bot started in webhook mode (long polling disabled).");
-  // Start the Meta-backed scheduler only on the production webhook owner; it remains disabled by default.\n  startFacebookAutoPublisher();\n  if (!db) {
+  // Start the Meta-backed scheduler only on the production webhook owner; it remains disabled by default.
+  startFacebookAutoPublisher();
+  if (!db) {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
     return;
   }

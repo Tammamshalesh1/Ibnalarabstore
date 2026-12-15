@@ -1053,7 +1053,7 @@ export default function App() {
         // onAuthStateChanged owns profile bootstrap; avoid a duplicate create race.
         const credential = await createUserWithEmailAndPassword(auth, email, password);
         try {
-          await sendTelegramEvent(credential.user, "signup");
+          await sendNotificationEvent(credential.user, "signup");
         } catch (notificationError) {
           console.warn("تعذر إرسال إشعار تسجيل العميل إلى تيليجرام:", notificationError);
         }
@@ -1070,7 +1070,7 @@ export default function App() {
       const credential = await signInWithPopup(auth, provider);
       if (getAdditionalUserInfo(credential)?.isNewUser) {
         try {
-          await sendTelegramEvent(credential.user, "signup");
+          await sendNotificationEvent(credential.user, "signup");
         } catch (notificationError) {
           console.warn("تعذر إرسال إشعار تسجيل حساب Google الجديد إلى تيليجرام:", notificationError);
         }
@@ -1452,7 +1452,7 @@ export default function App() {
         });
       });
       try {
-        await sendTelegramEvent(user, "order", { orderId: orderRef.id });
+        await sendNotificationEvent(user, "order", { orderId: orderRef.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار طلب الشحن إلى تيليجرام:", notificationError);
       }
@@ -2243,7 +2243,7 @@ export default function App() {
         tx.set(requestRef, { displayId, userId: user.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
       });
       try {
-        await sendTelegramEvent(user, "deposit", { requestId: requestRef.id });
+        await sendNotificationEvent(user, "deposit", { requestId: requestRef.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار طلب إضافة الرصيد إلى تيليجرام:", notificationError);
       }
@@ -2298,7 +2298,7 @@ export default function App() {
         tx.set(notificationRef, { title: decision === "approved" ? "تمت الموافقة على الإيداع" : "تم رفض طلب الإيداع", message: "طلب الإيداع " + r.id + " بقيمة " + money(Number(deposit.amount), String(deposit.currency)) + (decision === "approved" ? " تمت الموافقة عليه وتحديث المحفظة." : " تم رفضه. راجع الإدارة عند الحاجة."), kind: "deposit_" + decision, read: false, createdAt: serverTimestamp() });
       });
       try {
-        await sendTelegramEvent(user!, "deposit-status", { requestId: r.id });
+        await sendNotificationEvent(user!, "deposit-status", { requestId: r.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار حالة الإيداع إلى المتصفح:", notificationError);
       }
@@ -2337,7 +2337,7 @@ export default function App() {
         tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
       });
       try {
-        await sendTelegramEvent(user!, "admin-credit", { transactionId: ledgerRef.id });
+        await sendNotificationEvent(user!, "admin-credit", { transactionId: ledgerRef.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار إضافة رصيد المحفظة إلى تيليجرام:", notificationError);
       }
@@ -2967,7 +2967,7 @@ export default function App() {
         tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status) + (status === "rejected" ? " وتم تحرير المبلغ المحجوز." : ""), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
       });
       try {
-        await sendTelegramEvent(user!, "order-status", { orderId: o.id });
+        await sendNotificationEvent(user!, "order-status", { orderId: o.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار حالة الطلب إلى المتصفح:", notificationError);
       }

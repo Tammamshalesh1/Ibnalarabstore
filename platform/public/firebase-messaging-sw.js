@@ -20,7 +20,7 @@ const messaging = firebase.messaging();
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(APP_CACHE);
-    await cache.addAll(["/", "/manifest.webmanifest", "/favicon.svg"]).catch(() => undefined);
+    await cache.addAll(["/", "/manifest.webmanifest", "/favicon.svg", "/icons/icon-192.png", "/icons/icon-512.png"]).catch(() => undefined);
     await self.skipWaiting();
   })());
 });

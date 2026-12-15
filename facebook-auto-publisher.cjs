@@ -147,7 +147,7 @@ async function requestManusTask({
     body: JSON.stringify({
       title: "IbnAlArabStore Facebook post",
       share_visibility: "private",
-      agent_profile: "lite",
+      agent_profile: "2.0-lite",
       message: {
         content: [
           {

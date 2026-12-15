@@ -12,6 +12,7 @@ const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, getRecentFacebookPagePosts, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
+const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
 const { SCHEDULE_HOURS, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost, findSimilarFacebookPost } = require("./facebook-auto-publisher.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -2850,6 +2851,41 @@ if (bot) {
       return ctx.reply("ربط فيسبوك غير مكتمل. يلزم ضبط FACEBOOK_PAGE_ID وFACEBOOK_PAGE_ACCESS_TOKEN في Render. لم يتم إجراء أي اتصال أو نشر.");
     }
     return ctx.reply("إعدادات فيسبوك موجودة في الخادم. للتحقق من الصفحة أرسل /fbcheck. لم يتم نشر أي منشور.");
+  });
+
+  bot.command("fbtokenexchange", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const shortLivedUserToken = String(ctx.message?.text || "").trim().split(/\\s+/).slice(1).join("");
+    // Remove the incoming command immediately so the short-lived token is not
+    // retained in the administrator's Telegram chat history.
+    await ctx.deleteMessage().catch(() => {});
+    if (!shortLivedUserToken) {
+      return ctx.reply("أرسل رمز المستخدم المؤقت بعد الأمر هكذا: /fbtokenexchange ثم مسافة ثم الرمز. استخدم المحادثة الخاصة مع البوت فقط.");
+    }
+    try {
+      const result = await exchangeFacebookPageToken({ userAccessToken: shortLivedUserToken });
+      const reply = await ctx.reply(
+        "تم التحقق بنجاح من صفحة " + result.pageName + " (" + result.pageId + ").\\n" +
+        "انسخ رمز الصفحة التالي إلى متغير FACEBOOK_PAGE_ACCESS_TOKEN في Render. لن يتم تغيير أي إعداد تلقائياً.\\n\\n" +
+        "<code>" + result.pageAccessToken + "</code>\\n\\n" +
+        "سيُحذف هذا الرد تلقائياً بعد 3 دقائق. لا تشارك الرمز مع أي شخص.",
+        { parse_mode: "HTML" }
+      );
+      const cleanup = setTimeout(() => {
+        ctx.telegram.deleteMessage(ctx.chat.id, reply.message_id).catch(() => {});
+      }, 3 * 60 * 1000);
+      if (typeof cleanup.unref === "function") cleanup.unref();
+    } catch (err) {
+      const missing = Array.isArray(err.missingPermissions) ? " الصلاحيات الناقصة: " + err.missingPermissions.join(", ") + "." : "";
+      console.warn("Facebook Page token exchange failed:", {
+        code: err.code || "UNKNOWN",
+        operation: err.operation || null,
+        httpStatus: err.httpStatus || null,
+        facebookCode: err.facebookCode || null,
+        facebookSubcode: err.facebookSubcode || null
+      });
+      await ctx.reply("لم يكتمل تحويل الرمز أو التحقق من الصفحة. السبب: " + (err.code || "UNKNOWN") + "." + missing + " لم يتم تغيير رمز Render الحالي ولم يتم نشر أي منشور.");
+    }
   });
 
   bot.command("fbcheck", async (ctx) => {

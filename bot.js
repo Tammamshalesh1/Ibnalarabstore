@@ -3252,6 +3252,35 @@ async function start() {
   const webhookSecret = crypto.createHash("sha256").update(token).digest("hex");
   const webhookPath = "/telegram-webhook/" + webhookSecret;
   const webhookUrl = publicUrl + webhookPath;
+  const productionPublicUrl = "https://ibnalarabstore-telegram.onrender.com";
+
+  // Render pull-request preview services inherit the production Telegram token.
+  // They must never claim the bot webhook. Restore/retain the production URL and
+  // leave the preview HTTP server available for authenticated API testing only.
+  if (publicUrl !== productionPublicUrl) {
+    const productionWebhookUrl = productionPublicUrl + webhookPath;
+    while (true) {
+      try {
+        const currentWebhook = await bot.telegram.getWebhookInfo();
+        if (currentWebhook.url !== productionWebhookUrl) {
+          await bot.telegram.setWebhook(productionWebhookUrl, {
+            secret_token: webhookSecret,
+            allowed_updates: ["message", "callback_query"]
+          });
+        }
+        const verifiedWebhook = await bot.telegram.getWebhookInfo();
+        if (verifiedWebhook.url !== productionWebhookUrl) {
+          throw new Error("Production Telegram webhook URL verification failed.");
+        }
+        console.warn("Non-production Render instance detected; Telegram webhook remains on the production service.");
+        break;
+      } catch (err) {
+        console.error("Non-production instance could not verify the production Telegram webhook; retrying:", err.code || err.message);
+        await new Promise(resolve => setTimeout(resolve, 30000));
+      }
+    }
+    return;
+  }
 
   // Telegram's API can be temporarily unreachable from the hosting network.
   // Keep the health server alive and retry instead of crashing the whole service.

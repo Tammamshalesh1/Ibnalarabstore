@@ -242,6 +242,8 @@ export default function App() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
+  const foregroundMessageUnsubscribe = useRef<null | (() => void)>(null);
+  useEffect(() => () => { foregroundMessageUnsubscribe.current?.(); }, []);
   const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementMessage, setAnnouncementMessage] = useState("");
   const [dailyCounters, setDailyCounters] = useState({ dateKey: "", deposits: 0, shipments: 0 });
@@ -967,11 +969,12 @@ export default function App() {
       await setDoc(doc(db, "users", user.uid, "pushTokens", encodeURIComponent(token)), {
         token, platform: "web", updatedAt: serverTimestamp(), createdAt: serverTimestamp()
       }, { merge: true });
-      onMessage(messaging, payload => {
+      foregroundMessageUnsubscribe.current?.();
+      foregroundMessageUnsubscribe.current = onMessage(messaging, payload => {
         const title = payload.notification?.title || payload.data?.title || "İbnalarabstore";
         const body = payload.notification?.body || payload.data?.body || "لديك إشعار جديد";
         setNotice(title + " — " + body);
-        if (Notification.permission === "granted") new Notification(title, { body, icon: "/favicon.ico" });
+        if (Notification.permission === "granted") new Notification(title, { body, icon: "/favicon.svg" });
       });
       setPushStatus("تم تفعيل إشعارات هذا الجهاز وحفظ تسجيله في Firebase.");
     } catch (e) {

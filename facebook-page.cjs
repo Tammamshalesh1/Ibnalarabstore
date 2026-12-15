@@ -93,6 +93,14 @@ function getFacebookPostCooldownMs(value) {
   return Math.max(5 * 60 * 1000, configured);
 }
 
+function extractFacebookPostMessage(commandText) {
+  const raw = String(commandText || "");
+  const command = raw.match(/^\/fbpost(?:@\w+)?(?:[ \t]+|\r?\n|$)/i);
+  if (!command) return "";
+  // Trim only the outer edges; preserve all intentional spaces and line breaks.
+  return raw.slice(command[0].length).trim();
+}
+
 async function publishFacebookPagePost({ message, link }, env = process.env) {
   const text = String(message || "").trim();
   const safeLink = link == null ? "" : String(link).trim();
@@ -146,5 +154,6 @@ module.exports = {
   checkFacebookPage,
   getLatestFacebookPagePost,
   getFacebookPostCooldownMs,
+  extractFacebookPostMessage,
   publishFacebookPagePost
 };

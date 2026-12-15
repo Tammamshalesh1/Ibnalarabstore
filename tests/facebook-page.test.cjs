@@ -6,6 +6,7 @@ const {
   checkFacebookPage,
   getLatestFacebookPagePost,
   getFacebookPostCooldownMs,
+  extractFacebookPostMessage,
   publishFacebookPagePost
 } = require("../facebook-page.cjs");
 
@@ -43,6 +44,33 @@ test("page identity check confirms the configured page", async (t) => {
     return { ok: true, json: async () => ({ id: "123456789", name: "Demo Page" }) };
   };
   assert.deepEqual(await checkFacebookPage(env), { id: "123456789", name: "Demo Page" });
+});
+
+test("Facebook post command parsing preserves paragraph and line breaks", () => {
+  const message = extractFacebookPostMessage(
+    "/fbpost\nعنوان المنشور\n\nالفقرة الأولى\nالسطر الثاني\n\nواتساب: 0536 630 38 97"
+  );
+  assert.equal(message, "عنوان المنشور\n\nالفقرة الأولى\nالسطر الثاني\n\nواتساب: 0536 630 38 97");
+});
+
+test("Facebook post command parsing supports bot mentions and keeps internal spacing", () => {
+  assert.equal(
+    extractFacebookPostMessage("/fbpost@IbnAlArabStoreBot  عنوان  مع  مسافات\nسطر جديد"),
+    "عنوان  مع  مسافات\nسطر جديد"
+  );
+  assert.equal(extractFacebookPostMessage("not a Facebook command"), "");
+});
+
+test("page publishing preserves multiline text in the Graph API message field", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  const multiline = "عنوان\n\nفقرة أولى\nالسطر الثاني";
+  global.fetch = async (_url, options) => {
+    const body = new URLSearchParams(options.body);
+    assert.equal(body.get("message"), multiline);
+    return { ok: true, json: async () => ({ id: "123456789_988" }) };
+  };
+  assert.deepEqual(await publishFacebookPagePost({ message: multiline }, env), { id: "123456789_988" });
 });
 
 test("page publishing sends a text post to the Page feed", async (t) => {

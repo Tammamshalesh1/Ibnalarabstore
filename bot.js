@@ -13,7 +13,7 @@ const { Input } = require("telegraf");
 const admin = require("firebase-admin");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
-const { SCHEDULE_HOURS, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
+const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2634,7 +2634,7 @@ async function runFacebookAutoPublisherTick() {
     console.log("Facebook scheduled post published:", { slot: slot.key, postId: result.id });
     await notifyFacebookAutoPublisher(
       "✅ تم نشر منشور فيسبوك المجدول بنجاح.\n" +
-      "الموعد: " + String(slot.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n" +
+      "الموعد: " + String(slot.hour).padStart(2, "0") + ":" + String(slot.minute).padStart(2, "0") + " بتوقيت تركيا\n" +
       "الرابط: https://www.facebook.com/" + encodeURIComponent(result.id)
     );
   } catch (err) {
@@ -2674,7 +2674,7 @@ function startFacebookAutoPublisher() {
     return;
   }
   if (facebookAutoPublisherTimer) return;
-  console.log("Facebook automatic publishing enabled for Istanbul hours: " + SCHEDULE_HOURS.join(", ") + ".");
+  console.log("Facebook automatic publishing enabled: every " + SCHEDULE_INTERVAL_MINUTES + " minutes (continuous cadence).");
   facebookAutoPublisherTimer = setInterval(() => {
     runFacebookAutoPublisherTick().catch(err => console.error("Facebook scheduler tick failed:", err.code || err.message));
   }, 60 * 1000);
@@ -2814,8 +2814,8 @@ if (bot) {
     const enabled = process.env.FACEBOOK_AUTO_PUBLISH_ENABLED === "true";
     await ctx.reply(
       "النشر التلقائي: " + (enabled ? "مفعّل في إعدادات الخادم" : "متوقف وآمن افتراضياً") +
-      "\nالمواعيد بتوقيت تركيا: " + SCHEDULE_HOURS.map(hour => String(hour).padStart(2, "0") + ":00").join("، ") +
-      "\nعدد المنشورات اليومي: 5" +
+      "\nالفاصل الثابت بين المنشورات: ساعتان و39 دقيقة" +
+      "\nالمعدل التقريبي: 9 منشورات خلال 24 ساعة" +
       "\nتوليد المحتوى: " + (process.env.MANUS_API_KEY ? "Manus AI فقط" : "غير جاهز؛ يلزم MANUS_API_KEY") + "\nمنع التكرار: سياق محادثة التوليد نفسه، دون قراءة منشورات الصفحة." +
       "\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
     );
@@ -2828,7 +2828,7 @@ if (bot) {
       const post = await generateUniqueFacebookPost({ dateKey: next.dateKey, slotIndex: next.slotIndex });
       await ctx.reply(
         "معاينة منشور مولّد بالذكاء الاصطناعي (لن يتم نشره):\n" +
-        "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n\n" + post,
+        "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":" + String(next.minute).padStart(2, "0") + " بتوقيت تركيا\n\n" + post,
         { disable_web_page_preview: true }
       );
     } catch (err) {

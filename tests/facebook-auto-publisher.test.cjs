@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  SCHEDULE_HOURS,
+  SCHEDULE_INTERVAL_MINUTES,
   getCurrentScheduleSlot,
   getNextScheduleSlot,
   generateUniqueFacebookPost,
@@ -92,22 +92,30 @@ function manusFetch({
   };
 }
 
-test("publishing schedule uses the five agreed Istanbul hours", () => {
-  assert.deepEqual(SCHEDULE_HOURS, [9, 12, 15, 18, 21]);
+test("publishing interval is fixed at 159 minutes", () => {
+  assert.equal(SCHEDULE_INTERVAL_MINUTES, 159);
 });
 
-test("Istanbul schedule slot is detected at the exact scheduled hour", () => {
-  assert.deepEqual(
-    getCurrentScheduleSlot(new Date("2026-12-15T06:00:00.000Z")),
-    { dateKey: "2026-12-15", hour: 9, slotIndex: 0, key: "2026-12-15-9" }
-  );
-  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).key, "2026-12-15-9");
-  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).hour, 12);
+test("continuous schedule preserves an exact 159-minute interval across midnight", () => {
+  const first = getNextScheduleSlot(new Date("2026-12-15T00:00:00.000Z"));
+  const second = getNextScheduleSlot(new Date(first.at.getTime() + 1));
+  assert.equal(second.at.getTime() - first.at.getTime(), 159 * 60 * 1000);
+  assert.equal(getCurrentScheduleSlot(first.at).key, first.key);
+  assert.equal(getCurrentScheduleSlot(new Date(first.at.getTime() + 60 * 1000)), null);
+  assert.equal(getCurrentScheduleSlot(second.at).key, second.key);
 });
 
-test("topic focus rotates across daily publishing slots", () => {
-  const topics = SCHEDULE_HOURS.map((_, slot) => getTopicForSlot("2026-12-15", slot));
-  assert.equal(new Set(topics).size, 5);
+test("next slot remains cadence-anchored after multiple days", () => {
+  const now = new Date("2026-12-20T12:34:00.000Z");
+  const next = getNextScheduleSlot(now);
+  const following = getNextScheduleSlot(new Date(next.at.getTime() + 1));
+  assert.equal(following.at.getTime() - next.at.getTime(), 159 * 60 * 1000);
+  assert.ok(next.at.getTime() > now.getTime());
+});
+
+test("topic focus rotates across sequential publishing slots", () => {
+  const topics = Array.from({ length: 8 }, (_, slot) => getTopicForSlot("2026-12-15", slot));
+  assert.equal(new Set(topics).size, 8);
 });
 
 test("similarity utility remains symmetric and bounded", () => {

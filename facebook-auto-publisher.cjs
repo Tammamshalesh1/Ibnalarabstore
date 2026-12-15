@@ -1,4 +1,8 @@
-const SCHEDULE_HOURS = Object.freeze([9, 12, 15, 18, 21]);
+const SCHEDULE_INTERVAL_MINUTES = 159;
+// Fixed Istanbul-time anchor: 2026-12-15 00:00 (UTC+03:00).
+// Every later slot is calculated from this instant, never reset at midnight.
+const SCHEDULE_ANCHOR_MS = Date.UTC(2026, 11, 14, 21, 0, 0);
+const SCHEDULE_INTERVAL_MS = SCHEDULE_INTERVAL_MINUTES * 60 * 1000;
 const STORE_URL = "https://ibnalarabstore-d92cf.web.app";
 const CONTACT_FOOTER = [
   "📞 للتواصل عبر واتساب حصراً:",
@@ -41,33 +45,32 @@ function getIstanbulParts(date = new Date()) {
   return Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, part.value]));
 }
 
-function getCurrentScheduleSlot(date = new Date()) {
-  const parts = getIstanbulParts(date);
+function formatScheduleSlot(at, slotIndex) {
+  const parts = getIstanbulParts(at);
+  const dateKey = parts.year + "-" + parts.month + "-" + parts.day;
   const hour = Number(parts.hour);
-  const slotIndex = SCHEDULE_HOURS.indexOf(hour);
-  if (slotIndex < 0) return null;
-  return { dateKey: parts.year + "-" + parts.month + "-" + parts.day, hour, slotIndex, key: parts.year + "-" + parts.month + "-" + parts.day + "-" + hour };
+  const minute = Number(parts.minute);
+  return {
+    dateKey, hour, minute, slotIndex,
+    key: "facebook-slot-" + slotIndex,
+    at
+  };
+}
+
+function getCurrentScheduleSlot(date = new Date()) {
+  const minuteTimestamp = Math.floor(date.getTime() / 60000) * 60000;
+  const offset = minuteTimestamp - SCHEDULE_ANCHOR_MS;
+  if (offset < 0 || offset % SCHEDULE_INTERVAL_MS !== 0) return null;
+  return formatScheduleSlot(new Date(minuteTimestamp), offset / SCHEDULE_INTERVAL_MS);
 }
 
 function getNextScheduleSlot(date = new Date()) {
   const start = Math.ceil(date.getTime() / 60000) * 60000;
-  for (let minuteOffset = 0; minuteOffset <= 36 * 60; minuteOffset++) {
-    const candidate = new Date(start + minuteOffset * 60000);
-    const parts = getIstanbulParts(candidate);
-    const hour = Number(parts.hour);
-    const slotIndex = SCHEDULE_HOURS.indexOf(hour);
-    if (Number(parts.minute) === 0 && slotIndex >= 0) {
-      return {
-        dateKey: parts.year + "-" + parts.month + "-" + parts.day,
-        hour, slotIndex,
-        key: parts.year + "-" + parts.month + "-" + parts.day + "-" + hour,
-        at: candidate
-      };
-    }
-  }
-  throw new Error("Could not determine the next Istanbul Facebook publishing slot.");
+  const offset = start - SCHEDULE_ANCHOR_MS;
+  const slotIndex = Math.max(0, Math.ceil(offset / SCHEDULE_INTERVAL_MS));
+  const at = new Date(SCHEDULE_ANCHOR_MS + slotIndex * SCHEDULE_INTERVAL_MS);
+  return formatScheduleSlot(at, slotIndex);
 }
-
 function comparableText(value) {
   return String(value || "")
     .replace(/https?:\/\/\S+/gi, " ")
@@ -112,14 +115,14 @@ function getTopicForSlot(dateKey, slotIndex) {
 function buildPrompt({ dateKey, slotIndex }) {
   return [
     "أنت كاتب تسويق عربي محترف لصفحة متجر ابن العرب ستور.",
-    "اكتب منشوراً عربياً جديداً بالكامل باللهجة العربية البيضاء القريبة من الشامية، جذاباً وطبيعياً وغير متكلف.",
+    "اكتب منشوراً عربياً جديداً بالكامل باللهجة العربية البيضاء القريبة من الشامية، جذاباً وطبيعياً وغير متكلف.\n\nالهوية والموضوع إلزاميان ولا يجوز الخروج عنهما: كل منشور يجب أن يخدم ابن العرب ستور مباشرة، ويعرّف بالمتجر أو يشرح تجربة استخدامه أو يسلّط الضوء على الخدمات الرقمية والخيارات المتاحة فيه أو يقدّم نصيحة مرتبطة مباشرة باستخدام الخدمات الرقمية بأمان. اربط أي نصيحة عامة بوضوح بتجربة العميل الرقمية وبالمتجر. ممنوع كتابة منشورات عامة لا علاقة لها بالمتجر، أو أخبار وسياسة ورياضة وترفيه وتهنئات ومناسبات ومواعظ أو مواضيع شخصية أو إعلانات لجهات أخرى. لا تجعل نصائح الأمن الرقمي موضوعاً مستقلاً؛ يجب أن تكون مرتبطة باستخدام الحسابات والخدمات الرقمية التي يتعامل معها العميل. اذكر ابن العرب ستور أو اربط الفكرة به بوضوح داخل متن كل منشور. إذا لم تستطع إنتاج فكرة مرتبطة بالمتجر، اكتب منشوراً تعريفياً آمناً عن استكشاف الخدمات المتاحة داخل المتجر بدلاً من تغيير الموضوع.",
     "مهم جداً: اقرأ رسائل المساعد السابقة في هذه المحادثة؛ إنها منشورات تم توليدها سابقاً. لا تكرر أياً منها، ولا تعِد صياغتها، ولا تستخدم نفس الفكرة أو الافتتاحية أو ترتيب الحجج أو الدعوة للتفاعل. اختر فكرة وزاوية وبنية وافتتاحية جديدة فعلاً.",
     "موضوع التركيز المقترح لهذا الموعد: " + getTopicForSlot(dateKey, slotIndex) + ". يمكنك اختيار زاوية مختلفة إذا كانت الموضوعات السابقة في المحادثة قريبة منها.",
     "لا تخترع أسعاراً أو خصومات أو عروضاً أو خدمات محددة أو ضمانات أو أوقات تنفيذ. لا تدّعِ توفر خدمة بعينها؛ اطلب من القارئ مراجعة المتاح داخل المتجر.",
     "لا تضع أرقام الهاتف أو رابط المتجر؛ ستتم إضافتها آلياً بعد النص.",
     "اكتب بين 70 و130 كلمة تقريباً، مع فقرات واضحة وإيموجي باعتدال.",
     "أعد JSON فقط بالشكل: {\"post\":\"نص المنشور\"}.",
-    "تاريخ وموعد النشر: " + dateKey + "، الموعد رقم " + (Number(slotIndex) + 1) + " من خمسة."
+    "تاريخ وموعد النشر: " + dateKey + "، هذا هو الموعد المتسلسل رقم " + (Number(slotIndex) + 1) + " ضمن جدول ثابت كل ساعتين و39 دقيقة."
   ].join("\n\n");
 }
 
@@ -425,7 +428,7 @@ async function generateUniqueFacebookPost({
 
 module.exports = {
 
-  SCHEDULE_HOURS,
+  SCHEDULE_INTERVAL_MINUTES,
   getIstanbulParts,
   getCurrentScheduleSlot,
   getNextScheduleSlot,

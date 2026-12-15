@@ -2662,6 +2662,11 @@ async function runFacebookAutoPublisherTick() {
       "الرابط: https://www.facebook.com/" + encodeURIComponent(result.id)
     );
   } catch (err) {
+    // Fail closed for this slot. A network failure during Meta publish can be
+    // ambiguous (Meta may have accepted the post before the connection failed),
+    // so retrying could create a duplicate. A later scheduled slot remains eligible.
+    facebookAutoProcessedSlots.add(slot.key);
+    if (facebookAutoProcessedSlots.size > 100) facebookAutoProcessedSlots.delete(facebookAutoProcessedSlots.values().next().value);
     // Keep diagnostics in Render logs only. Never log request headers, tokens,
     // generated post content, or raw API payloads.
     console.error("FACEBOOK_AUTO_PUBLISH_FAILURE", JSON.stringify({

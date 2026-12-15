@@ -74,13 +74,13 @@ test("AI generator creates a post, adds the fixed verified footer, and excludes 
   assert.match(result, /واتساب حصراً/);
   assert.match(result, /0536 630 38 97/);
   assert.match(result, /https:\/\/ibnalarabstore-d92cf\.web\.app/);
-  assert.match(requestBody.messages[1].content, /منشورات منشورة على الصفحة/);
+  assert.match(requestBody.messages[1].content, /آخر المنشورات المنشورة على الصفحة/);
 });
 
 test("AI generator retries a near-duplicate and accepts a genuinely different idea", async () => {
-  const previous = "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة";
+  const previous = "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة، وراجع وصف كل خدمة وتفاصيلها قبل أن ترسل طلبك حتى تختار ما يناسب احتياجك.";
   const responses = [
-    "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة اليوم",
+    "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة اليوم، وراجع وصف كل خدمة وتفاصيلها قبل أن ترسل طلبك حتى تختار ما يناسب احتياجك.",
     "حافظ على أمان حسابك ولا ترسل كلمة المرور أو رموز التحقق لأي شخص، واستخدم قنوات التواصل الرسمية عند حاجتك للمساعدة."
   ];
   let calls = 0;
@@ -104,11 +104,11 @@ test("AI generator fails closed when API credentials are absent", async () => {
 });
 
 test("AI generator fails closed when all generated options duplicate existing page posts", async () => {
-  const previous = "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب";
+  const previous = "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب، وخذ وقتك لقراءة تفاصيل كل خدمة ومتطلباتها حتى تتأكد من اختيارك الصحيح قبل المتابعة.";
   const fetchImpl = async () => ({
     ok: true,
     json: async () => ({ choices: [{ message: { content: JSON.stringify({
-      post: "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب اليوم"
+      post: "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب اليوم، وخذ وقتك لقراءة تفاصيل كل خدمة ومتطلباتها حتى تتأكد من اختيارك الصحيح قبل المتابعة."
     }) } }] })
   });
   await assert.rejects(

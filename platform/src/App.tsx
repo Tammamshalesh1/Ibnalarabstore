@@ -114,7 +114,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const attachForegroundListener = async () => {
-      if (!user || (!pushListenerEnabled && (!("Notification" in window) || Notification.permission !== "granted"))) return;
+      if (!user || !("Notification" in window) || Notification.permission !== "granted") return;
       try {
         if (!(await isSupported()) || !active) return;
         pushMessageUnsubscribeRef.current?.();

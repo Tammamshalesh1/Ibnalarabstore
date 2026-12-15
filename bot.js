@@ -11,6 +11,7 @@ const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierRe
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
+const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, publishFacebookPagePost } = require("./facebook-page.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2596,6 +2597,8 @@ async function sendBackupDownloadLinks(ctx, backup) {
   return expiresAt;
 }
 
+let facebookPostInFlight = false;
+
 if (bot) {
   bot.command("storeaudit", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
@@ -2720,6 +2723,71 @@ if (bot) {
     } catch (err) {
       console.error("Store backup failed:", err.stack || err.message);
       await ctx.reply("تعذر إكمال إرسال النسخة الاحتياطية: " + String(err.code || err.message).slice(0, 250) + ". قد تكون بعض الأجزاء وصلت؛ لا تحذف أي بيانات وسنستكمل الأجزاء الناقصة بعد فحص السجلات.");
+    }
+  });
+
+  bot.command("fbstatus", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const config = getFacebookConfig();
+    if (!config.pageId || !config.pageAccessToken) {
+      return ctx.reply("ربط فيسبوك غير مكتمل. يلزم ضبط FACEBOOK_PAGE_ID وFACEBOOK_PAGE_ACCESS_TOKEN في Render. لم يتم إجراء أي اتصال أو نشر.");
+    }
+    return ctx.reply("إعدادات فيسبوك موجودة في الخادم. للتحقق من الصفحة أرسل /fbcheck. لم يتم نشر أي منشور.");
+  });
+
+  bot.command("fbcheck", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    try {
+      const page = await checkFacebookPage();
+      const latestPost = await getLatestFacebookPagePost();
+      const historyStatus = latestPost ? "تمت قراءة أحدث منشور بنجاح." : "لم يظهر أي منشور سابق في سجل الصفحة.";
+      await ctx.reply(
+        "اتصال Meta ناجح، وهوية الصفحة صحيحة.\nالصفحة المرتبطة: " + page.name +
+        "\nمعرّف الصفحة: " + page.id + "\n" + historyStatus +
+        "\nهذا الفحص للقراءة فقط ولا يثبت صلاحية النشر pages_manage_posts؛ لا يمكن تأكيد صلاحية الكتابة دون تنفيذ نشر فعلي بموافقتك.\nلم يتم نشر أي منشور."
+      );
+    } catch (err) {
+      console.warn("Facebook Page read-only preflight failed:", err.code || err.facebookCode || err.name);
+      const message = err.code === "FACEBOOK_NOT_CONFIGURED"
+        ? "إعدادات الربط غير مكتملة. أضف بيانات الصفحة إلى Render."
+        : "تعذر التحقق من الصفحة أو قراءة سجل منشوراتها. راجع صلاحيات pages_show_list وpages_read_engagement ورمز وصول الصفحة.";
+      await ctx.reply(message);
+    }
+  });
+
+  bot.command("fbpost", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const message = String(ctx.message?.text || "").trim().split(/\s+/).slice(1).join(" ").trim();
+    if (!message) return ctx.reply("اكتب نص المنشور بعد الأمر هكذا:\n/fbpost مزايا ابن العرب ستور...");
+    if (facebookPostInFlight) {
+      return ctx.reply("يوجد طلب نشر قيد المعالجة حالياً. انتظر حتى ينتهي قبل إرسال طلب آخر.");
+    }
+
+    facebookPostInFlight = true;
+    try {
+      const cooldownMs = getFacebookPostCooldownMs(process.env.FACEBOOK_POST_COOLDOWN_MS);
+      // Read the latest published Page post from Meta on every attempt. This
+      // survives Render restarts and also accounts for posts made outside this bot.
+      const latestPost = await getLatestFacebookPagePost();
+      if (latestPost) {
+        const remainingMs = cooldownMs - (Date.now() - latestPost.timestamp);
+        if (remainingMs > 0) {
+          return ctx.reply("لحماية الصفحة من النشر المتكرر، انتظر " + Math.ceil(remainingMs / 60000) + " دقيقة قبل نشر منشور آخر.");
+        }
+      }
+
+      const result = await publishFacebookPagePost({ message });
+      await ctx.reply("تم نشر المنشور بنجاح على صفحة فيسبوك.\nمعرّف المنشور: " + result.id + "\nhttps://www.facebook.com/" + encodeURIComponent(result.id));
+    } catch (err) {
+      console.warn("Facebook Page publishing failed:", err.code || err.facebookCode || err.name);
+      const messageText = err.code === "FACEBOOK_NOT_CONFIGURED"
+        ? "ربط فيسبوك غير مكتمل. أضف بيانات الصفحة إلى Render أولاً."
+        : err.code === "FACEBOOK_POST_TOO_LONG" || err.code === "FACEBOOK_INVALID_LINK" || err.code === "FACEBOOK_EMPTY_POST"
+          ? err.message
+          : "تعذر التحقق من سجل منشورات الصفحة أو النشر. لم نتابع النشر لحماية الصفحة. تحقق من صلاحيات pages_read_engagement وpages_manage_posts ورمز وصول الصفحة.";
+      await ctx.reply(messageText);
+    } finally {
+      facebookPostInFlight = false;
     }
   });
 

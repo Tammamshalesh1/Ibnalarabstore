@@ -100,6 +100,35 @@ test("OpenRouter free router uses low reasoning effort and enough output budget,
   assert.equal(getGenerationConversation().length, 0);
 });
 
+test("OpenRouter retries temporary 429 responses and honors Retry-After", async () => {
+  resetGenerationConversation();
+  let calls = 0;
+  const delays = [];
+  const post = "راجع وصف الخدمة والمتطلبات بهدوء قبل إرسال طلبك، فمعرفة التفاصيل تساعدك على اختيار الخدمة المناسبة وتنظيم تجربتك الرقمية بصورة أوضح وأكثر سهولة.";
+  const result = await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 1,
+    openRouterApiKey: "openrouter-test-key",
+    fetchImpl: async () => {
+      calls++;
+      if (calls < 3) {
+        return {
+          ok: false, status: 429,
+          headers: { get: name => name.toLowerCase() === "retry-after" ? "2" : null },
+          text: async () => JSON.stringify({ error: { code: "rate_limit_exceeded" } })
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: JSON.stringify({ post }) } }] })
+      };
+    },
+    sleepImpl: async ms => { delays.push(ms); }
+  });
+  assert.equal(calls, 3);
+  assert.deepEqual(delays, [2000, 2000]);
+  assert.match(result, /راجع وصف الخدمة والمتطلبات/);
+});
+
 test("OpenRouter accepts multipart text content from routed providers", async () => {
   resetGenerationConversation();
   const post = "احرص على مراجعة تفاصيل الخدمة قبل الطلب، وقارن الخيارات المتاحة بهدوء حتى تختار ما يناسب احتياجك. وضوح المتطلبات يساعدك على تجربة أفضل ويجنبك الالتباس أثناء تنفيذ طلبك.";

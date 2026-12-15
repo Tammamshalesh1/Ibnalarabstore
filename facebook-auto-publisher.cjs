@@ -31,9 +31,8 @@ function getIstanbulParts(date = new Date()) {
 function getCurrentScheduleSlot(date = new Date()) {
   const parts = getIstanbulParts(date);
   const hour = Number(parts.hour);
-  const minute = Number(parts.minute);
   const slotIndex = SCHEDULE_HOURS.indexOf(hour);
-  if (minute !== 0 || slotIndex < 0) return null;
+  if (slotIndex < 0) return null;
   return { dateKey: parts.year + "-" + parts.month + "-" + parts.day, hour, slotIndex, key: parts.year + "-" + parts.month + "-" + parts.day + "-" + hour };
 }
 

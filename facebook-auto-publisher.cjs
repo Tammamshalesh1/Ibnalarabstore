@@ -147,6 +147,7 @@ async function requestManusTask({
     body: JSON.stringify({
       title: "IbnAlArabStore Facebook post",
       share_visibility: "private",
+      agent_profile: "lite",
       message: {
         content: [
           {
@@ -156,12 +157,6 @@ async function requestManusTask({
           }
         ]
       },
-      structured_output_schema: {
-        type: "object",
-        properties: { post: { type: "string" } },
-        required: ["post"],
-        additionalProperties: false
-      }
     }),
     signal: AbortSignal.timeout(20000)
   });
@@ -210,12 +205,6 @@ async function requestManusTask({
       throw new Error("Manus task polling failed: " + String(payload.error?.message || payload.error?.code || "unknown error").slice(0, 220));
     }
     const events = Array.isArray(payload.messages) ? payload.messages : [];
-    const structured = events.find(event => event.type === "structured_output_result")?.structured_output_result;
-    if (structured) {
-      if (!structured.success) throw new Error("Manus could not extract the Facebook post: " + String(structured.error || "structured output failed").slice(0, 180));
-      return structured.value;
-    }
-
     for (const event of events) {
       if (event.type === "error_message") lastError = String(event.error_message?.content || "Manus task failed");
       if (event.type === "status_update") lastStatus = String(event.status_update?.agent_status || lastStatus);
@@ -223,21 +212,18 @@ async function requestManusTask({
     if (lastStatus === "error") throw new Error("Manus task failed: " + lastError.slice(0, 220));
     if (lastStatus === "waiting") throw new Error("Manus task is waiting for user input; refusing to publish an incomplete result.");
     if (lastStatus === "stopped") {
-      const assistantText = events
-        .filter(event => event.type === "assistant_message")
-        .map(event => String(event.assistant_message?.content || ""))
-        .filter(Boolean)
-        .join("\n");
-      const match = assistantText.match(/\{[\s\S]*\}/);
+      const assistantEvents = events.filter(event => event.type === "assistant_message");
+      const finalEvent = assistantEvents.slice().reverse().find(event => event.assistant_message?.delivery_kind === "result") || assistantEvents[assistantEvents.length - 1];
+      const assistantText = String(finalEvent?.assistant_message?.content || "").trim();
+      const cleaned = assistantText.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
+      const match = cleaned.match(/\{[\s\S]*\}/);
       if (match) {
         try {
           const parsed = JSON.parse(match[0]);
           if (typeof parsed.post === "string" && parsed.post.trim()) return parsed;
         } catch {}
       }
-      // Structured output may arrive in the next event page after stopped.
-      await sleepImpl(Math.min(pollIntervalMs, 1000));
-      continue;
+      throw new Error("Manus task stopped without returning a valid JSON post.");
     }
     await sleepImpl(pollIntervalMs);
   }

@@ -55,6 +55,6 @@ Browsers expose their own install action (for example, Chrome's **Install app** 
 ## Deployment and safety
 
 - Pull-request CI builds the frontend and runs the existing Render notifier's Node.js syntax checks.
-- No production deploy is performed by this branch or its pull-request workflow.
+- No production deploy is performed by this branch or its pull-request workflow. Render PR preview instances explicitly keep the Telegram webhook pointed at the production service.
 - This implementation uses the existing Render service and Firebase Admin credentials; it does not require Cloud Functions deployment or a Firebase Blaze upgrade for push delivery. The Render production service remains on its existing main-branch deployment path; this pull request does not deploy it.
 - Keep service-account credentials in the trusted runtime's secret manager/environment only.

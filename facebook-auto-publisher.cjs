@@ -114,39 +114,56 @@ function buildPrompt({ dateKey, slotIndex, history }) {
   ].join("\n\n");
 }
 
-async function generateUniqueFacebookPost({ dateKey, slotIndex, history = [], apiKey = process.env.OPENAI_API_KEY, model = process.env.OPENAI_MODEL || "gpt-4.1-mini", fetchImpl = globalThis.fetch, maxAttempts = 3 }) {
-  if (!apiKey) throw new Error("OPENAI_API_KEY is not configured; AI-generated Facebook publishing remains unavailable.");
+async function generateUniqueFacebookPost({
+  dateKey, slotIndex, history = [],
+  apiKey = process.env.GEMINI_API_KEY,
+  model = process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  fetchImpl = globalThis.fetch,
+  maxAttempts = 3
+}) {
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not configured; free Gemini content generation remains unavailable.");
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
   const prompt = buildPrompt({ dateKey, slotIndex, history });
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const response = await fetchImpl("https://api.openai.com/v1/chat/completions", {
+    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
+      encodeURIComponent(model) + ":generateContent";
+    const response = await fetchImpl(endpoint, {
       method: "POST",
-      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model,
-        temperature: 0.9,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: "أنت مولّد منشورات تسويقية. التزم بالحقائق المقدمة ولا تخترع معلومات." },
-          { role: "user", content: prompt + (attempt > 1 ? "\n\nالمحاولة السابقة كانت متشابهة. ابتكر زاوية وفكرة مختلفتين جذرياً." : "") }
-        ]
+        systemInstruction: {
+          parts: [{ text: "أنت مولّد منشورات تسويقية. التزم بالحقائق المقدمة ولا تخترع معلومات." }]
+        },
+        contents: [{
+          role: "user",
+          parts: [{ text: prompt + (attempt > 1 ? "\n\nالمحاولة السابقة كانت متشابهة. ابتكر زاوية وفكرة مختلفتين جذرياً." : "") }]
+        }],
+        generationConfig: {
+          temperature: 0.9,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: { post: { type: "STRING" } },
+            required: ["post"]
+          }
+        }
       }),
       signal: AbortSignal.timeout(30000)
     });
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
-      throw new Error("OpenAI content generation failed with HTTP " + response.status + ": " + detail.slice(0, 300));
+      throw new Error("Gemini content generation failed with HTTP " + response.status + ": " + detail.slice(0, 300));
     }
     const payload = await response.json();
-    const raw = payload.choices?.[0]?.message?.content;
+    const raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
     let parsed;
-    try { parsed = JSON.parse(raw || "{}"); } catch { throw new Error("AI returned invalid JSON for the Facebook post."); }
+    try { parsed = JSON.parse(raw || "{}"); } catch { throw new Error("Gemini returned invalid JSON for the Facebook post."); }
     const body = String(parsed.post || "").trim();
-    if (body.length < 100 || body.length > 3000) throw new Error("AI generated a Facebook post outside the allowed length.");
+    if (body.length < 100 || body.length > 3000) throw new Error("Gemini generated a Facebook post outside the allowed length.");
     const duplicate = findSimilarFacebookPost(body, history, 0.48);
     if (!duplicate.duplicate) return [body, "", CONTACT_FOOTER].join("\n");
   }
-  throw new Error("AI could not generate a sufficiently distinct Facebook post after " + maxAttempts + " attempts.");
+  throw new Error("Gemini could not generate a sufficiently distinct Facebook post after " + maxAttempts + " attempts.");
 }
 
 module.exports = {

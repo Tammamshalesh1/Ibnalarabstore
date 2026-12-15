@@ -178,12 +178,13 @@ test("OpenRouter failure does not call Gemini even if a legacy Gemini key is sup
       fetchImpl: async (url) => {
         urls.push(url);
         return { ok: false, status: 429, text: async () => JSON.stringify({ error: { code: "rate_limit_exceeded" } }) };
-      }
+      },
+      sleepImpl: async () => {}
     }),
     /OpenRouter content generation failed with HTTP 429/
   );
-  assert.equal(urls.length, 1);
-  assert.ok(urls[0].includes("openrouter.ai"));
+  assert.equal(urls.length, 3);
+  assert.ok(urls.every(url => url.includes("openrouter.ai")));
   assert.equal(urls.some(url => url.includes("generativelanguage.googleapis.com")), false);
 });
 

@@ -1,24 +1,57 @@
-# Firebase Cloud Messaging (Web Push)
+# Firebase Cloud Messaging (Web Push) and PWA
 
-## Firebase Console setup
-1. Open https://console.firebase.google.com/project/ibnalarabstore-d92cf/settings/cloudmessaging
-2. In the Web configuration section, open Web Push certificates.
-3. Select Generate Key Pair.
-4. Copy only the Public key. Never share or commit the private key.
+## What is implemented
 
-## Configure this Vite app
-1. Open `platform/.env.production`.
-2. Set `VITE_FIREBASE_VAPID_KEY=` to the public key copied above (no quotes required).
-3. Keep the value on one line.
-4. Commit and push to branch `ibnalarabstore-platform`; GitHub Actions rebuilds and deploys Hosting.
+- The signed-in customer can enable browser notifications from the bell panel.
+- The browser registers \`/firebase-messaging-sw.js\` and stores its FCM registration token under \`users/{uid}/pushTokens\`.
+- The service worker displays data-only push messages while the site is in the background.
+- Foreground messages use the storefront's in-app notice and do not create duplicate operating-system notifications.
+- Trusted Firebase Functions send pushes after an order status changes, a deposit request is approved/rejected, or an administrator credits a wallet.
+- Invalid/unregistered FCM tokens are removed from that customer's token subcollection.
+- The web app manifest and service worker provide the installable app shell and a basic offline fallback for the main document.
 
-The app registers `/firebase-messaging-sw.js`, requests browser permission only after the user presses the enable button, obtains an FCM token, and stores it under `users/{uid}/pushTokens`. Firestore rules restrict each token to its owner.
+## Firebase Console prerequisites
 
-## Test
-1. Open the deployed site in Chrome on Android using HTTPS.
-2. Sign in, open the bell icon, and press **تفعيل إشعارات الهاتف**.
-3. Allow notifications when Chrome asks.
-4. Use Firebase Console > Messaging to send a test notification to the registered device token (copy the token from that user's `pushTokens` subcollection only for testing).
+1. Open Firebase Console > Project settings > Cloud Messaging.
+2. Confirm Cloud Messaging API (HTTP v1) is enabled.
+3. Under Web Push certificates, confirm the public VAPID key configured in the app belongs to this Firebase project. If it was rotated, set \`VITE_FIREBASE_VAPID_KEY\` in the local production build environment to the new **public** key.
+4. Never place the VAPID private key or a service-account JSON file in browser code, Git, or a public build.
 
-## Important delivery limitation
-This config enables device registration and foreground/background reception. Automatically sending pushes when deposits/orders change or when an admin broadcasts requires a trusted server sender using Firebase Admin SDK / FCM HTTP v1. Do not put service-account credentials or private VAPID keys in browser code. Firebase Cloud Functions deployment may require the project's billing plan; do not enable billing without the owner's approval. Until a trusted sender is deployed, existing in-site Firestore notifications continue to work, but event-triggered push delivery is not active.
+The app retains its existing public VAPID key as a fallback so current builds do not depend on a newly-created GitHub secret. An environment value can override it when the Firebase Console key is rotated.
+
+## Browser setup and test
+
+1. Open the production site over HTTPS in a browser that supports the Push API.
+2. Sign in to a customer account.
+3. Open the bell panel and press **تفعيل إشعارات الهاتف**.
+4. Allow notifications in the browser prompt.
+5. Confirm that a document appears under \`users/{uid}/pushTokens\`.
+6. With the site in the foreground, verify a test message appears as an in-app notice.
+7. Put the site in the background and send a test message from Firebase Console > Messaging to that device's FCM registration token. Verify the system notification and click-through.
+
+For iPhone/iPad, Web Push is supported for web apps added to the Home Screen on supported iOS/iPadOS versions. The user must add the site to the Home Screen and grant notification permission from the installed web app. In-app browsers may not support Web Push; ask the customer to open the site in a supported browser.
+
+## Automatic event notifications
+
+The trusted server-side functions are:
+
+- \`notifyCustomerOrderStatus\`: sends when an existing order changes status.
+- \`notifyCustomerDepositStatus\`: sends when a deposit changes to \`approved\` or \`rejected\`.
+- \`notifyCustomerWalletCredit\`: sends for \`admin_credit\` wallet transactions.
+
+These functions send data-only messages so the service worker owns background notification display. They do not add Firestore listeners to customer browsers. For each event, the server reads only that customer's push-token subcollection. Stale tokens are deleted.
+
+Global announcements remain available in the in-store announcements panel. Automatic push fan-out for every announcement is intentionally not enabled in this change because it would require scanning all customers' token documents and could create avoidable Firestore reads. A future targeted campaign sender should use explicit audience selection and bounded batches.
+
+## PWA install
+
+The app now publishes \`/manifest.webmanifest\`, links it from the HTML document, and uses the existing brand SVG icon. The service worker caches only the app document and static app metadata for a basic offline fallback; it deliberately does not cache Firestore, Authentication, wallet, order, supplier, or API responses.
+
+Browsers expose their own install action (for example, Chrome's **Install app** or **Add to Home screen**). Availability and wording vary by browser and device.
+
+## Deployment and safety
+
+- Pull-request CI builds the frontend and validates the Functions TypeScript package.
+- No production deploy is performed by this branch or its pull-request workflow.
+- Deploying these Firestore-triggered Cloud Functions requires the Firebase project to meet the current Cloud Functions billing requirements (Blaze). Do not upgrade billing or deploy Functions without the project owner's separate approval.
+- Keep service-account credentials in the trusted runtime's secret manager/environment only.

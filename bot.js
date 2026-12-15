@@ -3240,7 +3240,7 @@ async function start() {
     console.warn("TELEGRAM_BOT_TOKEN is not configured; health endpoint is active but Telegram is disabled.");
     return;
   }
-  const configuredUrl = process.env.RENDER_EXTERNAL_URL || "https://ibnalarabstore-telegram.onrender.com";
+  const configuredUrl = process.env.RENDER_EXTERNAL_URL || "";
   const publicUrl = configuredUrl.endsWith("/") ? configuredUrl.slice(0, -1) : configuredUrl;
   const webhookSecret = crypto.createHash("sha256").update(token).digest("hex");
   const webhookPath = "/telegram-webhook/" + webhookSecret;

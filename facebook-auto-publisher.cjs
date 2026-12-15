@@ -1,5 +1,8 @@
-const SCHEDULE_MINUTES = Object.freeze([0, 144, 288, 432, 576, 720, 864, 1008, 1152, 1296]);
-const SCHEDULE_TIMES = Object.freeze(SCHEDULE_MINUTES.map(value => String(Math.floor(value / 60)).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0")));
+const SCHEDULE_INTERVAL_MINUTES = 159;
+// Fixed Istanbul-time anchor: 2026-12-15 00:00 (UTC+03:00).
+// Every later slot is calculated from this instant, never reset at midnight.
+const SCHEDULE_ANCHOR_MS = Date.UTC(2026, 11, 14, 21, 0, 0);
+const SCHEDULE_INTERVAL_MS = SCHEDULE_INTERVAL_MINUTES * 60 * 1000;
 const STORE_URL = "https://ibnalarabstore-d92cf.web.app";
 const CONTACT_FOOTER = [
   "📞 للتواصل عبر واتساب حصراً:",
@@ -42,39 +45,32 @@ function getIstanbulParts(date = new Date()) {
   return Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, part.value]));
 }
 
-function getCurrentScheduleSlot(date = new Date()) {
-  const parts = getIstanbulParts(date);
+function formatScheduleSlot(at, slotIndex) {
+  const parts = getIstanbulParts(at);
+  const dateKey = parts.year + "-" + parts.month + "-" + parts.day;
   const hour = Number(parts.hour);
   const minute = Number(parts.minute);
-  const minuteOfDay = hour * 60 + minute;
-  const slotIndex = SCHEDULE_MINUTES.indexOf(minuteOfDay);
-  if (slotIndex < 0) return null;
-  const dateKey = parts.year + "-" + parts.month + "-" + parts.day;
   return {
     dateKey, hour, minute, slotIndex,
-    key: dateKey + "-" + String(hour).padStart(2, "0") + "-" + String(minute).padStart(2, "0")
+    key: "facebook-slot-" + slotIndex,
+    at
   };
+}
+
+function getCurrentScheduleSlot(date = new Date()) {
+  const minuteTimestamp = Math.floor(date.getTime() / 60000) * 60000;
+  const offset = minuteTimestamp - SCHEDULE_ANCHOR_MS;
+  if (offset < 0 || offset % SCHEDULE_INTERVAL_MS !== 0) return null;
+  return formatScheduleSlot(new Date(minuteTimestamp), offset / SCHEDULE_INTERVAL_MS);
 }
 
 function getNextScheduleSlot(date = new Date()) {
   const start = Math.ceil(date.getTime() / 60000) * 60000;
-  for (let minuteOffset = 0; minuteOffset <= 36 * 60; minuteOffset++) {
-    const candidate = new Date(start + minuteOffset * 60000);
-    const parts = getIstanbulParts(candidate);
-    const minuteOfDay = Number(parts.hour) * 60 + Number(parts.minute);
-    const slotIndex = SCHEDULE_MINUTES.indexOf(minuteOfDay);
-    if (slotIndex >= 0) {
-      const dateKey = parts.year + "-" + parts.month + "-" + parts.day;
-      return {
-        dateKey, hour: Number(parts.hour), minute: Number(parts.minute), slotIndex,
-        key: dateKey + "-" + String(parts.hour).padStart(2, "0") + "-" + String(parts.minute).padStart(2, "0"),
-        at: candidate
-      };
-    }
-  }
-  throw new Error("Could not determine the next Istanbul Facebook publishing slot.");
+  const offset = start - SCHEDULE_ANCHOR_MS;
+  const slotIndex = Math.max(0, Math.ceil(offset / SCHEDULE_INTERVAL_MS));
+  const at = new Date(SCHEDULE_ANCHOR_MS + slotIndex * SCHEDULE_INTERVAL_MS);
+  return formatScheduleSlot(at, slotIndex);
 }
-
 function comparableText(value) {
   return String(value || "")
     .replace(/https?:\/\/\S+/gi, " ")
@@ -126,7 +122,7 @@ function buildPrompt({ dateKey, slotIndex }) {
     "لا تضع أرقام الهاتف أو رابط المتجر؛ ستتم إضافتها آلياً بعد النص.",
     "اكتب بين 70 و130 كلمة تقريباً، مع فقرات واضحة وإيموجي باعتدال.",
     "أعد JSON فقط بالشكل: {\"post\":\"نص المنشور\"}.",
-    "تاريخ وموعد النشر: " + dateKey + "، الموعد رقم " + (Number(slotIndex) + 1) + " من عشرة."
+    "تاريخ وموعد النشر: " + dateKey + "، هذا هو الموعد المتسلسل رقم " + (Number(slotIndex) + 1) + " ضمن جدول ثابت كل ساعتين و39 دقيقة."
   ].join("\n\n");
 }
 
@@ -432,8 +428,7 @@ async function generateUniqueFacebookPost({
 
 module.exports = {
 
-  SCHEDULE_MINUTES,
-  SCHEDULE_TIMES,
+  SCHEDULE_INTERVAL_MINUTES,
   getIstanbulParts,
   getCurrentScheduleSlot,
   getNextScheduleSlot,

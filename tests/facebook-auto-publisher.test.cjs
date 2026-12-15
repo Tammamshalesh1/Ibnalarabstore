@@ -33,7 +33,7 @@ function manusFetch(posts, calls = []) {
           ok: true,
           messages: [
             { type: "status_update", status_update: { agent_status: "stopped" } },
-            { type: "structured_output_result", structured_output_result: { success: true, value: { post: posts[index] } } }
+            { type: "assistant_message", assistant_message: { delivery_kind: "result", content: JSON.stringify({ post: posts[index] }) } }
           ]
         })
       };
@@ -100,7 +100,7 @@ test("Manus API v2 generates posts and receives previous generated conversation 
   assert.equal(calls.some(call => /openrouter|generativelanguage/i.test(call.url)), false);
 });
 
-test("Manus task is private and requests a structured post result", async () => {
+test("Manus task is private and uses the Lite profile without a second extraction pass", async () => {
   resetGenerationConversation();
   const calls = [];
   const post = "راجع وصف الخدمة والمتطلبات بهدوء قبل إرسال طلبك، فمعرفة التفاصيل تساعدك على اختيار الخدمة المناسبة وتنظيم تجربتك الرقمية بصورة أوضح وأكثر سهولة.";
@@ -110,9 +110,9 @@ test("Manus task is private and requests a structured post result", async () => 
   });
   const body = JSON.parse(calls.find(call => call.url.endsWith("/v2/task.create")).options.body);
   assert.equal(body.share_visibility, "private");
-  assert.equal(body.structured_output_schema.properties.post.type, "string");
-  assert.deepEqual(body.structured_output_schema.required, ["post"]);
-  assert.equal(body.structured_output_schema.additionalProperties, false);
+  assert.equal(body.agent_profile, "lite");
+  assert.equal(body.structured_output_schema, undefined);
+  assert.match(body.message.content[0].text, /JSON/);
 });
 
 test("Manus task creation is not retried after an ambiguous response", async () => {

@@ -73,6 +73,9 @@ async function sendPushToUser(uid, payload, eventKey) {
       .map(doc => ({ ref: doc.ref, token: String(doc.get("token") || "").trim() }))
       .filter(entry => entry.token.length >= 80 && entry.token.length <= 4096);
     if (!registrations.length) {
+      // Do not retain a deduplication marker when the customer has no opted-in
+      // devices; a later retry after enabling notifications must remain eligible.
+      await eventRef.delete();
       return { sent: 0, noTokens: true };
     }
 

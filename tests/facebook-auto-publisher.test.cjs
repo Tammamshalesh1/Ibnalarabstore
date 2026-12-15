@@ -72,7 +72,7 @@ test("OpenRouter generates a post and the next generation receives the prior con
   assert.match(second, /حافظ على أمان حساباتك/);
 });
 
-test("OpenRouter free router limits reasoning and reports empty completions with finish diagnostics", async () => {
+test("OpenRouter free router uses low reasoning effort and enough output budget, and reports empty completions", async () => {
   resetGenerationConversation();
   let sentBody;
   const fetchImpl = async (_url, options) => {
@@ -93,10 +93,10 @@ test("OpenRouter free router limits reasoning and reports empty completions with
     }),
     /finish_reason=length, model=example\/free-model, completion_tokens=1200/
   );
-  assert.equal(sentBody.reasoning, undefined);
+  assert.deepEqual(sentBody.reasoning, { effort: "low" });
   assert.deepEqual(sentBody.models, ["nvidia/nemotron-3.5-lightning:free", "z-ai/glm-5.3:free"]);
   assert.equal(sentBody.provider.allow_fallbacks, true);
-  assert.equal(sentBody.max_tokens, 1200);
+  assert.equal(sentBody.max_tokens, 4096);
   assert.equal(getGenerationConversation().length, 0);
 });
 

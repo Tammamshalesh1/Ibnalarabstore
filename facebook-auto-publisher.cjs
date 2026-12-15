@@ -138,7 +138,10 @@ async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
       provider: { allow_fallbacks: true },
       messages,
       temperature: 0.8,
-      max_tokens: 1200,
+      // These free reasoning models can spend the entire output budget thinking.
+      // Low effort plus a larger completion budget leaves room for the actual post.
+      reasoning: { effort: "low" },
+      max_tokens: 4096,
       response_format: { type: "json_object" }
     }),
     signal: AbortSignal.timeout(30000)

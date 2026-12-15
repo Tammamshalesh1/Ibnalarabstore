@@ -120,3 +120,53 @@ test("Gemini generator fails closed when all generated options duplicate existin
     /sufficiently distinct/
   );
 });
+
+
+test("Gemini generator retries temporary 503 responses and succeeds without publishing", async () => {
+  let calls = 0;
+  const delays = [];
+  const fetchImpl = async () => {
+    calls++;
+    if (calls === 1) {
+      return {
+        ok: false,
+        status: 503,
+        headers: { get: () => null },
+        text: async () => JSON.stringify({ error: { status: "UNAVAILABLE", message: "temporary overload" } })
+      };
+    }
+    return {
+      ok: true,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+        post: "حافظ على تنظيم مشترياتك الرقمية من خلال مراجعة تفاصيل كل خدمة ومتطلباتها قبل إرسال الطلب. خذ وقتك في مقارنة الخيارات المتاحة داخل المتجر، وتأكد من اختيار ما يناسب احتياجك، ويمكنك التواصل معنا للاستفسار عن خطوات الاستخدام بطريقة واضحة وآمنة."
+      }) }] } }] })
+    };
+  };
+  const result = await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 0, history: [], apiKey: "test-key",
+    fetchImpl, sleepImpl: async ms => delays.push(ms), retryDelayMs: 10
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(delays, [10]);
+  assert.match(result, /واتساب حصراً/);
+});
+
+test("Gemini generator does not retry non-transient authentication errors", async () => {
+  let calls = 0;
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 0, history: [], apiKey: "test-key",
+      fetchImpl: async () => {
+        calls++;
+        return {
+          ok: false, status: 401,
+          headers: { get: () => null },
+          text: async () => JSON.stringify({ error: { status: "UNAUTHENTICATED", message: "invalid key" } })
+        };
+      },
+      sleepImpl: async () => { throw new Error("must not wait"); }
+    }),
+    /HTTP 401 \(UNAUTHENTICATED\)/
+  );
+  assert.equal(calls, 1);
+});

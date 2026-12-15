@@ -100,6 +100,15 @@ export default function App() {
   });
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminPasswordConfirm, setAdminPasswordConfirm] = useState("");
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const pushMessageUnsubscribeRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     let active = true;
@@ -124,15 +133,6 @@ export default function App() {
       pushMessageUnsubscribeRef.current = null;
     };
   }, [user]);
-  const [authReady, setAuthReady] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [adminPassword, setAdminPassword] = useState("");
-  const [adminPasswordConfirm, setAdminPasswordConfirm] = useState("");
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [globalSearch, setGlobalSearch] = useState("");
   const [selectedSearchApp, setSelectedSearchApp] = useState("");
   const [services, setServices] = useState<Service[]>([]);

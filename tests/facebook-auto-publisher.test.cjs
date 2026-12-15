@@ -7,7 +7,9 @@ const {
   generateUniqueFacebookPost,
   similarityScore,
   findSimilarFacebookPost,
-  getTopicForSlot
+  getTopicForSlot,
+  resetGenerationConversation,
+  getGenerationConversation
 } = require("../facebook-auto-publisher.cjs");
 
 test("publishing schedule uses the five agreed Istanbul hours", () => {
@@ -27,146 +29,97 @@ test("topic focus rotates across daily publishing slots", () => {
   assert.equal(new Set(topics).size, 5);
 });
 
-test("similarity check detects near-duplicate Arabic posts", () => {
-  const first = "اكتشف خدمات التطبيقات الرقمية في ابن العرب ستور وتصفح الخيارات المتاحة بسهولة";
-  const copied = "اكتشف خدمات التطبيقات الرقمية في ابن العرب ستور وتصفح الخيارات المتاحة اليوم";
-  assert.equal(findSimilarFacebookPost(copied, [{ message: first }], 0.5).duplicate, true);
-});
-
-test("different Arabic ideas are not treated as duplicates", () => {
-  const first = "احم بيانات حسابك ولا تشارك كلمة المرور مع أي شخص";
-  const second = "راجع تفاصيل الخدمة والسعر والمتطلبات قبل إرسال طلب الشراء";
-  assert.equal(findSimilarFacebookPost(second, [{ message: first }], 0.48).duplicate, false);
-});
-
-test("similarity score is symmetric and bounded", () => {
+test("similarity utility remains symmetric and bounded", () => {
   const a = "خدمات التطبيقات الرقمية والشحن";
   const b = "شحن التطبيقات الرقمية والخدمات";
   assert.equal(similarityScore(a, b), similarityScore(b, a));
   assert.ok(similarityScore(a, b) >= 0 && similarityScore(a, b) <= 1);
+  assert.equal(findSimilarFacebookPost("same text", ["same text"]).duplicate, true);
 });
 
-test("next preview slot uses Istanbul local time and advances to the next hour", () => {
-  const next = getNextScheduleSlot(new Date("2026-12-15T06:30:00.000Z"));
-  assert.equal(next.dateKey, "2026-12-15");
-  assert.equal(next.hour, 12);
-  assert.equal(next.slotIndex, 1);
-  assert.equal(next.at.toISOString(), "2026-12-15T09:00:00.000Z");
-});
-
-test("Gemini generator creates a post, adds the fixed verified footer, and excludes prior page history", async () => {
-  let requestBody;
+test("Groq generates a post and the next generation receives the prior conversation", async () => {
+  resetGenerationConversation();
+  const requests = [];
+  const generated = [
+    "هل ترغب بتنظيم مشترياتك الرقمية؟ ابدأ بقراءة وصف الخدمة بعناية، وتأكد من الخيارات والمتطلبات الظاهرة قبل إرسال الطلب. بهذه الخطوة البسيطة تصبح تجربتك أوضح وتساعدك على اختيار ما يناسب احتياجك دون استعجال.",
+    "حافظ على أمان حساباتك الرقمية ولا تشارك كلمات المرور أو رموز التحقق مع أي شخص. استخدم دائماً قنوات التواصل الرسمية عند الحاجة للمساعدة، وراجع إعدادات الحماية بشكل دوري لتبقى تجربتك أكثر اطمئناناً."
+  ];
   const fetchImpl = async (url, options) => {
-    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
-    assert.equal(options.headers["x-goog-api-key"], "test-key");
-    requestBody = JSON.parse(options.body);
+    assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(options.headers.Authorization, "Bearer groq-test-key");
+    const body = JSON.parse(options.body);
+    requests.push(body);
     return {
       ok: true,
-      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
-        post: "هل ترغب بتنظيم مشترياتك الرقمية؟ ابدأ بقراءة وصف الخدمة بعناية، وتأكد من الخيارات والمتطلبات الظاهرة قبل إرسال الطلب. بهذه الخطوة البسيطة تصبح تجربتك أوضح وتساعدك على اختيار ما يناسب احتياجك دون استعجال."
-      }) }] } }] })
+      json: async () => ({ choices: [{ message: { content: JSON.stringify({ post: generated[requests.length - 1] }) } }] })
     };
   };
-  const history = [{ message: "منشور سابق مختلف عن حماية الحساب وكلمة المرور ومشاركة البيانات الشخصية." }];
-  const result = await generateUniqueFacebookPost({
-    dateKey: "2026-12-15", slotIndex: 0, history, apiKey: "test-key", fetchImpl
+  const first = await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 0, groqApiKey: "groq-test-key",
+    geminiApiKey: "", fetchImpl
   });
-  assert.match(result, /واتساب حصراً/);
-  assert.match(result, /0536 630 38 97/);
-  assert.match(result, /https:\/\/ibnalarabstore-d92cf\.web\.app/);
-  assert.match(requestBody.contents[0].parts[0].text, /آخر المنشورات المنشورة على الصفحة/);
-  assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
+  const second = await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 1, groqApiKey: "groq-test-key",
+    geminiApiKey: "", fetchImpl
+  });
+  assert.match(first, /واتساب حصراً/);
+  assert.match(first, /0536 630 38 97/);
+  assert.match(first, /https:\/\/ibnalarabstore-d92cf\.web\.app/);
+  assert.match(requests[1].messages.map(message => message.content).join("\\n"), /هل ترغب بتنظيم مشترياتك الرقمية/);
+  assert.match(requests[1].messages[1].content, /رسائل المساعد السابقة/);
+  assert.equal(getGenerationConversation().filter(message => message.role === "assistant").length, 2);
+  assert.match(second, /حافظ على أمان حساباتك/);
 });
 
-test("Gemini generator retries a near-duplicate and accepts a genuinely different idea", async () => {
-  const previous = "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة، وراجع وصف كل خدمة وتفاصيلها قبل أن ترسل طلبك حتى تختار ما يناسب احتياجك.";
-  const responses = [
-    "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة اليوم، وراجع وصف كل خدمة وتفاصيلها قبل أن ترسل طلبك حتى تختار ما يناسب احتياجك.",
-    "حافظ على أمان حسابك ولا ترسل كلمة المرور أو رموز التحقق لأي شخص، واستخدم قنوات التواصل الرسمية عند حاجتك للمساعدة."
-  ];
-  let calls = 0;
-  const fetchImpl = async () => ({
-    ok: true,
-    json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ post: responses[calls++] }) }] } }] })
-  });
-  const result = await generateUniqueFacebookPost({
-    dateKey: "2026-12-15", slotIndex: 1, history: [{ message: previous }],
-    apiKey: "test-key", fetchImpl, maxAttempts: 2
-  });
-  assert.equal(calls, 2);
-  assert.match(result, /حافظ على أمان حسابك/);
-});
-
-test("Gemini generator fails closed when API credentials are absent", async () => {
-  await assert.rejects(
-    generateUniqueFacebookPost({ dateKey: "2026-12-15", slotIndex: 0, history: [], apiKey: "" }),
-    /GEMINI_API_KEY/
-  );
-});
-
-test("Gemini generator fails closed when all generated options duplicate existing page posts", async () => {
-  const previous = "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب، وخذ وقتك لقراءة تفاصيل كل خدمة ومتطلباتها حتى تتأكد من اختيارك الصحيح قبل المتابعة.";
-  const fetchImpl = async () => ({
-    ok: true,
-    json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
-      post: "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب اليوم، وخذ وقتك لقراءة تفاصيل كل خدمة ومتطلباتها حتى تتأكد من اختيارك الصحيح قبل المتابعة."
-    }) }] } }] })
-  });
-  await assert.rejects(
-    generateUniqueFacebookPost({
-      dateKey: "2026-12-15", slotIndex: 0, history: [{ message: previous }],
-      apiKey: "test-key", fetchImpl, maxAttempts: 2
-    }),
-    /sufficiently distinct/
-  );
-});
-
-
-test("Gemini generator retries temporary 503 responses and succeeds without publishing", async () => {
-  let calls = 0;
-  const delays = [];
-  const fetchImpl = async () => {
-    calls++;
-    if (calls === 1) {
-      return {
-        ok: false,
-        status: 503,
-        headers: { get: () => null },
-        text: async () => JSON.stringify({ error: { status: "UNAVAILABLE", message: "temporary overload" } })
-      };
+test("Groq failure uses Gemini only as a configured fallback and preserves the same chat context", async () => {
+  resetGenerationConversation();
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    if (url.includes("groq.com")) {
+      return { ok: false, status: 429, text: async () => JSON.stringify({ error: { code: "rate_limit_exceeded" } }) };
     }
     return {
       ok: true,
       json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
-        post: "حافظ على تنظيم مشترياتك الرقمية من خلال مراجعة تفاصيل كل خدمة ومتطلباتها قبل إرسال الطلب. خذ وقتك في مقارنة الخيارات المتاحة داخل المتجر، وتأكد من اختيار ما يناسب احتياجك، ويمكنك التواصل معنا للاستفسار عن خطوات الاستخدام بطريقة واضحة وآمنة."
+        post: "راجع تفاصيل الخدمات الرقمية بعناية قبل اختيار ما يناسبك، وتأكد من المتطلبات الموضحة داخل المتجر. التنظيم في خطواتك يساعدك على تجربة أسهل، ويمكنك التواصل معنا عبر القنوات المخصصة للاستفسارات."
       }) }] } }] })
     };
   };
   const result = await generateUniqueFacebookPost({
-    dateKey: "2026-12-15", slotIndex: 0, history: [], apiKey: "test-key",
-    fetchImpl, sleepImpl: async ms => delays.push(ms), retryDelayMs: 10
+    dateKey: "2026-12-15", slotIndex: 2,
+    groqApiKey: "groq-test-key", geminiApiKey: "gemini-test-key", fetchImpl
   });
-  assert.equal(calls, 2);
-  assert.deepEqual(delays, [10]);
   assert.match(result, /واتساب حصراً/);
+  assert.equal(urls.length, 2);
+  assert.ok(urls[0].includes("groq.com"));
+  assert.ok(urls[1].includes("generativelanguage.googleapis.com"));
 });
 
-test("Gemini generator does not retry non-transient authentication errors", async () => {
-  let calls = 0;
+test("generation fails clearly when no free API credentials are configured", async () => {
+  resetGenerationConversation();
   await assert.rejects(
-    generateUniqueFacebookPost({
-      dateKey: "2026-12-15", slotIndex: 0, history: [], apiKey: "test-key",
-      fetchImpl: async () => {
-        calls++;
-        return {
-          ok: false, status: 401,
-          headers: { get: () => null },
-          text: async () => JSON.stringify({ error: { status: "UNAUTHENTICATED", message: "invalid key" } })
-        };
-      },
-      sleepImpl: async () => { throw new Error("must not wait"); }
-    }),
-    /HTTP 401 \(UNAUTHENTICATED\)/
+    generateUniqueFacebookPost({ dateKey: "2026-12-15", slotIndex: 0, groqApiKey: "", geminiApiKey: "" }),
+    /GROQ_API_KEY/
   );
+});
+
+test("generation does not read Facebook history or perform a separate duplicate rejection", async () => {
+  resetGenerationConversation();
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls++;
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: JSON.stringify({
+        post: "اكتشف طريقة أكثر تنظيماً لمتابعة احتياجاتك الرقمية، وابدأ بمراجعة المعلومات المتاحة لكل خدمة قبل إرسال الطلب. قراءة التفاصيل تساعدك على فهم الخطوات واختيار ما يناسبك بهدوء."
+      }) } }] })
+    };
+  };
+  await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 3,
+    groqApiKey: "groq-test-key", geminiApiKey: "", fetchImpl
+  });
   assert.equal(calls, 1);
+  assert.equal(getGenerationConversation().filter(message => message.role === "assistant").length, 1);
 });

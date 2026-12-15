@@ -19,6 +19,19 @@ const TOPIC_ROTATION = [
   "دعوة العملاء للتواصل والاستفسار عبر واتساب"
 ];
 
+// This is the model's generation conversation, not Facebook Page history.
+// It intentionally stays in memory only: no Firestore reads/writes are needed.
+const generationConversation = [];
+const MAX_CONVERSATION_MESSAGES = 24;
+
+function resetGenerationConversation() {
+  generationConversation.length = 0;
+}
+
+function getGenerationConversation() {
+  return generationConversation.map(message => ({ ...message }));
+}
+
 function getIstanbulParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Istanbul",
@@ -77,6 +90,8 @@ function similarityScore(left, right) {
   return intersection / (a.size + b.size - intersection);
 }
 
+// Kept as a utility for legacy tests/tools only. Automatic generation no longer
+// reads Facebook posts or compares generated text against the Page.
 function findSimilarFacebookPost(message, history, threshold = 0.55) {
   let best = { duplicate: false, score: 0, post: null };
   for (const post of Array.isArray(history) ? history : []) {
@@ -94,105 +109,149 @@ function getTopicForSlot(dateKey, slotIndex) {
   return TOPIC_ROTATION[(dayNumber + Number(slotIndex)) % TOPIC_ROTATION.length];
 }
 
-function buildPrompt({ dateKey, slotIndex, history }) {
-  const recent = (Array.isArray(history) ? history : []).slice(0, 100).map((post, index) => ({
-    number: index + 1,
-    text: String(typeof post === "string" ? post : post?.message || "").slice(0, 1800)
-  })).filter(post => post.text);
+function buildPrompt({ dateKey, slotIndex }) {
   return [
     "أنت كاتب تسويق عربي محترف لصفحة متجر ابن العرب ستور.",
     "اكتب منشوراً عربياً جديداً بالكامل باللهجة العربية البيضاء القريبة من الشامية، جذاباً وطبيعياً وغير متكلف.",
-    "موضوع التركيز المقترح لهذا الموعد: " + getTopicForSlot(dateKey, slotIndex) + ".",
-    "غيّر الفكرة والافتتاحية وبنية النص وطريقة الدعوة لاتخاذ إجراء، ولا تعِد صياغة أي منشور سابق فقط.",
+    "مهم جداً: اقرأ رسائل المساعد السابقة في هذه المحادثة؛ إنها منشورات تم توليدها سابقاً. لا تكرر أياً منها، ولا تعِد صياغتها، ولا تستخدم نفس الفكرة أو الافتتاحية أو ترتيب الحجج أو الدعوة للتفاعل. اختر فكرة وزاوية وبنية وافتتاحية جديدة فعلاً.",
+    "موضوع التركيز المقترح لهذا الموعد: " + getTopicForSlot(dateKey, slotIndex) + ". يمكنك اختيار زاوية مختلفة إذا كانت الموضوعات السابقة في المحادثة قريبة منها.",
     "لا تخترع أسعاراً أو خصومات أو عروضاً أو خدمات محددة أو ضمانات أو أوقات تنفيذ. لا تدّعِ توفر خدمة بعينها؛ اطلب من القارئ مراجعة المتاح داخل المتجر.",
     "لا تضع أرقام الهاتف أو رابط المتجر؛ ستتم إضافتها آلياً بعد النص.",
     "اكتب بين 70 و130 كلمة تقريباً، مع فقرات واضحة وإيموجي باعتدال.",
     "أعد JSON فقط بالشكل: {\"post\":\"نص المنشور\"}.",
-    "تاريخ وموعد النشر: " + dateKey + "، الموعد رقم " + (Number(slotIndex) + 1) + " من خمسة.",
-    "هذه آخر المنشورات المنشورة على الصفحة؛ تجنب تكرار النصوص والأفكار والزوايا نفسها:",
-    JSON.stringify(recent)
+    "تاريخ وموعد النشر: " + dateKey + "، الموعد رقم " + (Number(slotIndex) + 1) + " من خمسة."
   ].join("\n\n");
 }
 
-async function generateUniqueFacebookPost({
-  dateKey, slotIndex, history = [],
-  apiKey = process.env.GEMINI_API_KEY,
-  model = process.env.GEMINI_MODEL || "gemini-3.8-flash",
-  fetchImpl = globalThis.fetch,
-  maxAttempts = 3,
-  maxTransientRetries = 2,
-  retryDelayMs = 1000,
-  sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms))
-}) {
-  if (!apiKey) throw new Error("GEMINI_API_KEY is not configured; free Gemini content generation remains unavailable.");
-  if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
-  const prompt = buildPrompt({ dateKey, slotIndex, history });
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
-      encodeURIComponent(model) + ":generateContent";
-    const requestOptions = {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: "أنت مولّد منشورات تسويقية. التزم بالحقائق المقدمة ولا تخترع معلومات." }]
-        },
-        contents: [{
-          role: "user",
-          parts: [{ text: prompt + (attempt > 1 ? "\n\nالمحاولة السابقة كانت متشابهة. ابتكر زاوية وفكرة مختلفتين جذرياً." : "") }]
-        }],
-        generationConfig: {
-          temperature: 0.9,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: { post: { type: "STRING" } },
-            required: ["post"]
-          }
-        }
-      })
-    };
-    let response;
-    for (let retry = 0; ; retry++) {
-      try {
-        response = await fetchImpl(endpoint, { ...requestOptions, signal: AbortSignal.timeout(30000) });
-      } catch (error) {
-        if (retry >= maxTransientRetries) {
-          throw new Error("Gemini network request failed after " + (retry + 1) + " attempts: " + String(error?.name || "NetworkError"));
-        }
-        await sleepImpl(retryDelayMs * Math.pow(2, retry));
-        continue;
-      }
-      if (response.ok) break;
-      const retryable = [408, 429, 500, 502, 503, 504].includes(response.status);
-      if (!retryable || retry >= maxTransientRetries) {
-        const detail = await response.text().catch(() => "");
-        let safeDetail = "";
-        try {
-          const parsedError = JSON.parse(detail);
-          safeDetail = String(parsedError.error?.status || parsedError.error?.message || "");
-        } catch {
-          safeDetail = "";
-        }
-        throw new Error("Gemini content generation failed with HTTP " + response.status +
-          (safeDetail ? " (" + safeDetail.slice(0, 160) + ")" : ""));
-      }
-      const retryAfter = Number(response.headers?.get?.("retry-after"));
-      const delay = Number.isFinite(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 10000)
-        : retryDelayMs * Math.pow(2, retry);
-      await sleepImpl(delay);
-    }
-    const payload = await response.json();
-    const raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
-    let parsed;
-    try { parsed = JSON.parse(raw || "{}"); } catch { throw new Error("Gemini returned invalid JSON for the Facebook post."); }
-    const body = String(parsed.post || "").trim();
-    if (body.length < 100 || body.length > 3000) throw new Error("Gemini generated a Facebook post outside the allowed length.");
-    const duplicate = findSimilarFacebookPost(body, history, 0.48);
-    if (!duplicate.duplicate) return [body, "", CONTACT_FOOTER].join("\n");
+async function requestOpenRouter({ apiKey, model, messages, fetchImpl }) {
+  const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: 0.9,
+      max_tokens: 500,
+      response_format: { type: "json_object" }
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    let status = "";
+    try { status = String(JSON.parse(detail).error?.code || JSON.parse(detail).error?.type || ""); } catch {}
+    const error = new Error("OpenRouter content generation failed with HTTP " + response.status + (status ? " (" + status.slice(0, 100) + ")" : ""));
+    error.httpStatus = response.status;
+    throw error;
   }
-  throw new Error("Gemini could not generate a sufficiently distinct Facebook post after " + maxAttempts + " attempts.");
+  const payload = await response.json();
+  const content = payload.choices?.[0]?.message?.content;
+  if (!content) throw new Error("OpenRouter returned an empty completion.");
+  return content;
+}
+
+async function requestGeminiFallback({ apiKey, model, messages, fetchImpl }) {
+  const systemInstruction = messages.find(message => message.role === "system")?.content || "";
+  const contents = messages.filter(message => message.role !== "system").map(message => ({
+    role: message.role === "assistant" ? "model" : "user",
+    parts: [{ text: message.content }]
+  }));
+  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
+    encodeURIComponent(model) + ":generateContent";
+  const response = await fetchImpl(endpoint, {
+    method: "POST",
+    headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents,
+      generationConfig: {
+        temperature: 0.9,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "OBJECT",
+          properties: { post: { type: "STRING" } },
+          required: ["post"]
+        }
+      }
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    let status = "";
+    try { status = String(JSON.parse(detail).error?.status || ""); } catch {}
+    throw new Error("Gemini fallback failed with HTTP " + response.status + (status ? " (" + status.slice(0, 100) + ")" : ""));
+  }
+  const payload = await response.json();
+  const raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim();
+  if (!raw) throw new Error("Gemini fallback returned an empty completion.");
+  return raw;
+}
+
+async function generateUniqueFacebookPost({
+  dateKey, slotIndex,
+  openRouterApiKey = process.env.OPENROUTER_API_KEY,
+  openRouterModel = process.env.OPENROUTER_MODEL || "openai/gpt-oss-120b:free",
+  geminiApiKey = process.env.GEMINI_API_KEY,
+  geminiModel = process.env.GEMINI_MODEL || "gemini-3.8-flash",
+  fetchImpl = globalThis.fetch
+}) {
+  if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
+  if (!openRouterApiKey && !geminiApiKey) {
+    throw new Error("AI credentials are not configured; set OPENROUTER_API_KEY (free OpenRouter models) or GEMINI_API_KEY.");
+  }
+
+  const prompt = buildPrompt({ dateKey, slotIndex });
+  const messages = [
+    {
+      role: "system",
+      content: "أنت مولّد منشورات تسويقية عربية لمتجر ابن العرب ستور. اعتبر رسائل المساعد السابقة في سجل المحادثة منشورات سابقة، وابتعد عن تكرار أفكارها وصياغاتها. لا تفحص صفحة فيسبوك ولا تطلب سجل منشوراتها. التزم بالحقائق فقط وأعد JSON صالحاً."
+    },
+    ...generationConversation.map(message => ({ ...message })),
+    { role: "user", content: prompt }
+  ];
+
+  let raw;
+  let provider = "";
+  let primaryError = null;
+  if (openRouterApiKey) {
+    try {
+      raw = await requestOpenRouter({ apiKey: openRouterApiKey, model: openRouterModel, messages, fetchImpl });
+      provider = "openrouter";
+    } catch (error) {
+      primaryError = error;
+      if (!geminiApiKey) throw error;
+    }
+  }
+  if (!raw && geminiApiKey) {
+    try {
+      raw = await requestGeminiFallback({ apiKey: geminiApiKey, model: geminiModel, messages, fetchImpl });
+      provider = "gemini_fallback";
+    } catch (fallbackError) {
+      if (primaryError) {
+        throw new Error("OpenRouter failed (" + primaryError.message + "); Gemini fallback failed (" + fallbackError.message + ").");
+      }
+      throw fallbackError;
+    }
+  }
+
+  let parsed;
+  try { parsed = JSON.parse(raw || "{}"); }
+  catch { throw new Error(provider + " returned invalid JSON for the Facebook post."); }
+  const body = String(parsed.post || "").trim();
+  if (body.length < 100 || body.length > 3000) {
+    throw new Error(provider + " generated a Facebook post outside the allowed length.");
+  }
+
+  // Add the successful exchange to the same AI conversation. The next request
+  // receives it as context, so the model avoids repetition while composing.
+  generationConversation.push(
+    { role: "user", content: prompt },
+    { role: "assistant", content: body }
+  );
+  while (generationConversation.length > MAX_CONVERSATION_MESSAGES) generationConversation.shift();
+
+  return [body, "", CONTACT_FOOTER].join("\n");
 }
 
 module.exports = {
@@ -203,5 +262,8 @@ module.exports = {
   generateUniqueFacebookPost,
   similarityScore,
   findSimilarFacebookPost,
-  getTopicForSlot
+  getTopicForSlot,
+  buildPrompt,
+  resetGenerationConversation,
+  getGenerationConversation
 };

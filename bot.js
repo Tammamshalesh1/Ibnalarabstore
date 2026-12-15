@@ -11,9 +11,9 @@ const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierRe
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
-const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, getRecentFacebookPagePosts, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
+const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
-const { SCHEDULE_HOURS, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost, findSimilarFacebookPost } = require("./facebook-auto-publisher.cjs");
+const { SCHEDULE_HOURS, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2616,40 +2616,16 @@ async function runFacebookAutoPublisherTick() {
   if (process.env.FACEBOOK_AUTO_PUBLISH_ENABLED !== "true") return;
   const slot = getCurrentScheduleSlot(new Date());
   if (!slot || facebookAutoProcessedSlots.has(slot.key) || facebookPostInFlight) return;
-  // Share the same process-wide lock with manual /fbpost commands so scheduled
-  // and manual publishing can never race each other or publish twice at once.
+  // Scheduled generation uses only the AI conversation context. It never reads
+  // Facebook Page history or compares content against published Page posts.
   facebookPostInFlight = true;
   let diagnosticStage = "configuration";
   try {
     const config = getFacebookConfig();
     if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
-    diagnosticStage = "facebook_history_read";
-    const history = await getRecentFacebookPagePosts();
-    diagnosticStage = "gemini_content_generation";
-    const message = await generateUniqueFacebookPost({ dateKey: slot.dateKey, slotIndex: slot.slotIndex, history });
-    diagnosticStage = "duplicate_check";
-    const duplicate = findSimilarFacebookPost(message, history, 0.68);
-    if (duplicate.duplicate) {
-      console.warn("Facebook auto-publish skipped a duplicate or near-duplicate post:", {
-        slot: slot.key, similarity: Number(duplicate.score.toFixed(3))
-      });
-      facebookAutoProcessedSlots.add(slot.key);
-      await notifyFacebookAutoPublisher("تم تخطي منشور فيسبوك المجدول لأن محتواه مشابه لمنشور سابق. لم يتم النشر.");
-      return;
-    }
 
-    diagnosticStage = "cooldown_check";
-    const latestPost = history[0];
-    const cooldownMs = getFacebookPostCooldownMs(process.env.FACEBOOK_POST_COOLDOWN_MS);
-    if (latestPost && Date.now() - latestPost.timestamp < cooldownMs) {
-      const remainingMinutes = Math.ceil((cooldownMs - (Date.now() - latestPost.timestamp)) / 60000);
-      console.warn("Facebook auto-publish is waiting for the Page cooldown:", { slot: slot.key, remainingMinutes });
-      if (!facebookAutoCooldownNotifiedSlots.has(slot.key)) {
-        facebookAutoCooldownNotifiedSlots.add(slot.key);
-        await notifyFacebookAutoPublisher("تم تأجيل المنشور المجدول احتراماً لمهلة حماية الصفحة. المتبقي تقريباً " + remainingMinutes + " دقيقة. سيُعاد الفحص تلقائياً خلال ساعة الموعد.");
-      }
-      return;
-    }
+    diagnosticStage = "ai_content_generation";
+    const message = await generateUniqueFacebookPost({ dateKey: slot.dateKey, slotIndex: slot.slotIndex });
 
     diagnosticStage = "facebook_publish";
     const result = await publishFacebookPagePost({ message });
@@ -2663,18 +2639,15 @@ async function runFacebookAutoPublisherTick() {
     );
   } catch (err) {
     // Fail closed for this slot. A network failure during Meta publish can be
-    // ambiguous (Meta may have accepted the post before the connection failed),
-    // so retrying could create a duplicate. A later scheduled slot remains eligible.
+    // ambiguous, so retrying could create a duplicate. A later slot remains eligible.
     facebookAutoProcessedSlots.add(slot.key);
     if (facebookAutoProcessedSlots.size > 100) facebookAutoProcessedSlots.delete(facebookAutoProcessedSlots.values().next().value);
-    // Keep diagnostics in Render logs only. Never log request headers, tokens,
-    // generated post content, or raw API payloads.
     console.error("FACEBOOK_AUTO_PUBLISH_FAILURE", JSON.stringify({
       slot: slot.key,
       stage: diagnosticStage,
       code: redactDiagnosticText(err.code || err.name || "UNKNOWN", 80),
       operation: redactDiagnosticText(err.facebookOperation || diagnosticStage, 80),
-      httpStatus: Number.isFinite(Number(err.facebookHttpStatus)) ? Number(err.facebookHttpStatus) : null,
+      httpStatus: Number.isFinite(Number(err.httpStatus || err.facebookHttpStatus)) ? Number(err.httpStatus || err.facebookHttpStatus) : null,
       facebookCode: err.facebookCode ?? null,
       facebookSubcode: err.facebookSubcode ?? null,
       facebookType: redactDiagnosticText(err.facebookType || "", 100) || null,
@@ -2682,7 +2655,7 @@ async function runFacebookAutoPublisherTick() {
       stack: redactDiagnosticText(err.stack || "", 1200)
     }));
     try {
-      await notifyFacebookAutoPublisher("⚠️ فشل تنفيذ منشور فيسبوك المجدول في مرحلة: " + diagnosticStage + ". راجع سجل Render لمعرفة رمز الخطأ. لم تتم إعادة المحاولة تلقائياً في هذه الفترة لحماية الصفحة.");
+      await notifyFacebookAutoPublisher("⚠️ تعذّر إنشاء أو نشر المنشور في هذه الفترة. المرحلة: " + diagnosticStage + ". راجع سجل Render. لم تتم إعادة المحاولة في نفس الموعد لتجنب التكرار.");
     } catch (notifyError) {
       console.warn("Could not notify administrator about Facebook auto-publishing failure:", notifyError.code || notifyError.message);
     }
@@ -2843,7 +2816,7 @@ if (bot) {
       "النشر التلقائي: " + (enabled ? "مفعّل في إعدادات الخادم" : "متوقف وآمن افتراضياً") +
       "\nالمواعيد بتوقيت تركيا: " + SCHEDULE_HOURS.map(hour => String(hour).padStart(2, "0") + ":00").join("، ") +
       "\nعدد المنشورات اليومي: 5" +
-      "\nتوليد المحتوى: " + (process.env.GEMINI_API_KEY ? "Gemini (الخطة المجانية حسب حدود Google)" : "غير جاهز؛ يلزم GEMINI_API_KEY") + "\nمصدر منع التكرار: آخر 100 منشور منشور على الصفحة عبر Meta." +
+      "\nتوليد المحتوى: " + (process.env.OPENROUTER_API_KEY ? "OpenRouter والنماذج المجانية" : process.env.GEMINI_API_KEY ? "Gemini كخيار احتياطي" : "غير جاهز؛ يلزم OPENROUTER_API_KEY") + "\nمنع التكرار: سياق محادثة التوليد نفسه، دون قراءة منشورات الصفحة." +
       "\nهذا الأمر للعرض فقط ولا يغيّر إعدادات النشر."
     );
   });
@@ -2852,11 +2825,10 @@ if (bot) {
     if (!(await requireAdminChat(ctx))) return;
     try {
       const next = getNextScheduleSlot(new Date());
-      const history = await getRecentFacebookPagePosts();
-      const post = await generateUniqueFacebookPost({ dateKey: next.dateKey, slotIndex: next.slotIndex, history });
+      const post = await generateUniqueFacebookPost({ dateKey: next.dateKey, slotIndex: next.slotIndex });
       await ctx.reply(
         "معاينة منشور مولّد بالذكاء الاصطناعي (لن يتم نشره):\n" +
-        "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\\n\\n" + post,
+        "التاريخ: " + next.dateKey + " | الوقت: " + String(next.hour).padStart(2, "0") + ":00 بتوقيت تركيا\n\n" + post,
         { disable_web_page_preview: true }
       );
     } catch (err) {
@@ -2869,7 +2841,7 @@ if (bot) {
         facebookType: err.facebookType || null,
         message: redactDiagnosticText(err.facebookMessage || err.message, 300)
       }));
-      await ctx.reply("تعذّر توليد المعاينة. تأكد من إعداد GEMINI_API_KEY في Render ثم راجع سجل Render. لم يتم نشر أي منشور.");
+      await ctx.reply("تعذّر توليد المعاينة. تأكد من إعداد OPENROUTER_API_KEY في Render (أو GEMINI_API_KEY كاحتياطي) ثم راجع سجل Render. لم يتم نشر أي منشور.");
     }
   });
 

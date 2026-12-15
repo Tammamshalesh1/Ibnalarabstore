@@ -37,7 +37,7 @@ test("similarity utility remains symmetric and bounded", () => {
   assert.equal(findSimilarFacebookPost("same text", ["same text"]).duplicate, true);
 });
 
-test("Groq generates a post and the next generation receives the prior conversation", async () => {
+test("OpenRouter generates a post and the next generation receives the prior conversation", async () => {
   resetGenerationConversation();
   const requests = [];
   const generated = [
@@ -45,8 +45,8 @@ test("Groq generates a post and the next generation receives the prior conversat
     "حافظ على أمان حساباتك الرقمية ولا تشارك كلمات المرور أو رموز التحقق مع أي شخص. استخدم دائماً قنوات التواصل الرسمية عند الحاجة للمساعدة، وراجع إعدادات الحماية بشكل دوري لتبقى تجربتك أكثر اطمئناناً."
   ];
   const fetchImpl = async (url, options) => {
-    assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
-    assert.equal(options.headers.Authorization, "Bearer groq-test-key");
+    assert.equal(url, "https://api.openrouter.ai/openai/v1/chat/completions");
+    assert.equal(options.headers.Authorization, "Bearer openrouter-test-key");
     const body = JSON.parse(options.body);
     requests.push(body);
     return {
@@ -55,11 +55,11 @@ test("Groq generates a post and the next generation receives the prior conversat
     };
   };
   const first = await generateUniqueFacebookPost({
-    dateKey: "2026-12-15", slotIndex: 0, groqApiKey: "groq-test-key",
+    dateKey: "2026-12-15", slotIndex: 0, openRouterApiKey: "openrouter-test-key",
     geminiApiKey: "", fetchImpl
   });
   const second = await generateUniqueFacebookPost({
-    dateKey: "2026-12-15", slotIndex: 1, groqApiKey: "groq-test-key",
+    dateKey: "2026-12-15", slotIndex: 1, openRouterApiKey: "openrouter-test-key",
     geminiApiKey: "", fetchImpl
   });
   assert.match(first, /واتساب حصراً/);
@@ -72,12 +72,12 @@ test("Groq generates a post and the next generation receives the prior conversat
   assert.match(second, /حافظ على أمان حساباتك/);
 });
 
-test("Groq failure uses Gemini only as a configured fallback and preserves the same chat context", async () => {
+test("OpenRouter failure uses Gemini only as a configured fallback and preserves the same chat context", async () => {
   resetGenerationConversation();
   const urls = [];
   const fetchImpl = async (url) => {
     urls.push(url);
-    if (url.includes("groq.com")) {
+    if (url.includes("openrouter.ai")) {
       return { ok: false, status: 429, text: async () => JSON.stringify({ error: { code: "rate_limit_exceeded" } }) };
     }
     return {
@@ -89,19 +89,19 @@ test("Groq failure uses Gemini only as a configured fallback and preserves the s
   };
   const result = await generateUniqueFacebookPost({
     dateKey: "2026-12-15", slotIndex: 2,
-    groqApiKey: "groq-test-key", geminiApiKey: "gemini-test-key", fetchImpl
+    openRouterApiKey: "openrouter-test-key", geminiApiKey: "gemini-test-key", fetchImpl
   });
   assert.match(result, /واتساب حصراً/);
   assert.equal(urls.length, 2);
-  assert.ok(urls[0].includes("groq.com"));
+  assert.ok(urls[0].includes("openrouter.ai"));
   assert.ok(urls[1].includes("generativelanguage.googleapis.com"));
 });
 
 test("generation fails clearly when no free API credentials are configured", async () => {
   resetGenerationConversation();
   await assert.rejects(
-    generateUniqueFacebookPost({ dateKey: "2026-12-15", slotIndex: 0, groqApiKey: "", geminiApiKey: "" }),
-    /GROQ_API_KEY/
+    generateUniqueFacebookPost({ dateKey: "2026-12-15", slotIndex: 0, openRouterApiKey: "", geminiApiKey: "" }),
+    /OPENROUTER_API_KEY/
   );
 });
 
@@ -119,7 +119,7 @@ test("generation does not read Facebook history or perform a separate duplicate 
   };
   await generateUniqueFacebookPost({
     dateKey: "2026-12-15", slotIndex: 3,
-    groqApiKey: "groq-test-key", geminiApiKey: "", fetchImpl
+    openRouterApiKey: "openrouter-test-key", geminiApiKey: "", fetchImpl
   });
   assert.equal(calls, 1);
   assert.equal(getGenerationConversation().filter(message => message.role === "assistant").length, 1);

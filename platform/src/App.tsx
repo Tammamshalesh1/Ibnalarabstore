@@ -1002,6 +1002,30 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
+  async function signOutWithPushCleanup() {
+    const currentUser = auth.currentUser;
+    try {
+      if (currentUser && "Notification" in window && Notification.permission === "granted" &&
+          "serviceWorker" in navigator && await isSupported()) {
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        if (registration) {
+          const token = await getToken(getMessaging(), {
+            vapidKey: firebaseVapidKey,
+            serviceWorkerRegistration: registration
+          });
+          if (token) {
+            await deleteDoc(doc(db, "users", currentUser.uid, "pushTokens", encodeURIComponent(token)));
+          }
+        }
+      }
+    } catch (cleanupError) {
+      // Sign-out must remain available even when the browser is offline.
+      console.warn("تعذر حذف تسجيل إشعارات الجهاز أثناء تسجيل الخروج:", cleanupError);
+    }
+    setPushListenerEnabled(false);
+    await signOut(auth);
+  }
+
   const getAuthErrorMessage = (authError: unknown) => {
     const code = typeof authError === "object" && authError !== null && "code" in authError
       ? String((authError as { code?: unknown }).code || "")
@@ -2992,7 +3016,7 @@ export default function App() {
       </> : <>
         {([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"favorites",label:"خدماتي المفضلة",icon:"♥"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"},{id:"about",label:"من نحن",icon:"ⓘ"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}
         <a className="side-menu-item side-menu-link" href="/terms" onClick={() => setMenuOpen(false)}><span>شروط الاستخدام</span><b>▤</b></a><a className="side-menu-item side-menu-link" href="/privacy-policy" onClick={() => setMenuOpen(false)}><span>سياسة الخصوصية</span><b>♧</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer"><span>تواصل مع الإدارة عبر واتساب</span><b>☏</b></a>
-      </>}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></div></aside></>}
+      </>}<div className="side-menu-bottom"><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => void signOutWithPushCleanup()}>تسجيل الخروج</button></div></aside></>}
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
       <p className="muted">أنشئ حسابك للوصول إلى خدمات المنصة.</p>
@@ -3008,7 +3032,7 @@ export default function App() {
       </button>
       <button type="button" className="link" disabled={busy} onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
     </section> : <section className="panel dashboard">
-      <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => signOut(auth)}>تسجيل الخروج</button></div>
+      <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => void signOutWithPushCleanup()}>تسجيل الخروج</button></div>
       {profile?.role === "admin" && user.uid === "MSch8kbQtcbJd8bZwZUyMqIahcs2" && user.email?.toLowerCase() === "tammamshalesh1@gmail.com" && <section className="page-card">
         <h3>إعداد الدخول بالبريد وكلمة المرور</h3>
         {user.providerData.some(provider => provider.providerId === "password")
@@ -3323,7 +3347,7 @@ export default function App() {
             <label>رقم حساب العميل<input value={profile?.accountNumber ?? "جارٍ التجهيز..."} readOnly /></label>
             <button disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ الملف الشخصي"}</button>
           </form>
-          <button className="secondary" onClick={() => signOut(auth)}>تسجيل الخروج</button></section>}
+          <button className="secondary" onClick={() => void signOutWithPushCleanup()}>تسجيل الخروج</button></section>}
       </>}
     </section>}
     {user && profile?.role !== "admin" && <nav className="bottom-nav"><button className={customerPage==="home"?"selected":""} type="button" onClick={() => {setCustomerPage("home");setActiveCategory("");setSelected("");}}>⌂<small>الرئيسية</small></button><button className={customerPage==="orders"?"selected":""} type="button" onClick={() => setCustomerPage("orders")}>🛒<small>طلباتي</small></button><button className={customerPage==="wallet"?"selected":""} type="button" onClick={() => setCustomerPage("wallet")}>▣<small>محفظتي</small></button><button className={customerPage==="account"?"selected":""} type="button" onClick={() => setCustomerPage("account")}>♙<small>حسابي</small></button></nav>}

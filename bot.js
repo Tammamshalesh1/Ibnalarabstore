@@ -2615,7 +2615,10 @@ async function notifyFacebookAutoPublisher(message) {
 async function runFacebookAutoPublisherTick() {
   if (process.env.FACEBOOK_AUTO_PUBLISH_ENABLED !== "true") return;
   const slot = getCurrentScheduleSlot(new Date());
-  if (!slot || facebookAutoProcessedSlots.has(slot.key)) return;
+  if (!slot || facebookAutoProcessedSlots.has(slot.key) || facebookPostInFlight) return;
+  // Share the same process-wide lock with manual /fbpost commands so scheduled
+  // and manual publishing can never race each other or publish twice at once.
+  facebookPostInFlight = true;
   try {
     const config = getFacebookConfig();
     if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
@@ -2659,6 +2662,8 @@ async function runFacebookAutoPublisherTick() {
     } catch (notifyError) {
       console.warn("Could not notify administrator about Facebook auto-publishing failure:", notifyError.code || notifyError.message);
     }
+  } finally {
+    facebookPostInFlight = false;
   }
 }
 

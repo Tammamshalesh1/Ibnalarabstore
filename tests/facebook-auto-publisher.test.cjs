@@ -129,6 +129,30 @@ test("OpenRouter retries temporary 429 responses and honors Retry-After", async 
   assert.match(result, /راجع وصف الخدمة والمتطلبات/);
 });
 
+test("OpenRouter retries transient timeouts before succeeding", async () => {
+  resetGenerationConversation();
+  let calls = 0;
+  const delays = [];
+  const post = "راجع تفاصيل الخدمة والمتطلبات قبل إرسال طلبك، فاختيار الخدمة المناسبة يبدأ بفهم المعلومات المتاحة وتنظيم احتياجك الرقمي بهدوء ووضوح.";
+  const result = await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 2,
+    openRouterApiKey: "openrouter-test-key",
+    fetchImpl: async (_url, options) => {
+      calls++;
+      assert.ok(options.signal);
+      if (calls < 3) throw new DOMException("inference timed out", "TimeoutError");
+      return {
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: JSON.stringify({ post }) } }] })
+      };
+    },
+    sleepImpl: async ms => { delays.push(ms); }
+  });
+  assert.equal(calls, 3);
+  assert.deepEqual(delays, [1000, 2000]);
+  assert.match(result, /راجع تفاصيل الخدمة والمتطلبات/);
+});
+
 test("OpenRouter accepts multipart text content from routed providers", async () => {
   resetGenerationConversation();
   const post = "احرص على مراجعة تفاصيل الخدمة قبل الطلب، وقارن الخيارات المتاحة بهدوء حتى تختار ما يناسب احتياجك. وضوح المتطلبات يساعدك على تجربة أفضل ويجنبك الالتباس أثناء تنفيذ طلبك.";

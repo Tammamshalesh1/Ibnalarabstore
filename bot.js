@@ -11,6 +11,7 @@ const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierRe
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
+const { getFacebookConfig, checkFacebookPage, publishFacebookPagePost } = require("./facebook-page.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -2720,6 +2721,54 @@ if (bot) {
     } catch (err) {
       console.error("Store backup failed:", err.stack || err.message);
       await ctx.reply("تعذر إكمال إرسال النسخة الاحتياطية: " + String(err.code || err.message).slice(0, 250) + ". قد تكون بعض الأجزاء وصلت؛ لا تحذف أي بيانات وسنستكمل الأجزاء الناقصة بعد فحص السجلات.");
+    }
+  });
+
+  bot.command("fbstatus", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const config = getFacebookConfig();
+    if (!config.pageId || !config.pageAccessToken) {
+      return ctx.reply("ربط فيسبوك غير مكتمل. يلزم ضبط FACEBOOK_PAGE_ID وFACEBOOK_PAGE_ACCESS_TOKEN في Render. لم يتم إجراء أي اتصال أو نشر.");
+    }
+    return ctx.reply("إعدادات فيسبوك موجودة في الخادم. للتحقق من الصفحة أرسل /fbcheck. لم يتم نشر أي منشور.");
+  });
+
+  bot.command("fbcheck", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    try {
+      const page = await checkFacebookPage();
+      await ctx.reply("تم التحقق من اتصال Meta بنجاح.\nالصفحة المرتبطة: " + page.name + "\nمعرّف الصفحة: " + page.id + "\nلم يتم نشر أي منشور.");
+    } catch (err) {
+      console.warn("Facebook Page connection check failed:", err.code || err.facebookCode || err.name);
+      const message = err.code === "FACEBOOK_NOT_CONFIGURED"
+        ? "إعدادات الربط غير مكتملة. أضف بيانات الصفحة إلى Render."
+        : "فشل التحقق من صفحة فيسبوك. راجع App Review والصلاحيات وصلاحية Page Access Token في Meta.";
+      await ctx.reply(message);
+    }
+  });
+
+  bot.command("fbpost", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const message = String(ctx.message?.text || "").replace(/^\\/fbpost(?:@\\w+)?\\s*/i, "").trim();
+    if (!message) return ctx.reply("اكتب نص المنشور بعد الأمر هكذا:\n/fbpost مزايا ابن العرب ستور...");
+    const cooldownMs = Math.max(5 * 60 * 1000, Number(process.env.FACEBOOK_POST_COOLDOWN_MS || 30 * 60 * 1000));
+    const previousPostAt = globalThis.__facebookPageLastPostAt || 0;
+    const remainingMs = cooldownMs - (Date.now() - previousPostAt);
+    if (remainingMs > 0) {
+      return ctx.reply("لحماية الصفحة من النشر المتكرر، انتظر " + Math.ceil(remainingMs / 60000) + " دقيقة قبل نشر منشور آخر.");
+    }
+    try {
+      const result = await publishFacebookPagePost({ message });
+      globalThis.__facebookPageLastPostAt = Date.now();
+      await ctx.reply("تم نشر المنشور بنجاح على صفحة فيسبوك.\nمعرّف المنشور: " + result.id + "\nhttps://www.facebook.com/" + encodeURIComponent(result.id));
+    } catch (err) {
+      console.warn("Facebook Page publishing failed:", err.code || err.facebookCode || err.name);
+      const messageText = err.code === "FACEBOOK_NOT_CONFIGURED"
+        ? "ربط فيسبوك غير مكتمل. أضف بيانات الصفحة إلى Render أولاً."
+        : err.code === "FACEBOOK_POST_TOO_LONG" || err.code === "FACEBOOK_INVALID_LINK" || err.code === "FACEBOOK_EMPTY_POST"
+          ? err.message
+          : "لم يتم تأكيد النشر من Meta. راجع صلاحيات pages_manage_posts وpages_read_engagement ورمز وصول الصفحة، ثم أعد المحاولة بعد التحقق من سجل Meta.";
+      await ctx.reply(messageText);
     }
   });
 

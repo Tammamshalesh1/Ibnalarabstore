@@ -2830,7 +2830,15 @@ if (bot) {
         { disable_web_page_preview: true }
       );
     } catch (err) {
-      console.error("Facebook AI preview failed:", err.code || err.message);
+      console.error("Facebook AI preview failed:", JSON.stringify({
+        code: err.code || "UNKNOWN",
+        operation: err.facebookOperation || "content_generation",
+        httpStatus: err.facebookHttpStatus || null,
+        facebookCode: err.facebookCode || null,
+        facebookSubcode: err.facebookSubcode || null,
+        facebookType: err.facebookType || null,
+        message: redactDiagnosticText(err.facebookMessage || err.message, 300)
+      }));
       await ctx.reply("تعذّر توليد المعاينة. تأكد من إعداد GEMINI_API_KEY في Render ثم راجع سجل Render. لم يتم نشر أي منشور.");
     }
   });
@@ -2856,7 +2864,15 @@ if (bot) {
         "\nهذا الفحص للقراءة فقط ولا يثبت صلاحية النشر pages_manage_posts؛ لا يمكن تأكيد صلاحية الكتابة دون تنفيذ نشر فعلي بموافقتك.\nلم يتم نشر أي منشور."
       );
     } catch (err) {
-      console.warn("Facebook Page read-only preflight failed:", err.code || err.facebookCode || err.name);
+      console.warn("Facebook Page read-only preflight failed:", JSON.stringify({
+        code: err.code || "UNKNOWN",
+        operation: err.facebookOperation || "preflight",
+        httpStatus: err.facebookHttpStatus || null,
+        facebookCode: err.facebookCode || null,
+        facebookSubcode: err.facebookSubcode || null,
+        facebookType: err.facebookType || null,
+        message: redactDiagnosticText(err.facebookMessage || err.message, 300)
+      }));
       const message = err.code === "FACEBOOK_NOT_CONFIGURED"
         ? "إعدادات الربط غير مكتملة. أضف بيانات الصفحة إلى Render."
         : "تعذر التحقق من الصفحة أو قراءة سجل منشوراتها. راجع صلاحيات pages_show_list وpages_read_engagement ورمز وصول الصفحة.";

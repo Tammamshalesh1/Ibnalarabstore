@@ -2619,11 +2619,15 @@ async function runFacebookAutoPublisherTick() {
   // Share the same process-wide lock with manual /fbpost commands so scheduled
   // and manual publishing can never race each other or publish twice at once.
   facebookPostInFlight = true;
+  let diagnosticStage = "configuration";
   try {
     const config = getFacebookConfig();
     if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
+    diagnosticStage = "facebook_history_read";
     const history = await getRecentFacebookPagePosts();
+    diagnosticStage = "gemini_content_generation";
     const message = await generateUniqueFacebookPost({ dateKey: slot.dateKey, slotIndex: slot.slotIndex, history });
+    diagnosticStage = "duplicate_check";
     const duplicate = findSimilarFacebookPost(message, history, 0.68);
     if (duplicate.duplicate) {
       console.warn("Facebook auto-publish skipped a duplicate or near-duplicate post:", {
@@ -2634,6 +2638,7 @@ async function runFacebookAutoPublisherTick() {
       return;
     }
 
+    diagnosticStage = "cooldown_check";
     const latestPost = history[0];
     const cooldownMs = getFacebookPostCooldownMs(process.env.FACEBOOK_POST_COOLDOWN_MS);
     if (latestPost && Date.now() - latestPost.timestamp < cooldownMs) {
@@ -2646,6 +2651,7 @@ async function runFacebookAutoPublisherTick() {
       return;
     }
 
+    diagnosticStage = "facebook_publish";
     const result = await publishFacebookPagePost({ message });
     facebookAutoProcessedSlots.add(slot.key);
     if (facebookAutoProcessedSlots.size > 100) facebookAutoProcessedSlots.delete(facebookAutoProcessedSlots.values().next().value);
@@ -2656,9 +2662,22 @@ async function runFacebookAutoPublisherTick() {
       "الرابط: https://www.facebook.com/" + encodeURIComponent(result.id)
     );
   } catch (err) {
-    console.error("Facebook auto-publishing failed closed:", err.code || err.name || err.message);
+    // Keep diagnostics in Render logs only. Never log request headers, tokens,
+    // generated post content, or raw API payloads.
+    console.error("FACEBOOK_AUTO_PUBLISH_FAILURE", JSON.stringify({
+      slot: slot.key,
+      stage: diagnosticStage,
+      code: redactDiagnosticText(err.code || err.name || "UNKNOWN", 80),
+      operation: redactDiagnosticText(err.facebookOperation || diagnosticStage, 80),
+      httpStatus: Number.isFinite(Number(err.facebookHttpStatus)) ? Number(err.facebookHttpStatus) : null,
+      facebookCode: err.facebookCode ?? null,
+      facebookSubcode: err.facebookSubcode ?? null,
+      facebookType: redactDiagnosticText(err.facebookType || "", 100) || null,
+      message: redactDiagnosticText(err.facebookMessage || err.message || "Unknown error", 400),
+      stack: redactDiagnosticText(err.stack || "", 1200)
+    }));
     try {
-      await notifyFacebookAutoPublisher("⚠️ لم يتم تأكيد نشر منشور فيسبوك المجدول بسبب تعذر التحقق من سجل الصفحة أو اكتمال النشر. لن أعيد المحاولة تلقائياً في هذه الفترة لحماية الصفحة.");
+      await notifyFacebookAutoPublisher("⚠️ فشل تنفيذ منشور فيسبوك المجدول في مرحلة: " + diagnosticStage + ". راجع سجل Render لمعرفة رمز الخطأ. لم تتم إعادة المحاولة تلقائياً في هذه الفترة لحماية الصفحة.");
     } catch (notifyError) {
       console.warn("Could not notify administrator about Facebook auto-publishing failure:", notifyError.code || notifyError.message);
     }

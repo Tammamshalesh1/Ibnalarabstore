@@ -4,9 +4,10 @@ const {
   SCHEDULE_HOURS,
   getCurrentScheduleSlot,
   getNextScheduleSlot,
-  buildDailyFacebookPost,
+  generateUniqueFacebookPost,
   similarityScore,
-  findSimilarFacebookPost
+  findSimilarFacebookPost,
+  getTopicForSlot
 } = require("../facebook-auto-publisher.cjs");
 
 test("publishing schedule uses the five agreed Istanbul hours", () => {
@@ -21,34 +22,21 @@ test("Istanbul schedule slot is detected at the exact scheduled hour", () => {
   assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:01:00.000Z")), null);
 });
 
-test("five daily slots create non-identical Arabic posts with store contact footer", () => {
-  const posts = SCHEDULE_HOURS.map((_, slot) => buildDailyFacebookPost("2026-12-15", slot));
-  assert.equal(new Set(posts).size, 5);
-  for (const post of posts) {
-    assert.match(post, /ابن العرب ستور/);
-    assert.match(post, /https:\/\/ibnalarabstore-d92cf\.web\.app/);
-    assert.match(post, /واتساب حصراً/);
-    assert.match(post, /0536 630 38 97/);
-    assert.match(post, /0554 588 99 06/);
-  }
+test("topic focus rotates across daily publishing slots", () => {
+  const topics = SCHEDULE_HOURS.map((_, slot) => getTopicForSlot("2026-12-15", slot));
+  assert.equal(new Set(topics).size, 5);
 });
 
-test("daily post content changes across dates", () => {
-  assert.notEqual(buildDailyFacebookPost("2026-12-15", 0), buildDailyFacebookPost("2026-12-16", 0));
+test("similarity check detects near-duplicate Arabic posts", () => {
+  const first = "اكتشف خدمات التطبيقات الرقمية في ابن العرب ستور وتصفح الخيارات المتاحة بسهولة";
+  const copied = "اكتشف خدمات التطبيقات الرقمية في ابن العرب ستور وتصفح الخيارات المتاحة اليوم";
+  assert.equal(findSimilarFacebookPost(copied, [{ message: first }], 0.5).duplicate, true);
 });
 
-test("similarity check ignores repeated contact footer and detects copied body", () => {
-  const first = buildDailyFacebookPost("2026-12-15", 0);
-  const copied = first.replace("✨", "🚀");
-  const result = findSimilarFacebookPost(copied, [{ message: first }]);
-  assert.equal(result.duplicate, true);
-  assert.ok(result.score >= 0.68);
-});
-
-test("different posts are not marked as duplicates merely because the footer is shared", () => {
-  const first = buildDailyFacebookPost("2026-12-15", 0);
-  const second = buildDailyFacebookPost("2026-12-15", 2);
-  assert.equal(findSimilarFacebookPost(second, [{ message: first }]).duplicate, false);
+test("different Arabic ideas are not treated as duplicates", () => {
+  const first = "احم بيانات حسابك ولا تشارك كلمة المرور مع أي شخص";
+  const second = "راجع تفاصيل الخدمة والسعر والمتطلبات قبل إرسال طلب الشراء";
+  assert.equal(findSimilarFacebookPost(second, [{ message: first }], 0.48).duplicate, false);
 });
 
 test("similarity score is symmetric and bounded", () => {
@@ -64,4 +52,70 @@ test("next preview slot uses Istanbul local time and advances to the next hour",
   assert.equal(next.hour, 12);
   assert.equal(next.slotIndex, 1);
   assert.equal(next.at.toISOString(), "2026-12-15T09:00:00.000Z");
+});
+
+test("AI generator creates a post, adds the fixed verified footer, and excludes prior page history", async () => {
+  let requestBody;
+  const fetchImpl = async (url, options) => {
+    assert.equal(url, "https://api.openai.com/v1/chat/completions");
+    assert.equal(options.headers.Authorization, "Bearer test-key");
+    requestBody = JSON.parse(options.body);
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: JSON.stringify({
+        post: "هل ترغب بتنظيم مشترياتك الرقمية؟ ابدأ بقراءة وصف الخدمة بعناية، وتأكد من الخيارات والمتطلبات الظاهرة قبل إرسال الطلب. بهذه الخطوة البسيطة تصبح تجربتك أوضح وتساعدك على اختيار ما يناسب احتياجك دون استعجال."
+      }) } }] })
+    };
+  };
+  const history = [{ message: "منشور سابق مختلف عن حماية الحساب وكلمة المرور ومشاركة البيانات الشخصية." }];
+  const result = await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 0, history, apiKey: "test-key", fetchImpl
+  });
+  assert.match(result, /واتساب حصراً/);
+  assert.match(result, /0536 630 38 97/);
+  assert.match(result, /https:\/\/ibnalarabstore-d92cf\.web\.app/);
+  assert.match(requestBody.messages[1].content, /منشورات منشورة على الصفحة/);
+});
+
+test("AI generator retries a near-duplicate and accepts a genuinely different idea", async () => {
+  const previous = "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة";
+  const responses = [
+    "تصفح خدمات التطبيقات الرقمية في متجرنا وتعرف على كل الخيارات المتاحة بسهولة اليوم",
+    "حافظ على أمان حسابك ولا ترسل كلمة المرور أو رموز التحقق لأي شخص، واستخدم قنوات التواصل الرسمية عند حاجتك للمساعدة."
+  ];
+  let calls = 0;
+  const fetchImpl = async () => ({
+    ok: true,
+    json: async () => ({ choices: [{ message: { content: JSON.stringify({ post: responses[calls++] }) } }] })
+  });
+  const result = await generateUniqueFacebookPost({
+    dateKey: "2026-12-15", slotIndex: 1, history: [{ message: previous }],
+    apiKey: "test-key", fetchImpl, maxAttempts: 2
+  });
+  assert.equal(calls, 2);
+  assert.match(result, /حافظ على أمان حسابك/);
+});
+
+test("AI generator fails closed when API credentials are absent", async () => {
+  await assert.rejects(
+    generateUniqueFacebookPost({ dateKey: "2026-12-15", slotIndex: 0, history: [], apiKey: "" }),
+    /OPENAI_API_KEY/
+  );
+});
+
+test("AI generator fails closed when all generated options duplicate existing page posts", async () => {
+  const previous = "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب";
+  const fetchImpl = async () => ({
+    ok: true,
+    json: async () => ({ choices: [{ message: { content: JSON.stringify({
+      post: "استخدم المتجر لتصفح خدمات التطبيقات الرقمية المتاحة ومراجعة الخيارات قبل الطلب اليوم"
+    }) } }] })
+  });
+  await assert.rejects(
+    generateUniqueFacebookPost({
+      dateKey: "2026-12-15", slotIndex: 0, history: [{ message: previous }],
+      apiKey: "test-key", fetchImpl, maxAttempts: 2
+    }),
+    /sufficiently distinct/
+  );
 });

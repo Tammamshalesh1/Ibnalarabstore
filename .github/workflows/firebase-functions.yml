@@ -7,12 +7,6 @@ on:
     paths:
       - "platform/functions/**"
       - ".github/workflows/firebase-functions.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "platform/functions/**"
-      - ".github/workflows/firebase-functions.yml"
   workflow_dispatch:
 
 jobs:

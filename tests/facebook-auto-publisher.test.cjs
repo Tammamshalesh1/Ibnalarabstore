@@ -93,11 +93,26 @@ function manusFetch({
   };
 }
 
-test("publishing schedule has ten evenly spaced Istanbul times across 24 hours", () => {\n  assert.deepEqual(SCHEDULE_MINUTES, [0, 144, 288, 432, 576, 720, 864, 1008, 1152, 1296]);\n  assert.deepEqual(SCHEDULE_TIMES, ["00:00", "02:24", "04:48", "07:12", "09:36", "12:00", "14:24", "16:48", "19:12", "21:36"]);\n  assert.equal(SCHEDULE_MINUTES.length, 10);\n  assert.ok(SCHEDULE_MINUTES.every((value, index, all) => index === 0 || value - all[index - 1] === 144));\n});\n\ntest("Istanbul schedule slot is detected only at the exact scheduled minute", () => {\n  assert.deepEqual(\n    getCurrentScheduleSlot(new Date("2026-12-15T06:00:00.000Z")),\n    { dateKey: "2026-12-15", hour: 9, minute: 0, slotIndex: 0, key: "2026-12-15-09-00" }\n  );\n  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:01:00.000Z")), null);\n  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).hour, 11);\n  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).minute, 24);\n});
+test("publishing schedule has ten evenly spaced Istanbul times across 24 hours", () => {
+  assert.deepEqual(SCHEDULE_MINUTES, [0, 144, 288, 432, 576, 720, 864, 1008, 1152, 1296]);
+  assert.deepEqual(SCHEDULE_TIMES, ["00:00", "02:24", "04:48", "07:12", "09:36", "12:00", "14:24", "16:48", "19:12", "21:36"]);
+  assert.equal(SCHEDULE_MINUTES.length, 10);
+  assert.ok(SCHEDULE_MINUTES.every((value, index, all) => index === 0 || value - all[index - 1] === 144));
+});
+
+test("Istanbul schedule slot is detected only at the exact scheduled minute", () => {
+  assert.deepEqual(
+    getCurrentScheduleSlot(new Date("2026-12-15T06:00:00.000Z")),
+    { dateKey: "2026-12-15", hour: 9, minute: 0, slotIndex: 0, key: "2026-12-15-09-00" }
+  );
+  assert.equal(getCurrentScheduleSlot(new Date("2026-12-15T06:01:00.000Z")), null);
+  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).hour, 11);
+  assert.equal(getNextScheduleSlot(new Date("2026-12-15T06:01:00.000Z")).minute, 24);
+});
 
 test("topic focus rotates across daily publishing slots", () => {
-  const topics = SCHEDULE_HOURS.map((_, slot) => getTopicForSlot("2026-12-15", slot));
-  assert.equal(new Set(topics).size, 5);
+  const topics = SCHEDULE_MINUTES.map((_, slot) => getTopicForSlot("2026-12-15", slot));
+  assert.equal(new Set(topics).size, 8);
 });
 
 test("similarity utility remains symmetric and bounded", () => {

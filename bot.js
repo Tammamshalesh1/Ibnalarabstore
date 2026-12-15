@@ -2855,7 +2855,7 @@ if (bot) {
 
   bot.command("fbtokenexchange", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
-    const shortLivedUserToken = String(ctx.message?.text || "").trim().split(/\\s+/).slice(1).join("");
+    const shortLivedUserToken = String(ctx.message?.text || "").trim().split(/[ \t]+/).slice(1).join("");
     // Remove the incoming command immediately so the short-lived token is not
     // retained in the administrator's Telegram chat history.
     await ctx.deleteMessage().catch(() => {});
@@ -2865,9 +2865,9 @@ if (bot) {
     try {
       const result = await exchangeFacebookPageToken({ userAccessToken: shortLivedUserToken });
       const reply = await ctx.reply(
-        "تم التحقق بنجاح من صفحة " + result.pageName + " (" + result.pageId + ").\\n" +
-        "انسخ رمز الصفحة التالي إلى متغير FACEBOOK_PAGE_ACCESS_TOKEN في Render. لن يتم تغيير أي إعداد تلقائياً.\\n\\n" +
-        "<code>" + result.pageAccessToken + "</code>\\n\\n" +
+        "تم التحقق بنجاح من صفحة " + result.pageName + " (" + result.pageId + ").\n" +
+        "انسخ رمز الصفحة التالي إلى متغير FACEBOOK_PAGE_ACCESS_TOKEN في Render. لن يتم تغيير أي إعداد تلقائياً.\n\n" +
+        "<code>" + result.pageAccessToken + "</code>\n\n" +
         "سيُحذف هذا الرد تلقائياً بعد 3 دقائق. لا تشارك الرمز مع أي شخص.",
         { parse_mode: "HTML" }
       );

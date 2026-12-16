@@ -457,7 +457,7 @@ test("bounds Manus context and keeps recent generated posts without replaying ol
   assert.ok(messages.every(message => message.role !== "user" || message.content.startsWith("تعليمات المنشور الحالي")));
   assert.ok(includedPosts.length > 0);
   assert.ok(includedPosts.length < 8);
-  assert.ok(includedPosts[includedPosts.length - 1].content.includes("2".repeat(20)));
+  assert.ok(includedPosts[includedPosts.length - 1].content.includes("23".repeat(10)));
   assert.ok(estimateManusTokens(fullText) < 3800);
 });
 

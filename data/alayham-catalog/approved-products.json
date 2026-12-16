@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-16T05:56:59.614Z",
+  "updatedAt": "2026-12-16T06:24:11.232Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 20
@@ -5673,6 +5673,236 @@
       "qtyValues": {
         "min": 1,
         "max": "100"
+      }
+    },
+    {
+      "id": "5677",
+      "providerProductId": "5677",
+      "name": "8Ball Pool 52000 Coins",
+      "nameAr": "",
+      "category": "8Ball Pool Coins",
+      "imageUrl": "",
+      "supplierPrice": 46.959308447999994,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 56.35117,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "842",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "6231",
+      "providerProductId": "6231",
+      "name": "8Ball Pool 112000 Coins",
+      "nameAr": "",
+      "category": "8Ball Pool Coins",
+      "imageUrl": "",
+      "supplierPrice": 91.83237991200001,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 110.198856,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "1138",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1392",
+      "providerProductId": "1392",
+      "name": "8Ball Pool 256000 Coins",
+      "nameAr": "",
+      "category": "8Ball Pool Coins",
+      "imageUrl": "",
+      "supplierPrice": 846.711294,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1016.053553,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "8",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1405",
+      "providerProductId": "1405",
+      "name": "8Ball Pool 2000000 Coins",
+      "nameAr": "",
+      "category": "8Ball Pool Coins",
+      "imageUrl": "",
+      "supplierPrice": 1119.61824,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1343.541888,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "8",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1268",
+      "providerProductId": "1268",
+      "name": "PUBG GLOBAL 60",
+      "nameAr": "",
+      "category": "PUBG GLOBAL",
+      "imageUrl": "",
+      "supplierPrice": 49.3491128,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 59.218935,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "7",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1275",
+      "providerProductId": "1275",
+      "name": "PUBG GLOBAL 325",
+      "nameAr": "",
+      "category": "PUBG GLOBAL",
+      "imageUrl": "",
+      "supplierPrice": 241.92730640000002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 290.312768,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "7",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1277",
+      "providerProductId": "1277",
+      "name": "PUBG GLOBAL 660",
+      "nameAr": "",
+      "category": "PUBG GLOBAL",
+      "imageUrl": "",
+      "supplierPrice": 490.77724280000007,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 588.932691,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "7",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1284",
+      "providerProductId": "1284",
+      "name": "PUBG GLOBAL 1800",
+      "nameAr": "",
+      "category": "PUBG GLOBAL",
+      "imageUrl": "",
+      "supplierPrice": 1220.412804,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1464.495365,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "7",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1287",
+      "providerProductId": "1287",
+      "name": "PUBG GLOBAL 3850",
+      "nameAr": "",
+      "category": "PUBG GLOBAL",
+      "imageUrl": "",
+      "supplierPrice": 2340.54522,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2808.654264,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "7",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1291",
+      "providerProductId": "1291",
+      "name": "PUBG GLOBAL 8100",
+      "nameAr": "",
+      "category": "PUBG GLOBAL",
+      "imageUrl": "",
+      "supplierPrice": 4877.879520799999,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 5853.455425,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "7",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
       }
     }
   ]

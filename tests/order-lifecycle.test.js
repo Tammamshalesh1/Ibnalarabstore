@@ -362,10 +362,14 @@ test("supplier status lookup uses supplier order IDs without uuid=1 and falls ba
 });
 
 
-test("supplier playerId strips a leading USER ID label and sends only the identifier", () => {
-  assert.equal(resolveSupplierPlayerId("USER ID: 108493512"), "108493512");
+test("supplier playerId strips labels and accepts only numeric IDs", () => {
+  assert.equal(resolveSupplierPlayerId("USER ID: 1720501"), "1720501");
   assert.equal(resolveSupplierPlayerId("USER_ID: 108493512"), "108493512");
   assert.equal(resolveSupplierPlayerId("PLAYER ID: 108493512"), "108493512");
   assert.equal(resolveSupplierPlayerId("الآيدي: 108493512"), "108493512");
-  assert.equal(resolveSupplierPlayerId("108493512"), "108493512");
+  assert.equal(resolveSupplierPlayerId("1720501"), "1720501");
+  for (const invalid of ["Player Name", "Ahmed", "abc123", "USER ID: Ahmed", ""]) {
+    assert.equal(resolveSupplierPlayerId(invalid), "");
+  }
+  assert.equal(resolveSupplierPlayerId("Player Name", { playerId: "1720501" }), "1720501");
 });

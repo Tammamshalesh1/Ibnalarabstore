@@ -7,7 +7,7 @@ const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
-const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, istanbulDayKey } = require("./order-lifecycle.cjs");
+const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isValidSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, istanbulDayKey } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -791,7 +791,9 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
 function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid) {
   const query = new URLSearchParams();
   query.set("qty", String(supplierQty));
-  query.set("playerId", resolveSupplierPlayerId(target, params));
+  const playerId = resolveSupplierPlayerId(target, params);
+  if (!playerId) throw new Error("معرّف اللاعب غير صالح؛ أدخل أرقام المعرّف فقط دون أسماء أو كلمات.");
+  query.set("playerId", playerId);
   query.set("order_uuid", orderUuid);
   for (const [rawKey, rawValue] of Object.entries(params || {})) {
     const key = String(rawKey).trim();
@@ -1279,6 +1281,10 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         safeParams[key] = value;
       }
       const target = String(req.body?.target || "").trim().slice(0, 500);
+      const requiresPlayerId = requiredParams.some(isSupplierPlayerIdParam);
+      if (requiresPlayerId && !resolveSupplierPlayerId(target, safeParams)) {
+        throw new Error("معرّف اللاعب غير صالح؛ أدخل أرقام المعرّف فقط دون أسماء أو كلمات.");
+      }
       if (!requiredParams.length && !target && productType !== "amount") throw new Error("بيانات العميل المطلوبة غير مكتملة.");
 
       const { calculateOrderPricing } = await pricingCorePromise;

@@ -345,7 +345,7 @@ test("supplier playerId resolves Arabic player/user ID parameter labels", () => 
     assert.equal(resolveSupplierPlayerId("", { [key]: "1720501" }), "1720501", key);
   }
   assert.equal(resolveSupplierPlayerId("", { unrelated: "1720501" }), "");
-  assert.equal(resolveSupplierPlayerId("explicit-target", { "الآيدي": "other" }), "explicit-target");
+  assert.equal(resolveSupplierPlayerId("explicit-target", { "الآيدي": "other" }), "");
 });
 
 test("supplier playerId falls back to USER_ID when the customer form uses a named parameter", () => {

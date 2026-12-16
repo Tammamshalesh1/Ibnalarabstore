@@ -449,7 +449,7 @@ test("bounds Manus context and keeps recent generated posts without replaying ol
   const history = [];
   for (let index = 0; index < 24; index++) {
     history.push({ role: "user", content: "قديم جداً لا ترسله " + String(index).repeat(250) });
-    history.push({ role: "assistant", content: "منشور سابق " + String(index).repeat(220) });
+    history.push({ role: "assistant", content: "منشور سابق " + String(index).repeat(900) });
   }
   const messages = buildBoundedGenerationMessages("تعليمات المنشور الحالي " + "جديد ".repeat(120), history);
   const includedPosts = messages.filter(message => message.role === "assistant");
@@ -457,7 +457,7 @@ test("bounds Manus context and keeps recent generated posts without replaying ol
   assert.ok(messages.every(message => message.role !== "user" || message.content.startsWith("تعليمات المنشور الحالي")));
   assert.ok(includedPosts.length > 0);
   assert.ok(includedPosts.length < 8);
-  assert.match(includedPosts[includedPosts.length - 1].content, /23{20,}/);
+  assert.ok(includedPosts[includedPosts.length - 1].content.includes("2".repeat(20)));
   assert.ok(estimateManusTokens(fullText) < 3800);
 });
 

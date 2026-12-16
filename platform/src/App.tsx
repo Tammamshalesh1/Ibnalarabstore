@@ -1233,9 +1233,9 @@ export default function App() {
       if (missingSupplierParam) { setError("أدخل البيانات المطلوبة: " + missingSupplierParam); return; }
       const playerIdParam = requiredSupplierParams.find(key =>
         ["playerid", "userid", "uid", "الايدي", "الاي دي", "معرفاللاعب", "رقماللاعب", "معرفالمستخدم", "رقمالمستخدم"]
-          .includes(String(key).normalize("NFKC").replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "").replace(/[أإآٱ]/g, "ا").toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, ""))
+          .includes(String(key).normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""))
       );
-      if (playerIdParam && !/^\\d+$/.test(String(submittedSupplierParams[playerIdParam] ?? "").trim())) {
+      if (playerIdParam && !/^\d+$/.test(String(submittedSupplierParams[playerIdParam] ?? "").trim())) {
         setError("معرّف اللاعب غير صالح؛ أدخل أرقام المعرّف فقط دون أسماء أو كلمات.");
         return;
       }

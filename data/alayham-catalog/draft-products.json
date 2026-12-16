@@ -1,132 +1,48 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-16T05:55:44.950Z",
+  "updatedAt": "2026-12-16T06:38:45.193Z",
   "products": [
     {
-      "id": "1580",
-      "providerProductId": "1580",
-      "name": "Free Fire 100",
+      "id": "6451",
+      "providerProductId": "6451",
+      "name": "JAWAKER",
       "nameAr": "",
-      "category": "FREE FIRE",
+      "category": "Jawaker",
       "imageUrl": "",
-      "supplierPrice": 51.187292,
+      "supplierPrice": 0.007306710452495999,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
-      "productType": "package",
-      "parentId": "10",
+      "productType": "amount",
+      "parentId": "1732",
       "params": [
         "USER ID"
       ],
       "qtyValues": {
-        "min": 1,
-        "max": "1"
+        "min": "10000",
+        "max": "1000000"
       }
     },
     {
-      "id": "1584",
-      "providerProductId": "1584",
-      "name": "Free Fire 530",
+      "id": "6452",
+      "providerProductId": "6452",
+      "name": "JAWAKER جواكر سوريا",
       "nameAr": "",
-      "category": "FREE FIRE",
+      "category": "Jawaker",
       "imageUrl": "",
-      "supplierPrice": 239.2332384,
+      "supplierPrice": 0.007306710452495999,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
-      "productType": "package",
-      "parentId": "10",
+      "productType": "amount",
+      "parentId": "1732",
       "params": [
         "USER ID"
       ],
       "qtyValues": {
-        "min": 1,
-        "max": "1"
-      }
-    },
-    {
-      "id": "1586",
-      "providerProductId": "1586",
-      "name": "Free Fire 1080",
-      "nameAr": "",
-      "category": "FREE FIRE",
-      "imageUrl": "",
-      "supplierPrice": 476.13500999999997,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "10",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
-      }
-    },
-    {
-      "id": "1588",
-      "providerProductId": "1588",
-      "name": "Free Fire 2200",
-      "nameAr": "",
-      "category": "FREE FIRE",
-      "imageUrl": "",
-      "supplierPrice": 952.2700199999999,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "10",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
-      }
-    },
-    {
-      "id": "1590",
-      "providerProductId": "1590",
-      "name": "Weekly membership",
-      "nameAr": "",
-      "category": "FREE FIRE",
-      "imageUrl": "",
-      "supplierPrice": 103.5786128,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "10",
-      "params": [
-        "أدخل أيدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
-      }
-    },
-    {
-      "id": "1592",
-      "providerProductId": "1592",
-      "name": "Monthly Membership",
-      "nameAr": "",
-      "category": "FREE FIRE",
-      "imageUrl": "",
-      "supplierPrice": 494.57304,
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "10",
-      "params": [
-        "أدخل أيدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
+        "min": "10000",
+        "max": "10000000"
       }
     }
   ]

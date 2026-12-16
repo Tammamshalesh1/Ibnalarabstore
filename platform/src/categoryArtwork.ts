@@ -3,6 +3,10 @@ import mtnBalanceImage from "../../public/images/categories/IMG_٢٠٢٦١٢١٤
 import chatSectionImage from "../../public/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٤٠٣_832.png";
 import syriatelBalanceImage from "../../public/images/categories/syriatel-balance.png";
 import yaahlanChatImage from "../../public/images/categories/IMG_٢٠٢٦١٢١٤_٢١٣٤١٧_657.png";
+import eightBallPoolImage from "../../public/images/categories/H4lBFd1iqi9ukAhJaHAHpfVlWdvPLiP3Qi_k3eOEUgpiMGX2_FoUCXnfOMttVSZqmIG8hWDyCk9Kjac0NwLsZTGrur62bXNasZRYKYcl1SMtcB5gqtwjZ46-PtIgIqFjgMEyAUAGQ2Ug9pDV6mcpKUp_rZTdM7RsbqX7e5YSo2wglu1EdaGqFgMES9I3_coI.jpeg";
+import freeFireImage from "../../public/images/categories/g_QZAPrF38IwcXiPdYQUa7U_RcYrpmwUwyKQOFf1D_65p8fCoQWA3Aow12eAKwOGnh6XLwb4cLt-lfgvmp9iJ05yFN6vYBW_L70I9MH7Cq377pSD5j4TQ8UtiQfXmt4XmvJ_2iJBmr8hjmpievrhqpSq1Uot4-xFz_uxUpXq7Z_R6d6Nfl-cCdV_cD6P2v5x.jpeg";
+import jawakerImage from "../../public/images/categories/mZbxtO7j4PtXNlVUlLD6HfKfGGevoYf3G6-R2ZfNVGZ_77vga7PXz9-6blFIG1WFh0OG7Qx-_FzRsBe3zeNtGL-yzPhA9IBYKlWJEULB5C1RfAMY8jYuxrId4ouL7hgeXHE_1i_12pitMXfBJI0icq_6PEHjtTE8Anj7pylaeZrwtCDLeOnHpnpkmnKDsNYb.jpeg";
+import pubgGlobalImage from "../../public/images/categories/yOqZP-Kv5-7cqBWTuhcQxkkIvMFWcnp3kaHOPb5AKlyU3zRPB_Eo9HDZHSis2udMJO5YW-wpO1xn2XCLm2yFmCYZCCOOEcqtbQ7S1Df6iaIKfasSCcCErUba_B_F0fOddhMetYyRfze3UFH3MpvaKtqTMCywkWY-Iyt18ekqTVFxho5FIOzzYtEq1S5fokiY.jpeg";
 
 type Art = { colors: [string,string,string,string]; icon: string; accent: string };
 
@@ -33,6 +37,10 @@ const designs: Record<string, Art> = {
 
 
 const uploadedCategoryArtwork: Record<string, string> = {
+  "8Ball Pool Coins": eightBallPoolImage,
+  "FREE FIRE": freeFireImage,
+  "Jawaker": jawakerImage,
+  "PUBG GLOBAL": pubgGlobalImage,
   "تطبيقات الدردشة": chatAppsImage,
   "رصيد mtn": mtnBalanceImage,
   "رصيد syriatel": syriatelBalanceImage,

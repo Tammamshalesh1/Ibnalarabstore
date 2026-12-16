@@ -357,12 +357,14 @@ function isValidSupplierPlayerId(value) {
 }
 
 function resolveSupplierPlayerId(target, params = {}) {
-  const candidates = [target];
-  for (const [key, rawValue] of Object.entries(params || {})) {
-    if (isSupplierPlayerIdParam(key)) candidates.push(rawValue);
+  const explicitTarget = String(target ?? "").trim();
+  if (explicitTarget) {
+    const value = cleanSupplierPlayerIdValue(explicitTarget);
+    return isValidSupplierPlayerId(value) ? value : "";
   }
-  for (const candidate of candidates) {
-    const value = cleanSupplierPlayerIdValue(candidate);
+  for (const [key, rawValue] of Object.entries(params || {})) {
+    if (!isSupplierPlayerIdParam(key)) continue;
+    const value = cleanSupplierPlayerIdValue(rawValue);
     if (isValidSupplierPlayerId(value)) return value;
   }
   return "";

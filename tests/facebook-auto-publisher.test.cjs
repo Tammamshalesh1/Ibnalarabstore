@@ -9,7 +9,9 @@ const {
   findSimilarFacebookPost,
   getTopicForSlot,
   resetGenerationConversation,
-  getGenerationConversation
+  getGenerationConversation,
+  buildBoundedGenerationMessages,
+  estimateManusTokens
 } = require("../facebook-auto-publisher.cjs");
 
 const samplePost = "هل تحب أن تكون تجربتك الرقمية أوضح وأسهل؟ تصفّح تفاصيل الخدمات المتاحة في المتجر، واقرأ المتطلبات الظاهرة قبل تقديم الطلب. بهذه الخطوات تعرف الخيارات المناسبة لك وتتابع احتياجك بثقة وراحة، من دون استعجال أو التباس.";
@@ -440,6 +442,30 @@ test("deadline does not create a duplicate task", async () => {
     error => error.diagnostics.extractionReason === "task_deadline_exceeded"
   );
   assert.equal(creates, 1);
+});
+
+test("bounds Manus context and keeps recent generated posts without replaying old prompts", () => {
+  resetGenerationConversation();
+  const history = [];
+  for (let index = 0; index < 24; index++) {
+    history.push({ role: "user", content: "قديم جداً لا ترسله " + String(index).repeat(250) });
+    history.push({ role: "assistant", content: "منشور سابق " + String(index).repeat(220) });
+  }
+  const messages = buildBoundedGenerationMessages("تعليمات المنشور الحالي " + "جديد ".repeat(120), history);
+  const includedPosts = messages.filter(message => message.role === "assistant");
+  const fullText = messages.map(message => message.content).join("\n");
+  assert.ok(messages.every(message => message.role !== "user" || message.content.startsWith("تعليمات المنشور الحالي")));
+  assert.ok(includedPosts.length > 0);
+  assert.ok(includedPosts.length < 8);
+  assert.match(includedPosts[includedPosts.length - 1].content, /23{20,}/);
+  assert.ok(estimateManusTokens(fullText) < 3800);
+});
+
+test("rejects a current prompt that cannot fit the safe Manus request budget", () => {
+  assert.throws(
+    () => buildBoundedGenerationMessages("طويل ".repeat(7000), []),
+    error => error.diagnostics.extractionReason === "prompt_exceeds_safe_budget"
+  );
 });
 
 test("generation fails clearly when MANUS_API_KEY is missing", async () => {

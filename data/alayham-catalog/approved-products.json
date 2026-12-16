@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-16T06:24:11.232Z",
+  "updatedAt": "2026-12-16T06:38:51.667Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 20
@@ -5903,6 +5903,52 @@
       "qtyValues": {
         "min": 1,
         "max": "1"
+      }
+    },
+    {
+      "id": "6451",
+      "providerProductId": "6451",
+      "name": "JAWAKER",
+      "nameAr": "",
+      "category": "Jawaker",
+      "imageUrl": "",
+      "supplierPrice": 0.007306710452495999,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.008768,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "amount",
+      "parentId": "1732",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "6452",
+      "providerProductId": "6452",
+      "name": "JAWAKER جواكر سوريا",
+      "nameAr": "",
+      "category": "Jawaker",
+      "imageUrl": "",
+      "supplierPrice": 0.007306710452495999,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.008768,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "amount",
+      "parentId": "1732",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "10000000"
       }
     }
   ]

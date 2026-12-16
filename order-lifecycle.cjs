@@ -347,13 +347,13 @@ function isSupplierPlayerIdParam(key) {
 function cleanSupplierPlayerIdValue(rawValue) {
   // Strip a display label, then accept digits only: names and free text are not player IDs.
   return String(rawValue ?? "").trim().replace(
-    /^(?:USER[ _-]*ID|PLAYER[ _-]*ID|UID|معرف\\s*المستخدم|رقم\\s*المستخدم|معرف\\s*اللاعب|رقم\\s*اللاعب|الآ?يدي)\\s*[:：=#-]\\s*/i,
+    /^(?:USER[ _-]*ID|PLAYER[ _-]*ID|UID|معرف\s*المستخدم|رقم\s*المستخدم|معرف\s*اللاعب|رقم\s*اللاعب|الآ?يدي)\s*[:：=#-]\s*/i,
     ""
   ).trim();
 }
 
 function isValidSupplierPlayerId(value) {
-  return /^\\d+$/.test(String(value ?? "").trim());
+  return /^\d+$/.test(String(value ?? "").trim());
 }
 
 function resolveSupplierPlayerId(target, params = {}) {

@@ -132,6 +132,64 @@ function getManusErrorCode(payload) {
   return code || null;
 }
 
+function getManusErrorMessage(payload) {
+  const value = payload?.error?.message;
+  if (typeof value !== "string" || !value.trim()) return null;
+  return value.trim()
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/(?:sk-|Bearer\s+)[A-Za-z0-9._-]+/gi, "[redacted]")
+    .slice(0, 180);
+}
+
+const MANUS_SAFE_INPUT_TOKEN_BUDGET = 3800;
+const MAX_PRIOR_POSTS_IN_CONTEXT = 8;
+
+function estimateManusTokens(text) {
+  // Deliberately conservative for mixed Arabic/Latin text; Manus documents
+  // an approximate 5,000-token request limit.
+  return Math.ceil(String(text || "").length / 1.5);
+}
+
+function renderManusTranscript(messages) {
+  return messages.map(message => {
+    const role = message.role === "assistant" ? "منشور سابق ولّده النظام" :
+      message.role === "system" ? "تعليمات ثابتة" : "طلب وتعليمات";
+    return role + ":" + String.fromCharCode(10) + String(message.content || "");
+  }).join(String.fromCharCode(10, 10) + "---" + String.fromCharCode(10, 10));
+}
+
+function buildBoundedGenerationMessages(prompt, history = generationConversation) {
+  const systemMessage = {
+    role: "system",
+    content: "أنت كاتب منشورات تسويقية عربية لمتجر ابن العرب ستور. اعتبر المنشورات السابقة أدناه أفكاراً وصياغات سبق استخدامها؛ تجنب تكرارها أو إعادة صياغتها. لا تفحص صفحة فيسبوك ولا تطلب سجل منشوراتها. التزم بالحقائق فقط."
+  };
+  const userMessage = { role: "user", content: prompt };
+  const priorPosts = history
+    .filter(message => message?.role === "assistant" && typeof message.content === "string" && message.content.trim())
+    .slice(-MAX_PRIOR_POSTS_IN_CONTEXT);
+  const selected = [];
+  const fitsBudget = messages => {
+    const text = "اكتب منشور فيسبوك واحداً وفق التعليمات والسياق التالي. لا تنفذ أي إجراءات خارجية ولا تنشر شيئاً. أعد نتيجة post فقط." +
+      String.fromCharCode(10, 10) + renderManusTranscript(messages);
+    return estimateManusTokens(text) <= MANUS_SAFE_INPUT_TOKEN_BUDGET;
+  };
+
+  if (!fitsBudget([systemMessage, userMessage])) {
+    throw createManusDiagnosticError("Manus prompt exceeds the safe request-size budget.", {
+      taskStatus: "not_started",
+      extractionReason: "prompt_exceeds_safe_budget"
+    });
+  }
+
+  // Keep the newest complete prior posts that fit; discard old user prompts.
+  for (const post of priorPosts.slice().reverse()) {
+    const candidate = [{ role: "assistant", content: post.content }, ...selected];
+    if (fitsBudget([systemMessage, ...candidate, userMessage])) selected.unshift({ role: "assistant", content: post.content });
+    else break;
+  }
+  return [systemMessage, ...selected, userMessage];
+}
+
 function createManusDiagnosticError(message, diagnostics) {
   const error = new Error(message);
   error.diagnostics = {
@@ -162,23 +220,32 @@ async function requestManusTask({
   const endpoint = "https://api.manus.ai";
   let lastHttpStatus = null;
   let lastManusErrorCode = null;
+  let lastManusErrorMessage = null;
   let lastStatus = "running";
   let hasStructuredOutput = false;
   let lastExtractionReason = null;
   const diagnostics = () => ({
     httpStatus: lastHttpStatus,
     manusErrorCode: lastManusErrorCode,
+    manusErrorMessage: lastManusErrorMessage,
     taskStatus: lastStatus,
     hasStructuredOutput,
     extractionReason: lastExtractionReason
   });
-  const transcript = messages.map(message => {
-    const role = message.role === "assistant" ? "منشور سابق ولّده النظام" :
-      message.role === "system" ? "تعليمات ثابتة" : "طلب وتعليمات";
-    return role + ":\n" + String(message.content || "");
-  }).join("\n\n---\n\n");
+  const transcript = renderManusTranscript(messages);
+  const requestText = "اكتب منشور فيسبوك واحداً وفق التعليمات والسياق التالي. لا تنفذ أي إجراءات خارجية ولا تنشر شيئاً. أعد نتيجة post فقط." +
+    String.fromCharCode(10, 10) + transcript;
+  const estimatedInputTokens = estimateManusTokens(requestText);
+  if (estimatedInputTokens > MANUS_SAFE_INPUT_TOKEN_BUDGET) {
+    lastStatus = "not_started";
+    lastExtractionReason = "request_exceeds_safe_budget";
+    throw createManusDiagnosticError("Manus request exceeded the safe input budget before submission.", {
+      ...diagnostics(),
+      estimatedInputTokens
+    });
+  }
 
-  // Do not retry task.create: if the response is lost after Manus accepted it,
+    // Do not retry task.create: if the response is lost after Manus accepted it,
   // retrying could create and charge for a duplicate task.
   let createResponse;
   try {
@@ -196,7 +263,7 @@ async function requestManusTask({
           content: [
             {
               type: "text",
-              text: "اكتب منشور فيسبوك واحداً وفق التعليمات والسياق التالي. لا تنفذ أي إجراءات خارجية ولا تنشر شيئاً. أعد نتيجة post فقط.\n\n" + transcript,
+              text: requestText,
               visibility: "visible"
             }
           ]
@@ -218,6 +285,7 @@ async function requestManusTask({
   lastHttpStatus = createResponse.status;
   const createPayload = await readJsonResponse(createResponse) || {};
   lastManusErrorCode = getManusErrorCode(createPayload);
+  lastManusErrorMessage = getManusErrorMessage(createPayload);
   if (!createResponse.ok || createPayload.ok === false) {
     lastStatus = "create_failed";
     lastExtractionReason = "task_create_rejected";
@@ -396,14 +464,7 @@ async function generateUniqueFacebookPost({
   if (!manusApiKey) throw new Error("Manus credentials are not configured; set MANUS_API_KEY in Render.");
 
   const prompt = buildPrompt({ dateKey, slotIndex });
-  const messages = [
-    {
-      role: "system",
-      content: "أنت كاتب منشورات تسويقية عربية لمتجر ابن العرب ستور. اعتبر رسائل المساعد السابقة منشورات تم توليدها سابقاً، وابتعد عن تكرار أفكارها وصياغاتها. لا تفحص صفحة فيسبوك ولا تطلب سجل منشوراتها. التزم بالحقائق فقط."
-    },
-    ...generationConversation.map(message => ({ ...message })),
-    { role: "user", content: prompt }
-  ];
+  const messages = buildBoundedGenerationMessages(prompt);
 
   const parsed = await requestManusTask({
     apiKey: manusApiKey, messages, fetchImpl, sleepImpl, pollIntervalMs, maxWaitMs
@@ -438,6 +499,8 @@ module.exports = {
   findSimilarFacebookPost,
   getTopicForSlot,
   buildPrompt,
+  estimateManusTokens,
+  buildBoundedGenerationMessages,
   resetGenerationConversation,
   getGenerationConversation
 };

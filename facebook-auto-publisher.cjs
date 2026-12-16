@@ -136,8 +136,8 @@ function getManusErrorMessage(payload) {
   const value = payload?.error?.message;
   if (typeof value !== "string" || !value.trim()) return null;
   return value.trim()
-    .replace(/[\\u0000-\\u001f\\u007f]/g, " ")
-    .replace(/(?:sk-|Bearer\\s+)[A-Za-z0-9._-]+/gi, "[redacted]")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/(?:sk-|Bearer\s+)[A-Za-z0-9._-]+/gi, "[redacted]")
     .slice(0, 180);
 }
 

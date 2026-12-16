@@ -371,5 +371,6 @@ test("supplier playerId strips labels and accepts only numeric IDs", () => {
   for (const invalid of ["Player Name", "Ahmed", "abc123", "USER ID: Ahmed", ""]) {
     assert.equal(resolveSupplierPlayerId(invalid), "");
   }
-  assert.equal(resolveSupplierPlayerId("Player Name", { playerId: "1720501" }), "1720501");
+  assert.equal(resolveSupplierPlayerId("", { playerId: "1720501" }), "1720501");
+  assert.equal(resolveSupplierPlayerId("Player Name", { playerId: "1720501" }), "");
 });

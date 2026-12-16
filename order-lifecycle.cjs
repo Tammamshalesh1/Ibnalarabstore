@@ -345,23 +345,25 @@ function isSupplierPlayerIdParam(key) {
 }
 
 function cleanSupplierPlayerIdValue(rawValue) {
-  // The customer-facing label is not part of the identifier sent to AlayhamCell.
-  // Remove only a recognized leading field label; preserve the actual ID verbatim.
+  // Strip a display label, then accept digits only: names and free text are not player IDs.
   return String(rawValue ?? "").trim().replace(
-    /^(?:USER[ _-]*ID|PLAYER[ _-]*ID|UID|معرف\s*المستخدم|رقم\s*المستخدم|معرف\s*اللاعب|رقم\s*اللاعب|الآ?يدي)\s*[:：=#-]\s*/i,
+    /^(?:USER[ _-]*ID|PLAYER[ _-]*ID|UID|معرف\\s*المستخدم|رقم\\s*المستخدم|معرف\\s*اللاعب|رقم\\s*اللاعب|الآ?يدي)\\s*[:：=#-]\\s*/i,
     ""
   ).trim();
 }
 
-function resolveSupplierPlayerId(target, params = {}) {
-  const explicitTarget = cleanSupplierPlayerIdValue(target);
-  if (explicitTarget) return explicitTarget;
+function isValidSupplierPlayerId(value) {
+  return /^\\d+$/.test(String(value ?? "").trim());
+}
 
-  // Resolve known player/user ID labels and remove any repeated display label.
+function resolveSupplierPlayerId(target, params = {}) {
+  const candidates = [target];
   for (const [key, rawValue] of Object.entries(params || {})) {
-    if (!isSupplierPlayerIdParam(key)) continue;
-    const value = cleanSupplierPlayerIdValue(rawValue);
-    if (value) return value;
+    if (isSupplierPlayerIdParam(key)) candidates.push(rawValue);
+  }
+  for (const candidate of candidates) {
+    const value = cleanSupplierPlayerIdValue(candidate);
+    if (isValidSupplierPlayerId(value)) return value;
   }
   return "";
 }
@@ -381,6 +383,7 @@ module.exports = {
   planOrderSettlement,
   shouldDispatchSupplierOrder,
   resolveSupplierPlayerId,
+  isValidSupplierPlayerId,
   isSupplierPlayerIdParam,
   buildSupplierStatusLookup,
   istanbulDayKey

@@ -792,7 +792,6 @@ function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid
   const query = new URLSearchParams();
   query.set("qty", String(supplierQty));
   const playerId = resolveSupplierPlayerId(target, params);
-  if (!playerId) throw new Error("معرّف اللاعب غير صالح؛ أدخل أرقام المعرّف فقط دون أسماء أو كلمات.");
   query.set("playerId", playerId);
   query.set("order_uuid", orderUuid);
   for (const [rawKey, rawValue] of Object.entries(params || {})) {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-14T21:42:55.647Z",
+  "updatedAt": "2026-12-16T05:56:33.337Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 20
@@ -5536,6 +5536,144 @@
         "2403.84"
       ],
       "storeCategory": "syriatel رصيد"
+    },
+    {
+      "id": "1580",
+      "providerProductId": "1580",
+      "name": "Free Fire 100",
+      "nameAr": "",
+      "category": "FREE FIRE",
+      "imageUrl": "",
+      "supplierPrice": 51.187292,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 61.42475,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "10",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1584",
+      "providerProductId": "1584",
+      "name": "Free Fire 530",
+      "nameAr": "",
+      "category": "FREE FIRE",
+      "imageUrl": "",
+      "supplierPrice": 239.2332384,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 287.079886,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "10",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "1586",
+      "providerProductId": "1586",
+      "name": "Free Fire 1080",
+      "nameAr": "",
+      "category": "FREE FIRE",
+      "imageUrl": "",
+      "supplierPrice": 476.13500999999997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 571.362012,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "10",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "100"
+      }
+    },
+    {
+      "id": "1588",
+      "providerProductId": "1588",
+      "name": "Free Fire 2200",
+      "nameAr": "",
+      "category": "FREE FIRE",
+      "imageUrl": "",
+      "supplierPrice": 952.2700199999999,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1142.724024,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "10",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "100"
+      }
+    },
+    {
+      "id": "1590",
+      "providerProductId": "1590",
+      "name": "Weekly membership",
+      "nameAr": "",
+      "category": "FREE FIRE",
+      "imageUrl": "",
+      "supplierPrice": 103.5786128,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 124.294335,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "10",
+      "params": [
+        "أدخل أيدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "100"
+      }
+    },
+    {
+      "id": "1592",
+      "providerProductId": "1592",
+      "name": "Monthly Membership",
+      "nameAr": "",
+      "category": "FREE FIRE",
+      "imageUrl": "",
+      "supplierPrice": 494.57304,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 593.487648,
+      "profitPercent": 20,
+      "available": true,
+      "productType": "package",
+      "parentId": "10",
+      "params": [
+        "أدخل أيدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "100"
+      }
     }
   ]
 }

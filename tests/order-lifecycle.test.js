@@ -3,8 +3,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   planWalletReservation, normalizeSupplierStatus, normalizeSupplierResponseStatus,
-  extractSupplierOrderId, extractSupplierResponseDetails, classifySupplierRejectionMessage, planSupplierStatusTransition,
-  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, istanbulDayKey
+  extractSupplierOrderId, extractSupplierResponseDetails, extractSupplierReplay, classifySupplierRejectionMessage, planSupplierStatusTransition,
+  planOrderSettlement, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, buildAlayhamOrderPath, classifyAlayhamApiErrorCode, istanbulDayKey
 } = require("../order-lifecycle.cjs");
 
 const wallet = () => ({
@@ -276,23 +276,12 @@ test("supplier accept cannot capture funds if reservation does not match", () =>
   assert.throws(() => planSupplierStatusTransition(order(), wallet(), "accept", "order-500"), /مطابقة الحجز/);
 });
 
-test("admin can manually complete an unknown API result after verification", () => {
+test("administrators cannot override unknown API results; only the supplier decides", () => {
   const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
-  const result = planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "completed", { adminOverride: true });
-  assert.equal(result.walletPatch.balances.TRY, 880);
-  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
-  assert.equal(result.reservationStatus, "captured");
-});
-test("admin can manually reject an unknown API result and release its reservation", () => {
-  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
-  const result = planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "rejected", { adminOverride: true });
-  assert.equal(result.walletPatch.balances.TRY, 1000);
-  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
-  assert.equal(result.reservationStatus, "released");
-});
-test("unknown API results cannot be settled without explicit admin override", () => {
-  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), wallet(), "completed"), /admin override/);
-  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), wallet(), "rejected"), /admin override/);
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "completed", { adminOverride: true }), /confirmed supplier acceptance/);
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "rejected", { adminOverride: true }), /confirmed supplier rejection/);
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "completed"), /confirmed supplier acceptance/);
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "rejected"), /confirmed supplier rejection/);
 });
 
 test("an unknown exact-match record blocks fallback to another order's known status", () => {
@@ -345,7 +334,7 @@ test("supplier playerId resolves Arabic player/user ID parameter labels", () => 
     assert.equal(resolveSupplierPlayerId("", { [key]: "1720501" }), "1720501", key);
   }
   assert.equal(resolveSupplierPlayerId("", { unrelated: "1720501" }), "");
-  assert.equal(resolveSupplierPlayerId("explicit-target", { "الآيدي": "other" }), "");
+  assert.equal(resolveSupplierPlayerId("1720501", { playerId: "12345" }), "1720501");
 });
 
 test("supplier playerId falls back to USER_ID when the customer form uses a named parameter", () => {
@@ -362,15 +351,70 @@ test("supplier status lookup uses supplier order IDs without uuid=1 and falls ba
 });
 
 
-test("supplier playerId strips labels and accepts only numeric IDs", () => {
+test("supplier playerId strips labels and accepts numeric IDs only", () => {
   assert.equal(resolveSupplierPlayerId("USER ID: 1720501"), "1720501");
   assert.equal(resolveSupplierPlayerId("USER_ID: 108493512"), "108493512");
   assert.equal(resolveSupplierPlayerId("PLAYER ID: 108493512"), "108493512");
-  assert.equal(resolveSupplierPlayerId("الآيدي: 108493512"), "108493512");
-  assert.equal(resolveSupplierPlayerId("1720501"), "1720501");
-  for (const invalid of ["Player Name", "Ahmed", "abc123", "USER ID: Ahmed", ""]) {
+  assert.equal(resolveSupplierPlayerId("playerId=1720501"), "1720501");
+  assert.equal(resolveSupplierPlayerId("test"), "");
+  assert.equal(resolveSupplierPlayerId("abc123_XY-9"), "");
+  assert.equal(resolveSupplierPlayerId("", { playerId: "test" }), "");
+  assert.equal(resolveSupplierPlayerId("", { player_id: "user-ABC_9" }), "");
+  for (const invalid of ["", "   ", "x".repeat(501), "bad\nvalue"]) {
     assert.equal(resolveSupplierPlayerId(invalid), "");
   }
-  assert.equal(resolveSupplierPlayerId("", { playerId: "1720501" }), "1720501");
   assert.equal(resolveSupplierPlayerId("Player Name", { playerId: "1720501" }), "");
+});
+
+test("documented AlayhamCell order path includes only required player ID", () => {
+  const path = buildAlayhamOrderPath("364", 1, "", { serverId: "srv 1" }, "550e8400-e29b-41d4-a716-446655440000");
+  const url = new URL(path, "https://supplier.invalid");
+  assert.equal(url.pathname, "/client/api/newOrder/364/params");
+  assert.equal(url.searchParams.get("qty"), "1");
+  assert.equal(url.searchParams.get("order_uuid"), "550e8400-e29b-41d4-a716-446655440000");
+  assert.equal(url.searchParams.get("serverId"), "srv 1");
+  assert.equal(url.searchParams.has("playerId"), false);
+});
+
+test("documented AlayhamCell playerId is sent when supplied and never duplicated", () => {
+  const path = buildAlayhamOrderPath("365", 2, "", { playerId: "12345", zone: "EU" }, "550e8400-e29b-41d4-a716-446655440001");
+  const query = new URL(path, "https://supplier.invalid").searchParams;
+  assert.equal(query.get("playerId"), "12345");
+  assert.equal(query.get("zone"), "EU");
+  assert.equal([...query.keys()].filter(key => key.toLowerCase() === "playerid").length, 1);
+});
+
+test("documented AlayhamCell API error codes distinguish rejection, retry wait, and ambiguity", () => {
+  for (const code of ["100", "105", "106", "107", "108", "109", "110", "112", "113", "120", "121", "122", "123", "130"]) {
+    assert.equal(classifyAlayhamApiErrorCode(code), "reject", "code " + code);
+  }
+  assert.equal(classifyAlayhamApiErrorCode("111"), "wait");
+  assert.equal(classifyAlayhamApiErrorCode("114"), "unknown");
+  assert.equal(classifyAlayhamApiErrorCode("500"), "unknown");
+  assert.equal(classifyAlayhamApiErrorCode("unrecognized"), "unknown");
+});
+
+test("AlayhamCell playerId example is a numeric placeholder, not text", () => {
+  const path = buildAlayhamOrderPath("364", 1, "", { playerId: "1720501" }, "550e8400-e29b-41d4-a716-446655440002");
+  const query = new URL(path, "https://supplier.invalid").searchParams;
+  assert.equal(query.get("playerId"), "1720501");
+  assert.equal(query.get("order_uuid"), "550e8400-e29b-41d4-a716-446655440002");
+  assert.equal(resolveSupplierPlayerId("test"), "");
+});
+
+test("supplier replay_api response is extracted from the matching order", () => {
+  const payload = { status: "OK", data: [{ order_id: "ID_supplier", status: "accept", replay_api: [{ replay: ["erg3eg"] }] }] };
+  assert.deepEqual(extractSupplierReplay(payload, "internal-uuid"), ["erg3eg"]);
+  assert.deepEqual(extractSupplierReplay({ data: [{ order_uuid: "other", replay_api: [{ replay: ["wrong"] }] }, { order_uuid: "wanted", replay_api: [{ replay: ["right"] }] }] }, "wanted"), ["right"]);
+});
+
+test("supplier replay_api never guesses between unmatched orders and bounds returned values", () => {
+  assert.deepEqual(extractSupplierReplay({ data: [{ order_id: "one", replay_api: [{ replay: ["one"] }] }, { order_id: "two", replay_api: [{ replay: ["two"] }] }] }, "missing"), []);
+  assert.deepEqual(extractSupplierReplay({ replay_api: null }, "wanted"), []);
+  assert.deepEqual(extractSupplierReplay({ replay_api: [{ replay: ["  code  ", "x".repeat(600), "code"] }] }, "wanted"), ["code", "x".repeat(500)]);
+});
+
+test("supplier replay_api is persisted with supplier status transition", () => {
+  const result = planSupplierStatusTransition(order(), { ...wallet(), reservedBalances: { TRY: 120 } }, "accept", "", { customerMessage: "accepted", reply: ["erg3eg"] });
+  assert.deepEqual(result.orderPatch.supplierReply, ["erg3eg"]);
 });

@@ -148,15 +148,6 @@ function getManusErrorCode(payload) {
   return code || null;
 }
 
-function getManusErrorMessage(payload) {
-  const value = payload?.error?.message;
-  if (typeof value !== "string" || !value.trim()) return null;
-  return value.trim()
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
-    .replace(/(?:sk-|Bearer\s+)[A-Za-z0-9._-]+/gi, "[redacted]")
-    .slice(0, 180);
-}
-
 const MANUS_SAFE_INPUT_TOKEN_BUDGET = 3800;
 const MAX_PRIOR_POSTS_IN_CONTEXT = 8;
 
@@ -236,14 +227,12 @@ async function requestManusTask({
   const endpoint = "https://api.manus.ai";
   let lastHttpStatus = null;
   let lastManusErrorCode = null;
-  let lastManusErrorMessage = null;
   let lastStatus = "running";
   let hasStructuredOutput = false;
   let lastExtractionReason = null;
   const diagnostics = () => ({
     httpStatus: lastHttpStatus,
     manusErrorCode: lastManusErrorCode,
-    manusErrorMessage: lastManusErrorMessage,
     taskStatus: lastStatus,
     hasStructuredOutput,
     extractionReason: lastExtractionReason
@@ -301,7 +290,6 @@ async function requestManusTask({
   lastHttpStatus = createResponse.status;
   const createPayload = await readJsonResponse(createResponse) || {};
   lastManusErrorCode = getManusErrorCode(createPayload);
-  lastManusErrorMessage = getManusErrorMessage(createPayload);
   if (!createResponse.ok || createPayload.ok === false) {
     lastStatus = "create_failed";
     lastExtractionReason = "task_create_rejected";

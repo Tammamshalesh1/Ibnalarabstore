@@ -100,6 +100,42 @@ function extractSupplierOrderId(payload, internalOrderUuid = "") {
   return values.size === 1 ? [...values][0] : "";
 }
 
+function extractSupplierReplay(payload, orderUuid) {
+  const wanted = String(orderUuid || "").trim();
+  const candidates = [];
+  const seen = new Set();
+  const idKeys = ["order_uuid", "uuid", "orderUuid", "order_id", "orderId", "supplier_order_id", "supplierOrderId", "provider_order_id", "providerOrderId"];
+  function visit(value, depth) {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(value, "replay_api")) {
+      const ids = idKeys.map(key => String(value[key] ?? "").trim()).filter(Boolean);
+      candidates.push({ ids, replay: value.replay_api });
+    }
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  }
+  visit(payload, 0);
+  const exact = wanted ? candidates.filter(item => item.ids.includes(wanted)) : [];
+  const selected = exact.length === 1 ? exact[0] : (!exact.length && candidates.length === 1 ? candidates[0] : null);
+  if (!selected || !Array.isArray(selected.replay)) return [];
+  const output = [];
+  for (const item of selected.replay) {
+    const values = typeof item === "string" ? [item] :
+      item && typeof item === "object" && Array.isArray(item.replay) ? item.replay :
+      item && typeof item === "object" && typeof item.replay === "string" ? [item.replay] : [];
+    for (const raw of values) {
+      if (typeof raw !== "string" && typeof raw !== "number") continue;
+      const value = String(raw ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 500);
+      if (value && !output.includes(value)) output.push(value);
+      if (output.length >= 20) return output;
+    }
+  }
+  return output;
+}
 function extractSupplierResponseDetails(payload, orderUuid) {
   const wanted = String(orderUuid || "");
   const matching = [];
@@ -165,6 +201,7 @@ function supplierDetailFields(detail) {
   const diagnostics = {};
   if (detail.code) diagnostics.supplierCode = String(detail.code).slice(0, 80);
   if (detail.message) diagnostics.supplierMessage = String(detail.message).slice(0, 180);
+  if (Array.isArray(detail.reply) && detail.reply.length) diagnostics.supplierReply = detail.reply.slice(0, 20).map(value => String(value).slice(0, 500));
   return { text, diagnostics };
 }
 
@@ -251,14 +288,13 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
   };
 }
 
-function planOrderSettlement(order, wallet = {}, targetStatus, options = {}) {
+function planOrderSettlement(order, wallet = {}, targetStatus) {
   if (!["completed", "rejected"].includes(targetStatus)) throw new Error("Unsupported terminal order status.");
   if (!order || ["completed", "rejected"].includes(String(order.status))) throw new Error("Order is already terminal.");
   if (order.fulfillment === "api") {
     if (order.reservationStatus !== "held") throw new Error("API supplier order does not have an active wallet reservation.");
-    const manualUnknownDecision = options.adminOverride === true && order.supplierStatus === "unknown";
-    if (targetStatus === "completed" && order.supplierStatus !== "accept" && !manualUnknownDecision) throw new Error("Supplier acceptance or an explicit admin override for unknown status is required before completion.");
-    if (targetStatus === "rejected" && order.supplierStatus !== "reject" && !manualUnknownDecision) throw new Error("Supplier rejection or an explicit admin override for unknown status is required before release.");
+    if (targetStatus === "completed" && order.supplierStatus !== "accept") throw new Error("Only confirmed supplier acceptance can complete an API order.");
+    if (targetStatus === "rejected" && order.supplierStatus !== "reject") throw new Error("Only confirmed supplier rejection can release an API order.");
   }
   const currency = String(order.currency || "");
   const amount = Number(order.amount);
@@ -318,6 +354,36 @@ function istanbulDayKey(date = new Date()) {
   return values.year + "-" + values.month + "-" + values.day;
 }
 
+function buildAlayhamOrderPath(productId, supplierQty, target, params, orderUuid) {
+  const id = String(productId ?? "").trim();
+  const uuid = String(orderUuid ?? "").trim();
+  const qty = Number(supplierQty);
+  if (!id || id.length > 180) throw new Error("Invalid AlayhamCell product ID.");
+  if (!Number.isFinite(qty) || qty <= 0) throw new Error("Invalid AlayhamCell quantity.");
+  if (!uuid) throw new Error("AlayhamCell order UUID is required.");
+  const query = new URLSearchParams();
+  query.set("qty", String(supplierQty));
+  const playerId = resolveSupplierPlayerId(target, params);
+  // playerId is conditional in the supplier documentation; do not send an empty value.
+  if (playerId) query.set("playerId", playerId);
+  query.set("order_uuid", uuid);
+  for (const [rawKey, rawValue] of Object.entries(params || {})) {
+    const key = String(rawKey).trim();
+    const value = String(rawValue ?? "").trim();
+    if (!key || !value) continue;
+    const normalizedReservedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (["qty", "playerid", "orderuuid"].includes(normalizedReservedKey) || isSupplierPlayerIdParam(key)) continue;
+    query.set(key, value);
+  }
+  return "/client/api/newOrder/" + encodeURIComponent(id) + "/params?" + query.toString();
+}
+
+function classifyAlayhamApiErrorCode(code) {
+  const value = String(code ?? "").trim();
+  if (value === "111") return "wait";
+  if (["100", "105", "106", "107", "108", "109", "110", "112", "113", "120", "121", "122", "123", "130"].includes(value)) return "reject";
+  return "unknown";
+}
 function buildSupplierStatusLookup(orderData = {}) {
   const supplierOrderId = String(orderData.supplierOrderId || "").trim();
   if (supplierOrderId) return { id: supplierOrderId, useUuid: false };
@@ -345,7 +411,7 @@ function isSupplierPlayerIdParam(key) {
 }
 
 function cleanSupplierPlayerIdValue(rawValue) {
-  // Strip a display label, then accept digits only: names and free text are not player IDs.
+  // Strip an optional display label; AlayhamCell player IDs must contain digits only.
   return String(rawValue ?? "").trim().replace(
     /^(?:USER[ _-]*ID|PLAYER[ _-]*ID|UID|معرف\s*المستخدم|رقم\s*المستخدم|معرف\s*اللاعب|رقم\s*اللاعب|الآ?يدي)\s*[:：=#-]\s*/i,
     ""
@@ -353,7 +419,8 @@ function cleanSupplierPlayerIdValue(rawValue) {
 }
 
 function isValidSupplierPlayerId(value) {
-  return /^\d+$/.test(String(value ?? "").trim());
+  const text = String(value ?? "").trim();
+  return /^[0-9]{1,500}$/.test(text);
 }
 
 function resolveSupplierPlayerId(target, params = {}) {
@@ -380,6 +447,7 @@ module.exports = {
   normalizeSupplierResponseStatus,
   extractSupplierOrderId,
   extractSupplierResponseDetails,
+  extractSupplierReplay,
   classifySupplierRejectionMessage,
   planSupplierStatusTransition,
   planOrderSettlement,
@@ -388,5 +456,7 @@ module.exports = {
   isValidSupplierPlayerId,
   isSupplierPlayerIdParam,
   buildSupplierStatusLookup,
+  buildAlayhamOrderPath,
+  classifyAlayhamApiErrorCode,
   istanbulDayKey
 };

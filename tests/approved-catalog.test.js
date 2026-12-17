@@ -120,3 +120,45 @@ test("rejects invalid approved catalogs rather than mapping them", () => {
   const payload = approvedPayload({ currency: "USD" });
   assert.throws(() => buildApprovedCatalogSnapshot(payload), /failed server-side validation/);
 });
+
+test("maps blank supplier storefront categories and groups balance services consistently", () => {
+  const payload = approvedPayload();
+  const make = (id, category, storeCategory, pricePending = false) => ({
+    ...payload.products[0],
+    id,
+    providerProductId: id,
+    category,
+    ...(storeCategory === undefined ? {} : { storeCategory }),
+    pricePending
+  });
+  const products = [];
+  for (let i = 0; i < 223; i++) products.push(make("chat-" + i, "Chat section", "تطبيقات الدردشة", i < 8));
+  products.push(make("mtn", "Balances Department", "رصيد MTN"));
+  products.push(make("syriatel", "Balances Department", "syriatel رصيد"));
+  products.push(make("yaahlan", "YAAHLAN CHAT", "yaahlan chat"));
+  for (let i = 0; i < 6; i++) products.push(make("ff-" + i, "FREE FIRE", ""));
+  for (let i = 0; i < 4; i++) products.push(make("pool-" + i, "8Ball Pool Coins", ""));
+  for (let i = 0; i < 6; i++) products.push(make("pubg-" + i, "PUBG GLOBAL", ""));
+  for (let i = 0; i < 2; i++) products.push(make("jawaker-" + i, "Jawaker", ""));
+  assert.equal(products.length, 244);
+
+  const snapshot = buildApprovedCatalogSnapshot({ ...payload, products });
+  const categories = new Set(snapshot.services.map(item => item.publicService.storeCategory));
+  assert.deepEqual([...categories].sort(), [
+    "8Ball Pool Coins", "FREE FIRE", "Jawaker", "PUBG GLOBAL", "yaahlan chat", "أرصدة الهاتف", "تطبيقات الدردشة"
+  ].sort());
+  assert.equal(snapshot.services.filter(item => item.publicService.pricePending).length, 8);
+  assert.equal(snapshot.services.filter(item => item.publicService.enabled).length, 236);
+  assert.equal(snapshot.services.filter(item => item.privateService.supplierOrderable).length, 236);
+  assert.equal(snapshot.services.find(item => item.privateService.supplierProductId === "mtn").publicService.storeCategory, "أرصدة الهاتف");
+  assert.equal(snapshot.services.find(item => item.privateService.supplierProductId === "syriatel").publicService.storeCategory, "أرصدة الهاتف");
+});
+
+test("keeps every price-pending approved product visible but not orderable", () => {
+  const item = buildApprovedCatalogSnapshot(approvedPayload({ pricePending: true })).services[0];
+  assert.equal(item.publicService.catalogVisible, true);
+  assert.equal(item.publicService.enabled, false);
+  assert.equal(item.publicService.pricePending, true);
+  assert.equal(item.publicService.supplierPriceReady, false);
+  assert.equal(item.privateService.supplierOrderable, false);
+});

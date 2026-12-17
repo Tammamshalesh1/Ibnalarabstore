@@ -16,9 +16,17 @@ function normalizeSupplierParams(value) {
 }
 
 function resolveStoreCategory(product) {
-  // Preserve the supplier's original category exactly: spelling, language,
-  // whitespace and case are all part of the imported catalog label.
-  return String(product.storeCategory ?? product.category ?? "");
+  const supplierCategory = String(product.category ?? "");
+  const normalizedSupplierCategory = supplierCategory.trim();
+  const explicitStoreCategory = String(product.storeCategory ?? "");
+
+  // The two supplier balance products belong in one customer-facing section.
+  if (normalizedSupplierCategory === "Balances Department") return "أرصدة الهاتف";
+
+  // An empty string is not an intentional category override. Fall back to the
+  // supplier category so approved products with missing storeCategory remain visible.
+  if (explicitStoreCategory.trim()) return explicitStoreCategory;
+  return normalizedSupplierCategory ? supplierCategory : "";
 }
 
 function buildPrivateService(product) {

@@ -2153,10 +2153,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.057432,
+      "supplierPrice": 0.057314,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.057432,
+      "customerPrice": 0.057314,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2169,7 +2169,7 @@
         "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1099",
@@ -2226,10 +2226,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.093635,
+      "supplierPrice": 0.093304,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.093635,
+      "customerPrice": 0.093304,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2242,7 +2242,7 @@
         "max": "600000"
       },
       "storeCategory": "تطبيقات الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1187",
@@ -4902,10 +4902,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.011548,
+      "supplierPrice": 0.012001,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.011548,
+      "customerPrice": 0.012001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4918,7 +4918,7 @@
         "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6079",
@@ -5554,10 +5554,10 @@
       "nameAr": "",
       "category": "FREE FIRE",
       "imageUrl": "",
-      "supplierPrice": 232.135405,
+      "supplierPrice": 228.896307,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 232.135405,
+      "customerPrice": 228.896307,
       "profitPercent": 0,
       "available": true,
       "productType": "package",
@@ -5569,7 +5569,7 @@
         "min": 1,
         "max": "1"
       },
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1586",

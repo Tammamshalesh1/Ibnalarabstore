@@ -28,6 +28,7 @@ function buildPrivateService(product) {
   // available feed. Enable every supported supplier product type; preserve the
   // supplier's quantity constraints and let the checkout validator enforce them.
   const orderable = ["package", "amount", "specificpackage"].includes(productType);
+  const pricePending = product.pricePending === true;
   return {
     id: stableServiceId(product.providerProductId),
     provider: "alayhamcell",
@@ -39,8 +40,10 @@ function buildPrivateService(product) {
     supplierQtyValues: qtyValues,
     supplierAvailable: true,
     supplierUnavailable: false,
-    supplierOrderable: orderable,
-    supplierStatus: orderable ? "available" : "unsupported_product_type",
+    supplierOrderable: orderable && !pricePending,
+    supplierStatus: pricePending ? "price_pending" : orderable ? "available" : "unsupported_product_type",
+    pricePending,
+    supplierPriceReady: !pricePending,
     supplierAutoDisabled: false,
     name: product.name,
     category: product.category,
@@ -53,7 +56,7 @@ function buildPrivateService(product) {
     minimumOrderAmount: 0,
     serviceFee: 0,
     catalogVisible: true,
-    enabled: orderable,
+    enabled: orderable && !pricePending,
     fulfillment: "api",
     estimatedTime: "حسب تنفيذ المورد",
     refundPolicy: "تخضع الطلبات لنتيجة المورد وسياسة الاسترداد المعروضة في شروط المتجر."
@@ -64,7 +67,7 @@ const PUBLIC_FIELDS = [
   "name", "category", "storeCategory", "imageUrl", "catalogVisible", "packageQuantity", "price",
   "currency", "enabled", "allowCustomAmount", "minimumOrderAmount", "serviceFee",
   "estimatedTime", "refundPolicy", "provider", "supplierParams", "supplierQtyValues",
-  "supplierAvailable", "supplierUnavailable", "supplierOrderable"
+  "supplierAvailable", "supplierUnavailable", "supplierOrderable", "pricePending", "supplierPriceReady"
 ];
 
 function buildApprovedCatalogSnapshot(payload) {

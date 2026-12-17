@@ -1,0 +1,390 @@
+// Browser-compatible ES module mirror of order-lifecycle.cjs. Keep function bodies and exports in sync.
+const CURRENCIES = new Set(["TRY", "USD", "SYP"]);
+
+function planWalletReservation(wallet = {}, currency, amount) {
+  if (!CURRENCIES.has(String(currency)) || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+    throw new Error("Invalid wallet reservation amount or currency.");
+  }
+  const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+  const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+  const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+  const reserved = Number(reservedBalances[currency] || 0);
+  if (!Number.isFinite(reserved) || reserved < 0) throw new Error("بيانات الحجز في المحفظة غير سليمة.");
+  if ((wallet.walletType || "prepaid") === "prepaid") {
+    const available = Number(balances[currency] || 0) - reserved;
+    if (!Number.isFinite(available) || available + 0.000001 < amount) throw new Error("رصيدك المتاح غير كافٍ.");
+  } else if (wallet.walletType === "postpaid") {
+    const creditLimit = Number(wallet.creditLimit || 0);
+    const currentDebt = Number(debts[currency] || 0);
+    const creditAvailable = creditLimit - currentDebt - reserved;
+    if (String(wallet.creditLimitCurrency || "TRY") !== currency ||
+        !Number.isFinite(creditLimit) || !Number.isFinite(currentDebt) ||
+        !Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < amount) {
+      throw new Error("الحد الائتماني المتاح غير كافٍ أو بياناته غير صالحة.");
+    }
+  } else throw new Error("نوع المحفظة غير معروف.");
+  reservedBalances[currency] = reserved + amount;
+  return { balances, reservedBalances, debts };
+}
+
+function normalizeSupplierResponseStatus(payload, orderUuid) {
+  const wanted = String(orderUuid || "");
+  const records = [];
+  const seen = new Set();
+  const idKeys = ["order_uuid", "uuid", "orderUuid", "order_id", "orderId", "supplier_order_id", "supplierOrderId", "provider_order_id", "providerOrderId"];
+  function visit(value, depth) {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    const hasStatusField = ["status", "order_status", "state"].some(key => value[key] !== undefined && value[key] !== null);
+    const rawStatus = String(value.status ?? value.order_status ?? value.state ?? "").trim().toLowerCase();
+    const status = normalizeSupplierStatus(rawStatus);
+    const ids = idKeys.map(key => String(value[key] ?? "").trim()).filter(Boolean);
+    const explicitSupplierStyleId = String(value.id ?? "").trim();
+    if (/^ID_[A-Za-z0-9_-]+$/i.test(explicitSupplierStyleId)) ids.push(explicitSupplierStyleId);
+    const uniqueIds = [...new Set(ids)];
+    const isEnvelopeStatus = ["ok", "success", "error"].includes(rawStatus);
+    // Count explicit order-status records, including unknown states, but do not
+    // mistake an ID-only wrapper object or transport envelope for another order.
+    if (hasStatusField && (uniqueIds.length || (rawStatus && !isEnvelopeStatus))) {
+      records.push({ ids: uniqueIds, status });
+    }
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  }
+  visit(payload, 0);
+  const exact = wanted ? records.filter(record => record.ids.includes(wanted)).map(record => record.status) : [];
+  // The server checks one order per request. A single returned record can be
+  // bound to that request even if the supplier returns its own order_id.
+  // Multi-order or conflicting responses are never assigned by position.
+  const candidates = exact.length ? exact : (records.length === 1 ? [records[0].status] : []);
+  const distinct = [...new Set(candidates)];
+  if (distinct.length !== 1) return "unknown";
+  return distinct[0];
+}
+
+function normalizeSupplierStatus(status) {
+  const value = String(status || "").trim().toLowerCase();
+  if (["accepted", "done", "successful", "completed", "complete", "finished", "succeeded"].includes(value)) return "accept";
+  if (["rejected", "fail"].includes(value)) return "reject";
+  return ["accept", "reject", "wait"].includes(value) ? value : "unknown";
+}
+
+
+function extractSupplierOrderId(payload, internalOrderUuid = "") {
+  const internal = String(internalOrderUuid || "").trim();
+  const keys = ["supplier_order_id", "supplierOrderId", "provider_order_id", "providerOrderId", "order_id", "orderId"];
+  const values = new Set();
+  const seen = new Set();
+  function visit(value, depth) {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    for (const key of keys) {
+      const candidate = String(value[key] ?? "").trim();
+      if (candidate && candidate !== internal && candidate.length <= 180) values.add(candidate);
+    }
+    const explicitSupplierStyleId = String(value.id ?? "").trim();
+    if (/^ID_[A-Za-z0-9_-]+$/i.test(explicitSupplierStyleId) && explicitSupplierStyleId !== internal) {
+      values.add(explicitSupplierStyleId);
+    }
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  }
+  visit(payload, 0);
+  return values.size === 1 ? [...values][0] : "";
+}
+
+function extractSupplierResponseDetails(payload, orderUuid) {
+  const wanted = String(orderUuid || "");
+  const matching = [];
+  const general = [];
+  const seen = new Set();
+  const pick = (value, keys) => {
+    for (const key of keys) {
+      const item = value[key];
+      if (item !== undefined && item !== null && String(item).trim()) return String(item).trim();
+    }
+    return "";
+  };
+  function visit(value, depth) {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    const id = String(value.order_uuid ?? value.uuid ?? value.orderUuid ?? "");
+    const entry = {
+      code: pick(value, ["code", "error_code", "errorCode", "status_code", "reason_code", "reasonCode"]),
+      message: pick(value, ["message", "status_message", "msg", "error_description", "error_msg", "detail", "error", "description", "reason", "reason_text"])
+    };
+    if (entry.code || entry.message) {
+      if (id && (!wanted || id === wanted)) matching.push(entry);
+      else if (!id) general.push(entry);
+    }
+    for (const child of Object.values(value)) visit(child, depth + 1);
+  }
+  visit(payload, 0);
+  const distinct = (source, key) => [...new Set(source.map(item => item[key]).filter(Boolean))];
+  const matchingCodes = distinct(matching, "code");
+  const matchingMessages = distinct(matching, "message");
+  const codes = matchingCodes.length ? matchingCodes : distinct(general, "code");
+  const messages = matchingMessages.length ? matchingMessages : distinct(general, "message");
+  return {
+    code: codes.length === 1 ? codes[0] : "",
+    message: messages.length === 1 ? messages[0] : ""
+  };
+}
+
+function classifySupplierRejectionMessage(message) {
+  const value = String(message || "").trim().toLocaleLowerCase();
+  if (!value) return "رفض المورد الطلب. راجع بيانات الطلب وتواصل مع الدعم إذا احتجت المساعدة.";
+  const phoneContext = /(رقم|هاتف|موبايل|phone|mobile|msisdn|mtn|operator|telefon|numara)/i.test(value);
+  const phoneInvalid = /(غير صحيح|غير صالح|خطأ|لا يتبع|مو تابع|ليس تابع|غير تابع|invalid|incorrect|not valid|does not belong|not belong|wrong|operator mismatch|geçersiz|yanlış|ait değil)/i.test(value);
+  if (phoneContext && phoneInvalid) {
+    return "رقم الهاتف غير صحيح أو لا يتبع لشركة الاتصالات المطلوبة. تحقق من الرقم والشركة ثم أرسل طلباً جديداً.";
+  }
+  if (/(حساب|اشتراك|account|subscriber|customer id)/i.test(value) && /(غير صحيح|غير صالح|خطأ|invalid|incorrect|not found|geçersiz|yanlış)/i.test(value)) {
+    return "بيانات الحساب أو الاشتراك غير صحيحة. تحقق من البيانات قبل إرسال طلب جديد.";
+  }
+  if (/(غير متاح|نفد|غير موجود|not available|unavailable|out of stock|not found|mevcut değil)/i.test(value)) {
+    return "الخدمة أو المنتج غير متاح لدى المورد حالياً. لا تعاود الطلب قبل التأكد من توفره.";
+  }
+  return "رفض المورد الطلب. راجع رقم الهاتف والبيانات المدخلة، وتواصل مع الدعم إذا استمر الرفض.";
+}
+
+function supplierDetailFields(detail) {
+  if (!detail || typeof detail !== "object") return { text: String(detail || ""), diagnostics: {} };
+  const text = String(detail.customerMessage || detail.detail || "");
+  const diagnostics = {};
+  if (detail.code) diagnostics.supplierCode = String(detail.code).slice(0, 80);
+  if (detail.message) diagnostics.supplierMessage = String(detail.message).slice(0, 180);
+  return { text, diagnostics };
+}
+
+function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveOrderId, detail = "") {
+  if (!order) return { missing: true, noOp: true };
+  if (["completed", "rejected"].includes(String(order.status))) {
+    return { noOp: true, terminal: true, status: order.status };
+  }
+  if (order.fulfillment === "api" && order.reservationStatus !== "held") {
+    throw new Error("API supplier order does not have an active wallet reservation.");
+  }
+  const normalized = normalizeSupplierStatus(supplierStatus);
+  const detailFields = supplierDetailFields(detail);
+  if (order.supplierStatus === "accept" && ["wait", "unknown"].includes(normalized)) {
+    return { noOp: true, status: order.status || "processing", accepted: true };
+  }
+  if (normalized === "accept") {
+    const settlement = planOrderSettlement({ ...order, supplierStatus: "accept" }, wallet || {}, "completed");
+    return {
+      noOp: false,
+      orderPatch: {
+        status: "completed",
+        supplierStatus: "accept",
+        supplierStatusDetail: (detailFields.text || "أكد المورد تنفيذ الشحن بنجاح.").slice(0, 300),
+        ...detailFields.diagnostics,
+        reservationStatus: settlement.reservationStatus,
+      },
+      walletPatch: settlement.walletPatch,
+      releaseLock: String(lockActiveOrderId || "") === String(order.id || ""),
+      notify: true,
+      createLedger: settlement.createLedger,
+      capturedAmount: settlement.capturedAmount,
+      status: "completed",
+      completed: true
+    };
+  }
+
+  if (normalized !== "reject") {
+    return {
+      noOp: false,
+      orderPatch: {
+        status: "processing",
+        supplierStatus: normalized,
+        supplierStatusDetail: detailFields.text.slice(0, 300),
+        ...detailFields.diagnostics,
+      },
+      walletPatch: null,
+      releaseLock: false,
+      notify: false
+    };
+  }
+
+  let walletPatch = null;
+  let reservationStatus = order.reservationStatus;
+  if (order.reservationStatus === "held") {
+    if (!wallet) throw new Error("Wallet is missing while releasing a supplier order reservation.");
+    const currency = String(order.currency || "");
+    const amount = Number(order.amount);
+    const held = Number(order.reservedAmount ?? amount);
+    const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+    const current = Number(reservedBalances[currency] || 0);
+    if (!CURRENCIES.has(currency) || !Number.isFinite(amount) || amount <= 0 ||
+        !Number.isFinite(held) || held <= 0 || current + 0.000001 < held) {
+      throw new Error("Wallet reservation does not match the rejected order; manual reconciliation required.");
+    }
+    reservedBalances[currency] = Math.max(0, current - held);
+    walletPatch = { reservedBalances };
+    reservationStatus = "released";
+  }
+  return {
+    noOp: false,
+    orderPatch: {
+      status: "rejected",
+      supplierStatus: "reject",
+      supplierStatusDetail: (detailFields.text || "رفض المورد الطلب.").slice(0, 300),
+      ...detailFields.diagnostics,
+      reservationStatus,
+    },
+    walletPatch,
+    releaseLock: String(lockActiveOrderId || "") === String(order.id || ""),
+    notify: true,
+    status: "rejected",
+    released: reservationStatus === "released"
+  };
+}
+
+function planOrderSettlement(order, wallet = {}, targetStatus) {
+  if (!["completed", "rejected"].includes(targetStatus)) throw new Error("Unsupported terminal order status.");
+  if (!order || ["completed", "rejected"].includes(String(order.status))) throw new Error("Order is already terminal.");
+  if (order.fulfillment === "api") {
+    if (order.reservationStatus !== "held") throw new Error("API supplier order does not have an active wallet reservation.");
+    if (targetStatus === "completed" && order.supplierStatus !== "accept") throw new Error("Only confirmed supplier acceptance can complete an API order.");
+    if (targetStatus === "rejected" && order.supplierStatus !== "reject") throw new Error("Only confirmed supplier rejection can release an API order.");
+  }
+  const currency = String(order.currency || "");
+  const amount = Number(order.amount);
+  if (!CURRENCIES.has(currency) || !Number.isFinite(amount) || amount <= 0) {
+    throw new Error("قيمة الطلب أو عملته غير صالحة.");
+  }
+  const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
+  const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
+  const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
+  let walletChanged = false;
+
+  if (order.reservationStatus === "held") {
+    const held = Number(order.reservedAmount ?? amount);
+    const currentReserved = Number(reservedBalances[currency] || 0);
+    if (!Number.isFinite(held) || held !== amount || currentReserved + 0.000001 < held) {
+      throw new Error("تعذر مطابقة الحجز مع المحفظة. لم يتم تغيير الطلب أو الرصيد.");
+    }
+    reservedBalances[currency] = Math.max(0, currentReserved - held);
+    walletChanged = true;
+  }
+
+  if (targetStatus === "completed") {
+    if ((wallet.walletType || "prepaid") === "prepaid") {
+      if (Number(balances[currency] || 0) + 0.000001 < amount) {
+        throw new Error(order.reservationStatus === "held"
+          ? "الرصيد الفعلي لا يغطي المبلغ المحجوز. أوقفنا الإكمال لحماية الحساب."
+          : "رصيد المستخدم غير كافٍ لإكمال الطلب القديم.");
+      }
+      balances[currency] = Number(balances[currency] || 0) - amount;
+    } else if (wallet.walletType === "postpaid") {
+      const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
+      const limit = Number(wallet.creditLimit || 0);
+      const nextDebt = Number(debts[currency] || 0) + amount;
+      if (limitCurrency !== currency || !Number.isFinite(limit) || !Number.isFinite(nextDebt) || nextDebt > limit + 0.000001) {
+        throw new Error("إكمال الطلب يتجاوز الحد الائتماني.");
+      }
+      debts[currency] = nextDebt;
+    } else throw new Error("نوع المحفظة غير معروف.");
+    walletChanged = true;
+  }
+
+  return {
+    walletPatch: walletChanged ? { balances, debts, reservedBalances } : null,
+    reservationStatus: targetStatus === "completed" ? "captured" :
+      order.reservationStatus === "held" ? "released" : order.reservationStatus,
+    createLedger: targetStatus === "completed",
+    capturedAmount: targetStatus === "completed" ? amount : 0
+  };
+}
+
+
+function istanbulDayKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+function buildSupplierStatusLookup(orderData = {}) {
+  const supplierOrderId = String(orderData.supplierOrderId || "").trim();
+  if (supplierOrderId) return { id: supplierOrderId, useUuid: false };
+  const orderUuid = String(orderData.supplierOrderUuid || "").trim();
+  return orderUuid ? { id: orderUuid, useUuid: true } : null;
+}
+
+function normalizeSupplierParamKey(key) {
+  return String(key || "")
+    .normalize("NFKC")
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+const SUPPLIER_PLAYER_ID_PARAM_KEYS = new Set([
+  "playerid", "userid", "uid",
+  "الايدي", "الاي دي", "معرفاللاعب", "رقماللاعب",
+  "معرفالمستخدم", "رقمالمستخدم"
+].map(normalizeSupplierParamKey));
+
+function isSupplierPlayerIdParam(key) {
+  return SUPPLIER_PLAYER_ID_PARAM_KEYS.has(normalizeSupplierParamKey(key));
+}
+
+function cleanSupplierPlayerIdValue(rawValue) {
+  // Strip a display label, then accept digits only: names and free text are not player IDs.
+  return String(rawValue ?? "").trim().replace(
+    /^(?:USER[ _-]*ID|PLAYER[ _-]*ID|UID|معرف\s*المستخدم|رقم\s*المستخدم|معرف\s*اللاعب|رقم\s*اللاعب|الآ?يدي)\s*[:：=#-]\s*/i,
+    ""
+  ).trim();
+}
+
+function isValidSupplierPlayerId(value) {
+  return /^\d+$/.test(String(value ?? "").trim());
+}
+
+function resolveSupplierPlayerId(target, params = {}) {
+  const explicitTarget = String(target ?? "").trim();
+  if (explicitTarget) {
+    const value = cleanSupplierPlayerIdValue(explicitTarget);
+    return isValidSupplierPlayerId(value) ? value : "";
+  }
+  for (const [key, rawValue] of Object.entries(params || {})) {
+    if (!isSupplierPlayerIdParam(key)) continue;
+    const value = cleanSupplierPlayerIdValue(rawValue);
+    if (isValidSupplierPlayerId(value)) return value;
+  }
+  return "";
+}
+
+function shouldDispatchSupplierOrder(prepared) {
+  return Boolean(prepared && prepared.existing !== true);
+}
+
+export {
+  planWalletReservation,
+  normalizeSupplierStatus,
+  normalizeSupplierResponseStatus,
+  extractSupplierOrderId,
+  extractSupplierResponseDetails,
+  classifySupplierRejectionMessage,
+  planSupplierStatusTransition,
+  planOrderSettlement,
+  shouldDispatchSupplierOrder,
+  resolveSupplierPlayerId,
+  isValidSupplierPlayerId,
+  isSupplierPlayerIdParam,
+  buildSupplierStatusLookup,
+  istanbulDayKey
+};

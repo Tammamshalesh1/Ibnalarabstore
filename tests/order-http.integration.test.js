@@ -264,6 +264,23 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal((await testDb.collection("orders").doc(poorRequestId).get()).exists, false);
     assert.equal((await testDb.collection("wallets").doc(poorCustomer.uid).get()).get("reservedBalances.TRY"), 0);
 
+    // AlayhamCell playerId must be numeric; verify the local route accepts a numeric ID.
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    await testDb.collection("services").doc("numeric-player-id-service").set(makeService({ supplierParams: ["playerId"] }));
+    const numericPlayerRequestId = randomUUID();
+    const numericPlayerResponse = await postOrder(customer, {
+      requestId: numericPlayerRequestId,
+      serviceId: "numeric-player-id-service",
+      quantity: 1,
+      target: "",
+      supplierParams: { playerId: "1720501" }
+    });
+    const numericPlayerBody = await numericPlayerResponse.json();
+    assert.equal(numericPlayerResponse.status, 200, "Numeric playerId must be accepted: " + JSON.stringify(numericPlayerBody));
+    const numericPlayerOrder = await testDb.collection("orders").doc(numericPlayerRequestId).get();
+    assert.equal(numericPlayerOrder.get("supplierParams.playerId"), "1720501");
+    assert.equal(numericPlayerOrder.get("target"), "playerId: 1720501");
+
     // No ALAYHAMCELL_API_TOKEN is present in the child process. The route must
     // preserve the reservation as unknown without making any supplier request.
     assert.equal(process.env.ALAYHAMCELL_API_TOKEN, undefined);

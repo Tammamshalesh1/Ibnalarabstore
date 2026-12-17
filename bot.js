@@ -1,5 +1,6 @@
 const { Telegraf } = require("telegraf");
 const express = require("express");
+const path = require("path");
 const crypto = require("crypto");
 const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
@@ -50,6 +51,13 @@ if (serviceAccountText) {
 const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+
+// Serve catalog artwork directly from this Render service, not Firebase Storage/Firestore.
+app.use("/store-assets", express.static(path.join(__dirname, "public", "images"), {
+  maxAge: "1d",
+  index: false,
+  dotfiles: "deny"
+}));
 
 // Send browser push notifications from the existing Render service. This uses
 // the already-configured Firebase Admin service account; no Firestore listener

@@ -11,6 +11,7 @@ const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierRe
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
+const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
 const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
@@ -465,6 +466,98 @@ async function requireStoreAdmin(req, res, next) {
     return res.status(401).json({ ok: false, error: "Authentication failed." });
   }
 }
+
+function walletAdminCors(req, res, next) {
+  const origin = String(req.headers.origin || "");
+  if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, POST, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+}
+
+async function authenticateWalletAdmin(req, res) {
+  if (!db || firebaseProjectId !== TARGET_FIREBASE_PROJECT_ID) {
+    res.status(503).json({ ok: false, error: "خدمة Firebase غير متاحة أو مرتبطة بمشروع غير صحيح." });
+    return null;
+  }
+  const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    res.status(401).json({ ok: false, error: "يرجى تسجيل الدخول من جديد." });
+    return null;
+  }
+  try {
+    const decoded = await admin.auth().verifyIdToken(match[1]);
+    const profile = await db.collection("users").doc(decoded.uid).get();
+    if (!profile.exists || !["admin", "Admin"].includes(String(profile.get("role") || ""))) {
+      res.status(403).json({ ok: false, error: "هذه العملية متاحة للإدارة فقط." });
+      return null;
+    }
+    return decoded.uid;
+  } catch (err) {
+    const code = String(err.code || err.name || "Error").toLowerCase();
+    console.warn("Wallet administrator authentication failed:", code);
+    res.status(code === "8" || code.includes("resource-exhausted") ? 503 : 401)
+      .json({ ok: false, error: code.includes("resource-exhausted") ? "تعذر التحقق مؤقتاً بسبب حد استخدام Firebase." : "تعذر التحقق من تسجيل الدخول." });
+    return null;
+  }
+}
+
+app.use("/api/admin/wallet-deposit-rates", walletAdminCors);
+app.all("/api/admin/wallet-deposit-rates", async (req, res) => {
+  if (!["GET", "PUT"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  const adminUid = await authenticateWalletAdmin(req, res);
+  if (!adminUid) return;
+  try {
+    const ref = db.collection("settings").doc("walletDepositRates");
+    if (req.method === "GET") {
+      const snap = await ref.get();
+      const rates = normalizeWalletDepositRates(snap.exists ? snap.data() : DEFAULT_WALLET_DEPOSIT_RATES);
+      return res.status(200).json({ ok: true, rates, configured: snap.exists });
+    }
+
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    const values = [Number(body.usdFrom), Number(body.usdToTry), Number(body.sypFrom), Number(body.sypToTry)];
+    if (values.some(value => !Number.isFinite(value) || value <= 0 || value > 1000000000000)) {
+      return res.status(400).json({ ok: false, error: "قيم أسعار الصرف غير صحيحة." });
+    }
+    const rates = { usdFrom: values[0], usdToTry: values[1], sypFrom: values[2], sypToTry: values[3], targetCurrency: "TRY" };
+    await ref.set({ ...rates, updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: adminUid }, { merge: true });
+    return res.status(200).json({ ok: true, rates });
+  } catch (err) {
+    const code = String(err.code || err.name || "Error").toLowerCase();
+    console.error("Wallet deposit rates request failed:", code);
+    return res.status(code === "8" || code.includes("resource-exhausted") ? 503 : 500)
+      .json({ ok: false, error: code.includes("resource-exhausted") ? "بلغ المشروع حد استخدام Firebase مؤقتاً." : "تعذر حفظ إعدادات أسعار الصرف." });
+  }
+});
+
+app.use("/api/admin/deposits", walletAdminCors);
+app.post("/api/admin/deposits/review", async (req, res) => {
+  const adminUid = await authenticateWalletAdmin(req, res);
+  if (!adminUid) return;
+  try {
+    const result = await reviewWalletDeposit({
+      db,
+      admin,
+      requestId: req.body?.requestId,
+      decision: req.body?.decision,
+      adminUid
+    });
+    return res.status(200).json(result);
+  } catch (err) {
+    const code = String(err.code || err.name || "Error").toLowerCase();
+    const status = Number(err.statusCode) || (code === "8" || code.includes("resource-exhausted") ? 503 : 500);
+    console.error("Wallet deposit review failed:", code);
+    return res.status(status).json({
+      ok: false,
+      error: err.statusCode ? err.message : code.includes("resource-exhausted") ? "بلغ المشروع حد استخدام Firebase مؤقتاً. لم يتم اعتماد الإيداع." : "تعذرت مراجعة طلب الإيداع."
+    });
+  }
+});
 
 app.use("/api/admin/services", (req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);

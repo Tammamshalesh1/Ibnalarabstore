@@ -2,27 +2,38 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const app = fs.readFileSync("src/App.tsx", "utf8");
 const firebase = fs.readFileSync("src/firebase.ts", "utf8");
-function has(re, label, source = app) {
-  assert.match(source, re, "Missing UI wiring: " + label);
+const server = fs.readFileSync("../bot.js", "utf8");
+const settlement = fs.readFileSync("../wallet-deposit.cjs", "utf8");
+
+function contains(source, value, label) {
+  assert.ok(source.includes(value), "Missing wallet deposit wiring: " + label);
 }
-has(/id:\s*"walletRates"/, "admin menu item");
-has(/adminTab === "walletRates"/, "wallet rates screen route");
-has(/\["admin",\s*"Admin"\]\.includes\(String\(profile\?\.role/, "support for both admin role spellings");
-has(/walletRateUsdFrom/,"USD source input state");
-has(/walletRateUsdTo/,"USD destination input state");
-has(/walletRateSypFrom/,"SYP source input state");
-has(/walletRateSypTo/,"SYP destination input state");
-has(/walletRateUsdFrom \\|\\| "0".*USD = \\{walletRateUsdTo/,"live USD conversion preview");
-has(/walletRateSypFrom \\|\\| "0".*SYP = \\{walletRateSypTo/,"live SYP conversion preview");
-has(/getDoc\(doc\(db, "settings", "walletDepositRates"\)\)/,"load saved settings");
-has(/setWalletRateUsdFrom\(String\(data\.usdFrom\)\)/,"populate saved USD source value");
-has(/setWalletRateSypFrom\(String\(data\.sypFrom\)\)/,"populate saved SYP source value");
-has(/setDoc\(doc\(db, "settings", "walletDepositRates"\)/,"save settings document");
-has(/updatedAt:\s*serverTimestamp\(\)/,"save timestamp");
-has(/updatedBy:\s*user\.uid/,"save audit user");
-has(/setBusy\(true\)/,"save loading state");
-has(/setError\(/,"validation and error handling");
-has(/setNotice\(/,"save confirmation");
-has(/getFunctions\(app, "europe-west3"\)/,"Functions region export", firebase);
-assert.match(firebase, /export const functions = getFunctions/);
-console.log("PASS: wallet rates admin menu, screen route, role access, four controlled inputs, settings load, save payload, audit fields, loading/error/success UI, and Functions region wiring.");
+
+contains(app, 'id:"walletRates"', "admin menu item");
+contains(app, 'adminTab === "walletRates"', "wallet rates screen route");
+contains(app, '["admin", "Admin"].includes(String(profile?.role || ""))', "both admin role spellings");
+for (const field of ["walletRateUsdFrom", "walletRateUsdTo", "walletRateSypFrom", "walletRateSypTo"]) {
+  contains(app, field, field + " controlled input");
+}
+contains(app, "USD = {walletRateUsdTo", "live USD conversion preview");
+contains(app, "SYP = {walletRateSypTo", "live SYP conversion preview");
+contains(app, "/api/admin/wallet-deposit-rates", "Render rates API");
+contains(app, "/api/admin/deposits/review", "Render deposit review API");
+contains(app, "user.getIdToken()", "Firebase ID token authentication");
+contains(app, 'method: "PUT"', "rates save method");
+contains(app, 'method: "POST"', "deposit review method");
+contains(app, "setBusy(true)", "loading state");
+contains(app, "setError(", "validation and error handling");
+contains(app, "setNotice(", "save and review confirmation");
+assert.doesNotMatch(app, /httpsCallable|firebase\/functions/, "frontend must not call Cloud Functions");
+assert.doesNotMatch(firebase, /getFunctions|export const functions/, "Firebase client must not initialize Functions");
+contains(server, "verifyIdToken(match[1])", "server verifies Firebase ID token");
+contains(server, '["admin", "Admin"].includes(String(profile.get("role") || ""))', "server checks admin role");
+contains(server, "admin.firestore.FieldValue.serverTimestamp()", "server audit timestamp");
+contains(server, "updatedBy: adminUid", "server audit user");
+contains(server, "reviewWalletDeposit({", "server routes approval through transactional settlement");
+contains(settlement, "DEFAULT_WALLET_DEPOSIT_RATES", "safe initial rates");
+contains(settlement, "tx.update(depositRef", "transaction marks request reviewed");
+contains(settlement, "tx.delete(lockRef)", "transaction releases matching pending lock");
+contains(settlement, "walletDepositRate:", "ledger records applied exchange rate");
+console.log("PASS: wallet rates UI uses authenticated Render endpoints; server validates admin access, stores audited rates, and settles deposits transactionally without Firebase Cloud Functions.");

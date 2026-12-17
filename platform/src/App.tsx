@@ -2,8 +2,7 @@ import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { calculateCatalogPrice, calculateOrderPricing, calculateServicePackagePrice } from "../../shared/pricing-core.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
-import { auth, db, firebaseConfig, firebaseVapidKey, functions } from "./firebase";
-import { httpsCallable } from "firebase/functions";
+import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
 import LegalPage from "./LegalPage";
@@ -342,8 +341,29 @@ export default function App() {
       const data = snap.exists() ? snap.data() : {};
       setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
     }).catch(e => console.warn("تعذر تحميل العدادات العامة:", e.message));
-    getDoc(doc(db, "settings", "walletDepositRates")).then(snap => { const data = snap.exists() ? snap.data() : {}; if (Number(data.usdFrom)>0 && Number(data.usdToTry)>0 && Number(data.sypFrom)>0 && Number(data.sypToTry)>0) { setWalletRateUsdFrom(String(data.usdFrom)); setWalletRateUsdTo(String(data.usdToTry)); setWalletRateSypFrom(String(data.sypFrom)); setWalletRateSypTo(String(data.sypToTry)); } }).catch(e => console.warn("تعذر تحميل أسعار صرف المحافظ:",e.message));
   }, []);
+  useEffect(() => {
+    if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return;
+    let active = true;
+    void (async () => {
+      try {
+        const idToken = await user.getIdToken();
+        const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/wallet-deposit-rates", { headers: { Authorization: "Bearer " + idToken } });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) throw new Error(result.error || "تعذر تحميل أسعار صرف المحافظ.");
+        const data = result.rates || {};
+        if (active) {
+          setWalletRateUsdFrom(String(data.usdFrom || 164));
+          setWalletRateUsdTo(String(data.usdToTry || 8190));
+          setWalletRateSypFrom(String(data.sypFrom || 30000));
+          setWalletRateSypTo(String(data.sypToTry || 9080));
+        }
+      } catch (error) {
+        if (active) console.warn("تعذر تحميل أسعار صرف المحافظ:", error instanceof Error ? error.message : error);
+      }
+    })();
+    return () => { active = false; };
+  }, [user, profile?.role]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("ibnalarabstore-theme", theme); } catch {}
@@ -2295,7 +2315,10 @@ export default function App() {
     if (!window.confirm(decision === "approved" ? "اعتماد الإيداع وإضافة المبلغ إلى المحفظة؟" : "هل تريد رفض طلب الإيداع؟")) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await httpsCallable(functions, "adminReviewDeposit")({ requestId: r.id, decision });
+      const idToken = await user!.getIdToken();
+      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/deposits/review", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + idToken }, body: JSON.stringify({ requestId: r.id, decision }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw new Error(result.error || "تعذرت مراجعة طلب الإيداع.");
       try {
         await sendNotificationEvent(user!, "deposit-status", { requestId: r.id });
       } catch (notificationError) {
@@ -3101,7 +3124,7 @@ export default function App() {
          <h3>سعر صرف المحافظ</h3>
          <section className="page-card">
            <p className="muted">هذه الأسعار مستقلة عن أسعار صرف العملات العامة، وتُستخدم فقط عند اعتماد الإيداعات. يتم تحويل USD وSYP إلى TRY، بينما يضاف إيداع TRY كما هو.</p>
-           <form onSubmit={async e => { e.preventDefault(); if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return; const values = [Number(walletRateUsdFrom), Number(walletRateUsdTo), Number(walletRateSypFrom), Number(walletRateSypTo)]; if (values.some(n => !Number.isFinite(n) || n <= 0 || n > 1000000000000)) { setError("أدخل قيماً موجبة وصحيحة."); return; } setBusy(true); setError(""); setNotice(""); try { await setDoc(doc(db, "settings", "walletDepositRates"), { usdFrom: values[0], usdToTry: values[1], sypFrom: values[2], sypToTry: values[3], targetCurrency: "TRY", updatedAt: serverTimestamp(), updatedBy: user.uid }); setNotice("تم حفظ أسعار صرف المحافظ، وستُطبق عند اعتماد طلبات الإيداع."); } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ الأسعار."); } finally { setBusy(false); } }}>
+           <form onSubmit={async e => { e.preventDefault(); if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return; const values = [Number(walletRateUsdFrom), Number(walletRateUsdTo), Number(walletRateSypFrom), Number(walletRateSypTo)]; if (values.some(n => !Number.isFinite(n) || n <= 0 || n > 1000000000000)) { setError("أدخل قيماً موجبة وصحيحة."); return; } setBusy(true); setError(""); setNotice(""); try { const idToken = await user.getIdToken(); const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/wallet-deposit-rates", { method: "PUT", headers: { "Content-Type": "application/json", Authorization: "Bearer " + idToken }, body: JSON.stringify({ usdFrom: values[0], usdToTry: values[1], sypFrom: values[2], sypToTry: values[3] }) }); const result = await response.json().catch(() => ({})); if (!response.ok || !result.ok) throw new Error(result.error || "تعذر حفظ أسعار الصرف."); setNotice("تم حفظ أسعار صرف المحافظ، وستُطبق عند اعتماد طلبات الإيداع."); } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ الأسعار."); } finally { setBusy(false); } }}>
              <h4>الدولار الأمريكي إلى الليرة التركية</h4>
              <div className="two"><label>المبلغ المرسل بالدولار<input type="number" min="0.01" step="0.01" value={walletRateUsdFrom} onChange={e => setWalletRateUsdFrom(e.target.value)} required /></label><label>المبلغ المضاف بالليرة التركية<input type="number" min="0.01" step="0.01" value={walletRateUsdTo} onChange={e => setWalletRateUsdTo(e.target.value)} required /></label></div>
              <p className="muted">معاينة التحويل: {walletRateUsdFrom || "0"} USD = {walletRateUsdTo || "0"} TRY</p>

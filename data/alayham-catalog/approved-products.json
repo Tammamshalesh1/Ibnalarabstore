@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-16T06:39:43.329Z",
+  "updatedAt": "2026-12-17T17:53:43.486Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 20
@@ -3175,30 +3175,6 @@
       "qtyValues": {
         "min": "5000",
         "max": "1000000"
-      },
-      "storeCategory": "تطبيقات الدردشة"
-    },
-    {
-      "id": "1325",
-      "providerProductId": "1325",
-      "name": "FANCY LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": 0.00273730456132,
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.003285,
-      "profitPercent": 20,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشة"
     },

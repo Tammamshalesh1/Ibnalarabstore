@@ -2,7 +2,8 @@ import { planOrderSettlement } from "../../order-lifecycle.cjs";
 import { calculateCatalogPrice, calculateOrderPricing, calculateServicePackagePrice } from "../../shared/pricing-core.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
-import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
+import { auth, db, firebaseConfig, firebaseVapidKey, functions } from "./firebase";
+import { httpsCallable } from "firebase/functions";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { getCategoryArtwork } from "./categoryArtwork";
 import LegalPage from "./LegalPage";
@@ -155,7 +156,7 @@ export default function App() {
   const [supplierParamValues, setSupplierParamValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog" | "categories" | "store">("services");
+  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog" | "categories" | "store" | "walletRates">("services");
   const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
   const [apiServiceMarkupOverrides, setApiServiceMarkupOverrides] = useState<Record<string, string>>({});
   const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
@@ -198,6 +199,10 @@ export default function App() {
   const [rateTry, setRateTry] = useState("40");
   const [rateSyp, setRateSyp] = useState("12000");
   const [newName, setNewName] = useState("");
+  const [walletRateUsdFrom, setWalletRateUsdFrom] = useState("164");
+  const [walletRateUsdTo, setWalletRateUsdTo] = useState("8190");
+  const [walletRateSypFrom, setWalletRateSypFrom] = useState("30000");
+  const [walletRateSypTo, setWalletRateSypTo] = useState("9080");
   const [newCategory, setNewCategory] = useState("شحن ألعاب");
   const [newPrice, setNewPrice] = useState("0");
   const [newPackageQuantity, setNewPackageQuantity] = useState("500");
@@ -337,6 +342,7 @@ export default function App() {
       const data = snap.exists() ? snap.data() : {};
       setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
     }).catch(e => console.warn("تعذر تحميل العدادات العامة:", e.message));
+    getDoc(doc(db, "settings", "walletDepositRates")).then(snap => { const data = snap.exists() ? snap.data() : {}; if (Number(data.usdFrom)>0 && Number(data.usdToTry)>0 && Number(data.sypFrom)>0 && Number(data.sypToTry)>0) { setWalletRateUsdFrom(String(data.usdFrom)); setWalletRateUsdTo(String(data.usdToTry)); setWalletRateSypFrom(String(data.sypFrom)); setWalletRateSypTo(String(data.sypToTry)); } }).catch(e => console.warn("تعذر تحميل أسعار صرف المحافظ:",e.message));
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -2289,46 +2295,7 @@ export default function App() {
     if (!window.confirm(decision === "approved" ? "اعتماد الإيداع وإضافة المبلغ إلى المحفظة؟" : "هل تريد رفض طلب الإيداع؟")) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await runTransaction(db, async tx => {
-        const depositRef = doc(db, "depositRequests", r.id);
-        const depositSnap = await tx.get(depositRef);
-        const lockRef = doc(db, "depositLocks", r.userId);
-        const lockSnap = await tx.get(lockRef);
-        if (!depositSnap.exists() || depositSnap.data().status !== "pending") throw new Error("تمت مراجعة الطلب مسبقاً أو لم يعد موجوداً.");
-        const deposit = depositSnap.data();
-        const statsRef = doc(db, "publicStats", "daily");
-        const statsSnap = decision === "approved" ? await tx.get(statsRef) : null;
-        if (decision === "approved") {
-          const walletRef = doc(db, "wallets", deposit.userId);
-          const walletSnap = await tx.get(walletRef);
-          const wallet = walletSnap.exists() ? walletSnap.data() : {};
-          const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-          const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-          const amount = Number(deposit.amount);
-          const debtBefore = Number(debts[deposit.currency] || 0);
-          const balanceBefore = Number(balances[deposit.currency] || 0);
-          const paid = (wallet.walletType || "prepaid") === "postpaid" ? Math.min(debtBefore, amount) : 0;
-          const remainder = amount - paid;
-          if (paid > 0) debts[deposit.currency] = debtBefore - paid;
-          if (remainder > 0) balances[deposit.currency] = balanceBefore + remainder;
-          const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
-          const sameDay = previousStats.dateKey === istanbulDayKey();
-          tx.set(statsRef, { dateKey: istanbulDayKey(), deposits: (sameDay ? Number(previousStats.deposits || 0) : 0) + 1, shipments: sameDay ? Number(previousStats.shipments || 0) : 0 });
-          tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
-          if (paid > 0) {
-            const paymentRef = doc(collection(db, "walletTransactions"));
-            tx.set(paymentRef, { userId: deposit.userId, type: "payment", amount: -paid, currency: deposit.currency, description: "سداد دين من دفعة العميل", displayId: deposit.displayId ?? r.displayId ?? r.id, amountAppliedToDebt: paid, balanceBefore, balanceAfter: balanceBefore, debtBefore, debtAfter: debtBefore - paid, relatedRequestId: r.id, createdAt: serverTimestamp(), createdBy: user!.uid });
-          }
-          if (remainder > 0) {
-            const ledgerRef = doc(collection(db, "walletTransactions"));
-            tx.set(ledgerRef, { userId: deposit.userId, type: "deposit", amount: remainder, currency: deposit.currency, description: "رصيد متبقٍ بعد تسديد الدين", displayId: deposit.displayId ?? r.displayId, balanceBefore, balanceAfter: balanceBefore + remainder, debtBefore: debtBefore - paid, debtAfter: debtBefore - paid, relatedRequestId: r.id, createdAt: serverTimestamp(), createdBy: user!.uid });
-          }
-        }
-        tx.update(depositRef, { status: decision, reviewedAt: serverTimestamp(), reviewedBy: user!.uid });
-        if (lockSnap.exists() && lockSnap.data().requestId === r.id) tx.delete(lockRef);
-        const notificationRef = doc(collection(db, "users", deposit.userId, "notifications"));
-        tx.set(notificationRef, { title: decision === "approved" ? "تمت الموافقة على الإيداع" : "تم رفض طلب الإيداع", message: "طلب الإيداع " + r.id + " بقيمة " + money(Number(deposit.amount), String(deposit.currency)) + (decision === "approved" ? " تمت الموافقة عليه وتحديث المحفظة." : " تم رفضه. راجع الإدارة عند الحاجة."), kind: "deposit_" + decision, read: false, createdAt: serverTimestamp() });
-      });
+      await httpsCallable(functions, "adminReviewDeposit")({ requestId: r.id, decision });
       try {
         await sendNotificationEvent(user!, "deposit-status", { requestId: r.id });
       } catch (notificationError) {
@@ -3018,8 +2985,8 @@ export default function App() {
     <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.deposits.toLocaleString("ar") : "٠"}</strong><small>عملية إيداع معتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.shipments.toLocaleString("ar") : "٠"}</strong><small>عملية شحن مكتملة</small></div></article></div></section>
     <div className="shipping-marquee" role="region" aria-label="إعلان التواصل والطلب"><div className="shipping-marquee-track"><span>وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">+905366303897</a></span><span aria-hidden="true">وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" tabIndex={-1} aria-hidden="true">+905366303897</a></span></div></div>
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{profile?.role === "admin" && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
-    {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{profile?.role === "admin" ? <>
-        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"services",label:"إدارة الخدمات",icon:"▦"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"apiPricing",label:"تسعير API والأرباح",icon:"٪"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسالة لجميع المستخدمين",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
+    {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) ? <>
+        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"services",label:"إدارة الخدمات",icon:"▦"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"apiPricing",label:"تسعير API والأرباح",icon:"٪"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسالة لجميع المستخدمين",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
         <button className={adminTab==="store"?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab("store");setCustomerPage("home");setActiveCategory("");setSelected("");setMenuOpen(false);}}><span>دخول إلى المتجر</span><b>🏪</b></button>
       </> : <>
         {([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"favorites",label:"خدماتي المفضلة",icon:"♥"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"},{id:"about",label:"من نحن",icon:"ⓘ"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}
@@ -3128,6 +3095,23 @@ export default function App() {
              <p className="muted">سعر 1 USD = {rateTry || "—"} TRY · {rateSyp || "—"} SYP. ويمكن حساب سعر الليرة التركية مقابل السورية من هذين السعرين.</p>
              {exchangeRates?.updatedAt && <p className="muted">آخر تحديث محفوظ. لن تتغير سجلات العمليات السابقة عند تعديل الأسعار.</p>}
              <button disabled={busy}>حفظ أسعار الصرف</button>
+           </form>
+         </section>
+       </> : ["admin", "Admin"].includes(String(profile?.role || "")) && adminTab === "walletRates" ? <>
+         <h3>سعر صرف المحافظ</h3>
+         <section className="page-card">
+           <p className="muted">هذه الأسعار مستقلة عن أسعار صرف العملات العامة، وتُستخدم فقط عند اعتماد الإيداعات. يتم تحويل USD وSYP إلى TRY، بينما يضاف إيداع TRY كما هو.</p>
+           <form onSubmit={async e => { e.preventDefault(); if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return; const values = [Number(walletRateUsdFrom), Number(walletRateUsdTo), Number(walletRateSypFrom), Number(walletRateSypTo)]; if (values.some(n => !Number.isFinite(n) || n <= 0 || n > 1000000000000)) { setError("أدخل قيماً موجبة وصحيحة."); return; } setBusy(true); setError(""); setNotice(""); try { await setDoc(doc(db, "settings", "walletDepositRates"), { usdFrom: values[0], usdToTry: values[1], sypFrom: values[2], sypToTry: values[3], targetCurrency: "TRY", updatedAt: serverTimestamp(), updatedBy: user.uid }); setNotice("تم حفظ أسعار صرف المحافظ، وستُطبق عند اعتماد طلبات الإيداع."); } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ الأسعار."); } finally { setBusy(false); } }}>
+             <h4>الدولار الأمريكي إلى الليرة التركية</h4>
+             <div className="two"><label>المبلغ المرسل بالدولار<input type="number" min="0.01" step="0.01" value={walletRateUsdFrom} onChange={e => setWalletRateUsdFrom(e.target.value)} required /></label><label>المبلغ المضاف بالليرة التركية<input type="number" min="0.01" step="0.01" value={walletRateUsdTo} onChange={e => setWalletRateUsdTo(e.target.value)} required /></label></div>
+             <p className="muted">معاينة التحويل: {walletRateUsdFrom || "0"} USD = {walletRateUsdTo || "0"} TRY</p>
+             <hr />
+             <h4>الليرة السورية إلى الليرة التركية</h4>
+             <div className="two"><label>المبلغ المرسل بالليرة السورية<input type="number" min="0.01" step="0.01" value={walletRateSypFrom} onChange={e => setWalletRateSypFrom(e.target.value)} required /></label><label>المبلغ المضاف بالليرة التركية<input type="number" min="0.01" step="0.01" value={walletRateSypTo} onChange={e => setWalletRateSypTo(e.target.value)} required /></label></div>
+             <p className="muted">معاينة التحويل: {walletRateSypFrom || "0"} SYP = {walletRateSypTo || "0"} TRY</p>
+             <hr />
+             <p className="muted">يُحفظ المبلغ الأصلي والعملة والمبلغ المحوّل وسعر التحويل في سجل المحفظة. تعديل الأسعار لا يغيّر الإيداعات السابقة.</p>
+             <button disabled={busy}>حفظ سعر صرف المحافظ</button>
            </form>
          </section>
        </> : profile?.role === "admin" && adminTab === "announcements" ? <>

@@ -119,6 +119,10 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
     const depositSnap = await tx.get(depositRef);
     if (!depositSnap.exists) throw new HttpsError("not-found", "طلب الإيداع غير موجود.");
     const deposit = depositSnap.data()!;
+    const lockRef = db.collection("depositLocks").doc(String(deposit.userId || ""));
+    const lockSnap = await tx.get(lockRef);
+    const statsRef = db.collection("publicStats").doc("daily");
+    const statsSnap = decision === "approved" ? await tx.get(statsRef) : null;
     if (deposit.status !== "pending") throw new HttpsError("failed-precondition", "تمت مراجعة هذا الطلب مسبقاً.");
     const uid = String(deposit.userId || "");
     const amount = Number(deposit.amount);
@@ -128,31 +132,64 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
     }
     if (decision === "approved") {
       const walletRef = db.collection("wallets").doc(uid);
-      const walletSnap = await tx.get(walletRef);
+      const ratesRef = db.collection("settings").doc("walletDepositRates");
+      const [walletSnap, ratesSnap] = await Promise.all([tx.get(walletRef), tx.get(ratesRef)]);
       const wallet = walletSnap.data() || {};
+      const rates = ratesSnap.data() || {};
       const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
       const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-      if ((wallet.walletType || "prepaid") === "postpaid") {
-        const due = Number(debts[currency as keyof typeof debts] || 0);
-        const paid = Math.min(due, amount);
-        debts[currency as keyof typeof debts] = due - paid;
-        balances[currency as keyof typeof balances] = Number(balances[currency as keyof typeof balances] || 0) + (amount - paid);
-      } else {
-        balances[currency as keyof typeof balances] = Number(balances[currency as keyof typeof balances] || 0) + amount;
+      let creditedAmount = amount;
+      if (currency === "USD") {
+        if (!(Number(rates.usdFrom) > 0) || !(Number(rates.usdToTry) > 0)) throw new HttpsError("failed-precondition", "سعر تحويل الدولار غير مضبوط.");
+        creditedAmount = amount * Number(rates.usdToTry) / Number(rates.usdFrom);
+      } else if (currency === "SYP") {
+        if (!(Number(rates.sypFrom) > 0) || !(Number(rates.sypToTry) > 0)) throw new HttpsError("failed-precondition", "سعر تحويل الليرة السورية غير مضبوط.");
+        creditedAmount = amount * Number(rates.sypToTry) / Number(rates.sypFrom);
       }
+      creditedAmount = Math.round((creditedAmount + Number.EPSILON) * 100) / 100;
+      if (!Number.isFinite(creditedAmount) || creditedAmount <= 0) throw new HttpsError("failed-precondition", "قيمة الرصيد الناتج غير صالحة.");
+      const balanceBefore = Number(balances.TRY || 0);
+      const due = Number(debts.TRY || 0);
+      const paid = (wallet.walletType || "prepaid") === "postpaid" ? Math.min(due, creditedAmount) : 0;
+      const remainder = creditedAmount - paid;
+      debts.TRY = due - paid;
+      balances.TRY = Number(balances.TRY || 0) + remainder;
       tx.set(walletRef, {
         walletType: wallet.walletType || "prepaid",
         creditLimit: Number(wallet.creditLimit || 0),
         creditLimitCurrency: wallet.creditLimitCurrency || "TRY",
         balances, debts, updatedAt: FieldValue.serverTimestamp()
       }, { merge: true });
-      const ledgerRef = db.collection("walletTransactions").doc();
-      tx.set(ledgerRef, {
-        userId: uid, type: "deposit", amount, currency,
-        description: "اعتماد طلب إيداع", relatedRequestId: requestId,
-        createdAt: FieldValue.serverTimestamp(), createdBy: request.auth!.uid
-      });
+      if (paid > 0) {
+        const paymentRef = db.collection("walletTransactions").doc();
+        tx.set(paymentRef, {
+          userId: uid, type: "payment", amount: -paid, currency: "TRY",
+          description: "سداد دين من إيداع المحفظة بعد تحويل العملة", amountAppliedToDebt: paid,
+          balanceBefore, balanceAfter: balanceBefore, debtBefore: due, debtAfter: due - paid,
+          relatedRequestId: requestId, createdAt: FieldValue.serverTimestamp(), createdBy: request.auth!.uid
+        });
+      }
+      if (remainder > 0) {
+        const ledgerRef = db.collection("walletTransactions").doc();
+        tx.set(ledgerRef, {
+          userId: uid, type: "deposit", amount: remainder, currency: "TRY",
+          sourceAmount: amount, sourceCurrency: currency, creditedAmount,
+          walletDepositRate: currency === "USD" ? { from: rates.usdFrom, toTry: rates.usdToTry } : currency === "SYP" ? { from: rates.sypFrom, toTry: rates.sypToTry } : { from: 1, toTry: 1 },
+          description: "شحن محفظة بعد تحويل عملة الإيداع", balanceBefore, balanceAfter: balanceBefore + remainder,
+          debtBefore: due - paid, debtAfter: due - paid, relatedRequestId: requestId,
+          createdAt: FieldValue.serverTimestamp(), createdBy: request.auth!.uid
+        });
+      }
     }
+    if (lockSnap.exists && lockSnap.data()?.requestId === requestId) tx.delete(lockRef);
+    if (decision === "approved") {
+      const dateKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      const previous = statsSnap?.exists ? statsSnap.data() : {};
+      const sameDay = previous?.dateKey === dateKey;
+      tx.set(statsRef, { dateKey, deposits: (sameDay ? Number(previous?.deposits || 0) : 0) + 1, shipments: sameDay ? Number(previous?.shipments || 0) : 0 }, { merge: true });
+    }
+    const notificationRef = db.collection("users").doc(String(deposit.userId)).collection("notifications").doc();
+    tx.set(notificationRef, { title: decision === "approved" ? "تمت الموافقة على الإيداع" : "تم رفض طلب الإيداع", message: decision === "approved" ? "تم اعتماد طلب الإيداع وتحديث رصيد محفظتك." : "تم رفض طلب الإيداع.", kind: "deposit_" + decision, read: false, createdAt: FieldValue.serverTimestamp() });
     tx.update(depositRef, {
       status: decision,
       reviewedAt: FieldValue.serverTimestamp(),

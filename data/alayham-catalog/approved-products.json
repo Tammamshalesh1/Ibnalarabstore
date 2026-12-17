@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-17T17:54:35.357Z",
+  "updatedAt": "2026-12-17T22:23:54.852Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 0
@@ -2168,7 +2168,8 @@
         "min": "1000",
         "max": "500000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "1099",
@@ -2240,7 +2241,8 @@
         "min": "1000",
         "max": "600000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "1187",
@@ -2696,7 +2698,8 @@
         "min": "2000",
         "max": "500000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "1304",
@@ -2840,7 +2843,8 @@
         "min": "10000",
         "max": "8400000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "1347",
@@ -3032,7 +3036,8 @@
         "min": "1000",
         "max": "250000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "1320",
@@ -3080,7 +3085,8 @@
         "min": "500",
         "max": "500000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "1328",
@@ -3200,7 +3206,8 @@
         "min": "10000",
         "max": "500000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "1348",
@@ -3464,7 +3471,8 @@
         "min": "1000",
         "max": "500000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "1380",
@@ -4475,7 +4483,8 @@
         "min": "25000",
         "max": "5000000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "5294",
@@ -4499,7 +4508,8 @@
         "min": "10000",
         "max": "5000000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "5295",
@@ -4907,7 +4917,8 @@
         "min": "1000",
         "max": "500000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": true
     },
     {
       "id": "6079",
@@ -5557,7 +5568,8 @@
       "qtyValues": {
         "min": 1,
         "max": "1"
-      }
+      },
+      "pricePending": true
     },
     {
       "id": "1586",

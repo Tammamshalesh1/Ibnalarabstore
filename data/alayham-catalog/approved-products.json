@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-18T14:08:50.044Z",
+  "updatedAt": "2026-12-18T14:16:49.889Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -2081,10 +2081,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.005717,
+      "supplierPrice": 0.005706,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006289,
+      "customerPrice": 0.006277,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -2096,7 +2096,8 @@
         "min": "10000",
         "max": "5000000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": false
     },
     {
       "id": "1294",
@@ -5866,10 +5867,10 @@
       "nameAr": "",
       "category": "PUBG GLOBAL",
       "imageUrl": "",
-      "supplierPrice": 2345.046269,
+      "supplierPrice": 2351.023253,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 2579.550896,
+      "customerPrice": 2586.125578,
       "profitPercent": 10,
       "available": true,
       "productType": "package",
@@ -5880,7 +5881,8 @@
       "qtyValues": {
         "min": 1,
         "max": "1"
-      }
+      },
+      "pricePending": false
     },
     {
       "id": "1291",

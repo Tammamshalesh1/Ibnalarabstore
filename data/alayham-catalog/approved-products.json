@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-18T15:53:50.558Z",
+  "updatedAt": "2026-12-18T15:56:50.589Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -5541,10 +5541,10 @@
       "nameAr": "",
       "category": "FREE FIRE",
       "imageUrl": "",
-      "supplierPrice": 46.427081,
+      "supplierPrice": 46.966931,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 51.069789,
+      "customerPrice": 51.663624,
       "profitPercent": 10,
       "available": true,
       "productType": "package",
@@ -5556,7 +5556,7 @@
         "min": 1,
         "max": "1"
       },
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1584",
@@ -5565,10 +5565,10 @@
       "nameAr": "",
       "category": "FREE FIRE",
       "imageUrl": "",
-      "supplierPrice": 228.896307,
+      "supplierPrice": 232.135405,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 251.785938,
+      "customerPrice": 255.348946,
       "profitPercent": 10,
       "available": true,
       "productType": "package",
@@ -5580,7 +5580,7 @@
         "min": 1,
         "max": "1"
       },
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1586",

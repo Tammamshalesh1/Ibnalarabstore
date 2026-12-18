@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-18T00:40:04.270Z",
+  "updatedAt": "2026-12-18T08:00:40.870Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -3208,7 +3208,7 @@
         "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1348",

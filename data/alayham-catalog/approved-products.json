@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-18T19:25:50.398Z",
+  "updatedAt": "2026-12-18T19:37:50.620Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -1913,10 +1913,10 @@
       "nameAr": "",
       "category": "Balances Department",
       "imageUrl": "",
-      "supplierPrice": 0.35819,
+      "supplierPrice": 0.369257,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.394009,
+      "customerPrice": 0.406183,
       "profitPercent": 10,
       "available": true,
       "productType": "specificPackage",
@@ -1976,7 +1976,8 @@
         "6000",
         "7200"
       ],
-      "storeCategory": "رصيد MTN"
+      "storeCategory": "رصيد MTN",
+      "pricePending": false
     },
     {
       "id": "1261",
@@ -5493,10 +5494,10 @@
       "nameAr": "",
       "category": "Balances Department",
       "imageUrl": "",
-      "supplierPrice": 0.358136,
+      "supplierPrice": 0.369257,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.39395,
+      "customerPrice": 0.406183,
       "profitPercent": 10,
       "available": true,
       "productType": "specificPackage",
@@ -5536,7 +5537,8 @@
         "2115.38",
         "2403.84"
       ],
-      "storeCategory": "syriatel رصيد"
+      "storeCategory": "syriatel رصيد",
+      "pricePending": false
     },
     {
       "id": "1580",

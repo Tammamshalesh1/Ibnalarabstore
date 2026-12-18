@@ -2644,10 +2644,14 @@ async function runFacebookAutoPublisherTick() {
       facebookSubcode: err.facebookSubcode ?? null,
       facebookType: redactDiagnosticText(err.facebookType || "", 100) || null,
       message: redactDiagnosticText(err.facebookMessage || err.message || "Unknown error", 400),
+      manusDiagnostics: err.diagnostics && typeof err.diagnostics === "object" ? err.diagnostics : null,
       stack: redactDiagnosticText(err.stack || "", 1200)
     }));
     try {
-      await notifyFacebookAutoPublisher("⚠️ تعذّر إنشاء أو نشر المنشور في هذه الفترة. المرحلة: " + diagnosticStage + ". راجع سجل Render. لم تتم إعادة المحاولة في نفس الموعد لتجنب التكرار.");
+      const failureNotice = diagnosticStage === "ai_content_generation"
+        ? "⚠️ لم يكتمل توليد منشور فيسبوك من Manus خلال مهلة الانتظار الموسّعة. لم أرسل مهمة إنشاء ثانية لنفس الموعد حتى لا تتكرر المهمة أو تُحتسب مرتين؛ سيستمر الجدول تلقائياً في الموعد التالي."
+        : "⚠️ تعذّر نشر منشور فيسبوك. المرحلة: " + diagnosticStage + ". راجع سجل Render قبل أي إعادة محاولة لتجنب نشر نسخة مكررة.";
+      await notifyFacebookAutoPublisher(failureNotice);
     } catch (notifyError) {
       console.warn("Could not notify administrator about Facebook auto-publishing failure:", notifyError.code || notifyError.message);
     }

@@ -228,8 +228,9 @@ async function readJsonResponse(response) {
 async function requestManusTask({
   apiKey, messages, fetchImpl,
   sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
-  pollIntervalMs = 2000,
-  maxWaitMs = 150000
+  // Manus can take several minutes on Arabic content; keep polling the same task instead of creating duplicates.
+  pollIntervalMs = 5000,
+  maxWaitMs = 10 * 60 * 1000
 }) {
   const endpoint = "https://api.manus.ai";
   let lastHttpStatus = null;
@@ -468,8 +469,9 @@ async function generateUniqueFacebookPost({
   manusApiKey = process.env.MANUS_API_KEY,
   fetchImpl = globalThis.fetch,
   sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)),
-  pollIntervalMs = 2000,
-  maxWaitMs = 150000
+  // Manus can take several minutes on Arabic content; keep polling the same task instead of creating duplicates.
+  pollIntervalMs = 5000,
+  maxWaitMs = 10 * 60 * 1000
 }) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this Node.js runtime.");
   if (!manusApiKey) throw new Error("Manus credentials are not configured; set MANUS_API_KEY in Render.");

@@ -1,0 +1,1603 @@
+{
+  "note": "Locally stored app/service artwork. Original brand assets are preferred where available; additional exact-name product artwork sourced from Tech Lab product cards. All images are bundled locally; no supplier API image URLs are used.",
+  "assets": [
+    {
+      "file": "bigo-live.png",
+      "matches": [
+        "BIGO LIVE"
+      ],
+      "source": "https://apps.apple.com/my/app/bigo-live-live-stream-go-live/id1077137248"
+    },
+    {
+      "file": "mico.png",
+      "matches": [
+        "MICO"
+      ],
+      "source": "https://apps.apple.com/gb/app/mico-make-friends-go-live/id908023218"
+    },
+    {
+      "file": "yaahlan.png",
+      "matches": [
+        "YAAHLAN CHAT"
+      ],
+      "source": "https://apps.apple.com/gb/app/yaahlan/id6448329713"
+    },
+    {
+      "file": "ahlan-chat.png",
+      "matches": [
+        "AHLAN CHAT"
+      ],
+      "source": "https://joygames.shop/categories/983533/ahlan-chat-id"
+    },
+    {
+      "file": "yalla-ludo.png",
+      "matches": [
+        "Yalla Ludo"
+      ],
+      "source": "https://testflight.apple.com/join/MVaIYlGT"
+    },
+    {
+      "file": "hago.png",
+      "matches": [
+        "HAGO"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.yy.hiyo"
+    },
+    {
+      "file": "nimo-tv.png",
+      "matches": [
+        "Nimo TV"
+      ],
+      "source": "https://vn.my-best.com/36909"
+    },
+    {
+      "file": "sugo.png",
+      "matches": [
+        "SUGO"
+      ],
+      "source": "https://apps.apple.com/jp/app/sugo/id1574436604"
+    },
+    {
+      "file": "poppo-live.png",
+      "matches": [
+        "Poppo Live"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.baitu.qingshu"
+    },
+    {
+      "file": "mtn.png",
+      "matches": [
+        "MTN"
+      ],
+      "source": "https://al-nadha.com/wp-content/uploads/2021/01/Units.png",
+      "crop": "upper half of MTN/Syriatel reference"
+    },
+    {
+      "file": "syriatel.png",
+      "matches": [
+        "SYRIATEL"
+      ],
+      "source": "https://al-nadha.com/wp-content/uploads/2021/01/Units.png",
+      "crop": "lower half of MTN/Syriatel reference"
+    },
+    {
+      "file": "likee.png",
+      "matches": [
+        "LIKEE LIVE"
+      ],
+      "source": "https://play.google.com/store/apps/details?hl=en_US&id=video.like"
+    },
+    {
+      "file": "yoho.png",
+      "matches": [
+        "YOHO WAKA"
+      ],
+      "source": "https://apps.apple.com/bo/app/yoho-group-voice-chat/id1509635224"
+    },
+    {
+      "file": "toptop.png",
+      "matches": [
+        "TOPTOP CHAT"
+      ],
+      "source": "https://www.toptop.net/share_app_ar.html"
+    },
+    {
+      "file": "haya.jpg",
+      "matches": [
+        "HAYA CHAT"
+      ],
+      "source": "https://appadvice.com/app/haya-voice-live-chat/1465199336"
+    },
+    {
+      "file": "migo-live.png",
+      "matches": [
+        "MIGO LIVE"
+      ],
+      "source": "https://apps.apple.com/us/app/migo-live-voice-video-room/id1527968011"
+    },
+    {
+      "file": "soyo.png",
+      "matches": [
+        "SOYO"
+      ],
+      "source": "https://www.rustore.ru/catalog/app/com.haflla.soulu"
+    },
+    {
+      "file": "chamet.png",
+      "matches": [
+        "CHAMET"
+      ],
+      "source": "https://kr.memuplay.com/how-to-use-chamet-live-video-chat-on-pc.html"
+    },
+    {
+      "file": "uplive.png",
+      "matches": [
+        "UP LIVE"
+      ],
+      "source": "https://tw.my-best.com/116301"
+    },
+    {
+      "file": "kwai.jpg",
+      "matches": [
+        "KWAI LIVE"
+      ],
+      "source": "https://play.google.com/store/apps/details?hl=en-US&id=com.kwai.video"
+    },
+    {
+      "file": "asha-live.png",
+      "matches": [
+        "ASHA LIVE"
+      ],
+      "source": "https://play.google.com/store/apps/details?hl=en_US&id=com.helmsmanintl.migao"
+    },
+    {
+      "file": "mango-live.jpg",
+      "matches": [
+        "MANGO LIVE"
+      ],
+      "source": "https://news.bittopup.com/news/mango-live-diamonds-2026-compare-packages-save-30"
+    },
+    {
+      "file": "liveme.png",
+      "matches": [
+        "LIVEME"
+      ],
+      "source": "https://apps.apple.com/de/app/liveme-live-stream-go-live/id1089836344"
+    },
+    {
+      "file": "jaco.png",
+      "matches": [
+        "JACO"
+      ],
+      "source": "https://cardsworldsa.com/jaco-live/p360309273"
+    },
+    {
+      "file": "catalog-1star-chat.jpg",
+      "matches": [
+        "1STAR CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/img_6a3045525e3eb.jpg"
+    },
+    {
+      "file": "catalog-4fun-chat.jpg",
+      "matches": [
+        "4FUN CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/img_6a3046509a121.jpg"
+    },
+    {
+      "file": "catalog-4party-chat.jpg",
+      "matches": [
+        "4PARTY CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/img_6a309027f278f.jpg"
+    },
+    {
+      "file": "catalog-allo-chat.jpg",
+      "matches": [
+        "ALLO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/img_6a3090e1522f6.jpg"
+    },
+    {
+      "file": "catalog-amisu-party.jpg",
+      "matches": [
+        "AMISU PARTY"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/img_6a3091eb0ca8e.jpg"
+    },
+    {
+      "file": "catalog-aria-chat.jpg",
+      "matches": [
+        "ARIA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/img_6a30932a8ad1b.jpg"
+    },
+    {
+      "file": "catalog-arza-live.jpg",
+      "matches": [
+        "ARZA LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/img_6a30936427d3d.jpg"
+    },
+    {
+      "file": "catalog-ayome-chat.png",
+      "matches": [
+        "AYOME CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/AYOME CHAT.png"
+    },
+    {
+      "file": "catalog-azal-live.png",
+      "matches": [
+        "AZAL LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/AZAL LIVE.png"
+    },
+    {
+      "file": "catalog-beela-chat.png",
+      "matches": [
+        "BEELA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/BEELA CHAT.png"
+    },
+    {
+      "file": "catalog-binmo-chat.png",
+      "matches": [
+        "BINMO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/BINMO CHAT.png"
+    },
+    {
+      "file": "catalog-bobo-chat.png",
+      "matches": [
+        "BOBO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/BOBO CHAT.png"
+    },
+    {
+      "file": "catalog-boli.png",
+      "matches": [
+        "BOLI"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/BOLI.png"
+    },
+    {
+      "file": "catalog-chirp.png",
+      "matches": [
+        "Chirp"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Chirp.png"
+    },
+    {
+      "file": "catalog-cocco-live.png",
+      "matches": [
+        "COCCO LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/COCCO LIVE.png"
+    },
+    {
+      "file": "catalog-crush-live.png",
+      "matches": [
+        "CRUSH LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/CRUSH LIVE.png"
+    },
+    {
+      "file": "catalog-dana.png",
+      "matches": [
+        "DANA"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/DANA.png"
+    },
+    {
+      "file": "catalog-dawa-chat.png",
+      "matches": [
+        "DAWA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/DAWA CHAT.png"
+    },
+    {
+      "file": "catalog-dido-chat.png",
+      "matches": [
+        "DIDO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/DIDO CHAT.png"
+    },
+    {
+      "file": "catalog-dika-live.png",
+      "matches": [
+        "DIKA LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/DIKA LIVE.png"
+    },
+    {
+      "file": "catalog-ditto-live.png",
+      "matches": [
+        "DITTO LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/DITTO LIVE.png"
+    },
+    {
+      "file": "catalog-doli-live.png",
+      "matches": [
+        "DOLI LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/DOLI LIVE.png"
+    },
+    {
+      "file": "catalog-dream-chat.png",
+      "matches": [
+        "DREAM CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Dream chat.png"
+    },
+    {
+      "file": "catalog-fancy-live.png",
+      "matches": [
+        "FANCY LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/FANCY LIVE.png"
+    },
+    {
+      "file": "catalog-fofo-chat.png",
+      "matches": [
+        "FOFO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Fofo chat.png"
+    },
+    {
+      "file": "catalog-fun-star.png",
+      "matches": [
+        "FUN STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/FUN STAR.png"
+    },
+    {
+      "file": "catalog-fun-up.png",
+      "matches": [
+        "FUN UP"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/FUN UP.png"
+    },
+    {
+      "file": "catalog-gala-star.png",
+      "matches": [
+        "GALA STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Gala star.png"
+    },
+    {
+      "file": "catalog-gamet.png",
+      "matches": [
+        "GAMET"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/GAMET.png"
+    },
+    {
+      "file": "catalog-ghanny-live.webp",
+      "matches": [
+        "GHANNY LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Ghanny live.webp"
+    },
+    {
+      "file": "catalog-gimme-live.png",
+      "matches": [
+        "GIMME LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/GIMME LIVE.png"
+    },
+    {
+      "file": "catalog-habi-chat.png",
+      "matches": [
+        "Habi CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HABI CHAT.png"
+    },
+    {
+      "file": "catalog-haki-chat.png",
+      "matches": [
+        "HAKI CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HAKI CHAT.png"
+    },
+    {
+      "file": "catalog-hala-me.png",
+      "matches": [
+        "HALA ME"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HALA ME.png"
+    },
+    {
+      "file": "catalog-halo-star.png",
+      "matches": [
+        "HALO STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HALO STAR.png"
+    },
+    {
+      "file": "catalog-hami-party.png",
+      "matches": [
+        "HAMI PARTY"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HAMI PARTY.png"
+    },
+    {
+      "file": "catalog-hamster.jpg",
+      "matches": [
+        "HAMSTER"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HAMSTER.png"
+    },
+    {
+      "file": "catalog-hart-live.png",
+      "matches": [
+        "HART LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HART LIVE.png"
+    },
+    {
+      "file": "catalog-hati.png",
+      "matches": [
+        "HATI"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Hati.png"
+    },
+    {
+      "file": "catalog-hawa-chat.png",
+      "matches": [
+        "HAWA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HAWA CHAT.png"
+    },
+    {
+      "file": "catalog-hayuki.png",
+      "matches": [
+        "HAYUKI"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Hayuki.png"
+    },
+    {
+      "file": "catalog-higo-chat.png",
+      "matches": [
+        "HIGO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HIGO CHAT.png"
+    },
+    {
+      "file": "catalog-hiplay-chat.png",
+      "matches": [
+        "HIPLAY CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HIPLAY CHAT.png"
+    },
+    {
+      "file": "catalog-hiya-chat.png",
+      "matches": [
+        "HIYA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HIYA CHAT.png"
+    },
+    {
+      "file": "catalog-hiyoo-chat.png",
+      "matches": [
+        "HIYOO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HIYOO CHAT.png"
+    },
+    {
+      "file": "catalog-hoby-chat.png",
+      "matches": [
+        "HOBY CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HOBY CHAT.png"
+    },
+    {
+      "file": "catalog-honey-jar.jpg",
+      "matches": [
+        "HONEY JAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/HONEY JAR.png"
+    },
+    {
+      "file": "catalog-imu-chat.png",
+      "matches": [
+        "IMU CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/IMU CHAT.png"
+    },
+    {
+      "file": "catalog-infun.png",
+      "matches": [
+        "INFUN"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/INFUN.png"
+    },
+    {
+      "file": "catalog-junko.png",
+      "matches": [
+        "JUNKO"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Junko.png"
+    },
+    {
+      "file": "catalog-karawan.png",
+      "matches": [
+        "KARAWAN"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Karawan.png"
+    },
+    {
+      "file": "catalog-kessmet-chat.png",
+      "matches": [
+        "KESSMET CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/KESSMET CHAT.png"
+    },
+    {
+      "file": "catalog-kiyo-live.png",
+      "matches": [
+        "KIYO LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/KIYO LIVE.png"
+    },
+    {
+      "file": "catalog-lado-chat.png",
+      "matches": [
+        "LADO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LADO CHAT.png"
+    },
+    {
+      "file": "catalog-lama-chat.png",
+      "matches": [
+        "LAMA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LAMA CHAT.png"
+    },
+    {
+      "file": "catalog-lami-chat.webp",
+      "matches": [
+        "LAMI CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LAMI CHAT.webp"
+    },
+    {
+      "file": "catalog-layam.png",
+      "matches": [
+        "LAYAM"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LAYAM.png"
+    },
+    {
+      "file": "catalog-leeski.png",
+      "matches": [
+        "LEESKI"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LEESKI.png"
+    },
+    {
+      "file": "catalog-light-chat.png",
+      "matches": [
+        "LIGHT CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LIGHT CHAT.png"
+    },
+    {
+      "file": "catalog-ligo-live.png",
+      "matches": [
+        "LIGO LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LIGO LIVE.png"
+    },
+    {
+      "file": "catalog-lions-chat.png",
+      "matches": [
+        "LIONS CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LIONS CHAT.png"
+    },
+    {
+      "file": "catalog-lit-chat.png",
+      "matches": [
+        "LiT CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Lit Chat.png"
+    },
+    {
+      "file": "catalog-litme.png",
+      "matches": [
+        "LITME"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LITME.png"
+    },
+    {
+      "file": "catalog-lklk.png",
+      "matches": [
+        "LKLK"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LKLK.png"
+    },
+    {
+      "file": "catalog-lotfun-chat.png",
+      "matches": [
+        "LOTFUN CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/LOTFUN CHAT.png"
+    },
+    {
+      "file": "catalog-maan-chat.png",
+      "matches": [
+        "MAAN CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/MAAN CHAT.png"
+    },
+    {
+      "file": "catalog-majlis-chat.png",
+      "matches": [
+        "Majlis Chat"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/MAJLIS CHAT.png"
+    },
+    {
+      "file": "catalog-mango-star.png",
+      "matches": [
+        "MANGO STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/MANGO STAR.png"
+    },
+    {
+      "file": "catalog-maza.png",
+      "matches": [
+        "MAZA"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/MAZA.png"
+    },
+    {
+      "file": "catalog-mazyoun-zina.webp",
+      "matches": [
+        "Mazyoun Zina"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/MAZYOUN ZINA.webp"
+    },
+    {
+      "file": "catalog-mikoo-chat.png",
+      "matches": [
+        "Mikoo chat"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/MIKOO CHAT.png"
+    },
+    {
+      "file": "catalog-moli-star.webp",
+      "matches": [
+        "MOLI STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/MOLI STAR.webp"
+    },
+    {
+      "file": "catalog-moma-live.png",
+      "matches": [
+        "moma live"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/MOMA LIVE.png"
+    },
+    {
+      "file": "catalog-naddy-star.png",
+      "matches": [
+        "NADDY STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/NADDY STAR.png"
+    },
+    {
+      "file": "catalog-nahki-chat.png",
+      "matches": [
+        "NAHKI CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/NAHKI CHAT.png"
+    },
+    {
+      "file": "catalog-nawa-live.png",
+      "matches": [
+        "NAWA LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/NAWA LIVE.png"
+    },
+    {
+      "file": "catalog-opa-live.png",
+      "matches": [
+        "Opa live"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/OPA LIVE.png"
+    },
+    {
+      "file": "catalog-our-talk.png",
+      "matches": [
+        "OUR TALK"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/OUR TALK.png"
+    },
+    {
+      "file": "catalog-party-star.jpg",
+      "matches": [
+        "PARTY STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/PARTY STAR.png"
+    },
+    {
+      "file": "catalog-pawa-live.png",
+      "matches": [
+        "PAWA LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Pawa live.png"
+    },
+    {
+      "file": "catalog-pep-live.png",
+      "matches": [
+        "PEP LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Pep live.png"
+    },
+    {
+      "file": "catalog-pika-star.webp",
+      "matches": [
+        "PIKA STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/PIKA STAR.webp"
+    },
+    {
+      "file": "catalog-pota-live.png",
+      "matches": [
+        "POTA LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/POTA LIVE.png"
+    },
+    {
+      "file": "catalog-rostar.png",
+      "matches": [
+        "ROSTAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/ROSTAR.png"
+    },
+    {
+      "file": "catalog-saada.png",
+      "matches": [
+        "SAADA"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Saada.png"
+    },
+    {
+      "file": "catalog-saba-chat.png",
+      "matches": [
+        "SABA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/SABA CHAT.png"
+    },
+    {
+      "file": "catalog-salam-chat.png",
+      "matches": [
+        "SALAM CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Salam chat.png"
+    },
+    {
+      "file": "catalog-sawalfna.png",
+      "matches": [
+        "SAWALFNA"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/SAWALFNA.png"
+    },
+    {
+      "file": "catalog-saya-likee.png",
+      "matches": [
+        "SAYA LIKEE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Saya likee.png"
+    },
+    {
+      "file": "catalog-shila-chat.png",
+      "matches": [
+        "SHILA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Shila chat.png"
+    },
+    {
+      "file": "catalog-sky-chat.png",
+      "matches": [
+        "SKY CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/SKY CHAT.png"
+    },
+    {
+      "file": "catalog-sodfa-chat.png",
+      "matches": [
+        "SODFA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Sodfa chat.png"
+    },
+    {
+      "file": "catalog-soul-chat.png",
+      "matches": [
+        "SOUL CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/SOUL CHAT.png"
+    },
+    {
+      "file": "catalog-soul-star.png",
+      "matches": [
+        "SOUL STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/SOUL STAR.png"
+    },
+    {
+      "file": "catalog-soul-u.png",
+      "matches": [
+        "SOUL U"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/SOUL U.png"
+    },
+    {
+      "file": "catalog-sparty-chat.webp",
+      "matches": [
+        "SPARTY CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/SPARTY CHAT.webp"
+    },
+    {
+      "file": "catalog-super-live.png",
+      "matches": [
+        "SUPER LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/SUPER LIVE.png"
+    },
+    {
+      "file": "catalog-tada-chat.png",
+      "matches": [
+        "TADA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/TADA CHAT.png"
+    },
+    {
+      "file": "catalog-taka-live.jpg",
+      "matches": [
+        "TAKA LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Taka live.png"
+    },
+    {
+      "file": "catalog-talk-talk.png",
+      "matches": [
+        "TALK TALK"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/TALK TALK.png"
+    },
+    {
+      "file": "catalog-tami-chat.png",
+      "matches": [
+        "TAMI CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/TAMI CHAT.png"
+    },
+    {
+      "file": "catalog-tango.jpg",
+      "matches": [
+        "TANGO"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/TANGO.png"
+    },
+    {
+      "file": "catalog-ti-live.png",
+      "matches": [
+        "TI LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/TI LIVE.png"
+    },
+    {
+      "file": "catalog-tomohi.png",
+      "matches": [
+        "TOMOHI"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/TOMOHI.png"
+    },
+    {
+      "file": "catalog-up-fun.png",
+      "matches": [
+        "UP FUN"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/UP FUN.png"
+    },
+    {
+      "file": "catalog-voca.webp",
+      "matches": [
+        "VOCA"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/VOCA.webp"
+    },
+    {
+      "file": "catalog-vova.png",
+      "matches": [
+        "VOVA"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Vova.png"
+    },
+    {
+      "file": "catalog-waaw-chat.png",
+      "matches": [
+        "WAAW CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/WAAW CHAT.png"
+    },
+    {
+      "file": "catalog-waho-chat.png",
+      "matches": [
+        "WAHO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/WAHO CHAT.png"
+    },
+    {
+      "file": "catalog-wasla-chat.jpg",
+      "matches": [
+        "WASLA CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/WASLA CHAT.png"
+    },
+    {
+      "file": "catalog-wego-party.jpg",
+      "matches": [
+        "WEGO PARTY"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/WEGO PARTY.png"
+    },
+    {
+      "file": "catalog-westar.png",
+      "matches": [
+        "WESTAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Westar.png"
+    },
+    {
+      "file": "catalog-will-chill.png",
+      "matches": [
+        "WILL CHILL"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/WILL CHILL.png"
+    },
+    {
+      "file": "catalog-winko.jpg",
+      "matches": [
+        "WINKO"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/WINKO.png"
+    },
+    {
+      "file": "catalog-wyak-chat.png",
+      "matches": [
+        "WYAK CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/WYAK CHAT.png"
+    },
+    {
+      "file": "catalog-xena-live.png",
+      "matches": [
+        "XENA LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/XENA LIVE.png"
+    },
+    {
+      "file": "catalog-yeeha.png",
+      "matches": [
+        "YEEHA"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/YEEHA.png"
+    },
+    {
+      "file": "catalog-yo2.png",
+      "matches": [
+        "YO2"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/YO2.png"
+    },
+    {
+      "file": "catalog-yobi-chat.png",
+      "matches": [
+        "YOBI CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/YOBI CHAT.png"
+    },
+    {
+      "file": "catalog-yohoo-star.png",
+      "matches": [
+        "YOHOO STAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/YOHOO STAR.png"
+    },
+    {
+      "file": "catalog-yolo.png",
+      "matches": [
+        "YOLO"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Yolo.png"
+    },
+    {
+      "file": "catalog-yooy-chat.png",
+      "matches": [
+        "YOOY CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/YOOY CHAT.png"
+    },
+    {
+      "file": "catalog-yoparti.png",
+      "matches": [
+        "YOPARTI"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/YOPARTI.png"
+    },
+    {
+      "file": "catalog-yoyo-chat.png",
+      "matches": [
+        "YOYO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/YOYO CHAT.png"
+    },
+    {
+      "file": "catalog-yudo-fun.png",
+      "matches": [
+        "YUDO FUN"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/Yudo fun.png"
+    },
+    {
+      "file": "catalog-zaar.png",
+      "matches": [
+        "ZAAR"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/ZAAR.png"
+    },
+    {
+      "file": "catalog-zaffa-live.png",
+      "matches": [
+        "ZAFFA LIVE"
+      ],
+      "source": "https://www.tech-lab.site/assets/images/products/ZAFFA LIVE.png"
+    },
+    {
+      "file": "clickstore-amo.webp",
+      "matches": [
+        "AMO"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd1b1a10c43.webp?v=1791826714"
+    },
+    {
+      "file": "clickstore-baat-live.webp",
+      "matches": [
+        "BAAT LIVE"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd274cc9f18.webp?v=1791829836"
+    },
+    {
+      "file": "clickstore-bulala.webp",
+      "matches": [
+        "BULALA"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6ace53f143bcf.webp?v=1791906801"
+    },
+    {
+      "file": "clickstore-carni-live.webp",
+      "matches": [
+        "CARNI LIVE"
+      ],
+      "source": "https://www.clickstore0.com/uploads/cat-upd-6acf69b28d2a2.webp?v=1791977906"
+    },
+    {
+      "file": "clickstore-cloz-chat.webp",
+      "matches": [
+        "CLOZ CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/cat-upd-6acdacb57b6cc.webp?v=1791863989"
+    },
+    {
+      "file": "clickstore-dimo-chat.webp",
+      "matches": [
+        "DiMO CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd05f02eba7.webp?v=1791821296"
+    },
+    {
+      "file": "clickstore-gogo-chat.webp",
+      "matches": [
+        "GOGO CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd1a033d3df.webp?v=1791826435"
+    },
+    {
+      "file": "clickstore-gold-chat.webp",
+      "matches": [
+        "GOLD CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd056f68710.webp?v=1791821167"
+    },
+    {
+      "file": "clickstore-hilla-chat.webp",
+      "matches": [
+        "HILLA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/cat-upd-6ace4fe8470d4.webp?v=1791905768"
+    },
+    {
+      "file": "clickstore-hoki-chat.webp",
+      "matches": [
+        "HOKI CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd174ea57ae.webp?v=1791825742"
+    },
+    {
+      "file": "clickstore-kafu.webp",
+      "matches": [
+        "KAFU"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd154ad2d37.webp?v=1791825226"
+    },
+    {
+      "file": "clickstore-karak-chat.webp",
+      "matches": [
+        "KARAK CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/cat-upd-6acdac69288bb.webp?v=1791863913"
+    },
+    {
+      "file": "clickstore-kiti.webp",
+      "matches": [
+        "KITI"
+      ],
+      "source": "https://www.clickstore0.com/uploads/cat-upd-6adb1489ade61.webp?v=1792742537"
+    },
+    {
+      "file": "clickstore-kola-party.webp",
+      "matches": [
+        "kola party"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acfd0405279b.webp?v=1792004160"
+    },
+    {
+      "file": "clickstore-laka-chat.webp",
+      "matches": [
+        "LAKA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/cat-upd-6adb145acb6c4.webp?v=1792742490"
+    },
+    {
+      "file": "clickstore-laki-chat.webp",
+      "matches": [
+        "LAKI CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd18ddcb617.webp?v=1791826141"
+    },
+    {
+      "file": "clickstore-matemet.webp",
+      "matches": [
+        "MATEMET"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd246edaa8e.webp?v=1791829102"
+    },
+    {
+      "file": "clickstore-olamet.webp",
+      "matches": [
+        "OLAMET"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6accdbc46d69a.webp?v=1791810500"
+    },
+    {
+      "file": "clickstore-oohla-chat.webp",
+      "matches": [
+        "OOHLA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6adb163278166.webp?v=1792742962"
+    },
+    {
+      "file": "clickstore-party-go.webp",
+      "matches": [
+        "PARTY GO"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acfcea2b5e35.webp?v=1792003746"
+    },
+    {
+      "file": "clickstore-pocket-chat.webp",
+      "matches": [
+        "POCKET CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd0714a8661.webp?v=1791821588"
+    },
+    {
+      "file": "clickstore-roka-live.webp",
+      "matches": [
+        "ROKA LIVE"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acdb0d1a1c0c.webp?v=1791865041"
+    },
+    {
+      "file": "clickstore-rooh-chat.webp",
+      "matches": [
+        "ROOH CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd21cb93bbe.webp?v=1791828427"
+    },
+    {
+      "file": "clickstore-shabab-chat.webp",
+      "matches": [
+        "SHABAB CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd2725c78da.webp?v=1791829797"
+    },
+    {
+      "file": "clickstore-siya-chat.webp",
+      "matches": [
+        "SIYA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-bulk-6b22d0f8a709e.webp?v=1797443832"
+    },
+    {
+      "file": "clickstore-so-match.webp",
+      "matches": [
+        "SO MATCH"
+      ],
+      "source": "https://www.clickstore0.com/uploads/cat-upd-6acdad6df08c0.webp?v=1791864174"
+    },
+    {
+      "file": "clickstore-star-maker.webp",
+      "matches": [
+        "Star Maker"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6adb160e6e9e3.webp?v=1792742926"
+    },
+    {
+      "file": "clickstore-taala-chat.webp",
+      "matches": [
+        "TAALA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acfcee2e6038.webp?v=1792003811"
+    },
+    {
+      "file": "clickstore-ulfaa-chat.webp",
+      "matches": [
+        "ULFAA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6b0007bf2e2ea.webp?v=1795164095"
+    },
+    {
+      "file": "clickstore-ume.webp",
+      "matches": [
+        "UME"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd25fd44959.webp?v=1791829501"
+    },
+    {
+      "file": "clickstore-vilaa-chat.webp",
+      "matches": [
+        "VILAA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd20f2dd2f4.webp?v=1791828210"
+    },
+    {
+      "file": "clickstore-wadi-chat.webp",
+      "matches": [
+        "WADI CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd253faac6a.webp?v=1791829311"
+    },
+    {
+      "file": "clickstore-yayya-chat.webp",
+      "matches": [
+        "YAYYA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd2653b3bc4.webp?v=1791829587"
+    },
+    {
+      "file": "clickstore-yena-chat.webp",
+      "matches": [
+        "YENA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6ace4b98c93f9.webp?v=1791904664"
+    },
+    {
+      "file": "clickstore-yigo-chat.webp",
+      "matches": [
+        "YIGO CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd063223f11.webp?v=1791821362"
+    },
+    {
+      "file": "clickstore-yoki-chat.webp",
+      "matches": [
+        "YOKI CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd2307a9b05.webp?v=1791828743"
+    },
+    {
+      "file": "clickstore-yoso-chat.webp",
+      "matches": [
+        "YOSO CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acd2044b5e9f.webp?v=1791828036"
+    },
+    {
+      "file": "clickstore-yula-chat.webp",
+      "matches": [
+        "YULA CHAT"
+      ],
+      "source": "https://www.clickstore0.com/uploads/svc-upd-6acdb0a1923c4.webp?v=1791864993"
+    },
+    {
+      "file": "reference-hiparty.jpg",
+      "matches": [
+        "HIPARTY"
+      ],
+      "source": "https://aslan.lol/uploads/service/PrC5M0Zs71nTsri53746211727005389_7385782.jpg"
+    },
+    {
+      "file": "reference-ifun-chat.jpg",
+      "matches": [
+        "IFUN CHAT"
+      ],
+      "source": "https://aslan.lol/uploads/service/UUxqPawZcYvbJnt58208561726502586_2002047.jpg"
+    },
+    {
+      "file": "reference-joyo.jpg",
+      "matches": [
+        "JOYO"
+      ],
+      "source": "https://aslan.lol/uploads/service/AJT3egS1XBV5frP87599891763987790_1038548.jpg"
+    },
+    {
+      "file": "reference-sahra.png",
+      "matches": [
+        "SAHRA"
+      ],
+      "source": "https://media.zid.store/582f1d0f-c5ad-4b4b-8f1c-9873217e1ffa/7ea873ba-fb86-4537-9c55-c7336c943c27.png"
+    },
+    {
+      "file": "reference-soul-chill-crystal.webp",
+      "matches": [
+        "SOUL CHILL CRYSTAL"
+      ],
+      "source": "https://res.cloudinary.com/purplecards/image/upload/v1766066833/Purple/brands/%D8%B3%D9%88%D9%84_%D8%B4%D9%8A%D9%84_oeyged.webp"
+    },
+    {
+      "file": "reference-waha-chat.png",
+      "matches": [
+        "WAHA CHAT"
+      ],
+      "source": "https://dl.memuplay.com/new_market/img/com.phx.waha.icon.2025-01-15-20-35-42.png"
+    },
+    {
+      "file": "reference-7hz-live.webp",
+      "matches": [
+        "7HZ LIVE"
+      ],
+      "source": "https://aslan.lol/uploads/service/8zgeyakgcJZVany53607831703704816_3772033.webp"
+    },
+    {
+      "file": "reference-4party.jpg",
+      "matches": [
+        "4party"
+      ],
+      "source": "https://apps.apple.com/us/app/4party-voice-group-chat-rooms/id6739232341"
+    },
+    {
+      "file": "reference-echo-chat.jpg",
+      "matches": [
+        "ECHO CHAT"
+      ],
+      "source": "https://apps.apple.com/cm/app/echo-group-voice-chat-rooms/id1605765153"
+    },
+    {
+      "file": "reference-soulstar.jpg",
+      "matches": [
+        "SoulStar"
+      ],
+      "source": "https://apps.apple.com/gb/app/soulstar-group-party/id6451386302"
+    },
+    {
+      "file": "reference-mr7ba-chat.jpg",
+      "matches": [
+        "MR7BA CHAT"
+      ],
+      "source": "https://apps.apple.com/my/app/mr7ba-group-voice-chat-room/id1546803543"
+    },
+    {
+      "file": "reference-layla-chat.png",
+      "matches": [
+        "LAYLA CHAT"
+      ],
+      "source": "https://take-card.com/????-???-layla-chat/c1637949196"
+    },
+    {
+      "file": "reference-chillchat.png",
+      "matches": [
+        "CHILLCHAT"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.bite.chillchat"
+    },
+    {
+      "file": "reference-amar-chat.jpg",
+      "matches": [
+        "AMAR CHAT"
+      ],
+      "source": "https://aslan.lol/tr"
+    },
+    {
+      "file": "reference-hapi-live.jpg",
+      "matches": [
+        "HAPI LIVE"
+      ],
+      "source": "https://aslan.lol/tr"
+    },
+    {
+      "file": "reference-gamet-live.png",
+      "matches": [
+        "GAMET LIVE"
+      ],
+      "source": "https://www.tech-lab.site/"
+    },
+    {
+      "file": "reference-rixo-chat.jpg",
+      "matches": [
+        "RIXO CHAT"
+      ],
+      "source": "https://www.tech-lab.site/"
+    },
+    {
+      "file": "reference-sama.png",
+      "matches": [
+        "SAMA"
+      ],
+      "source": "https://www.tech-lab.site/"
+    },
+    {
+      "file": "reference-sama-voice.png",
+      "matches": [
+        "SAMA VOICE"
+      ],
+      "source": "https://www.tech-lab.site/"
+    },
+    {
+      "file": "reference-waaw.png",
+      "matches": [
+        "WAAW"
+      ],
+      "source": "https://www.tech-lab.site/"
+    },
+    {
+      "file": "reference-biubiu-club.jpg",
+      "matches": [
+        "BIUBIU CLUB"
+      ],
+      "source": "https://appadvice.com/game/app/biubiuclub-voice-chat-party/1620753606"
+    },
+    {
+      "file": "reference-weso.jpg",
+      "matches": [
+        "WESO"
+      ],
+      "source": "https://apps.apple.com/us/app/weso-chat-happiness-connection/id6476176550"
+    },
+    {
+      "file": "reference-alulu-chat.png",
+      "matches": [
+        "ALULU CHAT"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.alulu.mobile"
+    },
+    {
+      "file": "reference-diwan.jpg",
+      "matches": [
+        "DIWAN"
+      ],
+      "source": "https://apps.apple.com/us/app/diwan-chat-games-voice-rooms/id6744604437"
+    },
+    {
+      "file": "reference-hayyakom-live.jpg",
+      "matches": [
+        "HAYYAKOM LIVE"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.purple.live"
+    },
+    {
+      "file": "reference-nabd-hoob.png",
+      "matches": [
+        "NABD CHAT / HOOB"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.nabd.mobile"
+    },
+    {
+      "file": "reference-yahala.jpg",
+      "matches": [
+        "YAHALA"
+      ],
+      "source": "https://apps.apple.com/us/app/ya-hala-messaging-calling/id6831062021"
+    },
+    {
+      "file": "reference-e-party.jpg",
+      "matches": [
+        "E-PARTY"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.eptept.eparty"
+    },
+    {
+      "file": "reference-halla.webp",
+      "matches": [
+        "HALLA"
+      ],
+      "source": "https://ios.halla.cc/"
+    },
+    {
+      "file": "reference-high-chat.webp",
+      "matches": [
+        "HIGH CHAT"
+      ],
+      "source": "https://www.appbrain.com/app/highchat-happy-party/com.shujiu.highchat"
+    },
+    {
+      "file": "reference-vvparty.png",
+      "matches": [
+        "VVPARTY"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.party.app.star"
+    },
+    {
+      "file": "reference-yudo-chat.png",
+      "matches": [
+        "YUDO CHAT"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.yudodo.android"
+    },
+    {
+      "file": "reference-yahlla-chat.png",
+      "matches": [
+        "YAHLLA CHAT"
+      ],
+      "source": "https://www.appbrain.com/app/yahlla-group-voice-chat-rooms/com.redcircle.yahlla"
+    },
+    {
+      "file": "reference-yabi.png",
+      "matches": [
+        "YABI"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.chatchill.app"
+    },
+    {
+      "file": "reference-soulfa.png",
+      "matches": [
+        "SOULFA"
+      ],
+      "source": "https://aslan.lol/tr"
+    },
+    {
+      "file": "reference-partyu.png",
+      "matches": [
+        "PartyU"
+      ],
+      "source": "https://play.google.com/store/apps/details?id=com.tanli.pinder"
+    },
+    {
+      "file": "reference-sala-chat.jpg",
+      "matches": [
+        "SALA CHAT"
+      ],
+      "source": "https://salachat.cam/"
+    },
+    {
+      "file": "reference-hgs.jpg",
+      "matches": [
+        "HGS"
+      ],
+      "source": "https://apps.apple.com/tr/app/hgs-fast-pass-system/id709602058"
+    },
+    {
+      "file": "reference-micu.webp",
+      "matches": [
+        "MiCU"
+      ],
+      "source": "https://www.appbrain.com/app/micu-chat-room/micu.app"
+    }
+  ]
+}

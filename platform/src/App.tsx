@@ -2643,7 +2643,7 @@ export default function App() {
                 {(s.enabled || s.provider === "alayhamcell") && <span className="service-catalog-price">{APPROVED_CATALOG_MODE_ENABLED && s.provider === "alayhamcell" && s.supplierPriceReady !== true ? "السعر قيد التحقق" : s.allowCustomAmount ? "مبلغ حسب الطلب" : money(getEffectiveUserServicePrice(s),s.currency)}</span>}
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
                 {!s.enabled && <span className="service-catalog-state">{s.pricePending ? "تحديث السعر جارٍ" : "غير متاح حالياً"}</span>}
-              </button><button type="button" className="favorite-service-toggle" aria-label={favoriteServiceIds.includes(s.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة"} onClick={() => void toggleFavorite(s.id)}>{favoriteServiceIds.includes(s.id) ? "♥" : "♡"}</button></div>)}
+              </button></div>)}
             </div>
             {activeStorefrontServices.length === 0 && <section className="page-card"><p className="muted">لا توجد منتجات معروضة في هذا القسم حالياً.</p></section>}
             {orderModalOpen && chosen && <div className="order-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setOrderModalOpen(false); setSelected(""); } }}>

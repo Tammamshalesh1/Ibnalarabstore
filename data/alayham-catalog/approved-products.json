@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-18T16:56:50.189Z",
+  "updatedAt": "2026-12-18T17:13:50.307Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -5893,10 +5893,10 @@
       "nameAr": "",
       "category": "PUBG GLOBAL",
       "imageUrl": "",
-      "supplierPrice": 4906.69465,
+      "supplierPrice": 4887.260058,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 5397.364115,
+      "customerPrice": 5375.986064,
       "profitPercent": 10,
       "available": true,
       "productType": "package",

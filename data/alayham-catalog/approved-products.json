@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-18T17:46:50.432Z",
+  "updatedAt": "2026-12-18T17:50:50.546Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -2180,10 +2180,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.037585,
+      "supplierPrice": 0.038495,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.041344,
+      "customerPrice": 0.042345,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -2196,7 +2196,7 @@
         "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1281",
@@ -3052,10 +3052,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.005479,
+      "supplierPrice": 0.005469,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006027,
+      "customerPrice": 0.006016,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -3067,7 +3067,8 @@
         "min": "10000",
         "max": "5000000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": false
     },
     {
       "id": "1323",

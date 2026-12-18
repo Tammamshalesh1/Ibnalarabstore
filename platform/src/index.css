@@ -629,3 +629,8 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .order-heart.order-favorite-toggle{color:#aab4b8;border-color:#647176;background:#172126}
 .order-heart.order-favorite-toggle.is-favorite{color:#ff5261;border-color:#ff5261;background:#3a1e27;box-shadow:0 0 12px #ff526144}
 @media(min-width:760px){.service-catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:8px;row-gap:7px}.service-catalog-card{min-height:112px}.service-catalog-card img,.service-catalog-placeholder{width:46px;height:46px}.service-catalog-name{font-size:11px}}
+
+
+/* Compact admin return control while browsing the customer storefront */
+.admin-store-return{flex:0 0 auto;white-space:nowrap;padding:8px 10px;font-size:12px}
+@media(max-width:520px){.admin-store-return{padding:7px 8px;font-size:10px}.brand-copy{min-width:0;flex:1}.brand-copy h1{font-size:16px}}

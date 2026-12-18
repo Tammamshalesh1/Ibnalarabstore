@@ -13,6 +13,8 @@ const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierRe
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
+const { createSendPushToAll } = require("./push-notification-core.cjs");
+const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
 const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
@@ -48,6 +50,7 @@ if (serviceAccountText) {
     console.error("Firebase credentials are missing or invalid:", err.message);
   }
 }
+const sendPushToAll = createSendPushToAll({ db, admin });
 const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
@@ -59,9 +62,9 @@ app.use("/store-assets", express.static(path.join(__dirname, "public", "images")
   dotfiles: "deny"
 }));
 
-// Send browser push notifications from the existing Render service. This uses
-// the already-configured Firebase Admin service account; no Firestore listener
-// or collection-wide token scan is required.
+// Send browser push notifications through the existing Render service and FCM credentials.
+// Targeted events read one customer's tokens; explicit admin broadcasts read only
+// opted-in push-token documents, never all user profiles.
 async function sendPushToUser(uid, payload, eventKey) {
   if (!db || !uid || !eventKey) return { sent: 0, skipped: true };
   const eventId = crypto.createHash("sha256").update(String(eventKey)).digest("hex");
@@ -100,7 +103,7 @@ async function sendPushToUser(uid, payload, eventKey) {
         tokens: chunk.map(entry => entry.token),
         data: {
           title: String(payload.title || "ابن العرب ستور").slice(0, 120),
-          body: String(payload.body || "لديك إشعار جديد").slice(0, 500),
+          body: String(payload.body || "لديك إشعار جديد").slice(0, 1200),
           kind: String(payload.kind || "general"),
           url: "/",
           ...(payload.orderId ? { orderId: String(payload.orderId) } : {}),
@@ -1155,6 +1158,10 @@ app.post("/api/notifications/admin-credit", async (req, res) => {
     return res.status(err.statusCode || 503).json({ ok: false, error: "Notification could not be processed." });
   }
 });
+
+const adminMessageHandlers = createAdminMessageHandlers({ db, verifyNotificationEventToken, sendPushToUser, sendPushToAll });
+app.post("/api/notifications/direct-message", adminMessageHandlers.directMessage);
+app.post("/api/notifications/announcement", adminMessageHandlers.announcement);
 
 app.post("/api/notifications/order-status", async (req, res) => {
   try {
@@ -3088,7 +3095,10 @@ async function initializeCursor(collectionName) {
 async function notifyDocument(doc, kind) {
   const data = doc.data();
   if (data.telegramNotifiedAt) return false;
-  await sendAdminMessage(await makeMessage(data, doc.id, kind));
+  const message = await makeMessage(data, doc.id, kind);
+  const receiptMatch = kind === "deposit" && typeof data.receiptImageDataUrl === "string" ? data.receiptImageDataUrl.match(/^data:image\/webp;base64,([A-Za-z0-9+/=]+)$/) : null;
+  if (receiptMatch && bot && chatId) await bot.telegram.sendPhoto(chatId, { source: Buffer.from(receiptMatch[1], "base64") }, { caption: message, parse_mode: "HTML" });
+  else await sendAdminMessage(message);
   await doc.ref.update({ telegramNotifiedAt: admin.firestore.FieldValue.serverTimestamp() });
   console.log("Telegram notification sent: collection=" + doc.ref.parent.id + ", document=" + doc.id);
   return true;

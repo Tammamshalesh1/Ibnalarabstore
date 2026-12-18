@@ -71,7 +71,7 @@ async function reviewWalletDeposit({ db, admin, requestId, decision, adminUid })
       const ratesRef = db.collection("settings").doc("walletDepositRates");
       const [walletSnap, ratesSnap] = await Promise.all([tx.get(walletRef), tx.get(ratesRef)]);
       const wallet = walletSnap.data() || {};
-      const rates = normalizeWalletDepositRates(ratesSnap.data() || {});
+      const rates = normalizeWalletDepositRates(deposit.walletDepositRate || ratesSnap.data() || {});
       const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
       const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
 

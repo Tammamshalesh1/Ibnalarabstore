@@ -21,7 +21,7 @@ type Profile = { uid: string; accountNumber?: number; email: string; displayName
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean; pricePending?: boolean; supplierPriceReady?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; supplierReply?: string[]; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
-type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; status: string; createdAt?: any };
+type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; receiptImageDataUrl?: string; walletDepositRate?: { usdFrom: number; usdToTry: number; sypFrom: number; sypToTry: number }; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; serviceName?: string; displayId?: number | string; balanceBefore?: number; balanceAfter?: number; debtBefore?: number; debtAfter?: number; amountAppliedToDebt?: number; relatedRequestId?: string; relatedOrderId?: string; createdAt?: any };
 type UserNotification = { id: string; title: string; message: string; kind: string; read?: boolean; createdAt?: any };
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
@@ -356,10 +356,21 @@ export default function App() {
       try {
         if (!(await isSupported()) || !active) return;
         pushMessageUnsubscribeRef.current?.();
-        pushMessageUnsubscribeRef.current = onMessage(getMessaging(), payload => {
+        pushMessageUnsubscribeRef.current = onMessage(getMessaging(), async payload => {
           const title = payload.data?.title || payload.notification?.title || "ابن العرب ستور";
           const body = payload.data?.body || payload.notification?.body || "لديك إشعار جديد";
-          setNotice(title + " — " + body);
+          try {
+            const registration = await navigator.serviceWorker.getRegistration("/");
+            if (!registration || Notification.permission !== "granted") throw new Error("Browser notification is unavailable.");
+            await registration.showNotification(title, {
+              body,
+              icon: "/favicon.svg",
+              badge: "/favicon.svg",
+              data: payload.data || { url: "/" }
+            });
+          } catch {
+            setNotice(title + " — " + body);
+          }
         });
       } catch {
         // Push is optional; an unsupported browser must not affect storefront use.
@@ -372,6 +383,14 @@ export default function App() {
       pushMessageUnsubscribeRef.current = null;
     };
   }, [user, pushListenerEnabled]);
+  useEffect(() => {
+    if (!error && !notice) return;
+    const timeout = window.setTimeout(() => {
+      setError("");
+      setNotice("");
+    }, 3000);
+    return () => window.clearTimeout(timeout);
+  }, [error, notice]);
   const [globalSearch, setGlobalSearch] = useState("");
   const [selectedSearchApp, setSelectedSearchApp] = useState("");
   const [services, setServices] = useState<Service[]>([]);
@@ -451,7 +470,9 @@ export default function App() {
   const [editRefundPolicy, setEditRefundPolicy] = useState("");
   const [walletData, setWalletData] = useState<Wallet>({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } });
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
+  const [customerOrdersPage, setCustomerOrdersPage] = useState(1);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
+  const [customerWalletTransactionsPage, setCustomerWalletTransactionsPage] = useState(1);
   const [walletTransactionsCursor, setWalletTransactionsCursor] = useState<any>(null);
   const [walletTransactionsHasMore, setWalletTransactionsHasMore] = useState(false);
   const [adminWalletData, setAdminWalletData] = useState<Wallet>({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } });
@@ -462,7 +483,16 @@ export default function App() {
   const [depositAmount, setDepositAmount] = useState("");
   const [depositCurrency, setDepositCurrency] = useState("TRY");
   const [depositMethod, setDepositMethod] = useState("تحويل يدوي");
-  const [depositReference, setDepositReference] = useState("");
+  const [depositReceiptDataUrl, setDepositReceiptDataUrl] = useState("");
+  const [walletDepositRates, setWalletDepositRates] = useState({ usdFrom: 164, usdToTry: 8190, sypFrom: 30000, sypToTry: 9080 });
+  const depositPreviewCredit = (() => {
+    const amount = Number(depositAmount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return null;
+    const converted = depositCurrency === "USD" ? amount * walletDepositRates.usdToTry / walletDepositRates.usdFrom : depositCurrency === "SYP" ? amount * walletDepositRates.sypToTry / walletDepositRates.sypFrom : amount;
+    const credited = Math.round((converted + Number.EPSILON) * 100) / 100;
+    const appliedToDebt = walletData.walletType === "postpaid" ? Math.min(Number(walletData.debts?.TRY || 0), credited) : 0;
+    return { credited, appliedToDebt, addedToBalance: Math.max(0, credited - appliedToDebt) };
+  })();
   const [walletTarget, setWalletTarget] = useState("");
   const [walletTypeEdit, setWalletTypeEdit] = useState<"prepaid" | "postpaid">("prepaid");
   const [walletCreditLimit, setWalletCreditLimit] = useState("0");
@@ -480,6 +510,7 @@ export default function App() {
   const [customerPage, setCustomerPage] = useState<"home" | "orders" | "wallet" | "deposit" | "account" | "about" | "favorites">("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
+  const [customerProfileEditing, setCustomerProfileEditing] = useState(false);
   const [surname, setSurname] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [applicationId, setApplicationId] = useState("");
@@ -490,8 +521,11 @@ export default function App() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
-  const [announcementTitle, setAnnouncementTitle] = useState("");
   const [announcementMessage, setAnnouncementMessage] = useState("");
+  const [announcementMode, setAnnouncementMode] = useState<"choose" | "all" | "single">("choose");
+  const [directMessageUsers, setDirectMessageUsers] = useState<Profile[]>([]);
+  const [directMessageUserId, setDirectMessageUserId] = useState("");
+  const [directMessageUsersLoading, setDirectMessageUsersLoading] = useState(false);
   const [dailyCounters, setDailyCounters] = useState({ dateKey: "", deposits: 0, shipments: 0 });
   const [storeGreeting, setStoreGreeting] = useState("");
   const [istanbulToday, setIstanbulToday] = useState(() => istanbulDayKey());
@@ -556,6 +590,10 @@ export default function App() {
       if (data && Number(data.usdToTry) > 0 && Number(data.usdToSyp) > 0) { setExchangeRates(data as any); setRateTry(String(data.usdToTry)); setRateSyp(String(data.usdToSyp)); }
       else setExchangeRates(null);
     }).catch(e => console.warn("تعذر تحميل أسعار الصرف:", e.message));
+    getDoc(doc(db, "settings", "walletDepositRates")).then(snap => {
+      const data = snap.exists() ? snap.data() : {};
+      setWalletDepositRates({ usdFrom: Number(data.usdFrom) > 0 ? Number(data.usdFrom) : 164, usdToTry: Number(data.usdToTry) > 0 ? Number(data.usdToTry) : 8190, sypFrom: Number(data.sypFrom) > 0 ? Number(data.sypFrom) : 30000, sypToTry: Number(data.sypToTry) > 0 ? Number(data.sypToTry) : 9080 });
+    }).catch(e => console.warn("Wallet deposit rates load failed:", e.message));
     getDoc(doc(db, "publicStats", "daily")).then(snap => {
       const data = snap.exists() ? snap.data() : {};
       setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
@@ -733,7 +771,7 @@ export default function App() {
         setWalletTransactionsCursor(snap.docs[snap.docs.length - 1] || null);
         setWalletTransactionsHasMore(snap.docs.length === 50);
       }, e => setError("تعذر تحميل سجل المحفظة: " + e.message)));
-    } else { setWalletTransactions([]); setWalletTransactionsCursor(null); setWalletTransactionsHasMore(false); }
+    } else { setWalletTransactions([]); setWalletTransactionsCursor(null); setWalletTransactionsHasMore(false); setCustomerWalletTransactionsPage(1); }
 
     if (notificationOpen) {
       cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "notifications"), orderBy("createdAt", "desc"), limit(50)), snap =>
@@ -1279,7 +1317,7 @@ export default function App() {
     return messages[code] || (authError instanceof Error ? authError.message : "تعذر إتمام العملية.");
   };
 
-  async function sendNotificationEvent(authUser: User, endpoint: string, payload?: Record<string, string>) {
+  async function sendNotificationEvent(authUser: User, endpoint: string, payload?: Record<string, string>): Promise<any> {
     const idToken = await authUser.getIdToken();
     let lastError: Error = new Error("Notification event could not be delivered.");
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -1295,8 +1333,8 @@ export default function App() {
         if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 350));
         continue;
       }
-      if (response.ok) return;
-      lastError = new Error("Telegram notification endpoint returned HTTP " + response.status);
+      if (response.ok) return await response.json().catch(() => ({ ok: true }));
+      lastError = new Error("Notification endpoint returned HTTP " + response.status);
       if (response.status < 500 && response.status !== 429) throw lastError;
       if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 350));
     }
@@ -1383,6 +1421,7 @@ export default function App() {
       await updateDoc(doc(db, "users", user.uid), values);
       setProfile(previous => previous ? { ...previous, ...values } : previous);
       setNotice("تم حفظ الملف الشخصي بنجاح.");
+      setCustomerProfileEditing(false);
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ الملف الشخصي"); }
     finally { setBusy(false); }
   }
@@ -1909,13 +1948,51 @@ export default function App() {
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
   }
 
+  async function chooseDepositReceipt(file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setError("\u0627\u0644\u0631\u062c\u0627\u0621 \u0627\u062e\u062a\u064a\u0627\u0631 \u0635\u0648\u0631\u0629 \u0635\u0627\u0644\u062d\u0629."); return; }
+    if (file.size > 8 * 1024 * 1024) { setError("\u062d\u062c\u0645 \u0627\u0644\u0635\u0648\u0631\u0629 \u064a\u062c\u0628 \u0623\u0644\u0627 \u064a\u062a\u062c\u0627\u0648\u0632 8 \u0645\u064a\u063a\u0627\u0628\u0627\u064a\u062a."); return; }
+    setBusy(true); setError("");
+    try {
+      const compressed = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read image."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Could not open selected image."));
+          img.onload = () => {
+            const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            if (!ctx) { reject(new Error("Could not process image.")); return; }
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/webp", 0.52));
+          };
+          img.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+      });
+      if (compressed.length > 220000) throw new Error("Compressed image is still too large. Choose a smaller image.");
+      setDepositReceiptDataUrl(compressed);
+      setNotice(String.fromCharCode(0x062a,0x0645,0x0020,0x0625,0x0631,0x0641,0x0627,0x0642,0x0020,0x0635,0x0648,0x0631,0x0629,0x0020,0x0627,0x0644,0x0625,0x0634,0x0639,0x0627,0x0631));
+    } catch (error) { setError(error instanceof Error ? error.message : "Image processing failed."); }
+    finally { setBusy(false); }
+  }
   async function submitDepositRequest(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(depositAmount);
+    if (!depositReceiptDataUrl) { setError("\u064a\u062c\u0628 \u0625\u0631\u0641\u0627\u0642 \u0635\u0648\u0631\u0629 \u0625\u0634\u0639\u0627\u0631 \u0627\u0644\u062a\u062d\u0648\u064a\u0644."); return; }
+    const ratesSnapshot = { ...walletDepositRates };
     if (!user) { setError("سجّل الدخول أولاً لإرسال طلب الإيداع."); return; }
     if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) { setError("أدخل مبلغ إيداع صحيحاً أكبر من الصفر."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
+      const latestRatesSnap = await getDoc(doc(db, "settings", "walletDepositRates"));
+      const latestRatesData = latestRatesSnap.exists() ? latestRatesSnap.data() : {};
+      const latestRates = { usdFrom: Number(latestRatesData.usdFrom) > 0 ? Number(latestRatesData.usdFrom) : 164, usdToTry: Number(latestRatesData.usdToTry) > 0 ? Number(latestRatesData.usdToTry) : 8190, sypFrom: Number(latestRatesData.sypFrom) > 0 ? Number(latestRatesData.sypFrom) : 30000, sypToTry: Number(latestRatesData.sypToTry) > 0 ? Number(latestRatesData.sypToTry) : 9080 };
+      if (JSON.stringify(latestRates) !== JSON.stringify(ratesSnapshot)) { setWalletDepositRates(latestRates); throw new Error("\u062a\u063a\u064a\u0651\u0631 \u0633\u0639\u0631 \u0635\u0631\u0641 \u0627\u0644\u0645\u062d\u0627\u0641\u0638. \u0631\u0627\u062c\u0639 \u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u062d\u062f\u0651\u062b \u062b\u0645 \u0623\u0639\u062f \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0637\u0644\u0628."); }
       // Check legacy requests as well as the transactional lock used for all new requests.
       const pendingQuery = query(collection(db, "depositRequests"), where("userId", "==", user.uid), where("status", "==", "pending"), limit(1));
       const pendingSnapshot = await getDocs(pendingQuery);
@@ -1931,14 +2008,14 @@ export default function App() {
         tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
         tx.set(doc(db, "counterMetadata", "deposits"), { lastDocumentId: requestRef.id, updatedAt: serverTimestamp() });
         tx.set(lockRef, { requestId: requestRef.id, userId: user.uid, createdAt: serverTimestamp() });
-        tx.set(requestRef, { displayId, userId: user.uid, amount, currency: depositCurrency, method: depositMethod, reference: depositReference.trim(), status: "pending", createdAt: serverTimestamp() });
+        tx.set(requestRef, { displayId, userId: user.uid, amount, currency: depositCurrency, method: depositMethod, reference: "", receiptImageDataUrl: depositReceiptDataUrl, walletDepositRate: ratesSnapshot, status: "pending", createdAt: serverTimestamp() });
       });
       try {
         await sendNotificationEvent(user, "deposit", { requestId: requestRef.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار طلب إضافة الرصيد إلى تيليجرام:", notificationError);
       }
-      setDepositAmount(""); setDepositReference("");
+      setDepositAmount(""); setDepositReceiptDataUrl("");
       setNotice("تم إرسال طلب الإيداع للمراجعة. لا يمكنك إرسال طلب آخر حتى تتم مراجعة هذا الطلب.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال طلب الإيداع"); }
     finally { setBusy(false); }
@@ -2163,17 +2240,64 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  useEffect(() => {
+    if (!user || profile?.role !== "admin" || adminTab !== "announcements" || announcementMode !== "single") return;
+    let active = true;
+    setDirectMessageUsersLoading(true);
+    void getDocs(query(collection(db, "users"), limit(500)))
+      .then(snapshot => {
+        if (!active) return;
+        const customers = snapshot.docs
+          .map(item => ({ uid: item.id, ...item.data() } as Profile))
+          .filter(item => item.role === "customer")
+          .sort((a, b) => Number(a.accountNumber || 0) - Number(b.accountNumber || 0));
+        setDirectMessageUsers(customers);
+        setDirectMessageUserId(current => customers.some(item => item.uid === current) ? current : "");
+      })
+      .catch(error => { if (active) setError(error instanceof Error ? error.message : "تعذر تحميل حسابات المستخدمين"); })
+      .finally(() => { if (active) setDirectMessageUsersLoading(false); });
+    return () => { active = false; };
+  }, [user, profile?.role, adminTab, announcementMode]);
+
   async function sendAnnouncement(e: React.FormEvent) {
     e.preventDefault();
-    const title = announcementTitle.trim(), message = announcementMessage.trim();
-    if (!title || !message) { setError("اكتب عنوان الرسالة ونصها."); return; }
-    if (title.length > 100 || message.length > 1200) { setError("العنوان حتى 100 حرف والرسالة حتى 1200 حرف."); return; }
+    const message = announcementMessage.trim();
+    if (!message) { setError("اكتب نص الرسالة."); return; }
+    if (message.length > 1200) { setError("نص الرسالة يجب ألا يتجاوز 1200 حرف."); return; }
+    if (announcementMode === "single" && !directMessageUsers.some(item => item.uid === directMessageUserId)) {
+      setError("حدد حساب المستخدم الذي تريد مراسلته."); return;
+    }
+    if (announcementMode !== "all" && announcementMode !== "single") return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await addDoc(collection(db, "announcements"), { title, message, createdAt: serverTimestamp(), createdBy: user!.uid });
-      setAnnouncementTitle(""); setAnnouncementMessage("");
-      setNotice("تم إرسال الرسالة وستظهر فوراً لجميع المستخدمين المسجلين.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر إرسال الرسالة العامة"); }
+      if (announcementMode === "all") {
+        const announcementRef = await addDoc(collection(db, "announcements"), { title: "رسالة مباشرة", message, createdAt: serverTimestamp(), createdBy: user!.uid });
+        try {
+          const push = await sendNotificationEvent(user!, "announcement", { announcementId: announcementRef.id });
+          if (push.noTokens) setNotice("تم نشر الرسالة لجميع المستخدمين داخل المتجر، لكن لا توجد أجهزة فعّلت الإشعارات بعد.");
+          else if (push.duplicate) setNotice("تم نشر الرسالة، وإشعارها سبق إرساله.");
+          else setNotice("تم نشر الرسالة وإرسال إشعار فوري إلى " + Number(push.sent || 0).toLocaleString("ar") + " جهاز.");
+        } catch (pushError) {
+          console.warn("تعذر إرسال إشعار الرسالة العامة:", pushError);
+          setNotice("تم نشر الرسالة داخل المتجر، لكن تعذر إرسال إشعارات المتصفح حالياً.");
+        }
+      } else {
+        const notificationRef = await addDoc(collection(db, "users", directMessageUserId, "notifications"), {
+          title: "رسالة مباشرة", message, kind: "direct", read: false, createdAt: serverTimestamp(), createdBy: user!.uid
+        });
+        try {
+          const push = await sendNotificationEvent(user!, "direct-message", { userId: directMessageUserId, notificationId: notificationRef.id });
+          if (push.noTokens) setNotice("تم إرسال الرسالة إلى صندوق إشعارات المستخدم، لكنه لم يفعّل الإشعارات على أي جهاز.");
+          else if (push.duplicate) setNotice("تم إرسال الرسالة، وإشعارها سبق إرساله.");
+          else setNotice("تم إرسال الرسالة وإشعار فوري إلى " + Number(push.sent || 0).toLocaleString("ar") + " جهاز للمستخدم المحدد.");
+        } catch (pushError) {
+          console.warn("تعذر إرسال إشعار الرسالة الخاصة:", pushError);
+          setNotice("تم حفظ الرسالة للمستخدم المحدد، لكن تعذر إرسال إشعار المتصفح حالياً.");
+        }
+      }
+      setAnnouncementMessage("");
+      if (announcementMode === "single") setDirectMessageUserId("");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ الرسالة"); }
     finally { setBusy(false); }
   }
 
@@ -2334,7 +2458,7 @@ export default function App() {
           tx.delete(supplierLockRef);
         }
         const notificationRef = doc(collection(db, "users", order.userId, "notifications"));
-        tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status) + (status === "rejected" ? " وتم تحرير المبلغ المحجوز." : ""), kind: "order_" + status, read: false, createdAt: serverTimestamp() });
+        tx.set(notificationRef, { title: "تحديث حالة طلب الخدمة", message: "طلب " + order.serviceName + " (" + o.id + ") أصبح: " + (statusName[status] || status) + (status === "rejected" ? " وتم تحرير المبلغ المحجوز." : ""), kind: "order_" + status, read: false, createdAt: serverTimestamp(), createdBy: user!.uid });
       });
       try {
         await sendNotificationEvent(user!, "order-status", { orderId: o.id });
@@ -2354,16 +2478,17 @@ export default function App() {
     if (legalPath === "/faq") return <FaqPage />;
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className={"shell " + (desktopLayout ? "layout-desktop" : "layout-mobile")}>
-    <header><div className="mark">I</div><div className="brand-copy"><h1>İbnalarabstore</h1><p>منصة الشحن والخدمات الرقمية</p></div>{user && isAdminStorefront && <button type="button" className="secondary small admin-store-return" onClick={() => {setAdminTab("services");setCustomerPage("home");setActiveCategory("");setSelected("");setOrderModalOpen(false);setMenuOpen(false);}}>↩ الإدارة</button>}{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
+    <header><div className="mark">I</div><div className="brand-copy"><h1 className="store-brand-title">متجر ابن العرب ستور | İbnalarabStore</h1></div>{user && isAdminStorefront && <button type="button" className="secondary small admin-store-return" onClick={() => {setAdminTab("services");setCustomerPage("home");setActiveCategory("");setSelected("");setOrderModalOpen(false);setMenuOpen(false);}}>↩ الإدارة</button>}{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
     <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.deposits.toLocaleString("ar") : "٠"}</strong><small>عملية إيداع معتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.shipments.toLocaleString("ar") : "٠"}</strong><small>عملية شحن مكتملة</small></div></article></div></section>
     <div className="shipping-marquee" role="region" aria-label="إعلان التواصل والطلب"><div className="shipping-marquee-track"><span>وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">+905366303897</a></span><span aria-hidden="true">وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" tabIndex={-1} aria-hidden="true">+905366303897</a></span></div></div>
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{isAdminDashboard && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
-    {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="muted">مرحباً بك في İbnalarabstore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) && !isAdminStorefront ? <>
-        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"services",label:"إدارة الخدمات",icon:"▦"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"apiPricing",label:"تسعير API والأرباح",icon:"٪"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسالة لجميع المستخدمين",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
+    {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="side-menu-greeting">مرحبا بك يا {[profile?.customerName, profile?.surname].map(value => String(value || "").trim()).filter(Boolean).join(" ") || profile?.displayName || user?.email?.split("@")[0] || "عميلنا"} في متجر ابن العرب ستور | İbnalarabStore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) && !isAdminStorefront ? <>
+        <button type="button" className="side-menu-item admin-home-menu-item" onClick={() => {setAdminTab("services");setMenuOpen(false);}}><span>الصفحة الرئيسية</span><b>⌂</b></button>
+        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"services",label:"إدارة الخدمات",icon:"▦"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"apiPricing",label:"تسعير API والأرباح",icon:"٪"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسائل مباشرة",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
         <button className={adminTab==="store"?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab("store");setCustomerPage("home");setActiveCategory("");setSelected("");setMenuOpen(false);}}><span>دخول إلى المتجر</span><b>🏪</b></button>
       </> : <>
         {([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"favorites",label:"خدماتي المفضلة",icon:"♥"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"},{id:"about",label:"من نحن",icon:"ⓘ"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);if (item.id === "home") {setActiveCategory("");setSelectedSearchApp("");setOrderModalOpen(false);}setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}
-        <a className="side-menu-item side-menu-link" href="/terms" onClick={() => setMenuOpen(false)}><span>شروط الاستخدام</span><b>▤</b></a><a className="side-menu-item side-menu-link" href="/privacy-policy" onClick={() => setMenuOpen(false)}><span>سياسة الخصوصية</span><b>♧</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://whatsapp.com/channel/0029VbDdAwmKQuJCAirtWI0N" target="_blank" rel="noopener noreferrer" onClick={() => setMenuOpen(false)}><span>قناة ابن العرب ستور للاستعلامات</span><b>◉</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer"><span>تواصل مع الإدارة عبر واتساب</span><b>☏</b></a>
+        <a className="side-menu-item side-menu-link" href="/terms" onClick={() => setMenuOpen(false)}><span>شروط الاستخدام</span><b>▤</b></a><a className="side-menu-item side-menu-link" href="/privacy-policy" onClick={() => setMenuOpen(false)}><span>سياسة الخصوصية</span><b>♧</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://chat.whatsapp.com/Jr9RDhKEsVc1cszYWFYPBd?s=cl&p=a&iam=2" target="_blank" rel="noopener noreferrer" onClick={() => setMenuOpen(false)}><span>قناة ابن العرب ستور للاستعلامات</span><b>◉</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer"><span>تواصل مع الإدارة عبر واتساب</span><b>☏</b></a>
       </>}<div className="side-menu-bottom"><button type="button" className="secondary layout-mode-toggle" aria-pressed={desktopLayout} onClick={() => { setDesktopLayout(value => !value); setMenuOpen(false); }}><span>{desktopLayout ? "عرض الهاتف" : "عرض الكمبيوتر"}</span><b>{desktopLayout ? "▯" : "▭"}</b></button><button className="secondary" onClick={() => setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?"☀️ الوضع الفاتح":"🌙 الوضع الداكن"}</button><button className="secondary" onClick={() => void signOutWithPushCleanup()}>تسجيل الخروج</button></div></aside></>}
     {!user ? <section className="panel">
       <span className="eyebrow">الحساب</span><h2>{mode === "register" ? "إنشاء حساب جديد" : "تسجيل الدخول"}</h2>
@@ -2381,20 +2506,6 @@ export default function App() {
       <button type="button" className="link" disabled={busy} onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div className="store-welcome-copy"><h2 className="store-welcome-title">الأقسام والخدمات</h2></div></div>
-      {profile?.role === "admin" && user.uid === "MSch8kbQtcbJd8bZwZUyMqIahcs2" && user.email?.toLowerCase() === "tammamshalesh1@gmail.com" && <section className="page-card">
-        <h3>إعداد الدخول بالبريد وكلمة المرور</h3>
-        {user.providerData.some(provider => provider.providerId === "password")
-          ? <p className="notice" role="status">البريد وكلمة المرور مرتبطان بهذا الحساب بالفعل. يمكنك تسجيل الخروج والدخول بالبريد وكلمة المرور.</p>
-          : <>
-            <p className="muted">أنت مسجل الدخول بحساب Google الحالي. أضف كلمة مرور لربط مزود Password بنفس حساب Firebase دون إنشاء حساب جديد أو تغيير UID أو صلاحيات المدير.</p>
-            <form onSubmit={linkAdminEmailPassword}>
-              <label>كلمة المرور الجديدة<input type="password" autoComplete="new-password" minLength={6} value={adminPassword} onChange={e => setAdminPassword(e.target.value)} required /></label>
-              <label>تأكيد كلمة المرور<input type="password" autoComplete="new-password" minLength={6} value={adminPasswordConfirm} onChange={e => setAdminPasswordConfirm(e.target.value)} required /></label>
-              <button disabled={busy || !adminPassword || !adminPasswordConfirm}>{busy ? "جارٍ ربط كلمة المرور..." : "ربط البريد وكلمة المرور بحسابي"}</button>
-            </form>
-            <p className="muted">قد يطلب Google تأكيد هويتك في نافذة منبثقة. لا تشارك كلمة المرور مع أي شخص.</p>
-          </>}
-      </section>}
       {profile?.role === "customer" && customerPage === "home" && storeGreeting && <section className="page-card store-greeting" role="status" aria-live="polite"><p>{storeGreeting}</p></section>}
       <section className="global-search-panel" aria-label="البحث العام">
         <label htmlFor="global-site-search">البحث العام في الموقع</label>
@@ -2486,24 +2597,38 @@ export default function App() {
            </form>
          </section>
        </> : profile?.role === "admin" && adminTab === "announcements" ? <>
-        <h3>إرسال رسالة عامة لجميع المستخدمين</h3>
-        <section className="page-card"><p className="muted">ستظهر الرسالة فوراً في مركز الإشعارات لدى جميع المستخدمين المسجلين، ويمكن استخدامها للإعلانات والتنبيهات والصيانة.</p>
-          <form onSubmit={sendAnnouncement}><label>عنوان الرسالة<input value={announcementTitle} onChange={e=>setAnnouncementTitle(e.target.value)} maxLength={100} required /></label><label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label><button disabled={busy}>إرسال للجميع</button></form>
+        <h3>رسائل مباشرة</h3>
+        <section className="page-card">
+          {announcementMode === "choose" ? <div className="service-actions">
+            <button type="button" onClick={() => setAnnouncementMode("all")}>رسالة إلى جميع المستخدمين</button>
+            <button type="button" className="secondary" onClick={() => setAnnouncementMode("single")}>رسالة إلى مستخدم محدد</button>
+          </div> : <>
+            <button type="button" className="secondary small" onClick={() => { setAnnouncementMode("choose"); setAnnouncementMessage(""); setDirectMessageUserId(""); }}>رجوع</button>
+            {announcementMode === "single" && <label>اختر حساب المستخدم<select value={directMessageUserId} onChange={e => setDirectMessageUserId(e.target.value)} required disabled={directMessageUsersLoading || busy}>
+              <option value="">{directMessageUsersLoading ? "جارٍ تحميل الحسابات..." : "اختر المستخدم"}</option>
+              {directMessageUsers.map(item => <option key={item.uid} value={item.uid}>{[item.accountNumber ? "#" + item.accountNumber : "", [item.customerName, item.surname].filter(Boolean).join(" ") || item.displayName || "مستخدم", item.email].filter(Boolean).join(" — ")}</option>)}
+            </select></label>}
+            {announcementMode === "single" && !directMessageUsersLoading && !directMessageUsers.length && <p className="muted">لا توجد حسابات مستخدمين متاحة.</p>}
+            <form onSubmit={sendAnnouncement}>
+              <label>نص الرسالة<textarea value={announcementMessage} onChange={e=>setAnnouncementMessage(e.target.value)} maxLength={1200} rows={4} required /></label>
+              <button disabled={busy || (announcementMode === "single" && (!directMessageUserId || directMessageUsersLoading))}>{busy ? "جارٍ الإرسال..." : "إرسال"}</button>
+            </form>
+          </>}
         </section>
       </> : profile?.role === "admin" && adminTab === "services" ? <>
-        <section className="page-card"><h3>حالة الكتالوج وإدارة الخدمات</h3>
-          <p className="muted">{CATALOG_PAUSED_MESSAGE} تم تعطيل الحذف والمزامنة. {APPROVED_CATALOG_MODE_ENABLED ? "الكتالوج المعتمد يُعرض من الخادم للقراءة فقط." : "تحميل الخدمات متاح يدوياً على صفحات محدودة فقط، دون مستمع مباشر أو مسح كامل تلقائي."}</p>
-          {APPROVED_CATALOG_MODE_ENABLED ? <p className="muted">تُحمّل المنتجات المعتمدة من واجهة الكتالوج العامة للقراءة فقط؛ لا حاجة لقراءة مستندات services من Firestore.</p> : <>
+        <section className="page-card">
+
+          {APPROVED_CATALOG_MODE_ENABLED ? null : <>
             <div className="service-actions">
               <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(true)}>{servicesLoading ? "جارٍ تحميل الصفحة..." : services.length ? "إعادة تحميل أول 50 خدمة" : "تحميل أول 50 خدمة"}</button>
               {servicesHasMore && <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(false)}>{servicesLoading ? "جارٍ التحميل..." : "تحميل 50 خدمة إضافية"}</button>}
             </div>
-            <p className="muted">المحمّل حالياً: {services.length.toLocaleString("ar")} خدمة. كل ضغطة تقرأ حتى 50 مستنداً من Firestore، ولا يتم تحميل صفحات إضافية إلا بطلبك.</p>
+            <p className="muted">╪د┘┘à╪ص┘à┘ّ┘ ╪ص╪د┘┘è╪د┘ï: {services.length.toLocaleString("ar")} ╪«╪»┘à╪ر. ┘â┘ ╪╢╪║╪╖╪ر ╪ز┘é╪▒╪ث ╪ص╪ز┘ë 50 ┘à╪│╪ز┘╪»╪د┘ï ┘à┘ Firestore╪î ┘ê┘╪د ┘è╪ز┘à ╪ز╪ص┘à┘è┘ ╪╡┘╪ص╪د╪ز ╪ح╪╢╪د┘┘è╪ر ╪ح┘╪د ╪ذ╪╖┘╪ذ┘â.</p>
           </>}
         </section>
         <section className="page-card"><h3>إدارة أقسام المتجر</h3>
            {APPROVED_CATALOG_MODE_ENABLED ? <>
-             <p className="muted">الأقسام تُستخرج تلقائياً من تصنيفات المنتجات المعتمدة لدى المورد. الأسماء والترتيب مطابقان لملف الاستيراد، ولا تُقرأ إعدادات الأقسام القديمة من Firestore ولا تُجرى أي كتابة عليها.</p>
+
              <div className="admin-modal-service-list">{storeCategories.map(category=><div className="admin-modal-service-item" key={category}><span><b>{category}</b><small>{services.filter(service=>getMainServiceCategory(service)===category && isCustomerCatalogServiceVisible(service)).length} منتجاً منشوراً</small></span></div>)}</div>
              {!storeCategories.length && <p className="muted">لا توجد تصنيفات في الكتالوج المنشور حالياً.</p>}
            </> : <>
@@ -2516,7 +2641,6 @@ export default function App() {
              <hr /><p className="muted">تعديل اسم قسم موجود:</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form>
            </>}
          </section><h3>إضافة خدمة جديدة</h3>
-        <p className="muted">عمليات نشر وتعديل الكتالوج متوقفة حتى يطلب المالك إعادة تشغيلها.</p>
           <form onSubmit={addService}>
           <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
           <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{mainStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
@@ -2526,7 +2650,6 @@ export default function App() {
           <button disabled={CATALOG_OPERATIONS_PAUSED || busy}>إضافة الخدمة</button>
         </form>
         <h3>الخدمات المضافة</h3>
-        <p className="muted">اضغط على أي قسم لفتح نافذة خدماته، ثم اضغط على الخدمة لفتح نافذة الشحن والتفاصيل الخاصة بها وإجراءات إدارتها.</p>
         <div className="category-grid admin-category-grid">
           <button type="button" className="category-card" onClick={() => setAdminCategoryModal("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة · فتح الخدمات</span></button>
           {adminServiceGroups.map(group => <button type="button" className="category-card" key={group.category} onClick={() => setAdminCategoryModal(group.category)}>
@@ -2582,12 +2705,10 @@ export default function App() {
         <section className="manual-order-check-panel" aria-label="الفحص اليدوي لطلبات المورد">
           <div className="manual-order-check-copy">
             <strong>فحص حالة طلبات المورد</strong>
-            <p>الطلبات الآلية قيد التنفيذ فقط · حتى 10 طلبات في كل ضغطة</p>
           </div>
           <button type="button" className="manual-order-check-button" onClick={manuallyCheckProcessingApiOrders} disabled={manualOrderCheckBusy || !orders.some(o=>o.status==="processing" && o.fulfillment==="api" && !["reject","rejected"].includes(String(o.supplierStatus||"")))}>
             {manualOrderCheckBusy ? "جارٍ الفحص..." : "فحص الطلبات الآن"}
           </button>
-          <p className="manual-order-check-note">تعمل متابعة نتائج AlayhamCell تلقائياً كل 15 دقيقة بحد أقصى 10 طلبات في الدفعة، دون إرسال طلب شراء جديد. تبقى النتائج غير المعروفة قيد التنفيذ حتى تراجعها الإدارة. ويمكن إجراء فحص يدوي محدود عند الحاجة.</p>
         </section>
         <section className="admin-orders-toolbar">
           <div className="admin-orders-dates"><label>من تاريخ<input type="date" value={orderDateFrom} onChange={e=>setOrderDateFrom(e.target.value)} /></label><label>إلى تاريخ<input type="date" value={orderDateTo} onChange={e=>setOrderDateTo(e.target.value)} /></label><button type="button" className="admin-orders-search-button" aria-label="بحث" onClick={()=>setOrderSearch(value=>value.trim())}>⌕</button></div>
@@ -2600,7 +2721,7 @@ export default function App() {
         {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{(() => { const supplierProductId = services.find(service => service.id === o.serviceId)?.supplierProductId; return supplierProductId ? <p className="muted">معرّف المنتج لدى المورد: {supplierProductId}</p> : null; })()}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · معامل التحويل: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}<p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div>{o.status === "processing" ? <select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select> : <span className="muted" aria-label="حالة نهائية غير قابلة للتعديل">{statusName[o.status] ?? o.status} · نهائي</span>}</article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
-        {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p><p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
+        {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p>{r.receiptImageDataUrl && <a className="deposit-receipt-link" href={r.receiptImageDataUrl} target="_blank" rel="noreferrer"><img className="deposit-receipt-thumbnail" src={r.receiptImageDataUrl} alt="Transfer receipt" />{String.fromCharCode(0x0639,0x0631,0x0636,0x0020,0x0635,0x0648,0x0631,0x0629,0x0020,0x0627,0x0644,0x0625,0x0634,0x0639,0x0627,0x0631)}</a>}<p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
       </> : profile?.role === "admin" && adminTab === "users" ? <>
         <h3>إدارة المستخدمين</h3>
         <p className="muted">عرض حسابات المسجلين في المنصة والانتقال مباشرة إلى إدارة محفظة كل مستخدم.</p>
@@ -2673,8 +2794,7 @@ export default function App() {
           </>}
         </>}
         {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell" && service.supplierPriceReady !== true ? "السعر قيد التحقق" : money(getEffectiveUserServicePrice(service),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" disabled={APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell" && service.supplierPriceReady !== true} onClick={() => {if (APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell" && service.supplierPriceReady !== true) return;setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
-        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? orders.map(o => <div className="order-row" key={o.id}><div><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">تاريخ ووقت الطلب: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · سعر الصرف وقت الطلب: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && Array.isArray(o.supplierReply) && o.supplierReply.length > 0 && <p className="muted"><b>رد المورد:</b> {o.supplierReply.join(" | ")}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>) : <p className="muted">لم ترسل أي طلبات بعد.</p>}</section>}
-        {customerPage === "wallet" && <section className="wallet-card page-card">
+        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? <><div className="customer-order-history-list">{orders.slice((customerOrdersPage - 1) * 10, customerOrdersPage * 10).map((o, index) => <div className="order-row" key={o.id}><div><b className="customer-order-number">الطلب رقم {(customerOrdersPage - 1) * 10 + index + 1}</b><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">تاريخ ووقت الطلب: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · سعر الصرف وقت الطلب: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && Array.isArray(o.supplierReply) && o.supplierReply.length > 0 && <p className="muted"><b>رد المورد:</b> {o.supplierReply.join(" | ")}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>)}</div>{Math.ceil(orders.length / 10) > 1 && <nav className="customer-order-pagination" aria-label="صفحات سجل الطلبات">{Array.from({ length: Math.ceil(orders.length / 10) }, (_, index) => index + 1).map(page => <button type="button" key={page} className={customerOrdersPage === page ? "active" : "secondary"} aria-current={customerOrdersPage === page ? "page" : undefined} onClick={() => setCustomerOrdersPage(page)}>{page}</button>)}</nav>}</> : <p className="muted">لا توجد طلبات بعد.</p>}</section>}{customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => {
             const balance = Number(walletData.balances?.[c] || 0);
@@ -2686,20 +2806,22 @@ export default function App() {
           <div className="wallet-balances wallet-ledger-summary">
             {["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>إجمالي المشتريات · {c}</small><strong>{unitMoney(walletTransactions.filter(t => t.type === "purchase" && t.currency === c).reduce((n,t) => n + Math.abs(Number(t.amount || 0)),0),c)}</strong><small>الوارد: {unitMoney(walletTransactions.filter(t => t.currency === c && t.amount > 0).reduce((n,t) => n + Number(t.amount || 0),0),c)}</small><small>الصادر: {unitMoney(walletTransactions.filter(t => t.currency === c && t.amount < 0).reduce((n,t) => n + Math.abs(Number(t.amount || 0)),0),c)}</small><small>مدين: {unitMoney(Number(walletData.debts?.[c] || 0),c)}</small></div>)}
           </div>
-          <h3>سجل عمليات المحفظة</h3>{walletTransactions.length ? walletTransactions.map(t => <div className="wallet-history wallet-ledger-row" key={t.id}><div><b>{walletTransactionTitle(t)}</b><small>{walletDateTime(t.createdAt)}</small>{(t.balanceBefore !== undefined || t.balanceAfter !== undefined) && <small><s>{t.balanceBefore !== undefined ? unitMoney(t.balanceBefore,t.currency) : "—"}</s> → {t.balanceAfter !== undefined ? unitMoney(t.balanceAfter,t.currency) : "—"}</small>}{t.description && <small>{t.description}</small>}</div><strong className={t.amount < 0 ? "wallet-amount-out" : "wallet-amount-in"}>{walletSignedAmount(t)}</strong></div>) : <p className="muted">لا توجد حركات مالية بعد.</p>}{walletTransactionsHasMore && <button type="button" className="secondary small" onClick={() => void loadMoreWalletTransactions()}>تحميل 50 حركة إضافية</button>}<p className="muted wallet-ledger-footnote">الإجماليات محسوبة من الحركات المحمّلة حتى الآن.</p>
+          <h3>سجل عمليات المحفظة</h3>{walletTransactions.length ? walletTransactions.slice((customerWalletTransactionsPage - 1) * 10, customerWalletTransactionsPage * 10).map((t, index) => <div className="wallet-history wallet-ledger-row" key={t.id}><div><b className="wallet-transaction-number">{"\u0627\u0644\u0639\u0645\u0644\u064a\u0629 \u0631\u0642\u0645 " + ((customerWalletTransactionsPage - 1) * 10 + index + 1)}</b><b>{walletTransactionTitle(t)}</b><small>{walletDateTime(t.createdAt)}</small>{(t.balanceBefore !== undefined || t.balanceAfter !== undefined) && <small><s>{t.balanceBefore !== undefined ? unitMoney(t.balanceBefore,t.currency) : "—"}</s> → {t.balanceAfter !== undefined ? unitMoney(t.balanceAfter,t.currency) : "—"}</small>}{t.description && <small>{t.description}</small>}</div><strong className={t.amount < 0 ? "wallet-amount-out" : "wallet-amount-in"}>{walletSignedAmount(t)}</strong></div>) : <p className="muted">لا توجد حركات مالية بعد.</p>}{walletTransactions.length > 10 && <nav className="customer-order-pagination wallet-transaction-pagination" aria-label="Wallet transaction pages">{Array.from({ length: Math.ceil(walletTransactions.length / 10) }, (_, index) => index + 1).map(page => <button type="button" key={page} className={customerWalletTransactionsPage === page ? "active" : "secondary"} aria-current={customerWalletTransactionsPage === page ? "page" : undefined} onClick={() => setCustomerWalletTransactionsPage(page)}>{page}</button>)}</nav>}{walletTransactionsHasMore && <button type="button" className="secondary small" onClick={() => void loadMoreWalletTransactions()}>تحميل 50 حركة إضافية</button>}<p className="muted wallet-ledger-footnote">الإجماليات محسوبة من الحركات المحمّلة حتى الآن.</p>
         </section>}
         {customerPage === "deposit" && <section className="page-card"><h3>إضافة رصيد</h3><p className="muted">أرسل طلب الإيداع وسيتم مراجعته من الإدارة قبل إضافة الرصيد.</p>
           {depositRequests.some(r => r.status === "pending") ? <div className="notice"><strong>لديك طلب إيداع قيد المراجعة.</strong><p>لا يمكنك إرسال طلب جديد قبل أن تقبل الإدارة طلبك الحالي أو ترفضه. تابع حالة طلبك أدناه.</p></div> : <form onSubmit={submitDepositRequest}>
             <div className="two"><label>المبلغ<input type="number" min="0.01" step="0.01" value={depositAmount} onChange={e => setDepositAmount(e.target.value)} required /></label><label>العملة<select value={depositCurrency} onChange={e => setDepositCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
+             {depositPreviewCredit && <button type="button" className="secondary deposit-credit-preview" onClick={() => setNotice("\u0627\u0644\u0645\u0628\u0644\u063a \u0645\u062d\u0633\u0648\u0628 \u0648\u0641\u0642 \u0633\u0639\u0631 \u0635\u0631\u0641 \u0627\u0644\u0645\u062d\u0627\u0641\u0638 \u0627\u0644\u062d\u0627\u0644\u064a.")}>{String.fromCharCode(0x0627,0x0644,0x0645,0x0628,0x0644,0x063a,0x0020,0x0627,0x0644,0x0630,0x064a,0x0020,0x0633,0x064a,0x064f,0x0636,0x0627,0x0641,0x0020,0x0641,0x0639,0x0644,0x064a,0x0627,0x064b,0x0020,0x0644,0x0644,0x0645,0x062d,0x0641,0x0638,0x0629,0x003a)} {money(depositPreviewCredit.addedToBalance, "TRY")}</button>}{depositPreviewCredit && depositPreviewCredit.appliedToDebt > 0 && <p className="muted">{String.fromCharCode(0x0633,0x064a,0x064f,0x062e,0x0635,0x064e,0x0645,0x0020,0x0645,0x0646,0x0020,0x0627,0x0644,0x0645,0x0628,0x0644,0x063a,0x0020,0x0644,0x0633,0x062f,0x0627,0x062f,0x0020,0x0627,0x0644,0x0645,0x0633,0x062a,0x062d,0x0642,0x0627,0x062a,0x003a)} {money(depositPreviewCredit.appliedToDebt, "TRY")}.</p>}
             <label>طريقة الإيداع<select value={depositMethod} onChange={e => setDepositMethod(e.target.value)}><option>تحويل يدوي</option><option>شام كاش - طلب يدوي</option><option>نقداً</option></select></label>
-            <label>رقم مرجعي أو ملاحظة (اختياري)<input value={depositReference} onChange={e => setDepositReference(e.target.value)} maxLength={300} /></label>
-            <p className="muted">لا ترسل كلمة مرور أو رمز تحقق أو بيانات دخول. هذا طلب مراجعة فقط.</p><button disabled={busy}>إرسال طلب الإيداع</button>
+             <label className="deposit-receipt-upload"><span>{String.fromCharCode(0x0631,0x0641,0x0639,0x0020,0x0645,0x0644,0x0641,0x0020,0x0625,0x0634,0x0639,0x0627,0x0631,0x0020,0x0627,0x0644,0x062a,0x062d,0x0648,0x064a,0x0644)}</span><input type="file" accept="image/*" onChange={e => { void chooseDepositReceipt(e.target.files?.[0]); e.currentTarget.value = ""; }} /></label>
+             {depositReceiptDataUrl && <div className="deposit-receipt-preview"><img src={depositReceiptDataUrl} alt="Transfer receipt preview" /><button type="button" className="secondary small" onClick={() => setDepositReceiptDataUrl("")}>{String.fromCharCode(0x0625,0x0632,0x0627,0x0644,0x0629,0x0020,0x0627,0x0644,0x0635,0x0648,0x0631,0x0629)}</button></div>}
+            <p className="muted">لا ترسل كلمة مرور أو رمز تحقق أو بيانات دخول. هذا طلب مراجعة فقط.</p><button disabled={busy || !depositReceiptDataUrl}>إرسال طلب الإيداع</button>
           </form>}
-          <h3>سجل طلبات الإيداع</h3>{depositRequests.length ? depositRequests.map(r => <div className="wallet-history" key={r.id}><span>رقم الإيداع: {r.displayId || r.id} · {r.method} · {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم الاعتماد" : "مرفوض"}</span><b>{money(r.amount,r.currency)}</b></div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
+          <h3>سجل طلبات الإيداع</h3>{depositRequests.length ? depositRequests.map(r => <div className="wallet-history" key={r.id}><span>رقم الإيداع: {r.displayId || r.id} · {r.method} · {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم الاعتماد" : "مرفوض"}</span><small>تاريخ ووقت العملية: {orderDateTime(r.createdAt)}</small><b>{money(r.amount,r.currency)}</b></div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
         </section>}
         {customerPage === "account" && <section className="page-card account-page"><div className="account-avatar">{photoDataUrl ? <img src={photoDataUrl} alt="الصورة الشخصية" /> : "♙"}</div>
           <h3>{profile?.displayName || "ملفي الشخصي"}</h3><p className="muted">{user.email}</p><p className="status">رقم حسابك: {profile?.accountNumber || "جارٍ التجهيز..."}</p>
-          <form className="profile-form" onSubmit={saveCustomerProfile}>
+          {!customerProfileEditing ? <button type="button" className="profile-edit-toggle" onClick={() => { setCustomerProfileEditing(true); setError(""); setNotice(""); }}>تعديل الملف الشخصي</button> : <form className="profile-form" onSubmit={saveCustomerProfile}>
             <label>الصورة الشخصية<input type="file" accept="image/*" onChange={e => chooseProfilePhoto(e.target.files?.[0])} /></label>
             {photoDataUrl && <button type="button" className="secondary small" onClick={() => setPhotoDataUrl("")}>إزالة الصورة</button>}
             <div className="two"><label>اسم العميل<input value={customerName} onChange={e => setCustomerName(e.target.value)} maxLength={80} required /></label><label>الكنية<input value={surname} onChange={e => setSurname(e.target.value)} maxLength={80} required /></label></div>
@@ -2709,7 +2831,7 @@ export default function App() {
             <label>البريد الإلكتروني<input value={user.email || ""} readOnly /></label>
             <label>رقم حساب العميل<input value={profile?.accountNumber ?? "جارٍ التجهيز..."} readOnly /></label>
             <button disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ الملف الشخصي"}</button>
-          </form>
+          </form>}
           </section>}
       </>}
     </section>}

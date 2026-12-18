@@ -58,10 +58,17 @@ header{position:relative}
 .side-menu-head>div:nth-child(2){min-width:0;overflow-wrap:anywhere;flex:1}
 .side-menu-head .mark{width:54px;height:54px;flex-basis:54px}
 .side-menu-head .muted{font-size:11px}
+.side-menu-greeting{margin:6px 0 0;font-size:12px;line-height:1.65;font-weight:900;direction:rtl;color:#65dce5;background:linear-gradient(100deg,#65e4e8 0%,#38b9dc 48%,#8c9dff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.brand-copy{min-width:0;flex:1}
+.store-brand-title{margin:0;font-size:clamp(15px,2.4vw,23px);font-weight:900;line-height:1.4;letter-spacing:.1px;overflow-wrap:anywhere;background:linear-gradient(100deg,#7af0e2 0%,#35c4e8 48%,#9aa7ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 .menu-close{background:transparent;color:#cbd4d6;font-size:28px;padding:2px 8px}
 .side-menu-item{display:flex;align-items:center;justify-content:space-between;text-align:right;width:100%;padding:15px 16px;background:transparent;color:#f3f6f6;border-radius:12px;font-size:17px}
 .side-menu-item b{color:#43c4dc;font-size:21px}
 .side-menu-item.active{background:#465054}
+.side-menu-item.admin-home-menu-item{margin:2px 0 12px;padding:16px;border:1px solid #36bfd5;background:linear-gradient(105deg,#123b4b,#185d78 58%,#344f82);color:#f4ffff;font-weight:900;box-shadow:0 5px 16px #087fe82b}
+.side-menu-item.admin-home-menu-item b{font-size:26px;color:#8df0ed}
+.side-menu-item.admin-home-menu-item:hover,.side-menu-item.admin-home-menu-item:focus-visible{border-color:#8df0ed;box-shadow:0 0 0 2px #54c9d944,0 7px 18px #087fe844}
+:root[data-theme="light"] .side-menu-item.admin-home-menu-item{background:linear-gradient(105deg,#e2f8fb,#dceeff);color:#17445a;border-color:#45b6c9}
 .side-menu-link{text-decoration:none;box-sizing:border-box}
 .whatsapp-menu-link{color:#b9f5d0;background:#123c2c}
 .whatsapp-menu-link b{color:#35d07f}
@@ -505,15 +512,15 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .admin-modal-service-item>button{flex:0 0 auto}
 
 
-/* Make the manual supplier order check unmistakable on the admin orders page. */
-.manual-order-check-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 14px;margin:14px 0 18px;padding:16px;border:1.5px solid #159fc2;border-radius:16px;background:linear-gradient(110deg,#12313b,#14282d);box-shadow:0 5px 18px #0003}
-.manual-order-check-copy{display:grid;gap:5px;min-width:0}
-.manual-order-check-copy strong{font-size:16px;color:#f4d47c}
-.manual-order-check-copy p,.manual-order-check-note{margin:0;color:#c4d4d7;font-size:12px;line-height:1.7}
-.manual-order-check-panel .manual-order-check-button{min-height:48px;padding:11px 18px;border-radius:28px;background:#159fc2;color:#fff;font-size:14px;font-weight:900;white-space:nowrap}
-.manual-order-check-panel .manual-order-check-button:disabled{opacity:.5}
-.manual-order-check-note{grid-column:1/-1;border-top:1px solid #ffffff20;padding-top:8px}
-@media(max-width:520px){.manual-order-check-panel{grid-template-columns:1fr;gap:9px;padding:14px}.manual-order-check-panel .manual-order-check-button{width:100%;min-height:50px}.manual-order-check-note{grid-column:1}}
+/* Compact supplier status check control for the admin orders page. */
+.manual-order-check-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0 18px;padding:13px 16px;border:1px solid #258eaa;border-radius:15px;background:linear-gradient(110deg,#102b35,#172d38);box-shadow:0 5px 16px #0003}
+.manual-order-check-copy{min-width:0}
+.manual-order-check-copy strong{font-size:15px;font-weight:900;color:#8ce8f0}
+.manual-order-check-panel .manual-order-check-button{min-height:46px;min-width:220px;padding:10px 20px;border:1px solid #55d6e3;border-radius:12px;background:linear-gradient(105deg,#126b83,#245d91);color:#fff;font-size:14px;font-weight:900;white-space:nowrap;box-shadow:0 4px 13px #087fe82b}
+.manual-order-check-panel .manual-order-check-button:hover,.manual-order-check-panel .manual-order-check-button:focus-visible{border-color:#9af1f0;box-shadow:0 0 0 2px #54c9d955,0 6px 18px #087fe83b}
+.manual-order-check-panel .manual-order-check-button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:520px){.manual-order-check-panel{flex-direction:column;align-items:stretch;gap:10px;padding:13px}.manual-order-check-panel .manual-order-check-button{width:100%;min-width:0;min-height:49px}}
+
 
 /* Client app-search result buttons */
 .global-search-results>button.global-search-result{width:100%;background:transparent;color:inherit;text-align:right;font:inherit;cursor:pointer}
@@ -527,6 +534,10 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .wallet-ledger-row>strong{white-space:nowrap;font-size:15px;font-variant-numeric:tabular-nums}
 .wallet-amount-in{color:#55d6a4}.wallet-amount-out{color:#ff8f87}
 .wallet-ledger-footnote{font-size:11px;margin-top:10px}
+.wallet-transaction-number{display:inline-flex!important;width:max-content;max-width:100%;margin:0 0 3px;padding:3px 9px;border:1px solid #329bb5;border-radius:18px;background:#123747;color:#8ce8f0!important;font-size:11px!important;font-weight:800;line-height:1.4}
+.wallet-transaction-pagination{margin:14px 0 8px}
+.profile-edit-toggle{display:block;width:100%;max-width:360px;margin:12px auto 18px;padding:13px 18px;border:1px solid #36b8ca;border-radius:12px;background:linear-gradient(105deg,#126b83,#245d91);color:#fff;font-size:16px;font-weight:900;letter-spacing:.1px;box-shadow:0 5px 16px #087fe82b,0 0 10px #25baff20}
+.profile-edit-toggle:hover,.profile-edit-toggle:focus-visible{border-color:#75e5ed;box-shadow:0 0 0 2px #54c9d955,0 7px 20px #087fe83b}
 @media(max-width:520px){.wallet-ledger-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-ledger-row>strong{font-size:13px}}
 
 
@@ -663,3 +674,8 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .storefront-category-card:hover,.storefront-category-card:focus-visible{border-color:#54c9d9;box-shadow:0 16px 30px #0005,0 0 0 1px #54c9d933,0 0 15px #168dff55}
 :root[data-theme="light"] .storefront-category-card{border-color:#3ba9bd;box-shadow:0 8px 20px #263b5510,0 0 9px #168dff22}
 @media(max-width:600px){.storefront-category-card{border-radius:15px}.storefront-category-card .category-image{border-radius:0}.storefront-category-card>strong{min-height:3.1em;padding:6px 7px;font-size:12px}}
+
+
+.deposit-credit-preview{width:100%;margin:10px 0;font-weight:800;white-space:normal;line-height:1.5}.deposit-receipt-upload{display:flex;align-items:center;justify-content:center;min-height:46px;margin:12px 0;padding:10px 14px;border:1px dashed #35a9cb;border-radius:12px;background:#1689b31a;color:inherit;font-weight:800;text-align:center;cursor:pointer}.deposit-receipt-upload input{display:none}.deposit-receipt-preview{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}.deposit-receipt-preview img,.deposit-receipt-thumbnail{display:block;max-width:180px;max-height:180px;object-fit:contain;border-radius:10px;border:1px solid #35a9cb55}.deposit-receipt-link{display:inline-flex;align-items:center;gap:10px;margin:8px 0;font-weight:700;color:inherit}
+
+.customer-order-history-list{display:grid;gap:0}.customer-order-number{display:block!important;width:max-content;margin:0 0 7px;padding:4px 10px;border:1px solid #329bb5;border-radius:20px;background:#123747;color:#8ce8f0!important;font-size:12px!important;font-weight:800}.customer-order-pagination{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:18px 0 4px}.customer-order-pagination button{min-width:42px;min-height:40px;padding:8px 12px}.customer-order-pagination button.active{background:linear-gradient(110deg,#167d9d,#345c9a);box-shadow:0 0 0 2px #54c9d955;color:#fff}

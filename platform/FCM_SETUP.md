@@ -5,7 +5,7 @@
 - The signed-in customer can enable browser notifications from the bell panel.
 - The browser registers `/firebase-messaging-sw.js` and stores its FCM registration token under `users/{uid}/pushTokens`.
 - The service worker displays data-only push messages while the site is in the background.
-- Foreground messages use the storefront's in-app notice and do not create duplicate operating-system notifications.
+- Foreground messages display an operating-system notification through the active service worker; if that is unavailable, the storefront falls back to its in-app notice. Background messages are displayed by the service worker.
 - The existing Render backend sends pushes after an order status changes, a deposit request is approved/rejected, or an administrator credits a wallet.
 - Invalid/unregistered FCM tokens are removed from that customer's token subcollection.
 - The web app manifest and service worker provide the installable app shell and a basic offline fallback for the main document.
@@ -44,7 +44,7 @@ The existing Render backend sends data-only Web Push messages for:
 
 The backend reads only the target customer's `users/{uid}/pushTokens` subcollection for each event. It never scans all customers. Invalid FCM tokens are removed, and a small event marker prevents duplicate pushes when the client retries a request. Customer browsers do not add any new Firestore listeners.
 
-Global announcements remain available in the in-store announcements panel. Automatic push fan-out for every announcement is intentionally not enabled because it would require scanning customers' token documents and could create avoidable Firestore reads. A future targeted campaign sender should use explicit audience selection and bounded batches.
+Administrator direct messages now use the existing Render + Firebase Cloud Messaging pipeline. A message to one customer sends only to that customer's saved `pushTokens`; a message to all users sends in bounded FCM batches to unique, valid opted-in tokens from the `pushTokens` collection group. The broadcast reads device-token documents only (not every customer profile), removes invalid registrations, and uses an event marker to avoid duplicate pushes on retries. The announcement is still written to the in-store announcements collection so signed-in customers can also see it in the notification panel. Customers without an opted-in device continue to see the in-store message but cannot receive a browser push.
 
 ## PWA install
 

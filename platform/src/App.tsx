@@ -2507,7 +2507,7 @@ export default function App() {
     </section> : <section className="panel dashboard">
       <div className="dash-head"><div className="store-welcome-copy"><h2 className="store-welcome-title">الأقسام والخدمات</h2></div></div>
       {profile?.role === "customer" && customerPage === "home" && storeGreeting && <section className="page-card store-greeting" role="status" aria-live="polite"><p>{storeGreeting}</p></section>}
-      <section className="global-search-panel" aria-label="البحث العام">
+      {customerPage !== "wallet" && customerPage !== "account" && !(isAdminDashboard && adminTab === "wallets") && <section className="global-search-panel" aria-label="البحث العام">
         <label htmlFor="global-site-search">البحث العام في الموقع</label>
         <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={isAdminDashboard ? "ابحث عن اسم الخدمة أو أيديها لتعديلها أو تفعيلها أو حذفها..." : "اكتب اسم التطبيق لعرض خدمات الشحن الخاصة به..."} />
         {globalSearch.trim() && <div className="global-search-results">
@@ -2526,7 +2526,7 @@ export default function App() {
             </button>) : <p className="muted">ما لقينا تطبيق بهذا الاسم ضمن الخدمات المعروضة.</p>}
           </>}
         </div>}
-      </section>
+      </section>}
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
       {profile?.role === "admin" && adminTab === "apiPricing" ? <>
         <h3>تسعير API وهامش الربح</h3>

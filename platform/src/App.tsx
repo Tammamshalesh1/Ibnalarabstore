@@ -786,7 +786,7 @@ export default function App() {
           Date.now() - cachedAt < browserCacheTtlMs)) return;
       loading = true;
       try {
-        const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/services", {
+        const response = await fetch((["127.0.0.1", "localhost"].includes(window.location.hostname)) ? "/__local_api/api/store/services" : "https://ibnalarabstore-telegram.onrender.com/api/store/services", {
           method: "GET", headers: { Accept: "application/json" }, signal: controller.signal
         });
         const result = await response.json();
@@ -2648,7 +2648,7 @@ export default function App() {
             {activeStorefrontServices.length === 0 && <section className="page-card"><p className="muted">لا توجد منتجات معروضة في هذا القسم حالياً.</p></section>}
             {orderModalOpen && chosen && <div className="order-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setOrderModalOpen(false); setSelected(""); } }}>
               <section className="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
-                <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : money(chosen.price,chosen.currency)}</span><div className="order-modal-service"><span className="order-heart">♥</span><b id="order-modal-title">{chosen.name}</b></div></div>
+                <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : money(chosen.price,chosen.currency)}</span><div className="order-modal-service"><button type="button" className={`order-heart order-favorite-toggle ${favoriteServiceIds.includes(chosen.id) ? "is-favorite" : ""}`} aria-label={favoriteServiceIds.includes(chosen.id) ? "\u0625\u0632\u0627\u0644\u0629 \u0645\u0646 \u0627\u0644\u0645\u0641\u0636\u0644\u0629" : "\u0625\u0636\u0627\u0641\u0629 \u0625\u0644\u0649 \u0627\u0644\u0645\u0641\u0636\u0644\u0629"} aria-pressed={favoriteServiceIds.includes(chosen.id)} onClick={() => void toggleFavorite(chosen.id)}>{favoriteServiceIds.includes(chosen.id) ? "\u2665" : "\u2661"}</button><b id="order-modal-title">{chosen.name}</b></div></div>
                 <form onSubmit={createOrder} className="order-modal-form">
                   <div className="order-modal-summary">
                     <label><span>الإجمالي</span><strong>{money(getOrderPreviewTotal(chosen, quantity, billingAmount),chosen.currency)}</strong></label>

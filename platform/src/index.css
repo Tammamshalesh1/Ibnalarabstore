@@ -528,3 +528,45 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .wallet-amount-in{color:#55d6a4}.wallet-amount-out{color:#ff8f87}
 .wallet-ledger-footnote{font-size:11px;margin-top:10px}
 @media(max-width:520px){.wallet-ledger-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-ledger-row>strong{font-size:13px}}
+
+
+/* Unified electric-blue neon finish for existing category and service artwork.
+   Images themselves remain unchanged; this layer only adds lighting, contrast and depth. */
+.category-image{
+  border-color:#2e9bda;
+  background:linear-gradient(145deg,#07152e,#092d54 58%,#061326);
+  box-shadow:0 0 0 1px #1e8bd955,0 0 16px #087fe866,0 8px 22px #0008,inset 0 0 22px #16b9ff24;
+}
+.category-image:before{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(135deg,#13caff22,transparent 34%,transparent 68%,#187bff25),
+    repeating-linear-gradient(0deg,transparent 0 21px,#4dcaff0b 22px);
+  mix-blend-mode:screen;
+}
+.category-image:after{
+  box-shadow:inset 0 0 18px #25baff35,inset 0 0 3px #d5f7ff80,0 0 13px #0b9cff55;
+}
+.category-image img,.service-artwork,.service-catalog-card img,.order-modal-service img,.admin-modal-service-item img{
+  filter:saturate(1.18) contrast(1.06) brightness(1.035) drop-shadow(0 0 5px #139cff70);
+}
+.category-card:hover .category-image img{filter:saturate(1.28) contrast(1.08) brightness(1.09) drop-shadow(0 0 9px #25c7ff9c)}
+.service-catalog-card{
+  border-color:#237bb2;
+  box-shadow:0 5px 16px #0005,0 0 10px #087fe82b,inset 0 1px 0 #8be7ff18;
+}
+.service-catalog-card img{
+  border:1px solid #48c8ff66;
+  box-shadow:0 0 0 1px #0c75c733,0 0 12px #168dff55;
+  background:linear-gradient(145deg,#071a35,#102b4a);
+}
+.order-modal-service img,.admin-modal-service-item img{
+  border:1px solid #39aef766;
+  box-shadow:0 0 10px #168dff38;
+}
+:root[data-theme="light"] .category-image{
+  background:linear-gradient(145deg,#07152e,#092d54 58%,#061326);
+  border-color:#2e9bda;
+}
+@media(prefers-reduced-motion:reduce){
+  .category-image img,.service-artwork,.service-catalog-card img{transition:none}
+}

@@ -3,6 +3,15 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  preview: {
+    proxy: {
+      "/__local_api": {
+        target: "https://ibnalarabstore-telegram.onrender.com",
+        changeOrigin: true,
+        rewrite: (path) => path.startsWith("/__local_api") ? path.substring("/__local_api".length) : path
+      }
+    }
+  },
   build: {
     rollupOptions: {
       output: {

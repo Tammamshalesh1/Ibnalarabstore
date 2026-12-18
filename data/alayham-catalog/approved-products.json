@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-18T14:01:50.003Z",
+  "updatedAt": "2026-12-18T14:03:50.089Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -2203,10 +2203,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.005469,
+      "supplierPrice": 0.005472,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006016,
+      "customerPrice": 0.006019,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -2218,7 +2218,8 @@
         "min": "10000",
         "max": "50000000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": false
     },
     {
       "id": "1040",
@@ -2444,10 +2445,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.049272,
+      "supplierPrice": 0.049297,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.054199,
+      "customerPrice": 0.054227,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -2459,7 +2460,8 @@
         "min": "2000",
         "max": "500000"
       },
-      "storeCategory": "تطبيقات الدردشة"
+      "storeCategory": "تطبيقات الدردشة",
+      "pricePending": false
     },
     {
       "id": "1298",
@@ -2902,10 +2904,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.009275,
+      "supplierPrice": 0.009279,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.010203,
+      "customerPrice": 0.010207,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -5839,10 +5841,10 @@
       "nameAr": "",
       "category": "PUBG GLOBAL",
       "imageUrl": "",
-      "supplierPrice": 1221.140202,
+      "supplierPrice": 1222.219902,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 1343.254222,
+      "customerPrice": 1344.441892,
       "profitPercent": 10,
       "available": true,
       "productType": "package",
@@ -5853,7 +5855,8 @@
       "qtyValues": {
         "min": 1,
         "max": "1"
-      }
+      },
+      "pricePending": false
     },
     {
       "id": "1287",

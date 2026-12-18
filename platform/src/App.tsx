@@ -286,7 +286,7 @@ const getVerifiedServiceArtwork = (name: string, category = "") => {
   return makeLocalServiceArtwork(name, category);
 };
 function ServiceArtwork({ name, category = "", className = "" }: ServiceArtworkProps) {
-  return <img className={className} src={getVerifiedServiceArtwork(name, category)} alt={name} loading="lazy" decoding="async" />;
+  return <img className={["service-artwork", className].filter(Boolean).join(" ")} src={getVerifiedServiceArtwork(name, category)} alt={name} loading="lazy" decoding="async" />;
 }
 type CategoryArtworkProps = { name: string; imageUrl?: string; displayName?: string };
 function CategoryArtwork({ name, displayName }: CategoryArtworkProps) {

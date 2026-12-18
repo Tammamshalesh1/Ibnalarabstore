@@ -567,7 +567,7 @@ service cloud.firestore {
 
     function validWalletDepositRateSnapshot() {
       let settingsPath = /databases/$(database)/documents/settings/walletDepositRates;
-      let configured = exists(settingsPath) ? get(settingsPath).data : { usdFrom: 164, usdToTry: 8190, sypFrom: 30000, sypToTry: 9080 };
+      let configured = exists(settingsPath) ? get(settingsPath).data : { 'usdFrom': 164, 'usdToTry': 8190, 'sypFrom': 30000, 'sypToTry': 9080 };
       let snapshot = request.resource.data.walletDepositRate;
       return snapshot is map
         && snapshot.usdFrom == configured.usdFrom

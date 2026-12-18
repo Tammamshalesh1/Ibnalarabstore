@@ -634,3 +634,16 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 /* Compact admin return control while browsing the customer storefront */
 .admin-store-return{flex:0 0 auto;white-space:nowrap;padding:8px 10px;font-size:12px}
 @media(max-width:520px){.admin-store-return{padding:7px 8px;font-size:10px}.brand-copy{min-width:0;flex:1}.brand-copy h1{font-size:16px}}
+
+
+/* User-selectable storefront density and larger touch targets. */
+.shell.layout-mobile .service-catalog-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.shell.layout-desktop .service-catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.service-catalog-card{min-height:142px;padding:9px 6px;gap:7px;justify-content:center;touch-action:manipulation}
+.service-catalog-card img,.service-catalog-placeholder{width:58px;height:58px;max-width:100%}
+.service-catalog-name{font-size:12px;line-height:1.35}
+.service-catalog-card:focus-visible{outline:3px solid #54c9d9;outline-offset:2px}
+.layout-mode-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;width:100%;font-size:14px}
+.layout-mode-toggle b{font-size:20px;line-height:1}
+@media(min-width:760px){.shell.layout-desktop .service-catalog-card{min-height:154px}.shell.layout-desktop .service-catalog-card img,.shell.layout-desktop .service-catalog-placeholder{width:64px;height:64px}.shell.layout-desktop .service-catalog-name{font-size:13px}}
+@media(max-width:759px){.shell.layout-mobile .service-catalog-card{min-height:142px}.shell.layout-mobile .service-catalog-card img,.shell.layout-mobile .service-catalog-placeholder{width:58px;height:58px}}

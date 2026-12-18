@@ -647,3 +647,7 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .layout-mode-toggle b{font-size:20px;line-height:1}
 @media(min-width:760px){.shell.layout-desktop .service-catalog-card{min-height:154px}.shell.layout-desktop .service-catalog-card img,.shell.layout-desktop .service-catalog-placeholder{width:64px;height:64px}.shell.layout-desktop .service-catalog-name{font-size:13px}}
 @media(max-width:759px){.shell.layout-mobile .service-catalog-card{min-height:142px}.shell.layout-mobile .service-catalog-card img,.shell.layout-mobile .service-catalog-placeholder{width:58px;height:58px}}
+
+
+/* Storefront welcome heading */
+.store-welcome-copy{display:grid;gap:5px;margin:2px 0 8px}.store-welcome-title{margin:0;font-size:clamp(24px,4vw,30px);font-weight:900;letter-spacing:.25px;background:linear-gradient(100deg,#65e4e8 0%,#38b9dc 48%,#8c9dff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}

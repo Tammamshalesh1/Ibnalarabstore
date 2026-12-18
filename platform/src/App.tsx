@@ -2380,7 +2380,7 @@ export default function App() {
       </button>
       <button type="button" className="link" disabled={busy} onClick={() => {setMode(mode === "register" ? "login" : "register");setError("");}}>{mode === "register" ? "لديك حساب؟ سجّل الدخول" : "ليس لديك حساب؟ أنشئ حساباً"}</button>
     </section> : <section className="panel dashboard">
-      <div className="dash-head"><div><span className="eyebrow">{profile?.role === "admin" ? "لوحة الإدارة" : "حساب العميل"}</span><h2>أهلاً بك في منصتك</h2><p className="muted">{user.email}</p></div><button className="secondary small" onClick={() => void signOutWithPushCleanup()}>تسجيل الخروج</button></div>
+      <div className="dash-head"><div className="store-welcome-copy"><h2 className="store-welcome-title">الأقسام والخدمات</h2></div></div>
       {profile?.role === "admin" && user.uid === "MSch8kbQtcbJd8bZwZUyMqIahcs2" && user.email?.toLowerCase() === "tammamshalesh1@gmail.com" && <section className="page-card">
         <h3>إعداد الدخول بالبريد وكلمة المرور</h3>
         {user.providerData.some(provider => provider.providerId === "password")
@@ -2710,7 +2710,7 @@ export default function App() {
             <label>رقم حساب العميل<input value={profile?.accountNumber ?? "جارٍ التجهيز..."} readOnly /></label>
             <button disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ الملف الشخصي"}</button>
           </form>
-          <button className="secondary" onClick={() => void signOutWithPushCleanup()}>تسجيل الخروج</button></section>}
+          </section>}
       </>}
     </section>}
     {user && (profile?.role !== "admin" || isAdminStorefront) && <nav className="bottom-nav"><button className={customerPage==="home"?"selected":""} type="button" onClick={() => {setCustomerPage("home");setActiveCategory("");setSelectedSearchApp("");setOrderModalOpen(false);setSelected("");}}>⌂<small>الرئيسية</small></button><button className={customerPage==="orders"?"selected":""} type="button" onClick={() => setCustomerPage("orders")}>🛒<small>طلباتي</small></button><button className={customerPage==="wallet"?"selected":""} type="button" onClick={() => setCustomerPage("wallet")}>▣<small>محفظتي</small></button><button className={customerPage==="account"?"selected":""} type="button" onClick={() => setCustomerPage("account")}>♙<small>حسابي</small></button></nav>}

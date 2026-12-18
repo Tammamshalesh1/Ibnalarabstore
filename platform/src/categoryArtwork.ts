@@ -42,9 +42,9 @@ const uploadedCategoryArtwork: Record<string, string> = {
   "syriatel رصيد": renderCategoryImage("syriatel-balance.png"),
   "chat section": renderCategoryImage("chat-section.png"),
   "قسم الدردشة": renderCategoryImage("chat-section.png"),
-  "yaahlan chat": renderCategoryImage("yaahlan-chat.png"),
-  "ياأهلان شات": renderCategoryImage("yaahlan-chat.png"),
-  "ياهلان شات": renderCategoryImage("yaahlan-chat.png")
+  "yaahlan chat": "/yaahlan-official-icon.png",
+  "ياأهلان شات": "/yaahlan-official-icon.png",
+  "ياهلان شات": "/yaahlan-official-icon.png"
 };
 
 const normalizeCategoryArtworkName = (value: string): string =>

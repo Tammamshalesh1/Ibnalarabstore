@@ -274,7 +274,7 @@ const getVerifiedServiceArtwork = (name: string, category = "") => {
   if (/\bnimo\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/nimo-tv.png";
   if (/\bsugo\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/sugo.png";
   if (/\bpoppo\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/poppo-live.png";
-  if (/\byaahlan\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/yaahlan.png";
+  if (/\byaahlan\b/.test(normalized)) return "/yaahlan-official-icon.png";
   if (/\bahlan chat\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/ahlan-chat.png";
   if (/\byalla ludo\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/yalla-ludo.png";
   if (catalogArtworkByName[normalized]) return catalogArtworkByName[normalized];
@@ -2636,8 +2636,8 @@ export default function App() {
         {customerPage === "home" && <>
           {!activeCategory ? <>
             <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
-            <div className="category-grid">{visibleStoreCategories.map(category => <button type="button" className="category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
-              <span className="category-image"><CategoryArtwork name={category} displayName={categoryLabel(category)} imageUrl={categoryImages[category]} /></span><strong>{categoryLabel(category)}</strong><span className="category-open-hint">عرض الخدمات ←</span>
+            <div className="category-grid">{visibleStoreCategories.map(category => <button type="button" className="category-card storefront-category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
+              <span className="category-image"><CategoryArtwork name={category} displayName={categoryLabel(category)} imageUrl={categoryImages[category]} /></span><strong>{categoryLabel(category)}</strong>
             </button>)}</div>
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelectedSearchApp(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{selectedSearchApp || categoryLabel(activeCategory)}</h3><p className="muted">{selectedSearchApp ? "خدمات الشحن الخاصة بهذا التطبيق فقط" : "الخدمات المتاحة ضمن هذا القسم فقط"}</p></div>

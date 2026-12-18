@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-18T18:30:50.376Z",
+  "updatedAt": "2026-12-18T18:39:50.429Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -2230,10 +2230,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.092948,
+      "supplierPrice": 0.093304,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.102243,
+      "customerPrice": 0.102634,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",

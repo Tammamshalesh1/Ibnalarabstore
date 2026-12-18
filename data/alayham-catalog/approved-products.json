@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-17T23:43:50.393Z",
+  "updatedAt": "2026-12-18T00:06:41.278Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 0
@@ -5556,10 +5556,10 @@
       "nameAr": "",
       "category": "FREE FIRE",
       "imageUrl": "",
-      "supplierPrice": 228.896307,
+      "supplierPrice": 255.348946,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 228.896307,
+      "customerPrice": 255.348946,
       "profitPercent": 0,
       "available": true,
       "productType": "package",

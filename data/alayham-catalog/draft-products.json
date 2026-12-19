@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:33:59.039Z",
+  "updatedAt": "2026-12-19T22:34:55.184Z",
   "products": [
     {
       "id": "5716",
@@ -127,6 +127,27 @@
       "qtyValues": {
         "min": "10000",
         "max": "500000"
+      }
+    },
+    {
+      "id": "5732",
+      "providerProductId": "5732",
+      "name": "Haya Chat",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.970880313614016,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
       }
     },
     {

@@ -1,8 +1,9 @@
 "use strict";
 
 const express = require("express");
-const { timingSafeEqual } = require("node:crypto");
+const { timingSafeEqual, randomUUID } = require("node:crypto");
 const { fetchAlayhamRawJson } = require("./alayham-raw-catalog.cjs");
+const { compareCatalog } = require("./alayham-catalog-audit.cjs");
 
 const app = express();
 app.disable("x-powered-by");
@@ -93,76 +94,73 @@ document.getElementById('profile').addEventListener('click',e=>download('/profil
 
 app.get("/inspect", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   res.type("html").send(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فحص كتالوج المورد بالكامل</title>
-<style>body{font:16px system-ui;max-width:900px;margin:24px auto;padding:0 16px;line-height:1.7;color:#17202a}input,button{display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0 18px}button{background:#175c9e;color:white;border:0;border-radius:9px;font-weight:700}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f4f7;padding:12px;border-radius:8px;direction:ltr;text-align:left}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{background:#f2f4f7;padding:10px;border-radius:8px}small{color:#555}</style>
-<h2>فحص كتالوج AlayhamCell بالكامل</h2><p>اختر ملف المنتجات وملف الحساب اللذين نزّلتهما. الفحص يتم محلياً داخل متصفحك، ولا تُرفع الملفات أو محتوياتها إلى الخادم.</p>
-<label>ملف المنتجات الخام JSON</label><input id="p" type="file" accept=".json,application/json">
-<label>ملف الحساب الخام JSON</label><input id="a" type="file" accept=".json,application/json">
-<button id="go">فحص جميع الخدمات بضغطة واحدة</button><p id="status">بانتظار اختيار الملفين.</p><div class="stats" id="stats"></div>
-<h3>تقرير فحص الخدمات</h3><pre id="report">—</pre><h3>معلومات الحساب ذات الصلة</h3><pre id="account">—</pre><button id="save" disabled>تنزيل تقرير الفحص الكامل JSON</button>
-<small>ملاحظة: هذا تدقيق لبيانات المورد الخام والتغيّرات الظاهرة فيها، وليس تنفيذ طلبات شراء أو اختباراً تشغيلياً لمسارات الشراء. لا يتم استدعاء check أو purchase.</small>
+<style>body{font:16px system-ui;max-width:900px;margin:24px auto;padding:0 16px;line-height:1.7;color:#17202a}input,button{display:block;width:100%;box-sizing:border-box;padding:12px;margin:10px 0 18px;border-radius:9px}input{border:1px solid #aaa}button{background:#175c9e;color:white;border:0;font-weight:700}button:disabled{opacity:.55}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{background:#f2f4f7;padding:10px;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f4f7;padding:12px;border-radius:8px;direction:ltr;text-align:left}</style>
+<h2>فحص جميع خدمات AlayhamCell ومقارنتها بكتالوج المتجر</h2>
+<p>الفحص الآن يتم على السيرفر مباشرة: يجلب قائمة المورد وبيانات الحساب، ثم يقارنها بآخر نسخة معتمدة من كتالوج ابن العرب ستور. لا حاجة لاختيار ملفات أو تنزيلها أو رفعها.</p>
+<label>مفتاح الوصول لخدمة الاختبار</label><input id="token" type="password" autocomplete="off" placeholder="أدخل مفتاح الوصول الذي استخدمته سابقاً">
+<button id="run">جلب وفحص جميع الخدمات الآن</button><p id="status">جاهز. لن يتم تنفيذ شراء أو check أو أي تعديل على البيانات.</p>
+<div class="stats" id="stats"></div>
+<h3>تفاصيل الاختلافات المكتشفة</h3><pre id="findings">لم يبدأ الفحص بعد.</pre>
 <script>
-const $=id=>document.getElementById(id);let output=null;
-function objectAt(t,pos){let stack=[],q=false,e=false;for(let i=0;i<=pos;i++){const c=t[i];if(q){if(e)e=false;else if(c.charCodeAt(0)===92)e=true;else if(c==='"')q=false;continue}if(c==='"'){q=true;continue}if(c==='{')stack.push(i);else if(c==='}')stack.pop()}const start=stack[stack.length-1];if(start==null)return null;let d=0;q=false;e=false;for(let i=start;i<t.length;i++){const c=t[i];if(q){if(e)e=false;else if(c.charCodeAt(0)===92)e=true;else if(c==='"')q=false;continue}if(c==='"'){q=true;continue}if(c==='{')d++;else if(c==='}'&&--d===0)return t.slice(start,i+1)}return null}
-function rawRecords(raw){
-  const parsed=JSON.parse(raw),records=[],seen=new Set(),idKeys=['providerProductId','product_id','productId','id'],rawById=new Map();
-  // Locate original object slices without regex escaping or converting raw numeric values.
-  for(const key of idKeys){
-    let pos=0,needle='"'+key+'"';
-    while((pos=raw.indexOf(needle,pos))!==-1){
-      const snippet=objectAt(raw,pos);
-      if(snippet){
-        try{
-          const obj=JSON.parse(snippet),value=obj&&obj[key];
-          if(value!==undefined&&value!==null&&String(value).trim()!=='')rawById.set(key+':'+String(value),snippet);
-        }catch{}
-      }
-      pos+=needle.length;
-    }
-  }
-  function walk(v){
-    if(!v||typeof v!=='object')return;
-    if(Array.isArray(v)){v.forEach(walk);return}
-    const idKey=idKeys.find(k=>v[k]!==undefined&&v[k]!==null&&String(v[k]).trim()!=='');
-    if(idKey){
-      const id=String(v[idKey]),key=idKey+':'+id;
-      if(!seen.has(key)){seen.add(key);records.push({id,idKey,parsed:v,raw:rawById.get(key)||JSON.stringify(v)})}
-    }
-    Object.values(v).forEach(walk);
-  }
-  walk(parsed);return records;
-}
-function scalar(obj,keys){for(const k of keys)if(obj[k]!==undefined&&obj[k]!==null&&typeof obj[k]!=='object')return String(obj[k]);return ''}
-function rawScalar(raw,keys){
-  for(const k of keys){
-    const needle='"'+k+'"';let pos=raw.indexOf(needle);
-    if(pos<0)continue;
-    pos=raw.indexOf(':',pos+needle.length);if(pos<0)continue;pos++;
-    while(pos<raw.length&&/\\s/.test(raw[pos]))pos++;
-    const start=pos;let quoted=false,escaped=false;
-    while(pos<raw.length){
-      const ch=raw[pos];
-      if(quoted){if(escaped)escaped=false;else if(ch.charCodeAt(0)===92)escaped=true;else if(ch==='"')quoted=false}
-      else if(ch==='"')quoted=true;
-      else if(ch===','||ch==='}'||ch===']')break;
-      pos++;
-    }
-    const value=raw.slice(start,pos).trim();if(value)return value;
-  }
-  return '';
-}
-function accountSummary(raw){const d=JSON.parse(raw),out=[];function walk(v,path){if(Array.isArray(v)){v.forEach((x,i)=>walk(x,path+'['+i+']'));return}if(v&&typeof v==='object')for(const [k,x] of Object.entries(v)){if(/currency|balance|credit|wallet/i.test(k)&&x!==null&&typeof x!=='object')out.push(path+'.'+k+': '+String(x));walk(x,path+'.'+k)}}walk(d,'profile');return out.length?out.join('\\n'):'لم تظهر حقول واضحة للعملة أو الرصيد؛ تم إخفاء بقية بيانات الحساب.'}
-$('go').onclick=async()=>{try{if(!$('p').files[0]||!$('a').files[0])throw Error('اختر الملفين أولاً.');$('status').textContent='جارٍ فحص جميع الخدمات محلياً...';const [pt,at]=await Promise.all([$ ('p').files[0].text(),$('a').files[0].text()]);const records=rawRecords(pt);if(!records.length)throw Error('لم يتم العثور على سجلات خدمات بمعرّفات معروفة.');const rows=records.map(r=>({id:r.id,idField:r.idKey,name:scalar(r.parsed,['name','product_name','title','service']),category:scalar(r.parsed,['category','category_name']),priceRaw:rawScalar(r.raw,['price','amount','cost','selling_price','supplierPrice']),currency:scalar(r.parsed,['currency','currency_code']),available:scalar(r.parsed,['available','status','active','is_available']),raw:r.raw}));const counts={total:rows.length,withPrice:rows.filter(x=>x.priceRaw).length,withoutPrice:rows.filter(x=>!x.priceRaw).length,withCurrency:rows.filter(x=>x.currency).length,unavailable:rows.filter(x=>/false|0|inactive|disabled|unavailable/i.test(x.available)).length};output={generatedAt:new Date().toISOString(),mode:'local-read-only-raw-catalog-audit',counts,services:rows};$('stats').innerHTML=Object.entries(counts).map(([k,v])=>'<div class="stat"><b>'+k+'</b><br>'+v+'</div>').join('');$('report').textContent=rows.map(x=>'ID: '+x.id+' | '+(x.name||'(بدون اسم)')+' | category: '+x.category+' | price raw: '+(x.priceRaw||'(غير موجود)')+' | currency: '+(x.currency||'(غير محددة)')+' | status: '+(x.available||'(غير محدد)')).join('\\n');$('account').textContent=accountSummary(at);$('save').disabled=false;$('status').textContent='اكتمل الفحص المحلي لجميع السجلات التي أمكن تحديد معرّفاتها: '+rows.length+' خدمة. لم يتم رفع أي ملف.'}catch(e){$('status').textContent='تعذّر الفحص: '+e.message}}
-$('save').onclick=()=>{if(!output)return;const blob=new Blob([JSON.stringify(output,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='alayhamcell-full-catalog-audit.json';a.click();URL.revokeObjectURL(url)};
+const el=id=>document.getElementById(id);
+el('run').addEventListener('click',async()=>{
+ const token=el('token').value.trim();
+ if(!token){el('status').textContent='أدخل مفتاح الوصول أولاً.';return;}
+ el('run').disabled=true;el('status').textContent='جارٍ جلب بيانات المورد والكتالوج المعتمد ومقارنتهما على السيرفر...';
+ el('stats').innerHTML='';el('findings').textContent='الفحص قيد التنفيذ...';
+ try{
+  const response=await fetch('/audit',{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||('HTTP '+response.status));
+  el('stats').innerHTML=Object.entries(data.counts||{}).map(([k,v])=>'<div class="stat"><b>'+k+'</b><br>'+v+'</div>').join('');
+  el('findings').textContent=JSON.stringify({reportId:data.reportId,profileCurrency:data.profileCurrency,findings:data.findings},null,2);
+  el('status').textContent='اكتملت المقارنة على السيرفر. رقم التقرير: '+data.reportId+' — لم يتم رفع أي ملف ولم تُجرَ أي كتابة أو عملية شراء.';
+ }catch(error){el('status').textContent='تعذّر إكمال الفحص: '+error.message;}
+ finally{el('run').disabled=false;}
+});
 </script></html>`);
 });
+
 app.use((req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (!authorized(req)) return res.status(401).json({ ok: false, error: "Unauthorized." });
-  if (req.method !== "GET") return res.status(405).json({ ok: false, error: "Only GET is allowed." });
+  if (!(req.method === "GET" || (req.method === "POST" && req.path === "/audit"))) return res.status(405).json({ ok: false, error: "Method not allowed." });
   next();
+});
+
+app.post("/audit", async (_req, res) => {
+  if (!process.env.ALAYHAMCELL_API_TOKEN) return res.status(503).json({ ok: false, error: "Supplier API token is not configured on the test service." });
+  const reportId = randomUUID();
+  try {
+    const [productsResult, profileResult, approvedResponse] = await Promise.all([
+      fetchAlayhamRawJson({ endpoint: "/client/api/products", apiToken: process.env.ALAYHAMCELL_API_TOKEN, timeoutMs: 30000, maxBytes: 12 * 1024 * 1024 }),
+      fetchAlayhamRawJson({ endpoint: "/client/api/profile", apiToken: process.env.ALAYHAMCELL_API_TOKEN, timeoutMs: 20000, maxBytes: 2 * 1024 * 1024 }),
+      fetch("https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstore/catalog-data/data/alayham-catalog/approved-products.json", { headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(20000), cache: "no-store" })
+    ]);
+    if (!approvedResponse.ok) throw new Error("Could not read the approved catalog from GitHub (HTTP " + approvedResponse.status + ").");
+    const approvedCatalog = await approvedResponse.json();
+    const report = compareCatalog({
+      supplierParsed: productsResult.parsed,
+      supplierRawText: productsResult.rawText,
+      profileParsed: profileResult.parsed,
+      approvedCatalog
+    });
+    const { supplierProducts, ...publicReport } = report;
+    const logPayload = JSON.stringify({ reportId, ...publicReport });
+    const chunkSize = 3200;
+    const chunks = [];
+    for (let i = 0; i < logPayload.length; i += chunkSize) chunks.push(logPayload.slice(i, i + chunkSize));
+    console.log(JSON.stringify({ event: "catalog_audit_started", reportId, approvedCatalogUpdatedAt: report.approvedCatalogUpdatedAt }));
+    chunks.forEach((data, index) => console.log(JSON.stringify({ event: "catalog_audit_report_chunk", reportId, index, total: chunks.length, data })));
+    console.log(JSON.stringify({ event: "catalog_audit_completed", reportId, counts: report.counts }));
+    return res.status(200).json({ ok: true, reportId, generatedAt: report.generatedAt, profileCurrency: report.profileCurrency, counts: report.counts, findings: report.findings });
+  } catch (err) {
+    console.error(JSON.stringify({ event: "catalog_audit_failed", reportId, message: String(err.message || "Audit failed").slice(0, 300) }));
+    return res.status(502).json({ ok: false, reportId, error: err.message || "Audit failed." });
+  }
 });
 
 async function sendRaw(endpoint, filename, res) {

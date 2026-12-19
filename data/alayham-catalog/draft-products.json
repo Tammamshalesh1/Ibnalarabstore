@@ -1,8 +1,29 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:40:51.122Z",
+  "updatedAt": "2026-12-19T22:41:16.572Z",
   "products": [
+    {
+      "id": "5742",
+      "providerProductId": "5742",
+      "name": "PAWA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0053982831480000005,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
     {
       "id": "1412",
       "providerProductId": "1412",
@@ -106,6 +127,69 @@
       "qtyValues": {
         "min": "500",
         "max": "500000"
+      }
+    },
+    {
+      "id": "1420",
+      "providerProductId": "1420",
+      "name": "MAJLIS",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 2.5330794130399372,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1424",
+      "providerProductId": "1424",
+      "name": "ASHA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.27216729990962385,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1425",
+      "providerProductId": "1425",
+      "name": "NAWA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.27096920117546247,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
       }
     }
   ]

@@ -919,8 +919,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
   const execute = async () => {
     // Serialize checks and purchases in this Render process so two simultaneous
     // requests cannot both spend the same observed supplier balance.
-    if (process.env.ALAYHAMCELL_API_TOKEN) {
-      try {
+    try {
         // Re-fetch this product immediately before dispatch. A scheduled catalog
         // sync is not sufficient protection if the supplier price changed between
         // the last sync and this customer's checkout.
@@ -976,7 +975,6 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
         const genericCustomerDetail = "تعذر إتمام الطلب حالياً.";
         const applied = await applyAlayhamOrderStatus(orderId, "reject", genericCustomerDetail, "");
         return { ...applied, status: applied.status || "rejected", supplierStatus: "reject", blocked: true };
-      }
     }
 
     let supplierStatus = "unknown";

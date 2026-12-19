@@ -8,6 +8,19 @@ const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
+// Log only request metadata; never log authorization headers, API tokens, or bodies.
+app.use((req, res, next) => {
+  const startedAt = Date.now();
+  res.on("finish", () => console.log(JSON.stringify({
+    event: "http_request",
+    method: req.method,
+    path: req.path,
+    status: res.statusCode,
+    durationMs: Date.now() - startedAt
+  })));
+  next();
+});
+
 function authorized(req) {
   const expected = process.env.RAW_CATALOG_ACCESS_TOKEN || "";
   const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
@@ -50,7 +63,18 @@ async function download(path,name,button){
     const response=await fetch(path,{method:'GET',headers:{Authorization:'Bearer '+value},cache:'no-store'});
     if(!response.ok){
       let message='فشل الطلب: HTTP '+response.status;
-      try{const data=await response.json();if(data.error)message=data.error;}catch{}
+      try{
+        const data=await response.json();
+        if(data.error)message=data.error;
+        const details=[
+          data.supplierStatus?'حالة المورد: '+data.supplierStatus:'',
+          data.supplierContentType?'نوع الرد: '+data.supplierContentType:'',
+          data.wwwAuthenticate?'تحدي المصادقة: '+data.wwwAuthenticate:'',
+          data.requestId?'رقم تتبع المورد: '+data.requestId:'',
+          data.supplierBodyHint?'تفصيل الرد: '+data.supplierBodyHint:''
+        ].filter(Boolean);
+        if(details.length)message+='\\n'+details.join('\\n');
+      }catch{}
       throw new Error(message);
     }
     const blob=await response.blob();
@@ -88,7 +112,24 @@ async function sendRaw(endpoint, filename, res) {
     res.type(result.contentType);
     return res.status(200).send(result.rawText);
   } catch (err) {
-    return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "Supplier request failed.", supplierStatus: err.supplierStatus || null, requestId: err.requestId || null });
+    console.error(JSON.stringify({
+      event: "supplier_upstream_error",
+      endpoint,
+      supplierStatus: err.supplierStatus || null,
+      requestId: err.requestId || null,
+      contentType: err.supplierContentType || null,
+      wwwAuthenticate: err.wwwAuthenticate || null,
+      bodyHint: err.supplierBodyHint || null
+    }));
+    return res.status(err.statusCode || 502).json({
+      ok: false,
+      error: err.message || "Supplier request failed.",
+      supplierStatus: err.supplierStatus || null,
+      requestId: err.requestId || null,
+      supplierContentType: err.supplierContentType || null,
+      wwwAuthenticate: err.wwwAuthenticate || null,
+      supplierBodyHint: err.supplierBodyHint || null
+    });
   }
 }
 

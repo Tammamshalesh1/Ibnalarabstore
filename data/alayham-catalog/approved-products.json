@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:24:30.113Z",
+  "updatedAt": "2026-12-19T22:25:42.036Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -14336,6 +14336,52 @@
       ],
       "qtyValues": {
         "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1344",
+      "providerProductId": "1344",
+      "name": "PartyU",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.21144363056518384,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.232588,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "يرجى أدخال معرف الأيدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1413",
+      "providerProductId": "1413",
+      "name": "TAALA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.8118643258659473,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.893051,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "3000",
         "max": "5000000"
       }
     }

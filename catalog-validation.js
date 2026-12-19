@@ -18,6 +18,13 @@ function isPlainObject(value) {
 function finiteNumber(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
+function validSupplierPrice(value) {
+  const raw = typeof value === "number" ? value.toString()
+    : typeof value === "string" ? value.trim() : "";
+  return raw.length > 0 && raw.length <= 160 &&
+    /^[+]?\\d+(?:\\.\\d*)?(?:[eE][+-]?\\d+)?$/.test(raw) &&
+    Number.isFinite(Number(raw)) && Number(raw) > 0 && Number(raw) <= 100000000;
+}
 function boundedText(value, max, required = false) {
   return typeof value === "string" && value.length <= max && (!required || value.trim().length > 0);
 }
@@ -94,7 +101,7 @@ function validateCatalogPayload(kind, body) {
         !boundedText(item.nameAr ?? "", 180) || !boundedText(item.category, 120, true) ||
         !boundedText(item.storeCategory ?? "", 120) || !boundedText(item.imageUrl ?? "", 2048)) return false;
     if (item.imageUrl && (!/^https:\/\//i.test(item.imageUrl) || /[\r\n]/.test(item.imageUrl))) return false;
-    if (!finiteNumber(item.supplierPrice) || item.supplierPrice <= 0 || item.supplierPrice > 100000000) return false;
+    if (!validSupplierPrice(item.supplierPrice)) return false;
     if (item.basePrice !== undefined && item.basePrice !== null &&
         (!finiteNumber(item.basePrice) || item.basePrice < 0 || item.basePrice > 100000000)) return false;
     if (!CURRENCIES.has(item.currency)) {
@@ -109,7 +116,7 @@ function validateCatalogPayload(kind, body) {
     if (kind === "approved") {
       if (item.currency !== "TRY" || item.available !== true ||
           !PRODUCT_TYPES.has(String(item.productType || "").toLowerCase()) ||
-          !finiteNumber(item.customerPrice) || item.customerPrice < item.supplierPrice ||
+          !finiteNumber(item.customerPrice) || item.customerPrice < Number(item.supplierPrice) ||
           item.customerPrice > 100000000 ||
           !finiteNumber(item.profitPercent) || item.profitPercent < 0 || item.profitPercent > 500 ||
           item.raw !== undefined) return false;

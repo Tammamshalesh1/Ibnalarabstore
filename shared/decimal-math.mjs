@@ -1,6 +1,8 @@
 // Exact base-10 arithmetic for supplier prices and wallet protection.
 // Inputs are parsed from their decimal text (never through fixed decimal-place rounding).
 function parseDecimal(value) {
+  if (value && typeof value === "object" && typeof value.coefficient === "bigint" &&
+      Number.isSafeInteger(value.scale) && value.scale >= 0) return normalize(value);
   const raw = typeof value === "number" ? (Number.isFinite(value) ? value.toString() : "") : String(value ?? "").trim();
   const match = /^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
   if (!match) throw new Error("قيمة عشرية غير صالحة.");

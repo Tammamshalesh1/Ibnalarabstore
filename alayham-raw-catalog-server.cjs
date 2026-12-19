@@ -268,7 +268,34 @@ app.post("/audit", async (_req, res) => {
     for (let i = 0; i < logPayload.length; i += chunkSize) chunks.push(logPayload.slice(i, i + chunkSize));
     console.log(JSON.stringify({ event: "catalog_audit_started", reportId, approvedCatalogUpdatedAt: report.approvedCatalogUpdatedAt }));
     chunks.forEach((data, index) => console.log(JSON.stringify({ event: "catalog_audit_report_chunk", reportId, index, total: chunks.length, data })));
-    console.log(JSON.stringify({ event: "catalog_audit_completed", reportId, counts: report.counts }));
+
+    // Read-only full-record samples: preserve each supplier object as its original raw JSON text.
+    const selectedIndexes = [0, 2, 11, 23].filter(index => supplierProducts[index]?.raw);
+    const priced = supplierProducts
+      .map((product, index) => ({ index, raw: product.raw, price: Number(product.priceRaw) }))
+      .filter(item => item.raw && Number.isFinite(item.price));
+    if (priced.length) {
+      const lowest = [...priced].sort((a, b) => a.price - b.price)[0];
+      const highest = [...priced].sort((a, b) => b.price - a.price)[0];
+      for (const item of [lowest, highest]) if (!selectedIndexes.includes(item.index)) selectedIndexes.push(item.index);
+    }
+    const samplePayload = JSON.stringify({
+      reportId,
+      sampleIndexes: selectedIndexes,
+      samples: selectedIndexes.map(index => ({ index, raw: supplierProducts[index].raw }))
+    });
+    const sampleChunkSize = 2200;
+    const sampleTotal = Math.ceil(samplePayload.length / sampleChunkSize);
+    for (let i = 0; i < samplePayload.length; i += sampleChunkSize) {
+      console.log(JSON.stringify({
+        event: "catalog_audit_full_sample_chunk",
+        reportId,
+        index: Math.floor(i / sampleChunkSize),
+        total: sampleTotal,
+        data: samplePayload.slice(i, i + sampleChunkSize)
+      }));
+    }
+    console.log(JSON.stringify({ event: "catalog_audit_completed", reportId, counts: report.counts, fullSampleCount: selectedIndexes.length }));
     return res.status(200).json({ ok: true, reportId, generatedAt: report.generatedAt, profileCurrency: report.profileCurrency, counts: report.counts, findings: report.findings });
   } catch (err) {
     console.error(JSON.stringify({ event: "catalog_audit_failed", reportId, message: String(err.message || "Audit failed").slice(0, 300) }));

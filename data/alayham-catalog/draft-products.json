@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T19:53:55.034Z",
+  "updatedAt": "2026-12-19T19:54:27.537Z",
   "products": [
     {
       "id": "5650",
@@ -70,6 +70,69 @@
       ]
     },
     {
+      "id": "5654",
+      "providerProductId": "5654",
+      "name": "CARNI LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0498636596,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "1500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5461",
+      "providerProductId": "5461",
+      "name": "POPPO LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006562362409199999,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5492",
+      "providerProductId": "5492",
+      "name": "PARTY STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0676359060975,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "2000000"
+      }
+    },
+    {
       "id": "5750",
       "providerProductId": "5750",
       "name": "UP FUN",
@@ -133,6 +196,27 @@
       }
     },
     {
+      "id": "5754",
+      "providerProductId": "5754",
+      "name": "LKLK",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.04943006256,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "1500",
+        "max": "500000"
+      }
+    },
+    {
       "id": "5534",
       "providerProductId": "5534",
       "name": "BIGO LIVE",
@@ -193,6 +277,27 @@
       "qtyValues": {
         "min": "1000",
         "max": "250000"
+      }
+    },
+    {
+      "id": "1354",
+      "providerProductId": "1354",
+      "name": "POCKET CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0125839735,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
       }
     },
     {
@@ -637,6 +742,27 @@
       }
     },
     {
+      "id": "6054",
+      "providerProductId": "6054",
+      "name": "HALA ME",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0022607309629,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "500000"
+      }
+    },
+    {
       "id": "6536",
       "providerProductId": "6536",
       "name": "YENA CHAT",
@@ -697,6 +823,111 @@
       "qtyValues": {
         "min": "100",
         "max": "100000"
+      }
+    },
+    {
+      "id": "6540",
+      "providerProductId": "6540",
+      "name": "DIWAN",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0012030278666,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "6541",
+      "providerProductId": "6541",
+      "name": "yabi",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.005551544676,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "1500000"
+      }
+    },
+    {
+      "id": "6543",
+      "providerProductId": "6543",
+      "name": "ULFAA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0009984001150000002,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": "30000",
+        "max": "3000000"
+      }
+    },
+    {
+      "id": "6544",
+      "providerProductId": "6544",
+      "name": "TALA PARTY",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0005514869848571429,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": "70000",
+        "max": "7000000"
+      }
+    },
+    {
+      "id": "6545",
+      "providerProductId": "6545",
+      "name": "SOHHA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0009748313254000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "50000",
+        "max": "5000000"
       }
     }
   ]

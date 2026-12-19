@@ -54,7 +54,7 @@ function rawField(objectRaw, keys) {
       }
       return objectRaw.slice(start, pos);
     }
-    while (pos < objectRaw.length && ![,}\]].includes(objectRaw[pos])) pos++;
+    while (pos < objectRaw.length && ![",", "}", "]"].includes(objectRaw[pos])) pos++;
     const value = objectRaw.slice(start, pos).trim();
     if (value) return value;
   }

@@ -1,19 +1,19 @@
 "use strict";
 
+// Supplier balances remain decimal strings so no IEEE-754 conversion can
+// make an underfunded supplier account appear sufficient.
 function parseBalanceAmount(value) {
   if (typeof value === "number") {
-    return Number.isFinite(value) && value >= 0 ? value : null;
+    return Number.isFinite(value) && value >= 0 ? value.toString() : null;
   }
   if (typeof value === "string") {
     const trimmed = value.trim();
     if (!trimmed) return null;
-    const normalized = trimmed.includes(".")
-      ? trimmed.replace(/,/g, "")
-      : trimmed.replace(",", ".");
-    const match = normalized.match(/^-?\d+(?:\.\d+)?/);
+    const normalized = trimmed.includes(".") ? trimmed.replace(/,/g, "") : trimmed.replace(",", ".");
+    const match = normalized.match(/^(\d+(?:\.\d+)?)/);
     if (!match) return null;
-    const amount = Number(match[0]);
-    return Number.isFinite(amount) && amount >= 0 ? amount : null;
+    const amount = match[1];
+    return Number.isFinite(Number(amount)) && Number(amount) >= 0 ? amount : null;
   }
   if (value && typeof value === "object" && !Array.isArray(value)) {
     for (const key of ["amount", "value", "available", "current", "total"]) {
@@ -30,9 +30,7 @@ function extractAlayhamBalance(profile) {
   const queue = [profile];
   const seen = new Set();
   const balanceKeys = new Set([
-    "balance", "availablebalance", "available_balance",
-    "accountbalance", "account_balance", "currentbalance",
-    "current_balance", "mainbalance", "main_balance"
+    "balance", "availablebalance", "accountbalance", "currentbalance", "mainbalance"
   ]);
   while (queue.length) {
     const value = queue.shift();
@@ -45,9 +43,7 @@ function extractAlayhamBalance(profile) {
         if (amount !== null) return amount;
       }
     }
-    for (const child of Object.values(value)) {
-      if (child && typeof child === "object") queue.push(child);
-    }
+    for (const child of Object.values(value)) if (child && typeof child === "object") queue.push(child);
   }
   return null;
 }

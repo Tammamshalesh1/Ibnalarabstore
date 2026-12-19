@@ -13,6 +13,21 @@ function supplierPrice(product) {
     : null;
 }
 
+function canonicalDecimal(value) {
+  const raw = typeof value === "number" ? value.toString() : String(value ?? "").trim();
+  const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/.exec(raw);
+  if (!match) return null;
+  let digits = (match[2] + (match[3] || "")).replace(/^0+/, "") || "0";
+  let scale = (match[3] || "").length - Number(match[4] || 0);
+  if (scale < 0) { digits += "0".repeat(-scale); scale = 0; }
+  while (scale > 0 && digits.endsWith("0")) { digits = digits.slice(0, -1); scale--; }
+  return (match[1] === "-" && digits !== "0" ? "-" : "") + digits + ":" + scale;
+}
+function sameDecimal(a, b) {
+  const left = canonicalDecimal(a), right = canonicalDecimal(b);
+  return left !== null && left === right;
+}
+
 function supplierAvailable(product) {
   const value = product?.available;
   return !(value === false || value === 0 || value === "0" || value === "false");
@@ -52,7 +67,7 @@ function planApprovedCatalogPriceUpdate(payload, supplierProducts, calculateCata
     const oldPrice = approved.supplierPrice;
     const oldPending = approved.pricePending === true;
     const validOldPrice = Number.isFinite(Number(oldPrice)) && Number(oldPrice) > 0;
-    const changed = nextPrice !== null && validOldPrice && Number(oldPrice) !== Number(nextPrice);
+    const changed = nextPrice !== null && validOldPrice && !sameDecimal(oldPrice, nextPrice);
 
     if (!available || nextPrice === null) {
       pendingPayload.products[index].pricePending = true;

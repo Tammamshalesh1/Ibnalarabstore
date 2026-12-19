@@ -64,6 +64,38 @@ function rawField(objectRaw, keys) {
   return "";
 }
 
+
+function buildRawProductIndex(rawText) {
+  const index = new Map();
+  const stack = [];
+  let quoted = false, escaped = false;
+  for (let i = 0; i < rawText.length; i++) {
+    const ch = rawText[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (ch.charCodeAt(0) === 92) escaped = true;
+      else if (ch === '"') quoted = false;
+      continue;
+    }
+    if (ch === '"') { quoted = true; continue; }
+    if (ch === "{") { stack.push(i); continue; }
+    if (ch !== "}") continue;
+    const start = stack.pop();
+    if (start === undefined) continue;
+    const snippet = rawText.slice(start, i + 1);
+    try {
+      const object = JSON.parse(snippet);
+      const idKey = ID_KEYS.find(key => object && object[key] !== undefined && object[key] !== null && String(object[key]).trim() !== "");
+      const looksLikeProduct = NAME_KEYS.some(k => object[k] !== undefined) || PRICE_KEYS.some(k => object[k] !== undefined) || object.productType !== undefined || object.product_type !== undefined;
+      if (idKey && looksLikeProduct) {
+        const id = String(object[idKey]).trim();
+        if (!index.has(id)) index.set(id, snippet);
+      }
+    } catch {}
+  }
+  return index;
+}
+
 function firstScalar(object, keys) {
   for (const key of keys) {
     const value = object && object[key];
@@ -97,6 +129,7 @@ function isUnavailable(value) {
 
 function collectProducts(parsed, rawText) {
   const found = new Map(), duplicates = [];
+  const rawById = buildRawProductIndex(rawText);
   function walk(value) {
     if (!value || typeof value !== "object") return;
     if (Array.isArray(value)) { for (const item of value) walk(item); return; }
@@ -107,21 +140,7 @@ function collectProducts(parsed, rawText) {
       const key = id;
       if (found.has(key)) duplicates.push(id);
       else {
-        const needle = JSON.stringify(idKey);
-        const pos = rawText.indexOf(needle);
-        let raw = "";
-        if (pos >= 0) {
-          // Search occurrences until the containing object has this exact ID.
-          let cursor = pos;
-          while (cursor >= 0) {
-            const candidate = rawObjectAt(rawText, cursor);
-            try {
-              const parsedCandidate = candidate ? JSON.parse(candidate) : null;
-              if (parsedCandidate && String(parsedCandidate[idKey]) === id) { raw = candidate; break; }
-            } catch {}
-            cursor = rawText.indexOf(needle, cursor + needle.length);
-          }
-        }
+        const raw = rawById.get(id) || "";
         found.set(key, {
           id, idKey, name: firstScalar(value, NAME_KEYS),
           priceRaw: rawField(raw, PRICE_KEYS) || (value[PRICE_KEYS.find(k => value[k] !== undefined)] === undefined ? "" : String(value[PRICE_KEYS.find(k => value[k] !== undefined)])),

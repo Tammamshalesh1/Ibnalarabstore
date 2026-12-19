@@ -37,11 +37,14 @@ function rawObjectAt(raw, position) {
 
 function rawField(objectRaw, keys) {
   for (const key of keys) {
-    const needle = JSON.stringify(key) + ":";
+    const needle = JSON.stringify(key);
     let pos = objectRaw.indexOf(needle);
     if (pos < 0) continue;
     pos += needle.length;
-    while (pos < objectRaw.length && /\s/.test(objectRaw[pos])) pos++;
+    while (pos < objectRaw.length && /\\s/.test(objectRaw[pos])) pos++;
+    if (objectRaw[pos] !== ":") continue;
+    pos++;
+    while (pos < objectRaw.length && /\\s/.test(objectRaw[pos])) pos++;
     const start = pos;
     if (objectRaw[pos] === '"') {
       pos++;
@@ -126,6 +129,8 @@ function collectProducts(parsed, rawText) {
           status: firstScalar(value, STATUS_KEYS),
           productType: firstScalar(value, ["productType", "product_type", "type"]),
           category: firstScalar(value, ["category", "category_name", "categoryName"]),
+          params: value.params ?? value.parameters ?? value.fields ?? null,
+          qtyValues: value.qtyValues ?? value.qty_values ?? value.quantity ?? value.limits ?? null,
           parentId: firstScalar(value, ["parentId", "parent_id", "parent"]),
           min: firstScalar(value.qtyValues || value.quantity || value.limits || {}, ["min", "minimum", "minQty"]),
           max: firstScalar(value.qtyValues || value.quantity || value.limits || {}, ["max", "maximum", "maxQty"]),
@@ -166,6 +171,8 @@ function compareCatalog({ supplierParsed, supplierRawText, profileParsed, approv
   const typeChanges = [];
   const limitChanges = [];
   const nameChanges = [];
+  const categoryChanges = [];
+  const paramsChanges = [];
   for (const [id, saved] of approvedById) {
     const live = supplierById.get(id);
     if (!live) { missingFromSupplier.push({ id, name: saved.name || "" }); continue; }
@@ -180,9 +187,12 @@ function compareCatalog({ supplierParsed, supplierRawText, profileParsed, approv
       typeChanges.push({ id, name: live.name || saved.name || "", approvedType: saved.productType, supplierType: live.productType });
     }
     if (live.name && saved.name && live.name !== saved.name) nameChanges.push({ id, approvedName: saved.name, supplierName: live.name });
-    const savedQty = saved.qtyValues == null ? "" : JSON.stringify(saved.qtyValues);
-    const liveQty = live.min || live.max ? JSON.stringify({ min: live.min, max: live.max }) : "";
-    if (savedQty && liveQty && savedQty !== liveQty) limitChanges.push({ id, name: live.name || saved.name || "", approvedLimits: saved.qtyValues, supplierLimits: { min: live.min, max: live.max } });
+    if (live.category && saved.category && live.category !== saved.category) categoryChanges.push({ id, name: live.name || saved.name || "", approvedCategory: saved.category, supplierCategory: live.category });
+    const stable = value => value == null ? "" : JSON.stringify(value);
+    if (live.params != null && saved.params != null && stable(live.params) !== stable(saved.params)) paramsChanges.push({ id, name: live.name || saved.name || "", approvedParams: saved.params, supplierParams: live.params });
+    const savedQty = stable(saved.qtyValues);
+    const liveQty = stable(live.qtyValues);
+    if (savedQty && liveQty && savedQty !== liveQty) limitChanges.push({ id, name: live.name || saved.name || "", approvedLimits: saved.qtyValues, supplierLimits: live.qtyValues });
   }
   for (const live of supplier) if (!approvedById.has(live.id)) newAtSupplier.push({ id: live.id, name: live.name, priceRaw: live.priceRaw, currency: live.currency, status: live.status });
   const profileCurrency = collectProfileCurrency(profileParsed);
@@ -203,10 +213,12 @@ function compareCatalog({ supplierParsed, supplierRawText, profileParsed, approv
       typeChanges: typeChanges.length,
       limitChanges: limitChanges.length,
       nameChanges: nameChanges.length,
+      categoryChanges: categoryChanges.length,
+      paramsChanges: paramsChanges.length,
       duplicateSupplierIds: duplicates.length,
       supplierServicesWithoutPrice: supplier.filter(p => !p.priceRaw).length
     },
-    findings: { missingFromSupplier, newAtSupplier, priceChanges, unavailable, currencyChanges, typeChanges, limitChanges, nameChanges, duplicateSupplierIds: duplicates },
+    findings: { missingFromSupplier, newAtSupplier, priceChanges, unavailable, currencyChanges, typeChanges, limitChanges, nameChanges, categoryChanges, paramsChanges, duplicateSupplierIds: duplicates },
     // The complete supplier record list is retained in the server report for follow-up inspection.
     supplierProducts: supplier
   };

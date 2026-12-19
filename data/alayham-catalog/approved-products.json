@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T21:59:55.373Z",
+  "updatedAt": "2026-12-19T22:00:20.038Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -13693,6 +13693,52 @@
       "qtyValues": {
         "min": "15000",
         "max": "5000000"
+      }
+    },
+    {
+      "id": "5763",
+      "providerProductId": "5763",
+      "name": "SAHRA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.05003042769230769,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.055033,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1500",
+        "max": "6000000"
+      }
+    },
+    {
+      "id": "6368",
+      "providerProductId": "6368",
+      "name": "recharge num store",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 65.850135615,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 72.435149,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "1133",
+      "params": [
+        "Enter the username"
+      ],
+      "qtyValues": {
+        "min": "5",
+        "max": "1000"
       }
     }
   ]

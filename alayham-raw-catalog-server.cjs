@@ -10,7 +10,7 @@ app.set("trust proxy", 1);
 
 function authorized(req) {
   const expected = process.env.RAW_CATALOG_ACCESS_TOKEN || "";
-  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   if (!expected || !supplied) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);

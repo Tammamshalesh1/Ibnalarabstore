@@ -8,6 +8,7 @@ const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
+const { fetchAlayhamRawJson } = require("./alayham-raw-catalog.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
 const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, extractSupplierReplay, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, buildAlayhamOrderPath, classifyAlayhamApiErrorCode, istanbulDayKey } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
@@ -1845,6 +1846,45 @@ app.get("/api/admin/alayhamcell/diagnostics/github-read", requireAlayhamCatalogA
       code: err.code || "GITHUB_READ_FAILED",
       error: err.message || "تعذر التحقق من وصول الخادم إلى ملف الكتالوج الخاص."
     });
+  }
+});
+
+// Exact read-only supplier exports. The response body is forwarded unchanged so
+// long decimal tokens are not rounded by JavaScript Number/JSON.parse.
+app.get("/api/admin/alayhamcell/products/raw", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const result = await fetchAlayhamRawJson({
+      endpoint: "/client/api/products",
+      apiToken: process.env.ALAYHAMCELL_API_TOKEN
+    });
+    const products = Array.isArray(result.parsed) ? result.parsed
+      : Array.isArray(result.parsed?.products) ? result.parsed.products
+      : Array.isArray(result.parsed?.data) ? result.parsed.data
+      : Array.isArray(result.parsed?.items) ? result.parsed.items : null;
+    if (!products) return res.status(502).json({ ok: false, error: "Supplier response has no recognized product list." });
+    if (products.length > 10000) return res.status(502).json({ ok: false, error: "Supplier catalog exceeds the safe product-count limit." });
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Disposition", 'attachment; filename="alayhamcell-original-products.json"');
+    res.setHeader("X-Supplier-Product-Count", String(products.length));
+    res.type(result.contentType);
+    return res.status(200).send(result.rawText);
+  } catch (err) {
+    return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "Could not retrieve raw supplier catalog." });
+  }
+});
+
+app.get("/api/admin/alayhamcell/profile/raw", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const result = await fetchAlayhamRawJson({
+      endpoint: "/client/api/profile",
+      apiToken: process.env.ALAYHAMCELL_API_TOKEN
+    });
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Disposition", 'attachment; filename="alayhamcell-original-profile.json"');
+    res.type(result.contentType);
+    return res.status(200).send(result.rawText);
+  } catch (err) {
+    return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "Could not retrieve raw supplier profile." });
   }
 });
 

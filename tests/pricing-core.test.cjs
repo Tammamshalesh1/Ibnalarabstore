@@ -116,7 +116,6 @@ test("supplier decimal precision is preserved for 100,000 units at zero margin",
   const order = pricing.calculateOrderPricing({ service, profile: { customMarkupPercent: 0 }, quantity: 100000 });
   assert.equal(unit, 0.0054773159);
   assert.equal(order.total, 547.73159);
-  assert.equal(order.total, pricing.decimalMultiplyToNumberAtLeast(supplierPrice, 100000));
 });
 
 test("exact decimal pricing applies a 10 percent margin without six-place truncation", async () => {

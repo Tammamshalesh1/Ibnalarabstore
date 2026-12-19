@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:17:52.450Z",
+  "updatedAt": "2026-12-19T22:18:27.115Z",
   "products": [
     {
       "id": "6435",
@@ -757,6 +757,25 @@
       "qtyValues": {
         "min": "15000",
         "max": "500000"
+      }
+    },
+    {
+      "id": "4588",
+      "providerProductId": "4588",
+      "name": "SoulStar",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0052643403,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [],
+      "qtyValues": {
+        "min": "10000",
+        "max": "10000000"
       }
     },
     {

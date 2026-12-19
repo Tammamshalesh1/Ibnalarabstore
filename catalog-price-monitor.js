@@ -9,7 +9,7 @@ function supplierPrice(product) {
   const raw = product?.price ?? product?.supplierPrice ?? product?.supplier_price;
   const price = Number(raw);
   return Number.isFinite(price) && price > 0 && price <= 100000000
-    ? String(raw).trim()
+    ? (typeof raw === "string" ? raw.trim() : price)
     : null;
 }
 
@@ -49,7 +49,7 @@ function planApprovedCatalogPriceUpdate(payload, supplierProducts, calculateCata
 
     const nextPrice = supplierPrice(live);
     const available = supplierAvailable(live);
-    const oldPrice = String(approved.supplierPrice ?? "").trim();
+    const oldPrice = approved.supplierPrice;
     const oldPending = approved.pricePending === true;
     const validOldPrice = Number.isFinite(Number(oldPrice)) && Number(oldPrice) > 0;
     const changed = nextPrice !== null && validOldPrice && Number(oldPrice) !== Number(nextPrice);

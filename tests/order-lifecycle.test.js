@@ -363,7 +363,7 @@ test("supplier playerId strips labels and accepts numeric IDs only", () => {
   for (const invalid of ["", "   ", "x".repeat(501), "bad\nvalue"]) {
     assert.equal(resolveSupplierPlayerId(invalid), "");
   }
-  assert.equal(resolveSupplierPlayerId("Player Name", { playerId: "1720501" }), "");
+  assert.equal(resolveSupplierPlayerId("playerId: 1720501 | server: EU", { playerId: "1720501" }), "1720501");
 });
 
 test("documented AlayhamCell order path includes only required player ID", () => {
@@ -381,6 +381,21 @@ test("documented AlayhamCell playerId is sent when supplied and never duplicated
   const query = new URL(path, "https://supplier.invalid").searchParams;
   assert.equal(query.get("playerId"), "12345");
   assert.equal(query.get("zone"), "EU");
+  assert.equal([...query.keys()].filter(key => key.toLowerCase() === "playerid").length, 1);
+});
+
+test("AlayhamCell order preserves playerId when display target contains a labelled parameter list", () => {
+  const path = buildAlayhamOrderPath(
+    "JUNKO_PRODUCT",
+    1315000,
+    "playerId: 141714",
+    { playerId: "141714" },
+    "550e8400-e29b-41d4-a716-446655440099"
+  );
+  const query = new URL(path, "https://supplier.invalid").searchParams;
+  assert.equal(query.get("qty"), "1315000");
+  assert.equal(query.get("playerId"), "141714");
+  assert.equal(query.get("order_uuid"), "550e8400-e29b-41d4-a716-446655440099");
   assert.equal([...query.keys()].filter(key => key.toLowerCase() === "playerid").length, 1);
 });
 

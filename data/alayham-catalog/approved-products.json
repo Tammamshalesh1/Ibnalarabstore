@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T21:59:15.129Z",
+  "updatedAt": "2026-12-19T21:59:47.301Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -13669,6 +13669,29 @@
       ],
       "qtyValues": {
         "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5762",
+      "providerProductId": "5762",
+      "name": "MAZA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00406497225,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.004471,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "15000",
         "max": "5000000"
       }
     }

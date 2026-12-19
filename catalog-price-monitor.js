@@ -8,7 +8,9 @@ function supplierProductId(product) {
 function supplierPrice(product) {
   const raw = product?.price ?? product?.supplierPrice ?? product?.supplier_price;
   const price = Number(raw);
-  return Number.isFinite(price) && price > 0 && price <= 100000000 ? Number(price.toFixed(6)) : null;
+  return Number.isFinite(price) && price > 0 && price <= 100000000
+    ? String(raw).trim()
+    : null;
 }
 
 function supplierAvailable(product) {
@@ -47,10 +49,10 @@ function planApprovedCatalogPriceUpdate(payload, supplierProducts, calculateCata
 
     const nextPrice = supplierPrice(live);
     const available = supplierAvailable(live);
-    const oldPrice = Number(approved.supplierPrice);
+    const oldPrice = String(approved.supplierPrice ?? "").trim();
     const oldPending = approved.pricePending === true;
-    const validOldPrice = Number.isFinite(oldPrice) && oldPrice > 0;
-    const changed = nextPrice !== null && validOldPrice && Number(oldPrice.toFixed(6)) !== nextPrice;
+    const validOldPrice = Number.isFinite(Number(oldPrice)) && Number(oldPrice) > 0;
+    const changed = nextPrice !== null && validOldPrice && Number(oldPrice) !== Number(nextPrice);
 
     if (!available || nextPrice === null) {
       pendingPayload.products[index].pricePending = true;
@@ -75,7 +77,7 @@ function planApprovedCatalogPriceUpdate(payload, supplierProducts, calculateCata
       if (changed) changes.push({
         id,
         name: String(live.name ?? approved.name ?? id),
-        oldSupplierPrice: Number(oldPrice.toFixed(6)),
+        oldSupplierPrice: oldPrice,
         newSupplierPrice: nextPrice,
         oldCustomerPrice: Number(approved.customerPrice),
         newCustomerPrice: nextCustomerPrice,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:03:33.652Z",
+  "updatedAt": "2026-12-19T22:04:03.572Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -13900,6 +13900,98 @@
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
+      }
+    },
+    {
+      "id": "5710",
+      "providerProductId": "5710",
+      "name": "SO MATCH",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.007907858211219513,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.008699,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "أدخل أيدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "5716",
+      "providerProductId": "5716",
+      "name": "SAADA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.06901419553333334,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.075916,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5718",
+      "providerProductId": "5718",
+      "name": "ASHA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00823834376,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.009062,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5719",
+      "providerProductId": "5719",
+      "name": "MAAN CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.017063280724832326,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.01877,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "500000"
       }
     }
   ]

@@ -116,7 +116,7 @@ test("still rejects invalid quantity ranges and secret keys in structured option
 test("accepts exact supplier decimal strings without truncating their scale", () => {
   const precise = approved();
   precise.products[0].supplierPrice = "0.005477315912345678901";
-  precise.products[0].customerPrice = 0.00547731591234568;
+  precise.products[0].customerPrice = Number(precise.products[0].supplierPrice);
   precise.products[0].profitPercent = 0;
   assert.equal(validateCatalogPayload("approved", precise), true);
 });

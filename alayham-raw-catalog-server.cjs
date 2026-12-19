@@ -88,7 +88,7 @@ async function sendRaw(endpoint, filename, res) {
     res.type(result.contentType);
     return res.status(200).send(result.rawText);
   } catch (err) {
-    return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "Supplier request failed." });
+    return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "Supplier request failed.", supplierStatus: err.supplierStatus || null, requestId: err.requestId || null });
   }
 }
 

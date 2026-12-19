@@ -271,7 +271,7 @@ function planOrderSettlement(order, wallet = {}, targetStatus) {
   if (order.reservationStatus === "held") {
     const held = Number(order.reservedAmount ?? amount);
     const currentReserved = Number(reservedBalances[currency] || 0);
-    if (!Number.isFinite(held) || held !== amount || currentReserved + 0.000001 < held) {
+    if (!Number.isFinite(held) || held !== amount || currentReserved < held) {
       throw new Error("تعذر مطابقة الحجز مع المحفظة. لم يتم تغيير الطلب أو الرصيد.");
     }
     reservedBalances[currency] = Math.max(0, currentReserved - held);
@@ -280,7 +280,7 @@ function planOrderSettlement(order, wallet = {}, targetStatus) {
 
   if (targetStatus === "completed") {
     if ((wallet.walletType || "prepaid") === "prepaid") {
-      if (Number(balances[currency] || 0) + 0.000001 < amount) {
+      if (Number(balances[currency] || 0) < amount) {
         throw new Error(order.reservationStatus === "held"
           ? "الرصيد الفعلي لا يغطي المبلغ المحجوز. أوقفنا الإكمال لحماية الحساب."
           : "رصيد المستخدم غير كافٍ لإكمال الطلب القديم.");
@@ -290,7 +290,7 @@ function planOrderSettlement(order, wallet = {}, targetStatus) {
       const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
       const limit = Number(wallet.creditLimit || 0);
       const nextDebt = Number(debts[currency] || 0) + amount;
-      if (limitCurrency !== currency || !Number.isFinite(limit) || !Number.isFinite(nextDebt) || nextDebt > limit + 0.000001) {
+      if (limitCurrency !== currency || !Number.isFinite(limit) || !Number.isFinite(nextDebt) || nextDebt > limit) {
         throw new Error("إكمال الطلب يتجاوز الحد الائتماني.");
       }
       debts[currency] = nextDebt;

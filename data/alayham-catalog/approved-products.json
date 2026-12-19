@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T19:54:32.735Z",
+  "updatedAt": "2026-12-19T19:54:54.345Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -1867,10 +1867,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0007823707646666666",
+      "supplierPrice": 0.0007823707646666666,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0008606078411333333,
+      "customerPrice": 0.000861,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -12164,6 +12164,75 @@
       ],
       "qtyValues": {
         "min": "50000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5655",
+      "providerProductId": "5655",
+      "name": "DiMO CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.058892995979999994,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.064782,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5566",
+      "providerProductId": "5566",
+      "name": "WAHO CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006449106647700001,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.007094,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى أدخال معرف الأيدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5596",
+      "providerProductId": "5596",
+      "name": "YAAHLAN CHAT اتوماتيك",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.11494059465517241,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.126435,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
         "max": "5000000"
       }
     }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:14:44.784Z",
+  "updatedAt": "2026-12-19T22:15:13.112Z",
   "products": [
     {
       "id": "6435",
@@ -504,6 +504,111 @@
       ],
       "qtyValues": {
         "min": "40000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5803",
+      "providerProductId": "5803",
+      "name": "ROOH CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.03045033758181818,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "2100",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5805",
+      "providerProductId": "5805",
+      "name": "HART LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0057944331709090914,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "12000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5806",
+      "providerProductId": "5806",
+      "name": "DAWA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00103656792375,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "25000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5807",
+      "providerProductId": "5807",
+      "name": "DOLI LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.005103103624615384,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "13000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5809",
+      "providerProductId": "5809",
+      "name": "VOCA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.007051657124210525,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
         "max": "5000000"
       }
     },

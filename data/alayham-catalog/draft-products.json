@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:38:49.758Z",
+  "updatedAt": "2026-12-19T22:39:27.680Z",
   "products": [
     {
       "id": "6435",
@@ -274,6 +274,48 @@
       "qtyValues": {
         "min": "15000",
         "max": "500000"
+      }
+    },
+    {
+      "id": "1398",
+      "providerProductId": "1398",
+      "name": "YOBI CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 2.7257834948729065,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1399",
+      "providerProductId": "1399",
+      "name": "HGS",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 81.6082398039768,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "يرجى إدخال نمرة السيارة"
+      ],
+      "qtyValues": {
+        "min": "1",
+        "max": "5000"
       }
     },
     {

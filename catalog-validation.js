@@ -22,7 +22,7 @@ function validSupplierPrice(value) {
   const raw = typeof value === "number" ? value.toString()
     : typeof value === "string" ? value.trim() : "";
   return raw.length > 0 && raw.length <= 160 &&
-    /^[+]?\\d+(?:\\.\\d*)?(?:[eE][+-]?\\d+)?$/.test(raw) &&
+    /^[+]?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?$/.test(raw) &&
     Number.isFinite(Number(raw)) && Number(raw) > 0 && Number(raw) <= 100000000;
 }
 function boundedText(value, max, required = false) {

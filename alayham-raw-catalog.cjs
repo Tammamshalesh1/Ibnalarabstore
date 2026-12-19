@@ -16,6 +16,19 @@ function safeProviderMessage(rawText, apiToken) {
     .slice(0, 240);
 }
 
+function safeHeader(value) {
+  return String(value || "").replace(/[\r\n\t]+/g, " ").slice(0, 160);
+}
+
+function safeBodyHint(rawText, apiToken) {
+  return String(rawText || "")
+    .replaceAll(apiToken, "[redacted]")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[\r\n\t ]+/g, " ")
+    .trim()
+    .slice(0, 240);
+}
+
 async function fetchAlayhamRawJson({ endpoint, apiToken, timeoutMs = 20000, maxBytes = 12 * 1024 * 1024 }) {
   if (!apiToken) {
     const error = new Error("AlayhamCell API token is not configured.");
@@ -30,6 +43,9 @@ async function fetchAlayhamRawJson({ endpoint, apiToken, timeoutMs = 20000, maxB
       headers: { "api-token": apiToken, "Accept": "application/json" },
       signal: controller.signal
     });
+    const contentType = safeHeader(response.headers.get("content-type"));
+    const wwwAuthenticate = safeHeader(response.headers.get("www-authenticate"));
+    const requestId = safeHeader(response.headers.get("x-request-id") || response.headers.get("x-correlation-id"));
     const declaredLength = Number(response.headers.get("content-length") || 0);
     if (declaredLength > maxBytes) {
       const error = new Error("AlayhamCell response exceeded the safety size limit.");
@@ -50,11 +66,16 @@ async function fetchAlayhamRawJson({ endpoint, apiToken, timeoutMs = 20000, maxB
         const error = new Error("AlayhamCell API request failed (HTTP " + response.status + ").");
         error.statusCode = response.status >= 500 ? 502 : 400;
         error.supplierStatus = response.status;
-        error.requestId = response.headers.get("x-request-id") || response.headers.get("x-correlation-id") || "";
+        error.requestId = requestId;
+        error.supplierContentType = contentType;
+        error.wwwAuthenticate = wwwAuthenticate;
+        error.supplierBodyHint = safeBodyHint(rawText, apiToken);
         throw error;
       }
       const error = new Error("AlayhamCell returned a non-JSON response.");
       error.statusCode = 502;
+      error.supplierContentType = contentType;
+      error.supplierBodyHint = safeBodyHint(rawText, apiToken);
       throw error;
     }
 
@@ -66,10 +87,13 @@ async function fetchAlayhamRawJson({ endpoint, apiToken, timeoutMs = 20000, maxB
       );
       error.statusCode = response.status >= 500 ? 502 : 400;
       error.supplierStatus = response.status;
-      error.requestId = response.headers.get("x-request-id") || response.headers.get("x-correlation-id") || "";
+      error.requestId = requestId;
+      error.supplierContentType = contentType;
+      error.wwwAuthenticate = wwwAuthenticate;
+      error.supplierBodyHint = detail || safeBodyHint(rawText, apiToken);
       throw error;
     }
-    return { rawText, parsed, contentType: response.headers.get("content-type") || "application/json" };
+    return { rawText, parsed, contentType: contentType || "application/json" };
   } finally {
     clearTimeout(timeout);
   }

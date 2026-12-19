@@ -12,7 +12,7 @@ function supplierProductId(product) {
 function canonicalDecimal(value) {
   const raw = typeof value === "number" ? value.toString() : String(value ?? "").trim();
   if (raw.length > 160) return null;
-  const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/.exec(raw);
+  const match = /^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
   if (!match) return null;
   const exponent = Number(match[4] || 0);
   if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300) return null;

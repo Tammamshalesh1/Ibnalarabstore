@@ -9,6 +9,7 @@ const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
+const decimalMathPromise = import("./shared/decimal-math.mjs");
 const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, extractSupplierReplay, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, buildAlayhamOrderPath, classifyAlayhamApiErrorCode, istanbulDayKey } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
@@ -913,6 +914,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
 let alayhamPurchaseQueue = Promise.resolve();
 
 async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params, requiredSupplierCost) {
+  const { decimalCompare } = await decimalMathPromise;
   const execute = async () => {
     // Serialize checks and purchases in this Render process so two simultaneous
     // requests cannot both spend the same observed supplier balance.
@@ -933,7 +935,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
           throw error;
         }
         if (!Number.isFinite(requiredSupplierCost) || requiredSupplierCost <= 0 ||
-            availableBalance + 0.000001 < requiredSupplierCost) {
+            decimalCompare(availableBalance, requiredSupplierCost) < 0) {
           const error = new Error("Supplier account balance is insufficient for this order.");
           error.code = "ALAYHAM_SUPPLIER_BALANCE_LOW";
           error.availableBalance = availableBalance;
@@ -1379,11 +1381,12 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       }
       const qtyOptions = service.supplierQtyValues;
       const supplierQty = customerQty;
+      const { decimalMultiplyToNumberAtLeast, decimalCompare, decimalAddToNumberAtLeast } = await decimalMathPromise;
       const supplierUnitPrice = Number(service.supplierPrice);
       if (!Number.isFinite(supplierUnitPrice) || supplierUnitPrice <= 0) {
         throw new Error("بيانات تكلفة الخدمة لدى المورد غير مكتملة.");
       }
-      const supplierCost = Math.round(supplierUnitPrice * supplierQty * 1000000) / 1000000;
+      const supplierCost = decimalMultiplyToNumberAtLeast(service.supplierPrice, supplierQty);
       if (!Number.isFinite(supplierCost) || supplierCost <= 0 || supplierCost > 100000000000) {
         throw new Error("تعذر التحقق من تكلفة الخدمة لدى المورد.");
       }
@@ -1425,7 +1428,10 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const total = pricing.total;
       const currency = String(service.currency || "");
       if (!["TRY", "USD", "SYP"].includes(currency)) throw new Error("عملة سعر البيع غير مدعومة.");
-      if (approvedCatalogEntry && salePrice + 0.000001 < Number(service.supplierPrice)) {
+      if (decimalCompare(total, supplierCost) < 0) {
+        throw new Error("إجمالي العميل أقل من تكلفة المورد الفعلية؛ تم إيقاف الطلب لحماية المتجر.");
+      }
+      if (approvedCatalogEntry && decimalCompare(salePrice, service.supplierPrice) < 0) {
         throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف الطلب لحماية المتجر.");
       }
 
@@ -1437,7 +1443,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       if (walletType === "prepaid") {
         const currentAvailable = Number(wallet.balances?.[currency] || 0) - currentReserved;
         if (!Number.isFinite(currentAvailable) || currentAvailable < 0) throw new Error("بيانات رصيد المحفظة غير سليمة.");
-        if (currentAvailable + 0.000001 < total) {
+        if (decimalCompare(wallet.balances?.[currency] || 0, decimalAddToNumberAtLeast(currentReserved, total)) < 0) {
           const ratesSnap = await tx.get(db.collection("settings").doc("exchangeRates"));
           rates = ratesSnap.exists ? ratesSnap.data() : null;
           if (!rates || Number(rates.usdToTry) <= 0 || Number(rates.usdToSyp) <= 0 ||
@@ -1447,7 +1453,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
           const alternatives = ["USD", "TRY", "SYP"].filter(code => code !== currency)
             .map(code => ({ code, amount: convertWalletCurrencyAmount(total, currency, code, rates) }))
             .filter(item => item.amount !== null &&
-              Number(wallet.balances?.[item.code] || 0) - Number(wallet.reservedBalances?.[item.code] || 0) + 0.000001 >= item.amount);
+              decimalCompare(wallet.balances?.[item.code] || 0, decimalAddToNumberAtLeast(wallet.reservedBalances?.[item.code] || 0, item.amount)) >= 0);
           if (!alternatives.length) throw new Error("رصيدك المتاح غير كافٍ بالعملة المطلوبة أو العملات البديلة.");
           paymentCurrency = alternatives[0].code;
           paymentTotal = Number(alternatives[0].amount);
@@ -2985,7 +2991,7 @@ function convertWalletCurrencyAmount(amount, from, to, rates) {
       !Number.isFinite(perUsd[from]) || !Number.isFinite(perUsd[to]) ||
       perUsd[from] <= 0 || perUsd[to] <= 0) return null;
   const converted = Number(amount) / perUsd[from] * perUsd[to];
-  return Number.isFinite(converted) && converted > 0 ? Math.ceil((converted - 1e-9) * 100) / 100 : null;
+  return Number.isFinite(converted) && converted > 0 ? Math.ceil(converted * 100) / 100 : null;
 }
 async function sendAdminMessage(message) {
   if (!chatId || !bot) throw new Error("Telegram token or chat ID is not configured.");

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T18:39:49.898Z",
+  "updatedAt": "2026-12-19T18:43:49.897Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -5761,7 +5761,7 @@
         "min": 1,
         "max": "1"
       },
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1584",

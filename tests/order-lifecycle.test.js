@@ -418,3 +418,18 @@ test("supplier replay_api is persisted with supplier status transition", () => {
   const result = planSupplierStatusTransition(order(), { ...wallet(), reservedBalances: { TRY: 120 } }, "accept", "", { customerMessage: "accepted", reply: ["erg3eg"] });
   assert.deepEqual(result.orderPatch.supplierReply, ["erg3eg"]);
 });
+
+
+test("wallet reservation rejects even a sub-micro underfunded balance", () => {
+  const underfunded = { walletType: "prepaid", balances: { TRY: 1 }, reservedBalances: { TRY: 0 } };
+  assert.throws(() => planWalletReservation(underfunded, "TRY", 1.0000001), /رصيدك المتاح غير كافٍ/);
+});
+
+test("wallet reservation preserves decimal totals without a tolerance allowance", () => {
+  const result = planWalletReservation(
+    { walletType: "prepaid", balances: { TRY: 1000 }, reservedBalances: { TRY: "547.73159" } },
+    "TRY",
+    0.0054773159
+  );
+  assert.ok(result.reservedBalances.TRY >= 547.7370673159);
+});

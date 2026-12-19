@@ -132,3 +132,17 @@ test("fixed customer price even fractionally below supplier cost is rejected", a
     profile: { customPrices: { precision: 0.005477 } }
   }), /أقل من تكلفة المورد/);
 });
+
+
+test("exact YOHO WAKA supplier decimal survives unit pricing and 100k quantity multiplication", async () => {
+  const pricing = await import("../shared/pricing-core.mjs");
+  const supplierPrice = "0.0054773158678800005";
+  const service = { id: "yoho-1281", provider: "alayhamcell", supplierPrice, price: "0.00602504745466800055", packageQuantity: 1, minimumOrderAmount: 0, serviceFee: 0 };
+  const zeroMarkup = pricing.calculateServicePackagePrice({ service, profile: { customMarkupPercent: 0 } });
+  const tenMarkup = pricing.calculateServicePackagePrice({ service, profile: { customMarkupPercent: 10 } });
+  const total = pricing.calculateOrderPricing({ service, profile: { customMarkupPercent: 0 }, quantity: 100000 }).total;
+  const { decimalCompare } = await import("../shared/decimal-math.mjs");
+  assert.equal(decimalCompare(zeroMarkup, supplierPrice), 0);
+  assert.equal(decimalCompare(tenMarkup, "0.00602504745466800055"), 0);
+  assert.equal(decimalCompare(total, "547.73158678800005"), 0);
+});

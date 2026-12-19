@@ -115,36 +115,83 @@ button{border:0;background:#175c9e;color:white;font-weight:700}button:disabled{o
 <p id="status" role="status">جاهز. لن يتم تنفيذ شراء أو فحص check أو تعديل على المتجر.</p>
 <pre id="raw"></pre>
 <p class="note">المعروض داخل الدفتر هو نص استجابة المورد حرفياً، وليس تقريراً محللاً. تنزيل الملف يحفظ نفس الاستجابة، بما فيها أسماء الحقول والقيم والترتيب والمسافات والأرقام العشرية.</p>
-<script>
-const token=document.getElementById("token"),status=document.getElementById("status"),raw=document.getElementById("raw"),fetchButton=document.getElementById("fetch"),saveButton=document.getElementById("save");
-let originalText=null;
-fetchButton.addEventListener("click",async()=>{
- const access=token.value.trim();
- if(!access){status.textContent="أدخل مفتاح الوصول أولاً.";return;}
- fetchButton.disabled=true;saveButton.disabled=true;raw.style.display="none";originalText=null;
- status.textContent="جارٍ جلب رد المنتجات من AlayhamCell كما هو...";
- try{
-  const response=await fetch("/raw-view",{method:"GET",headers:{Authorization:"Bearer "+access},cache:"no-store"});
-  if(!response.ok){
-   let message="فشل جلب رد المورد (HTTP "+response.status+").";
-   try{const data=await response.json();if(data.error)message=data.error;if(data.requestId)message+="\nرقم التتبع: "+data.requestId;}catch{}
-   throw new Error(message);
-  }
-  originalText=await response.text();
-  raw.textContent=originalText;raw.style.display="block";saveButton.disabled=false;
-  status.textContent="تم جلب الرد الخام. عدد الأحرف: "+originalText.length.toLocaleString("en")+". لم نحلل المحتوى ولم نغيّر أي حقل أو قيمة.";
- }catch(error){status.textContent="تعذّر جلب الكتالوج: "+error.message;}
- finally{fetchButton.disabled=false;}
+<script src="/raw-notebook.js" defer></script></html>`);
 });
-saveButton.addEventListener("click",()=>{
- if(originalText===null)return;
- const blob=new Blob([originalText],{type:"application/json;charset=utf-8"});
- const url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download="alayhamcell-provider-raw-verbatim.json";document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),60000);
- status.textContent="تم تنزيل النص الخام نفسه دون تحليل أو إعادة تنسيق.";
-});
-</script></html>`);
+
+app.get("/raw-notebook.js", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; connect-src 'self'; base-uri 'none'");
+  res.type("application/javascript").send(String.raw`"use strict";
+(() => {
+  const token = document.getElementById("token");
+  const status = document.getElementById("status");
+  const raw = document.getElementById("raw");
+  const fetchButton = document.getElementById("fetch");
+  const saveButton = document.getElementById("save");
+  let originalText = null;
+
+  if (!token || !status || !raw || !fetchButton || !saveButton) return;
+  status.textContent = "جاهز. أدخل مفتاح الوصول ثم اضغط زر الجلب.";
+
+  fetchButton.addEventListener("click", async () => {
+    const access = token.value.trim();
+    if (!access) {
+      status.textContent = "أدخل مفتاح الوصول أولاً.";
+      token.focus();
+      return;
+    }
+    fetchButton.disabled = true;
+    saveButton.disabled = true;
+    raw.style.display = "none";
+    raw.textContent = "";
+    originalText = null;
+    status.textContent = "جارٍ الاتصال بخدمة الاختبار وجلب رد المورد الخام...";
+    try {
+      const response = await fetch("/raw-view", {
+        method: "GET",
+        headers: { "Authorization": "Bearer " + access },
+        cache: "no-store"
+      });
+      if (!response.ok) {
+        let message = "فشل جلب رد المورد (HTTP " + response.status + ").";
+        try {
+          const data = await response.json();
+          if (data.error) message = data.error;
+          if (data.requestId) message += "\\nرقم التتبع: " + data.requestId;
+          if (data.supplierStatus) message += "\\nحالة المورد: " + data.supplierStatus;
+        } catch (_) {}
+        throw new Error(message);
+      }
+      originalText = await response.text();
+      raw.textContent = originalText;
+      raw.style.display = "block";
+      saveButton.disabled = false;
+      status.textContent = "تم جلب الرد الخام بنجاح. عدد الأحرف: " +
+        originalText.length.toLocaleString("en") +
+        ". لم نحلل المحتوى ولم نغيّر أي حقل أو قيمة.";
+    } catch (error) {
+      status.textContent = "تعذّر جلب الكتالوج: " +
+        (error && error.message ? error.message : String(error));
+    } finally {
+      fetchButton.disabled = false;
+    }
+  });
+
+  saveButton.addEventListener("click", () => {
+    if (originalText === null) return;
+    const blob = new Blob([originalText], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "alayhamcell-provider-raw-verbatim.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    status.textContent = "تم تنزيل النص الخام نفسه دون تحليل أو إعادة تنسيق.";
+  });
+})();
+`);
 });
 
 app.get("/inspect", (_req, res) => {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:29:36.504Z",
+  "updatedAt": "2026-12-19T22:29:55.703Z",
   "products": [
     {
       "id": "5716",
@@ -43,6 +43,27 @@
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
+      }
+    },
+    {
+      "id": "5719",
+      "providerProductId": "5719",
+      "name": "MAAN CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.017063280724832326,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "500000"
       }
     },
     {

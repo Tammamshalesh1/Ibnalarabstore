@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:02:49.533Z",
+  "updatedAt": "2026-12-19T22:03:29.638Z",
   "products": [
     {
       "id": "6435",
@@ -25,6 +25,27 @@
       }
     },
     {
+      "id": "5701",
+      "providerProductId": "5701",
+      "name": "PIKA STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.05178000366071429,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "أدخل أيدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
       "id": "6472",
       "providerProductId": "6472",
       "name": "VOCA",
@@ -39,6 +60,48 @@
       "parentId": "1133",
       "params": [
         "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5707",
+      "providerProductId": "5707",
+      "name": "HAMI PARTY",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00636783135105,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "أدخل أيدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "5708",
+      "providerProductId": "5708",
+      "name": "Mazyoun Zina",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.008585221391999999,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى أدخال معرف الأيدي"
       ],
       "qtyValues": {
         "min": "10000",

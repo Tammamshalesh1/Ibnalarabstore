@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:16:16.257Z",
+  "updatedAt": "2026-12-19T22:16:47.666Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -14245,6 +14245,29 @@
       "qtyValues": {
         "min": "40000",
         "max": "5000000"
+      }
+    },
+    {
+      "id": "1384",
+      "providerProductId": "1384",
+      "name": "ARIA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.058084334493886676,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.063893,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "500000"
       }
     }
   ]

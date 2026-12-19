@@ -379,7 +379,7 @@ test("all supported supplier ID parameter aliases normalize to one canonical pla
     const query = new URL(path, "https://supplier.invalid").searchParams;
     assert.equal(query.get("playerId"), "93101098", key);
     assert.equal([...query.keys()].filter(name => name.toLowerCase() === "playerid").length, 1, key);
-    assert.equal(query.has(key), false, key + " must not be duplicated under its source alias");
+    if (key !== "playerId") assert.equal(query.has(key), false, key + " must not be duplicated under its source alias");
   }
 });
 

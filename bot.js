@@ -914,13 +914,37 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
 
 let alayhamPurchaseQueue = Promise.resolve();
 
-async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params, requiredSupplierCost) {
-  const { decimalCompare } = await decimalMathPromise;
+async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params, requiredSupplierCost, customerSaleTotal, customerSaleCurrency) {
+  const { decimalCompare, decimalMultiplyToNumberAtLeast } = await decimalMathPromise;
   const execute = async () => {
     // Serialize checks and purchases in this Render process so two simultaneous
     // requests cannot both spend the same observed supplier balance.
     if (process.env.ALAYHAMCELL_API_TOKEN) {
       try {
+        // Re-fetch this product immediately before dispatch. A scheduled catalog
+        // sync is not sufficient protection if the supplier price changed between
+        // the last sync and this customer's checkout.
+        const liveProducts = await fetchApprovedSupplierProducts([String(productId)]);
+        const liveProduct = liveProducts.find(item => supplierProductId(item) === String(productId));
+        const livePriceRaw = liveProduct?.price ?? liveProduct?.supplierPrice ?? liveProduct?.supplier_price;
+        const livePrice = Number(livePriceRaw);
+        const liveAvailable = liveProduct && !(
+          liveProduct.available === false || liveProduct.available === 0 ||
+          liveProduct.available === "0" || liveProduct.available === "false"
+        );
+        if (!liveAvailable || !Number.isFinite(livePrice) || livePrice <= 0 ||
+            customerSaleCurrency !== "TRY" || !Number.isFinite(customerSaleTotal) || customerSaleTotal <= 0) {
+          const error = new Error("Live supplier price or availability could not be verified.");
+          error.code = "ALAYHAM_LIVE_PRICE_UNVERIFIED";
+          throw error;
+        }
+        requiredSupplierCost = decimalMultiplyToNumberAtLeast(livePriceRaw, supplierQty);
+        if (decimalCompare(customerSaleTotal, requiredSupplierCost) < 0) {
+          const error = new Error("Customer charge is below the supplier's current live cost.");
+          error.code = "ALAYHAM_LIVE_PRICE_EXCEEDS_SALE";
+          throw error;
+        }
+
         const profile = await alayhamGet("/client/api/profile");
         const availableBalance = extractAlayhamBalance(profile);
         if (availableBalance === null) {
@@ -1501,7 +1525,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         supplierParams: safeParams, createdAt: orderCreatedAt,
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
-      return { existing: false, productId, supplierQty, supplierCost, target: targetLabel, quantity: customerQty, createdAt: orderCreatedAt.toDate().toISOString(), safeParams, displayId, serviceName: String(service.name || ""), customerName: String(user.displayName || user.customerName || user.email || uid), amount: paymentTotal, currency: paymentCurrency };
+      return { existing: false, productId, supplierQty, supplierCost, serviceAmount: total, serviceCurrency: currency, target: targetLabel, quantity: customerQty, createdAt: orderCreatedAt.toDate().toISOString(), safeParams, displayId, serviceName: String(service.name || ""), customerName: String(user.displayName || user.customerName || user.email || uid), amount: paymentTotal, currency: paymentCurrency };
     });
 
     if (prepared.existing) {
@@ -1525,7 +1549,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     if (!shouldDispatchSupplierOrder(prepared)) {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: "processing", supplierStatus: "unknown" });
     }
-    const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams, prepared.supplierCost);
+    const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams, prepared.supplierCost, prepared.serviceAmount, prepared.serviceCurrency);
     return res.status(200).json({ ok: true, orderId: requestId, status: result.status || "processing", supplierStatus: result.supplierStatus || "unknown", supplierOrderId: result.supplierOrderId || "", ...(result.blocked ? { blocked: true } : {}) });
   } catch (err) {
     const message = String(err.message || "تعذر إنشاء الطلب.");

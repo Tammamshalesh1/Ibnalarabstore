@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T21:58:24.193Z",
+  "updatedAt": "2026-12-19T21:59:10.177Z",
   "products": [
     {
       "id": "4607",
@@ -22,6 +22,27 @@
       "qtyValues": {
         "min": "5",
         "max": "1000"
+      }
+    },
+    {
+      "id": "6102",
+      "providerProductId": "6102",
+      "name": "TAYA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0057084713869000004,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
       }
     }
   ]

@@ -93,6 +93,60 @@ document.getElementById('profile').addEventListener('click',e=>download('/profil
 </script></html>`);
 });
 
+app.get("/raw-notebook", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  res.type("html").send(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دفتر كتالوج AlayhamCell الخام</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.7 system-ui,sans-serif;max-width:1100px;margin:24px auto;padding:0 14px;color:#17202a}
+input,button{width:100%;padding:13px;margin:8px 0;border-radius:10px;font-size:16px}input{border:1px solid #aaa}
+button{border:0;background:#175c9e;color:white;font-weight:700}button:disabled{opacity:.5}
+#status{white-space:pre-wrap;background:#f1f4f8;border-radius:9px;padding:12px}
+#raw{display:none;direction:ltr;text-align:left;white-space:pre;overflow:auto;max-height:65vh;background:#101820;color:#e7edf4;padding:14px;border-radius:10px;font:13px/1.5 ui-monospace,monospace;tab-size:2}
+.note{color:#536273}
+</style>
+<h2>دفتر كتالوج AlayhamCell الخام</h2>
+<p>هذه الصفحة تجلب رد المنتجات من المورد مباشرة. لا توجد أعمدة أو مصفوفات مفروضة، ولا اختيار حقول، ولا ترجمة، ولا ترتيب أو فلترة، ولا إعادة إنشاء JSON. نعرض النص الأصلي كما وصل وننزّله كما هو.</p>
+<label for="token">مفتاح الوصول لخدمة الاختبار</label>
+<input id="token" type="password" autocomplete="off" placeholder="أدخل مفتاح الوصول">
+<button id="fetch">اجلب الكتالوج الخام وافتحه في الدفتر</button>
+<button id="save" disabled>نزّل نفس النص الخام كملف JSON</button>
+<p id="status" role="status">جاهز. لن يتم تنفيذ شراء أو فحص check أو تعديل على المتجر.</p>
+<pre id="raw"></pre>
+<p class="note">المعروض داخل الدفتر هو نص استجابة المورد حرفياً، وليس تقريراً محللاً. تنزيل الملف يحفظ نفس الاستجابة، بما فيها أسماء الحقول والقيم والترتيب والمسافات والأرقام العشرية.</p>
+<script>
+const token=document.getElementById("token"),status=document.getElementById("status"),raw=document.getElementById("raw"),fetchButton=document.getElementById("fetch"),saveButton=document.getElementById("save");
+let originalText=null;
+fetchButton.addEventListener("click",async()=>{
+ const access=token.value.trim();
+ if(!access){status.textContent="أدخل مفتاح الوصول أولاً.";return;}
+ fetchButton.disabled=true;saveButton.disabled=true;raw.style.display="none";originalText=null;
+ status.textContent="جارٍ جلب رد المنتجات من AlayhamCell كما هو...";
+ try{
+  const response=await fetch("/raw-view",{method:"GET",headers:{Authorization:"Bearer "+access},cache:"no-store"});
+  if(!response.ok){
+   let message="فشل جلب رد المورد (HTTP "+response.status+").";
+   try{const data=await response.json();if(data.error)message=data.error;if(data.requestId)message+="\nرقم التتبع: "+data.requestId;}catch{}
+   throw new Error(message);
+  }
+  originalText=await response.text();
+  raw.textContent=originalText;raw.style.display="block";saveButton.disabled=false;
+  status.textContent="تم جلب الرد الخام. عدد الأحرف: "+originalText.length.toLocaleString("en")+". لم نحلل المحتوى ولم نغيّر أي حقل أو قيمة.";
+ }catch(error){status.textContent="تعذّر جلب الكتالوج: "+error.message;}
+ finally{fetchButton.disabled=false;}
+});
+saveButton.addEventListener("click",()=>{
+ if(originalText===null)return;
+ const blob=new Blob([originalText],{type:"application/json;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="alayhamcell-provider-raw-verbatim.json";document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ status.textContent="تم تنزيل النص الخام نفسه دون تحليل أو إعادة تنسيق.";
+});
+</script></html>`);
+});
+
 app.get("/inspect", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
@@ -208,6 +262,37 @@ async function sendRaw(endpoint, filename, res) {
     });
   }
 }
+
+app.get("/raw-view", async (_req, res) => {
+  if (!process.env.ALAYHAMCELL_API_TOKEN) {
+    return res.status(503).json({ ok: false, error: "Supplier API token is not configured on the test service." });
+  }
+  try {
+    const result = await fetchAlayhamRawJson({
+      endpoint: "/client/api/products",
+      apiToken: process.env.ALAYHAMCELL_API_TOKEN,
+      timeoutMs: 30000,
+      maxBytes: 12 * 1024 * 1024
+    });
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Content-Disposition", 'inline; filename="alayhamcell-provider-raw-verbatim.json"');
+    return res.status(200).send(result.rawText);
+  } catch (err) {
+    console.error(JSON.stringify({
+      event: "supplier_raw_notebook_error",
+      endpoint: "/client/api/products",
+      supplierStatus: err.supplierStatus || null,
+      requestId: err.requestId || null,
+      contentType: err.supplierContentType || null
+    }));
+    return res.status(err.statusCode || 502).json({
+      ok: false,
+      error: err.message || "Supplier raw request failed.",
+      supplierStatus: err.supplierStatus || null,
+      requestId: err.requestId || null
+    });
+  }
+});
 
 app.get("/catalog", (_req, res) => sendRaw("/client/api/products", "alayhamcell-original-products.json", res));
 app.get("/profile", (_req, res) => sendRaw("/client/api/profile", "alayhamcell-original-profile.json", res));

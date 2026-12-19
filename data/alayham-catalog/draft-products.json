@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:00:40.120Z",
+  "updatedAt": "2026-12-19T22:01:15.807Z",
   "products": [
     {
       "id": "6435",
@@ -85,6 +85,27 @@
       "qtyValues": {
         "min": "1500",
         "max": "6000000"
+      }
+    },
+    {
+      "id": "5765",
+      "providerProductId": "5765",
+      "name": "POTA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0016599540014666666,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50000",
+        "max": "50000000"
       }
     },
     {

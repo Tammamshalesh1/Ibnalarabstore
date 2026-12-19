@@ -366,6 +366,23 @@ test("supplier playerId strips labels and accepts numeric IDs only", () => {
   assert.equal(resolveSupplierPlayerId("playerId: 1720501 | server: EU", { playerId: "1720501" }), "1720501");
 });
 
+test("all supported supplier ID parameter aliases normalize to one canonical playerId", () => {
+  const aliases = ["playerId", "player_id", "PLAYER-ID", "userId", "USER_ID", "uid", "الايدي", "الاي دي", "معرف اللاعب", "رقم اللاعب", "معرف المستخدم", "رقم المستخدم"];
+  for (const [index, key] of aliases.entries()) {
+    const path = buildAlayhamOrderPath(
+      "product-" + index,
+      1,
+      "",
+      { [key]: "93101098" },
+      "550e8400-e29b-41d4-a716-446655440010"
+    );
+    const query = new URL(path, "https://supplier.invalid").searchParams;
+    assert.equal(query.get("playerId"), "93101098", key);
+    assert.equal([...query.keys()].filter(name => name.toLowerCase() === "playerid").length, 1, key);
+    assert.equal(query.has(key), false, key + " must not be duplicated under its source alias");
+  }
+});
+
 test("documented AlayhamCell order path includes only required player ID", () => {
   const path = buildAlayhamOrderPath("364", 1, "", { serverId: "srv 1" }, "550e8400-e29b-41d4-a716-446655440000");
   const url = new URL(path, "https://supplier.invalid");

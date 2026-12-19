@@ -55,8 +55,8 @@ function findSupplierPriceChanges(approvedProducts, supplierProducts) {
     const newPrice = Number(live.price ?? live.supplierPrice ?? live.supplier_price);
     if (!Number.isFinite(oldPrice) || oldPrice <= 0 ||
         !Number.isFinite(newPrice) || newPrice <= 0) continue;
-    const oldExact = String(approved.supplierPrice ?? approved.supplier_price).trim();
-    const newExact = String(live.price ?? live.supplierPrice ?? live.supplier_price).trim();
+    const oldExact = approved.supplierPrice ?? approved.supplier_price;
+    const newExact = live.price ?? live.supplierPrice ?? live.supplier_price;
     if (oldPrice === newPrice) continue;
     changes.push({
       id,

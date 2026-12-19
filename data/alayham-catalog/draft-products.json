@@ -1,8 +1,29 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:28:24.680Z",
+  "updatedAt": "2026-12-19T22:28:46.971Z",
   "products": [
+    {
+      "id": "5716",
+      "providerProductId": "5716",
+      "name": "SAADA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.06901419553333334,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
     {
       "id": "1406",
       "providerProductId": "1406",

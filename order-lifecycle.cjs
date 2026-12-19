@@ -485,8 +485,11 @@ function resolveSupplierPlayerId(target, params = {}) {
   const explicitTarget = String(target ?? "").trim();
   if (explicitTarget) {
     const value = cleanSupplierPlayerIdValue(explicitTarget);
-    return isValidSupplierPlayerId(value) ? value : "";
+    if (isValidSupplierPlayerId(value)) return value;
   }
+  // The stored/display target may contain several labelled fields (for example,
+  // "playerId: 141714 | server: EU"). If it is not itself a bare numeric ID,
+  // continue to the original structured supplier parameters instead of failing.
   for (const [key, rawValue] of Object.entries(params || {})) {
     if (!isSupplierPlayerIdParam(key)) continue;
     const value = cleanSupplierPlayerIdValue(rawValue);

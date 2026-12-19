@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T19:53:59.062Z",
+  "updatedAt": "2026-12-19T19:54:32.735Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -92,10 +92,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0498636596",
+      "supplierPrice": 0.0498636596,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.05485002556,
+      "customerPrice": 0.05485,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -967,10 +967,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.04943006256",
+      "supplierPrice": 0.04943006256,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.054373068816,
+      "customerPrice": 0.054373,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -3365,10 +3365,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0125839735",
+      "supplierPrice": 0.0125839735,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.01384237085,
+      "customerPrice": 0.013842,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -4868,10 +4868,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0022607309629",
+      "supplierPrice": 0.0022607309629,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00248680405919,
+      "customerPrice": 0.002487,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -5593,10 +5593,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0012030278666",
+      "supplierPrice": 0.0012030278666,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00132333065326,
+      "customerPrice": 0.001323,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -5618,10 +5618,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.005551544676",
+      "supplierPrice": 0.005551544676,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0061066991436,
+      "customerPrice": 0.006107,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -5643,10 +5643,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0009984001150000002",
+      "supplierPrice": 0.0009984001150000002,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0010982401265000003,
+      "customerPrice": 0.001098,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -12073,6 +12073,98 @@
       "qtyValues": {
         "min": "50",
         "max": "500000"
+      }
+    },
+    {
+      "id": "5461",
+      "providerProductId": "5461",
+      "name": "POPPO LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006562362409199999,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.007219,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5492",
+      "providerProductId": "5492",
+      "name": "PARTY STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0676359060975,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.074399,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "6544",
+      "providerProductId": "6544",
+      "name": "TALA PARTY",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0005514869848571429,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.000607,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": "70000",
+        "max": "7000000"
+      }
+    },
+    {
+      "id": "6545",
+      "providerProductId": "6545",
+      "name": "SOHHA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0009748313254000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.001072,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "50000",
+        "max": "5000000"
       }
     }
   ]

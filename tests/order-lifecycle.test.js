@@ -433,3 +433,30 @@ test("wallet reservation preserves decimal totals without a tolerance allowance"
   );
   assert.ok(result.reservedBalances.TRY >= 547.7370673159);
 });
+
+
+test("wallet reservation rejects a shortfall smaller than one supplier decimal unit", () => {
+  const exactCost = "547.73158678800005";
+  const almostEnough = "547.73158678800004";
+  const customerWallet = {
+    walletType: "prepaid",
+    balances: { TRY: almostEnough, USD: 0, SYP: 0 },
+    reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
+    debts: { TRY: 0, USD: 0, SYP: 0 }
+  };
+  assert.throws(() => planWalletReservation(customerWallet, "TRY", exactCost), /رصيدك المتاح/);
+});
+
+test("wallet reservation and settlement preserve the conservative amount for the exact supplier decimal", () => {
+  const exactCost = "547.73158678800005";
+  const reservation = planWalletReservation(wallet(), "TRY", exactCost);
+  assert.equal(moneyCompareForTest(reservation.reservedBalances.TRY, exactCost), 0);
+  const heldWallet = { ...wallet(), reservedBalances: reservation.reservedBalances };
+  const settled = planOrderSettlement(order({
+    amount: reservation.reservedBalances.TRY,
+    reservedAmount: reservation.reservedBalances.TRY,
+    supplierStatus: "accept"
+  }), heldWallet, "completed");
+  assert.equal(settled.walletPatch.reservedBalances.TRY, 0);
+  assert.ok(settled.walletPatch.balances.TRY < 1000);
+});

@@ -8,6 +8,7 @@ const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
+const { parseSupplierJson } = require("./supplier-json.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
 const decimalMathPromise = import("./shared/decimal-math.mjs");
 const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, extractSupplierReplay, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, buildAlayhamOrderPath, classifyAlayhamApiErrorCode, istanbulDayKey } = require("./order-lifecycle.cjs");
@@ -1735,7 +1736,7 @@ async function alayhamGet(path) {
       throw error;
     }
     let data;
-    try { data = JSON.parse(bodyText); }
+    try { data = parseSupplierJson(bodyText); }
     catch (_) {
       const error = new Error("AlayhamCell returned a non-JSON response (HTTP " + response.status + ").");
       error.statusCode = response.status >= 500 ? 502 : 502;

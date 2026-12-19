@@ -112,8 +112,21 @@ el('run').addEventListener('click',async()=>{
  el('run').disabled=true;el('status').textContent='جارٍ جلب بيانات المورد والكتالوج المعتمد ومقارنتهما على السيرفر...';
  el('stats').innerHTML='';el('findings').textContent='الفحص قيد التنفيذ...';
  try{
-  const response=await fetch('/audit',{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store'});
-  const data=await response.json();
+  let response;
+  try {
+   response=await fetch('/audit',{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store'});
+  } catch(networkError) {
+   throw new Error('تعذّر الاتصال بخدمة الاختبار: '+(networkError.message||'Network error'));
+  }
+  const responseText=await response.text();
+  let data=null;
+  try { data=responseText ? JSON.parse(responseText) : null; }
+  catch(parseError) {
+   const contentType=response.headers.get('content-type')||'غير محدد';
+   const preview=responseText.slice(0,500).replace(/\\s+/g,' ').trim();
+   throw new Error('رد غير صالح من السيرفر (HTTP '+response.status+'، '+contentType+'). محتوى الرد: '+(preview||'[فارغ]'));
+  }
+  if(!data)throw new Error('السيرفر أعاد رداً فارغاً (HTTP '+response.status+').');
   if(!response.ok||!data.ok)throw new Error(data.error||('HTTP '+response.status));
   el('stats').innerHTML=Object.entries(data.counts||{}).map(([k,v])=>'<div class="stat"><b>'+k+'</b><br>'+v+'</div>').join('');
   el('findings').textContent=JSON.stringify({reportId:data.reportId,profileCurrency:data.profileCurrency,findings:data.findings},null,2);

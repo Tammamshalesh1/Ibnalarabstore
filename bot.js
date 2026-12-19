@@ -971,7 +971,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
           orderId,
           reason: safeAlayhamDiagnostic(balanceError.code || balanceError.name || "BALANCE_CHECK_FAILED"),
           requiredSupplierCost: requiredSupplierCost === null || requiredSupplierCost === undefined ? null : String(requiredSupplierCost),
-          availableBalance: Number.isFinite(balanceError.availableBalance) ? balanceError.availableBalance : null
+          availableBalance: balanceError.availableBalance === null || balanceError.availableBalance === undefined ? null : String(balanceError.availableBalance)
         });
         const genericCustomerDetail = "تعذر إتمام الطلب حالياً.";
         const applied = await applyAlayhamOrderStatus(orderId, "reject", genericCustomerDetail, "");

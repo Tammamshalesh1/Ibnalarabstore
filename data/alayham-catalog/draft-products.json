@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:52:40.750Z",
+  "updatedAt": "2026-12-19T22:54:33.204Z",
   "products": [
     {
       "id": "5701",
@@ -22,6 +22,27 @@
       "qtyValues": {
         "min": "1000",
         "max": "500000"
+      }
+    },
+    {
+      "id": "6472",
+      "providerProductId": "6472",
+      "name": "VOCA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0071930869808724,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "1133",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
       }
     },
     {
@@ -106,6 +127,111 @@
       "qtyValues": {
         "min": "5000",
         "max": "500000"
+      }
+    },
+    {
+      "id": "5726",
+      "providerProductId": "5726",
+      "name": "HALA ME",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00538505670389184,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "2000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5728",
+      "providerProductId": "5728",
+      "name": "HAMSTER",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.06699074267999999,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "20000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5732",
+      "providerProductId": "5732",
+      "name": "Haya Chat",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.970880313614016,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "5742",
+      "providerProductId": "5742",
+      "name": "PAWA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0053982831480000005,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5762",
+      "providerProductId": "5762",
+      "name": "MAZA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00406497225,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "5000000"
       }
     },
     {
@@ -378,6 +504,90 @@
       ],
       "qtyValues": {
         "min": "3000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1420",
+      "providerProductId": "1420",
+      "name": "MAJLIS",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 2.5330794130399372,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1424",
+      "providerProductId": "1424",
+      "name": "ASHA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.27216729990962385,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1425",
+      "providerProductId": "1425",
+      "name": "NAWA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.27096920117546247,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "6102",
+      "providerProductId": "6102",
+      "name": "TAYA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0057084713869000004,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
         "max": "5000000"
       }
     }

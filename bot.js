@@ -1451,8 +1451,8 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
               !Number.isFinite(Number(rates.usdToTry)) || !Number.isFinite(Number(rates.usdToSyp))) {
             throw new Error("رصيدك بالعملة المطلوبة غير كافٍ، وأسعار الصرف غير مضبوطة للدفع بعملة أخرى.");
           }
-          const alternatives = ["USD", "TRY", "SYP"].filter(code => code !== currency)
-            .map(code => ({ code, amount: convertWalletCurrencyAmount(total, currency, code, rates) }))
+          const alternatives = (await Promise.all(["USD", "TRY", "SYP"].filter(code => code !== currency)
+            .map(async code => ({ code, amount: await convertWalletCurrencyAmount(total, currency, code, rates) }))))
             .filter(item => item.amount !== null &&
               decimalCompare(wallet.balances?.[item.code] || 0, decimalAddToNumberAtLeast(wallet.reservedBalances?.[item.code] || 0, item.amount)) >= 0);
           if (!alternatives.length) throw new Error("رصيدك المتاح غير كافٍ بالعملة المطلوبة أو العملات البديلة.");
@@ -1468,7 +1468,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
               !Number.isFinite(Number(rates.usdToTry)) || !Number.isFinite(Number(rates.usdToSyp))) {
             throw new Error("أسعار الصرف غير مضبوطة للتحويل إلى عملة الحد الائتماني.");
           }
-          const converted = convertWalletCurrencyAmount(total, currency, limitCurrency, rates);
+          const converted = await convertWalletCurrencyAmount(total, currency, limitCurrency, rates);
           if (converted === null) throw new Error("تعذر تحويل الطلب إلى عملة الحد الائتماني.");
           paymentCurrency = limitCurrency;
           paymentTotal = converted;
@@ -2986,13 +2986,15 @@ function formatMoney(amount, currency) {
   const n = Number(amount);
   return (Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—") + " " + escapeHtml(currency || "");
 }
-function convertWalletCurrencyAmount(amount, from, to, rates) {
-  const perUsd = { USD: 1, TRY: Number(rates?.usdToTry), SYP: Number(rates?.usdToSyp) };
+async function convertWalletCurrencyAmount(amount, from, to, rates) {
+  const perUsd = { USD: 1, TRY: rates?.usdToTry, SYP: rates?.usdToSyp };
   if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 ||
-      !Number.isFinite(perUsd[from]) || !Number.isFinite(perUsd[to]) ||
-      perUsd[from] <= 0 || perUsd[to] <= 0) return null;
-  const converted = Number(amount) / perUsd[from] * perUsd[to];
-  return Number.isFinite(converted) && converted > 0 ? Math.ceil(converted * 100) / 100 : null;
+      !Number.isFinite(Number(perUsd[from])) || !Number.isFinite(Number(perUsd[to])) ||
+      Number(perUsd[from]) <= 0 || Number(perUsd[to]) <= 0) return null;
+  const { decimalMultiply, decimalDivideToNumberAtLeast, decimalCeilToNumber } = await decimalMathPromise;
+  const numerator = decimalMultiply(amount, perUsd[to]);
+  const converted = decimalDivideToNumberAtLeast(numerator, perUsd[from]);
+  return Number.isFinite(converted) && converted > 0 ? decimalCeilToNumber(converted, 2) : null;
 }
 async function sendAdminMessage(message) {
   if (!chatId || !bot) throw new Error("Telegram token or chat ID is not configured.");

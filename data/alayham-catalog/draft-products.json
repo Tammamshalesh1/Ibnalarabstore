@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:15:13.112Z",
+  "updatedAt": "2026-12-19T22:15:46.127Z",
   "products": [
     {
       "id": "6435",
@@ -610,6 +610,90 @@
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
+      }
+    },
+    {
+      "id": "5810",
+      "providerProductId": "5810",
+      "name": "ZAAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006764113824000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5811",
+      "providerProductId": "5811",
+      "name": "WILL CHILL",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00547416263,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "12000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5813",
+      "providerProductId": "5813",
+      "name": "CLOZ CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.04910486478000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5817",
+      "providerProductId": "5817",
+      "name": "OUR TALK",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.001969769410285715,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "33000",
+        "max": "50000000"
       }
     },
     {

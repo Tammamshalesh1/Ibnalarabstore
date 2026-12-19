@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:32:06.777Z",
+  "updatedAt": "2026-12-19T22:32:35.175Z",
   "products": [
     {
       "id": "5716",
@@ -63,6 +63,27 @@
       ],
       "qtyValues": {
         "min": "5000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5726",
+      "providerProductId": "5726",
+      "name": "HALA ME",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00538505670389184,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "2000",
         "max": "500000"
       }
     },

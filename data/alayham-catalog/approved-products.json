@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:05:28.131Z",
+  "updatedAt": "2026-12-19T22:06:04.574Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -14129,6 +14129,29 @@
       ],
       "qtyValues": {
         "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5757",
+      "providerProductId": "5757",
+      "name": "SAYA LIKEE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.011139502136727273,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.012253,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "5000",
         "max": "5000000"
       }
     }

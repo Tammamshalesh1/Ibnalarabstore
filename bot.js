@@ -856,6 +856,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
         userId: String(order.userId),
         type: "purchase",
         amount: -Number(plan.capturedAmount),
+        amountExact: "-" + String(order.amountExact || order.amount),
         currency: String(order.currency),
         description: "خصم مبلغ الشحن",
         relatedOrderId: orderId,
@@ -1406,7 +1407,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       }
       const qtyOptions = service.supplierQtyValues;
       const supplierQty = customerQty;
-      const { decimalMultiply, decimalMultiplyToNumberAtLeast, decimalCompare, decimalAddToNumberAtLeast } = await decimalMathPromise;
+      const { decimalMultiply, decimalMultiplyToNumberAtLeast, decimalCompare, decimalAddToNumberAtLeast, decimalSubtract } = await decimalMathPromise;
       const supplierUnitPrice = Number(service.supplierPrice);
       if (!Number.isFinite(supplierUnitPrice) || supplierUnitPrice <= 0) {
         throw new Error("بيانات تكلفة الخدمة لدى المورد غير مكتملة.");
@@ -1501,6 +1502,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const reservation = planWalletReservation(wallet, paymentCurrency, paymentTotal);
       const reservedBalances = reservation.reservedBalances;
       const paymentFactor = paymentTotal / total;
+      const paymentTotalExact = paymentCurrency === currency ? pricing.totalExact : String(paymentTotal);
+      const paymentUnitPriceExact = paymentCurrency === currency ? pricing.unitPriceExact : String(unitPrice * paymentFactor);
+      const serviceProfitExact = decimalSubtract(pricing.totalExact, supplierCost);
       const displayId = (counterSnap.exists ? Number(counterSnap.data().value) : 499) + 1;
       const targetLabel = requiredParams.length
         ? requiredParams.map(key => key + ": " + safeParams[key]).join(" | ")
@@ -1514,16 +1518,26 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         customerName: String(user.displayName || user.customerName || "").slice(0, 160),
         serviceId, serviceName: String(service.name || ""), target: targetLabel,
         quantity: customerQty, supplierQuantity: supplierQty, packageQuantity,
-        unitPrice: unitPrice * paymentFactor, serviceFee: serviceFee * paymentFactor,
-        amount: paymentTotal, reservedAmount: paymentTotal,
-        serviceAmount: total, serviceCurrency: currency, exchangeRate: paymentFactor,
+        unitPrice: unitPrice * paymentFactor, unitPriceExact: paymentUnitPriceExact,
+        serviceFee: serviceFee * paymentFactor, serviceFeeExact: paymentCurrency === currency ? pricing.serviceFeeExact : String(serviceFee * paymentFactor),
+        amount: paymentTotal, amountExact: paymentTotalExact,
+        reservedAmount: paymentTotal, reservedAmountExact: paymentTotalExact,
+        serviceAmount: total, serviceAmountExact: pricing.totalExact,
+        serviceCurrency: currency, exchangeRate: paymentFactor,
         reservationStatus: "held",
         fulfillment: "api", currency: paymentCurrency, status: "processing",
         supplierStatus: "dispatching", supplierOrderUuid: requestId,
-        supplierProductId: productId, supplierProductType: productType, supplierCostExact: supplierCost,
+        supplierProductId: productId, supplierProductType: productType,
         ...(approvedCatalogRevision ? { catalogRevision: approvedCatalogRevision, catalogSource: "approved-private-catalog" } : {}),
         supplierParams: safeParams, createdAt: orderCreatedAt,
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      tx.create(db.collection("orderFinancials").doc(requestId), {
+        orderId: requestId, userId: uid, displayId, serviceId,
+        supplierProductId: productId, supplierCostExact: supplierCost,
+        saleAmountExact: pricing.totalExact, grossProfitExact: serviceProfitExact,
+        currency, walletCurrency: paymentCurrency, walletAmountExact: paymentTotalExact,
+        markupPercent: pricing.appliedMarkupPercent, createdAt: orderCreatedAt
       });
       return { existing: false, productId, supplierQty, supplierCost, serviceAmount: total, serviceCurrency: currency, target: targetLabel, quantity: customerQty, createdAt: orderCreatedAt.toDate().toISOString(), safeParams, displayId, serviceName: String(service.name || ""), customerName: String(user.displayName || user.customerName || user.email || uid), amount: paymentTotal, currency: paymentCurrency };
     });

@@ -469,6 +469,13 @@ service cloud.firestore {
             && newReserved.get(orderAfter.currency, 0) + resource.data.get('debts', {}).get(orderAfter.currency, 0) <= resource.data.get('creditLimit', 0));
     }
 
+    // Supplier cost and store profit are isolated from customer-readable orders.
+    // Only administrators may read these server-created financial audit records.
+    match /orderFinancials/{orderId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
     match /supplierOrderLocks/{lockId} {
       allow get: if isAdmin();
       allow list, create, update: if false;
@@ -523,7 +530,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'userId','type','amount','currency','description','createdAt','createdBy',
           'relatedRequestId','relatedOrderId','amountAppliedToDebt','displayId','serviceName',
-          'balanceBefore','balanceAfter','debtBefore','debtAfter'
+          'balanceBefore','balanceAfter','debtBefore','debtAfter','amountExact'
         ])
         && request.resource.data.userId is string
         && request.resource.data.userId.size() > 0
@@ -532,6 +539,7 @@ service cloud.firestore {
         && request.resource.data.type.size() <= 40
         && request.resource.data.amount is number
         && request.resource.data.amount != 0
+        && (!('amountExact' in request.resource.data) || (request.resource.data.amountExact is string && request.resource.data.amountExact.size() > 0 && request.resource.data.amountExact.size() <= 160))
         && request.resource.data.amount <= 100000000 && request.resource.data.amount >= -100000000
         && request.resource.data.currency in ['TRY','USD','SYP']
         && request.resource.data.description is string

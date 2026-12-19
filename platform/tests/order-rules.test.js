@@ -133,7 +133,7 @@ test("admins can create payment ledger entries with validated balance and debt s
     });
   });
   await assertSucceeds(setDoc(doc(testEnv.authenticatedContext("admin-1").firestore(), "walletTransactions", "payment-entry"), {
-    userId: "customer-1", type: "payment", amount: -100, currency: "TRY",
+    userId: "customer-1", type: "payment", amount: -100, amountExact: "-100.00000000000001", currency: "TRY",
     description: "Payment — debt settlement", displayId: 19431,
     balanceBefore: 250, balanceAfter: 250, debtBefore: 500, debtAfter: 400,
     amountAppliedToDebt: 100, relatedRequestId: "deposit-1",
@@ -612,7 +612,7 @@ test("deposit request receives the next sequential number and matching lock atom
     tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
     tx.set(doc(db, "counterMetadata", "deposits"), { lastDocumentId: requestRef.id, updatedAt: serverTimestamp() });
     tx.set(lockRef, { requestId: requestRef.id, userId: "customer-1", createdAt: serverTimestamp() });
-    tx.set(requestRef, { displayId, userId: "customer-1", amount: 100, currency: "TRY", method: "تحويل يدوي", reference: "", status: "pending", createdAt: serverTimestamp() });
+    tx.set(requestRef, { displayId, userId: "customer-1", amount: 100, currency: "TRY", method: "تحويل يدوي", reference: "", receiptImageDataUrl: "data:image/webp;base64,AA==", walletDepositRate: { usdFrom: 164, usdToTry: 8190, sypFrom: 30000, sypToTry: 9080 }, status: "pending", createdAt: serverTimestamp() });
   }));
   const saved = await getDoc(requestRef);
   assert.equal(saved.data().displayId, 1000);
@@ -1083,4 +1083,27 @@ test("admins cannot save an out-of-range general markup percentage", async () =>
   await assertFails(updateDoc(doc(adminDb, "users", "customer-1"), {
     customMarkupPercent: 1001
   }));
+});
+
+
+test("supplier cost and profit audit records are visible only to administrators and are server-write-only", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "orderFinancials", "order-private-1"), {
+      orderId: "order-private-1",
+      supplierCostExact: "548.0015116780001",
+      saleAmountExact: "602.80166284580011",
+      grossProfitExact: "54.80015116780001",
+      currency: "TRY"
+    });
+  });
+  const customer = customerDb();
+  const adminDb = customerDb("admin-1");
+  await assertFails(getDoc(doc(customer, "orderFinancials", "order-private-1")));
+  await assertFails(getDocs(collection(customer, "orderFinancials")));
+  await assertSucceeds(getDoc(doc(adminDb, "orderFinancials", "order-private-1")));
+  await assertSucceeds(getDocs(collection(adminDb, "orderFinancials")));
+  await assertFails(setDoc(doc(adminDb, "orderFinancials", "forged"), { grossProfitExact: "999999" }));
+  await assertFails(updateDoc(doc(adminDb, "orderFinancials", "order-private-1"), { grossProfitExact: "0" }));
 });

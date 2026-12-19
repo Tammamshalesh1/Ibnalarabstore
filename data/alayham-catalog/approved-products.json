@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:06:33.130Z",
+  "updatedAt": "2026-12-19T22:07:03.558Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -14153,6 +14153,52 @@
       "qtyValues": {
         "min": "5000",
         "max": "5000000"
+      }
+    },
+    {
+      "id": "5777",
+      "providerProductId": "5777",
+      "name": "YOPARTI",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.01430870232,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.01574,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5778",
+      "providerProductId": "5778",
+      "name": "BOLI",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006373876488,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.007011,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "6000000"
       }
     }
   ]

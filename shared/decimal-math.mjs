@@ -55,7 +55,7 @@ function format(value) {
 function divideToScale(a, b, places = 36) {
   const x = parseDecimal(a), y = parseDecimal(b);
   if (y.coefficient === 0n) throw new Error("لا يمكن القسمة على صفر.");
-  if (!Number.isSafeInteger(places) || places < 0 || places > 100) throw new Error("دقة القسمة غير صالحة.");
+  if (!Number.isSafeInteger(places) || places < 0 || places > 300) throw new Error("دقة القسمة غير صالحة.");
   let numerator = x.coefficient * 10n ** BigInt(y.scale + places);
   let denominator = y.coefficient * 10n ** BigInt(x.scale);
   if (denominator < 0n) { numerator = -numerator; denominator = -denominator; }

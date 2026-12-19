@@ -13,14 +13,14 @@ function planWalletReservation(wallet = {}, currency, amount) {
   if (!Number.isFinite(reserved) || reserved < 0) throw new Error("بيانات الحجز في المحفظة غير سليمة.");
   if ((wallet.walletType || "prepaid") === "prepaid") {
     const available = Number(balances[currency] || 0) - reserved;
-    if (!Number.isFinite(available) || available + 0.000001 < amount) throw new Error("رصيدك المتاح غير كافٍ.");
+    if (!Number.isFinite(available) || available < amount) throw new Error("رصيدك المتاح غير كافٍ.");
   } else if (wallet.walletType === "postpaid") {
     const creditLimit = Number(wallet.creditLimit || 0);
     const currentDebt = Number(debts[currency] || 0);
     const creditAvailable = creditLimit - currentDebt - reserved;
     if (String(wallet.creditLimitCurrency || "TRY") !== currency ||
         !Number.isFinite(creditLimit) || !Number.isFinite(currentDebt) ||
-        !Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < amount) {
+        !Number.isFinite(creditAvailable) || creditAvailable < amount) {
       throw new Error("الحد الائتماني المتاح غير كافٍ أو بياناته غير صالحة.");
     }
   } else throw new Error("نوع المحفظة غير معروف.");
@@ -264,7 +264,7 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
     const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
     const current = Number(reservedBalances[currency] || 0);
     if (!CURRENCIES.has(currency) || !Number.isFinite(amount) || amount <= 0 ||
-        !Number.isFinite(held) || held <= 0 || current + 0.000001 < held) {
+        !Number.isFinite(held) || held <= 0 || current < held) {
       throw new Error("Wallet reservation does not match the rejected order; manual reconciliation required.");
     }
     reservedBalances[currency] = Math.max(0, current - held);

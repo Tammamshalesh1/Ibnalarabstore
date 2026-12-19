@@ -17,8 +17,10 @@ function canonicalDecimal(value) {
   const raw = typeof value === "number" ? value.toString() : String(value ?? "").trim();
   const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/.exec(raw);
   if (!match) return null;
+  const exponent = Number(match[4] || 0);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300 || raw.length > 160) return null;
   let digits = (match[2] + (match[3] || "")).replace(/^0+/, "") || "0";
-  let scale = (match[3] || "").length - Number(match[4] || 0);
+  let scale = (match[3] || "").length - exponent;
   if (scale < 0) { digits += "0".repeat(-scale); scale = 0; }
   while (scale > 0 && digits.endsWith("0")) { digits = digits.slice(0, -1); scale--; }
   return (match[1] === "-" && digits !== "0" ? "-" : "") + digits + ":" + scale;

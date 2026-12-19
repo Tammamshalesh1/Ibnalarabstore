@@ -1,0 +1,34 @@
+name: Validate exact supplier decimal pricing
+
+on:
+  push:
+    branches:
+      - fix/exact-supplier-pricing-20261219
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exact-supplier-pricing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install backend dependencies
+        run: npm install --package-lock=false --ignore-scripts
+      - name: Check backend syntax
+        run: npm run check
+      - name: Run catalog, pricing, supplier JSON and wallet tests
+        run: npm run test:catalog
+      - name: Install storefront dependencies
+        working-directory: platform
+        run: npm ci
+      - name: Build storefront
+        working-directory: platform
+        run: npm run build

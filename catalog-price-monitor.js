@@ -8,7 +8,26 @@ function supplierProductId(product) {
 function supplierPrice(product) {
   const raw = product?.price ?? product?.supplierPrice ?? product?.supplier_price;
   const price = Number(raw);
-  return Number.isFinite(price) && price > 0 && price <= 100000000 ? Number(price.toFixed(6)) : null;
+  return Number.isFinite(price) && price > 0 && price <= 100000000
+    ? (typeof raw === "string" ? raw.trim() : price)
+    : null;
+}
+
+function canonicalDecimal(value) {
+  const raw = typeof value === "number" ? value.toString() : String(value ?? "").trim();
+  const match = /^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
+  if (!match) return null;
+  const exponent = Number(match[4] || 0);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300 || raw.length > 160) return null;
+  let digits = (match[2] + (match[3] || "")).replace(/^0+/, "") || "0";
+  let scale = (match[3] || "").length - exponent;
+  if (scale < 0) { digits += "0".repeat(-scale); scale = 0; }
+  while (scale > 0 && digits.endsWith("0")) { digits = digits.slice(0, -1); scale--; }
+  return (match[1] === "-" && digits !== "0" ? "-" : "") + digits + ":" + scale;
+}
+function sameDecimal(a, b) {
+  const left = canonicalDecimal(a), right = canonicalDecimal(b);
+  return left !== null && left === right;
 }
 
 function supplierAvailable(product) {
@@ -47,10 +66,10 @@ function planApprovedCatalogPriceUpdate(payload, supplierProducts, calculateCata
 
     const nextPrice = supplierPrice(live);
     const available = supplierAvailable(live);
-    const oldPrice = Number(approved.supplierPrice);
+    const oldPrice = approved.supplierPrice;
     const oldPending = approved.pricePending === true;
-    const validOldPrice = Number.isFinite(oldPrice) && oldPrice > 0;
-    const changed = nextPrice !== null && validOldPrice && Number(oldPrice.toFixed(6)) !== nextPrice;
+    const validOldPrice = Number.isFinite(Number(oldPrice)) && Number(oldPrice) > 0;
+    const changed = nextPrice !== null && validOldPrice && !sameDecimal(oldPrice, nextPrice);
 
     if (!available || nextPrice === null) {
       pendingPayload.products[index].pricePending = true;
@@ -75,7 +94,7 @@ function planApprovedCatalogPriceUpdate(payload, supplierProducts, calculateCata
       if (changed) changes.push({
         id,
         name: String(live.name ?? approved.name ?? id),
-        oldSupplierPrice: Number(oldPrice.toFixed(6)),
+        oldSupplierPrice: oldPrice,
         newSupplierPrice: nextPrice,
         oldCustomerPrice: Number(approved.customerPrice),
         newCustomerPrice: nextCustomerPrice,

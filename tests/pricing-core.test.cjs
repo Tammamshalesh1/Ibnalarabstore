@@ -106,3 +106,43 @@ test("catalog supplier cost validation matches the calculator safety boundary", 
   }
   assert.equal(calculateCatalogPrice(100, 20), 120);
 });
+
+
+test("supplier decimal precision is preserved for 100,000 units at zero margin", async () => {
+  const pricing = await import("../shared/pricing-core.mjs");
+  const supplierPrice = "0.0054773159";
+  const service = { id: "precision", provider: "alayhamcell", supplierPrice, price: 0.00602504749, packageQuantity: 1, minimumOrderAmount: 0, serviceFee: 0 };
+  const unit = pricing.calculateServicePackagePrice({ service, profile: { customMarkupPercent: 0 } });
+  const order = pricing.calculateOrderPricing({ service, profile: { customMarkupPercent: 0 }, quantity: 100000 });
+  assert.equal(unit, 0.0054773159);
+  assert.equal(order.total, 547.73159);
+});
+
+test("exact decimal pricing applies a 10 percent margin without six-place truncation", async () => {
+  const pricing = await import("../shared/pricing-core.mjs");
+  const service = { id: "precision", provider: "alayhamcell", supplierPrice: "0.0054773159", price: 0.00602504749 };
+  assert.equal(pricing.calculateServicePackagePrice({ service, profile: { customMarkupPercent: 10 } }), 0.00602504749);
+  assert.equal(pricing.calculateOrderPricing({ service, profile: { customMarkupPercent: 10 }, quantity: 100000 }).total, 602.504749);
+});
+
+test("fixed customer price even fractionally below supplier cost is rejected", async () => {
+  const { calculateServicePackagePrice } = await import("../shared/pricing-core.mjs");
+  assert.throws(() => calculateServicePackagePrice({
+    service: { id: "precision", provider: "alayhamcell", supplierPrice: "0.0054773159", price: 0.006 },
+    profile: { customPrices: { precision: 0.005477 } }
+  }), /أقل من تكلفة المورد/);
+});
+
+
+test("exact YOHO WAKA supplier decimal survives unit pricing and 100k quantity multiplication", async () => {
+  const pricing = await import("../shared/pricing-core.mjs");
+  const supplierPrice = "0.0054773158678800005";
+  const service = { id: "yoho-1281", provider: "alayhamcell", supplierPrice, price: "0.00602504745466800055", packageQuantity: 1, minimumOrderAmount: 0, serviceFee: 0 };
+  const zeroMarkup = pricing.calculateServicePackagePrice({ service, profile: { customMarkupPercent: 0 } });
+  const tenMarkup = pricing.calculateServicePackagePrice({ service, profile: { customMarkupPercent: 10 } });
+  const total = pricing.calculateOrderPricing({ service, profile: { customMarkupPercent: 0 }, quantity: 100000 }).total;
+  const { decimalCompare } = await import("../shared/decimal-math.mjs");
+  assert.ok(decimalCompare(zeroMarkup, supplierPrice) >= 0);
+  assert.ok(decimalCompare(tenMarkup, "0.00602504745466800055") >= 0);
+  assert.ok(decimalCompare(total, "547.73158678800005") >= 0);
+});

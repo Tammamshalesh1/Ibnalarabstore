@@ -1,8 +1,16 @@
+import {
+  decimalCompare, decimalAddToNumberAtLeast, decimalMultiplyToNumberAtLeast,
+  decimalDivideToNumberAtLeast, decimalApplyMarkupToNumberAtLeast,
+  decimalToNumberAtLeast
+} from "./decimal-math.mjs";
+
 const MAX_MARKUP_PERCENT = 1000;
-const PRICE_PRECISION = 1_000_000;
 
 export function roundPrice(value) {
-  return Math.round((Number(value) + Number.EPSILON) * PRICE_PRECISION) / PRICE_PRECISION;
+  // Compatibility name retained for existing callers. Do not round supplier
+  // prices to a fixed number of decimal places; only make Number conversion
+  // conservative so the represented amount is never below the exact decimal.
+  return decimalToNumberAtLeast(value);
 }
 
 export function resolveUserMarkup(profile, serviceId) {
@@ -24,7 +32,9 @@ function positivePrice(value, label) {
   if (!Number.isFinite(price) || price <= 0 || price > 100_000_000) {
     throw new Error(label || "سعر الخدمة غير صالح.");
   }
-  return price;
+  // Keep the original decimal text whenever it is available (especially for
+  // supplierPrice strings); Number is used only for range validation.
+  return String(value).trim();
 }
 
 /**
@@ -39,37 +49,37 @@ export function calculateServicePackagePrice({ service, profile, serviceId = ser
   const markup = resolveUserMarkup(profile, serviceId);
   if (markup.hasPercentageMarkup) {
     const supplierBacked = String(service.provider || "") === "alayhamcell";
-    const rawSupplierPrice = supplierBacked ? Number(service.supplierPrice) : NaN;
-    if (supplierBacked && (!Number.isFinite(rawSupplierPrice) || rawSupplierPrice <= 0)) {
+    const rawSupplierPrice = supplierBacked ? service.supplierPrice : null;
+    if (supplierBacked && (!Number.isFinite(Number(rawSupplierPrice)) || Number(rawSupplierPrice) <= 0)) {
       throw new Error("تكلفة المورد غير متاحة؛ أوقفنا التسعير حتى لا تُضاف نسبة العميل فوق سعر الكتالوج.");
     }
     const basePrice = supplierBacked
       ? positivePrice(rawSupplierPrice, "تكلفة المورد غير صالحة.")
       : storedPrice;
-    return roundPrice(basePrice * (1 + markup.percent / 100));
+    return decimalApplyMarkupToNumberAtLeast(basePrice, String(markup.percent));
   }
 
   const customPrices = profile?.customPrices;
   if (customPrices && Object.prototype.hasOwnProperty.call(customPrices, serviceId)) {
     const fixedPrice = positivePrice(customPrices[serviceId], "السعر الخاص بهذا العميل ليس رقماً صالحاً.");
     if (String(service.provider || "") === "alayhamcell") {
-      const supplierCost = Number(service.supplierPrice);
-      if (!Number.isFinite(supplierCost) || supplierCost <= 0) {
+      const supplierCost = service.supplierPrice;
+      if (!Number.isFinite(Number(supplierCost)) || Number(supplierCost) <= 0) {
         throw new Error("تكلفة المورد غير متاحة للتحقق من السعر الخاص بهذا العميل.");
       }
-      if (fixedPrice + 0.000001 < supplierCost) {
+      if (decimalCompare(fixedPrice, supplierCost) < 0) {
         throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف التسعير لحماية المتجر.");
       }
     }
-    return fixedPrice;
+    return decimalToNumberAtLeast(fixedPrice);
   }
-  return storedPrice;
+  return decimalToNumberAtLeast(storedPrice);
 }
 
 /**
- * Calculates the exact unit/package and total amounts for an order.
- * For custom-amount manual services the entered amount is the pricing base,
- * so the configured percentage must affect the amount actually reserved.
+ * Calculates package, unit and total amounts without fixed-six-decimal loss.
+ * All positive decimal results are converted upward to Number only at the
+ * persistence boundary, never downward below the exact amount.
  */
 export function calculateOrderPricing({
   service,
@@ -86,8 +96,10 @@ export function calculateOrderPricing({
   }
 
   const markup = resolveUserMarkup(profile, serviceId);
-  const serviceFee = Number(service.serviceFee ?? 0);
-  const minimumOrderAmount = Number(service.minimumOrderAmount ?? 500);
+  const serviceFeeRaw = String(service.serviceFee ?? 0);
+  const minimumOrderAmountRaw = String(service.minimumOrderAmount ?? 500);
+  const serviceFee = Number(serviceFeeRaw);
+  const minimumOrderAmount = Number(minimumOrderAmountRaw);
   if (!Number.isFinite(serviceFee) || serviceFee < 0 || serviceFee > 1_000_000) {
     throw new Error("رسوم الخدمة المحفوظة غير صحيحة.");
   }
@@ -99,8 +111,8 @@ export function calculateOrderPricing({
   if (customAmount) {
     const amount = positivePrice(requestedAmount, "المبلغ المطلوب غير صالح.");
     packagePrice = markup.hasPercentageMarkup
-      ? roundPrice(amount * (1 + markup.percent / 100))
-      : amount;
+      ? decimalApplyMarkupToNumberAtLeast(amount, String(markup.percent))
+      : decimalToNumberAtLeast(amount);
   } else {
     packagePrice = calculateServicePackagePrice({ service, profile, serviceId });
   }
@@ -109,9 +121,13 @@ export function calculateOrderPricing({
   if (!Number.isSafeInteger(orderQuantity) || orderQuantity < 1 || orderQuantity > 100_000_000) {
     throw new Error("الكمية المطلوبة غير صالحة.");
   }
-  const unitPrice = customAmount ? packagePrice : roundPrice(packagePrice / packageQuantity);
-  const subtotal = customAmount ? packagePrice + serviceFee : unitPrice * orderQuantity + serviceFee;
-  const total = Math.max(minimumOrderAmount, roundPrice(subtotal));
+  const unitPrice = customAmount ? packagePrice : decimalDivideToNumberAtLeast(packagePrice, packageQuantity);
+  const subtotal = customAmount
+    ? decimalAddToNumberAtLeast(packagePrice, serviceFeeRaw)
+    : decimalAddToNumberAtLeast(decimalMultiplyToNumberAtLeast(unitPrice, orderQuantity), serviceFeeRaw);
+  const total = decimalCompare(subtotal, minimumOrderAmountRaw) >= 0
+    ? subtotal
+    : decimalToNumberAtLeast(minimumOrderAmountRaw);
   if (!Number.isFinite(unitPrice) || unitPrice <= 0 || !Number.isFinite(total) || total <= 0 || total > 100_000_000) {
     throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
   }
@@ -119,10 +135,10 @@ export function calculateOrderPricing({
     packageQuantity,
     packagePrice,
     unitPrice,
-    serviceFee,
-    minimumOrderAmount,
+    serviceFee: decimalToNumberAtLeast(serviceFeeRaw),
+    minimumOrderAmount: decimalToNumberAtLeast(minimumOrderAmountRaw),
     quantity: orderQuantity,
-    subtotal: roundPrice(subtotal),
+    subtotal,
     total,
     hasPercentageMarkup: markup.hasPercentageMarkup,
     appliedMarkupPercent: markup.percent
@@ -131,7 +147,8 @@ export function calculateOrderPricing({
 
 export function isValidCatalogSupplierPrice(value) {
   const price = Number(value);
-  return Number.isFinite(price) && price > 0 && price <= 100_000_000;
+  return Number.isFinite(price) && price > 0 && price <= 100_000_000 &&
+    (typeof value === "number" || (typeof value === "string" && value.trim() !== ""));
 }
 
 export function calculateCatalogPrice(supplierPrice, markupPercent) {
@@ -140,5 +157,5 @@ export function calculateCatalogPrice(supplierPrice, markupPercent) {
   if (!Number.isFinite(percent) || percent < 0 || percent > 500) {
     throw new Error("نسبة ربح الكتالوج يجب أن تكون بين 0 و500%.");
   }
-  return roundPrice(cost * (1 + percent / 100));
+  return decimalApplyMarkupToNumberAtLeast(cost, String(percent));
 }

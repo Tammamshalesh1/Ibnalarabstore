@@ -49,9 +49,10 @@ test("reports changed prices separately for the same approved supplier ID", () =
     { id: "33", name: "Missing live price", price: 0 },
     { id: "34", name: "A genuinely new product", price: 9 }
   ];
-  assert.deepEqual(findSupplierPriceChanges(approved, live), [{
-    id: "31", name: "Same product", oldSupplierPrice: 2.5, newSupplierPrice: 3.25, currency: "TRY"
-  }]);
+  assert.deepEqual(findSupplierPriceChanges(approved, live), [
+    { id: "31", name: "Same product", oldSupplierPrice: 2.5, newSupplierPrice: 3.25, currency: "TRY" },
+    { id: "32", name: "No price change", oldSupplierPrice: 4, newSupplierPrice: 4.0000001, currency: "TRY" }
+  ]);
   assert.deepEqual(findNewSupplierProducts(approved, live).map(item => item.id), ["34"]);
 });
 

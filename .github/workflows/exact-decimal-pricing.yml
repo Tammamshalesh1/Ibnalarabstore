@@ -1,0 +1,37 @@
+name: Exact decimal pricing safety
+
+on:
+  push:
+    branches:
+      - fix/exact-supplier-pricing-end-to-end-20261219
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  pricing-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install backend dependencies
+        run: npm install --package-lock=false --ignore-scripts
+      - name: Check backend syntax
+        run: npm run check
+      - name: Run exact decimal regression tests
+        run: npm run test:exact-decimals
+      - name: Run catalog and wallet regression tests
+        run: npm run test:catalog
+      - name: Run HTTP order integration tests against Firebase emulators
+        run: npx --yes firebase-tools emulators:exec --only auth,firestore --project demo-ibnalarabstore "GCLOUD_PROJECT=demo-ibnalarabstore FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm run test:integration"
+      - name: Install storefront dependencies
+        working-directory: platform
+        run: npm ci
+      - name: Build storefront
+        working-directory: platform
+        run: npm run build

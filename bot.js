@@ -8,7 +8,9 @@ const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance } = require("./alayham-balance.cjs");
+const { parseSupplierJson } = require("./supplier-json.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
+const decimalMathPromise = import("./shared/decimal-math.mjs");
 const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, extractSupplierReplay, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, buildAlayhamOrderPath, classifyAlayhamApiErrorCode, istanbulDayKey } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
@@ -912,12 +914,37 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
 
 let alayhamPurchaseQueue = Promise.resolve();
 
-async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params, requiredSupplierCost) {
+async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params, requiredSupplierCost, customerSaleTotal, customerSaleCurrency) {
+  const { decimalCompare, decimalMultiply, decimalMultiplyToNumberAtLeast } = await decimalMathPromise;
   const execute = async () => {
     // Serialize checks and purchases in this Render process so two simultaneous
     // requests cannot both spend the same observed supplier balance.
     if (process.env.ALAYHAMCELL_API_TOKEN) {
       try {
+        // Re-fetch this product immediately before dispatch. A scheduled catalog
+        // sync is not sufficient protection if the supplier price changed between
+        // the last sync and this customer's checkout.
+        const liveProducts = await fetchApprovedSupplierProducts([String(productId)]);
+        const liveProduct = liveProducts.find(item => supplierProductId(item) === String(productId));
+        const livePriceRaw = liveProduct?.price ?? liveProduct?.supplierPrice ?? liveProduct?.supplier_price;
+        const livePrice = Number(livePriceRaw);
+        const liveAvailable = liveProduct && !(
+          liveProduct.available === false || liveProduct.available === 0 ||
+          liveProduct.available === "0" || liveProduct.available === "false"
+        );
+        if (!liveAvailable || !Number.isFinite(livePrice) || decimalCompare(livePriceRaw, "0") <= 0 ||
+            customerSaleCurrency !== "TRY" || !Number.isFinite(customerSaleTotal) || decimalCompare(customerSaleTotal, "0") <= 0) {
+          const error = new Error("Live supplier price or availability could not be verified.");
+          error.code = "ALAYHAM_LIVE_PRICE_UNVERIFIED";
+          throw error;
+        }
+        requiredSupplierCost = decimalMultiply(livePriceRaw, supplierQty);
+        if (decimalCompare(customerSaleTotal, requiredSupplierCost) < 0) {
+          const error = new Error("Customer charge is below the supplier's current live cost.");
+          error.code = "ALAYHAM_LIVE_PRICE_EXCEEDS_SALE";
+          throw error;
+        }
+
         const profile = await alayhamGet("/client/api/profile");
         const availableBalance = extractAlayhamBalance(profile);
         if (availableBalance === null) {
@@ -932,8 +959,8 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
           error.code = "ALAYHAM_BALANCE_CURRENCY_UNSUPPORTED";
           throw error;
         }
-        if (!Number.isFinite(requiredSupplierCost) || requiredSupplierCost <= 0 ||
-            availableBalance + 0.000001 < requiredSupplierCost) {
+        if (decimalCompare(requiredSupplierCost, "0") <= 0 ||
+            decimalCompare(availableBalance, requiredSupplierCost) < 0) {
           const error = new Error("Supplier account balance is insufficient for this order.");
           error.code = "ALAYHAM_SUPPLIER_BALANCE_LOW";
           error.availableBalance = availableBalance;
@@ -943,8 +970,8 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
         console.warn("ALAYHAMCELL_ORDER_BLOCKED_BEFORE_DISPATCH", {
           orderId,
           reason: safeAlayhamDiagnostic(balanceError.code || balanceError.name || "BALANCE_CHECK_FAILED"),
-          requiredSupplierCost: Number.isFinite(requiredSupplierCost) ? requiredSupplierCost : null,
-          availableBalance: Number.isFinite(balanceError.availableBalance) ? balanceError.availableBalance : null
+          requiredSupplierCost: requiredSupplierCost === null || requiredSupplierCost === undefined ? null : String(requiredSupplierCost),
+          availableBalance: balanceError.availableBalance === null || balanceError.availableBalance === undefined ? null : String(balanceError.availableBalance)
         });
         const genericCustomerDetail = "تعذر إتمام الطلب حالياً.";
         const applied = await applyAlayhamOrderStatus(orderId, "reject", genericCustomerDetail, "");
@@ -1379,12 +1406,13 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       }
       const qtyOptions = service.supplierQtyValues;
       const supplierQty = customerQty;
+      const { decimalMultiply, decimalMultiplyToNumberAtLeast, decimalCompare, decimalAddToNumberAtLeast } = await decimalMathPromise;
       const supplierUnitPrice = Number(service.supplierPrice);
       if (!Number.isFinite(supplierUnitPrice) || supplierUnitPrice <= 0) {
         throw new Error("بيانات تكلفة الخدمة لدى المورد غير مكتملة.");
       }
-      const supplierCost = Math.round(supplierUnitPrice * supplierQty * 1000000) / 1000000;
-      if (!Number.isFinite(supplierCost) || supplierCost <= 0 || supplierCost > 100000000000) {
+      const supplierCost = decimalMultiply(service.supplierPrice, supplierQty);
+      if (decimalCompare(supplierCost, "0") <= 0 || decimalCompare(supplierCost, "100000000000") > 0) {
         throw new Error("تعذر التحقق من تكلفة الخدمة لدى المورد.");
       }
       if (Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(supplierQty)) throw new Error("الكمية أو المبلغ غير موجود ضمن خيارات المنتج.");
@@ -1425,7 +1453,10 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const total = pricing.total;
       const currency = String(service.currency || "");
       if (!["TRY", "USD", "SYP"].includes(currency)) throw new Error("عملة سعر البيع غير مدعومة.");
-      if (approvedCatalogEntry && salePrice + 0.000001 < Number(service.supplierPrice)) {
+      if (decimalCompare(total, supplierCost) < 0) {
+        throw new Error("إجمالي العميل أقل من تكلفة المورد الفعلية؛ تم إيقاف الطلب لحماية المتجر.");
+      }
+      if (approvedCatalogEntry && decimalCompare(salePrice, service.supplierPrice) < 0) {
         throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف الطلب لحماية المتجر.");
       }
 
@@ -1437,17 +1468,17 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       if (walletType === "prepaid") {
         const currentAvailable = Number(wallet.balances?.[currency] || 0) - currentReserved;
         if (!Number.isFinite(currentAvailable) || currentAvailable < 0) throw new Error("بيانات رصيد المحفظة غير سليمة.");
-        if (currentAvailable + 0.000001 < total) {
+        if (decimalCompare(wallet.balances?.[currency] || 0, decimalAddToNumberAtLeast(currentReserved, total)) < 0) {
           const ratesSnap = await tx.get(db.collection("settings").doc("exchangeRates"));
           rates = ratesSnap.exists ? ratesSnap.data() : null;
           if (!rates || Number(rates.usdToTry) <= 0 || Number(rates.usdToSyp) <= 0 ||
               !Number.isFinite(Number(rates.usdToTry)) || !Number.isFinite(Number(rates.usdToSyp))) {
             throw new Error("رصيدك بالعملة المطلوبة غير كافٍ، وأسعار الصرف غير مضبوطة للدفع بعملة أخرى.");
           }
-          const alternatives = ["USD", "TRY", "SYP"].filter(code => code !== currency)
-            .map(code => ({ code, amount: convertWalletCurrencyAmount(total, currency, code, rates) }))
+          const alternatives = (await Promise.all(["USD", "TRY", "SYP"].filter(code => code !== currency)
+            .map(async code => ({ code, amount: await convertWalletCurrencyAmount(total, currency, code, rates) }))))
             .filter(item => item.amount !== null &&
-              Number(wallet.balances?.[item.code] || 0) - Number(wallet.reservedBalances?.[item.code] || 0) + 0.000001 >= item.amount);
+              decimalCompare(wallet.balances?.[item.code] || 0, decimalAddToNumberAtLeast(wallet.reservedBalances?.[item.code] || 0, item.amount)) >= 0);
           if (!alternatives.length) throw new Error("رصيدك المتاح غير كافٍ بالعملة المطلوبة أو العملات البديلة.");
           paymentCurrency = alternatives[0].code;
           paymentTotal = Number(alternatives[0].amount);
@@ -1461,7 +1492,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
               !Number.isFinite(Number(rates.usdToTry)) || !Number.isFinite(Number(rates.usdToSyp))) {
             throw new Error("أسعار الصرف غير مضبوطة للتحويل إلى عملة الحد الائتماني.");
           }
-          const converted = convertWalletCurrencyAmount(total, currency, limitCurrency, rates);
+          const converted = await convertWalletCurrencyAmount(total, currency, limitCurrency, rates);
           if (converted === null) throw new Error("تعذر تحويل الطلب إلى عملة الحد الائتماني.");
           paymentCurrency = limitCurrency;
           paymentTotal = converted;
@@ -1489,12 +1520,12 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         reservationStatus: "held",
         fulfillment: "api", currency: paymentCurrency, status: "processing",
         supplierStatus: "dispatching", supplierOrderUuid: requestId,
-        supplierProductId: productId, supplierProductType: productType,
+        supplierProductId: productId, supplierProductType: productType, supplierCostExact: supplierCost,
         ...(approvedCatalogRevision ? { catalogRevision: approvedCatalogRevision, catalogSource: "approved-private-catalog" } : {}),
         supplierParams: safeParams, createdAt: orderCreatedAt,
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
-      return { existing: false, productId, supplierQty, supplierCost, target: targetLabel, quantity: customerQty, createdAt: orderCreatedAt.toDate().toISOString(), safeParams, displayId, serviceName: String(service.name || ""), customerName: String(user.displayName || user.customerName || user.email || uid), amount: paymentTotal, currency: paymentCurrency };
+      return { existing: false, productId, supplierQty, supplierCost, serviceAmount: total, serviceCurrency: currency, target: targetLabel, quantity: customerQty, createdAt: orderCreatedAt.toDate().toISOString(), safeParams, displayId, serviceName: String(service.name || ""), customerName: String(user.displayName || user.customerName || user.email || uid), amount: paymentTotal, currency: paymentCurrency };
     });
 
     if (prepared.existing) {
@@ -1518,7 +1549,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     if (!shouldDispatchSupplierOrder(prepared)) {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: "processing", supplierStatus: "unknown" });
     }
-    const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams, prepared.supplierCost);
+    const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams, prepared.supplierCost, prepared.serviceAmount, prepared.serviceCurrency);
     return res.status(200).json({ ok: true, orderId: requestId, status: result.status || "processing", supplierStatus: result.supplierStatus || "unknown", supplierOrderId: result.supplierOrderId || "", ...(result.blocked ? { blocked: true } : {}) });
   } catch (err) {
     const message = String(err.message || "تعذر إنشاء الطلب.");
@@ -1729,7 +1760,7 @@ async function alayhamGet(path) {
       throw error;
     }
     let data;
-    try { data = JSON.parse(bodyText); }
+    try { data = parseSupplierJson(bodyText); }
     catch (_) {
       const error = new Error("AlayhamCell returned a non-JSON response (HTTP " + response.status + ").");
       error.statusCode = response.status >= 500 ? 502 : 502;
@@ -2979,13 +3010,15 @@ function formatMoney(amount, currency) {
   const n = Number(amount);
   return (Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—") + " " + escapeHtml(currency || "");
 }
-function convertWalletCurrencyAmount(amount, from, to, rates) {
-  const perUsd = { USD: 1, TRY: Number(rates?.usdToTry), SYP: Number(rates?.usdToSyp) };
+async function convertWalletCurrencyAmount(amount, from, to, rates) {
+  const perUsd = { USD: 1, TRY: rates?.usdToTry, SYP: rates?.usdToSyp };
   if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 ||
-      !Number.isFinite(perUsd[from]) || !Number.isFinite(perUsd[to]) ||
-      perUsd[from] <= 0 || perUsd[to] <= 0) return null;
-  const converted = Number(amount) / perUsd[from] * perUsd[to];
-  return Number.isFinite(converted) && converted > 0 ? Math.ceil((converted - 1e-9) * 100) / 100 : null;
+      !Number.isFinite(Number(perUsd[from])) || !Number.isFinite(Number(perUsd[to])) ||
+      Number(perUsd[from]) <= 0 || Number(perUsd[to]) <= 0) return null;
+  const { decimalMultiply, decimalDivideToNumberAtLeast, decimalCeilToNumber } = await decimalMathPromise;
+  const numerator = decimalMultiply(amount, perUsd[to]);
+  const converted = decimalDivideToNumberAtLeast(numerator, perUsd[from]);
+  return Number.isFinite(converted) && converted > 0 ? decimalCeilToNumber(converted, 2) : null;
 }
 async function sendAdminMessage(message) {
   if (!chatId || !bot) throw new Error("Telegram token or chat ID is not configured.");

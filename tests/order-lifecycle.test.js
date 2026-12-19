@@ -418,3 +418,46 @@ test("supplier replay_api is persisted with supplier status transition", () => {
   const result = planSupplierStatusTransition(order(), { ...wallet(), reservedBalances: { TRY: 120 } }, "accept", "", { customerMessage: "accepted", reply: ["erg3eg"] });
   assert.deepEqual(result.orderPatch.supplierReply, ["erg3eg"]);
 });
+
+
+test("wallet reservation rejects even a sub-micro underfunded balance", () => {
+  const underfunded = { walletType: "prepaid", balances: { TRY: 1 }, reservedBalances: { TRY: 0 } };
+  assert.throws(() => planWalletReservation(underfunded, "TRY", 1.0000001), /رصيدك المتاح غير كافٍ/);
+});
+
+test("wallet reservation preserves decimal totals without a tolerance allowance", () => {
+  const result = planWalletReservation(
+    { walletType: "prepaid", balances: { TRY: 1000 }, reservedBalances: { TRY: "547.73159" } },
+    "TRY",
+    0.0054773159
+  );
+  assert.ok(result.reservedBalances.TRY >= 547.7370673159);
+});
+
+
+test("wallet reservation rejects a shortfall smaller than one supplier decimal unit", () => {
+  const exactCost = "547.73158678800005";
+  const almostEnough = "547.73158678800004";
+  const customerWallet = {
+    walletType: "prepaid",
+    balances: { TRY: almostEnough, USD: 0, SYP: 0 },
+    reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
+    debts: { TRY: 0, USD: 0, SYP: 0 }
+  };
+  assert.throws(() => planWalletReservation(customerWallet, "TRY", exactCost), /رصيدك المتاح/);
+});
+
+test("wallet reservation and settlement preserve the conservative amount for the exact supplier decimal", async () => {
+  const exactCost = "547.73158678800005";
+  const reservation = planWalletReservation(wallet(), "TRY", exactCost);
+  const { decimalCompare } = await import("../shared/decimal-math.mjs");
+  assert.ok(decimalCompare(reservation.reservedBalances.TRY, exactCost) >= 0);
+  const heldWallet = { ...wallet(), reservedBalances: reservation.reservedBalances };
+  const settled = planOrderSettlement(order({
+    amount: reservation.reservedBalances.TRY,
+    reservedAmount: reservation.reservedBalances.TRY,
+    supplierStatus: "accept"
+  }), heldWallet, "completed");
+  assert.equal(settled.walletPatch.reservedBalances.TRY, 0);
+  assert.ok(settled.walletPatch.balances.TRY < 1000);
+});

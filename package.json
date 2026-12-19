@@ -6,12 +6,13 @@
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js",
-    "check": "node --check bot.js && node --check push-notification-core.cjs && node --check admin-message-notification-routes.cjs && node --check catalog-price-monitor.js && node --check facebook-page.cjs && node --check facebook-token-exchange.cjs && node --check facebook-auto-publisher.cjs && node --check github-catalog-read-check.cjs && node --check alayham-balance.cjs && node --check order-lifecycle.cjs && node --check shared/pricing-core.mjs",
-    "test:catalog": "node --test tests/catalog-validation.test.js tests/approved-catalog.test.js tests/catalog-discovery.test.js tests/catalog-price-monitor.test.js tests/order-lifecycle.test.js tests/alayham-balance.test.js tests/pricing-core.test.cjs tests/legacy-catalog-removal.test.js",
+    "check": "node --check bot.js && node --check catalog-validation.js && node --check catalog-discovery.js && node --check approved-catalog.js && node --check push-notification-core.cjs && node --check admin-message-notification-routes.cjs && node --check supplier-json.cjs && node --check catalog-price-monitor.js && node --check facebook-page.cjs && node --check facebook-token-exchange.cjs && node --check facebook-auto-publisher.cjs && node --check github-catalog-read-check.cjs && node --check alayham-balance.cjs && node --check order-lifecycle.cjs && node --check shared/order-lifecycle.mjs && node --check shared/decimal-math.mjs && node --check shared/pricing-core.mjs",
+    "test:catalog": "node --test tests/catalog-validation.test.js tests/approved-catalog.test.js tests/catalog-discovery.test.js tests/catalog-price-monitor.test.js tests/supplier-json.test.cjs tests/order-lifecycle.test.js tests/alayham-balance.test.js tests/pricing-core.test.cjs tests/legacy-catalog-removal.test.js",
     "test:integration": "node --test tests/order-http.integration.test.js",
     "test:github-read": "node --test tests/github-catalog-read-check.test.js",
     "test:facebook": "node --test tests/facebook-page.test.cjs tests/facebook-token-exchange.test.cjs tests/facebook-auto-publisher.test.cjs",
-    "test:push": "node --test tests/direct-notification-push.test.cjs tests/admin-message-notification-routes.test.cjs"
+    "test:push": "node --test tests/direct-notification-push.test.cjs tests/admin-message-notification-routes.test.cjs",
+    "test:exact-decimals": "node --test tests/supplier-json.test.cjs tests/alayham-balance.test.js tests/pricing-core.test.cjs tests/order-lifecycle.test.js"
   },
   "engines": {
     "node": "24.x"

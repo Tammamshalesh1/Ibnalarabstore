@@ -213,4 +213,37 @@ app.get("/catalog", (_req, res) => sendRaw("/client/api/products", "alayhamcell-
 app.get("/profile", (_req, res) => sendRaw("/client/api/profile", "alayhamcell-original-profile.json", res));
 
 const port = Number(process.env.PORT || 10000);
-app.listen(port, "0.0.0.0", () => console.log("AlayhamCell raw read-only test service listening."));
+app.listen(port, "0.0.0.0", () => {
+  console.log("AlayhamCell raw read-only test service listening.");
+  // One-shot internal audit: uses the service's own secrets, never exposes them,
+  // and performs supplier GET requests only. Enable only for the isolated test run.
+  if (process.env.RUN_CATALOG_AUDIT_ON_START === "true") {
+    (async () => {
+      const reportId = randomUUID();
+      try {
+        if (!process.env.ALAYHAMCELL_API_TOKEN) throw new Error("Supplier API token is not configured.");
+        const [productsResult, profileResult] = await Promise.all([
+          fetchAlayhamRawJson({ endpoint: "/client/api/products", apiToken: process.env.ALAYHAMCELL_API_TOKEN, timeoutMs: 30000, maxBytes: 12 * 1024 * 1024 }),
+          fetchAlayhamRawJson({ endpoint: "/client/api/profile", apiToken: process.env.ALAYHAMCELL_API_TOKEN, timeoutMs: 20000, maxBytes: 2 * 1024 * 1024 })
+        ]);
+        const report = compareCatalog({
+          supplierParsed: productsResult.parsed,
+          supplierRawText: productsResult.rawText,
+          profileParsed: profileResult.parsed,
+          approvedCatalog
+        });
+        const { supplierProducts, ...publicReport } = report;
+        const payload = JSON.stringify({ reportId, ...publicReport });
+        const chunkSize = 3000;
+        const total = Math.ceil(payload.length / chunkSize);
+        console.log(JSON.stringify({ event: "startup_catalog_audit_started", reportId }));
+        for (let i = 0; i < payload.length; i += chunkSize) {
+          console.log(JSON.stringify({ event: "startup_catalog_audit_chunk", reportId, index: Math.floor(i / chunkSize), total, data: payload.slice(i, i + chunkSize) }));
+        }
+        console.log(JSON.stringify({ event: "startup_catalog_audit_completed", reportId, counts: report.counts }));
+      } catch (err) {
+        console.error(JSON.stringify({ event: "startup_catalog_audit_failed", reportId, message: String(err.message || "Audit failed").slice(0, 300) }));
+      }
+    })();
+  }
+});

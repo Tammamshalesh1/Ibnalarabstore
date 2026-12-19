@@ -1,8 +1,29 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:54:33.204Z",
+  "updatedAt": "2026-12-19T22:56:26.272Z",
   "products": [
+    {
+      "id": "6435",
+      "providerProductId": "6435",
+      "name": "SOUL STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0070808861158937995,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "1133",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "50000000"
+      }
+    },
     {
       "id": "5701",
       "providerProductId": "5701",
@@ -172,6 +193,27 @@
       }
     },
     {
+      "id": "5730",
+      "providerProductId": "5730",
+      "name": "IMU CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0071010512438579995,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "500000"
+      }
+    },
+    {
       "id": "5732",
       "providerProductId": "5732",
       "name": "Haya Chat",
@@ -190,6 +232,27 @@
       "qtyValues": {
         "min": "500",
         "max": "250000"
+      }
+    },
+    {
+      "id": "5737",
+      "providerProductId": "5737",
+      "name": "AMO",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.003983672805,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "600000"
       }
     },
     {
@@ -235,6 +298,27 @@
       }
     },
     {
+      "id": "5763",
+      "providerProductId": "5763",
+      "name": "SAHRA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.05003042769230769,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1500",
+        "max": "6000000"
+      }
+    },
+    {
       "id": "5781",
       "providerProductId": "5781",
       "name": "YOHOO STAR",
@@ -252,6 +336,27 @@
       ],
       "qtyValues": {
         "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5803",
+      "providerProductId": "5803",
+      "name": "ROOH CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.03045033758181818,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "2100",
         "max": "5000000"
       }
     },
@@ -337,6 +442,27 @@
       "qtyValues": {
         "min": "33000",
         "max": "50000000"
+      }
+    },
+    {
+      "id": "6368",
+      "providerProductId": "6368",
+      "name": "recharge num store",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 65.850135615,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "1133",
+      "params": [
+        "Enter the username"
+      ],
+      "qtyValues": {
+        "min": "5",
+        "max": "1000"
       }
     },
     {

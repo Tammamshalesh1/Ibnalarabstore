@@ -97,9 +97,11 @@ test("pending price remains visible in catalog but cannot be ordered", () => {
 test("supplier price monitor preserves all supplier decimal places", async () => {
   const { calculateCatalogPrice } = await import("../shared/pricing-core.mjs");
   const exactPrice = "0.0054773159";
-  const result = plan([product("precision", 0.005477, 0, { customerPrice: 0.005477 })], [
-    { id: "precision", price: exactPrice, available: true }
-  ]);
+  const result = planApprovedCatalogPriceUpdate(
+    catalog([product("precision", 0.005477, 0, { customerPrice: 0.005477 })]),
+    [{ id: "precision", price: exactPrice, available: true }],
+    calculateCatalogPrice
+  );
   assert.equal(result.finalPayload.products[0].supplierPrice, exactPrice);
   assert.equal(result.finalPayload.products[0].customerPrice, calculateCatalogPrice(exactPrice, 0));
   assert.equal(result.finalPayload.products[0].customerPrice, 0.0054773159);

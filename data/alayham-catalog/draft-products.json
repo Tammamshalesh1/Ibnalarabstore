@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:06:59.439Z",
+  "updatedAt": "2026-12-19T22:07:20.399Z",
   "products": [
     {
       "id": "6435",
@@ -463,6 +463,27 @@
       "qtyValues": {
         "min": "10000",
         "max": "6000000"
+      }
+    },
+    {
+      "id": "5781",
+      "providerProductId": "5781",
+      "name": "YOHOO STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.003280255867826087,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
       }
     },
     {

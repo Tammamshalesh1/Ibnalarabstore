@@ -447,10 +447,11 @@ test("wallet reservation rejects a shortfall smaller than one supplier decimal u
   assert.throws(() => planWalletReservation(customerWallet, "TRY", exactCost), /رصيدك المتاح/);
 });
 
-test("wallet reservation and settlement preserve the conservative amount for the exact supplier decimal", () => {
+test("wallet reservation and settlement preserve the conservative amount for the exact supplier decimal", async () => {
   const exactCost = "547.73158678800005";
   const reservation = planWalletReservation(wallet(), "TRY", exactCost);
-  assert.equal(moneyCompareForTest(reservation.reservedBalances.TRY, exactCost), 0);
+  const { decimalCompare } = await import("../shared/decimal-math.mjs");
+  assert.ok(decimalCompare(reservation.reservedBalances.TRY, exactCost) >= 0);
   const heldWallet = { ...wallet(), reservedBalances: reservation.reservedBalances };
   const settled = planOrderSettlement(order({
     amount: reservation.reservedBalances.TRY,

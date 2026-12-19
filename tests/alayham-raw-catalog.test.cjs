@@ -27,3 +27,22 @@ test("rejects missing credentials before making a request", async () => {
     error => error.statusCode === 503
   );
 });
+
+test("reports a safe supplier authentication message without exposing the token", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response(
+    JSON.stringify({ status: "ERROR", message: "Invalid API token" }),
+    { status: 401, headers: { "content-type": "application/json", "x-request-id": "req-test-123" } }
+  );
+  try {
+    await assert.rejects(
+      fetchAlayhamRawJson({ endpoint: "/client/api/profile", apiToken: "secret-test-token" }),
+      error => error.supplierStatus === 401 &&
+        error.requestId === "req-test-123" &&
+        error.message.includes("Invalid API token") &&
+        !error.message.includes("secret-test-token")
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

@@ -9,6 +9,20 @@ function supplierProductId(product) {
   return "";
 }
 
+function canonicalDecimal(value) {
+  const raw = typeof value === "number" ? value.toString() : String(value ?? "").trim();
+  if (raw.length > 160) return null;
+  const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/.exec(raw);
+  if (!match) return null;
+  const exponent = Number(match[4] || 0);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300) return null;
+  let digits = (match[2] + (match[3] || "")).replace(/^0+/, "") || "0";
+  let scale = (match[3] || "").length - exponent;
+  if (scale < 0) { digits += "0".repeat(-scale); scale = 0; }
+  while (scale > 0 && digits.endsWith("0")) { digits = digits.slice(0, -1); scale--; }
+  return (match[1] === "-" && digits !== "0" ? "-" : "") + digits + ":" + scale;
+}
+
 /**
  * Return supplier rows whose stable provider ID is not already in the approved
  * allowlist. Never match by product name: duplicate names are valid products.
@@ -57,7 +71,7 @@ function findSupplierPriceChanges(approvedProducts, supplierProducts) {
         !Number.isFinite(newPrice) || newPrice <= 0) continue;
     const oldExact = approved.supplierPrice ?? approved.supplier_price;
     const newExact = live.price ?? live.supplierPrice ?? live.supplier_price;
-    if (oldPrice === newPrice) continue;
+    if (canonicalDecimal(oldExact) === canonicalDecimal(newExact)) continue;
     changes.push({
       id,
       name: String(live.name ?? live.title ?? approved.name ?? ""),

@@ -1,0 +1,24 @@
+name: Exact decimal pricing safety
+
+on:
+  push:
+    branches:
+      - fix/exact-supplier-pricing-end-to-end-20261219
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  pricing-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:exact-decimals
+      - run: npm run test:catalog
+      - run: npm run test:integration

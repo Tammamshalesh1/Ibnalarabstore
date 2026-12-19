@@ -1,6 +1,65 @@
 // Browser-compatible ES module mirror of order-lifecycle.cjs. Keep function bodies and exports in sync.
 const CURRENCIES = new Set(["TRY", "USD", "SYP"]);
 
+// Wallet arithmetic uses decimal text and BigInt; comparisons never use an
+// epsilon that could treat an underfunded balance as sufficient.
+function moneyParts(value) {
+  const raw = typeof value === "number" ? (Number.isFinite(value) ? value.toString() : "") : String(value ?? "").trim();
+  const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/.exec(raw);
+  if (!match) throw new Error("بيانات مالية عشرية غير صالحة.");
+  const exponent = Number(match[4] || 0);
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300) throw new Error("دقة المبلغ المالي خارج الحدود.");
+  const fraction = match[3] || "";
+  let coefficient = BigInt((match[1] === "-" ? "-" : "") + match[2] + fraction);
+  let scale = fraction.length - exponent;
+  if (scale < 0) { coefficient *= 10n ** BigInt(-scale); scale = 0; }
+  return { coefficient, scale };
+}
+function moneyAlign(a, b) {
+  const scale = Math.max(a.scale, b.scale);
+  return { left: a.coefficient * 10n ** BigInt(scale - a.scale), right: b.coefficient * 10n ** BigInt(scale - b.scale), scale };
+}
+function moneyCompare(a, b) {
+  const x = moneyAlign(moneyParts(a), moneyParts(b));
+  return x.left < x.right ? -1 : x.left > x.right ? 1 : 0;
+}
+function moneyText(coefficient, scale) {
+  const negative = coefficient < 0n;
+  let digits = (negative ? -coefficient : coefficient).toString();
+  if (scale) { digits = digits.padStart(scale + 1, "0"); digits = digits.slice(0, -scale) + "." + digits.slice(-scale); }
+  return (negative ? "-" : "") + digits;
+}
+function moneyNext(value, upward) {
+  if (value === 0) return upward ? Number.MIN_VALUE : 0;
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, value, false);
+  let bits = view.getBigUint64(0, false);
+  bits = (value > 0) === upward ? bits + 1n : bits - 1n;
+  view.setBigUint64(0, bits, false);
+  return view.getFloat64(0, false);
+}
+function moneyConvert(coefficient, scale, upward) {
+  const exact = moneyText(coefficient, scale);
+  let value = Number(exact);
+  if (!Number.isFinite(value)) throw new Error("المبلغ المالي خارج النطاق.");
+  while (upward && moneyCompare(value, exact) < 0) value = moneyNext(value, true);
+  while (!upward && moneyCompare(value, exact) > 0) value = moneyNext(value, false);
+  return value;
+}
+function moneyAddUp(a, b) {
+  const x = moneyAlign(moneyParts(a), moneyParts(b));
+  return moneyConvert(x.left + x.right, x.scale, true);
+}
+function moneySubtractUp(a, b) {
+  const x = moneyAlign(moneyParts(a), moneyParts(b));
+  return moneyConvert(x.left - x.right, x.scale, true);
+}
+function moneySubtractDown(a, b) {
+  const x = moneyAlign(moneyParts(a), moneyParts(b));
+  return moneyConvert(x.left - x.right, x.scale, false);
+}
+
+
 function planWalletReservation(wallet = {}, currency, amount) {
   if (!CURRENCIES.has(String(currency)) || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
     throw new Error("Invalid wallet reservation amount or currency.");
@@ -11,19 +70,18 @@ function planWalletReservation(wallet = {}, currency, amount) {
   const reserved = Number(reservedBalances[currency] || 0);
   if (!Number.isFinite(reserved) || reserved < 0) throw new Error("بيانات الحجز في المحفظة غير سليمة.");
   if ((wallet.walletType || "prepaid") === "prepaid") {
-    const available = Number(balances[currency] || 0) - reserved;
-    if (!Number.isFinite(available) || available < amount) throw new Error("رصيدك المتاح غير كافٍ.");
+    if (moneyCompare(balances[currency] || 0, moneyAddUp(reserved, amount)) < 0) throw new Error("رصيدك المتاح غير كافٍ.");
   } else if (wallet.walletType === "postpaid") {
     const creditLimit = Number(wallet.creditLimit || 0);
     const currentDebt = Number(debts[currency] || 0);
-    const creditAvailable = creditLimit - currentDebt - reserved;
+    const requiredCredit = moneyAddUp(moneyAddUp(currentDebt, reserved), amount);
     if (String(wallet.creditLimitCurrency || "TRY") !== currency ||
         !Number.isFinite(creditLimit) || !Number.isFinite(currentDebt) ||
-        !Number.isFinite(creditAvailable) || creditAvailable < amount) {
+        moneyCompare(creditLimit, requiredCredit) < 0) {
       throw new Error("الحد الائتماني المتاح غير كافٍ أو بياناته غير صالحة.");
     }
   } else throw new Error("نوع المحفظة غير معروف.");
-  reservedBalances[currency] = reserved + amount;
+  reservedBalances[currency] = moneyAddUp(reserved, amount);
   return { balances, reservedBalances, debts };
 }
 
@@ -226,10 +284,10 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
     const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
     const current = Number(reservedBalances[currency] || 0);
     if (!CURRENCIES.has(currency) || !Number.isFinite(amount) || amount <= 0 ||
-        !Number.isFinite(held) || held <= 0 || current < held) {
+        !Number.isFinite(held) || held <= 0 || moneyCompare(current, held) < 0) {
       throw new Error("Wallet reservation does not match the rejected order; manual reconciliation required.");
     }
-    reservedBalances[currency] = Math.max(0, current - held);
+    reservedBalances[currency] = Math.max(0, moneySubtractUp(current, held));
     walletPatch = { reservedBalances };
     reservationStatus = "released";
   }
@@ -271,26 +329,26 @@ function planOrderSettlement(order, wallet = {}, targetStatus) {
   if (order.reservationStatus === "held") {
     const held = Number(order.reservedAmount ?? amount);
     const currentReserved = Number(reservedBalances[currency] || 0);
-    if (!Number.isFinite(held) || held !== amount || currentReserved < held) {
+    if (!Number.isFinite(held) || moneyCompare(held, amount) !== 0 || moneyCompare(currentReserved, held) < 0) {
       throw new Error("تعذر مطابقة الحجز مع المحفظة. لم يتم تغيير الطلب أو الرصيد.");
     }
-    reservedBalances[currency] = Math.max(0, currentReserved - held);
+    reservedBalances[currency] = Math.max(0, moneySubtractUp(currentReserved, held));
     walletChanged = true;
   }
 
   if (targetStatus === "completed") {
     if ((wallet.walletType || "prepaid") === "prepaid") {
-      if (Number(balances[currency] || 0) < amount) {
+      if (moneyCompare(balances[currency] || 0, amount) < 0) {
         throw new Error(order.reservationStatus === "held"
           ? "الرصيد الفعلي لا يغطي المبلغ المحجوز. أوقفنا الإكمال لحماية الحساب."
           : "رصيد المستخدم غير كافٍ لإكمال الطلب القديم.");
       }
-      balances[currency] = Number(balances[currency] || 0) - amount;
+      balances[currency] = Math.max(0, moneySubtractDown(balances[currency] || 0, amount));
     } else if (wallet.walletType === "postpaid") {
       const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
       const limit = Number(wallet.creditLimit || 0);
-      const nextDebt = Number(debts[currency] || 0) + amount;
-      if (limitCurrency !== currency || !Number.isFinite(limit) || !Number.isFinite(nextDebt) || nextDebt > limit) {
+      const nextDebt = moneyAddUp(debts[currency] || 0, amount);
+      if (limitCurrency !== currency || !Number.isFinite(limit) || !Number.isFinite(nextDebt) || moneyCompare(nextDebt, limit) > 0) {
         throw new Error("إكمال الطلب يتجاوز الحد الائتماني.");
       }
       debts[currency] = nextDebt;

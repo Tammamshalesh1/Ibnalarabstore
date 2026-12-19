@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:32:35.175Z",
+  "updatedAt": "2026-12-19T22:33:20.196Z",
   "products": [
     {
       "id": "5716",
@@ -84,6 +84,27 @@
       ],
       "qtyValues": {
         "min": "2000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5728",
+      "providerProductId": "5728",
+      "name": "HAMSTER",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.06699074267999999,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "20000",
         "max": "500000"
       }
     },

@@ -247,6 +247,42 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(eightPercentOrder.get("amount"), 108, "Supplier cost 100 with a user margin of 8% must reserve exactly 108, not 118.8.");
     assert.equal(eightPercentOrder.get("unitPrice"), 108);
     assert.equal((await testDb.collection("wallets").doc(eightPercentCustomer.uid).get()).get("reservedBalances.TRY"), 108);
+    assert.equal(eightPercentOrder.get("amountExact"), "108");
+    assert.equal(eightPercentOrder.get("reservedAmountExact"), "108");
+    assert.equal(eightPercentOrder.get("serviceAmountExact"), "108");
+    const eightPercentFinancials = await testDb.collection("orderFinancials").doc(eightPercentRequestId).get();
+    assert.equal(eightPercentFinancials.get("supplierCostExact"), "100");
+    assert.equal(eightPercentFinancials.get("grossProfitExact"), "8");
+
+    const precisionCustomer = await createAuthToken();
+    await seedCustomer(precisionCustomer, 1000);
+    await testDb.collection("users").doc(precisionCustomer.uid).update({ customMarkupPercent: 10 });
+    await testDb.collection("services").doc("precision-service").set(makeService({
+      price: "0.0060280166284580011",
+      supplierPrice: "0.005480015116780001",
+      supplierQtyValues: { min: 1, max: 100000 },
+      packageQuantity: 1,
+      minimumOrderAmount: 1
+    }));
+    const precisionRequestId = randomUUID();
+    const precisionResponse = await postOrder(precisionCustomer, {
+      requestId: precisionRequestId,
+      serviceId: "precision-service",
+      quantity: 100000,
+      target: "EMULATOR-PRECISION-001"
+    });
+    const precisionBody = await precisionResponse.json();
+    assert.equal(precisionResponse.status, 200, "High-precision order failed: " + JSON.stringify(precisionBody));
+    const precisionOrder = await testDb.collection("orders").doc(precisionRequestId).get();
+    assert.equal(precisionOrder.get("supplierCostExact"), undefined);
+    assert.equal(precisionOrder.get("grossProfitExact"), undefined);
+    const precisionFinancials = await testDb.collection("orderFinancials").doc(precisionRequestId).get();
+    assert.equal(precisionFinancials.get("supplierCostExact"), "548.0015116780001");
+    assert.equal(precisionFinancials.get("grossProfitExact"), "54.80015116780001");
+    assert.equal(precisionOrder.get("amountExact"), "602.80166284580011");
+    assert.equal(precisionOrder.get("reservedAmountExact"), "602.80166284580011");
+    assert.equal(precisionOrder.get("amount"), 602.8016628458002, "Firestore numeric amount must round upward only once, not multiply an already-rounded unit Number.");
+    assert.equal((await testDb.collection("wallets").doc(precisionCustomer.uid).get()).get("reservedBalances.TRY"), 602.8016628458002);
 
     const poorCustomer = await createAuthToken();
     await seedCustomer(poorCustomer, 10);

@@ -91,6 +91,11 @@ export function decimalToNumberAtLeast(value) {
   return result;
 }
 export function decimalCompare(a, b) { return compare(a, b); }
+export function decimalDivideToScale(a, b, places = 36) { return format(divideToScale(a, b, places)); }
+export function decimalApplyMarkup(base, percent) {
+  const product = multiply(base, add("100", percent));
+  return format({ coefficient: product.coefficient, scale: product.scale + 2 });
+}
 export function decimalAdd(a, b) { return format(add(a, b)); }
 export function decimalSubtract(a, b) { return format(subtract(a, b)); }
 export function decimalMultiply(a, b) { return format(multiply(a, b)); }

@@ -1,6 +1,7 @@
 import {
   decimalCompare, decimalAddToNumberAtLeast, decimalMultiplyToNumberAtLeast,
   decimalDivideToNumberAtLeast, decimalApplyMarkupToNumberAtLeast,
+  decimalDivideToScale, decimalApplyMarkup, decimalAdd, decimalMultiply,
   decimalToNumberAtLeast
 } from "./decimal-math.mjs";
 
@@ -43,7 +44,7 @@ function positivePrice(value, label) {
  * percentage is configured. Without a customer percentage, their approved
  * catalog price remains the default. Manual services use their admin-set price.
  */
-export function calculateServicePackagePrice({ service, profile, serviceId = service?.id }) {
+function calculateServicePackagePriceExact({ service, profile, serviceId = service?.id }) {
   if (!service || typeof service !== "object") throw new Error("بيانات الخدمة غير مكتملة.");
   const storedPrice = positivePrice(service.price, "سعر الخدمة العام في قاعدة البيانات ليس رقماً صالحاً.");
   const markup = resolveUserMarkup(profile, serviceId);
@@ -56,24 +57,22 @@ export function calculateServicePackagePrice({ service, profile, serviceId = ser
     const basePrice = supplierBacked
       ? positivePrice(rawSupplierPrice, "تكلفة المورد غير صالحة.")
       : storedPrice;
-    return decimalApplyMarkupToNumberAtLeast(basePrice, String(markup.percent));
+    return decimalApplyMarkup(basePrice, String(markup.percent));
   }
-
   const customPrices = profile?.customPrices;
   if (customPrices && Object.prototype.hasOwnProperty.call(customPrices, serviceId)) {
     const fixedPrice = positivePrice(customPrices[serviceId], "السعر الخاص بهذا العميل ليس رقماً صالحاً.");
     if (String(service.provider || "") === "alayhamcell") {
       const supplierCost = service.supplierPrice;
-      if (!Number.isFinite(Number(supplierCost)) || Number(supplierCost) <= 0) {
-        throw new Error("تكلفة المورد غير متاحة للتحقق من السعر الخاص بهذا العميل.");
-      }
-      if (decimalCompare(fixedPrice, supplierCost) < 0) {
-        throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف التسعير لحماية المتجر.");
-      }
+      if (!Number.isFinite(Number(supplierCost)) || Number(supplierCost) <= 0) throw new Error("تكلفة المورد غير متاحة للتحقق من السعر الخاص بهذا العميل.");
+      if (decimalCompare(fixedPrice, supplierCost) < 0) throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف التسعير لحماية المتجر.");
     }
-    return decimalToNumberAtLeast(fixedPrice);
+    return fixedPrice;
   }
-  return decimalToNumberAtLeast(storedPrice);
+  return storedPrice;
+}
+export function calculateServicePackagePrice(args) {
+  return decimalToNumberAtLeast(calculateServicePackagePriceExact(args));
 }
 
 /**
@@ -107,39 +106,45 @@ export function calculateOrderPricing({
     throw new Error("الحد الأدنى للطلب غير صالح.");
   }
 
-  let packagePrice;
+  let packagePriceExact;
   if (customAmount) {
     const amount = positivePrice(requestedAmount, "المبلغ المطلوب غير صالح.");
-    packagePrice = markup.hasPercentageMarkup
-      ? decimalApplyMarkupToNumberAtLeast(amount, String(markup.percent))
-      : decimalToNumberAtLeast(amount);
+    packagePriceExact = markup.hasPercentageMarkup ? decimalApplyMarkup(amount, String(markup.percent)) : amount;
   } else {
-    packagePrice = calculateServicePackagePrice({ service, profile, serviceId });
+    packagePriceExact = calculateServicePackagePriceExact({ service, profile, serviceId });
   }
-
+  const packagePrice = decimalToNumberAtLeast(packagePriceExact);
   const orderQuantity = customAmount ? 1 : Number(quantity);
   if (!Number.isSafeInteger(orderQuantity) || orderQuantity < 1 || orderQuantity > 100_000_000) {
     throw new Error("الكمية المطلوبة غير صالحة.");
   }
-  const unitPrice = customAmount ? packagePrice : decimalDivideToNumberAtLeast(packagePrice, packageQuantity);
-  const subtotal = customAmount
-    ? decimalAddToNumberAtLeast(packagePrice, serviceFeeRaw)
-    : decimalAddToNumberAtLeast(decimalMultiplyToNumberAtLeast(unitPrice, orderQuantity), serviceFeeRaw);
-  const total = decimalCompare(subtotal, minimumOrderAmountRaw) >= 0
-    ? subtotal
-    : decimalToNumberAtLeast(minimumOrderAmountRaw);
+  const divisionPlaces = Math.max(36, (packagePriceExact.split(".")[1] || "").length + 30);
+  const unitPriceExact = customAmount ? packagePriceExact : decimalDivideToScale(packagePriceExact, packageQuantity, divisionPlaces);
+  const unitPrice = decimalToNumberAtLeast(unitPriceExact);
+  const subtotalBaseExact = customAmount
+    ? packagePriceExact
+    : decimalDivideToScale(decimalMultiply(packagePriceExact, orderQuantity), packageQuantity, divisionPlaces);
+  const subtotalExact = decimalAdd(subtotalBaseExact, serviceFeeRaw);
+  const totalExact = decimalCompare(subtotalExact, minimumOrderAmountRaw) >= 0 ? subtotalExact : minimumOrderAmountRaw;
+  const subtotal = decimalToNumberAtLeast(subtotalExact);
+  const total = decimalToNumberAtLeast(totalExact);
   if (!Number.isFinite(unitPrice) || unitPrice <= 0 || !Number.isFinite(total) || total <= 0 || total > 100_000_000) {
     throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
   }
   return {
     packageQuantity,
     packagePrice,
+    packagePriceExact,
     unitPrice,
+    unitPriceExact,
     serviceFee: decimalToNumberAtLeast(serviceFeeRaw),
+    serviceFeeExact: serviceFeeRaw,
     minimumOrderAmount: decimalToNumberAtLeast(minimumOrderAmountRaw),
     quantity: orderQuantity,
     subtotal,
+    subtotalExact,
     total,
+    totalExact,
     hasPercentageMarkup: markup.hasPercentageMarkup,
     appliedMarkupPercent: markup.percent
   };

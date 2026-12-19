@@ -146,3 +146,31 @@ test("exact YOHO WAKA supplier decimal survives unit pricing and 100k quantity m
   assert.ok(decimalCompare(tenMarkup, "0.00602504745466800055") >= 0);
   assert.ok(decimalCompare(total, "547.73158678800005") >= 0);
 });
+
+
+test("checkout carries exact unit, total, and gross profit decimals without multiplying a rounded Number", async () => {
+  const pricing = await import("../shared/pricing-core.mjs");
+  const { decimalMultiply, decimalSubtract } = await import("../shared/decimal-math.mjs");
+  const supplierPrice = "0.005480015116780001";
+  const supplierCost = decimalMultiply(supplierPrice, 100000);
+  const service = { id: "yoho-live-audit", provider: "alayhamcell", supplierPrice, price: "0.0060280166284580011", packageQuantity: 1, minimumOrderAmount: 0, serviceFee: 0 };
+  const order = pricing.calculateOrderPricing({ service, profile: { customMarkupPercent: 10 }, quantity: 100000 });
+  assert.equal(supplierCost, "548.0015116780001");
+  assert.equal(order.unitPriceExact, "0.0060280166284580011");
+  assert.equal(order.totalExact, "602.80166284580011");
+  assert.equal(decimalSubtract(order.totalExact, supplierCost), "54.80015116780001");
+  assert.ok(order.total >= Number(order.totalExact), "persisted Number must never fall below the exact payable amount");
+});
+
+
+test("checkout multiplies the exact package ratio before division so per-unit rounding cannot accumulate", async () => {
+  const { calculateOrderPricing } = await import("../shared/pricing-core.mjs");
+  const order = calculateOrderPricing({
+    service: { id: "three-pack", price: "100", packageQuantity: 3, minimumOrderAmount: 0, serviceFee: 0 },
+    profile: {},
+    quantity: 3
+  });
+  assert.equal(order.unitPriceExact, "33.333333333333333333333333333333333334");
+  assert.equal(order.totalExact, "100");
+  assert.equal(order.total, 100);
+});

@@ -2,9 +2,20 @@
 
 /**
  * Fetch an AlayhamCell JSON endpoint without parsing or re-serializing its body.
- * Returning the original text preserves the exact decimal digits supplied by
- * the provider (JSON.parse would convert long decimal tokens to IEEE-754).
+ * Returning the original text preserves exact decimal digits supplied by the provider.
  */
+function safeProviderMessage(rawText, apiToken) {
+  let body;
+  try { body = JSON.parse(rawText); } catch { return ""; }
+  const candidate = [body?.message, body?.error_description, body?.detail, body?.error]
+    .find(value => typeof value === "string" && value.trim());
+  if (!candidate) return "";
+  return candidate
+    .replaceAll(apiToken, "[redacted]")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, 240);
+}
+
 async function fetchAlayhamRawJson({ endpoint, apiToken, timeoutMs = 20000, maxBytes = 12 * 1024 * 1024 }) {
   if (!apiToken) {
     const error = new Error("AlayhamCell API token is not configured.");
@@ -31,16 +42,31 @@ async function fetchAlayhamRawJson({ endpoint, apiToken, timeoutMs = 20000, maxB
       error.statusCode = 502;
       throw error;
     }
+
     let parsed;
     try { parsed = JSON.parse(rawText); }
     catch {
+      if (!response.ok) {
+        const error = new Error("AlayhamCell API request failed (HTTP " + response.status + ").");
+        error.statusCode = response.status >= 500 ? 502 : 400;
+        error.supplierStatus = response.status;
+        error.requestId = response.headers.get("x-request-id") || response.headers.get("x-correlation-id") || "";
+        throw error;
+      }
       const error = new Error("AlayhamCell returned a non-JSON response.");
       error.statusCode = 502;
       throw error;
     }
+
     if (!response.ok || parsed?.status === "ERROR") {
-      const error = new Error("AlayhamCell API request failed (HTTP " + response.status + ").");
+      const detail = safeProviderMessage(rawText, apiToken);
+      const error = new Error(
+        "AlayhamCell API request failed (HTTP " + response.status + ")." +
+        (detail ? " Supplier message: " + detail : "")
+      );
       error.statusCode = response.status >= 500 ? 502 : 400;
+      error.supplierStatus = response.status;
+      error.requestId = response.headers.get("x-request-id") || response.headers.get("x-correlation-id") || "";
       throw error;
     }
     return { rawText, parsed, contentType: response.headers.get("content-type") || "application/json" };

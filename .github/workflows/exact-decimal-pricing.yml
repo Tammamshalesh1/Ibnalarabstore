@@ -8,6 +8,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   pricing-safety:
     runs-on: ubuntu-latest
@@ -16,9 +19,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm run test:exact-decimals
-      - run: npm run test:catalog
-      - run: npm run test:integration
+      - name: Install backend dependencies
+        run: npm install --package-lock=false --ignore-scripts
+      - name: Check backend syntax
+        run: npm run check
+      - name: Run exact decimal regression tests
+        run: npm run test:exact-decimals
+      - name: Run catalog and wallet regression tests
+        run: npm run test:catalog
+      - name: Run order HTTP integration tests
+        run: npm run test:integration
+      - name: Install storefront dependencies
+        working-directory: platform
+        run: npm ci
+      - name: Build storefront
+        working-directory: platform
+        run: npm run build

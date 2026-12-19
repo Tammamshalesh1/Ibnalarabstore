@@ -6,7 +6,7 @@ const CURRENCIES = new Set(["TRY", "USD", "SYP"]);
 // epsilon that could treat an underfunded balance as sufficient.
 function moneyParts(value) {
   const raw = typeof value === "number" ? (Number.isFinite(value) ? value.toString() : "") : String(value ?? "").trim();
-  const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/.exec(raw);
+  const match = /^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
   if (!match) throw new Error("بيانات مالية عشرية غير صالحة.");
   const exponent = Number(match[4] || 0);
   if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300) throw new Error("دقة المبلغ المالي خارج الحدود.");

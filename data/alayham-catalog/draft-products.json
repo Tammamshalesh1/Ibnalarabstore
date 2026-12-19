@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:28:46.971Z",
+  "updatedAt": "2026-12-19T22:29:09.342Z",
   "products": [
     {
       "id": "5716",
@@ -22,6 +22,27 @@
       "qtyValues": {
         "min": "1000",
         "max": "5000000"
+      }
+    },
+    {
+      "id": "5817",
+      "providerProductId": "5817",
+      "name": "OUR TALK",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.001969769410285715,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "33000",
+        "max": "50000000"
       }
     },
     {

@@ -1,8 +1,50 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:00:14.653Z",
+  "updatedAt": "2026-12-19T22:00:40.120Z",
   "products": [
+    {
+      "id": "6435",
+      "providerProductId": "6435",
+      "name": "SOUL STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0070808861158937995,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "1133",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "6472",
+      "providerProductId": "6472",
+      "name": "VOCA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0071930869808724,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "1133",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
     {
       "id": "5762",
       "providerProductId": "5762",

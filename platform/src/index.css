@@ -732,3 +732,29 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
   .service-catalog-card > .service-catalog-placeholder { aspect-ratio: 1 / 1; }
   .service-catalog-card > .service-catalog-name { min-height: 62px; font-size: 16px; }
 }
+
+/* Mobile catalog repair: prevent legacy fixed icon sizes from overriding full-card artwork. */
+@media (max-width: 759px) {
+  .shell.layout-mobile .service-catalog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+  .shell.layout-mobile .service-catalog-card-shell,
+  .shell.layout-mobile .service-catalog-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .shell.layout-mobile .service-catalog-card > .service-artwork,
+  .shell.layout-mobile .service-catalog-card > .service-catalog-placeholder {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-width: none;
+    margin: 0;
+    flex: 0 0 auto;
+    object-fit: contain !important;
+    object-position: center;
+  }
+}

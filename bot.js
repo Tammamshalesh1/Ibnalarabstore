@@ -915,7 +915,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
 let alayhamPurchaseQueue = Promise.resolve();
 
 async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params, requiredSupplierCost, customerSaleTotal, customerSaleCurrency) {
-  const { decimalCompare, decimalMultiplyToNumberAtLeast } = await decimalMathPromise;
+  const { decimalCompare, decimalMultiply, decimalMultiplyToNumberAtLeast } = await decimalMathPromise;
   const execute = async () => {
     // Serialize checks and purchases in this Render process so two simultaneous
     // requests cannot both spend the same observed supplier balance.
@@ -932,13 +932,13 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
           liveProduct.available === false || liveProduct.available === 0 ||
           liveProduct.available === "0" || liveProduct.available === "false"
         );
-        if (!liveAvailable || !Number.isFinite(livePrice) || livePrice <= 0 ||
-            customerSaleCurrency !== "TRY" || !Number.isFinite(customerSaleTotal) || customerSaleTotal <= 0) {
+        if (!liveAvailable || !Number.isFinite(livePrice) || decimalCompare(livePriceRaw, "0") <= 0 ||
+            customerSaleCurrency !== "TRY" || !Number.isFinite(customerSaleTotal) || decimalCompare(customerSaleTotal, "0") <= 0) {
           const error = new Error("Live supplier price or availability could not be verified.");
           error.code = "ALAYHAM_LIVE_PRICE_UNVERIFIED";
           throw error;
         }
-        requiredSupplierCost = decimalMultiplyToNumberAtLeast(livePriceRaw, supplierQty);
+        requiredSupplierCost = decimalMultiply(livePriceRaw, supplierQty);
         if (decimalCompare(customerSaleTotal, requiredSupplierCost) < 0) {
           const error = new Error("Customer charge is below the supplier's current live cost.");
           error.code = "ALAYHAM_LIVE_PRICE_EXCEEDS_SALE";
@@ -959,7 +959,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
           error.code = "ALAYHAM_BALANCE_CURRENCY_UNSUPPORTED";
           throw error;
         }
-        if (!Number.isFinite(requiredSupplierCost) || requiredSupplierCost <= 0 ||
+        if (decimalCompare(requiredSupplierCost, "0") <= 0 ||
             decimalCompare(availableBalance, requiredSupplierCost) < 0) {
           const error = new Error("Supplier account balance is insufficient for this order.");
           error.code = "ALAYHAM_SUPPLIER_BALANCE_LOW";
@@ -970,7 +970,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
         console.warn("ALAYHAMCELL_ORDER_BLOCKED_BEFORE_DISPATCH", {
           orderId,
           reason: safeAlayhamDiagnostic(balanceError.code || balanceError.name || "BALANCE_CHECK_FAILED"),
-          requiredSupplierCost: Number.isFinite(requiredSupplierCost) ? requiredSupplierCost : null,
+          requiredSupplierCost: requiredSupplierCost === null || requiredSupplierCost === undefined ? null : String(requiredSupplierCost),
           availableBalance: Number.isFinite(balanceError.availableBalance) ? balanceError.availableBalance : null
         });
         const genericCustomerDetail = "تعذر إتمام الطلب حالياً.";
@@ -1406,13 +1406,13 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       }
       const qtyOptions = service.supplierQtyValues;
       const supplierQty = customerQty;
-      const { decimalMultiplyToNumberAtLeast, decimalCompare, decimalAddToNumberAtLeast } = await decimalMathPromise;
+      const { decimalMultiply, decimalMultiplyToNumberAtLeast, decimalCompare, decimalAddToNumberAtLeast } = await decimalMathPromise;
       const supplierUnitPrice = Number(service.supplierPrice);
       if (!Number.isFinite(supplierUnitPrice) || supplierUnitPrice <= 0) {
         throw new Error("بيانات تكلفة الخدمة لدى المورد غير مكتملة.");
       }
-      const supplierCost = decimalMultiplyToNumberAtLeast(service.supplierPrice, supplierQty);
-      if (!Number.isFinite(supplierCost) || supplierCost <= 0 || supplierCost > 100000000000) {
+      const supplierCost = decimalMultiply(service.supplierPrice, supplierQty);
+      if (decimalCompare(supplierCost, "0") <= 0 || decimalCompare(supplierCost, "100000000000") > 0) {
         throw new Error("تعذر التحقق من تكلفة الخدمة لدى المورد.");
       }
       if (Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(supplierQty)) throw new Error("الكمية أو المبلغ غير موجود ضمن خيارات المنتج.");
@@ -1520,7 +1520,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         reservationStatus: "held",
         fulfillment: "api", currency: paymentCurrency, status: "processing",
         supplierStatus: "dispatching", supplierOrderUuid: requestId,
-        supplierProductId: productId, supplierProductType: productType,
+        supplierProductId: productId, supplierProductType: productType, supplierCostExact: supplierCost,
         ...(approvedCatalogRevision ? { catalogRevision: approvedCatalogRevision, catalogSource: "approved-private-catalog" } : {}),
         supplierParams: safeParams, createdAt: orderCreatedAt,
         updatedAt: admin.firestore.FieldValue.serverTimestamp()

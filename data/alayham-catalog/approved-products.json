@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T19:20:49.980Z",
+  "updatedAt": "2026-12-19T19:25:32.089Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -6170,6 +6170,5772 @@
         "max": "10000000"
       },
       "pricePending": false
+    },
+    {
+      "id": "3328",
+      "providerProductId": "3328",
+      "name": "SABA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.27432367669791,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.301756,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "3329",
+      "providerProductId": "3329",
+      "name": "HAZA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.7432367669791002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.01756,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3330",
+      "providerProductId": "3330",
+      "name": "Tango",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 12.554544844957501,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 13.809999,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "200",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "3331",
+      "providerProductId": "3331",
+      "name": "MIGO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.26010196478406,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.286112,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1796",
+      "providerProductId": "1796",
+      "name": "YOHO WAKA",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.224566806628899,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.247023,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3332",
+      "providerProductId": "3332",
+      "name": "Tada Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.9143753506819,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.205813,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3333",
+      "providerProductId": "3333",
+      "name": "OPA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.20545234777594798,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.225998,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8500",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "3334",
+      "providerProductId": "3334",
+      "name": "7STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.25336159039799994,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.278698,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "3335",
+      "providerProductId": "3335",
+      "name": "NİMO TV",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 27.93815193911263,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 30.731967,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "specificPackage",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": [
+        "230",
+        "1018",
+        "1753",
+        "2892",
+        "6153"
+      ]
+    },
+    {
+      "id": "3336",
+      "providerProductId": "3336",
+      "name": "VECO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.20015565641442,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.220171,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "3337",
+      "providerProductId": "3337",
+      "name": "WEGO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.20501255029827603,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.225514,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1802",
+      "providerProductId": "1802",
+      "name": "BOBO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.12190038783300002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.13409,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3338",
+      "providerProductId": "3338",
+      "name": "SUGO TR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.41103284222222,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.552136,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3339",
+      "providerProductId": "3339",
+      "name": "SUGO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.3480270731383401,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.48283,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "750",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1804",
+      "providerProductId": "1804",
+      "name": "YOYO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.8153596972385002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.996896,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3340",
+      "providerProductId": "3340",
+      "name": "HIYOO CHAT ( Chat Chill )",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.1141536101024,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.225569,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "2500",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "3341",
+      "providerProductId": "3341",
+      "name": "GALA STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.67939149485592,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.747331,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "4000000"
+      }
+    },
+    {
+      "id": "3342",
+      "providerProductId": "3342",
+      "name": "HOBY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.40633462611,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.446968,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "4000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "3343",
+      "providerProductId": "3343",
+      "name": "LIONS CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.29578770577125,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.325366,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "3345",
+      "providerProductId": "3345",
+      "name": "YOLO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.41623006935761997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.457853,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "3346",
+      "providerProductId": "3346",
+      "name": "Hiparty",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.25792687943253,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.28372,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1811",
+      "providerProductId": "1811",
+      "name": "OOHLA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.7089956333450003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.879895,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3347",
+      "providerProductId": "3347",
+      "name": "HABI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.25502278195768496,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.280525,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "3348",
+      "providerProductId": "3348",
+      "name": "KARAWAN CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.3084109129677404,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.539252,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1813",
+      "providerProductId": "1813",
+      "name": "HIYA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5563228389685,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.811955,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3349",
+      "providerProductId": "3349",
+      "name": "SOUL CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.37115082789624,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.408266,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3350",
+      "providerProductId": "3350",
+      "name": "HAMI PARTY",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.2390203683,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.262922,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1815",
+      "providerProductId": "1815",
+      "name": "LIGHT CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.78458435894475,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.863043,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "3000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3351",
+      "providerProductId": "3351",
+      "name": "CHAMET",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.43477804993770003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.478256,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3352",
+      "providerProductId": "3352",
+      "name": "SOMATCH",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.30176321497874997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.33194,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1817",
+      "providerProductId": "1817",
+      "name": "LIGO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.8735028677025998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.160853,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "3353",
+      "providerProductId": "3353",
+      "name": "AMAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 18.219088553299198,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 20.040997,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "100",
+        "max": "50000"
+      }
+    },
+    {
+      "id": "3354",
+      "providerProductId": "3354",
+      "name": "HALA ME",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.8887389503066,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.077613,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1819",
+      "providerProductId": "1819",
+      "name": "HAKI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.3141952058806,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.545615,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "200",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3355",
+      "providerProductId": "3355",
+      "name": "LAYAM",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.75441998846529,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.829862,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "3000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3356",
+      "providerProductId": "3356",
+      "name": "HiPLAY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.0992202866315797,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.309142,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1821",
+      "providerProductId": "1821",
+      "name": "4FUN CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.48106581013412,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.629172,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3357",
+      "providerProductId": "3357",
+      "name": "WASLA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.7100307191337359,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.781034,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "30000000"
+      }
+    },
+    {
+      "id": "3358",
+      "providerProductId": "3358",
+      "name": "POCKET CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.37789413403255,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.615684,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1823",
+      "providerProductId": "1823",
+      "name": "LAMI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.9753465148849799,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.072881,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3359",
+      "providerProductId": "3359",
+      "name": "PARTY YOU",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.23478970778108998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.258269,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "specificPackage",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": [
+        "10000",
+        "20000",
+        "50000",
+        "100000",
+        "200000",
+        "500000",
+        "1000000"
+      ]
+    },
+    {
+      "id": "3360",
+      "providerProductId": "3360",
+      "name": "ASHA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.26987789784753,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.296866,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "7000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1825",
+      "providerProductId": "1825",
+      "name": "MICO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 3.5511256118331005,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.906238,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "100",
+        "max": "150000"
+      }
+    },
+    {
+      "id": "3361",
+      "providerProductId": "3361",
+      "name": "AMO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.53082985081418,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.683913,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3362",
+      "providerProductId": "3362",
+      "name": "FOFO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.11657740423095901,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.128235,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "20000",
+        "max": "20000000"
+      }
+    },
+    {
+      "id": "1827",
+      "providerProductId": "1827",
+      "name": "PARTY STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5132991726745,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.764629,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3363",
+      "providerProductId": "3363",
+      "name": "PARTY HERO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 43.9854842560392,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 48.384033,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50",
+        "max": "50000"
+      }
+    },
+    {
+      "id": "3364",
+      "providerProductId": "3364",
+      "name": "Majlis",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5440897765189057,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.798499,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "20000000"
+      }
+    },
+    {
+      "id": "1829",
+      "providerProductId": "1829",
+      "name": "ASWAT CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.6614305800533002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.827574,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1200",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3365",
+      "providerProductId": "3365",
+      "name": "SOUL STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.24545097228874319,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.269996,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "9000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "3366",
+      "providerProductId": "3366",
+      "name": "MOLI STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.31141963785807003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.342562,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "7000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "1831",
+      "providerProductId": "1831",
+      "name": "FANCY LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.21896655939963006,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.240863,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "3367",
+      "providerProductId": "3367",
+      "name": "CARNI LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.7495334878086801,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.924487,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1832",
+      "providerProductId": "1832",
+      "name": "HAYYAKOM LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.7687507254200003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.945626,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3368",
+      "providerProductId": "3368",
+      "name": "YAHLLA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.42132120320240996,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.463453,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3369",
+      "providerProductId": "3369",
+      "name": "SAADA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5938729388284303,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.85326,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1834",
+      "providerProductId": "1834",
+      "name": "UP LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 34.91011989205651,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 38.401132,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3370",
+      "providerProductId": "3370",
+      "name": "HAMSTER LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 4.68479921868,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 5.153279,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "1835",
+      "providerProductId": "1835",
+      "name": "Haya Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 34.877852142335996,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 38.365637,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3371",
+      "providerProductId": "3371",
+      "name": "NAWA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.2841952179087,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.312615,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "1836",
+      "providerProductId": "1836",
+      "name": "TALK TALK",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.000600482671,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.200661,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3372",
+      "providerProductId": "3372",
+      "name": "IMU CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.29545785766299604,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.325004,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "3373",
+      "providerProductId": "3373",
+      "name": "MAZYOUN",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.31051136045853006,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.341562,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "3000000"
+      }
+    },
+    {
+      "id": "1838",
+      "providerProductId": "1838",
+      "name": "Habby Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.07779064473836,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.18557,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3374",
+      "providerProductId": "3374",
+      "name": "HIGO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.682339157543626,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.950573,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "3375",
+      "providerProductId": "3375",
+      "name": "SAMA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.34653172996134,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.381185,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1840",
+      "providerProductId": "1840",
+      "name": "KIYO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.8881996886028001,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.97702,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1841",
+      "providerProductId": "1841",
+      "name": "SPARTY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.29459553568,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.524055,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1843",
+      "providerProductId": "1843",
+      "name": "DREAM CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.9638525669200004,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.260238,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1846",
+      "providerProductId": "1846",
+      "name": "LAMA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.8155853007132601,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.897144,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1847",
+      "providerProductId": "1847",
+      "name": "SANGO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.1052301830192,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.215753,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1849",
+      "providerProductId": "1849",
+      "name": "SOLFA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 3.0764311603893004,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.384074,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1850",
+      "providerProductId": "1850",
+      "name": "LiT CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.41265307758506087,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.453918,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "100",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1852",
+      "providerProductId": "1852",
+      "name": "BEELA Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.1459248665974,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.360517,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1854",
+      "providerProductId": "1854",
+      "name": "HAWA Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.33694994494276,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.570645,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1856",
+      "providerProductId": "1856",
+      "name": "SUPER LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 15.77218923893844,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 17.349408,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "100",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1858",
+      "providerProductId": "1858",
+      "name": "LAYLA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.2405769324442,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.464635,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "1860",
+      "providerProductId": "1860",
+      "name": "ECHO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.86121722077198,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.147339,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1862",
+      "providerProductId": "1862",
+      "name": "SALAM CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.22881419857358998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.251696,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "7500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1863",
+      "providerProductId": "1863",
+      "name": "GIMME LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.32098045259007,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.353078,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "3143",
+      "providerProductId": "3143",
+      "name": "SOUL CRYSTAL",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 4.1238184142799,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 4.5362,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1864",
+      "providerProductId": "1864",
+      "name": "SKY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.45751181871328,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.703263,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1865",
+      "providerProductId": "1865",
+      "name": "ALULU CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.712280697534,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.783509,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "1866",
+      "providerProductId": "1866",
+      "name": "PEP LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.5894854491950003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.748434,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1867",
+      "providerProductId": "1867",
+      "name": "LAMA LODU COIN",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.482821143966,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.531103,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "1868",
+      "providerProductId": "1868",
+      "name": "LAMA LODU DIAMOND",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.282644517265,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.510909,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "1869",
+      "providerProductId": "1869",
+      "name": "NABD CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.40491006471493196,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.445401,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1870",
+      "providerProductId": "1870",
+      "name": "SAWALFNA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.23667796869066,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.260346,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1871",
+      "providerProductId": "1871",
+      "name": "KWAI LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 26.10102421836,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 28.711127,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "200",
+        "max": "20000"
+      }
+    },
+    {
+      "id": "3151",
+      "providerProductId": "3151",
+      "name": "SOUL ELMAS",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 42.139290931290006,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 46.35322,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "1872",
+      "providerProductId": "1872",
+      "name": "YOOY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.2577863989618,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.483565,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "1873",
+      "providerProductId": "1873",
+      "name": "Binmo Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.6239656031973997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.886362,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1874",
+      "providerProductId": "1874",
+      "name": "ARIA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.253361590398,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.278698,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "1876",
+      "providerProductId": "1876",
+      "name": "Azal Live",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.9083386205072002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.099172,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1877",
+      "providerProductId": "1877",
+      "name": "LIVEME",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 28.348043680731323,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 31.182848,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "629",
+        "max": "89999"
+      }
+    },
+    {
+      "id": "1878",
+      "providerProductId": "1878",
+      "name": "YAAHLAN CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 4.175685834201,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 4.593254,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "50000"
+      }
+    },
+    {
+      "id": "3158",
+      "providerProductId": "3158",
+      "name": "Honey Jar",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 17.049322870839003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 18.754255,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "200",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1879",
+      "providerProductId": "1879",
+      "name": "WANASAH CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.1946850217306,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.414154,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1880",
+      "providerProductId": "1880",
+      "name": "POPPO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.24384857973965998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.268233,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1881",
+      "providerProductId": "1881",
+      "name": "WAHO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.23906817237366002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.262975,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "6600",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1882",
+      "providerProductId": "1882",
+      "name": "HIHA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.98775460375,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.28653,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "1883",
+      "providerProductId": "1883",
+      "name": "MR7BA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.03439503099837,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.037835,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "3000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1884",
+      "providerProductId": "1884",
+      "name": "YAHALA",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.65312608813,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.918439,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "1886",
+      "providerProductId": "1886",
+      "name": "TAMI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.17109077962914,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.1882,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1888",
+      "providerProductId": "1888",
+      "name": "WYAK CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.062659189549845,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.068925,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "1890",
+      "providerProductId": "1890",
+      "name": "DITTO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.65128269954384,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.716411,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1892",
+      "providerProductId": "1892",
+      "name": "WAHA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.9731743612837,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.270492,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3173",
+      "providerProductId": "3173",
+      "name": "LIKEE LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 42.294654170685,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 46.52412,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50",
+        "max": "10000"
+      }
+    },
+    {
+      "id": "1894",
+      "providerProductId": "1894",
+      "name": "HIGH CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.4141057198299998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.655516,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "20000"
+      }
+    },
+    {
+      "id": "1895",
+      "providerProductId": "1895",
+      "name": "ALLO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.0653750024803,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.271913,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1896",
+      "providerProductId": "1896",
+      "name": "TOPTOP CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.44362180356479997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.487984,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "1897",
+      "providerProductId": "1897",
+      "name": "MANGO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.6032874095892,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.663616,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "540000"
+      }
+    },
+    {
+      "id": "1898",
+      "providerProductId": "1898",
+      "name": "TAKA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.24384857973965998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.268233,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "1899",
+      "providerProductId": "1899",
+      "name": "Gold Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5336159039799995,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.786977,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1900",
+      "providerProductId": "1900",
+      "name": "XENA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.25775956517472004,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.283536,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1901",
+      "providerProductId": "1901",
+      "name": "YOBI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5548887167587,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.810378,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1902",
+      "providerProductId": "1902",
+      "name": "PIKA STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.8404568359100004,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.024503,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "1903",
+      "providerProductId": "1903",
+      "name": "Micu",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.4858118303200003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.734393,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "1904",
+      "providerProductId": "1904",
+      "name": "Chirp",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.20723065931610002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.227954,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "1905",
+      "providerProductId": "1905",
+      "name": "DIDO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.3239338200137,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.456327,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "20000"
+      }
+    },
+    {
+      "id": "1906",
+      "providerProductId": "1906",
+      "name": "SOYO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.06647449617448,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.273122,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3186",
+      "providerProductId": "3186",
+      "name": "AHLAN CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.8941034916998102,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.983514,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "2000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1907",
+      "providerProductId": "1907",
+      "name": "COCCO LİVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.241410571983,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.265552,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "1908",
+      "providerProductId": "1908",
+      "name": "SABA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.27432367669791,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.301756,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1909",
+      "providerProductId": "1909",
+      "name": "HAZA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.7432367669791002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.01756,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1910",
+      "providerProductId": "1910",
+      "name": "Tango",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 12.554544844957501,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 13.809999,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "200",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "1911",
+      "providerProductId": "1911",
+      "name": "MIGO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.26010196478406,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.286112,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1912",
+      "providerProductId": "1912",
+      "name": "Tada Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.9143753506819,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.205813,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1913",
+      "providerProductId": "1913",
+      "name": "OPA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.20545234777594798,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.225998,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8500",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1914",
+      "providerProductId": "1914",
+      "name": "7STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.25336159039799994,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.278698,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1915",
+      "providerProductId": "1915",
+      "name": "NİMO TV",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 27.93815193911263,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 30.731967,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "specificPackage",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": [
+        "230",
+        "1018",
+        "1753",
+        "2892",
+        "6153"
+      ]
+    },
+    {
+      "id": "3195",
+      "providerProductId": "3195",
+      "name": "Ayome",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.2360355454464997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.459639,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1916",
+      "providerProductId": "1916",
+      "name": "VECO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.20015565641442,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.220171,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "1917",
+      "providerProductId": "1917",
+      "name": "WEGO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.20501255029827603,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.225514,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1918",
+      "providerProductId": "1918",
+      "name": "SUGO TR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.41103284222222,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.552136,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1919",
+      "providerProductId": "1919",
+      "name": "SUGO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.3480270731383401,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.48283,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "750",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1920",
+      "providerProductId": "1920",
+      "name": "HIYOO CHAT ( Chat Chill )",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.1141536101024,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.225569,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "2500",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "1921",
+      "providerProductId": "1921",
+      "name": "GALA STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.67939149485592,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.747331,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "4000000"
+      }
+    },
+    {
+      "id": "1922",
+      "providerProductId": "1922",
+      "name": "HOBY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.40633462611,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.446968,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "4000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "1923",
+      "providerProductId": "1923",
+      "name": "LIONS CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.29578770577125,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.325366,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "1925",
+      "providerProductId": "1925",
+      "name": "YOLO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.41623006935761997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.457853,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1926",
+      "providerProductId": "1926",
+      "name": "Hiparty",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.25792687943253,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.28372,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1927",
+      "providerProductId": "1927",
+      "name": "HABI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.25502278195768496,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.280525,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "1928",
+      "providerProductId": "1928",
+      "name": "KARAWAN CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.3084109129677404,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.539252,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3208",
+      "providerProductId": "3208",
+      "name": "OLAMET",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.35231602287420005,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.387548,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1929",
+      "providerProductId": "1929",
+      "name": "SOUL CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.37115082789624,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.408266,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1930",
+      "providerProductId": "1930",
+      "name": "HAMI PARTY",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.2390203683,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.262922,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1931",
+      "providerProductId": "1931",
+      "name": "CHAMET",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.43477804993770003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.478256,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1932",
+      "providerProductId": "1932",
+      "name": "SOMATCH",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.30176321497874997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.33194,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1933",
+      "providerProductId": "1933",
+      "name": "AMAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 18.219088553299198,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 20.040997,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "100",
+        "max": "50000"
+      }
+    },
+    {
+      "id": "1934",
+      "providerProductId": "1934",
+      "name": "HALA ME",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.8887389503066,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.077613,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1935",
+      "providerProductId": "1935",
+      "name": "LAYAM",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.75441998846529,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.829862,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "3000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1936",
+      "providerProductId": "1936",
+      "name": "HiPLAY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.0992202866315797,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.309142,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3216",
+      "providerProductId": "3216",
+      "name": "YOHO WAKA",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.224566806628899,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.247023,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1937",
+      "providerProductId": "1937",
+      "name": "WASLA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.7100307191337359,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.781034,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "30000000"
+      }
+    },
+    {
+      "id": "1938",
+      "providerProductId": "1938",
+      "name": "POCKET CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.37789413403255,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.615684,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1939",
+      "providerProductId": "1939",
+      "name": "PARTY YOU",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.23478970778108998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.258269,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "specificPackage",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": [
+        "10000",
+        "20000",
+        "50000",
+        "100000",
+        "200000",
+        "500000",
+        "1000000"
+      ]
+    },
+    {
+      "id": "1940",
+      "providerProductId": "1940",
+      "name": "ASHA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.26987789784753,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.296866,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "7000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1941",
+      "providerProductId": "1941",
+      "name": "AMO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.53082985081418,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.683913,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1942",
+      "providerProductId": "1942",
+      "name": "FOFO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.11657740423095901,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.128235,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "20000",
+        "max": "20000000"
+      }
+    },
+    {
+      "id": "3222",
+      "providerProductId": "3222",
+      "name": "BOBO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.12190038783300002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.13409,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1943",
+      "providerProductId": "1943",
+      "name": "PARTY HERO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 43.9854842560392,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 48.384033,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50",
+        "max": "50000"
+      }
+    },
+    {
+      "id": "1944",
+      "providerProductId": "1944",
+      "name": "Majlis",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5440897765189057,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.798499,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "20000000"
+      }
+    },
+    {
+      "id": "3224",
+      "providerProductId": "3224",
+      "name": "YOYO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.8153596972385002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.996896,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1945",
+      "providerProductId": "1945",
+      "name": "SOUL STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.24545097228874319,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.269996,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "9000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "1946",
+      "providerProductId": "1946",
+      "name": "MOLI STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.31141963785807003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.342562,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "7000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "1947",
+      "providerProductId": "1947",
+      "name": "CARNI LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.7495334878086801,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.924487,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1948",
+      "providerProductId": "1948",
+      "name": "YAHLLA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.42132120320240996,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.463453,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1949",
+      "providerProductId": "1949",
+      "name": "SAADA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5938729388284303,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.85326,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1950",
+      "providerProductId": "1950",
+      "name": "HAMSTER LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 4.68479921868,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 5.153279,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "1951",
+      "providerProductId": "1951",
+      "name": "NAWA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.2841952179087,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.312615,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "3231",
+      "providerProductId": "3231",
+      "name": "OOHLA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.7089956333450003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.879895,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1952",
+      "providerProductId": "1952",
+      "name": "IMU CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.29545785766299604,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.325004,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1953",
+      "providerProductId": "1953",
+      "name": "MAZYOUN",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.31051136045853006,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.341562,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "3000000"
+      }
+    },
+    {
+      "id": "3233",
+      "providerProductId": "3233",
+      "name": "HIYA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5563228389685,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.811955,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1954",
+      "providerProductId": "1954",
+      "name": "HIGO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.682339157543626,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.950573,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1955",
+      "providerProductId": "1955",
+      "name": "SAMA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.34653172996134,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.381185,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3235",
+      "providerProductId": "3235",
+      "name": "LIGHT CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.78458435894475,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.863043,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "3000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3237",
+      "providerProductId": "3237",
+      "name": "LIGO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.8735028677025998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.160853,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "3239",
+      "providerProductId": "3239",
+      "name": "HAKI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.3141952058806,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.545615,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "200",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3241",
+      "providerProductId": "3241",
+      "name": "4FUN CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.48106581013412,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.629172,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3243",
+      "providerProductId": "3243",
+      "name": "LAMI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.9753465148849799,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.072881,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3245",
+      "providerProductId": "3245",
+      "name": "MICO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 3.5511256118331005,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.906238,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "100",
+        "max": "150000"
+      }
+    },
+    {
+      "id": "3247",
+      "providerProductId": "3247",
+      "name": "PARTY STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5132991726745,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.764629,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3249",
+      "providerProductId": "3249",
+      "name": "ASWAT CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.6614305800533002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.827574,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1200",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3251",
+      "providerProductId": "3251",
+      "name": "FANCY LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.21896655939963006,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.240863,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "3252",
+      "providerProductId": "3252",
+      "name": "HAYYAKOM LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.7687507254200003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.945626,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3254",
+      "providerProductId": "3254",
+      "name": "UP LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 34.91011989205651,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 38.401132,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3255",
+      "providerProductId": "3255",
+      "name": "Haya Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 34.877852142335996,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 38.365637,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3256",
+      "providerProductId": "3256",
+      "name": "TALK TALK",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.000600482671,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.200661,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3258",
+      "providerProductId": "3258",
+      "name": "Habby Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.07779064473836,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.18557,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1723",
+      "providerProductId": "1723",
+      "name": "SOUL CRYSTAL",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 4.1238184142799,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 4.5362,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3260",
+      "providerProductId": "3260",
+      "name": "KIYO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.8881996886028001,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.97702,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3261",
+      "providerProductId": "3261",
+      "name": "SPARTY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.29459553568,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.524055,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3263",
+      "providerProductId": "3263",
+      "name": "DREAM CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.9638525669200004,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.260238,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3266",
+      "providerProductId": "3266",
+      "name": "LAMA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.8155853007132601,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.897144,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1731",
+      "providerProductId": "1731",
+      "name": "SOUL ELMAS",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 42.139290931290006,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 46.35322,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "3267",
+      "providerProductId": "3267",
+      "name": "SANGO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.1052301830192,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.215753,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3269",
+      "providerProductId": "3269",
+      "name": "SOLFA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 3.0764311603893004,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.384074,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3270",
+      "providerProductId": "3270",
+      "name": "LiT CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.41265307758506087,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.453918,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "100",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3272",
+      "providerProductId": "3272",
+      "name": "BEELA Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.1459248665974,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.360517,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1738",
+      "providerProductId": "1738",
+      "name": "Honey Jar",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 17.049322870839003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 18.754255,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "200",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3274",
+      "providerProductId": "3274",
+      "name": "HAWA Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.33694994494276,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.570645,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3276",
+      "providerProductId": "3276",
+      "name": "SUPER LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 15.77218923893844,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 17.349408,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "100",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3278",
+      "providerProductId": "3278",
+      "name": "LAYLA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.2405769324442,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.464635,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3280",
+      "providerProductId": "3280",
+      "name": "ECHO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.86121722077198,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.147339,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3282",
+      "providerProductId": "3282",
+      "name": "SALAM CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.22881419857358998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.251696,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "7500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3283",
+      "providerProductId": "3283",
+      "name": "GIMME LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.32098045259007,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.353078,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "3284",
+      "providerProductId": "3284",
+      "name": "SKY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.45751181871328,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.703263,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3285",
+      "providerProductId": "3285",
+      "name": "ALULU CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.712280697534,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.783509,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "3286",
+      "providerProductId": "3286",
+      "name": "PEP LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.5894854491950003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.748434,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3287",
+      "providerProductId": "3287",
+      "name": "LAMA LODU COIN",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.482821143966,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.531103,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "3288",
+      "providerProductId": "3288",
+      "name": "LAMA LODU DIAMOND",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.282644517265,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.510909,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "1753",
+      "providerProductId": "1753",
+      "name": "LIKEE LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 42.294654170685,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 46.52412,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50",
+        "max": "10000"
+      }
+    },
+    {
+      "id": "3289",
+      "providerProductId": "3289",
+      "name": "NABD CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.40491006471493196,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.445401,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3290",
+      "providerProductId": "3290",
+      "name": "SAWALFNA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.23667796869066,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.260346,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3291",
+      "providerProductId": "3291",
+      "name": "KWAI LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 26.10102421836,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 28.711127,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "200",
+        "max": "20000"
+      }
+    },
+    {
+      "id": "3292",
+      "providerProductId": "3292",
+      "name": "YOOY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.2577863989618,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.483565,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3293",
+      "providerProductId": "3293",
+      "name": "Binmo Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.6239656031973997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.886362,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3294",
+      "providerProductId": "3294",
+      "name": "ARIA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.253361590398,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.278698,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3296",
+      "providerProductId": "3296",
+      "name": "Azal Live",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.9083386205072002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.099172,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "3297",
+      "providerProductId": "3297",
+      "name": "LIVEME",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 28.348043680731323,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 31.182848,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "629",
+        "max": "89999"
+      }
+    },
+    {
+      "id": "3298",
+      "providerProductId": "3298",
+      "name": "YAAHLAN CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 4.175685834201,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 4.593254,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "50000"
+      }
+    },
+    {
+      "id": "3299",
+      "providerProductId": "3299",
+      "name": "WANASAH CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.1946850217306,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.414154,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "3300",
+      "providerProductId": "3300",
+      "name": "POPPO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.24384857973965998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.268233,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3301",
+      "providerProductId": "3301",
+      "name": "WAHO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.23906817237366002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.262975,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "6600",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1766",
+      "providerProductId": "1766",
+      "name": "AHLAN CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.8941034916998102,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.983514,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "2000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3302",
+      "providerProductId": "3302",
+      "name": "HIHA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.98775460375,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.28653,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3303",
+      "providerProductId": "3303",
+      "name": "MR7BA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.03439503099837,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.037835,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "3000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3304",
+      "providerProductId": "3304",
+      "name": "YAHALA",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.65312608813,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.918439,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "3306",
+      "providerProductId": "3306",
+      "name": "TAMI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.17109077962914,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.1882,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3308",
+      "providerProductId": "3308",
+      "name": "WYAK CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.062659189549845,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.068925,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "50000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "3310",
+      "providerProductId": "3310",
+      "name": "DITTO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.65128269954384,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.716411,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1775",
+      "providerProductId": "1775",
+      "name": "Ayome",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.2360355454464997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.459639,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3312",
+      "providerProductId": "3312",
+      "name": "WAHA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.9731743612837,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.270492,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3314",
+      "providerProductId": "3314",
+      "name": "HIGH CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.4141057198299998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.655516,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "20000"
+      }
+    },
+    {
+      "id": "3315",
+      "providerProductId": "3315",
+      "name": "ALLO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.0653750024803,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.271913,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3316",
+      "providerProductId": "3316",
+      "name": "TOPTOP CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.44362180356479997,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.487984,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "3317",
+      "providerProductId": "3317",
+      "name": "MANGO LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.6032874095892,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.663616,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "540000"
+      }
+    },
+    {
+      "id": "3318",
+      "providerProductId": "3318",
+      "name": "TAKA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.24384857973965998,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.268233,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "100000"
+      }
+    },
+    {
+      "id": "3319",
+      "providerProductId": "3319",
+      "name": "Gold Chat",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5336159039799995,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.786977,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3320",
+      "providerProductId": "3320",
+      "name": "XENA LIVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.25775956517472004,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.283536,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "3321",
+      "providerProductId": "3321",
+      "name": "YOBI CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.5548887167587,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.810378,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "3322",
+      "providerProductId": "3322",
+      "name": "PIKA STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.8404568359100004,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.024503,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "3323",
+      "providerProductId": "3323",
+      "name": "Micu",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.4858118303200003,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.734393,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "1788",
+      "providerProductId": "1788",
+      "name": "OLAMET",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.35231602287420005,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.387548,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "3324",
+      "providerProductId": "3324",
+      "name": "Chirp",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.20723065931610002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.227954,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "3325",
+      "providerProductId": "3325",
+      "name": "DIDO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 1.3239338200137,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.456327,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "20000"
+      }
+    },
+    {
+      "id": "3326",
+      "providerProductId": "3326",
+      "name": "SOYO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 2.06647449617448,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.273122,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "200000"
+      }
+    },
+    {
+      "id": "3327",
+      "providerProductId": "3327",
+      "name": "COCCO LİVE",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": 0.241410571983,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.265552,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "2000000"
+      }
     }
   ]
 }

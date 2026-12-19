@@ -837,6 +837,16 @@ export default function App() {
         if (active && (result.data.length > 0 || !hasLoadedServices)) {
           const publicCatalog = result.data as Service[];
           let customerCatalog = publicCatalog.map(item => item.provider === "alayhamcell" ? { ...item, supplierPriceReady: false } : item);
+          // Publish and cache the public catalog before requesting account-specific prices.
+          // A pricing/auth/network failure must never hide valid categories and services.
+          if (active) {
+            setServices(customerCatalog);
+            hasLoadedServices = true;
+            cachedAt = Date.now();
+            try {
+              window.localStorage.setItem(cacheKey, JSON.stringify({ version: 1, savedAt: cachedAt, data: publicCatalog }));
+            } catch (_) {}
+          }
           if (APPROVED_CATALOG_MODE_ENABLED) {
             const supplierIds = publicCatalog.filter(item => item.provider === "alayhamcell").map(item => item.id);
             const statusSignature = publicCatalog.filter(item => item.provider === "alayhamcell").map(item => item.id + ":" + (item.pricePending === true ? "pending" : "ready")).join("|");
@@ -2766,7 +2776,6 @@ export default function App() {
               {activeStorefrontServices.map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled || (APPROVED_CATALOG_MODE_ENABLED && s.provider === "alayhamcell" && s.supplierPriceReady !== true)} onClick={() => { if (!s.enabled || (APPROVED_CATALOG_MODE_ENABLED && s.provider === "alayhamcell" && s.supplierPriceReady !== true)) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} serviceId={s.supplierProductId || s.id} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
-                {(s.enabled || s.provider === "alayhamcell") && <span className="service-catalog-price">{APPROVED_CATALOG_MODE_ENABLED && s.provider === "alayhamcell" && s.supplierPriceReady !== true ? "السعر قيد التحقق" : s.allowCustomAmount ? "مبلغ حسب الطلب" : money(getEffectiveUserServicePrice(s),s.currency)}</span>}
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
                 {!s.enabled && <span className="service-catalog-state">{s.pricePending ? "تحديث السعر جارٍ" : "غير متاح حالياً"}</span>}
               </button></div>)}

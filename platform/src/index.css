@@ -679,3 +679,56 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .deposit-credit-preview{width:100%;margin:10px 0;font-weight:800;white-space:normal;line-height:1.5}.deposit-receipt-upload{display:flex;align-items:center;justify-content:center;min-height:46px;margin:12px 0;padding:10px 14px;border:1px dashed #35a9cb;border-radius:12px;background:#1689b31a;color:inherit;font-weight:800;text-align:center;cursor:pointer}.deposit-receipt-upload input{display:none}.deposit-receipt-preview{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0}.deposit-receipt-preview img,.deposit-receipt-thumbnail{display:block;max-width:180px;max-height:180px;object-fit:contain;border-radius:10px;border:1px solid #35a9cb55}.deposit-receipt-link{display:inline-flex;align-items:center;gap:10px;margin:8px 0;font-weight:700;color:inherit}
 
 .customer-order-history-list{display:grid;gap:0}.customer-order-number{display:block!important;width:max-content;margin:0 0 7px;padding:4px 10px;border:1px solid #329bb5;border-radius:20px;background:#123747;color:#8ce8f0!important;font-size:12px!important;font-weight:800}.customer-order-pagination{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:18px 0 4px}.customer-order-pagination button{min-width:42px;min-height:40px;padding:8px 12px}.customer-order-pagination button.active{background:linear-gradient(110deg,#167d9d,#345c9a);box-shadow:0 0 0 2px #54c9d955;color:#fff}
+
+/* Service cards: full-width artwork, prominent name, no catalog price. */
+.service-catalog-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: center;
+}
+.service-catalog-card.selected { padding: 0; }
+.service-catalog-card > .service-artwork,
+.service-catalog-card > .service-catalog-placeholder {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  max-width: none;
+  flex: 0 0 auto;
+  object-fit: contain !important;
+  object-position: center;
+  border: 0;
+  border-radius: 0;
+  box-sizing: border-box;
+  background: linear-gradient(145deg,#071a35,#102b4a);
+}
+.service-catalog-card > .service-catalog-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 8px;
+  box-sizing: border-box;
+  font-size: clamp(14px, 1.5vw, 17px);
+  font-weight: 850;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.service-catalog-card > .service-catalog-state {
+  display: block;
+  padding: 0 8px 9px;
+  font-size: 11px;
+}
+@media (min-width:760px) {
+  .service-catalog-card > .service-artwork,
+  .service-catalog-card > .service-catalog-placeholder { aspect-ratio: 1 / 1; }
+  .service-catalog-card > .service-catalog-name { min-height: 62px; font-size: 16px; }
+}

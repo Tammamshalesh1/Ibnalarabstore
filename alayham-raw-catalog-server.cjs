@@ -104,7 +104,7 @@ app.get("/inspect", (_req, res) => {
 <small>ملاحظة: هذا تدقيق لبيانات المورد الخام والتغيّرات الظاهرة فيها، وليس تنفيذ طلبات شراء أو اختباراً تشغيلياً لمسارات الشراء. لا يتم استدعاء check أو purchase.</small>
 <script>
 const $=id=>document.getElementById(id);let output=null;
-function objectAt(t,pos){let stack=[],q=false,e=false;for(let i=0;i<=pos;i++){const c=t[i];if(q){if(e)e=false;else if(c==="\\")e=true;else if(c==='"')q=false;continue}if(c==='"'){q=true;continue}if(c==='{')stack.push(i);else if(c==='}')stack.pop()}const start=stack[stack.length-1];if(start==null)return null;let d=0;q=false;e=false;for(let i=start;i<t.length;i++){const c=t[i];if(q){if(e)e=false;else if(c==="\\")e=true;else if(c==='"')q=false;continue}if(c==='"'){q=true;continue}if(c==='{')d++;else if(c==='}'&&--d===0)return t.slice(start,i+1)}return null}
+function objectAt(t,pos){let stack=[],q=false,e=false;for(let i=0;i<=pos;i++){const c=t[i];if(q){if(e)e=false;else if(c.charCodeAt(0)===92)e=true;else if(c==='"')q=false;continue}if(c==='"'){q=true;continue}if(c==='{')stack.push(i);else if(c==='}')stack.pop()}const start=stack[stack.length-1];if(start==null)return null;let d=0;q=false;e=false;for(let i=start;i<t.length;i++){const c=t[i];if(q){if(e)e=false;else if(c.charCodeAt(0)===92)e=true;else if(c==='"')q=false;continue}if(c==='"'){q=true;continue}if(c==='{')d++;else if(c==='}'&&--d===0)return t.slice(start,i+1)}return null}
 function rawRecords(raw){
   const parsed=JSON.parse(raw),records=[],seen=new Set(),idKeys=['providerProductId','product_id','productId','id'],rawById=new Map();
   // Locate original object slices without regex escaping or converting raw numeric values.
@@ -143,7 +143,7 @@ function rawScalar(raw,keys){
     const start=pos;let quoted=false,escaped=false;
     while(pos<raw.length){
       const ch=raw[pos];
-      if(quoted){if(escaped)escaped=false;else if(ch==='\\\\')escaped=true;else if(ch==='"')quoted=false}
+      if(quoted){if(escaped)escaped=false;else if(ch.charCodeAt(0)===92)escaped=true;else if(ch==='"')quoted=false}
       else if(ch==='"')quoted=true;
       else if(ch===','||ch==='}'||ch===']')break;
       pos++;

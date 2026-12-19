@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T13:56:26.411Z",
+  "updatedAt": "2026-12-19T14:10:26.465Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -3484,7 +3484,7 @@
         "max": "500000"
       },
       "storeCategory": "تطبيقات الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1380",
@@ -5902,10 +5902,10 @@
       "nameAr": "",
       "category": "PUBG GLOBAL",
       "imageUrl": "",
-      "supplierPrice": 4906.69465,
+      "supplierPrice": 4803.043493,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 5397.364115,
+      "customerPrice": 5283.347842,
       "profitPercent": 10,
       "available": true,
       "productType": "package",
@@ -5917,7 +5917,7 @@
         "min": 1,
         "max": "1"
       },
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6451",

@@ -6,11 +6,11 @@ function parseDecimal(value) {
   if (!match) throw new Error("قيمة عشرية غير صالحة.");
   const fraction = match[3] || "";
   const exponent = Number(match[4] || 0);
-  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 100 || raw.length > 160) throw new Error("دقة السعر خارج الحدود المدعومة.");
+  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300 || raw.length > 160) throw new Error("دقة السعر خارج الحدود المدعومة.");
   let coefficient = BigInt((match[1] === "-" ? "-" : "") + (match[2] + fraction));
   let scale = fraction.length - exponent;
   if (scale < 0) { coefficient *= 10n ** BigInt(-scale); scale = 0; }
-  if (scale > 120) throw new Error("عدد الخانات العشرية يتجاوز الحد الآمن.");
+  if (scale > 300) throw new Error("عدد الخانات العشرية يتجاوز الحد الآمن.");
   return normalize({ coefficient, scale });
 }
 function normalize(value) {
@@ -93,11 +93,17 @@ export function decimalAdd(a, b) { return format(add(a, b)); }
 export function decimalSubtract(a, b) { return format(subtract(a, b)); }
 export function decimalMultiply(a, b) { return format(multiply(a, b)); }
 export function decimalMultiplyToNumberAtLeast(a, b) { return decimalToNumberAtLeast(multiply(a, b)); }
-export function decimalDivideToNumberAtLeast(a, b) { return decimalToNumberAtLeast(divideToScale(a, b, 36)); }
+export function decimalDivideToNumberAtLeast(a, b) {
+  const numerator = parseDecimal(a);
+  // Keep enough fractional places relative to the input magnitude so small
+  // prices are not rounded up to an arbitrary fixed decimal quantum.
+  return decimalToNumberAtLeast(divideToScale(a, b, Math.max(36, numerator.scale + 30)));
+}
 export function decimalAddToNumberAtLeast(a, b) { return decimalToNumberAtLeast(add(a, b)); }
 export function decimalApplyMarkupToNumberAtLeast(base, percent) {
-  const multiplier = add("100", percent);
-  return decimalToNumberAtLeast(divideToScale(multiply(base, multiplier), "100", 36));
+  const product = multiply(base, add("100", percent));
+  // Division by 100 is an exact decimal-scale shift, not a rounded division.
+  return decimalToNumberAtLeast({ coefficient: product.coefficient, scale: product.scale + 2 });
 }
 export function decimalCeilToNumber(value, places = 2) {
   const x = parseDecimal(value);

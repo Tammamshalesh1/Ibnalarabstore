@@ -55,14 +55,14 @@ function findSupplierPriceChanges(approvedProducts, supplierProducts) {
     const newPrice = Number(live.price ?? live.supplierPrice ?? live.supplier_price);
     if (!Number.isFinite(oldPrice) || oldPrice <= 0 ||
         !Number.isFinite(newPrice) || newPrice <= 0) continue;
-    const oldRounded = Number(oldPrice.toFixed(6));
-    const newRounded = Number(newPrice.toFixed(6));
-    if (oldRounded === newRounded) continue;
+    const oldExact = String(approved.supplierPrice ?? approved.supplier_price).trim();
+    const newExact = String(live.price ?? live.supplierPrice ?? live.supplier_price).trim();
+    if (oldPrice === newPrice) continue;
     changes.push({
       id,
       name: String(live.name ?? live.title ?? approved.name ?? ""),
-      oldSupplierPrice: oldRounded,
-      newSupplierPrice: newRounded,
+      oldSupplierPrice: oldExact,
+      newSupplierPrice: newExact,
       currency: "TRY"
     });
   }

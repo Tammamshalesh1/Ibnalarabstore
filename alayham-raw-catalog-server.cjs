@@ -91,6 +91,18 @@ document.getElementById('profile').addEventListener('click',e=>download('/profil
 </script></html>`);
 });
 
+app.get("/inspect", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  res.type("html").send(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فحص ملفات المورد</title><style>body{font:16px system-ui;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.7}input,button{display:block;width:100%;padding:12px;margin:10px 0 18px;box-sizing:border-box}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f4f7;padding:12px;direction:ltr;text-align:left}</style><h2>فحص ملفات AlayhamCell محلياً</h2><p>اختر الملفين. القراءة تتم داخل المتصفح فقط ولا يتم رفع محتواهما إلى الخادم.</p><label>ملف المنتجات</label><input id="p" type="file" accept=".json,application/json"><label>ملف الحساب</label><input id="a" type="file" accept=".json,application/json"><button id="go">استخراج بيانات الخدمة 1281</button><p id="s">بانتظار اختيار الملفين.</p><h3>السجل الخام للخدمة 1281</h3><pre id="po">—</pre><h3>العملة والرصيد</h3><pre id="ao">—</pre><script>
+const $=x=>document.getElementById(x);
+function objectAt(t,pos){let stack=[],q=false,e=false,start=-1;for(let i=0;i<=pos;i++){let c=t[i];if(q){if(e)e=false;else if(c==="\\\\")e=true;else if(c==='"')q=false;continue}if(c==='"'){q=true;continue}if(c==='{'){stack.push(i)}else if(c==='}')stack.pop()}start=stack[stack.length-1];if(start==null)return null;let d=0;q=false;e=false;for(let i=start;i<t.length;i++){let c=t[i];if(q){if(e)e=false;else if(c==="\\\\")e=true;else if(c==='"')q=false;continue}if(c==='"'){q=true;continue}if(c==='{')d++;else if(c==='}'&&--d===0)return t.slice(start,i+1)}return null}
+function inspectProduct(t){let data=JSON.parse(t),found=false;function walk(x){if(!x||typeof x!=='object'||found)return;if(Array.isArray(x)){x.forEach(walk);return}if(['id','product_id','productId','providerProductId'].some(k=>String(x[k]??'')==='1281'))found=true;else Object.values(x).forEach(walk)}walk(data);if(!found)return 'لم يتم العثور على الخدمة ذات المعرّف 1281.';let re=/"(?:id|product_id|productId|providerProductId)"\\s*:\\s*"?1281"?/g,m,out=[];while((m=re.exec(t))!==null){let s=objectAt(t,m.index);if(s&&!out.includes(s))out.push(s)}return out.join('\\n\\n---\\n\\n')||'عُثر على المعرّف لكن تعذّر استخراج مقطع JSON الخام.'}
+function inspectProfile(t){let d=JSON.parse(t),out=[];function walk(x,path){if(Array.isArray(x)){x.forEach((v,i)=>walk(v,path+'['+i+']'));return}if(x&&typeof x==='object')for(let [k,v] of Object.entries(x)){if(/currency|balance|credit|wallet/i.test(k)&&v!==null&&typeof v!=='object')out.push(path+'.'+k+': '+v);walk(v,path+'.'+k)}}walk(d,'profile');return out.join('\\n')||'لم تظهر حقول عملة أو رصيد واضحة؛ لم نعرض بقية بيانات الحساب.'}
+$('go').onclick=async()=>{try{if(!$('p').files[0]||!$('a').files[0])throw Error('اختر الملفين أولاً');$('s').textContent='جارٍ الفحص محلياً...';let [p,a]=await Promise.all([$ ('p').files[0].text(),$('a').files[0].text()]);$('po').textContent=inspectProduct(p);$('ao').textContent=inspectProfile(a);$('s').textContent='اكتمل الفحص محلياً. لم يتم رفع الملفات.'}catch(e){$('s').textContent='تعذّر الفحص: '+e.message}};
+</script></html>`);
+});
+
 app.use((req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:25:42.036Z",
+  "updatedAt": "2026-12-19T22:27:50.575Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -14382,6 +14382,190 @@
       ],
       "qtyValues": {
         "min": "3000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1406",
+      "providerProductId": "1406",
+      "name": "ECHO CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 2.8611068925254686,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 3.147218,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1408",
+      "providerProductId": "1408",
+      "name": "ALULU CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.7541026351061392,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.829513,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "2500",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1417",
+      "providerProductId": "1417",
+      "name": "MOLI STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.302882845895061,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.333171,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1418",
+      "providerProductId": "1418",
+      "name": "LAYAM",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.7581084113107424,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.833919,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "3000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1419",
+      "providerProductId": "1419",
+      "name": "HALA ME",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 1.8865459941296245,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.075201,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1420",
+      "providerProductId": "1420",
+      "name": "MAJLIS",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 2.5330794130399372,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.786387,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "1424",
+      "providerProductId": "1424",
+      "name": "ASHA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.27216729990962385,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.299384,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "1425",
+      "providerProductId": "1425",
+      "name": "NAWA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.27096920117546247,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.298066,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
         "max": "5000000"
       }
     }

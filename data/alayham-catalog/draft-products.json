@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:36:00.316Z",
+  "updatedAt": "2026-12-19T22:36:22.000Z",
   "products": [
     {
       "id": "6435",
@@ -190,6 +190,27 @@
       "qtyValues": {
         "min": "33000",
         "max": "50000000"
+      }
+    },
+    {
+      "id": "6368",
+      "providerProductId": "6368",
+      "name": "recharge num store",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 65.850135615,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "1133",
+      "params": [
+        "Enter the username"
+      ],
+      "qtyValues": {
+        "min": "5",
+        "max": "1000"
       }
     },
     {

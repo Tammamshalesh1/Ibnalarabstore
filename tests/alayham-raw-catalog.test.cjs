@@ -46,3 +46,29 @@ test("reports a safe supplier authentication message without exposing the token"
     global.fetch = originalFetch;
   }
 });
+
+
+test("captures safe challenge and content metadata for non-JSON 401 responses", async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response("<html>Access denied</html>", {
+    status: 401,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "www-authenticate": "Bearer realm=\"client-api\"",
+      "x-request-id": "req-html-401"
+    }
+  });
+  try {
+    await assert.rejects(
+      fetchAlayhamRawJson({ endpoint: "/client/api/products", apiToken: "secret-test-token" }),
+      error => error.supplierStatus === 401 &&
+        error.requestId === "req-html-401" &&
+        error.supplierContentType.includes("text/html") &&
+        error.wwwAuthenticate.includes("Bearer") &&
+        error.supplierBodyHint.includes("Access denied") &&
+        !error.supplierBodyHint.includes("secret-test-token")
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

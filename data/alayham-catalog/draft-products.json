@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:21:36.793Z",
+  "updatedAt": "2026-12-19T22:21:58.038Z",
   "products": [
     {
       "id": "6435",
@@ -778,6 +778,27 @@
       "qtyValues": {
         "min": "500",
         "max": "500000"
+      }
+    },
+    {
+      "id": "1399",
+      "providerProductId": "1399",
+      "name": "HGS",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 81.6082398039768,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "يرجى إدخال نمرة السيارة"
+      ],
+      "qtyValues": {
+        "min": "1",
+        "max": "5000"
       }
     },
     {

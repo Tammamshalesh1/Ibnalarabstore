@@ -11,7 +11,8 @@
     "test:integration": "node --test tests/order-http.integration.test.js",
     "test:github-read": "node --test tests/github-catalog-read-check.test.js",
     "test:facebook": "node --test tests/facebook-page.test.cjs tests/facebook-token-exchange.test.cjs tests/facebook-auto-publisher.test.cjs",
-    "test:push": "node --test tests/direct-notification-push.test.cjs tests/admin-message-notification-routes.test.cjs"
+    "test:push": "node --test tests/direct-notification-push.test.cjs tests/admin-message-notification-routes.test.cjs",
+    "test:exact-decimals": "node --test tests/supplier-json.test.cjs tests/alayham-balance.test.js tests/pricing-core.test.cjs tests/order-lifecycle.test.js"
   },
   "engines": {
     "node": "24.x"

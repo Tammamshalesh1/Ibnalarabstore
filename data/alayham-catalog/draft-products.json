@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:04:53.683Z",
+  "updatedAt": "2026-12-19T22:05:24.016Z",
   "products": [
     {
       "id": "6435",
@@ -295,6 +295,27 @@
       "qtyValues": {
         "min": "15000",
         "max": "600000"
+      }
+    },
+    {
+      "id": "5742",
+      "providerProductId": "5742",
+      "name": "PAWA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0053982831480000005,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
       }
     },
     {

@@ -63,7 +63,7 @@ test("rejects oversized or deeply nested raw metadata", () => {
 });
 test("rejects unsupported currencies and supplier prices", () => {
   const badCurrency = approved(); badCurrency.products[0].currency = "USD";
-  const badPrice = draft(); badPrice.products[0].supplierPrice = "100";
+  const badPrice = draft(); badPrice.products[0].supplierPrice = "not-a-price";
   assert.equal(validateCatalogPayload("approved", badCurrency), false);
   assert.equal(validateCatalogPayload("draft", badPrice), false);
 });
@@ -110,4 +110,13 @@ test("still rejects invalid quantity ranges and secret keys in structured option
   const badSecret = draft(); badSecret.products[0].params = [{ name: "ID", api_token: "secret" }];
   assert.equal(validateCatalogPayload("draft", badRange), false);
   assert.equal(validateCatalogPayload("draft", badSecret), false);
+});
+
+
+test("accepts exact supplier decimal strings without truncating their scale", () => {
+  const precise = approved();
+  precise.products[0].supplierPrice = "0.005477315912345678901";
+  precise.products[0].customerPrice = 0.00547731591234568;
+  precise.products[0].profitPercent = 0;
+  assert.equal(validateCatalogPayload("approved", precise), true);
 });

@@ -85,7 +85,7 @@ export function decimalToNumberAtLeast(value) {
   // representable Number only if nearest conversion would round below the exact
   // decimal amount. This can over-reserve by at most one floating-point ULP.
   while (compare(result.toString(), format(exact)) < 0) result = nextUp(result);
-  if (result <= 0) throw new Error("المبلغ المحسوب غير موجب.");
+  if (result < 0) throw new Error("المبلغ المحسوب سالب.");
   return result;
 }
 export function decimalCompare(a, b) { return compare(a, b); }

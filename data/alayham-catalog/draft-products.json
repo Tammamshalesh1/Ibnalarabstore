@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:33:20.196Z",
+  "updatedAt": "2026-12-19T22:33:59.039Z",
   "products": [
     {
       "id": "5716",
@@ -105,6 +105,27 @@
       ],
       "qtyValues": {
         "min": "20000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5730",
+      "providerProductId": "5730",
+      "name": "IMU CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0071010512438579995,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
         "max": "500000"
       }
     },

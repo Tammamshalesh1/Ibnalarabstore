@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-19T22:04:18.719Z",
+  "updatedAt": "2026-12-19T22:04:53.683Z",
   "products": [
     {
       "id": "6435",
@@ -232,6 +232,69 @@
       "qtyValues": {
         "min": "20000",
         "max": "500000"
+      }
+    },
+    {
+      "id": "5730",
+      "providerProductId": "5730",
+      "name": "IMU CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0071010512438579995,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "Please enter ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5732",
+      "providerProductId": "5732",
+      "name": "Haya Chat",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.970880313614016,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "5737",
+      "providerProductId": "5737",
+      "name": "AMO",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.003983672805,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "600000"
       }
     },
     {

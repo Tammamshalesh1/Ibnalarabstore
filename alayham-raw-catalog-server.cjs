@@ -4,6 +4,7 @@ const express = require("express");
 const { timingSafeEqual, randomUUID } = require("node:crypto");
 const { fetchAlayhamRawJson } = require("./alayham-raw-catalog.cjs");
 const { compareCatalog } = require("./alayham-catalog-audit.cjs");
+const approvedCatalog = require("./data/approved-catalog-snapshot.json");
 
 const app = express();
 app.disable("x-powered-by");
@@ -138,10 +139,8 @@ app.post("/audit", async (_req, res) => {
     const [productsResult, profileResult, approvedResponse] = await Promise.all([
       fetchAlayhamRawJson({ endpoint: "/client/api/products", apiToken: process.env.ALAYHAMCELL_API_TOKEN, timeoutMs: 30000, maxBytes: 12 * 1024 * 1024 }),
       fetchAlayhamRawJson({ endpoint: "/client/api/profile", apiToken: process.env.ALAYHAMCELL_API_TOKEN, timeoutMs: 20000, maxBytes: 2 * 1024 * 1024 }),
-      fetch("https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstore/catalog-data/data/alayham-catalog/approved-products.json", { headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(20000), cache: "no-store" })
+      Promise.resolve({ ok: true })
     ]);
-    if (!approvedResponse.ok) throw new Error("Could not read the approved catalog from GitHub (HTTP " + approvedResponse.status + ").");
-    const approvedCatalog = await approvedResponse.json();
     const report = compareCatalog({
       supplierParsed: productsResult.parsed,
       supplierRawText: productsResult.rawText,

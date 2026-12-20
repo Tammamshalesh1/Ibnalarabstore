@@ -86,7 +86,6 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [notice, setNotice] = useState("");
 
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })), [products]);
-  const categoryProducts = useMemo(() => sortProducts(products.filter(p => !category || p.category === category)), [products, category]);
 
   async function request(kind: "draft" | "approved" | "publish", method: "GET" | "PUT" | "POST", payload?: unknown) {
     if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");

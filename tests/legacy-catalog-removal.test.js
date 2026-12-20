@@ -46,7 +46,7 @@ test("Firestore and Cloud Functions no longer contain legacy service catalog pat
 
 test("project documentation describes the single JSON catalog source without legacy mode switches", () => {
   assert.ok(readme.includes("approved-products.json"));
-  assert.ok(readme.includes("لا يقرأ مجموعة Firestore " + String.fromCharCode(96) + "services" + String.fromCharCode(96)));
+  assert.ok(readme.includes("لا يوجد مسار بديل إلى مجموعة Firestore " + String.fromCharCode(96) + "services" + String.fromCharCode(96)));
   for (const legacy of ["APPROVED_CATALOG_MODE_ENABLED", "VITE_APPROVED_CATALOG_MODE_ENABLED", "CATALOG_OPERATIONS_PAUSED"]) {
     assert.equal(readme.includes(legacy), false, "legacy documentation reference remains: " + legacy);
   }

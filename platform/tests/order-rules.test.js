@@ -136,6 +136,9 @@ test("customers cannot read supplier settings or counter metadata", async () => 
   await assertFails(getDoc(doc(db, "settings", "apiPricing")));
   await assertFails(getDoc(doc(db, "adminSettings", "apiPricing")));
   await assertFails(getDoc(doc(db, "adminSettings", "catalogControl")));
+  await assertFails(setDoc(doc(db, "settings", "storeCategories"), { custom: ["old"] }));
+  await assertFails(setDoc(doc(db, "settings", "categoryImages"), { images: {} }));
+  await assertFails(setDoc(doc(db, "adminSettings", "catalogControl"), { paused: false }));
   await assertFails(getDoc(doc(db, "counterMetadata", "accounts")));
 });
 

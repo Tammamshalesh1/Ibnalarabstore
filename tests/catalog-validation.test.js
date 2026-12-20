@@ -120,3 +120,15 @@ test("accepts exact supplier decimal strings without truncating their scale", ()
   precise.products[0].profitPercent = 0;
   assert.equal(validateCatalogPayload("approved", precise), true);
 });
+
+
+test("accepts maximum supported supplier and customer values up to 1e12", () => {
+  const high = approved();
+  high.products[0].supplierPrice = 1000000000000;
+  high.products[0].customerPrice = 1000000000000;
+  high.products[0].profitPercent = 0;
+  assert.equal(validateCatalogPayload("approved", high), true);
+  high.products[0].supplierPrice = 1000000000001;
+  high.products[0].customerPrice = 1000000000001;
+  assert.equal(validateCatalogPayload("approved", high), false);
+});

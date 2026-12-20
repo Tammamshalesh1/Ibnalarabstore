@@ -245,6 +245,12 @@ const catalogArtworkByName: Record<string, string> = {
   "sala chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/reference-sala-chat.jpg",
   "hgs": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/reference-hgs.jpg",
   "micu": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/reference-micu.webp",
+  "haza": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-haza-chat.jpg",
+  "haza chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-haza-chat.jpg",
+  "sahi": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-sahi-chat.jpg",
+  "sahi chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-sahi-chat.jpg",
+  "veco": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-veco-chat.jpg",
+  "veco chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-veco-chat.jpg",
 };
 const getVerifiedServiceArtwork = (name: string, category = "") => {
   const normalized = String(name || "").normalize("NFKC").toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim();

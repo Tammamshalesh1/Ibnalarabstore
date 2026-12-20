@@ -2934,7 +2934,7 @@ function startApprovedAlayhamPriceMonitor() {
   if (typeof approvedPriceMonitorTimer.unref === "function") approvedPriceMonitorTimer.unref();
 }
 
-// Supplier catalog reads/writes are expensive; automatic catalog sync is paused.
+// The legacy Firestore catalog sync has been removed. Approved JSON price monitoring is separate.
 // Final Express error boundary for synchronous/forwarded route failures.
 app.use((err, req, res, next) => {
   console.error("EXPRESS_UNHANDLED_ERROR", JSON.stringify({

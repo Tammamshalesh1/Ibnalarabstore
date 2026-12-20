@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T15:32:19.100Z",
+  "updatedAt": "2026-12-20T15:33:20.682Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -281,6 +281,331 @@
       "qtyValues": {
         "min": "33000",
         "max": "50000000"
+      }
+    },
+    {
+      "id": "5652",
+      "providerProductId": "5652",
+      "name": "Star Maker",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.682915338,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.751207,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "specificPackage",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": [
+        "488",
+        "702",
+        "1416",
+        "3567",
+        "7189"
+      ]
+    },
+    {
+      "id": "5552",
+      "providerProductId": "5552",
+      "name": "XENA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006906323457149999,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.007597,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "5278",
+      "providerProductId": "5278",
+      "name": "HALO STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00038154393000000005,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.00042,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "125000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5279",
+      "providerProductId": "5279",
+      "name": "SAYA LIKEE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0086547364422,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.00952,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "6000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5280",
+      "providerProductId": "5280",
+      "name": "YOHOO STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0022226248666,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.002445,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5283",
+      "providerProductId": "5283",
+      "name": "ROOH CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0014661536545,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.001613,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "2100",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5287",
+      "providerProductId": "5287",
+      "name": "VILAA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0014991242017,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.001649,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "30000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5290",
+      "providerProductId": "5290",
+      "name": "WAAW",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0016367536978,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.0018,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "30000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5292",
+      "providerProductId": "5292",
+      "name": "DOLI LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0041460463104,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.004561,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "13000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5293",
+      "providerProductId": "5293",
+      "name": "DAWA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0007962794987600001,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.000876,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "25000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5295",
+      "providerProductId": "5295",
+      "name": "VOCA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0008560536412,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.000942,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5297",
+      "providerProductId": "5297",
+      "name": "WILL CHILL",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0043632473029,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.0048,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "12000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5298",
+      "providerProductId": "5298",
+      "name": "ZAAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0021661499254,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.002383,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "6052",
+      "providerProductId": "6052",
+      "name": "MATEMET",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0095734792,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.010531,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
       }
     }
   ]

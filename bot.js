@@ -25,6 +25,7 @@ const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
+const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf"; // Wallet admin routes must remain bound to the store project.
 // The approved private GitHub JSON catalog is the sole source of storefront services.
 // Temporarily stop non-essential background Firestore polling while project quota is protected.
 const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;

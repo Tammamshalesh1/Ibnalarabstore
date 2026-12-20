@@ -1343,8 +1343,7 @@ export default function App() {
     setCustomerPage("orders");
     setNotice("جار تنفيد الطلب يا غالي");
     try {
-      {
-        orderStage = "إرسال طلب شراء آمن إلى Render";
+      orderStage = "إرسال طلب شراء آمن إلى Render";
         const requestFingerprint = JSON.stringify({
           uid: user.uid, serviceId: chosen.id, quantity: qty, amount: isCustomAmount ? requestedAmount : null,
           target: submittedTarget, supplierParams: submittedSupplierParams

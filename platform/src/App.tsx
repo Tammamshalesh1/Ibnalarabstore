@@ -41,6 +41,7 @@ const makeLocalServiceArtwork = (name: string, category = "") => {
 };
 type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string; serviceId?: string; className?: string };
 const catalogArtworkByName: Record<string, string> = {
+  "recharge num store": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/recharge-num-store.svg",
   "1star chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-1star-chat.jpg",
   "4fun chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-4fun-chat.jpg",
   "4party chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-4party-chat.jpg",

@@ -845,9 +845,10 @@ export default function App() {
   }, [profile?.uid]);
 
   const isCustomerCatalogServiceVisible = (service: Service) => service.provider === "alayhamcell"
-    // Keep every approved, supplier-available item visible in the storefront, even
-    // when checkout is deliberately disabled pending a verified supplier flow.
-    ? service.catalogVisible !== false && service.supplierAvailable !== false && service.supplierUnavailable !== true
+    // Supplier products are customer-visible only after the Render pricing endpoint
+    // confirms that this account has an assigned percentage in User Management.
+    ? service.catalogVisible !== false && service.supplierAvailable !== false &&
+      service.supplierUnavailable !== true && service.supplierPriceReady === true
     : (service.enabled || service.catalogVisible === true);
 
   const categoryLabel = (category: string) => category;

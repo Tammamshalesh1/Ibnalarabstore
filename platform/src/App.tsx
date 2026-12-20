@@ -1945,7 +1945,7 @@ export default function App() {
       {customerPage !== "wallet" && customerPage !== "account" && !(isAdminDashboard && adminTab === "wallets") && <section className="global-search-panel" aria-label="البحث العام">
         <label htmlFor="global-site-search">البحث العام في الموقع</label>
         <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={isAdminDashboard ? "ابحث عن خدمة أو طلب أو حساب..." : "اكتب اسم التطبيق لعرض خدمات الشحن الخاصة به..."} />
-        {globalSearch.trim() && <div className="global-search-results">
+        {globalSearch.trim() && !(isAdminDashboard && adminTab === "alayhamcellCatalog") && <div className="global-search-results">
           {isAdminDashboard ? <>
             <p className="muted">نتائج البحث: {globalSearchResults.length}</p>
             {globalSearchResults.length ? globalSearchResults.map((item, index) => <div className="global-search-result" key={item.kind + item.id + index}>
@@ -1963,7 +1963,7 @@ export default function App() {
         </div>}
       </section>}
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
+      {profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} globalSearch={globalSearch} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>
          <section className="page-card"><p className="muted">أدخل قيمة العملات مقابل دولار أمريكي واحد. مثال توضيحي فقط؛ أدخل أسعارك الفعلية قبل تفعيل التحويلات.</p>
            <form onSubmit={saveExchangeRates}>

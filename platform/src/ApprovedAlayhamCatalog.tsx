@@ -42,7 +42,7 @@ function parseProducts(payload: unknown): CatalogProduct[] {
     : Array.isArray(data?.data) ? data.data
     : Array.isArray(data?.items) ? data.items : [];
   return rows.map((item: RawProduct, index: number) => {
-    const id = String(item.id ?? item.providerProductId ?? item.provider_product_id ?? item.product_id ?? "").trim();
+    const id = String(item.id ?? item.serviceId ?? item.service_id ?? item.providerProductId ?? item.provider_product_id ?? item.productId ?? item.product_id ?? item.productCode ?? item.product_code ?? "").trim();
     const price = supplierPriceValue(item);
     const base = item.base_price ?? item.basePrice;
     return {
@@ -71,7 +71,7 @@ function sortProducts(items: CatalogProduct[]): CatalogProduct[] {
   );
 }
 
-export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; getIdToken: (forceRefresh?: boolean) => Promise<string> } | null }) {
+export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { user: { uid: string; getIdToken: (forceRefresh?: boolean) => Promise<string> } | null; globalSearch?: string }) {
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [reviewProducts, setReviewProducts] = useState<CatalogProduct[]>([]);
   const [approvedProducts, setApprovedProducts] = useState<CatalogProduct[]>([]);
@@ -144,7 +144,16 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
     };
   }, [user]);
 
-  const categories = useMemo(() => Array.from(new Set(products.map(p => p.category))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })), [products]);
+  const searchTerm = globalSearch.trim().toLocaleLowerCase("ar");
+  const matchesSearch = (product: CatalogProduct) => !searchTerm || product.id.toLocaleLowerCase("ar").includes(searchTerm) || product.name.toLocaleLowerCase("ar").includes(searchTerm);
+  const visibleProducts = useMemo(() => products.filter(matchesSearch), [products, searchTerm]);
+  const visibleReviewProducts = useMemo(() => reviewProducts.filter(matchesSearch), [reviewProducts, searchTerm]);
+  const visibleApprovedProducts = useMemo(() => approvedProducts.filter(matchesSearch), [approvedProducts, searchTerm]);
+  useEffect(() => {
+    setReviewPage(1);
+    setPageByCategory({});
+  }, [searchTerm]);
+  const categories = useMemo(() => Array.from(new Set(visibleProducts.map(p => p.category))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })), [visibleProducts]);
 
   async function request(kind: "draft" | "approved" | "publish", method: "GET" | "PUT" | "POST", payload?: unknown) {
     if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
@@ -316,9 +325,9 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       {notice && <p className="notice" role="status">{notice}</p>}
 
       {view === "supplier" && products.length > 0 && <>
-        <p className="muted">الأقسام: {categories.length} · المنتجات: {products.length.toLocaleString("ar")} · المحدد: {selectedIds.length}</p>
+        <p className="muted">الأقسام: {categories.length} · المنتجات المطابقة: {visibleProducts.length.toLocaleString("ar")} من {products.length.toLocaleString("ar")} · المحدد: {selectedIds.length}</p>
         {categories.map(name => {
-          const count = products.filter(p => p.category === name).length;
+          const count = visibleProducts.filter(p => p.category === name).length;
           return <details className="page-card" key={name}>
             <summary><b>{name}</b><span className="muted"> — {count.toLocaleString("ar")} منتج</span></summary>
             <div className="service-actions">
@@ -326,15 +335,15 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
               <button type="button" className="secondary small" onClick={() => setSelectedIds(current => current.filter(id => !products.some(p => p.category === name && p.id === id)))}>إلغاء تحديد القسم</button>
             </div>
             {(() => {
-              const rows = sortProducts(products.filter(p => p.category === name));
+              const rows = sortProducts(visibleProducts.filter(p => p.category === name));
               const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
               const currentPage = Math.min(pageByCategory[name] || 1, pages);
               const visible = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
               return <>
-                <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>اسم المنتج</th><th>السعر</th><th>التفاصيل الخام من المورد</th></tr></thead>
+                <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>معرّف الخدمة لدى المورد</th><th>اسم المنتج</th><th>السعر</th><th>التفاصيل الخام من المورد</th></tr></thead>
                   <tbody>{visible.map((p, i) => <tr key={p.id + "-" + i}>
                     <td><input type="checkbox" checked={selectedIds.includes(p.id)} disabled={!hasPrice(p.raw) || p.id.startsWith("missing-")} onChange={e => toggleSelection(p.id, e.target.checked)} aria-label={"اختيار " + p.name} /></td>
-                    <td>{p.name}</td><td>{String(p.supplierPrice ?? "—")} TRY</td>
+                    <td><b dir="ltr">{p.id}</b></td><td>{p.name}</td><td>{String(p.supplierPrice ?? "—")} TRY</td>
                     <td><details><summary>عرض جميع الحقول</summary><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", direction: "ltr", textAlign: "left", maxHeight: 420, overflow: "auto" }}>{JSON.stringify(p.raw, null, 2)}</pre></details></td>
                   </tr>)}</tbody></table></div>
                 <div className="service-actions">
@@ -355,26 +364,26 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       {view === "review" && <>
         <h4>قائمة المراجعة</h4>
         <p className="muted">أزل التحديد عن أي منتج لا تريد اعتماده. المنتجات المتشابهة بالاسم تبقى مستقلة حسب معرّف المورد وسعر كل منتج.</p>
-        <p>عدد المنتجات: {reviewProducts.length} · المحدد: {reviewSelectedIds.length}</p>
+        <p>المنتجات المطابقة: {visibleReviewProducts.length} من {reviewProducts.length} · المحدد: {reviewSelectedIds.filter(id => visibleReviewProducts.some(p => p.id === id)).length}</p>
         <div className="service-actions"><button type="button" className="secondary small" onClick={() => setReviewSelectedIds(reviewProducts.map(p => p.id))}>تحديد الكل</button><button type="button" className="secondary small" onClick={() => setReviewSelectedIds([])}>إلغاء تحديد الكل</button></div>
         <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج</th><th>السعر المباشر لدى المورد</th><th>التوفر</th></tr></thead><tbody>
-          {reviewProducts.slice((reviewPage - 1) * PAGE_SIZE, reviewPage * PAGE_SIZE).map(p => <tr key={p.id}><td><input type="checkbox" checked={reviewSelectedIds.includes(p.id)} onChange={e => toggleSelection(p.id, e.target.checked, true)} /></td><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>{p.available ? "متاح" : "غير متاح"}</td></tr>)}
+          {visibleReviewProducts.slice((reviewPage - 1) * PAGE_SIZE, reviewPage * PAGE_SIZE).map(p => <tr key={p.id}><td><input type="checkbox" checked={reviewSelectedIds.includes(p.id)} onChange={e => toggleSelection(p.id, e.target.checked, true)} /></td><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>{p.available ? "متاح" : "غير متاح"}</td></tr>)}
         </tbody></table></div>
-        {reviewProducts.length > PAGE_SIZE && <div className="service-actions">
+        {visibleReviewProducts.length > PAGE_SIZE && <div className="service-actions">
           <button type="button" className="secondary small" disabled={reviewPage <= 1} onClick={() => setReviewPage(v => Math.max(1, v - 1))}>السابقة</button>
-          {Array.from({ length: Math.ceil(reviewProducts.length / PAGE_SIZE) }, (_, index) => index + 1).map(pageNumber =>
+          {Array.from({ length: Math.ceil(visibleReviewProducts.length / PAGE_SIZE) }, (_, index) => index + 1).map(pageNumber =>
             <button type="button" className={pageNumber === reviewPage ? "small" : "secondary small"} key={pageNumber} aria-current={pageNumber === reviewPage ? "page" : undefined} onClick={() => setReviewPage(pageNumber)}>{pageNumber}</button>
           )}
-          <button type="button" className="secondary small" disabled={reviewPage >= Math.ceil(reviewProducts.length / PAGE_SIZE)} onClick={() => setReviewPage(v => Math.min(Math.ceil(reviewProducts.length / PAGE_SIZE), v + 1))}>التالية</button>
+          <button type="button" className="secondary small" disabled={reviewPage >= Math.ceil(visibleReviewProducts.length / PAGE_SIZE)} onClick={() => setReviewPage(v => Math.min(Math.ceil(visibleReviewProducts.length / PAGE_SIZE), v + 1))}>التالية</button>
         </div>}
         <button type="button" disabled={loading || reviewSelectedIds.length === 0} onClick={() => void saveApprovedSelection()}>حفظ في قائمة المنتجات المعتمدة ({reviewSelectedIds.length})</button>
       </>}
 
       {view === "approved" && <>
         <h4>قائمة المنتجات المعتمدة</h4>
-        <p>عدد المنتجات المعتمدة: {approvedProducts.length}</p>
+        <p>المنتجات المطابقة: {visibleApprovedProducts.length} من {approvedProducts.length}</p>
         <div className="table-wrap"><table><thead><tr><th>المنتج</th><th>سعر المورد</th><th>سعر العميل</th></tr></thead><tbody>
-          {approvedProducts.map(p => <tr key={p.id}><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>يُدار من إعدادات قائمة الاعتماد</td></tr>)}
+          {visibleApprovedProducts.map(p => <tr key={p.id}><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>يُدار من إعدادات قائمة الاعتماد</td></tr>)}
         </tbody></table></div>
         <button type="button" disabled={loading || approvedProducts.length === 0} onClick={() => void publishNow()}>نشر فوري</button>
       </>}

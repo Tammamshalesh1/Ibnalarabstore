@@ -23,7 +23,7 @@ function validSupplierPrice(value) {
     : typeof value === "string" ? value.trim() : "";
   return raw.length > 0 && raw.length <= 160 &&
     /^[+]?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?$/.test(raw) &&
-    Number.isFinite(Number(raw)) && Number(raw) > 0 && Number(raw) <= 100000000;
+    Number.isFinite(Number(raw)) && Number(raw) > 0 && Number(raw) <= 1000000000000;
 }
 function boundedText(value, max, required = false) {
   return typeof value === "string" && value.length <= max && (!required || value.trim().length > 0);
@@ -64,7 +64,7 @@ function validateQtyValues(value) {
   if (value == null) return true;
   if (Array.isArray(value)) return value.length > 0 && value.length <= 500 && value.every(item =>
     ((typeof item === "number" || (typeof item === "string" && item.trim() !== "")) &&
-      Number.isFinite(Number(item)) && Number(item) > 0 && Number(item) <= 100000000) ||
+      Number.isFinite(Number(item)) && Number(item) > 0 && Number(item) <= 1000000000000) ||
     (isPlainObject(item) && validateJsonTree(item))
   );
   if (!isPlainObject(value)) return false;
@@ -72,7 +72,7 @@ function validateQtyValues(value) {
   if (keys.some(key => !["min", "max", "step"].includes(key))) return validateJsonTree(value);
   const min = Number(value.min ?? 1), max = Number(value.max ?? min), step = Number(value.step ?? 1);
   return Number.isFinite(min) && Number.isFinite(max) && Number.isFinite(step) &&
-    min > 0 && max >= min && max <= 100000000 && step > 0 && step <= max;
+    min > 0 && max >= min && max <= 1000000000000 && step > 0 && step <= max;
 }
 
 function validateCatalogPayload(kind, body) {
@@ -103,7 +103,7 @@ function validateCatalogPayload(kind, body) {
     if (item.imageUrl && (!/^https:\/\//i.test(item.imageUrl) || /[\r\n]/.test(item.imageUrl))) return false;
     if (!validSupplierPrice(item.supplierPrice)) return false;
     if (item.basePrice !== undefined && item.basePrice !== null &&
-        (!finiteNumber(item.basePrice) || item.basePrice < 0 || item.basePrice > 100000000)) return false;
+        (!finiteNumber(item.basePrice) || item.basePrice < 0 || item.basePrice > 1000000000000)) return false;
     if (!CURRENCIES.has(item.currency)) {
       if (!(kind === "draft" && item.currency === "")) return false;
     }
@@ -117,7 +117,7 @@ function validateCatalogPayload(kind, body) {
       if (item.currency !== "TRY" || item.available !== true ||
           !PRODUCT_TYPES.has(String(item.productType || "").toLowerCase()) ||
           !finiteNumber(item.customerPrice) || item.customerPrice < Number(item.supplierPrice) ||
-          item.customerPrice > 100000000 ||
+          item.customerPrice > 1000000000000 ||
           !finiteNumber(item.profitPercent) || item.profitPercent < 0 || item.profitPercent > 500 ||
           item.raw !== undefined) return false;
     } else {

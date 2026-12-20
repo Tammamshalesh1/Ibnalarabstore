@@ -1400,9 +1400,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const requestedAmount = Number(req.body?.amount);
       const customerQty = isCustomAmount ? requestedAmount : Number(req.body?.quantity);
       if (isCustomAmount) {
-        if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > 100000000 ||
+        if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > 1000000000000 ||
             requestedAmount < Number(service.minimumOrderAmount ?? 1)) throw new Error("المبلغ المطلوب غير صالح أو أقل من الحد الأدنى.");
-      } else if (!Number.isSafeInteger(customerQty) || customerQty < 1 || customerQty > 100000000) {
+      } else if (!Number.isSafeInteger(customerQty) || customerQty < 1 || customerQty > 1000000000000) {
         throw new Error("الكمية المطلوبة غير صالحة.");
       }
       const qtyOptions = service.supplierQtyValues;

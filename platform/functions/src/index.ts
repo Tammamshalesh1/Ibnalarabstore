@@ -21,7 +21,7 @@ export const adminSetWalletSettings = onCall({ region: "europe-west3" }, async (
   const creditLimit = Number(request.data?.creditLimit ?? 0);
   const creditLimitCurrency = String(request.data?.creditLimitCurrency || "TRY");
   if (!uid || !["prepaid", "postpaid"].includes(walletType) ||
-      !Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > 100000000 ||
+      !Number.isFinite(creditLimit) || creditLimit < 0 || creditLimit > 1000000000000 ||
       !allowedCurrencies.includes(creditLimitCurrency as any)) {
     throw new HttpsError("invalid-argument", "إعدادات المحفظة غير صحيحة.");
   }
@@ -50,7 +50,7 @@ export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (r
   const uid = String(request.data?.uid || "");
   const amount = Number(request.data?.amount);
   const currency = String(request.data?.currency || "TRY");
-  if (!uid || !Number.isFinite(amount) || amount <= 0 || amount > 100000000 ||
+  if (!uid || !Number.isFinite(amount) || amount <= 0 || amount > 1000000000000 ||
       !allowedCurrencies.includes(currency as any)) {
     throw new HttpsError("invalid-argument", "بيانات إضافة الرصيد غير صحيحة.");
   }
@@ -92,7 +92,7 @@ export const adminSetUserServicePrice = onCall({ region: "europe-west3" }, async
   const uid = String(request.data?.uid || "");
   const serviceId = String(request.data?.serviceId || "");
   const price = request.data?.price === null ? null : Number(request.data?.price);
-  if (!uid || !serviceId || (price !== null && (!Number.isFinite(price) || price <= 0 || price > 100000000))) {
+  if (!uid || !serviceId || (price !== null && (!Number.isFinite(price) || price <= 0 || price > 1000000000000))) {
     throw new HttpsError("invalid-argument", "بيانات السعر الخاص غير صحيحة.");
   }
   const userRef = db.collection("users").doc(uid);

@@ -242,7 +242,9 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
     return res.status(400).json({ ok: false, error: "Expected a JSON object." });
   }
   const externalId = String(body.orderId ?? body.order_id ?? body.id ?? "").trim();
-  if (!externalId) {
+  if (!/^ID_[A-Za-z0-9_-]{4,170}$/i.test(externalId)) {
+    // Balance/deposit callbacks may carry a transaction ID rather than an order ID.
+    // Treat them as a refresh signal only; never trust a balance supplied in the body.
     if (!process.env.ALAYHAMCELL_API_TOKEN) {
       return res.status(503).json({ ok: false, error: "Supplier account verification is unavailable." });
     }
@@ -254,9 +256,6 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
       console.warn("AlayhamCell balance webhook refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"));
       return res.status(503).json({ ok: false, error: "Supplier balance could not be refreshed; retry later." });
     }
-  }
-  if (!/^ID_[A-Za-z0-9_-]{4,170}$/i.test(externalId)) {
-    return res.status(400).json({ ok: false, error: "Invalid supplier order ID." });
   }
   // Existing order callbacks also wake the balance display; order settlement below
   // remains unchanged and continues to verify the order against the supplier API.

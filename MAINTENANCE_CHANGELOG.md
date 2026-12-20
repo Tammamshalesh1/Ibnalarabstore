@@ -1,4 +1,18 @@
-# Store maintenance changes (2026-12-09)
+# Store maintenance changes (2026-12-20)
+
+## 2026-12-20 — Remove the legacy Firestore catalog
+
+- The storefront now has one catalog source: the private approved JSON file on the separate `catalog-data` branch. Render always reads and validates this file for `GET /api/store/services`; the Firestore `services` collection is no longer a fallback.
+- Removed the old Firestore catalog cache/chunk publisher, service administration/listing/deletion endpoints, legacy SamaCard staging cleanup command, and the old Firestore service-document order fallback.
+- Removed the legacy Firestore service-management screen, category settings listeners/writers, and the unused generic API-pricing settings screen. The JSON-based approved catalog and JSON category manager remain.
+- Removed the unused `adminSetUserServicePrice` Cloud Function. Firestore rules no longer expose `services`, `supplierCatalogStaging`, or old catalog-control settings. Direct client order creation is denied; Render creates orders after checking the approved JSON product and performs the existing wallet/order transaction.
+- Kept the AlayhamCell supplier API purchase/status flow, approved JSON draft/approval/publish routes, customer-specific markup, price readiness checks, wallet reservation, order history, deposits, accounts, and notifications.
+- Deleted only the unused static placeholder files under `platform/public/catalog`. The real approved JSON source on `catalog-data` was not modified.
+- No Firestore production documents were read, written, or deleted. Historical catalog documents remain untouched; no Firebase deployment, Render deployment, PR merge, or production configuration change was performed.
+- Work is isolated on `refactor/remove-legacy-firestore-catalog-20261220`; all tests and a code review must pass before any merge or deployment.
+
+Historical entries below record the repository state and decisions at the time they were written; later entries supersede earlier operational instructions.
+
 
 This branch contains source-code changes only. It does not deploy, merge to `main`, read or write production Firestore, call the supplier API, run catalog synchronization, or alter customer data.
 

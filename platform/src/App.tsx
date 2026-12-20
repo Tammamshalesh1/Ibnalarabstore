@@ -25,12 +25,7 @@ type DepositRequest = { id: string; displayId?: number; userId: string; amount: 
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; serviceName?: string; displayId?: number | string; balanceBefore?: number; balanceAfter?: number; debtBefore?: number; debtAfter?: number; amountAppliedToDebt?: number; relatedRequestId?: string; relatedOrderId?: string; createdAt?: any };
 type UserNotification = { id: string; title: string; message: string; kind: string; read?: boolean; createdAt?: any };
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
-type CategoryImages = Record<string, string>;
-const CATALOG_OPERATIONS_PAUSED = true;
-// Separate build-time opt-in for the approved private catalog; does not unpause admin imports or sync.
-const APPROVED_CATALOG_MODE_ENABLED = import.meta.env.VITE_APPROVED_CATALOG_MODE_ENABLED === "true";
-const CATALOG_PAUSED_MESSAGE = "استيراد الخدمات ومزامنتها متوقفان بأمان حتى يطلب المالك إعادة تشغيلهما. لم يتم تغيير بيانات المورد المحفوظة.";
-const PROTECTED_AUDIT_COLLECTIONS = ["orders", "users", "wallets", "depositRequests", "walletTransactions", "supplierCatalogStaging", "settings", "adminSettings", "announcements", "publicStats", "counters", "counterMetadata"];
+
 
 // All artwork is generated locally as SVG data URLs. No remote image hosts or image API calls.
 const escapeSvgText = (value: string) => value.replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char] || char));
@@ -312,15 +307,9 @@ const convertWalletCurrencyAmount = (amount: number, from: string, to: string, r
 const orderDateKey = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(date) : ""; } catch { return ""; } };
 const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
-const mainStoreCategories = ["شحن الألعاب", "الاتصالات وشحن الرصيد", "البطاقات والمتاجر الرقمية", "الاشتراكات والتطبيقات", "المحافظ والمدفوعات الإلكترونية", "خدمات السوشيال ميديا", "تطبيقات الدردشة"];
 const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string; provider?: string }) => {
-  // Supplier categories are authoritative only in approved-catalog mode.
-  // Keep the legacy category mapping unchanged when that mode is not enabled.
-  if (APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell") {
-    return String(service.storeCategory ?? service.category ?? "");
-  }
   const storedCategory = String(service.storeCategory || "").trim();
-  if (storedCategory && (service.provider !== "alayhamcell" || mainStoreCategories.includes(storedCategory))) return storedCategory;
+  if (storedCategory) return storedCategory;
   const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
   if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
@@ -394,12 +383,6 @@ export default function App() {
   const [globalSearch, setGlobalSearch] = useState("");
   const [selectedSearchApp, setSelectedSearchApp] = useState("");
   const [services, setServices] = useState<Service[]>([]);
-  const [servicesPageCursor, setServicesPageCursor] = useState<string | null>(null);
-  const [servicesHasMore, setServicesHasMore] = useState(false);
-  const [servicesLoading, setServicesLoading] = useState(false);
-  const [servicesDeletionPreflight, setServicesDeletionPreflight] = useState<{ projectId: string; servicesCount: number; protectedCounts: Record<string, number> } | null>(null);
-  const [servicesDeletionBusy, setServicesDeletionBusy] = useState(false);
-  const [servicesDeletionResult, setServicesDeletionResult] = useState<{ deletedServices: number; protectedCountsBefore: Record<string, number>; protectedCountsAfter: Record<string, number>; protectedCountsUnchanged: boolean } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderCheckBusyId, setOrderCheckBusyId] = useState<string | null>(null);
   const [manualOrderCheckBusy, setManualOrderCheckBusy] = useState(false);
@@ -407,67 +390,23 @@ export default function App() {
   const [selected, setSelected] = useState("");
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState("");
-  const [categoryImages, setCategoryImages] = useState<CategoryImages>({});
   const [target, setTarget] = useState("");
   const [supplierParamValues, setSupplierParamValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog" | "categories" | "store" | "walletRates">("services");
+  const [adminTab, setAdminTab] = useState<"orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "alayhamcellCatalog" | "categories" | "store" | "walletRates">("alayhamcellCatalog");
   const [desktopLayout, setDesktopLayout] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 760px)").matches);
   const isAdminStorefrontMode = profile?.role === "admin" && adminTab === "store";
-  const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
-  const [apiServiceMarkupOverrides, setApiServiceMarkupOverrides] = useState<Record<string, string>>({});
-  const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
-  const [supplierApiEnabled, setSupplierApiEnabled] = useState(false);
-  const [supplierApiEndpoints, setSupplierApiEndpoints] = useState<Record<string, string>>({ catalog: "", balance: "", submitOrder: "", orderStatus: "", cancelOrder: "", accountInfo: "" });
   const [orderDateFrom, setOrderDateFrom] = useState(() => istanbulDayKey());
   const [orderDateTo, setOrderDateTo] = useState(() => istanbulDayKey());
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [orderSourceFilter, setOrderSourceFilter] = useState("all");
-  const [apiPricingUpdatedAt, setApiPricingUpdatedAt] = useState<any>(null);
-  const [alayhamcellBusy, setAlayhamcellBusy] = useState(false);
-  const [alayhamcellCurrency, setAlayhamcellCurrency] = useState("TRY");
-  const [alayhamcellProfile, setAlayhamcellProfile] = useState<any>(null);
-  const [alayhamcellError, setAlayhamcellError] = useState("");
-  const [alayhamcellNotice, setAlayhamcellNotice] = useState("");
 
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
   const [rateSyp, setRateSyp] = useState("12000");
-  const [newName, setNewName] = useState("");
-  const [walletRateUsdFrom, setWalletRateUsdFrom] = useState("164");
-  const [walletRateUsdTo, setWalletRateUsdTo] = useState("8190");
-  const [walletRateSypFrom, setWalletRateSypFrom] = useState("30000");
-  const [walletRateSypTo, setWalletRateSypTo] = useState("9080");
-  const [newCategory, setNewCategory] = useState("شحن ألعاب");
-  const [newPrice, setNewPrice] = useState("0");
-  const [newPackageQuantity, setNewPackageQuantity] = useState("500");
-  const [newCurrency, setNewCurrency] = useState("TRY");
-  const [editingService, setEditingService] = useState<string | null>(null);
-  const [adminCategoryFilter, setAdminCategoryFilter] = useState("الكل");
-  const [adminCategoryModal, setAdminCategoryModal] = useState<string | null>(null);
-  const [selectedAdminServiceIds, setSelectedAdminServiceIds] = useState<string[]>([]);
-  const [moveServicesToCategory, setMoveServicesToCategory] = useState(mainStoreCategories[0]);
-  const [categoryRenameBase, setCategoryRenameBase] = useState(mainStoreCategories[0]);
-  const [categoryRenameValue, setCategoryRenameValue] = useState("");
-  const [storeCategoryNames, setStoreCategoryNames] = useState<Record<string, string>>({});
-  const [customStoreCategories, setCustomStoreCategories] = useState<string[]>([]);
-  const [hiddenStoreCategories, setHiddenStoreCategories] = useState<string[]>([]);
-  const [storeCategoryOrder, setStoreCategoryOrder] = useState<string[]>([]);
-  const [newStoreCategoryName, setNewStoreCategoryName] = useState("");
-  const [deleteCategoryTarget, setDeleteCategoryTarget] = useState(mainStoreCategories[0]);
   const [favoriteServiceIds, setFavoriteServiceIds] = useState<string[]>([]);
-  const [adminServiceModalId, setAdminServiceModalId] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editCategory, setEditCategory] = useState("شحن ألعاب");
-  const [editPackageQuantity, setEditPackageQuantity] = useState("500");
-  const [editPrice, setEditPrice] = useState("0");
-  const [editCurrency, setEditCurrency] = useState("TRY");
-  const [newEstimatedTime, setNewEstimatedTime] = useState("");
-  const [newRefundPolicy, setNewRefundPolicy] = useState("");
-  const [editEstimatedTime, setEditEstimatedTime] = useState("");
-  const [editRefundPolicy, setEditRefundPolicy] = useState("");
   const [walletData, setWalletData] = useState<Wallet>({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } });
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [customerOrdersPage, setCustomerOrdersPage] = useState(1);

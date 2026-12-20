@@ -249,7 +249,7 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
       return res.status(503).json({ ok: false, error: "Supplier account verification is unavailable." });
     }
     try {
-      const account = await refreshAlayhamAccountSnapshot();
+      const account = await refreshAlayhamAccountSnapshot(true);
       void monitorApprovedAlayhamPrices().catch(err => console.warn("Webhook-triggered AlayhamCell price refresh failed:", err.code || err.name));
       return res.status(200).json({ ok: true, received: true, balanceRefreshed: true, updatedAt: account.updatedAt });
     } catch (err) {
@@ -259,7 +259,7 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
   }
   // Existing order callbacks also wake the balance display; order settlement below
   // remains unchanged and continues to verify the order against the supplier API.
-  void refreshAlayhamAccountSnapshot().catch(err =>
+  void refreshAlayhamAccountSnapshot(true).catch(err =>
     console.warn("AlayhamCell order-webhook balance refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"))
   );
   void monitorApprovedAlayhamPrices().catch(err =>
@@ -886,7 +886,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     let applied;
     try {
       applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplierOrderId);
-      void refreshAlayhamAccountSnapshot().catch(err =>
+      void refreshAlayhamAccountSnapshot(true).catch(err =>
         console.warn("AlayhamCell post-order balance refresh failed:", err.code || err.name || "Error")
       );
     } catch (err) {
@@ -1716,9 +1716,9 @@ function broadcastAlayhamAccountSnapshot(snapshot) {
   }
 }
 
-async function refreshAlayhamAccountSnapshot() {
+async function refreshAlayhamAccountSnapshot(force = false) {
   if (alayhamAccountRefreshPending) return alayhamAccountRefreshPending;
-  if (alayhamAccountSnapshot && Date.now() - alayhamAccountLastRefreshAt < 1200) return alayhamAccountSnapshot;
+  if (!force && alayhamAccountSnapshot && Date.now() - alayhamAccountLastRefreshAt < 1200) return alayhamAccountSnapshot;
   const pending = (async () => {
     const profile = await alayhamGet("/client/api/profile");
     const balance = extractAlayhamBalance(profile);
@@ -1965,8 +1965,9 @@ async function readCatalogFile(kind) {
 }
 async function writeCatalogFile(kind, payload, expectedSha = null) {
   const path = catalogFilePath(kind);
+  const enforceExpectedSha = arguments.length >= 3;
   const current = await readCatalogFile(kind);
-  if (expectedSha !== null && current.sha !== expectedSha) {
+  if (enforceExpectedSha && current.sha !== expectedSha) {
     const error = new Error("تغير ملف الكتالوج أثناء العملية؛ أعد تحميل القائمة وحاول مجدداً.");
     error.statusCode = 409;
     throw error;

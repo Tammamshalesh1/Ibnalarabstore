@@ -278,7 +278,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
                   </tr>)}</tbody></table></div>
                 <div className="service-actions">
                   <button type="button" className="secondary small" disabled={currentPage <= 1} onClick={() => setPageByCategory(current => ({ ...current, [name]: Math.max(1, currentPage - 1) }))}>السابقة</button>
-                  <span className="muted">صفحة {currentPage} من {pages} — {visible.length} من {rows.length}</span>
+                  {Array.from({ length: pages }, (_, index) => index + 1).map(pageNumber =>
+                    <button type="button" className={pageNumber === currentPage ? "small" : "secondary small"} key={pageNumber} aria-current={pageNumber === currentPage ? "page" : undefined} onClick={() => setPageByCategory(current => ({ ...current, [name]: pageNumber }))}>{pageNumber}</button>
+                  )}
+                  <span className="muted">{visible.length} من {rows.length} منتج</span>
                   <button type="button" className="secondary small" disabled={currentPage >= pages} onClick={() => setPageByCategory(current => ({ ...current, [name]: Math.min(pages, currentPage + 1) }))}>التالية</button>
                 </div>
               </>;
@@ -298,7 +301,9 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         </tbody></table></div>
         {reviewProducts.length > PAGE_SIZE && <div className="service-actions">
           <button type="button" className="secondary small" disabled={reviewPage <= 1} onClick={() => setReviewPage(v => Math.max(1, v - 1))}>السابقة</button>
-          <span className="muted">صفحة {reviewPage} من {Math.ceil(reviewProducts.length / PAGE_SIZE)} — 15 منتجاً كحد أقصى</span>
+          {Array.from({ length: Math.ceil(reviewProducts.length / PAGE_SIZE) }, (_, index) => index + 1).map(pageNumber =>
+            <button type="button" className={pageNumber === reviewPage ? "small" : "secondary small"} key={pageNumber} aria-current={pageNumber === reviewPage ? "page" : undefined} onClick={() => setReviewPage(pageNumber)}>{pageNumber}</button>
+          )}
           <button type="button" className="secondary small" disabled={reviewPage >= Math.ceil(reviewProducts.length / PAGE_SIZE)} onClick={() => setReviewPage(v => Math.min(Math.ceil(reviewProducts.length / PAGE_SIZE), v + 1))}>التالية</button>
         </div>}
         <label>نسبة الربح عند الاعتماد (%)<input type="number" min="0" max="500" step="0.01" value={profitPercent} onChange={e => setProfitPercent(e.target.value)} /></label>

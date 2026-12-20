@@ -571,6 +571,44 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(uncertainWallet.get("balances.TRY"), 500);
     assert.equal(uncertainWallet.get("reservedBalances.TRY"), 106);
 
+    const rejectedCustomer = await createAuthToken();
+    await seedCustomer(rejectedCustomer, 500);
+    const rejectedRequestId = randomUUID();
+    const rejectedCreate = await postOrder(rejectedCustomer, {
+      requestId: rejectedRequestId,
+      serviceId: yaahlanServiceId,
+      quantity: 1000,
+      target: "YA-USER-WRONG-ID"
+    });
+    assert.equal(rejectedCreate.status, 200);
+    const rejectedClaimResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + rejectedRequestId + "/claim", {
+      method: "POST", headers: agentHeaders, body: JSON.stringify({})
+    });
+    const rejectedClaim = await rejectedClaimResponse.json();
+    assert.equal(rejectedClaimResponse.status, 200);
+    const rejectedStartResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + rejectedRequestId + "/start", {
+      method: "POST", headers: agentHeaders, body: JSON.stringify({ claimToken: rejectedClaim.claimToken })
+    });
+    assert.equal(rejectedStartResponse.status, 200);
+    const rejectedResultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + rejectedRequestId + "/result", {
+      method: "POST", headers: agentHeaders,
+      body: JSON.stringify({ claimToken: rejectedClaim.claimToken, outcome: "rejected", detail: "explicit invalid user ID" })
+    });
+    assert.equal(rejectedResultResponse.status, 200);
+    const [rejectedOrder, rejectedQueue, rejectedWallet] = await Promise.all([
+      testDb.collection("orders").doc(rejectedRequestId).get(),
+      testDb.collection("phoneTopupQueue").doc(rejectedRequestId).get(),
+      testDb.collection("wallets").doc(rejectedCustomer.uid).get()
+    ]);
+    assert.equal(rejectedOrder.get("status"), "rejected");
+    assert.equal(rejectedOrder.get("reservationStatus"), "released");
+    assert.equal(rejectedOrder.get("phoneCustomerReply"), "تعذر الشحن، تحقق من الآيدي الصحيح.");
+    assert.equal(rejectedOrder.get("phoneProofAvailable"), false);
+    assert.equal(rejectedQueue.get("status"), "rejected");
+    assert.equal(rejectedWallet.get("balances.TRY"), 500, "Wrong-ID rejection must not debit the customer.");
+    assert.equal(rejectedWallet.get("reservedBalances.TRY"), 0, "Wrong-ID rejection must release the reservation.");
+    assert.equal((await testDb.collection("phoneTopupProofs").doc(rejectedRequestId).get()).exists, false);
+
     // No ALAYHAMCELL_API_TOKEN is present in the child process. The route must
     // preserve the reservation as unknown without making any supplier request.
     assert.equal(process.env.ALAYHAMCELL_API_TOKEN, undefined);

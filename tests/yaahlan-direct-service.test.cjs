@@ -2,7 +2,16 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { SERVICE_ID, INTERNAL_NAME, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder } = require("../yaahlan-direct-service.cjs");
+const { SERVICE_ID, INTERNAL_NAME, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isInvalidYaahlanUserIdMessage } = require("../yaahlan-direct-service.cjs");
+
+test("recognizes only explicit invalid Yaahlan user-ID errors", () => {
+  for (const message of ["المعرّف غير صحيح", "الآيدي غير صحيح", "مستخدم غير موجود", "Invalid user ID", "User not found", "recipient not found"]) {
+    assert.equal(isInvalidYaahlanUserIdMessage(message), true, message);
+  }
+  for (const message of ["فشل التحويل", "حدث خطأ", "رصيد غير كاف", "Network error", "غير صالح", "تعذر الاتصال"]) {
+    assert.equal(isInvalidYaahlanUserIdMessage(message), false, message);
+  }
+});
 
 test("defines a dedicated non-supplier Yaahlan service with a unique internal identity", () => {
   const entry = buildYaahlanServiceEntry();

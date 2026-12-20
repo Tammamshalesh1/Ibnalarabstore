@@ -27,7 +27,7 @@ Configure these environment variables outside the repository:
 
 Run `npm run agent:yaahlan:dry-run` to verify the phone screen without reading the order queue or sending a transfer. Run `npm run agent:yaahlan` to poll and execute queued orders after the backend secret is configured.
 
-The agent checks the merchant diamond balance before claiming an order. If the balance is insufficient, the order stays queued and the customer reservation stays held. Once execution has started, an ambiguous result is marked `uncertain` and is never automatically retried, preventing duplicate transfers. Resolve uncertain orders manually after checking the phone's transfer history.
+The agent checks the merchant diamond balance before claiming an order. If the balance is insufficient, the order stays queued and the customer reservation stays held. Once execution has started, an ambiguous result is marked `uncertain` and is never automatically retried, preventing duplicate transfers. Only an explicit app error stating that the user ID is invalid or the user/recipient does not exist is classified as `rejected`; that releases the reserved wallet amount and shows the customer exactly `تعذر الشحن، تحقق من الآيدي الصحيح.`. Generic errors, insufficient balance, network failures, and unclear messages remain `uncertain` and do not accuse the customer of entering a wrong ID. Resolve uncertain orders manually after checking the phone's transfer history.
 
 Do not commit the agent token. The service and agent are not active in the live store until this feature branch is reviewed, deployed, and the same secret is configured on the backend and laptop.
 

@@ -403,7 +403,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           reservationStatus: settlement.reservationStatus,
           phoneExecutionStatus: outcome,
           phoneExecutionDetail: detail || (outcome === "completed" ? "تم تأكيد نجاح التحويل من الهاتف." : "فشل التحويل وتم تحرير المبلغ المحجوز."),
-          ...(outcome === "completed" ? { phoneCustomerReply: "تم الشحن بنجاح", phoneProofAvailable: true } : {}),
+          ...(outcome === "completed" ? { phoneCustomerReply: "تم الشحن بنجاح", phoneProofAvailable: true } : { phoneCustomerReply: "تعذر الشحن، تحقق من الآيدي الصحيح.", phoneProofAvailable: false }),
           phoneExecutionFinishedAt: admin.firestore.FieldValue.serverTimestamp(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp()
         });
@@ -456,7 +456,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           title: outcome === "completed" ? "تم الشحن بنجاح" : "تعذر شحن الماسات",
           message: outcome === "completed"
             ? "تم الشحن بنجاح"
-            : "لم ينجح تحويل الماسات، وتم تحرير المبلغ المحجوز إلى محفظتك.",
+            : "تعذر الشحن، تحقق من الآيدي الصحيح.",
           kind: outcome === "completed" ? "order_completed" : "order_rejected",
           read: false,
           createdAt: admin.firestore.FieldValue.serverTimestamp()
@@ -470,7 +470,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       if (applied?.userId && !applied.uncertain && !applied.duplicate) {
         await sendPushToUser(applied.userId, {
           title: applied.status === "completed" ? "ابن العرب ستور" : "تعذر شحن الماسات",
-          body: applied.status === "completed" ? "تم الشحن بنجاح" : "تعذر الشحن وتم تحرير المبلغ إلى محفظتك.",
+          body: applied.status === "completed" ? "تم الشحن بنجاح" : "تعذر الشحن، تحقق من الآيدي الصحيح.",
           kind: "order",
           orderId
         }, "yaahlan-phone-order:" + orderId + ":" + applied.status).catch(err =>

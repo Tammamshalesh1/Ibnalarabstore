@@ -34,6 +34,13 @@ function buildYaahlanServiceEntry() {
   return { id: SERVICE_ID, privateService, publicService };
 }
 
+function isInvalidYaahlanUserIdMessage(value) {
+  const message = String(value || "").normalize("NFKC").toLowerCase()
+    .replace(/[ًٌٍَُِّْـ]/g, "").replace(/[إأآ]/g, "ا")
+    .replace(/[يى]/g, "ي").replace(/[\s،,:;.!؟?_-]+/g, " ").trim();
+  return /(?:المعرف|معرف|الايدي|ايدي|اي دي|id|user id) (?:(?:التحويل|المستخدم|العميل) )?(?:غير صحيح|خاطئ|غير صالح|invalid|incorrect)|(?:user )?id is (?:invalid|incorrect)|(?:invalid|incorrect) (?:user )?id|user (?:not found|does not exist)|recipient (?:not found|does not exist)|لا يوجد مستخدم|مستخدم غير موجود|المستخدم غير موجود/.test(message);
+}
+
 function validateYaahlanOrder({ quantity, target } = {}) {
   const parsedQuantity = Number(quantity);
   if (!Number.isSafeInteger(parsedQuantity) || parsedQuantity < 1000 || parsedQuantity > 1000000000) {
@@ -46,4 +53,4 @@ function validateYaahlanOrder({ quantity, target } = {}) {
   return { quantity: parsedQuantity, target: userId };
 }
 
-module.exports = { INTERNAL_NAME, SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder };
+module.exports = { INTERNAL_NAME, SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isInvalidYaahlanUserIdMessage };

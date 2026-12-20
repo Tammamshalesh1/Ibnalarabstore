@@ -1,6 +1,7 @@
 "use strict";
 
 const { execFileSync } = require("child_process");
+const { isInvalidYaahlanUserIdMessage } = require("./yaahlan-direct-service.cjs");
 
 const ADB = process.env.ADB_PATH || "C:\\USB_ADB78780\\adb.exe";
 const API_RAW = String(process.env.YAAHLAN_PHONE_AGENT_API || "https://ibnalarabstore-telegram.onrender.com");
@@ -224,7 +225,7 @@ async function processOrder(item) {
   const proofHasTargetAndQuantity = visibleText.includes(target) && normalizedVisibleText.includes(String(quantity));
   const changedByExactAmount = Number.isSafeInteger(afterBalance) && screen.balance - afterBalance === quantity;
   const successText = /تم التحويل|تم الإرسال|اكتمل التحويل|successful|success/i.test(visibleText);
-  const failureText = /فشل التحويل|تعذر التحويل|معرّف غير صحيح|مستخدم غير موجود|رصيد غير كاف|غير صالح|حدث خطأ|failed|error/i.test(visibleText);
+  const invalidUserId = isInvalidYaahlanUserIdMessage(visibleText);
   let outcome = "uncertain";
   let detail = "لم يظهر تأكيد قاطع لنجاح التحويل أو فشله؛ تم إيقاف إعادة الإرسال للمراجعة.";
   let proofImageBase64 = "";
@@ -240,9 +241,9 @@ async function processOrder(item) {
   } else if ((changedByExactAmount || successText) && !proofHasTargetAndQuantity) {
     outcome = "uncertain";
     detail = "تأكد التحويل لكن شاشة النتيجة لا تعرض معرّف العميل والكمية معاً لإثباتهما؛ يلزم التحقق اليدوي دون إعادة الإرسال.";
-  } else if (failureText && afterBalance === screen.balance) {
+  } else if (invalidUserId && afterBalance === screen.balance) {
     outcome = "rejected";
-    detail = visibleText.slice(-260);
+    detail = "رفض تطبيق ياأهلان المعرّف المدخل باعتباره غير صحيح: " + visibleText.slice(-220);
   }
   await request("/api/phone-agent/orders/" + encodeURIComponent(item.orderId) + "/result", {
     claimToken: claimed.claimToken, outcome, detail,

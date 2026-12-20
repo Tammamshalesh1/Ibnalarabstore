@@ -5,6 +5,15 @@ const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
 const { generateKeyPairSync, randomUUID } = require("node:crypto");
 const admin = require("firebase-admin");
+const { stableServiceId } = require("../approved-catalog");
+
+const serviceIds = {
+  main: stableServiceId("emulator-only-product"),
+  eightPercent: stableServiceId("eight-percent-product"),
+  precision: stableServiceId("precision-product"),
+  underfunded: stableServiceId("underfunded-product"),
+  numericPlayer: stableServiceId("numeric-player-id-product")
+};
 
 const projectId = process.env.GCLOUD_PROJECT || "";
 const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST || "";
@@ -19,28 +28,6 @@ let serverProcess;
 let testDb;
 let testApp;
 let serverOutput = "";
-
-function makeService(overrides = {}) {
-  return {
-    name: "Integration test service",
-    provider: "alayhamcell",
-    enabled: true,
-    supplierAvailable: true,
-    supplierUnavailable: false,
-    supplierOrderable: true,
-    supplierProductId: "emulator-only-product",
-    supplierProductType: "package",
-    supplierParams: [],
-    supplierQtyValues: [1, 2],
-    packageQuantity: 1,
-    price: 600,
-    supplierPrice: "400",
-    currency: "TRY",
-    minimumOrderAmount: 1,
-    serviceFee: 0,
-    ...overrides
-  };
-}
 
 async function createAuthToken() {
   const response = await fetch(
@@ -131,8 +118,8 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
       TELEGRAM_BOT_TOKEN: "",
       TELEGRAM_CHAT_ID: "",
       ALAYHAMCELL_API_TOKEN: "",
-      GITHUB_CATALOG_TOKEN: "",
-      APPROVED_CATALOG_MODE_ENABLED: "false"
+      GITHUB_CATALOG_TOKEN: "test-token",
+      NODE_OPTIONS: [process.env.NODE_OPTIONS, "--require=" + require.resolve("./mock-catalog-github.cjs")].filter(Boolean).join(" ")
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -148,7 +135,15 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const customer = await createAuthToken();
     await seedCustomer(customer, 5000);
     await testDb.collection("users").doc(customer.uid).update({ customMarkupPercent: 20 });
-    await testDb.collection("services").doc("http-test-service").set(makeService());
+
+    const catalogResponse = await fetch(baseUrl + "/api/store/services");
+    const catalogResult = await catalogResponse.json();
+    assert.equal(catalogResponse.status, 200);
+    assert.equal(catalogResult.ok, true);
+    const publicMainProduct = catalogResult.data.find(item => item.id === serviceIds.main);
+    assert.ok(publicMainProduct, "approved JSON product should be served to the storefront");
+    assert.equal("supplierProductId" in publicMainProduct, false);
+    assert.equal("supplierPrice" in publicMainProduct, false);
 
     const unauthenticated = await fetch(baseUrl + "/api/store/orders", {
       method: "POST",
@@ -160,7 +155,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const requestId = randomUUID();
     const first = await postOrder(customer, {
       requestId,
-      serviceId: "http-test-service",
+      serviceId: serviceIds.main,
       quantity: 1,
       target: "EMULATOR-PLAYER-001"
     });
@@ -196,7 +191,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     await new Promise(resolve => setTimeout(resolve, 1000));
     const duplicate = await postOrder(customer, {
       requestId,
-      serviceId: "http-test-service",
+      serviceId: serviceIds.main,
       quantity: 1,
       target: "EMULATOR-PLAYER-001"
     });
@@ -209,11 +204,11 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     // A distinct request for the same service is accepted while the first order
     // remains unresolved; the old service-level lock must not block it.
     await new Promise(resolve => setTimeout(resolve, 1000));
-    await testDb.collection("users").doc(customer.uid).update({ customServiceMarkupPercents: { "http-test-service": 30 } });
+    await testDb.collection("users").doc(customer.uid).update({ customServiceMarkupPercents: { [serviceIds.main]: 30 } });
     const nextRequestId = randomUUID();
     const nextRequest = await postOrder(customer, {
       requestId: nextRequestId,
-      serviceId: "http-test-service",
+      serviceId: serviceIds.main,
       quantity: 2,
       target: "EMULATOR-PLAYER-002"
     });
@@ -229,15 +224,10 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const eightPercentCustomer = await createAuthToken();
     await seedCustomer(eightPercentCustomer, 1000);
     await testDb.collection("users").doc(eightPercentCustomer.uid).update({ customMarkupPercent: 8 });
-    await testDb.collection("services").doc("eight-percent-service").set(makeService({
-      price: 110,
-      supplierPrice: "100",
-      minimumOrderAmount: 1
-    }));
     const eightPercentRequestId = randomUUID();
     const eightPercentResponse = await postOrder(eightPercentCustomer, {
       requestId: eightPercentRequestId,
-      serviceId: "eight-percent-service",
+      serviceId: serviceIds.eightPercent,
       quantity: 1,
       target: "EMULATOR-PLAYER-008"
     });
@@ -257,17 +247,10 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const precisionCustomer = await createAuthToken();
     await seedCustomer(precisionCustomer, 1000);
     await testDb.collection("users").doc(precisionCustomer.uid).update({ customMarkupPercent: 10 });
-    await testDb.collection("services").doc("precision-service").set(makeService({
-      price: "0.0060280166284580011",
-      supplierPrice: "0.005480015116780001",
-      supplierQtyValues: { min: 1, max: 100000 },
-      packageQuantity: 1,
-      minimumOrderAmount: 1
-    }));
     const precisionRequestId = randomUUID();
     const precisionResponse = await postOrder(precisionCustomer, {
       requestId: precisionRequestId,
-      serviceId: "precision-service",
+      serviceId: serviceIds.precision,
       quantity: 100000,
       target: "EMULATOR-PRECISION-001"
     });
@@ -286,11 +269,10 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     const poorCustomer = await createAuthToken();
     await seedCustomer(poorCustomer, 10);
-    await testDb.collection("services").doc("underfunded-service").set(makeService());
     const poorRequestId = randomUUID();
     const underfunded = await postOrder(poorCustomer, {
       requestId: poorRequestId,
-      serviceId: "underfunded-service",
+      serviceId: serviceIds.underfunded,
       quantity: 1,
       target: "EMULATOR-PLAYER-002"
     });
@@ -302,11 +284,10 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     // AlayhamCell playerId must be numeric; verify the local route accepts a numeric ID.
     await new Promise(resolve => setTimeout(resolve, 1000));
-    await testDb.collection("services").doc("numeric-player-id-service").set(makeService({ supplierParams: ["playerId"] }));
     const numericPlayerRequestId = randomUUID();
     const numericPlayerResponse = await postOrder(customer, {
       requestId: numericPlayerRequestId,
-      serviceId: "numeric-player-id-service",
+      serviceId: serviceIds.numericPlayer,
       quantity: 1,
       target: "",
       supplierParams: { playerId: "1720501" }

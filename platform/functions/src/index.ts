@@ -87,26 +87,6 @@ export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (r
   return { ok: true };
 });
 
-export const adminSetUserServicePrice = onCall({ region: "europe-west3" }, async (request) => {
-  await requireAdmin(request.auth?.uid);
-  const uid = String(request.data?.uid || "");
-  const serviceId = String(request.data?.serviceId || "");
-  const price = request.data?.price === null ? null : Number(request.data?.price);
-  if (!uid || !serviceId || (price !== null && (!Number.isFinite(price) || price <= 0 || price > 100000000))) {
-    throw new HttpsError("invalid-argument", "بيانات السعر الخاص غير صحيحة.");
-  }
-  const userRef = db.collection("users").doc(uid);
-  const serviceRef = db.collection("services").doc(serviceId);
-  const [userSnap, serviceSnap] = await Promise.all([userRef.get(), serviceRef.get()]);
-  if (!userSnap.exists) throw new HttpsError("not-found", "المستخدم غير موجود.");
-  if (!serviceSnap.exists) throw new HttpsError("not-found", "الخدمة غير موجودة.");
-  const customPrices = { ...(userSnap.data()?.customPrices || {}) } as Record<string, number>;
-  if (price === null) delete customPrices[serviceId];
-  else customPrices[serviceId] = price;
-  await userRef.update({ customPrices, updatedAt: FieldValue.serverTimestamp() });
-  return { ok: true };
-});
-
 export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (request) => {
   await requireAdmin(request.auth?.uid);
   const requestId = String(request.data?.requestId || "");

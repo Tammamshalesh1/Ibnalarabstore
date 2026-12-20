@@ -1,6 +1,6 @@
 import { planOrderSettlement } from "../../shared/order-lifecycle.mjs";
-import { calculateOrderPricing, calculateServicePackagePrice } from "../../shared/pricing-core.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { calculateOrderPricing } from "../../shared/pricing-core.mjs";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
@@ -11,7 +11,7 @@ import ApprovedAlayhamCatalog from "./ApprovedAlayhamCatalog";
 import StoreCategoryManagement from "./StoreCategoryManagement";
 import {
   addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction, writeBatch
+  serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction
 } from "firebase/firestore";
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number>; customMarkupPercent?: number; customServiceMarkupPercents?: Record<string, number> };
@@ -19,18 +19,13 @@ type Profile = { uid: string; accountNumber?: number; email: string; displayName
 // Artwork is generated locally; no remote image catalog is fetched.
 
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean; pricePending?: boolean; supplierPriceReady?: boolean };
-type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; supplierReply?: string[]; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
+type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; supplierProductId?: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; supplierReply?: string[]; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; receiptImageDataUrl?: string; walletDepositRate?: { usdFrom: number; usdToTry: number; sypFrom: number; sypToTry: number }; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; serviceName?: string; displayId?: number | string; balanceBefore?: number; balanceAfter?: number; debtBefore?: number; debtAfter?: number; amountAppliedToDebt?: number; relatedRequestId?: string; relatedOrderId?: string; createdAt?: any };
 type UserNotification = { id: string; title: string; message: string; kind: string; read?: boolean; createdAt?: any };
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
-type CategoryImages = Record<string, string>;
-const CATALOG_OPERATIONS_PAUSED = true;
-// Separate build-time opt-in for the approved private catalog; does not unpause admin imports or sync.
-const APPROVED_CATALOG_MODE_ENABLED = import.meta.env.VITE_APPROVED_CATALOG_MODE_ENABLED === "true";
-const CATALOG_PAUSED_MESSAGE = "استيراد الخدمات ومزامنتها متوقفان بأمان حتى يطلب المالك إعادة تشغيلهما. لم يتم تغيير بيانات المورد المحفوظة.";
-const PROTECTED_AUDIT_COLLECTIONS = ["orders", "users", "wallets", "depositRequests", "walletTransactions", "supplierCatalogStaging", "settings", "adminSettings", "announcements", "publicStats", "counters", "counterMetadata"];
+
 
 // All artwork is generated locally as SVG data URLs. No remote image hosts or image API calls.
 const escapeSvgText = (value: string) => value.replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char] || char));
@@ -312,15 +307,9 @@ const convertWalletCurrencyAmount = (amount: number, from: string, to: string, r
 const orderDateKey = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(date) : ""; } catch { return ""; } };
 const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
-const mainStoreCategories = ["شحن الألعاب", "الاتصالات وشحن الرصيد", "البطاقات والمتاجر الرقمية", "الاشتراكات والتطبيقات", "المحافظ والمدفوعات الإلكترونية", "خدمات السوشيال ميديا", "تطبيقات الدردشة"];
 const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string; provider?: string }) => {
-  // Supplier categories are authoritative only in approved-catalog mode.
-  // Keep the legacy category mapping unchanged when that mode is not enabled.
-  if (APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell") {
-    return String(service.storeCategory ?? service.category ?? "");
-  }
   const storedCategory = String(service.storeCategory || "").trim();
-  if (storedCategory && (service.provider !== "alayhamcell" || mainStoreCategories.includes(storedCategory))) return storedCategory;
+  if (storedCategory) return storedCategory;
   const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
   if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
@@ -394,12 +383,6 @@ export default function App() {
   const [globalSearch, setGlobalSearch] = useState("");
   const [selectedSearchApp, setSelectedSearchApp] = useState("");
   const [services, setServices] = useState<Service[]>([]);
-  const [servicesPageCursor, setServicesPageCursor] = useState<string | null>(null);
-  const [servicesHasMore, setServicesHasMore] = useState(false);
-  const [servicesLoading, setServicesLoading] = useState(false);
-  const [servicesDeletionPreflight, setServicesDeletionPreflight] = useState<{ projectId: string; servicesCount: number; protectedCounts: Record<string, number> } | null>(null);
-  const [servicesDeletionBusy, setServicesDeletionBusy] = useState(false);
-  const [servicesDeletionResult, setServicesDeletionResult] = useState<{ deletedServices: number; protectedCountsBefore: Record<string, number>; protectedCountsAfter: Record<string, number>; protectedCountsUnchanged: boolean } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderCheckBusyId, setOrderCheckBusyId] = useState<string | null>(null);
   const [manualOrderCheckBusy, setManualOrderCheckBusy] = useState(false);
@@ -407,67 +390,23 @@ export default function App() {
   const [selected, setSelected] = useState("");
   const [orderModalOpen, setOrderModalOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState("");
-  const [categoryImages, setCategoryImages] = useState<CategoryImages>({});
   const [target, setTarget] = useState("");
   const [supplierParamValues, setSupplierParamValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"services" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "apiPricing" | "alayhamcellCatalog" | "categories" | "store" | "walletRates">("services");
+  const [adminTab, setAdminTab] = useState<"orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "alayhamcellCatalog" | "categories" | "store" | "walletRates">("alayhamcellCatalog");
   const [desktopLayout, setDesktopLayout] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 760px)").matches);
   const isAdminStorefrontMode = profile?.role === "admin" && adminTab === "store";
-  const [apiMarkupPercent, setApiMarkupPercent] = useState("20");
-  const [apiServiceMarkupOverrides, setApiServiceMarkupOverrides] = useState<Record<string, string>>({});
-  const [allowApiForMappedServices, setAllowApiForMappedServices] = useState(false);
-  const [supplierApiEnabled, setSupplierApiEnabled] = useState(false);
-  const [supplierApiEndpoints, setSupplierApiEndpoints] = useState<Record<string, string>>({ catalog: "", balance: "", submitOrder: "", orderStatus: "", cancelOrder: "", accountInfo: "" });
   const [orderDateFrom, setOrderDateFrom] = useState(() => istanbulDayKey());
   const [orderDateTo, setOrderDateTo] = useState(() => istanbulDayKey());
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [orderSourceFilter, setOrderSourceFilter] = useState("all");
-  const [apiPricingUpdatedAt, setApiPricingUpdatedAt] = useState<any>(null);
-  const [alayhamcellBusy, setAlayhamcellBusy] = useState(false);
-  const [alayhamcellCurrency, setAlayhamcellCurrency] = useState("TRY");
-  const [alayhamcellProfile, setAlayhamcellProfile] = useState<any>(null);
-  const [alayhamcellError, setAlayhamcellError] = useState("");
-  const [alayhamcellNotice, setAlayhamcellNotice] = useState("");
 
   const [exchangeRates, setExchangeRates] = useState<{usdToTry:number;usdToSyp:number;updatedAt?:any;updatedBy?:string}|null>(null);
   const [rateTry, setRateTry] = useState("40");
   const [rateSyp, setRateSyp] = useState("12000");
-  const [newName, setNewName] = useState("");
-  const [walletRateUsdFrom, setWalletRateUsdFrom] = useState("164");
-  const [walletRateUsdTo, setWalletRateUsdTo] = useState("8190");
-  const [walletRateSypFrom, setWalletRateSypFrom] = useState("30000");
-  const [walletRateSypTo, setWalletRateSypTo] = useState("9080");
-  const [newCategory, setNewCategory] = useState("شحن ألعاب");
-  const [newPrice, setNewPrice] = useState("0");
-  const [newPackageQuantity, setNewPackageQuantity] = useState("500");
-  const [newCurrency, setNewCurrency] = useState("TRY");
-  const [editingService, setEditingService] = useState<string | null>(null);
-  const [adminCategoryFilter, setAdminCategoryFilter] = useState("الكل");
-  const [adminCategoryModal, setAdminCategoryModal] = useState<string | null>(null);
-  const [selectedAdminServiceIds, setSelectedAdminServiceIds] = useState<string[]>([]);
-  const [moveServicesToCategory, setMoveServicesToCategory] = useState(mainStoreCategories[0]);
-  const [categoryRenameBase, setCategoryRenameBase] = useState(mainStoreCategories[0]);
-  const [categoryRenameValue, setCategoryRenameValue] = useState("");
-  const [storeCategoryNames, setStoreCategoryNames] = useState<Record<string, string>>({});
-  const [customStoreCategories, setCustomStoreCategories] = useState<string[]>([]);
-  const [hiddenStoreCategories, setHiddenStoreCategories] = useState<string[]>([]);
-  const [storeCategoryOrder, setStoreCategoryOrder] = useState<string[]>([]);
-  const [newStoreCategoryName, setNewStoreCategoryName] = useState("");
-  const [deleteCategoryTarget, setDeleteCategoryTarget] = useState(mainStoreCategories[0]);
   const [favoriteServiceIds, setFavoriteServiceIds] = useState<string[]>([]);
-  const [adminServiceModalId, setAdminServiceModalId] = useState<string | null>(null);
-  const [editName, setEditName] = useState("");
-  const [editCategory, setEditCategory] = useState("شحن ألعاب");
-  const [editPackageQuantity, setEditPackageQuantity] = useState("500");
-  const [editPrice, setEditPrice] = useState("0");
-  const [editCurrency, setEditCurrency] = useState("TRY");
-  const [newEstimatedTime, setNewEstimatedTime] = useState("");
-  const [newRefundPolicy, setNewRefundPolicy] = useState("");
-  const [editEstimatedTime, setEditEstimatedTime] = useState("");
-  const [editRefundPolicy, setEditRefundPolicy] = useState("");
   const [walletData, setWalletData] = useState<Wallet>({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 } });
   const [depositRequests, setDepositRequests] = useState<DepositRequest[]>([]);
   const [customerOrdersPage, setCustomerOrdersPage] = useState(1);
@@ -557,31 +496,6 @@ export default function App() {
       setStoreGreeting("مساء الخير" + greetingName + " 🌙 سعداء بزيارتك لمتجر ابن العرب، نتمنى لك أمسية سعيدة وتجربة تسوق ممتعة.");
     }
   }, [user?.uid, profile?.role, profile?.displayName, profile?.customerName, profile?.surname, customerPage]);
-  useEffect(() => {
-    if (profile?.role !== "admin") return;
-    const applyApiPricingData = (data: Record<string, any>) => {
-      const margin = Number(data.defaultMarkupPercent);
-      setApiMarkupPercent(String(Number.isFinite(margin) && margin >= 0 && margin <= 500 ? margin : 20));
-      setAllowApiForMappedServices(data.allowApiForMappedServices === true);
-      setSupplierApiEnabled(data.supplierApiEnabled === true);
-      const savedEndpoints = data.supplierApiEndpoints && typeof data.supplierApiEndpoints === "object" ? data.supplierApiEndpoints : {};
-      setSupplierApiEndpoints({ catalog: String(savedEndpoints.catalog || ""), balance: String(savedEndpoints.balance || ""), submitOrder: String(savedEndpoints.submitOrder || ""), orderStatus: String(savedEndpoints.orderStatus || ""), cancelOrder: String(savedEndpoints.cancelOrder || ""), accountInfo: String(savedEndpoints.accountInfo || "") });
-      const overrides = data.serviceMarkupPercentages && typeof data.serviceMarkupPercentages === "object" ? data.serviceMarkupPercentages : {};
-      setApiServiceMarkupOverrides(Object.fromEntries(Object.entries(overrides).map(([id, value]) => [id, String(value)])));
-      setApiPricingUpdatedAt(data.updatedAt ?? null);
-    };
-    return onSnapshot(doc(db, "adminSettings", "apiPricing"), snap => {
-      if (snap.exists()) {
-        applyApiPricingData(snap.data());
-        return;
-      }
-      // Preserve the existing supplier configuration without exposing it to customers.
-      getDoc(doc(db, "settings", "apiPricing")).then(legacy => {
-        if (legacy.exists()) applyApiPricingData(legacy.data());
-      }).catch(e => console.warn("تعذر تحميل إعدادات API القديمة:", e.message));
-    }, e => console.warn("تعذر تحميل إعدادات تسعير API:", e.message));
-  }, [profile?.role]);
-
   // These public, low-change documents are fetched once per page session instead
   // of holding global snapshot listeners open for every visitor.
   useEffect(() => {
@@ -725,21 +639,6 @@ export default function App() {
     const isAdmin = profile.role === "admin";
     const cleanups: Array<() => void> = [];
 
-    // Admin catalog writes remain paused independently of the customer approved-catalog read path.
-    if (!APPROVED_CATALOG_MODE_ENABLED && (isAdmin || customerPage === "home" || customerPage === "favorites")) {
-      cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
-        setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
-        e => setError("تعذر تحميل صور الأقسام: " + e.message)));
-    }
-    if (!APPROVED_CATALOG_MODE_ENABLED) {
-      cleanups.push(onSnapshot(doc(db, "settings", "storeCategories"), snap => {
-        const data = snap.exists() ? snap.data() : {};
-        setStoreCategoryNames(data.names || {});
-        setCustomStoreCategories(Array.isArray(data.custom) ? data.custom.filter((v: any) => typeof v === "string" && v.trim()) : []);
-        setHiddenStoreCategories(Array.isArray(data.hidden) ? data.hidden.filter((v: any) => typeof v === "string") : []);
-        setStoreCategoryOrder(Array.isArray(data.order) ? data.order.filter((v: any) => typeof v === "string") : []);
-      }, e => setError("تعذر تحميل إعدادات الأقسام: " + e.message)));
-    }
     const customerStorefrontActive = !isAdmin || isAdminStorefrontMode;
     if (customerStorefrontActive && (customerPage === "home" || customerPage === "favorites")) {
       cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "favorites"), limit(100)), snap =>
@@ -790,104 +689,89 @@ export default function App() {
     return () => cleanups.forEach(unsubscribe => unsubscribe());
   }, [user, profile?.role, customerPage, notificationOpen, isAdminStorefrontMode]);
 
-  // Keep the catalog loader separate from Firestore listeners. The adminTab
-  // dependency is required so the admin storefront loads when opened, without
-  // restarting unrelated Firestore subscriptions on every admin-tab change.
+  // The approved private GitHub JSON catalog is the only storefront source.
   useEffect(() => {
     if (!user || !profile) return;
     const isAdmin = profile.role === "admin";
     const storefrontOpen = isAdmin
-      ? adminTab === "store" || (APPROVED_CATALOG_MODE_ENABLED && adminTab === "services")
+      ? adminTab === "store"
       : customerPage === "home" || customerPage === "favorites";
-    if (!storefrontOpen || (CATALOG_OPERATIONS_PAUSED && !APPROVED_CATALOG_MODE_ENABLED)) return;
+    if (!storefrontOpen) return;
 
-    const cacheKey = "ibnalarabstore:public-services:v1";
-    const browserCacheTtlMs = 15 * 60_000;
     let active = true;
     let loading = false;
-    let hasLoadedServices = false;
-    let cachedAt = 0;
     let pricedCatalogRevision = "";
     let pricedCatalogStatusSignature = "";
     let pricedServices: Service[] | null = null;
     const controller = new AbortController();
-    try {
-      const raw = window.localStorage.getItem(cacheKey);
-      const saved = raw ? JSON.parse(raw) : null;
-      const cachedData = Array.isArray(saved) ? saved : saved?.data;
-      if (!APPROVED_CATALOG_MODE_ENABLED && Array.isArray(cachedData) && cachedData.length > 0) {
-        setServices(cachedData as Service[]);
-        hasLoadedServices = true;
-        cachedAt = Array.isArray(saved) ? 0 : Number(saved.savedAt || 0);
-      }
-    } catch (_) {}
 
     const loadPublicServices = async () => {
-      if (loading || (!APPROVED_CATALOG_MODE_ENABLED && hasLoadedServices && cachedAt > 0 &&
-          Date.now() - cachedAt < browserCacheTtlMs)) return;
+      if (loading) return;
       loading = true;
       try {
-        const response = await fetch((["127.0.0.1", "localhost"].includes(window.location.hostname)) ? "/__local_api/api/store/services" : "https://ibnalarabstore-telegram.onrender.com/api/store/services", {
+        const response = await fetch((["127.0.0.1", "localhost"].includes(window.location.hostname))
+          ? "/__local_api/api/store/services"
+          : "https://ibnalarabstore-telegram.onrender.com/api/store/services", {
           method: "GET", headers: { Accept: "application/json" }, signal: controller.signal
         });
         const result = await response.json();
-        if (!response.ok || result?.ok !== true || !Array.isArray(result.data) || result.paused === true) {
-          throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
+        if (!response.ok || result?.ok !== true || !Array.isArray(result.data)) {
+          throw new Error(result?.error || "تعذر تحميل الكتالوج المعتمد.");
         }
-        if (active && (result.data.length > 0 || !hasLoadedServices)) {
-          const publicCatalog = result.data as Service[];
-          let customerCatalog = publicCatalog.map(item => item.provider === "alayhamcell" ? { ...item, supplierPriceReady: false } : item);
-          // Publish and cache the public catalog before requesting account-specific prices.
-          // A pricing/auth/network failure must never hide valid categories and services.
-          if (active) {
-            setServices(customerCatalog);
-            hasLoadedServices = true;
-            cachedAt = Date.now();
-            try {
-              window.localStorage.setItem(cacheKey, JSON.stringify({ version: 1, savedAt: cachedAt, data: publicCatalog }));
-            } catch (_) {}
+
+        const publicCatalog = result.data as Service[];
+        let customerCatalog = publicCatalog.map(item => item.provider === "alayhamcell"
+          ? { ...item, supplierPriceReady: false }
+          : item);
+
+        // Show the approved public products immediately; customer-specific prices
+        // are applied only after the authenticated pricing endpoint verifies them.
+        if (active) setServices(customerCatalog);
+
+        const supplierProducts = publicCatalog.filter(item => item.provider === "alayhamcell");
+        const statusSignature = supplierProducts.map(item =>
+          item.id + ":" + (item.pricePending === true ? "pending" : "ready")
+        ).join("|");
+
+        if (supplierProducts.length && (
+          !pricedCatalogRevision ||
+          pricedCatalogRevision !== String(result.catalogRevision || "") ||
+          statusSignature !== pricedCatalogStatusSignature
+        )) {
+          const idToken = await user.getIdToken();
+          const pricingResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/prices", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + idToken,
+              "Content-Type": "application/json",
+              Accept: "application/json"
+            },
+            body: JSON.stringify({}),
+            signal: controller.signal
+          });
+          const pricingResult = await pricingResponse.json().catch(() => ({}));
+          if (!pricingResponse.ok || pricingResult?.ok !== true || !pricingResult.prices ||
+              String(pricingResult.catalogRevision || "") !== String(result.catalogRevision || "")) {
+            throw new Error(pricingResult?.error || "تعذر حساب أسعار الخدمات لهذا الحساب.");
           }
-          if (APPROVED_CATALOG_MODE_ENABLED) {
-            const supplierIds = publicCatalog.filter(item => item.provider === "alayhamcell").map(item => item.id);
-            const statusSignature = publicCatalog.filter(item => item.provider === "alayhamcell").map(item => item.id + ":" + (item.pricePending === true ? "pending" : "ready")).join("|");
-            if (supplierIds.length) {
-              if (!pricedCatalogRevision || pricedCatalogRevision !== String(result.catalogRevision || "") || statusSignature !== pricedCatalogStatusSignature) {
-                const idToken = await user.getIdToken();
-                const pricingResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/prices", {
-                  method: "POST",
-                  headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-                  body: JSON.stringify({}),
-                  signal: controller.signal
-                });
-                const pricingResult = await pricingResponse.json().catch(() => ({}));
-                if (!pricingResponse.ok || pricingResult?.ok !== true || !pricingResult.prices ||
-                    String(pricingResult.catalogRevision || "") !== String(result.catalogRevision || "")) {
-                  throw new Error(pricingResult?.error || "تعذر حساب أسعار الخدمات لهذا الحساب.");
-                }
-                pricedServices = publicCatalog.map(item => {
-                  if (item.provider !== "alayhamcell") return item;
-                  const price = pricingResult.prices[item.id];
-                  const ready = item.pricePending !== true && typeof price === "number" && Number.isFinite(price) && price > 0;
-                  return { ...item, ...(ready ? { price } : {}), supplierPriceReady: ready };
-                });
-                pricedCatalogRevision = String(result.catalogRevision || "");
-                pricedCatalogStatusSignature = statusSignature;
-              }
-              customerCatalog = pricedServices || customerCatalog;
-            }
-          }
+          pricedServices = publicCatalog.map(item => {
+            if (item.provider !== "alayhamcell") return item;
+            const price = pricingResult.prices[item.id];
+            const ready = item.pricePending !== true && typeof price === "number" && Number.isFinite(price) && price > 0;
+            return { ...item, ...(ready ? { price } : {}), supplierPriceReady: ready };
+          });
+          pricedCatalogRevision = String(result.catalogRevision || "");
+          pricedCatalogStatusSignature = statusSignature;
+        }
+
+        if (active) {
+          customerCatalog = pricedServices || customerCatalog;
           setServices(customerCatalog);
-          hasLoadedServices = true;
-          cachedAt = Date.now();
-          try {
-            // Persist only the public catalog, never customer-specific prices.
-            window.localStorage.setItem(cacheKey, JSON.stringify({ version: 1, savedAt: cachedAt, data: publicCatalog }));
-          } catch (_) {}
           if (result.stale !== true) setError("");
         }
       } catch (err: any) {
-        if (active && !hasLoadedServices && err?.name !== "AbortError") {
-          setError("تعذر تحميل كتالوج الخدمات حالياً. ستبقى آخر نسخة محفوظة متاحة عند توفرها.");
+        if (active && err?.name !== "AbortError") {
+          setError("تعذر تحميل الكتالوج المعتمد أو التحقق من سعر الخدمة. حاول تحديث الصفحة بعد قليل.");
         }
       } finally {
         loading = false;
@@ -895,8 +779,7 @@ export default function App() {
     };
 
     void loadPublicServices();
-    const refreshIntervalMs = APPROVED_CATALOG_MODE_ENABLED ? 60_000 : browserCacheTtlMs;
-    const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, refreshIntervalMs);
+    const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 60_000);
     return () => {
       active = false;
       controller.abort();
@@ -963,7 +846,7 @@ export default function App() {
     ? service.catalogVisible !== false && service.supplierAvailable !== false && service.supplierUnavailable !== true
     : (service.enabled || service.catalogVisible === true);
 
-  const categoryLabel = (category: string) => APPROVED_CATALOG_MODE_ENABLED ? category : storeCategoryNames[category] || category;
+  const categoryLabel = (category: string) => category;
   const catalogDerivedCategories = useMemo(() => {
     const seen = new Set<string>();
     for (const service of services) {
@@ -973,12 +856,7 @@ export default function App() {
     }
     return Array.from(seen).sort((a, b) => a.localeCompare(b, "ar"));
   }, [services]);
-  const storeCategories = useMemo(() => {
-    if (APPROVED_CATALOG_MODE_ENABLED) return catalogDerivedCategories;
-    const available = [...mainStoreCategories.filter(category => !hiddenStoreCategories.includes(category)), ...customStoreCategories.filter(category => !hiddenStoreCategories.includes(category) && !mainStoreCategories.includes(category))];
-    const ordered = storeCategoryOrder.filter(category => available.includes(category));
-    return [...ordered, ...available.filter(category => !ordered.includes(category))];
-  }, [catalogDerivedCategories, customStoreCategories, hiddenStoreCategories, storeCategoryOrder]);
+  const storeCategories = catalogDerivedCategories;
   const toggleFavorite = async (serviceId: string) => {
     if (!user || (profile?.role === "admin" && !isAdminStorefrontMode)) return;
     try {
@@ -986,75 +864,6 @@ export default function App() {
       if (favoriteServiceIds.includes(serviceId)) await deleteDoc(ref);
       else await setDoc(ref, { serviceId, createdAt: serverTimestamp() });
     } catch (err: any) { setError("تعذر تحديث المفضلة: " + (err?.message || "خطأ غير معروف")); }
-  };
-  const saveCategoryRename = async (event: any) => {
-    event.preventDefault();
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    const name = categoryRenameValue.trim();
-    if (!name) return;
-    setBusy(true);
-    try {
-      await setDoc(doc(db, "settings", "storeCategories"), { names: { ...storeCategoryNames, [categoryRenameBase]: name }, updatedAt: serverTimestamp() }, { merge: true });
-      setNotice("تم حفظ اسم القسم الجديد.");
-      setCategoryRenameValue("");
-    } catch (err: any) { setError("تعذر تعديل اسم القسم: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
-  };
-  const addStoreCategory = async (event: any) => {
-    event.preventDefault();
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    const name = newStoreCategoryName.trim();
-    if (!name || name.length > 60 || storeCategories.includes(name)) return;
-    setBusy(true);
-    try {
-      await setDoc(doc(db, "settings", "storeCategories"), { custom: [...customStoreCategories, name], hidden: hiddenStoreCategories.filter(value => value !== name), order: [...storeCategories, name], updatedAt: serverTimestamp() }, { merge: true });
-      setNewStoreCategoryName("");
-      setNotice("تمت إضافة القسم. يمكنك الآن نقل الخدمات إليه من إدارة الكتالوج.");
-    } catch (err: any) { setError("تعذرت إضافة القسم: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
-  };
-  const deleteStoreCategory = async () => {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    const target = deleteCategoryTarget;
-    if (!target || target === moveServicesToCategory) { setError("اختر قسماً آخر لنقل الخدمات إليه قبل حذف القسم."); return; }
-    const affected = services.filter(service => getMainServiceCategory(service) === target);
-    setBusy(true);
-    try {
-      for (let i = 0; i < affected.length; i += 400) {
-        const batch = writeBatch(db);
-        affected.slice(i, i + 400).forEach(service => batch.update(doc(db, "services", service.id), { storeCategory: moveServicesToCategory, updatedAt: serverTimestamp() }));
-        await batch.commit();
-      }
-      await setDoc(doc(db, "settings", "storeCategories"), { custom: customStoreCategories.filter(value => value !== target), hidden: [...new Set([...hiddenStoreCategories, target])], order: storeCategories.filter(value => value !== target), names: Object.fromEntries(Object.entries(storeCategoryNames).filter(([key]) => key !== target)), updatedAt: serverTimestamp() }, { merge: true });
-      setNotice("تم حذف القسم ونقل " + affected.length + " خدمة إلى " + categoryLabel(moveServicesToCategory) + ". لم تُحذف أي خدمة أو طلب.");
-    } catch (err: any) { setError("تعذر حذف القسم: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
-  };
-  const moveStoreCategory = async (category: string, direction: -1 | 1) => {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    const index = storeCategories.indexOf(category), next = index + direction;
-    if (index < 0 || next < 0 || next >= storeCategories.length) return;
-    const reordered = [...storeCategories];
-    [reordered[index], reordered[next]] = [reordered[next], reordered[index]];
-    setBusy(true);
-    try { await setDoc(doc(db, "settings", "storeCategories"), { order: reordered, updatedAt: serverTimestamp() }, { merge: true }); setNotice("تم تحديث ترتيب الأقسام في المتجر."); }
-    catch (err: any) { setError("تعذر نقل القسم: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
-  };
-  const moveSelectedServices = async () => {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!selectedAdminServiceIds.length) return;
-    setBusy(true);
-    try {
-      for (let i = 0; i < selectedAdminServiceIds.length; i += 400) {
-        const batch = writeBatch(db);
-        selectedAdminServiceIds.slice(i, i + 400).forEach(id => batch.update(doc(db, "services", id), { storeCategory: moveServicesToCategory, updatedAt: serverTimestamp() }));
-        await batch.commit();
-      }
-      setNotice("تم نقل " + selectedAdminServiceIds.length + " خدمة إلى قسم " + categoryLabel(moveServicesToCategory) + ".");
-      setSelectedAdminServiceIds([]);
-    } catch (err: any) { setError("تعذر نقل الخدمات المحددة: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
   };
   // Approved AlayhamCell products are authoritative customer catalog entries.
   // Do not let an old hidden-category preference suppress their storefront sections.
@@ -1102,11 +911,6 @@ export default function App() {
     ? customerSearchAppGroups.find(group => group.appName === selectedSearchApp)?.services ?? []
     : services.filter(service => getMainServiceCategory(service) === activeCategory && isCustomerCatalogServiceVisible(service));
 
-  const adminServiceGroups = useMemo(() => storeCategories.map(category => ({
-    category,
-    services: services.filter(service => getMainServiceCategory(service) === category)
-  })).filter(group => group.services.length > 0), [services, storeCategories]);
-
   const adminOrdersFiltered = useMemo(() => {
     const term = orderSearch.trim().toLocaleLowerCase("ar");
     return orders.filter(order => {
@@ -1150,14 +954,7 @@ export default function App() {
     return results.slice(0, 60);
   }, [globalSearch, services, profile, walletUsers, orders, depositRequests]);
 
-  const adminModalService = useMemo(() => services.find(service => service.id === adminServiceModalId), [services, adminServiceModalId]);
-
-  const getEffectiveUserServicePrice = (service: Service, pricingProfile: Profile | null | undefined = profile) => {
-    // Supplier-backed prices are already resolved privately by Render for this
-    // authenticated customer. Never derive or expose supplier cost in the browser.
-    if (service.provider === "alayhamcell") return Number(service.price);
-    return calculateServicePackagePrice({ service, profile: pricingProfile, serviceId: service.id });
-  };
+  const getEffectiveUserServicePrice = (service: Service) => Number(service.price);
   const chosen = useMemo(() => {
     const service = services.find(s => s.id === selected);
     return service ? { ...service, price: getEffectiveUserServicePrice(service) } : undefined;
@@ -1249,7 +1046,7 @@ export default function App() {
         quantity: previewQuantity
       }).total;
     } catch {
-      // A malformed legacy service record must not crash the entire storefront.
+      // Invalid product data must not crash the storefront.
       return fallbackTotal;
     }
   };
@@ -1473,10 +1270,10 @@ export default function App() {
     e.preventDefault();
     if (!user) { setError("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً."); return; }
     if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
-    if (APPROVED_CATALOG_MODE_ENABLED && chosen.provider === "alayhamcell" && chosen.supplierPriceReady !== true) { setError("سعر الخدمة قيد التحقق؛ لا يمكن إرسال الطلب حالياً."); return; }
+    if (chosen.provider !== "alayhamcell") { setError("الشراء متاح فقط للخدمات الموجودة في الكتالوج المعتمد."); return; }
+    if (chosen.supplierPriceReady !== true) { setError("سعر الخدمة قيد التحقق؛ لا يمكن إرسال الطلب حالياً."); return; }
     const submittedTarget = target.trim();
     const submittedSupplierParams = { ...supplierParamValues };
-    let targetValue = submittedTarget;
     const isCustomAmount = chosen.allowCustomAmount === true;
     const qty = isCustomAmount ? 1 : Number(quantity);
     const requestedAmount = Number(billingAmount);
@@ -1485,7 +1282,7 @@ export default function App() {
     }
     // Validate supplier quantity options before closing the checkout modal or
     // contacting the order endpoint. The server repeats this check as authority.
-    if (chosen.provider === "alayhamcell" && !isCustomAmount) {
+    if (!isCustomAmount) {
       const qtyOptions = chosen.supplierQtyValues;
       if (Array.isArray(qtyOptions)) {
         const options = qtyOptions.map((value: any) => Number(value));
@@ -1507,9 +1304,7 @@ export default function App() {
         return;
       }
     }
-    if (!targetValue && chosen.provider !== "alayhamcell") { setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب."); return; }
-    if (chosen.provider === "alayhamcell") {
-      const requiredSupplierParams = Array.isArray(chosen.supplierParams)
+    const requiredSupplierParams = Array.isArray(chosen.supplierParams)
         ? chosen.supplierParams.map(value => String(value).trim()).filter(Boolean)
         : [];
       const missingSupplierParam = requiredSupplierParams.find(key => !String(submittedSupplierParams[key] || "").trim());
@@ -1526,7 +1321,6 @@ export default function App() {
         setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب.");
         return;
       }
-    }
     if (submittedTarget.length > 2000) { setError("البيانات المدخلة طويلة جداً؛ اختصرها إلى 2000 حرف."); return; }
     // طلب الإيداع المعلّق لا يُعد رصيداً متاحاً للشحن.
     if (depositRequests.some(request => request.userId === user.uid && request.status === "pending")) {
@@ -1548,8 +1342,7 @@ export default function App() {
     setCustomerPage("orders");
     setNotice("جار تنفيد الطلب يا غالي");
     try {
-      if (chosen.provider === "alayhamcell") {
-        orderStage = "إرسال طلب شراء آمن إلى Render";
+      orderStage = "إرسال طلب شراء آمن إلى Render";
         const requestFingerprint = JSON.stringify({
           uid: user.uid, serviceId: chosen.id, quantity: qty, amount: isCustomAmount ? requestedAmount : null,
           target: submittedTarget, supplierParams: submittedSupplierParams
@@ -1617,163 +1410,6 @@ export default function App() {
              result.supplierStatus === "wait" ? "بانتظار تأكيد المورد" : "قيد التحقق من المورد") +
             ". لن يُعاد إرسال عملية الشراء عند انقطاع الاتصال.");
         return;
-      }
-      // اقرأ أحدث نسخة من مستند الخدمة وملف العميل لتجنب إرسال بيانات قديمة من الواجهة.
-      orderStage = "قراءة بيانات الخدمة وملف العميل";
-      const [serviceSnap, userSnap] = await Promise.all([
-        getDoc(doc(db, "services", chosen.id)),
-        getDoc(doc(db, "users", user.uid))
-      ]);
-      if (!serviceSnap.exists()) throw new Error("الخدمة لم تعد موجودة في قاعدة البيانات. حدّث الصفحة واختر خدمة أخرى.");
-      if (!userSnap.exists()) throw new Error("ملف العميل غير موجود في Firestore. سجّل الخروج ثم الدخول، وإذا استمرت المشكلة أخبر الإدارة.");
-      const serviceData = serviceSnap.data();
-      const userData = userSnap.data();
-      if (serviceData.enabled !== true) throw new Error("هذه الخدمة غير مفعّلة حالياً.");
-      if (serviceData.provider === "alayhamcell" && (serviceData.supplierAvailable !== true || serviceData.supplierOrderable !== true || serviceData.supplierUnavailable === true)) {
-        throw new Error("الخدمة غير متاحة حالياً لدى المورد. حدّث الصفحة واختر خدمة متاحة.");
-      }
-      const supplierParams = Array.isArray(serviceData.supplierParams) ? serviceData.supplierParams.map((value: any) => String(value).trim()).filter(Boolean) : [];
-      if (supplierParams.length) {
-        const missing = supplierParams.find((key: string) => !String(submittedSupplierParams[key] || "").trim());
-        if (missing) throw new Error("أدخل البيانات المطلوبة: " + missing);
-        targetValue = supplierParams.map((key: string) => key + ": " + String(submittedSupplierParams[key]).trim()).join(" | ");
-      } else if (serviceData.provider === "alayhamcell") {
-        targetValue = submittedTarget || "لا يتطلب بيانات إضافية";
-      }
-      if (!targetValue) throw new Error("أدخل البيانات المطلوبة للخدمة.");
-      if (targetValue.length > 2000) throw new Error("البيانات المدخلة طويلة جداً؛ اختصرها إلى 2000 حرف.");
-      const supplierQtyValues = serviceData.supplierQtyValues;
-      if (Array.isArray(supplierQtyValues)) {
-        const options = supplierQtyValues.map((value: any) => Number(value));
-        if (!options.includes(qty)) throw new Error("اختر كمية من الخيارات المتاحة لهذه الخدمة.");
-      } else if (supplierQtyValues && typeof supplierQtyValues === "object") {
-        const min = Number(supplierQtyValues.min ?? 1), max = Number(supplierQtyValues.max ?? min);
-        if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || qty < min || qty > max) throw new Error("الكمية يجب أن تكون بين " + min + " و" + max + ".");
-      } else if (qty !== 1) {
-        throw new Error("هذه الخدمة لا تقبل إلا كمية واحدة.");
-      }
-      // Firestore Rules تقارن القيم الخام المخزنة، لذلك لا نحول النصوص إلى أرقام بصمت.
-      const rawPackageQuantity = serviceData.packageQuantity ?? 1;
-      const rawServicePrice = serviceData.price;
-      if (typeof rawPackageQuantity !== "number" || !Number.isSafeInteger(rawPackageQuantity)) {
-        throw new Error("قيمة كمية الباقة في قاعدة البيانات ليست رقماً صحيحاً. افتح الخدمة من لوحة الإدارة واضغط تعديل ثم حفظ لتصحيحها.");
-      }
-      if (typeof rawServicePrice !== "number" || !Number.isFinite(rawServicePrice) || rawServicePrice <= 0) {
-        throw new Error("سعر الخدمة العام في قاعدة البيانات ليس رقماً صالحاً. افتح الخدمة من لوحة الإدارة واضغط تعديل ثم حفظ لتصحيحه.");
-      }
-      if (typeof serviceData.currency !== "string" || !serviceData.currency.trim()) throw new Error("عملة الخدمة غير محددة.");
-      const currency = serviceData.currency;
-      const customAmountService = serviceData.allowCustomAmount === true;
-      const pricing = calculateOrderPricing({
-        service: { ...serviceData, id: chosen.id, price: rawServicePrice as number, packageQuantity: rawPackageQuantity as number },
-        profile: userData,
-        serviceId: chosen.id,
-        quantity: qty,
-        requestedAmount: isCustomAmount ? requestedAmount : null
-      });
-      const packageQuantity = pricing.packageQuantity;
-      const unitPrice = pricing.unitPrice;
-      const serviceFee = pricing.serviceFee;
-      const total = pricing.total;
-
-      orderStage = "حجز المبلغ وحفظ الطلب بمعاملة ذرية";
-      const orderRef = doc(collection(db, "orders"));
-      await runTransaction(db, async tx => {
-        const walletRef = doc(db, "wallets", user.uid);
-        const counterRef = doc(db, "counters", "orders");
-        const walletSnap = await tx.get(walletRef);
-        const counterSnap = await tx.get(counterRef);
-        const displayId = (counterSnap.exists() ? Number(counterSnap.data().value) : 499) + 1;
-        if (!walletSnap.exists()) throw new Error("لا توجد محفظة مفعّلة لهذا الحساب. تواصل مع الإدارة لتفعيل المحفظة.");
-        const wallet = walletSnap.data();
-        const currencyBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-        const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-        const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-        let paymentCurrency = currency;
-        let paymentTotal = total;
-        const walletType = wallet.walletType || "prepaid";
-        const reservedFor = (code: string) => Number(reservedBalances[code] || 0);
-        const rateSnapshot = async () => {
-          const snap = await tx.get(doc(db, "settings", "exchangeRates"));
-          const data = snap.exists() ? snap.data() : {};
-          if (!Number.isFinite(Number(data.usdToTry)) || Number(data.usdToTry) <= 0 || !Number.isFinite(Number(data.usdToSyp)) || Number(data.usdToSyp) <= 0) {
-            throw new Error("لا يمكن الدفع بعملة مختلفة حالياً؛ على الإدارة ضبط أسعار الصرف أولاً.");
-          }
-          return { usdToTry: Number(data.usdToTry), usdToSyp: Number(data.usdToSyp) };
-        };
-        if (walletType === "prepaid") {
-          const reservedBefore = reservedFor(currency);
-          if (!Number.isFinite(reservedBefore) || reservedBefore < 0) throw new Error("بيانات المبالغ المحجوزة في المحفظة غير سليمة. تواصل مع الإدارة.");
-          const available = Number(currencyBalances[currency] || 0) - reservedBefore;
-          if (!Number.isFinite(available)) throw new Error("بيانات رصيد المحفظة غير سليمة.");
-          if (available + 0.000001 < total) {
-            const rates = await rateSnapshot();
-            const candidates = ["USD", "TRY", "SYP"].filter(code => code !== currency);
-            const alternative = candidates.map(code => ({ code, amount: convertWalletCurrencyAmount(total, currency, code, rates) }))
-              .find(item => item.amount !== null && Number(currencyBalances[item.code] || 0) - reservedFor(item.code) + 0.000001 >= Number(item.amount));
-            if (!alternative) {
-              throw new Error("رصيدك غير كافٍ بالعملة المطلوبة أو العملات المتاحة. المطلوب: " + money(total, currency) + "، المتاح: " + money(Math.max(0, available), currency) + "، ويمكن الدفع بعملة أخرى عند توفر رصيد وسعر صرف معتمد.");
-            }
-            paymentCurrency = alternative.code;
-            paymentTotal = Number(alternative.amount);
-          }
-        } else if (walletType === "postpaid") {
-          const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
-          const limit = Number(wallet.creditLimit || 0);
-          const reservedBefore = reservedFor(limitCurrency);
-          if (!Number.isFinite(reservedBefore) || reservedBefore < 0) throw new Error("بيانات المبالغ المحجوزة في المحفظة غير سليمة.");
-          if (limitCurrency !== currency) {
-            const rates = await rateSnapshot();
-            const converted = convertWalletCurrencyAmount(total, currency, limitCurrency, rates);
-            if (converted === null) throw new Error("تعذر تحويل مبلغ الطلب إلى عملة الحد الائتماني.");
-            paymentCurrency = limitCurrency;
-            paymentTotal = converted;
-          }
-          const creditAvailable = limit - Number(debts[limitCurrency] || 0) - reservedBefore;
-          if (!Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < paymentTotal) throw new Error("الحد الائتماني المتاح غير كافٍ بعد احتساب الطلبات المحجوزة.");
-        } else {
-          throw new Error("نوع المحفظة غير معروف. أوقفنا الطلب لحماية الرصيد.");
-        }
-        const paymentFactor = paymentTotal / total;
-        reservedBalances[paymentCurrency] = reservedFor(paymentCurrency) + paymentTotal;
-        tx.update(walletRef, { reservedBalances, lastReservationOrderId: orderRef.id, updatedAt: serverTimestamp() });
-        tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
-        tx.set(doc(db, "counterMetadata", "orders"), { lastDocumentId: orderRef.id, updatedAt: serverTimestamp() });
-        tx.set(orderRef, {
-          displayId,
-          userId: user.uid,
-          customerEmail: (user.email ?? "").slice(0, 254),
-          customerName: String(userData.displayName || userData.customerName || "").slice(0, 160),
-          serviceId: chosen.id,
-          serviceName: String(serviceData.name ?? chosen.name),
-          target: targetValue,
-          quantity: qty,
-          packageQuantity,
-          unitPrice: unitPrice * paymentFactor,
-          serviceFee: serviceFee * paymentFactor,
-          ...(customAmountService ? { baseAmount: requestedAmount } : {}),
-          amount: paymentTotal,
-          reservedAmount: paymentTotal,
-          serviceAmount: total,
-          serviceCurrency: currency,
-          exchangeRate: paymentFactor,
-          reservationStatus: "held",
-          fulfillment: "manual",
-          currency: paymentCurrency,
-          estimatedTime: String(serviceData.estimatedTime || ""),
-          refundPolicy: String(serviceData.refundPolicy || ""),
-          status: "pending",
-          createdAt: serverTimestamp()
-        });
-      });
-      try {
-        await sendNotificationEvent(user, "order", { orderId: orderRef.id });
-      } catch (notificationError) {
-        console.warn("تعذر إرسال إشعار طلب الشحن إلى تيليجرام:", notificationError);
-      }
-      setTarget(""); setSupplierParamValues({}); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
-      setCustomerPage("orders");
-      setNotice("تم إرسال طلبك وحفظه بنجاح. الطلب بانتظار مراجعة الإدارة والتنفيذ اليدوي؛ لم يتم إرسال طلب شراء آلي إلى المورد.");
     } catch (e) {
       const err = e as { code?: string; message?: string };
       const code = err?.code ? String(err.code) : "validation";
@@ -1791,172 +1427,6 @@ export default function App() {
   }
 
 
-
-  async function loadAdminServicesPage(reset = false) {
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
-    if (servicesLoading) return;
-    setServicesLoading(true); setError(""); setNotice("");
-    try {
-      const cursor = reset ? "" : servicesPageCursor || "";
-      const params = new URLSearchParams({ limit: "50" });
-      if (cursor) params.set("cursor", cursor);
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/list?" + params.toString(), {
-        method: "GET", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true || !Array.isArray(result.data) ||
-          result.data.some((item: any) => !item || typeof item.id !== "string")) {
-        throw new Error(result?.error || "تعذر تحميل صفحة الخدمات.");
-      }
-      const page = result.data as Service[];
-      setServices(current => {
-        if (reset) return page;
-        const ids = new Set(current.map(item => item.id));
-        return [...current, ...page.filter(item => !ids.has(item.id))];
-      });
-      setServicesPageCursor(typeof result.nextCursor === "string" ? result.nextCursor : null);
-      setServicesHasMore(typeof result.nextCursor === "string" && page.length > 0);
-      setNotice("تم تحميل " + page.length.toLocaleString("ar") + " خدمة في هذه الصفحة. إجمالي ما تم تحميله في الواجهة: " + (reset ? page.length : services.length + page.length).toLocaleString("ar") + ". لا يوجد مستمع مباشر؛ تُقرأ الصفحة عند طلبك فقط.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر تحميل الخدمات.");
-    } finally { setServicesLoading(false); }
-  }
-
-  async function readServicesDeletionCount() {
-    if (CATALOG_OPERATIONS_PAUSED) {
-      setError("عمليات الكتالوج متوقفة للحماية. لم يتم إرسال أي طلب إلى الخادم.");
-      return;
-    }
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
-    setServicesDeletionBusy(true); setServicesDeletionResult(null); setError(""); setNotice("");
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/deletion/count", {
-        method: "GET", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true || result?.readOnly !== true || result?.projectId !== firebaseConfig.projectId || !Number.isSafeInteger(result?.servicesCount) || !result?.protectedCounts || !PROTECTED_AUDIT_COLLECTIONS.every(name => Number.isSafeInteger(result.protectedCounts[name]))) {
-        throw new Error(result?.error || "تعذر التحقق من عدد الخدمات وهوية المشروع.");
-      }
-      setServicesDeletionPreflight({ projectId: result.projectId, servicesCount: result.servicesCount, protectedCounts: result.protectedCounts || {} });
-      setNotice("اكتمل العدّ للقراءة فقط في " + result.projectId + ": " + result.servicesCount.toLocaleString("ar") + " مستند خدمة. لم يتغير أي مستند.");
-    } catch (err) {
-      setServicesDeletionPreflight(null);
-      setError(err instanceof Error ? err.message : "تعذر عدّ الخدمات.");
-    } finally { setServicesDeletionBusy(false); }
-  }
-
-  async function deleteServicesDirectly() {
-    if (CATALOG_OPERATIONS_PAUSED) {
-      setError("الحذف معطّل أثناء حماية الكتالوج. لم يتم إرسال أي طلب إلى الخادم.");
-      return;
-    }
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
-    const preflight = servicesDeletionPreflight;
-    if (!preflight || preflight.projectId !== firebaseConfig.projectId) {
-      setError("أعد العدّ للقراءة فقط في المشروع الصحيح قبل طلب الحذف."); return;
-    }
-    if (!window.confirm("سيتم حذف " + preflight.servicesCount.toLocaleString("ar") + " مستنداً من services فقط في المشروع " + preflight.projectId + ". لن تُنشأ نسخة احتياطية، ولن تُفحص أو تُحذف المجموعات الفرعية. هل تؤكد الحذف؟")) return;
-    setServicesDeletionBusy(true); setError(""); setNotice("");
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/deletion/direct", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ projectId: preflight.projectId, expectedCount: preflight.servicesCount, confirmation: "DELETE_ALL_SERVICES_ROOT_DOCUMENTS_ONLY" })
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true || result?.projectId !== preflight.projectId || result?.remainingServices !== 0 || result?.deletedServices !== preflight.servicesCount || result?.subcollectionsInspected !== false || result?.otherCollectionsChanged !== false) {
-        const partialCount = Number(result?.deletedServices || 0);
-        const detail = result?.error || "لم تتطابق نتيجة الحذف مع نطاق services المتوقع.";
-        throw new Error(partialCount > 0 ? detail + " تم حذف " + partialCount.toLocaleString("ar") + " مستنداً قبل التوقف؛ لا تعاود المحاولة قبل إعادة العد والتحقق." : detail);
-      }
-      setServices([]);
-      setServicesDeletionPreflight(null);
-      await new Promise(resolve => window.setTimeout(resolve, 1700));
-      const verifyToken = await user.getIdToken();
-      const verifyResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/deletion/count", {
-        method: "GET", headers: { Authorization: "Bearer " + verifyToken, Accept: "application/json" }
-      });
-      const verification = await verifyResponse.json();
-      if (!verifyResponse.ok || verification?.ok !== true || verification?.projectId !== preflight.projectId || verification?.servicesCount !== 0) {
-        throw new Error("اكتمل حذف " + result.deletedServices + " مستنداً لكن تعذر تأكيد العدّ النهائي للكتالوج.");
-      }
-      const names = Object.keys(preflight.protectedCounts);
-      const protectedCountsUnchanged = names.every(name => verification.protectedCounts?.[name] === preflight.protectedCounts[name]);
-      setServicesDeletionResult({ deletedServices: result.deletedServices, protectedCountsBefore: preflight.protectedCounts, protectedCountsAfter: verification.protectedCounts || {}, protectedCountsUnchanged });
-      setNotice("تم حذف " + result.deletedServices.toLocaleString("ar") + " مستند خدمة. أصبحت services فارغة، والاستيراد والمزامنة ما زالا متوقفين.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر إكمال الحذف أو التحقق منه.");
-    } finally { setServicesDeletionBusy(false); }
-  }
-
-  async function addService(e: React.FormEvent) {
-    e.preventDefault();
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const packageQuantity = Number(newPackageQuantity);
-      const packagePrice = Number(newPrice);
-      if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || packageQuantity > 100000000 || !Number.isFinite(packagePrice) || packagePrice <= 0) { setError("أدخل كمية باقة وسعراً صحيحين أكبر من الصفر."); setBusy(false); return; }
-      if (newEstimatedTime.length > 120 || newRefundPolicy.length > 500) throw new Error("وقت التنفيذ حتى 120 حرفاً وسياسة الاسترداد حتى 500 حرف.");
-      await addDoc(collection(db, "services"), { name: newName.trim(), category: newCategory, packageQuantity, price: packagePrice, currency: newCurrency, estimatedTime: newEstimatedTime.trim(), refundPolicy: newRefundPolicy.trim(), enabled: true, createdAt: serverTimestamp() });
-      setNewName(""); setNewPrice("0"); setNewPackageQuantity("500"); setNewEstimatedTime(""); setNewRefundPolicy(""); setNotice("تمت إضافة الخدمة.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة الخدمة"); }
-    finally { setBusy(false); }
-  }
-
-  function startEditService(s: Service) {
-    setEditingService(s.id); setEditName(s.name); setEditCategory(s.category);
-    setEditPackageQuantity(String(s.packageQuantity ?? 1)); setEditPrice(String(s.price)); setEditCurrency(s.currency); setEditEstimatedTime(s.estimatedTime || ""); setEditRefundPolicy(s.refundPolicy || "");
-    setError(""); setNotice("");
-  }
-
-  async function saveServiceEdit(e: React.FormEvent) {
-    e.preventDefault();
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!editingService) return;
-    const packageQuantity = Number(editPackageQuantity);
-    const price = Number(editPrice);
-    if (!editName.trim() || !Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || packageQuantity > 100000000 || !Number.isFinite(price) || price <= 0 || price > 100000000) {
-      setError("تحقق من اسم الخدمة وكمية الباقة والسعر؛ يجب أن يكون السعر أكبر من صفر ولا يتجاوز 100,000,000 TRY."); return;
-    }
-    setBusy(true); setError(""); setNotice("");
-    try {
-      if (editEstimatedTime.length > 120 || editRefundPolicy.length > 500) throw new Error("وقت التنفيذ حتى 120 حرفاً وسياسة الاسترداد حتى 500 حرف.");
-      await updateDoc(doc(db, "services", editingService), { name: editName.trim(), category: editCategory, packageQuantity, price, currency: editCurrency, estimatedTime: editEstimatedTime.trim(), refundPolicy: editRefundPolicy.trim() });
-      setEditingService(null); setNotice("تم حفظ تعديلات الخدمة بنجاح.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
-    finally { setBusy(false); }
-  }
-
-  async function removeService(s: Service) {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!window.confirm(`هل أنت متأكد من حذف خدمة "${s.name}"؟ لن يتم حذف الطلبات السابقة المرتبطة بها.`)) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await deleteDoc(doc(db, "services", s.id));
-      if (selected === s.id) setSelected("");
-      if (editingService === s.id) setEditingService(null);
-      setNotice("تم حذف الخدمة. بقيت الطلبات السابقة محفوظة.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حذف الخدمة"); }
-    finally { setBusy(false); }
-  }
-
-  async function toggleService(s: Service) {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!s.enabled && s.provider === "alayhamcell" && (s.supplierAvailable === false || s.supplierOrderable === false || s.supplierUnavailable === true)) {
-      setError("لا يمكن تفعيل هذه الخدمة لأنها غير متاحة حالياً لدى المورد. ستعود تلقائياً عند توفرها.");
-      return;
-    }
-    if (!s.enabled && (!Number.isFinite(Number(s.price)) || Number(s.price) <= 0 || Number(s.price) > 100000000)) {
-      setError("لا يمكن تفعيل الخدمة قبل إدخال سعر بيع صالح لا يتجاوز 100,000,000 TRY."); return;
-    }
-    try {
-      await updateDoc(doc(db, "services", s.id), { enabled: !s.enabled, supplierAutoDisabled: false });
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
-  }
 
   async function chooseDepositReceipt(file?: File) {
     if (!file) return;
@@ -2191,62 +1661,6 @@ export default function App() {
       setExchangeRates({ usdToTry, usdToSyp });
       setNotice("تم حفظ أسعار الصرف. ستُستخدم الأسعار الجديدة في عمليات الشراء الجديدة فقط، وتبقى الطلبات السابقة على سعرها المسجل.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ أسعار الصرف"); }
-    finally { setBusy(false); }
-  }
-
-  async function loadAlayhamcellProfile() {
-    if (!user || profile?.role !== "admin") { setAlayhamcellError("Administrator access required."); return; }
-    setAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/profile", {
-        method: "GET",
-        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر قراءة حساب AlayhamCell.");
-      setAlayhamcellProfile(result.data);
-      setAlayhamcellCurrency("TRY");
-      setAlayhamcellNotice("تم التحقق من اتصال حساب المورد. العملة المعتمدة TRY.");
-    } catch (err) {
-      setAlayhamcellError(err instanceof Error ? err.message : "تعذر الاتصال بحساب AlayhamCell.");
-    } finally { setAlayhamcellBusy(false); }
-  }
-  async function saveApiPricingSettings(e: React.FormEvent) {
-    e.preventDefault();
-    if (!user || profile?.role !== "admin") { setError("إعدادات API متاحة للمدير فقط."); return; }
-    const margin = Number(apiMarkupPercent);
-    if (!Number.isFinite(margin) || margin < 0 || margin > 500) { setError("أدخل هامش ربح عام من 0 إلى 500%."); return; }
-    const serviceMarkupPercentages: Record<string, number> = {};
-    for (const [serviceId, rawValue] of Object.entries(apiServiceMarkupOverrides)) {
-      if (rawValue.trim() === "") continue;
-      const value = Number(rawValue);
-      if (!Number.isFinite(value) || value < 0 || value > 500) { setError("تحقق من نسب الربح الخاصة بالخدمات؛ يجب أن تكون بين 0 و500% أو فارغة لاستخدام النسبة العامة."); return; }
-      serviceMarkupPercentages[serviceId] = value;
-    }
-    const endpointLabels: Record<string, string> = { catalog: "كتالوج الخدمات", balance: "الاستعلام عن الرصيد", submitOrder: "إرسال طلب شحن", orderStatus: "الاستعلام عن حالة الطلب", cancelOrder: "إلغاء الطلب", accountInfo: "معلومات الحساب" };
-    for (const [key, rawUrl] of Object.entries(supplierApiEndpoints)) {
-      const value = rawUrl.trim();
-      if (!value) continue;
-      try {
-        const parsed = new URL(value);
-        if (parsed.protocol !== "https:" || parsed.username || parsed.password || /token|api[_-]?key|password|secret|authorization/i.test(parsed.search)) throw new Error();
-      } catch { setError(`رابط API غير آمن أو غير صحيح في خانة ${endpointLabels[key] || key}. استخدم رابط HTTPS دون وضع كلمة مرور أو مفتاح سري داخله.`); return; }
-    }
-    if (supplierApiEnabled && !Object.values(supplierApiEndpoints).some(value => value.trim())) { setError("أدخل رابط API واحداً على الأقل قبل تفعيل الربط."); return; }
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await setDoc(doc(db, "adminSettings", "apiPricing"), {
-        defaultMarkupPercent: margin,
-        serviceMarkupPercentages,
-        allowApiForMappedServices,
-        supplierApiEnabled,
-        supplierApiEndpoints: Object.fromEntries(Object.entries(supplierApiEndpoints).map(([key, value]) => [key, value.trim()])),
-        updatedAt: serverTimestamp(),
-        updatedBy: user.uid
-      }, { merge: true });
-      setNotice("تم حفظ إعدادات API وروابط المورد. زر التفعيل يحفظ اختيارك فقط؛ لن تُرسل طلبات حقيقية حتى نكمل مطابقة طريقة الاتصال والحقول والاستجابات مع وثائق المورد ونختبرها.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ إعدادات API"); }
     finally { setBusy(false); }
   }
 
@@ -2488,13 +1902,13 @@ export default function App() {
     if (legalPath === "/faq") return <FaqPage />;
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className={"shell " + (desktopLayout ? "layout-desktop" : "layout-mobile")}>
-    <header><div className="mark">I</div><div className="brand-copy"><h1 className="store-brand-title">متجر ابن العرب ستور | İbnalarabStore</h1></div>{user && isAdminStorefront && <button type="button" className="secondary small admin-store-return" onClick={() => {setAdminTab("services");setCustomerPage("home");setActiveCategory("");setSelected("");setOrderModalOpen(false);setMenuOpen(false);}}>↩ الإدارة</button>}{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
+    <header><div className="mark">I</div><div className="brand-copy"><h1 className="store-brand-title">متجر ابن العرب ستور | İbnalarabStore</h1></div>{user && isAdminStorefront && <button type="button" className="secondary small admin-store-return" onClick={() => {setAdminTab("alayhamcellCatalog");setCustomerPage("home");setActiveCategory("");setSelected("");setOrderModalOpen(false);setMenuOpen(false);}}>↩ الإدارة</button>}{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
     <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.deposits.toLocaleString("ar") : "٠"}</strong><small>عملية إيداع معتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.shipments.toLocaleString("ar") : "٠"}</strong><small>عملية شحن مكتملة</small></div></article></div></section>
     <div className="shipping-marquee" role="region" aria-label="إعلان التواصل والطلب"><div className="shipping-marquee-track"><span>وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">+905366303897</a></span><span aria-hidden="true">وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" tabIndex={-1} aria-hidden="true">+905366303897</a></span></div></div>
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{isAdminDashboard && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="side-menu-greeting">مرحبا بك يا {[profile?.customerName, profile?.surname].map(value => String(value || "").trim()).filter(Boolean).join(" ") || profile?.displayName || user?.email?.split("@")[0] || "عميلنا"} في متجر ابن العرب ستور | İbnalarabStore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) && !isAdminStorefront ? <>
-        <button type="button" className="side-menu-item admin-home-menu-item" onClick={() => {setAdminTab("services");setMenuOpen(false);}}><span>الصفحة الرئيسية</span><b>⌂</b></button>
-        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"services",label:"إدارة الخدمات",icon:"▦"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"apiPricing",label:"تسعير API والأرباح",icon:"٪"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسائل مباشرة",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
+        <button type="button" className="side-menu-item admin-home-menu-item" onClick={() => {setAdminTab("alayhamcellCatalog");setMenuOpen(false);}}><span>الصفحة الرئيسية</span><b>⌂</b></button>
+        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسائل مباشرة",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
         <button className={adminTab==="store"?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab("store");setCustomerPage("home");setActiveCategory("");setSelected("");setMenuOpen(false);}}><span>دخول إلى المتجر</span><b>🏪</b></button>
       </> : <>
         {([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"favorites",label:"خدماتي المفضلة",icon:"♥"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"},{id:"about",label:"من نحن",icon:"ⓘ"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);if (item.id === "home") {setActiveCategory("");setSelectedSearchApp("");setOrderModalOpen(false);}setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}
@@ -2519,13 +1933,13 @@ export default function App() {
       {profile?.role === "customer" && customerPage === "home" && storeGreeting && <section className="page-card store-greeting" role="status" aria-live="polite"><p>{storeGreeting}</p></section>}
       {customerPage !== "wallet" && customerPage !== "account" && !(isAdminDashboard && adminTab === "wallets") && <section className="global-search-panel" aria-label="البحث العام">
         <label htmlFor="global-site-search">البحث العام في الموقع</label>
-        <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={isAdminDashboard ? "ابحث عن اسم الخدمة أو أيديها لتعديلها أو تفعيلها أو حذفها..." : "اكتب اسم التطبيق لعرض خدمات الشحن الخاصة به..."} />
+        <input id="global-site-search" type="search" value={globalSearch} onChange={e => setGlobalSearch(e.target.value)} placeholder={isAdminDashboard ? "ابحث عن خدمة أو طلب أو حساب..." : "اكتب اسم التطبيق لعرض خدمات الشحن الخاصة به..."} />
         {globalSearch.trim() && <div className="global-search-results">
           {isAdminDashboard ? <>
             <p className="muted">نتائج البحث: {globalSearchResults.length}</p>
             {globalSearchResults.length ? globalSearchResults.map((item, index) => <div className="global-search-result" key={item.kind + item.id + index}>
               <div><span className="global-search-kind">{item.kind}</span><b>{item.title}</b><p className="muted">{item.detail}</p>
-                {item.kind === "خدمة / تطبيق" && (() => { const service = services.find(s => s.id === item.id); return service ? <div className="service-actions search-service-actions"><button type="button" className="secondary small" onClick={() => { setAdminTab("services"); setAdminCategoryModal(adminServiceGroups.find(g => g.services.some(s => s.id === service.id))?.category || "غير مصنف"); setAdminServiceModalId(service.id); }}>فتح</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED} onClick={() => { setAdminTab("services"); setAdminServiceModalId(service.id); startEditService(service); }}>تعديل</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => toggleService(service)}>{service.enabled ? "إيقاف" : "تفعيل"}</button><button type="button" className="secondary small danger-button" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => removeService(service)}>حذف</button></div> : null; })()}
+                {item.kind === "خدمة / تطبيق" && (() => { const service = services.find(s => s.id === item.id); return service ? <div className="service-actions search-service-actions"><button type="button" className="secondary small" onClick={() => { setAdminTab("store"); setCustomerPage("home"); setActiveCategory(getMainServiceCategory(service)); setSelected(""); setGlobalSearch(""); }}>فتح في المتجر</button></div> : null; })()}
               </div>
             </div>) : <p className="muted">لا توجد نتائج مطابقة ضمن البيانات المتاحة لحسابك.</p>}
             {globalSearchResults.length === 60 && <p className="muted">تم عرض أول 60 نتيجة فقط. أضف تفاصيل أكثر لتضييق البحث.</p>}
@@ -2538,47 +1952,7 @@ export default function App() {
         </div>}
       </section>}
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && adminTab === "apiPricing" ? <>
-        <h3>تسعير API وهامش الربح</h3>
-        <section className="page-card">
-          <h4>اتصال AlayhamCell — قراءة فقط</h4>
-          <p className="muted">يستخدم المفتاح السري المحفوظ على Render. هذه الأزرار تقرأ بيانات الحساب والمنتجات فقط؛ لا تنشئ طلبات شراء ولا تخصم رصيداً.</p>
-          <div className="service-actions">
-            <button type="button" disabled={alayhamcellBusy} onClick={() => loadAlayhamcellProfile()}>{alayhamcellBusy ? "جارٍ الاتصال..." : "فحص الاتصال وقراءة الرصيد"}</button>
-          </div>
-          {alayhamcellError && <p className="error">{alayhamcellError}</p>}
-          {alayhamcellNotice && <p className="notice">{alayhamcellNotice}</p>}
-          {alayhamcellProfile && <div className="page-card"><b>بيانات حساب المورد</b><p>الرصيد: {alayhamcellProfile.balance ?? "غير متوفر"} {alayhamcellCurrency || "عملة غير محددة"}</p><p>البريد: {alayhamcellProfile.email ?? "غير متوفر"}</p></div>}
-        </section>
-
-        <section className="page-card">
-          <p className="muted">هذه الإعدادات لا تغيّر أسعار خدمات AlayhamCell المنشورة. أسعار البيع لهذه الخدمات تُعدّل يدوياً من إدارة الخدمات، ولا نطبق هامشاً تلقائياً عليها.</p>
-          <form onSubmit={saveApiPricingSettings}>
-            <section className="page-card">
-              <h4>اتصال المورد API</h4>
-              <label className="checkbox-label"><input type="checkbox" checked={supplierApiEnabled} onChange={e => setSupplierApiEnabled(e.target.checked)} /> تفعيل ربط API الرئيسي</label>
-              <p className="muted">اتركه متوقفاً إلى أن تُدخل الروابط ونكمل إعداد طريقة المصادقة والطلبات. إيقافه يمنع اعتماد الربط الآلي عند اكتمال التكامل.</p>
-              {([
-                ["catalog", "1. رابط كتالوج الخدمات"],
-                ["balance", "2. رابط الاستعلام عن الرصيد"],
-                ["submitOrder", "3. رابط إرسال طلب الشحن"],
-                ["orderStatus", "4. رابط الاستعلام عن حالة الطلب"],
-                ["cancelOrder", "5. رابط إلغاء الطلب (إن كان مدعوماً)"],
-                ["accountInfo", "6. رابط معلومات الحساب (إن كان مدعوماً)"]
-              ] as [string, string][]).map(([key, label]) => <label key={key}>{label}<input type="url" inputMode="url" autoComplete="off" placeholder="https://..." value={supplierApiEndpoints[key] || ""} onChange={e => setSupplierApiEndpoints(current => ({ ...current, [key]: e.target.value }))} /></label>)}
-              <p className="muted">أدخل الروابط بالترتيب الذي يرسله لك المورد. اترك أي رابط غير متوفر فارغاً. لا تضع مفتاح API أو كلمة المرور داخل الرابط؛ سنضيف بيانات المصادقة لاحقاً في الخادم بشكل سري.</p>
-            </section>
-            <label>هامش الربح العام الافتراضي لجميع خدمات API (%)<input type="number" min="0" max="500" step="0.01" value={apiMarkupPercent} onChange={e => setApiMarkupPercent(e.target.value)} required /></label>
-            <p className="muted">يمكنك تخصيص نسبة مستقلة لأي خدمة أدناه. اترك الحقل فارغاً لتستخدم الخدمة النسبة العامة ({apiMarkupPercent || "20"}%). النسبة الخاصة تتقدم على النسبة العامة.</p>
-            <div className="api-service-markups">{services.length === 0 ? <p className="muted">لا توجد خدمات محمّلة حالياً.</p> : services.map(service => <div className="api-service-markup-row" key={service.id}><div><b>{service.name}</b><p className="muted">{service.category} · {service.currency}</p></div><label>نسبة هذه الخدمة (%)<input aria-label={`نسبة ربح ${service.name}`} type="number" min="0" max="500" step="0.01" placeholder={`عام: ${apiMarkupPercent || "20"}%`} value={apiServiceMarkupOverrides[service.id] ?? ""} onChange={e => setApiServiceMarkupOverrides(current => ({ ...current, [service.id]: e.target.value }))} /></label><button type="button" className="secondary small" disabled={!apiServiceMarkupOverrides[service.id]} onClick={() => setApiServiceMarkupOverrides(current => { const next = { ...current }; delete next[service.id]; return next; })}>استخدام العام</button></div>)}</div>
-            <label className="checkbox-label"><input type="checkbox" checked={allowApiForMappedServices} onChange={e => setAllowApiForMappedServices(e.target.checked)} /> السماح باستخدام API للخدمات التي يكتمل ربطها فقط</label>
-            <p className="muted">مثال: تكلفة 100 TRY × (1 + 20 ÷ 100) = سعر بيع 120 TRY، والربح الإجمالي 20 TRY.</p>
-            <p className="muted">حالة الربط: بانتظار وثائق API الرسمية من المزوّد. هذا الإعداد لا يفعّل إرسال الطلبات تلقائياً ولا يغيّر أسعار الخدمات الحالية.</p>
-            {apiPricingUpdatedAt && <p className="muted">تم حفظ إعدادات التسعير مسبقاً.</p>}
-            <button disabled={busy}>حفظ إعدادات تسعير API</button>
-          </form>
-        </section>
-      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
+      {profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>
          <section className="page-card"><p className="muted">أدخل قيمة العملات مقابل دولار أمريكي واحد. مثال توضيحي فقط؛ أدخل أسعارك الفعلية قبل تفعيل التحويلات.</p>
            <form onSubmit={saveExchangeRates}>
@@ -2625,91 +1999,6 @@ export default function App() {
             </form>
           </>}
         </section>
-      </> : profile?.role === "admin" && adminTab === "services" ? <>
-        <section className="page-card">
-
-          {APPROVED_CATALOG_MODE_ENABLED ? null : <>
-            <div className="service-actions">
-              <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(true)}>{servicesLoading ? "جارٍ تحميل الصفحة..." : services.length ? "إعادة تحميل أول 50 خدمة" : "تحميل أول 50 خدمة"}</button>
-              {servicesHasMore && <button type="button" className="secondary" disabled={servicesLoading} onClick={() => void loadAdminServicesPage(false)}>{servicesLoading ? "جارٍ التحميل..." : "تحميل 50 خدمة إضافية"}</button>}
-            </div>
-            <p className="muted">╪د┘┘à╪ص┘à┘ّ┘ ╪ص╪د┘┘è╪د┘ï: {services.length.toLocaleString("ar")} ╪«╪»┘à╪ر. ┘â┘ ╪╢╪║╪╖╪ر ╪ز┘é╪▒╪ث ╪ص╪ز┘ë 50 ┘à╪│╪ز┘╪»╪د┘ï ┘à┘ Firestore╪î ┘ê┘╪د ┘è╪ز┘à ╪ز╪ص┘à┘è┘ ╪╡┘╪ص╪د╪ز ╪ح╪╢╪د┘┘è╪ر ╪ح┘╪د ╪ذ╪╖┘╪ذ┘â.</p>
-          </>}
-        </section>
-        <section className="page-card"><h3>إدارة أقسام المتجر</h3>
-           {APPROVED_CATALOG_MODE_ENABLED ? <>
-
-             <div className="admin-modal-service-list">{storeCategories.map(category=><div className="admin-modal-service-item" key={category}><span><b>{category}</b><small>{services.filter(service=>getMainServiceCategory(service)===category && isCustomerCatalogServiceVisible(service)).length} منتجاً منشوراً</small></span></div>)}</div>
-             {!storeCategories.length && <p className="muted">لا توجد تصنيفات في الكتالوج المنشور حالياً.</p>}
-           </> : <>
-             <p className="muted">تعديلات الأقسام والنقل متوقفة مع الكتالوج.</p>
-             <form onSubmit={addStoreCategory}><label>اسم القسم الجديد<input value={newStoreCategoryName} onChange={e=>setNewStoreCategoryName(e.target.value)} maxLength={60} placeholder="مثال: بطاقات الألعاب" required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !newStoreCategoryName.trim()}>إضافة قسم</button></form>
-             <div className="admin-modal-service-list">{storeCategories.map((category,index)=><div className="admin-modal-service-item" key={category}><span><b>{categoryLabel(category)}</b><small>{services.filter(service=>getMainServiceCategory(service)===category).length} خدمة</small></span><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || index===0} onClick={()=>moveStoreCategory(category,-1)}>↑</button><button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || index===storeCategories.length-1} onClick={()=>moveStoreCategory(category,1)}>↓</button></div>)}</div>
-             <label>القسم المراد حذفه<select value={deleteCategoryTarget} onChange={e=>setDeleteCategoryTarget(e.target.value)}>{storeCategories.map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
-             <label>نقل خدماته إلى<select value={moveServicesToCategory} onChange={e=>setMoveServicesToCategory(e.target.value)}>{storeCategories.filter(category=>category!==deleteCategoryTarget).map(category=><option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label>
-             <button type="button" className="danger" disabled={CATALOG_OPERATIONS_PAUSED || busy || storeCategories.length<2} onClick={deleteStoreCategory}>حذف القسم ونقل خدماته</button>
-             <hr /><p className="muted">تعديل اسم قسم موجود:</p><form onSubmit={saveCategoryRename}><label>القسم<select value={categoryRenameBase} onChange={e => {setCategoryRenameBase(e.target.value);setCategoryRenameValue(storeCategoryNames[e.target.value] || e.target.value);}}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select></label><label>الاسم الجديد<input value={categoryRenameValue} onChange={e=>setCategoryRenameValue(e.target.value)} maxLength={60} required /></label><button disabled={CATALOG_OPERATIONS_PAUSED || busy || !categoryRenameValue.trim()}>حفظ اسم القسم</button></form>
-           </>}
-         </section><h3>إضافة خدمة جديدة</h3>
-          <form onSubmit={addService}>
-          <label>اسم الخدمة<input value={newName} onChange={e => setNewName(e.target.value)} required /></label>
-          <label>التصنيف<select value={newCategory} onChange={e => setNewCategory(e.target.value)}>{mainStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label>
-          <div className="two"><label>كمية الباقة (مثلاً 500 ماسة)<input type="number" min="1" step="1" value={newPackageQuantity} onChange={e => setNewPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} required /></label></div><label>العملة<select value={newCurrency} onChange={e => setNewCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label>
-          <label>وقت التنفيذ المتوقع<input value={newEstimatedTime} onChange={e=>setNewEstimatedTime(e.target.value)} maxLength={120} placeholder="مثال: من 5 إلى 30 دقيقة، أو حسب المزود" /></label>
-          <label>سياسة الاسترداد لهذه الخدمة<textarea value={newRefundPolicy} onChange={e=>setNewRefundPolicy(e.target.value)} maxLength={500} rows={3} placeholder="وضح متى يمكن الإلغاء أو الاسترداد وفق طبيعة الخدمة" /></label>
-          <button disabled={CATALOG_OPERATIONS_PAUSED || busy}>إضافة الخدمة</button>
-        </form>
-        <h3>الخدمات المضافة</h3>
-        <div className="category-grid admin-category-grid">
-          <button type="button" className="category-card" onClick={() => setAdminCategoryModal("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة · فتح الخدمات</span></button>
-          {adminServiceGroups.map(group => <button type="button" className="category-card" key={group.category} onClick={() => setAdminCategoryModal(group.category)}>
-            <span className="category-image">{group.category === "غير مصنف" ? "?" : <CategoryArtwork name={group.category} displayName={categoryLabel(group.category)} imageUrl={categoryImages[group.category]} />}</span>
-            <strong>{categoryLabel(group.category)}</strong><span className="category-open-hint">{group.services.length} خدمة · فتح الخدمات</span>
-          </button>)}
-        </div>
-        {adminCategoryModal && <div className="order-modal-backdrop admin-catalog-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setAdminCategoryModal(null); }}>
-          <section className="order-modal admin-catalog-modal" role="dialog" aria-modal="true" aria-labelledby="admin-category-modal-title">
-            <div className="order-modal-head"><div className="order-modal-service"><b id="admin-category-modal-title">{adminCategoryModal === "الكل" ? "جميع الخدمات" : categoryLabel(adminCategoryModal)}</b></div><button type="button" className="secondary small" onClick={() => setAdminCategoryModal(null)}>إغلاق</button></div>
-            <p className="muted">{adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).reduce((total, group) => total + group.services.length, 0)} خدمة ضمن هذا العرض. اختر خدمة لفتح نافذتها.</p>
-            <div className="service-actions" style={{alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
-              <label><input type="checkbox" checked={adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).length > 0 && adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).every(service => selectedAdminServiceIds.includes(service.id))} onChange={e => setSelectedAdminServiceIds(e.target.checked ? adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => service.id) : [])} /> تحديد كل المنتجات</label>
-              <select value={moveServicesToCategory} onChange={e => setMoveServicesToCategory(e.target.value)}>{storeCategories.map(category => <option key={category} value={category}>{categoryLabel(category)}</option>)}</select>
-              <button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy || selectedAdminServiceIds.length === 0} onClick={moveSelectedServices}>نقل المحدد ({selectedAdminServiceIds.length})</button>
-            </div>
-            <div className="admin-modal-service-list">
-              {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).flatMap(group => group.services).map(service => <div className="admin-modal-service-item" key={service.id}>
-                <input type="checkbox" aria-label={"تحديد " + service.name} checked={selectedAdminServiceIds.includes(service.id)} onChange={e => setSelectedAdminServiceIds(current => e.target.checked ? [...current, service.id] : current.filter(id => id !== service.id))} />
-                <ServiceArtwork name={service.name} imageUrl={service.imageUrl} category={service.category} serviceId={service.supplierProductId || service.id} />
-                <span><b>{service.name}</b><small>{categoryLabel(getMainServiceCategory(service))} · {money(service.price,service.currency)}</small><small>{service.enabled ? "مفعّلة" : "متوقفة"}</small></span>
-                <button type="button" className="secondary small" onClick={() => setAdminServiceModalId(service.id)}>فتح ←</button>
-              </div>)}
-              {adminServiceGroups.filter(group => adminCategoryModal === "الكل" || group.category === adminCategoryModal).every(group => group.services.length === 0) && <p className="muted">لا توجد خدمات في هذا القسم.</p>}
-            </div>
-          </section>
-        </div>}
-        {adminModalService && <div className="order-modal-backdrop admin-service-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setAdminServiceModalId(null); setEditingService(null); } }}>
-          <section className="order-modal admin-service-modal" role="dialog" aria-modal="true" aria-labelledby="admin-service-modal-title">
-            <div className="order-modal-head">
-              <span className="order-price-badge">{money(adminModalService.price,adminModalService.currency)}</span>
-              <div className="order-modal-service"><ServiceArtwork name={adminModalService.name} imageUrl={adminModalService.imageUrl} category={adminModalService.category} serviceId={adminModalService.supplierProductId || adminModalService.id} className="admin-service-artwork" /><b id="admin-service-modal-title">{adminModalService.name}</b></div>
-            </div>
-            <div className="order-modal-summary">
-              <label><span>القسم</span><strong>{adminModalService.category}</strong></label>
-              <label><span>حالة الخدمة</span><strong>{adminModalService.enabled ? "مفعّلة" : "متوقفة"}</strong></label>
-              <label><span>كمية الباقة</span><strong>{adminModalService.packageQuantity ?? 1}</strong></label>
-              <label><span>رسوم الخدمة</span><strong>{money(Number(adminModalService.serviceFee ?? 0),adminModalService.currency)}</strong></label>
-              {adminModalService.provider === "alayhamcell" && <label><span>سعر المورد الأصلي</span><strong>{adminModalService.supplierPrice ?? "غير متوفر"} TRY</strong></label>}
-            </div>
-            <div className="service-terms-inline"><p><b>نافذة الشحن:</b> هذه هي معلومات الخدمة التي تظهر للعميل عند فتح نافذة الشحن.</p><p><b>بيانات مطلوبة:</b> رقم الهاتف أو معرّف الحساب أو الاشتراك/الفاتورة بحسب نوع الخدمة.</p><p><b>وقت التنفيذ المتوقع:</b> {adminModalService.estimatedTime || "غير محدد بعد"}</p><p><b>سياسة الاسترداد:</b> {adminModalService.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة."}</p></div>\n            <div className="order-modal-form admin-shipping-preview"><h4>معاينة نافذة الشحن</h4><div className="order-modal-summary"><label><span>السعر</span><strong>{adminModalService.allowCustomAmount ? "حسب المبلغ" : money(adminModalService.price,adminModalService.currency)}</strong></label><label><span>الكمية</span><input className="modal-number" type="number" value="1" disabled /></label></div><label className="order-target-field"><input disabled placeholder={adminModalService.allowCustomAmount ? "رقم الهاتف أو رقم الاشتراك / الفاتورة" : "معرّف الحساب أو التطبيق المطلوب شحنه"} /></label><p className="muted">هذه معاينة لشكل نافذة الشحن فقط؛ لا تنشئ طلباً ولا تخصم أي رصيد من لوحة المدير.</p></div>
-            <div className="service-actions admin-service-modal-actions">
-              <button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => startEditService(adminModalService)}>تعديل الخدمة</button>
-              <button type="button" className="secondary small" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => toggleService(adminModalService)}>{adminModalService.enabled ? "إيقاف الخدمة" : "تفعيل الخدمة"}</button>
-              <button type="button" className="secondary small danger-button" disabled={CATALOG_OPERATIONS_PAUSED || busy} onClick={() => removeService(adminModalService)}>حذف الخدمة</button>
-              <button type="button" className="secondary small" onClick={() => { setAdminServiceModalId(null); setEditingService(null); }}>إغلاق</button>
-            </div>
-            {editingService === adminModalService.id && <form className="edit-service-form" onSubmit={saveServiceEdit}><h4>تعديل الخدمة</h4>{adminModalService.provider === "alayhamcell" && <p className="muted">سعر المورد الأصلي: {adminModalService.supplierPrice ?? "غير متوفر"} TRY. عدّل سعر البيع بحرية؛ لن تتغير تكلفة المورد المحفوظة.</p>}<label>اسم الخدمة<input value={editName} onChange={e => setEditName(e.target.value)} required /></label><label>التصنيف<select value={editCategory} onChange={e => setEditCategory(e.target.value)}>{mainStoreCategories.map(category => <option key={category}>{category}</option>)}<option>شحن ألعاب</option><option>تطبيقات بث ومحادثة</option><option>رصيد هاتف تركي</option><option>رصيد هاتف سوري</option><option>تحويل شام كاش - طلب يدوي</option></select></label><div className="two"><label>كمية الباقة<input type="number" min="1" step="1" value={editPackageQuantity} onChange={e => setEditPackageQuantity(e.target.value)} required /></label><label>سعر الباقة بالكامل<input type="number" min="0.01" step="0.01" value={editPrice} onChange={e => setEditPrice(e.target.value)} max="100000000" required /></label></div><label>العملة<select value={editCurrency} onChange={e => setEditCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label><label>وقت التنفيذ المتوقع<input value={editEstimatedTime} onChange={e=>setEditEstimatedTime(e.target.value)} maxLength={120} /></label><label>سياسة الاسترداد<textarea value={editRefundPolicy} onChange={e=>setEditRefundPolicy(e.target.value)} maxLength={500} rows={3} /></label><div className="service-actions"><button disabled={CATALOG_OPERATIONS_PAUSED || busy}>حفظ التعديلات</button><button type="button" className="secondary" onClick={() => setEditingService(null)}>إلغاء</button></div></form>}
-          </section>
-        </div>}
       </> : profile?.role === "admin" && adminTab === "orders" ? <>
         <h3>الطلبات</h3>
         <section className="manual-order-check-panel" aria-label="الفحص اليدوي لطلبات المورد">
@@ -2728,7 +2017,7 @@ export default function App() {
         <div className="admin-order-filter-row admin-order-source-row">{[["all","الكل"],["manual","يدوي"],["api","API"]].map(([value,label])=><button type="button" key={value} className={orderSourceFilter===value?"active":""} onClick={()=>setOrderSourceFilter(value)}><span>{value==="all"?orders.length:orders.filter(o=>(o.fulfillment==="api"?"api":"manual")===value).length}</span>{label}</button>)}</div>
         <div className="admin-orders-total"><strong>إجمالي المعروض: {(["TRY","USD","SYP"] as const).filter(currency=>adminOrdersFiltered.some(o=>o.currency===currency)).map(currency=>money(adminOrdersFiltered.filter(o=>o.currency===currency).reduce((sum,o)=>sum+Number(o.amount||0),0),currency)).join(" · ") || "0"}</strong><button type="button" onClick={exportOrdersCsv} disabled={!adminOrdersFiltered.length}>تصدير Excel</button></div>
         <p className="muted admin-orders-count">عرض {adminOrdersFiltered.length} من أصل {orders.length} طلب · الأوقات بتوقيت إسطنبول</p>
-        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{(() => { const supplierProductId = services.find(service => service.id === o.serviceId)?.supplierProductId; return supplierProductId ? <p className="muted">معرّف المنتج لدى المورد: {supplierProductId}</p> : null; })()}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · معامل التحويل: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}<p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div>{o.status === "processing" ? <select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select> : <span className="muted" aria-label="حالة نهائية غير قابلة للتعديل">{statusName[o.status] ?? o.status} · نهائي</span>}</article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
+        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{o.supplierProductId && <p className="muted">معرّف المنتج لدى المورد: {o.supplierProductId}</p>}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · معامل التحويل: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}<p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div>{o.status === "processing" ? <select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select> : <span className="muted" aria-label="حالة نهائية غير قابلة للتعديل">{statusName[o.status] ?? o.status} · نهائي</span>}</article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p>{r.receiptImageDataUrl && <a className="deposit-receipt-link" href={r.receiptImageDataUrl} target="_blank" rel="noreferrer"><img className="deposit-receipt-thumbnail" src={r.receiptImageDataUrl} alt="Transfer receipt" />{String.fromCharCode(0x0639,0x0631,0x0636,0x0020,0x0635,0x0648,0x0631,0x0629,0x0020,0x0627,0x0644,0x0625,0x0634,0x0639,0x0627,0x0631)}</a>}<p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
@@ -2768,12 +2057,12 @@ export default function App() {
           {!activeCategory ? <>
             <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
             <div className="category-grid">{visibleStoreCategories.map(category => <button type="button" className="category-card storefront-category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
-              <span className="category-image"><CategoryArtwork name={category} displayName={categoryLabel(category)} imageUrl={categoryImages[category]} /></span><strong>{categoryLabel(category)}</strong>
+              <span className="category-image"><CategoryArtwork name={category} displayName={categoryLabel(category)}  /></span><strong>{categoryLabel(category)}</strong>
             </button>)}</div>
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelectedSearchApp(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{selectedSearchApp || categoryLabel(activeCategory)}</h3><p className="muted">{selectedSearchApp ? "خدمات الشحن الخاصة بهذا التطبيق فقط" : "الخدمات المتاحة ضمن هذا القسم فقط"}</p></div>
             <div className="service-catalog-grid">
-              {activeStorefrontServices.map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled || (APPROVED_CATALOG_MODE_ENABLED && s.provider === "alayhamcell" && s.supplierPriceReady !== true)} onClick={() => { if (!s.enabled || (APPROVED_CATALOG_MODE_ENABLED && s.provider === "alayhamcell" && s.supplierPriceReady !== true)) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
+              {activeStorefrontServices.map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled || (s.provider === "alayhamcell" && s.supplierPriceReady !== true)} onClick={() => { if (!s.enabled || (s.provider === "alayhamcell" && s.supplierPriceReady !== true)) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} serviceId={s.supplierProductId || s.id} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
@@ -2795,14 +2084,14 @@ export default function App() {
                   {quantityValidationError && <p className="error" role="alert" aria-live="polite">{quantityValidationError}</p>}
                   {customAmountValidationError && <p className="error" role="alert" aria-live="polite">{customAmountValidationError}</p>}
                   {error && <p className="error" role="alert">{error}</p>}
-                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy || checkoutInputInvalid || (APPROVED_CATALOG_MODE_ENABLED && chosen.provider === "alayhamcell" && chosen.supplierPriceReady !== true)}>{busy?"جارٍ الإرسال...":chosen.provider === "alayhamcell" ? "شراء مباشر" : "إرسال الطلب"}</button></div>
+                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy || checkoutInputInvalid || (chosen.provider === "alayhamcell" && chosen.supplierPriceReady !== true)}>{busy?"جارٍ الإرسال...":chosen.provider === "alayhamcell" ? "شراء مباشر" : "إرسال الطلب"}</button></div>
                   <div className="order-modal-foot"><span className="order-auto-dot">●</span><b>{chosen.provider === "alayhamcell" ? "شراء مباشر آمن عبر المورد" : "طلب يدوي: تراجعه الإدارة قبل التنفيذ"}</b></div>
                 </form>
               </section>
             </div>}
           </>}
         </>}
-        {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell" && service.supplierPriceReady !== true ? "السعر قيد التحقق" : money(getEffectiveUserServicePrice(service),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" disabled={APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell" && service.supplierPriceReady !== true} onClick={() => {if (APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell" && service.supplierPriceReady !== true) return;setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
+        {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {service.provider === "alayhamcell" && service.supplierPriceReady !== true ? "السعر قيد التحقق" : money(getEffectiveUserServicePrice(service),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" disabled={service.provider === "alayhamcell" && service.supplierPriceReady !== true} onClick={() => {if (service.provider === "alayhamcell" && service.supplierPriceReady !== true) return;setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
         {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? <><div className="customer-order-history-list">{orders.slice((customerOrdersPage - 1) * 10, customerOrdersPage * 10).map((o, index) => <div className="order-row" key={o.id}><div><b className="customer-order-number">الطلب رقم {(customerOrdersPage - 1) * 10 + index + 1}</b><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">تاريخ ووقت الطلب: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · سعر الصرف وقت الطلب: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && Array.isArray(o.supplierReply) && o.supplierReply.length > 0 && <p className="muted"><b>رد المورد:</b> {o.supplierReply.join(" | ")}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>)}</div>{Math.ceil(orders.length / 10) > 1 && <nav className="customer-order-pagination" aria-label="صفحات سجل الطلبات">{Array.from({ length: Math.ceil(orders.length / 10) }, (_, index) => index + 1).map(page => <button type="button" key={page} className={customerOrdersPage === page ? "active" : "secondary"} aria-current={customerOrdersPage === page ? "page" : undefined} onClick={() => setCustomerOrdersPage(page)}>{page}</button>)}</nav>}</> : <p className="muted">لا توجد طلبات بعد.</p>}</section>}{customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => {

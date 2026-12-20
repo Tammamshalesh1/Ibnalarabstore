@@ -1,5 +1,7 @@
 # Secure AlayhamCell catalog gateway
 
+> **Current architecture note (2026-12-20):** This document describes the read-only supplier products/discovery endpoints only. The separate authenticated draft/approved JSON routes can save selected products, customer prices and categories to the private `catalog-data` GitHub branch and publish the approved JSON snapshot. None of these catalog workflows reads or writes Firestore. The old Firestore `services` catalog, staging collection, and generic API-pricing screen have been retired from application code.
+
 The admin catalog screen reads supplier products through the Render server only:
 
 - Browser route: `GET /api/admin/alayhamcell/products`

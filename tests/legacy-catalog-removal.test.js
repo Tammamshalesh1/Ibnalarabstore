@@ -6,48 +6,49 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const app = fs.readFileSync(path.join(root, "platform/src/App.tsx"), "utf8");
-const server = fs.readFileSync(path.join(root, "bot.js"), "utf8");
-const productionEnv = fs.readFileSync(path.join(root, "platform/.env.production"), "utf8");
+const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
+const app = read("platform/src/App.tsx");
+const server = read("bot.js");
+const rules = read("platform/firestore.rules");
+const functions = read("platform/functions/src/index.ts");
+const productionEnv = read("platform/.env.production");
+const readme = read("README.md");
 
-test("production storefront build enables the approved catalog", () => {
-  assert.match(productionEnv, /^VITE_APPROVED_CATALOG_MODE_ENABLED=true$/m);
-  assert.match(app, /VITE_APPROVED_CATALOG_MODE_ENABLED === "true"/);
-  assert.match(app, /api\/store\/services/);
-  assert.match(app, /CATALOG_OPERATIONS_PAUSED && !APPROVED_CATALOG_MODE_ENABLED/);
-  assert.match(app, /setServices\(customerCatalog\)/);
+test("the customer storefront and admin catalog screens use the approved JSON catalog only", () => {
+  assert.ok(app.includes("/api/store/services"));
+  assert.ok(app.includes("ApprovedAlayhamCatalog"));
+  assert.ok(app.includes("StoreCategoryManagement"));
+  for (const legacy of ["CATALOG_OPERATIONS_PAUSED", "APPROVED_CATALOG_MODE_ENABLED", "CATALOG_PAUSED_MESSAGE", 'collection(db, "services")', 'doc(db, "services")', 'adminTab === "services"', "apiPricing", "supplierApiEndpoints", "loadAdminServicesPage", "deleteServicesDirectly"]) {
+    assert.equal(app.includes(legacy), false, "legacy frontend reference remains: " + legacy);
+  }
+  assert.equal(productionEnv.includes("VITE_APPROVED_CATALOG_MODE_ENABLED"), false);
 });
 
-test("legacy client-side catalog importers and Firestore staging writes are removed", () => {
-  for (const legacyName of [
-    "importAllCatalogs",
-    "importLiveAppCatalog",
-    "importTelecomUtilityCatalog",
-    "importGameTopUpCatalog",
-    "importDigitalCodeCatalog",
-    "importSelectedAlayhamcellProducts",
-    "importSavedArabicCsv",
-    "moveSelectedSavedAlayhamcellProducts",
-  ]) {
-    assert.equal(app.includes(legacyName), false, "legacy frontend reference remains: " + legacyName);
+test("Render serves and purchases only from the approved private JSON file", () => {
+  assert.ok(server.includes('CATALOG_GITHUB_BRANCH = "catalog-data"'));
+  assert.ok(server.includes("data/alayham-catalog"));
+  assert.ok(server.includes('app.get("/api/store/services"'));
+  assert.ok(server.includes("getApprovedCatalogSnapshot"));
+  assert.ok(server.includes("const service = approvedCatalogEntry.privateService"));
+  for (const legacy of ["CATALOG_OPERATIONS_PAUSED", "APPROVED_CATALOG_MODE_ENABLED", 'db.collection("services")', '/api/admin/services', "supplierCatalogStaging", "publicStoreCatalogChunks", "clearsamacardstaging"]) {
+    assert.equal(server.includes(legacy), false, "legacy server reference remains: " + legacy);
   }
-  assert.match(app, /api\/alayhamcell\/profile/);
-  assert.equal(/(?:collection|doc)\(db,\s*["\x27]supplierCatalogStaging["\x27]/.test(app), false);
-  assert.match(app, /ApprovedAlayhamCatalog/);
 });
 
-test("legacy staging audit, destructive replacement and automatic sync routes are removed", () => {
-  for (const legacyName of [
-    "/api/alayhamcell/catalog-audit",
-    "/api/alayhamcell/replace-catalog",
-    "syncAlayhamcellCatalog",
-    "startAutomaticAlayhamcellSync",
-    "alayhamSyncTimer",
-    "استيراد الكتالوج القديم",
-    'req.path.startsWith("/import/")'
-  ]) {
-    assert.equal(server.includes(legacyName), false, "legacy server path remains: " + legacyName);
+test("Firestore and Cloud Functions no longer contain legacy service catalog paths", () => {
+  for (const legacy of ["match /services/{serviceId}", "supplierCatalogStaging", "orderPricingIsValid", "validServiceDocument"]) {
+    assert.equal(rules.includes(legacy), false, "legacy Firestore rule remains: " + legacy);
   }
-  assert.match(server, /app\.get\("\/api\/store\/services"/);
-  assert.match(server, /startApprovedAlayhamPriceMonitor\(\)/);
+  assert.ok(rules.includes("allow create: if false;"));
+  assert.ok(rules.includes('settingId != "catalogControl"'));
+  assert.equal(functions.includes("adminSetUserServicePrice"), false);
+  assert.equal(functions.includes('collection("services")'), false);
+});
+
+test("project documentation describes the single JSON catalog source without legacy mode switches", () => {
+  assert.ok(readme.includes("approved-products.json"));
+  assert.ok(readme.includes("لا يوجد مسار بديل إلى مجموعة Firestore " + String.fromCharCode(96) + "services" + String.fromCharCode(96)));
+  for (const legacy of ["APPROVED_CATALOG_MODE_ENABLED", "VITE_APPROVED_CATALOG_MODE_ENABLED", "CATALOG_OPERATIONS_PAUSED"]) {
+    assert.equal(readme.includes(legacy), false, "legacy documentation reference remains: " + legacy);
+  }
 });

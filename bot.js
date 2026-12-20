@@ -25,10 +25,8 @@ const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
-const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf";
-const CATALOG_OPERATIONS_PAUSED = true;
-// Explicit, disabled-by-default mode: serve and purchase only from the approved private GitHub catalog.
-const APPROVED_CATALOG_MODE_ENABLED = process.env.APPROVED_CATALOG_MODE_ENABLED === "true";
+const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf"; // Wallet admin routes must remain bound to the store project.
+// The approved private GitHub JSON catalog is the sole source of storefront services.
 // Temporarily stop non-essential background Firestore polling while project quota is protected.
 const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;
 // Keep non-essential Firestore polling paused. API order reconciliation is a separate,
@@ -208,7 +206,7 @@ app.post("/api/diagnostics/client-error", (req, res) => {
 });
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 /*
  * AlayhamCell webhook receiver.
@@ -279,80 +277,9 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
 
-// Public catalog is published as versioned Firestore chunks. Customers read the
-// small manifest plus bounded chunks, never the 6k+ source service documents.
-// The last good in-process snapshot is retained if Firestore temporarily exhausts quota.
-const publicServicesCache = { expiresAt: 0, data: null, pending: null };
-const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
 const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null, generation: 0 };
 const approvedCatalogPricePendingIds = new Set();
 const APPROVED_CATALOG_CACHE_MS = 60 * 1000;
-const PUBLIC_CATALOG_CHUNK_SIZE = 200;
-const PUBLIC_SERVICE_FIELDS = [
-  // Keep only the provider flags and customer input schema required by the
-  // checkout UI. Supplier product IDs, supplier cost, private credentials,
-  // supplier status details and internal diagnostics remain server-side.
-  "name", "category", "storeCategory", "description", "imageUrl", "catalogVisible",
-  "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
-  "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
-  "provider", "supplierParams", "supplierQtyValues",
-  "supplierAvailable", "supplierUnavailable", "supplierOrderable"
-];
-function toPublicService(id, source) {
-  const safe = { id };
-  for (const field of PUBLIC_SERVICE_FIELDS) if (source[field] !== undefined) safe[field] = source[field];
-  return safe;
-}
-async function publishPublicServicesCatalog(serviceEntries) {
-  const services = serviceEntries.map(([id, source]) => toPublicService(id, source));
-  const version = Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
-  const chunks = [];
-  for (let i = 0; i < services.length; i += PUBLIC_CATALOG_CHUNK_SIZE) {
-    chunks.push(services.slice(i, i + PUBLIC_CATALOG_CHUNK_SIZE));
-  }
-  const chunkCollection = db.collection("publicStoreCatalogChunks");
-  for (let i = 0; i < chunks.length; i += 150) {
-    const batch = db.batch();
-    for (let j = i; j < Math.min(i + 150, chunks.length); j++) {
-      batch.set(chunkCollection.doc(version + "-" + String(j).padStart(4, "0")), {
-        version, index: j, services: chunks[j]
-      });
-    }
-    await batch.commit();
-  }
-  const metaRef = db.collection("system").doc("publicStoreCatalog");
-  const previous = await metaRef.get();
-  await metaRef.set({
-    version, chunkCount: chunks.length, serviceCount: services.length,
-    publishedAt: admin.firestore.FieldValue.serverTimestamp()
-  });
-  publicServicesCache.data = services;
-  publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
-  if (previous.exists && previous.get("version") && previous.get("version") !== version) {
-    const old = await chunkCollection.where("version", "==", previous.get("version")).get().catch(() => null);
-    if (old && !old.empty) {
-      for (let i = 0; i < old.docs.length; i += 400) {
-        const batch = db.batch();
-        old.docs.slice(i, i + 400).forEach(doc => batch.delete(doc.ref));
-        await batch.commit().catch(err => console.warn("Old public catalog cache cleanup deferred:", err.code || err.message));
-      }
-    }
-  }
-  return services.length;
-}
-async function readPublishedPublicServicesCatalog() {
-  const meta = await db.collection("system").doc("publicStoreCatalog").get();
-  if (!meta.exists || !meta.get("version") || !Number(meta.get("chunkCount"))) return null;
-  const version = String(meta.get("version"));
-  const count = Number(meta.get("chunkCount"));
-  const refs = Array.from({ length: count }, (_, i) =>
-    db.collection("publicStoreCatalogChunks").doc(version + "-" + String(i).padStart(4, "0")));
-  const snaps = await db.getAll(...refs);
-  if (snaps.some(snap => !snap.exists || snap.get("version") !== version || !Array.isArray(snap.get("services")))) {
-    throw new Error("Published public catalog cache is incomplete.");
-  }
-  return snaps.flatMap(snap => snap.get("services"));
-}
 function applyApprovedCatalogPriceReadiness(snapshot) {
   for (const entry of snapshot.services) {
     const pending = entry.privateService.pricePending === true || approvedCatalogPricePendingIds.has(String(entry.privateService.supplierProductId || ""));
@@ -400,58 +327,18 @@ async function getApprovedCatalogSnapshot(options = {}) {
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
-  res.setHeader("Cache-Control", APPROVED_CATALOG_MODE_ENABLED ? "public, max-age=60, stale-while-revalidate=300" : CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=300, stale-while-revalidate=3600");
+  res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  if (APPROVED_CATALOG_MODE_ENABLED) {
-    // This path is GitHub-backed and read-only: it never queries or writes Firestore services.
-    try {
-      const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
-      if (!snapshot.services.length) return res.status(503).json({ ok: false, paused: true, error: "لا توجد منتجات معتمدة ومفعّلة للنشر حالياً." });
-      return res.status(200).json({
-        ok: true, data: snapshot.services.map(item => item.publicService),
-        catalogRevision: snapshot.revision, source: "approved-private-catalog"
-      });
-    } catch (err) {
-      console.error("Approved private catalog read failed:", err.statusCode || err.name || "Error");
-      return res.status(503).json({ ok: false, error: "تعذر تحميل الكتالوج المعتمد من المصدر الخاص. لم يتم الوصول إلى Firestore." });
-    }
-  }
-  if (CATALOG_OPERATIONS_PAUSED) {
-    // Preserve any in-memory snapshot and never access Firestore in paused mode.
-    if (Array.isArray(publicServicesCache.data) && publicServicesCache.data.length > 0) {
-      return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true, stale: true, paused: true });
-    }
-    return res.status(503).json({ ok: false, paused: true, error: "تحديث كتالوج الخدمات متوقف مؤقتاً." });
-  }
-  if (!db) return res.status(503).json({ ok: false, error: "كتالوج الخدمات غير متاح مؤقتاً." });
-  if (publicServicesCache.data && Date.now() < publicServicesCache.expiresAt) {
-    return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true });
-  }
-  if (!publicServicesCache.pending) {
-    publicServicesCache.pending = (async () => {
-      const published = await readPublishedPublicServicesCatalog();
-      if (published) return published;
-      // One-time bootstrap only, used before the first successful catalog publish.
-      const snapshot = await db.collection("services").get();
-      const services = snapshot.docs.map(item => toPublicService(item.id, item.data()));
-      await publishPublicServicesCatalog(snapshot.docs.map(item => [item.id, item.data()]));
-      return services;
-    })();
-  }
-  const pending = publicServicesCache.pending;
   try {
-    const data = await pending;
-    publicServicesCache.data = data;
-    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
-    return res.status(200).json({ ok: true, data, cached: true });
+    const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
+    if (!snapshot.services.length) return res.status(503).json({ ok: false, error: "لا توجد منتجات معتمدة ومفعّلة للنشر حالياً." });
+    return res.status(200).json({
+      ok: true, data: snapshot.services.map(item => item.publicService),
+      catalogRevision: snapshot.revision, source: "approved-private-catalog"
+    });
   } catch (err) {
-    console.error("Public storefront catalog read failed:", err.code || err.message);
-    if (publicServicesCache.data) {
-      return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true, stale: true });
-    }
-    return res.status(503).json({ ok: false, error: "تعذر تحديث الكتالوج حالياً؛ ستبقى الخدمات المحفوظة متاحة عند استعادة الاتصال." });
-  } finally {
-    if (publicServicesCache.pending === pending) publicServicesCache.pending = null;
+    console.error("Approved private catalog read failed:", err.statusCode || err.name || "Error");
+    return res.status(503).json({ ok: false, error: "تعذر تحميل الكتالوج المعتمد من المصدر الخاص." });
   }
 });
 
@@ -588,51 +475,6 @@ app.post("/api/admin/deposits/review", async (req, res) => {
       ok: false,
       error: err.statusCode ? err.message : code.includes("resource-exhausted") ? "بلغ المشروع حد استخدام Firebase مؤقتاً. لم يتم اعتماد الإيداع." : "تعذرت مراجعة طلب الإيداع."
     });
-  }
-});
-
-app.use("/api/admin/services", (req, res, next) => {
-  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
-  res.setHeader("Vary", "Origin");
-  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Cache-Control", "no-store");
-  if (req.method === "OPTIONS") return res.sendStatus(204);
-  if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
-  // Hard stop BEFORE requireStoreAdmin: paused legacy deletion endpoints must
-  // not even read the administrator profile or execute Firestore count queries.
-  const isDeletionRoute = req.path.startsWith("/deletion/");
-  if (isDeletionRoute && (CATALOG_OPERATIONS_PAUSED || process.env.ALLOW_IRREVERSIBLE_SERVICE_DELETE !== "true")) {
-    return res.status(423).json({
-      ok: false, paused: true,
-      error: "حذف الخدمات متوقف افتراضياً لحماية بيانات المتجر."
-    });
-  }
-  next();
-});
-
-// Admin-only, bounded service listing. No realtime listener and no full collection scan.
-app.get("/api/admin/services/list", requireStoreAdmin, async (req, res) => {
-  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
-  if (!ensureTargetFirebaseProject(res)) return;
-  const requestedLimit = Number(req.query.limit || 50);
-  const pageSize = Number.isSafeInteger(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
-  const cursor = String(req.query.cursor || "").trim();
-  if (cursor && (cursor.length > 150 || /[\\/]/.test(cursor))) {
-    return res.status(400).json({ ok: false, error: "Invalid service page cursor." });
-  }
-  try {
-    let query = db.collection("services")
-      .orderBy(admin.firestore.FieldPath.documentId(), "asc")
-      .limit(pageSize);
-    if (cursor) query = query.startAfter(db.collection("services").doc(cursor));
-    const snapshot = await query.get();
-    const data = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
-    const nextCursor = snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1].id : null;
-    return res.status(200).json({ ok: true, data, nextCursor, pageSize, returned: data.length });
-  } catch (err) {
-    console.error("Admin service page read failed:", err.code || err.message);
-    return res.status(503).json({ ok: false, error: "تعذر تحميل صفحة الخدمات. لم يتم تنفيذ أي تعديل." });
   }
 });
 
@@ -1304,9 +1146,6 @@ app.post("/api/notifications/deposit", async (req, res) => {
 
 app.post("/api/store/prices", requireStoreCustomer, async (req, res) => {
   try {
-    if (!APPROVED_CATALOG_MODE_ENABLED) {
-      return res.status(503).json({ ok: false, error: "تسعير خدمات المورد للمستخدم يتطلب تفعيل الكتالوج المعتمد على الخادم." });
-    }
     const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
     const { calculateServicePackagePrice } = await pricingCorePromise;
     const prices = {};
@@ -1347,17 +1186,14 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
   let approvedCatalogEntry = null;
   let approvedCatalogRevision = null;
   let approvedCatalogLookupError = null;
-  if (APPROVED_CATALOG_MODE_ENABLED) {
-    try {
-      const snapshot = await getApprovedCatalogSnapshot();
-      approvedCatalogEntry = snapshot.services.find(item => item.id === serviceId) || null;
-      approvedCatalogRevision = snapshot.revision;
-    } catch (err) {
-      // Keep the transaction's idempotency check first: a retry of an existing
-      // order must still return its stored result even if GitHub is temporarily down.
-      approvedCatalogLookupError = err;
-      console.warn("Approved catalog order lookup failed:", err.statusCode || err.name || "Error");
-    }
+  try {
+    const snapshot = await getApprovedCatalogSnapshot();
+    approvedCatalogEntry = snapshot.services.find(item => item.id === serviceId) || null;
+    approvedCatalogRevision = snapshot.revision;
+  } catch (err) {
+    // Existing idempotent orders remain readable if GitHub is temporarily unavailable.
+    approvedCatalogLookupError = err;
+    console.warn("Approved catalog order lookup failed:", err.statusCode || err.name || "Error");
   }
   try {
     const prepared = await db.runTransaction(async tx => {
@@ -1367,24 +1203,22 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         if (String(existing.userId) !== uid) throw new Error("هذا المعرّف مرتبط بحساب آخر.");
         return { existing: true, status: existing.status, supplierStatus: existing.supplierStatus || "unknown" };
       }
-      if (APPROVED_CATALOG_MODE_ENABLED && approvedCatalogLookupError) {
+      if (approvedCatalogLookupError) {
         throw new Error("تعذر التحقق من القائمة المعتمدة. لم يتم إنشاء الطلب أو حجز أي مبلغ.");
       }
-      if (APPROVED_CATALOG_MODE_ENABLED && !approvedCatalogEntry) {
+      if (!approvedCatalogEntry) {
         throw new Error("المنتج غير موجود ضمن القائمة المعتمدة أو لم يعد متاحاً.");
       }
-      const serviceRef = db.collection("services").doc(serviceId);
       const userRef = db.collection("users").doc(uid);
       const walletRef = db.collection("wallets").doc(uid);
       const counterRef = db.collection("counters").doc("orders");
-      const serviceRead = approvedCatalogEntry ? Promise.resolve(null) : tx.get(serviceRef);
-      const [serviceSnap, userSnap, walletSnap, counterSnap] = await Promise.all([
-        serviceRead, tx.get(userRef), tx.get(walletRef), tx.get(counterRef)
+      const [userSnap, walletSnap, counterSnap] = await Promise.all([
+        tx.get(userRef), tx.get(walletRef), tx.get(counterRef)
       ]);
-      if ((!approvedCatalogEntry && !serviceSnap.exists) || !userSnap.exists || !walletSnap.exists) throw new Error("بيانات الخدمة أو العميل أو المحفظة غير مكتملة.");
-      const service = approvedCatalogEntry ? approvedCatalogEntry.privateService : serviceSnap.data();
+      if (!userSnap.exists || !walletSnap.exists) throw new Error("بيانات العميل أو المحفظة غير مكتملة.");
+      const service = approvedCatalogEntry.privateService;
       const user = userSnap.data(), wallet = walletSnap.data();
-      if (approvedCatalogEntry && (service.pricePending === true || approvedCatalogPricePendingIds.has(String(service.supplierProductId || "")))) {
+      if (service.pricePending === true || approvedCatalogPricePendingIds.has(String(service.supplierProductId || ""))) {
         throw new Error("تم تعليق هذه الخدمة مؤقتاً حتى التحقق من سعر المورد الجديد. جرّب بعد قليل.");
       }
       if (service.provider !== "alayhamcell" || service.enabled !== true ||
@@ -1457,7 +1291,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       if (decimalCompare(total, supplierCost) < 0) {
         throw new Error("إجمالي العميل أقل من تكلفة المورد الفعلية؛ تم إيقاف الطلب لحماية المتجر.");
       }
-      if (approvedCatalogEntry && decimalCompare(salePrice, service.supplierPrice) < 0) {
+      if (decimalCompare(salePrice, service.supplierPrice) < 0) {
         throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف الطلب لحماية المتجر.");
       }
 
@@ -2149,9 +1983,6 @@ app.delete("/api/admin/alayhamcell/approved/:productId", requireAlayhamCatalogAd
 // Explicit publish action: refreshes the public in-memory snapshot from the approved
 // private GitHub file. This route is allowlist-authenticated and never touches Firestore.
 app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_req, res) => {
-  if (!APPROVED_CATALOG_MODE_ENABLED) {
-    return res.status(503).json({ ok: false, error: "نشر كتالوج العملاء غير مفعّل على الخادم حالياً." });
-  }
   try {
     // Read and validate the replacement before touching the last-known-good cache.
     // A GitHub outage or an empty file must never hide a catalog already being served.
@@ -2200,274 +2031,6 @@ app.get("/api/alayhamcell/content/:categoryId", requireStoreAdmin, async (req, r
     const data = await alayhamGet("/client/api/content/" + encodeURIComponent(categoryId));
     return res.status(200).json({ ok: true, data, currency: alayhamCurrency() });
   } catch (err) { return handleAlayhamError(res, err); }
-});
-
-function ensureTargetFirebaseProject(res) {
-  if (firebaseProjectId !== TARGET_FIREBASE_PROJECT_ID) {
-    console.error("Refusing services operation for unexpected Firebase project:", firebaseProjectId || "unknown");
-    res.status(409).json({ ok: false, error: "Project identity check failed; no services were changed." });
-    return false;
-  }
-  return true;
-}
-
-const SERVICES_DELETION_CONFIRMATION = "DELETE_ALL_SERVICES_ROOT_DOCUMENTS_ONLY";
-const PROTECTED_COLLECTIONS_FOR_AUDIT = [
-  "orders", "users", "wallets", "depositRequests", "walletTransactions",
-  "supplierCatalogStaging", "settings", "adminSettings", "announcements",
-  "publicStats", "counters", "counterMetadata"
-];
-
-app.get("/api/admin/services/deletion/count", requireStoreAdmin, async (_req, res) => {
-  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
-  if (!ensureTargetFirebaseProject(res)) return;
-  try {
-    const serviceCount = (await db.collection("services").count().get()).data().count;
-    const protectedCounts = {};
-    for (const collectionName of PROTECTED_COLLECTIONS_FOR_AUDIT) {
-      protectedCounts[collectionName] = (await db.collection(collectionName).count().get()).data().count;
-    }
-    return res.status(200).json({
-      ok: true, readOnly: true, projectId: firebaseProjectId,
-      servicesCount: serviceCount, protectedCounts
-    });
-  } catch (err) {
-    console.error("Services-only read count failed:", err.code || err.message);
-    return res.status(503).json({ ok: false, error: "تعذر إجراء العدّ للقراءة فقط؛ لم يتم تعديل أي بيانات." });
-  }
-});
-
-app.post("/api/admin/services/deletion/direct", requireStoreAdmin, async (req, res) => {
-  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
-  if (!ensureTargetFirebaseProject(res)) return;
-  const expectedCount = Number(req.body?.expectedCount);
-  if (req.body?.projectId !== TARGET_FIREBASE_PROJECT_ID ||
-      req.body?.confirmation !== SERVICES_DELETION_CONFIRMATION ||
-      !Number.isSafeInteger(expectedCount) || expectedCount < 0) {
-    return res.status(400).json({ ok: false, error: "Exact project, service count, and services-only confirmation are required." });
-  }
-  let deletedServices = 0;
-  try {
-    const servicesRef = db.collection("services");
-    const actualCount = (await servicesRef.count().get()).data().count;
-    if (actualCount !== expectedCount) {
-      return res.status(409).json({
-        ok: false, deletedServices: 0, expectedCount, actualCount,
-        error: "عدد الخدمات تغيّر منذ الفحص؛ لم يبدأ الحذف. أعد العدّ وافحص الحصة مجدداً."
-      });
-    }
-
-    while (true) {
-      const snapshot = await servicesRef.limit(400).get();
-      if (snapshot.empty) break;
-      if (deletedServices + snapshot.size > expectedCount) {
-        return res.status(409).json({
-          ok: false, deletedServices, expectedCount,
-          error: "تجاوز عدد المستندات المتوقع أثناء التنفيذ؛ أوقفنا الحذف قبل الدفعة التالية."
-        });
-      }
-      const batch = db.batch();
-      for (const serviceDoc of snapshot.docs) batch.delete(serviceDoc.ref);
-      await batch.commit();
-      deletedServices += snapshot.size;
-    }
-
-    const remainingServices = (await servicesRef.count().get()).data().count;
-    if (remainingServices !== 0 || deletedServices !== expectedCount) {
-      return res.status(409).json({
-        ok: false, deletedServices, remainingServices, expectedCount,
-        error: "اختلفت نتيجة الحذف عن العدد المتوقع؛ راجع الحالة قبل إعادة المحاولة."
-      });
-    }
-    publicServicesCache.data = [];
-    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
-    publicServicesCache.pending = null;
-    console.log("SERVICES_ROOT_DOCUMENTS_DELETED " + JSON.stringify({ projectId: firebaseProjectId, deletedServices, subcollectionsInspected: false, otherCollectionsChanged: false }));
-    return res.status(200).json({
-      ok: true, projectId: firebaseProjectId, deletedServices,
-      remainingServices, subcollectionsInspected: false, otherCollectionsChanged: false
-    });
-  } catch (err) {
-    console.error("Direct services-only deletion failed:", err.code || err.message);
-    return res.status(503).json({
-      ok: false, error: "توقف التنفيذ بسبب خطأ. لم يتم لمس أي مجموعة أخرى؛ تحقّق من عدد الخدمات قبل أي إعادة محاولة.",
-      deletedServices
-    });
-  }
-});
-
-
-/*
- * Two-phase, recoverable deletion of the active storefront services only.
- * Phase 1 backs up every service document and refuses documents with subcollections.
- * Phase 2 requires a separate explicit confirmation and the prepared backup ID.
- * Never touches orders, users, wallets, deposits, ledger records, categories,
- * supplierCatalogStaging, or the supplier credentials.
- */
-app.post("/api/admin/services/deletion/prepare", requireStoreAdmin, async (req, res) => {
-  if (CATALOG_OPERATIONS_PAUSED) return res.status(423).json({ ok: false, error: "المسار القديم غير متاح أثناء الإيقاف؛ لم يتم إنشاء نسخة احتياطية أو تغيير بيانات." });
-  if (req.body?.confirmation !== "PREPARE_SERVICES_ONLY_DELETION") {
-    return res.status(400).json({ ok: false, error: "Explicit preparation confirmation is required." });
-  }
-  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
-  try {
-    const snapshot = await db.collection("services").get();
-    const nested = [];
-    for (const serviceDoc of snapshot.docs) {
-      const childCollections = await serviceDoc.ref.listCollections();
-      if (childCollections.length) {
-        nested.push({ id: serviceDoc.id, collections: childCollections.map(item => item.id) });
-        if (nested.length >= 20) break;
-      }
-    }
-    if (nested.length) {
-      return res.status(409).json({
-        ok: false,
-        error: "لم يبدأ الحذف: توجد مجموعات فرعية داخل بعض مستندات الخدمات. يجب فحصها وحفظها أولاً.",
-        affected: nested
-      });
-    }
-
-    const backupId = crypto.randomUUID();
-    const backupRef = db.collection("serviceDeletionBackups").doc(backupId);
-    await backupRef.create({
-      status: "preparing",
-      scope: "services-only",
-      itemCount: snapshot.size,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      createdBy: req.storeAdminUid || "admin"
-    });
-
-    for (let offset = 0; offset < snapshot.docs.length; offset += 400) {
-      const batch = db.batch();
-      for (const serviceDoc of snapshot.docs.slice(offset, offset + 400)) {
-        const itemId = Buffer.from(serviceDoc.id, "utf8").toString("base64url");
-        batch.create(backupRef.collection("items").doc(itemId), {
-          sourceId: serviceDoc.id,
-          sourceUpdateTime: serviceDoc.updateTime.toDate().toISOString(),
-          data: serviceDoc.data()
-        });
-      }
-      await batch.commit();
-    }
-
-    const backedUp = await backupRef.collection("items").count().get();
-    const backedUpCount = backedUp.data().count;
-    if (backedUpCount !== snapshot.size) {
-      await backupRef.update({ status: "incomplete", backedUpCount });
-      return res.status(500).json({ ok: false, backupId, itemCount: snapshot.size, backedUpCount, error: "النسخة الاحتياطية غير مكتملة؛ لم يُحذف أي مستند." });
-    }
-
-    await backupRef.update({
-      status: "prepared",
-      backedUpCount,
-      preparedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-    return res.status(200).json({
-      ok: true,
-      status: "prepared",
-      backupId,
-      backedUpCount,
-      message: "اكتملت النسخة الاحتياطية. لم يتم حذف أي خدمة."
-    });
-  } catch (err) {
-    console.error("Services-only deletion preparation failed:", err.stack || err.message);
-    return res.status(500).json({ ok: false, error: "تعذر تجهيز النسخة الاحتياطية. لم يبدأ حذف الخدمات." });
-  }
-});
-
-app.post("/api/admin/services/deletion/execute", requireStoreAdmin, async (req, res) => {
-  if (CATALOG_OPERATIONS_PAUSED) return res.status(423).json({ ok: false, error: "المسار القديم غير متاح أثناء الإيقاف؛ استخدم مسار الحذف المباشر المقيّد فقط." });
-  const backupId = String(req.body?.backupId || "");
-  if (!/^[0-9a-f-]{36}$/i.test(backupId) ||
-      req.body?.confirmation !== "DELETE_SERVICES_ONLY_KEEP_ALL_OTHER_DATA") {
-    return res.status(400).json({ ok: false, error: "Backup ID and exact services-only deletion confirmation are required." });
-  }
-  if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
-  try {
-    const backupRef = db.collection("serviceDeletionBackups").doc(backupId);
-    const backup = await backupRef.get();
-    if (!backup.exists || backup.get("scope") !== "services-only" ||
-        !["prepared", "deleting"].includes(backup.get("status"))) {
-      return res.status(409).json({ ok: false, error: "النسخة الاحتياطية غير موجودة أو غير جاهزة للتنفيذ." });
-    }
-
-    const backupItems = await backupRef.collection("items").get();
-    const expectedCount = Number(backup.get("itemCount"));
-    if (backupItems.size !== expectedCount || backup.get("backedUpCount") !== expectedCount) {
-      return res.status(409).json({ ok: false, error: "فشل التحقق من اكتمال النسخة الاحتياطية؛ لم يُحذف شيء." });
-    }
-    const backupById = new Map(backupItems.docs.map(item => {
-      const value = item.data();
-      return [String(value.sourceId), value];
-    }));
-    const current = await db.collection("services").get();
-    const unexpected = [];
-    const changed = [];
-    const nested = [];
-    for (const serviceDoc of current.docs) {
-      const saved = backupById.get(serviceDoc.id);
-      if (!saved) {
-        unexpected.push(serviceDoc.id);
-        continue;
-      }
-      if (serviceDoc.updateTime.toDate().toISOString() !== saved.sourceUpdateTime) changed.push(serviceDoc.id);
-      const childCollections = await serviceDoc.ref.listCollections();
-      if (childCollections.length) nested.push({ id: serviceDoc.id, collections: childCollections.map(item => item.id) });
-    }
-    if (unexpected.length || changed.length || nested.length) {
-      return res.status(409).json({
-        ok: false,
-        error: "تغيرت الخدمات بعد النسخة الاحتياطية أو ظهرت مجموعات فرعية؛ أوقفنا الحذف لحماية البيانات.",
-        unexpected: unexpected.slice(0, 20),
-        changed: changed.slice(0, 20),
-        nested: nested.slice(0, 20)
-      });
-    }
-
-    await backupRef.update({ status: "deleting", deletionStartedAt: admin.firestore.FieldValue.serverTimestamp() });
-    for (let offset = 0; offset < current.docs.length; offset += 400) {
-      const batch = db.batch();
-      for (const serviceDoc of current.docs.slice(offset, offset + 400)) batch.delete(serviceDoc.ref);
-      await batch.commit();
-    }
-
-    const remaining = await db.collection("services").limit(1).get();
-    if (!remaining.empty) {
-      return res.status(500).json({
-        ok: false, backupId, status: "deleting",
-        error: "بقيت خدمات أو أُضيفت خدمات أثناء التنفيذ. النسخة الاحتياطية محفوظة؛ أعد التحقق قبل المتابعة."
-      });
-    }
-
-    const catalogVersion = "empty-" + Date.now().toString(36);
-    await db.collection("system").doc("publicStoreCatalog").set({
-      version: catalogVersion,
-      chunkCount: 0,
-      serviceCount: 0,
-      publishedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-    publicServicesCache.data = [];
-    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
-    publicServicesCache.pending = null;
-
-    await backupRef.update({
-      status: "completed",
-      deletedCount: current.size,
-      completedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-    return res.status(200).json({
-      ok: true,
-      status: "completed",
-      backupId,
-      deletedServices: current.size,
-      remainingServices: 0,
-      message: "حُذفت مستندات الخدمات فقط، وتم تفريغ بيان الكتالوج العام. بقيت النسخة الاحتياطية محفوظة."
-    });
-  } catch (err) {
-    console.error("Services-only deletion execution failed:", err.stack || err.message);
-    return res.status(500).json({ ok: false, backupId, error: "تعذر إكمال حذف الخدمات. النسخة الاحتياطية لم تُحذف؛ افحص الحالة قبل إعادة المحاولة." });
-  }
 });
 
 const backupDownloadSessions = new Map();
@@ -2546,11 +2109,10 @@ async function collectAuthUsers() {
 
 async function createStoreBackup() {
   const collectionNames = [
-    "users", "services", "orders", "depositRequests", "wallets",
-    "walletTransactions", "settings", "adminSettings", "counters",
-    "counterMetadata", "announcements", "adminInbox", "publicStats",
-    "depositLocks", "supplierOrderLocks", "supplierCatalogStaging",
-    "publicStoreCatalogChunks", "system", "telegramBotState"
+    "users", "orders", "depositRequests", "wallets", "walletTransactions",
+    "settings", "adminSettings", "counters", "counterMetadata", "announcements",
+    "adminInbox", "publicStats", "depositLocks", "supplierOrderLocks",
+    "system", "telegramBotState"
   ];
   const files = [];
   const collectionCounts = {};
@@ -2737,7 +2299,7 @@ if (bot) {
     if (!db) return ctx.reply("Firebase غير متصل.");
     try {
       const lines = ["📋 جرد قاعدة بيانات ابن العرب ستور"];
-      for (const name of ["users","services","orders","depositRequests","wallets","walletTransactions","settings","announcements","adminInbox","publicStats","depositLocks","telegramBotState"]) {
+      for (const name of ["users","orders","depositRequests","wallets","walletTransactions","settings","announcements","adminInbox","publicStats","depositLocks","telegramBotState"]) {
         const snap = await db.collection(name).get();
         lines.push(name + ": " + snap.size);
       }
@@ -2808,36 +2370,6 @@ if (bot) {
       await ctx.reply("فشل فحص المستخدمين: " + String(err.code || err.message).slice(0, 250));
     }
   });
-
-  bot.command("clearsamacardstaging", async (ctx) => {
-    if (!(await requireAdminChat(ctx))) return;
-    if (CATALOG_OPERATIONS_PAUSED) return ctx.reply("حذف بيانات المورد متوقف أثناء وضع الحماية. لم يتم الاتصال بـ Firestore.");
-    if (!db) return ctx.reply("Firebase غير متصل.");
-    const confirmation = String(ctx.message?.text || "").trim().toUpperCase().endsWith(" CONFIRM") ? "CONFIRM" : "";
-    if (confirmation !== "CONFIRM") {
-      return ctx.reply("هذا الأمر يحذف سجلات SamaCard القديمة فقط من supplierCatalogStaging، ولا يحذف كتالوج AlayhamCell. للتأكيد أرسل:\n/clearsamacardstaging CONFIRM");
-    }
-    try {
-      const collectionRef = db.collection("supplierCatalogStaging");
-      let deleted = 0;
-      while (true) {
-        const snapshot = await collectionRef.where("provider", "==", "samacard").limit(400).get();
-        if (snapshot.empty) break;
-        const batch = db.batch();
-        for (const item of snapshot.docs) batch.delete(item.ref);
-        await batch.commit();
-        deleted += snapshot.size;
-      }
-      const remaining = await collectionRef.where("provider", "==", "samacard").limit(1).get();
-      if (!remaining.empty) throw new Error("Verification failed: legacy SamaCard documents remain.");
-      console.log("LEGACY_SAMACARD_STAGING_DELETE_COMPLETE: deleted=" + deleted + "; remaining=0");
-      await ctx.reply("تم حذف سجلات كتالوج SamaCard القديمة فقط. عدد السجلات المحذوفة: " + deleted + ". بقي كتالوج AlayhamCell، ولم يتم لمس الخدمات أو الطلبات أو الأرصدة.");
-    } catch (err) {
-      console.error("Legacy SamaCard staging deletion failed:", err.stack || err.message);
-      await ctx.reply("تعذر إكمال حذف كتالوج SamaCard القديم: " + String(err.code || err.message).slice(0, 220) + ". راجع السجلات قبل إعادة المحاولة.");
-    }
-  });
-
 
   bot.command("storebackup", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
@@ -3308,7 +2840,7 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
 }
 
 async function monitorApprovedAlayhamPrices() {
-  if (approvedPriceMonitorRunning || !APPROVED_CATALOG_MODE_ENABLED || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  if (approvedPriceMonitorRunning || !process.env.ALAYHAMCELL_API_TOKEN) return;
   approvedPriceMonitorRunning = true;
   let pendingWasPersisted = false;
   let plan = null;
@@ -3381,8 +2913,8 @@ async function monitorApprovedAlayhamPrices() {
 }
 
 function startApprovedAlayhamPriceMonitor() {
-  if (!APPROVED_CATALOG_MODE_ENABLED || !process.env.ALAYHAMCELL_API_TOKEN) {
-    console.log("Approved AlayhamCell price monitor is disabled: approved catalog mode or supplier token is missing.");
+  if (!process.env.ALAYHAMCELL_API_TOKEN) {
+    console.log("Approved AlayhamCell price monitor is disabled: supplier token is missing.");
     return;
   }
   const publicUrl = String(process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, "");
@@ -3402,7 +2934,7 @@ function startApprovedAlayhamPriceMonitor() {
   if (typeof approvedPriceMonitorTimer.unref === "function") approvedPriceMonitorTimer.unref();
 }
 
-// Supplier catalog reads/writes are expensive; automatic catalog sync is paused.
+// The legacy Firestore catalog sync has been removed. Approved JSON price monitoring is separate.
 // Final Express error boundary for synchronous/forwarded route failures.
 app.use((err, req, res, next) => {
   console.error("EXPRESS_UNHANDLED_ERROR", JSON.stringify({

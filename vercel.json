@@ -5,7 +5,8 @@
   "outputDirectory": "platform/dist",
   "git": {
     "deploymentEnabled": {
-      "maintenance/store-hardening-2026-12-09": false
+      "maintenance/store-hardening-2026-12-09": false,
+      "refactor/remove-legacy-firestore-catalog-20261220": false
     }
   }
 }

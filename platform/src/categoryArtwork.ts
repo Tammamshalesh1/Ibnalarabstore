@@ -47,6 +47,8 @@ const uploadedCategoryArtwork: Record<string, string> = {
   "السورية تيليكوم": renderCategoryImage("syriatel-balance.png"),
   "قسم السورية تيل": renderCategoryImage("syriatel-balance.png"),
   "syriatel رصيد": renderCategoryImage("syriatel-balance.png"),
+  "SYRIATEL": renderCategoryImage("syriatel-balance.png"),
+  "قسم ال SYRIATEL": renderCategoryImage("syriatel-balance.png"),
   "chat section": renderCategoryImage("chat-section.png"),
   "قسم الدردشة": renderCategoryImage("chat-section.png"),
   "yaahlan chat": "/yaahlan-official-icon.png",

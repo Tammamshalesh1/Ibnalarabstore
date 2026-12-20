@@ -63,7 +63,7 @@ test("full storefront reset reuses the approved-file write and publish flows", (
   assert.ok(server.includes("approvedCatalogCache.snapshot = approvedSnapshot"));
   assert.ok(server.includes("if (allowStale && approvedCatalogCache.snapshot)"));
   assert.ok(server.includes('res.setHeader("Cache-Control", "no-store")'));
-  assert.ok(server.includes("لا توجد منتجات معتمدة"));
+  assert.ok(server.includes("An empty approved file is an intentional reset"));
   assert.equal(server.includes('app.delete("/api/admin/alayhamcell/approved/clear"'), false);
   assert.equal(categoryManagement.includes("/approved/clear"), false);
 });

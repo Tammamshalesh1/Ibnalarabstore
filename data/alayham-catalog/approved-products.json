@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T15:33:20.682Z",
+  "updatedAt": "2026-12-20T15:33:44.901Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -606,6 +606,167 @@
       "qtyValues": {
         "min": "1000",
         "max": "5000000"
+      }
+    },
+    {
+      "id": "5753",
+      "providerProductId": "5753",
+      "name": "YUDO FUN",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0033495371339999996,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.003684,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "20000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "5534",
+      "providerProductId": "5534",
+      "name": "BIGO LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 1.144819892936842,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.259302,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "50",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5301",
+      "providerProductId": "5301",
+      "name": "CLOZ CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.040718142825,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.04479,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "6053",
+      "providerProductId": "6053",
+      "name": "CHILLCHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00952786565,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.010481,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "6536",
+      "providerProductId": "6536",
+      "name": "YENA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0014203254525,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.001562,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "25000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "6538",
+      "providerProductId": "6538",
+      "name": "kola party",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0033143395723,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.003646,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "6539",
+      "providerProductId": "6539",
+      "name": "TI LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.413324983142,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.454657,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "100",
+        "max": "100000"
       }
     }
   ]

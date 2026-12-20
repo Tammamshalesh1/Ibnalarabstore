@@ -689,104 +689,89 @@ export default function App() {
     return () => cleanups.forEach(unsubscribe => unsubscribe());
   }, [user, profile?.role, customerPage, notificationOpen, isAdminStorefrontMode]);
 
-  // Keep the catalog loader separate from Firestore listeners. The adminTab
-  // dependency is required so the admin storefront loads when opened, without
-  // restarting unrelated Firestore subscriptions on every admin-tab change.
+  // The approved private GitHub JSON catalog is the only storefront source.
   useEffect(() => {
     if (!user || !profile) return;
     const isAdmin = profile.role === "admin";
     const storefrontOpen = isAdmin
-      ? adminTab === "store" || (APPROVED_CATALOG_MODE_ENABLED && adminTab === "services")
+      ? adminTab === "store"
       : customerPage === "home" || customerPage === "favorites";
-    if (!storefrontOpen || (CATALOG_OPERATIONS_PAUSED && !APPROVED_CATALOG_MODE_ENABLED)) return;
+    if (!storefrontOpen) return;
 
-    const cacheKey = "ibnalarabstore:public-services:v1";
-    const browserCacheTtlMs = 15 * 60_000;
     let active = true;
     let loading = false;
-    let hasLoadedServices = false;
-    let cachedAt = 0;
     let pricedCatalogRevision = "";
     let pricedCatalogStatusSignature = "";
     let pricedServices: Service[] | null = null;
     const controller = new AbortController();
-    try {
-      const raw = window.localStorage.getItem(cacheKey);
-      const saved = raw ? JSON.parse(raw) : null;
-      const cachedData = Array.isArray(saved) ? saved : saved?.data;
-      if (!APPROVED_CATALOG_MODE_ENABLED && Array.isArray(cachedData) && cachedData.length > 0) {
-        setServices(cachedData as Service[]);
-        hasLoadedServices = true;
-        cachedAt = Array.isArray(saved) ? 0 : Number(saved.savedAt || 0);
-      }
-    } catch (_) {}
 
     const loadPublicServices = async () => {
-      if (loading || (!APPROVED_CATALOG_MODE_ENABLED && hasLoadedServices && cachedAt > 0 &&
-          Date.now() - cachedAt < browserCacheTtlMs)) return;
+      if (loading) return;
       loading = true;
       try {
-        const response = await fetch((["127.0.0.1", "localhost"].includes(window.location.hostname)) ? "/__local_api/api/store/services" : "https://ibnalarabstore-telegram.onrender.com/api/store/services", {
+        const response = await fetch((["127.0.0.1", "localhost"].includes(window.location.hostname))
+          ? "/__local_api/api/store/services"
+          : "https://ibnalarabstore-telegram.onrender.com/api/store/services", {
           method: "GET", headers: { Accept: "application/json" }, signal: controller.signal
         });
         const result = await response.json();
-        if (!response.ok || result?.ok !== true || !Array.isArray(result.data) || result.paused === true) {
-          throw new Error(result?.error || "تعذر تحميل كتالوج الخدمات.");
+        if (!response.ok || result?.ok !== true || !Array.isArray(result.data)) {
+          throw new Error(result?.error || "تعذر تحميل الكتالوج المعتمد.");
         }
-        if (active && (result.data.length > 0 || !hasLoadedServices)) {
-          const publicCatalog = result.data as Service[];
-          let customerCatalog = publicCatalog.map(item => item.provider === "alayhamcell" ? { ...item, supplierPriceReady: false } : item);
-          // Publish and cache the public catalog before requesting account-specific prices.
-          // A pricing/auth/network failure must never hide valid categories and services.
-          if (active) {
-            setServices(customerCatalog);
-            hasLoadedServices = true;
-            cachedAt = Date.now();
-            try {
-              window.localStorage.setItem(cacheKey, JSON.stringify({ version: 1, savedAt: cachedAt, data: publicCatalog }));
-            } catch (_) {}
+
+        const publicCatalog = result.data as Service[];
+        let customerCatalog = publicCatalog.map(item => item.provider === "alayhamcell"
+          ? { ...item, supplierPriceReady: false }
+          : item);
+
+        // Show the approved public products immediately; customer-specific prices
+        // are applied only after the authenticated pricing endpoint verifies them.
+        if (active) setServices(customerCatalog);
+
+        const supplierProducts = publicCatalog.filter(item => item.provider === "alayhamcell");
+        const statusSignature = supplierProducts.map(item =>
+          item.id + ":" + (item.pricePending === true ? "pending" : "ready")
+        ).join("|");
+
+        if (supplierProducts.length && (
+          !pricedCatalogRevision ||
+          pricedCatalogRevision !== String(result.catalogRevision || "") ||
+          statusSignature !== pricedCatalogStatusSignature
+        )) {
+          const idToken = await user.getIdToken();
+          const pricingResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/prices", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + idToken,
+              "Content-Type": "application/json",
+              Accept: "application/json"
+            },
+            body: JSON.stringify({}),
+            signal: controller.signal
+          });
+          const pricingResult = await pricingResponse.json().catch(() => ({}));
+          if (!pricingResponse.ok || pricingResult?.ok !== true || !pricingResult.prices ||
+              String(pricingResult.catalogRevision || "") !== String(result.catalogRevision || "")) {
+            throw new Error(pricingResult?.error || "تعذر حساب أسعار الخدمات لهذا الحساب.");
           }
-          if (APPROVED_CATALOG_MODE_ENABLED) {
-            const supplierIds = publicCatalog.filter(item => item.provider === "alayhamcell").map(item => item.id);
-            const statusSignature = publicCatalog.filter(item => item.provider === "alayhamcell").map(item => item.id + ":" + (item.pricePending === true ? "pending" : "ready")).join("|");
-            if (supplierIds.length) {
-              if (!pricedCatalogRevision || pricedCatalogRevision !== String(result.catalogRevision || "") || statusSignature !== pricedCatalogStatusSignature) {
-                const idToken = await user.getIdToken();
-                const pricingResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/store/prices", {
-                  method: "POST",
-                  headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-                  body: JSON.stringify({}),
-                  signal: controller.signal
-                });
-                const pricingResult = await pricingResponse.json().catch(() => ({}));
-                if (!pricingResponse.ok || pricingResult?.ok !== true || !pricingResult.prices ||
-                    String(pricingResult.catalogRevision || "") !== String(result.catalogRevision || "")) {
-                  throw new Error(pricingResult?.error || "تعذر حساب أسعار الخدمات لهذا الحساب.");
-                }
-                pricedServices = publicCatalog.map(item => {
-                  if (item.provider !== "alayhamcell") return item;
-                  const price = pricingResult.prices[item.id];
-                  const ready = item.pricePending !== true && typeof price === "number" && Number.isFinite(price) && price > 0;
-                  return { ...item, ...(ready ? { price } : {}), supplierPriceReady: ready };
-                });
-                pricedCatalogRevision = String(result.catalogRevision || "");
-                pricedCatalogStatusSignature = statusSignature;
-              }
-              customerCatalog = pricedServices || customerCatalog;
-            }
-          }
+          pricedServices = publicCatalog.map(item => {
+            if (item.provider !== "alayhamcell") return item;
+            const price = pricingResult.prices[item.id];
+            const ready = item.pricePending !== true && typeof price === "number" && Number.isFinite(price) && price > 0;
+            return { ...item, ...(ready ? { price } : {}), supplierPriceReady: ready };
+          });
+          pricedCatalogRevision = String(result.catalogRevision || "");
+          pricedCatalogStatusSignature = statusSignature;
+        }
+
+        if (active) {
+          customerCatalog = pricedServices || customerCatalog;
           setServices(customerCatalog);
-          hasLoadedServices = true;
-          cachedAt = Date.now();
-          try {
-            // Persist only the public catalog, never customer-specific prices.
-            window.localStorage.setItem(cacheKey, JSON.stringify({ version: 1, savedAt: cachedAt, data: publicCatalog }));
-          } catch (_) {}
           if (result.stale !== true) setError("");
         }
       } catch (err: any) {
-        if (active && !hasLoadedServices && err?.name !== "AbortError") {
-          setError("تعذر تحميل كتالوج الخدمات حالياً. ستبقى آخر نسخة محفوظة متاحة عند توفرها.");
+        if (active && err?.name !== "AbortError") {
+          setError("تعذر تحميل الكتالوج المعتمد أو التحقق من سعر الخدمة. حاول تحديث الصفحة بعد قليل.");
         }
       } finally {
         loading = false;
@@ -794,8 +779,7 @@ export default function App() {
     };
 
     void loadPublicServices();
-    const refreshIntervalMs = APPROVED_CATALOG_MODE_ENABLED ? 60_000 : browserCacheTtlMs;
-    const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, refreshIntervalMs);
+    const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 60_000);
     return () => {
       active = false;
       controller.abort();
@@ -1293,7 +1277,7 @@ export default function App() {
     e.preventDefault();
     if (!user) { setError("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً."); return; }
     if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
-    if (APPROVED_CATALOG_MODE_ENABLED && chosen.provider === "alayhamcell" && chosen.supplierPriceReady !== true) { setError("سعر الخدمة قيد التحقق؛ لا يمكن إرسال الطلب حالياً."); return; }
+    if (chosen.provider === "alayhamcell" && chosen.supplierPriceReady !== true) { setError("سعر الخدمة قيد التحقق؛ لا يمكن إرسال الطلب حالياً."); return; }
     const submittedTarget = target.trim();
     const submittedSupplierParams = { ...supplierParamValues };
     let targetValue = submittedTarget;
@@ -2261,7 +2245,7 @@ export default function App() {
         <div className="category-grid admin-category-grid">
           <button type="button" className="category-card" onClick={() => setAdminCategoryModal("الكل")}><span className="category-image">☷</span><strong>كل الأقسام</strong><span className="category-open-hint">{services.length} خدمة · فتح الخدمات</span></button>
           {adminServiceGroups.map(group => <button type="button" className="category-card" key={group.category} onClick={() => setAdminCategoryModal(group.category)}>
-            <span className="category-image">{group.category === "غير مصنف" ? "?" : <CategoryArtwork name={group.category} displayName={categoryLabel(group.category)} imageUrl={categoryImages[group.category]} />}</span>
+            <span className="category-image">{group.category === "غير مصنف" ? "?" : <CategoryArtwork name={group.category} displayName={categoryLabel(group.category)}  />}</span>
             <strong>{categoryLabel(group.category)}</strong><span className="category-open-hint">{group.services.length} خدمة · فتح الخدمات</span>
           </button>)}
         </div>
@@ -2366,12 +2350,12 @@ export default function App() {
           {!activeCategory ? <>
             <div className="storefront-intro"><span className="store-badge">I</span><div><b>İbnalarabstore</b><p>اختر القسم المناسب لطلب خدمتك</p></div></div>
             <div className="category-grid">{visibleStoreCategories.map(category => <button type="button" className="category-card storefront-category-card" key={category} onClick={() => { setActiveCategory(category); setSelected(""); setQuantity("1"); }}>
-              <span className="category-image"><CategoryArtwork name={category} displayName={categoryLabel(category)} imageUrl={categoryImages[category]} /></span><strong>{categoryLabel(category)}</strong>
+              <span className="category-image"><CategoryArtwork name={category} displayName={categoryLabel(category)}  /></span><strong>{categoryLabel(category)}</strong>
             </button>)}</div>
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelectedSearchApp(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{selectedSearchApp || categoryLabel(activeCategory)}</h3><p className="muted">{selectedSearchApp ? "خدمات الشحن الخاصة بهذا التطبيق فقط" : "الخدمات المتاحة ضمن هذا القسم فقط"}</p></div>
             <div className="service-catalog-grid">
-              {activeStorefrontServices.map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled || (APPROVED_CATALOG_MODE_ENABLED && s.provider === "alayhamcell" && s.supplierPriceReady !== true)} onClick={() => { if (!s.enabled || (APPROVED_CATALOG_MODE_ENABLED && s.provider === "alayhamcell" && s.supplierPriceReady !== true)) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
+              {activeStorefrontServices.map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled || (s.provider === "alayhamcell" && s.supplierPriceReady !== true)} onClick={() => { if (!s.enabled || (s.provider === "alayhamcell" && s.supplierPriceReady !== true)) return; setSelected(s.id); setQuantity(Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} serviceId={s.supplierProductId || s.id} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
@@ -2393,14 +2377,14 @@ export default function App() {
                   {quantityValidationError && <p className="error" role="alert" aria-live="polite">{quantityValidationError}</p>}
                   {customAmountValidationError && <p className="error" role="alert" aria-live="polite">{customAmountValidationError}</p>}
                   {error && <p className="error" role="alert">{error}</p>}
-                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy || checkoutInputInvalid || (APPROVED_CATALOG_MODE_ENABLED && chosen.provider === "alayhamcell" && chosen.supplierPriceReady !== true)}>{busy?"جارٍ الإرسال...":chosen.provider === "alayhamcell" ? "شراء مباشر" : "إرسال الطلب"}</button></div>
+                  <div className="order-modal-actions"><button type="button" className="order-cancel" disabled={busy} onClick={()=>{setOrderModalOpen(false);setSelected("");setError("");}}>إلغاء</button><button type="submit" className="order-buy" disabled={busy || checkoutInputInvalid || (chosen.provider === "alayhamcell" && chosen.supplierPriceReady !== true)}>{busy?"جارٍ الإرسال...":chosen.provider === "alayhamcell" ? "شراء مباشر" : "إرسال الطلب"}</button></div>
                   <div className="order-modal-foot"><span className="order-auto-dot">●</span><b>{chosen.provider === "alayhamcell" ? "شراء مباشر آمن عبر المورد" : "طلب يدوي: تراجعه الإدارة قبل التنفيذ"}</b></div>
                 </form>
               </section>
             </div>}
           </>}
         </>}
-        {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell" && service.supplierPriceReady !== true ? "السعر قيد التحقق" : money(getEffectiveUserServicePrice(service),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" disabled={APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell" && service.supplierPriceReady !== true} onClick={() => {if (APPROVED_CATALOG_MODE_ENABLED && service.provider === "alayhamcell" && service.supplierPriceReady !== true) return;setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
+        {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {service.provider === "alayhamcell" && service.supplierPriceReady !== true ? "السعر قيد التحقق" : money(getEffectiveUserServicePrice(service),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" disabled={service.provider === "alayhamcell" && service.supplierPriceReady !== true} onClick={() => {if (service.provider === "alayhamcell" && service.supplierPriceReady !== true) return;setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
         {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? <><div className="customer-order-history-list">{orders.slice((customerOrdersPage - 1) * 10, customerOrdersPage * 10).map((o, index) => <div className="order-row" key={o.id}><div><b className="customer-order-number">الطلب رقم {(customerOrdersPage - 1) * 10 + index + 1}</b><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">تاريخ ووقت الطلب: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">{o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · سعر الصرف وقت الطلب: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && Array.isArray(o.supplierReply) && o.supplierReply.length > 0 && <p className="muted"><b>رد المورد:</b> {o.supplierReply.join(" | ")}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>)}</div>{Math.ceil(orders.length / 10) > 1 && <nav className="customer-order-pagination" aria-label="صفحات سجل الطلبات">{Array.from({ length: Math.ceil(orders.length / 10) }, (_, index) => index + 1).map(page => <button type="button" key={page} className={customerOrdersPage === page ? "active" : "secondary"} aria-current={customerOrdersPage === page ? "page" : undefined} onClick={() => setCustomerOrdersPage(page)}>{page}</button>)}</nav>}</> : <p className="muted">لا توجد طلبات بعد.</p>}</section>}{customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => {

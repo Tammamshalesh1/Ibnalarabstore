@@ -424,6 +424,10 @@ export default function App() {
   const [depositMethod, setDepositMethod] = useState("تحويل يدوي");
   const [depositReceiptDataUrl, setDepositReceiptDataUrl] = useState("");
   const [walletDepositRates, setWalletDepositRates] = useState({ usdFrom: 164, usdToTry: 8190, sypFrom: 30000, sypToTry: 9080 });
+  const [walletRateUsdFrom, setWalletRateUsdFrom] = useState('164');
+  const [walletRateUsdTo, setWalletRateUsdTo] = useState('8190');
+  const [walletRateSypFrom, setWalletRateSypFrom] = useState('30000');
+  const [walletRateSypTo, setWalletRateSypTo] = useState('9080');
   const depositPreviewCredit = (() => {
     const amount = Number(depositAmount);
     if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return null;

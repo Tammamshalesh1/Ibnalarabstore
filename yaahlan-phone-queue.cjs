@@ -1,0 +1,488 @@
+"use strict";
+
+const crypto = require("crypto");
+const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder } = require("./yaahlan-direct-service.cjs");
+
+function createYaahlanPhoneOrderHandler(deps) {
+  const { db, admin, pricingCorePromise, decimalMathPromise, planWalletReservation, convertWalletCurrencyAmount, sendEventNotification, escapeHtml } = deps;
+
+  return async function createYaahlanPhoneOrder(req, res, uid, requestId) {
+    try {
+      if (!db) return res.status(503).json({ ok: false, error: "خدمة الطلبات غير متاحة حالياً." });
+      const { quantity, target } = validateYaahlanOrder(req.body || {});
+      const service = buildYaahlanServiceEntry().privateService;
+      const { calculateOrderPricing } = await pricingCorePromise;
+      const { decimalCompare, decimalAddToNumberAtLeast, decimalDivideToScale } = await decimalMathPromise;
+      const pricing = calculateOrderPricing({ service, profile: {}, serviceId: SERVICE_ID, quantity });
+      const currency = "TRY";
+      const orderRef = db.collection("orders").doc(requestId);
+      const queueRef = db.collection("phoneTopupQueue").doc(requestId);
+
+      const prepared = await db.runTransaction(async tx => {
+        const existingSnap = await tx.get(orderRef);
+        if (existingSnap.exists) {
+          const existing = existingSnap.data();
+          if (String(existing.userId) !== uid) throw new Error("هذا المعرّف مرتبط بحساب آخر.");
+          if (existing.serviceId !== SERVICE_ID || existing.executionChannel !== PROVIDER ||
+              Number(existing.quantity) !== quantity || String(existing.target || "") !== target) {
+            throw new Error("معرّف الطلب مستخدم لعملية مختلفة.");
+          }
+          return { existing: true, status: existing.status, phoneExecutionStatus: existing.phoneExecutionStatus || "queued" };
+        }
+
+        const userRef = db.collection("users").doc(uid);
+        const walletRef = db.collection("wallets").doc(uid);
+        const counterRef = db.collection("counters").doc("orders");
+        const [userSnap, walletSnap, counterSnap] = await Promise.all([
+          tx.get(userRef), tx.get(walletRef), tx.get(counterRef)
+        ]);
+        if (!userSnap.exists || !walletSnap.exists) throw new Error("بيانات العميل أو المحفظة غير مكتملة.");
+        const user = userSnap.data();
+        const wallet = walletSnap.data();
+        let paymentCurrency = currency;
+        let paymentTotal = pricing.total;
+        let rates = null;
+        const walletType = wallet.walletType || "prepaid";
+
+        if (walletType === "prepaid") {
+          const currentReserved = Number(wallet.reservedBalances?.[currency] || 0);
+          const available = Number(wallet.balances?.[currency] || 0) - currentReserved;
+          if (!Number.isFinite(available) || available < 0) throw new Error("بيانات رصيد المحفظة غير سليمة.");
+          if (decimalCompare(wallet.balances?.[currency] || 0, decimalAddToNumberAtLeast(currentReserved, pricing.totalExact)) < 0) {
+            const ratesSnap = await tx.get(db.collection("settings").doc("exchangeRates"));
+            rates = ratesSnap.exists ? ratesSnap.data() : null;
+            if (!rates || Number(rates.usdToTry) <= 0 || Number(rates.usdToSyp) <= 0) {
+              throw new Error("رصيدك بالليرة غير كافٍ وأسعار الصرف غير مضبوطة للدفع بعملة أخرى.");
+            }
+            const alternatives = (await Promise.all(["USD", "SYP"].map(async code => ({
+              code,
+              amount: await convertWalletCurrencyAmount(pricing.totalExact, currency, code, rates)
+            })))).filter(item => item.amount !== null &&
+              decimalCompare(wallet.balances?.[item.code] || 0,
+                decimalAddToNumberAtLeast(wallet.reservedBalances?.[item.code] || 0, item.amount)) >= 0);
+            if (!alternatives.length) throw new Error("رصيدك المتاح غير كافٍ بالليرة أو العملات البديلة.");
+            paymentCurrency = alternatives[0].code;
+            paymentTotal = Number(alternatives[0].amount);
+          }
+        } else if (walletType === "postpaid") {
+          const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
+          if (limitCurrency !== currency) {
+            const ratesSnap = await tx.get(db.collection("settings").doc("exchangeRates"));
+            rates = ratesSnap.exists ? ratesSnap.data() : null;
+            if (!rates || Number(rates.usdToTry) <= 0 || Number(rates.usdToSyp) <= 0) {
+              throw new Error("أسعار الصرف غير مضبوطة للتحويل إلى عملة الحد الائتماني.");
+            }
+            const converted = await convertWalletCurrencyAmount(pricing.totalExact, currency, limitCurrency, rates);
+            if (converted === null) throw new Error("تعذر تحويل الطلب إلى عملة الحد الائتماني.");
+            paymentCurrency = limitCurrency;
+            paymentTotal = converted;
+          }
+        } else throw new Error("نوع المحفظة غير معروف.");
+
+        const reservation = planWalletReservation(wallet, paymentCurrency, paymentTotal);
+        const paymentTotalExact = paymentCurrency === currency ? pricing.totalExact : String(paymentTotal);
+        const paymentUnitPriceExact = paymentCurrency === currency
+          ? pricing.unitPriceExact
+          : decimalDivideToScale(paymentTotalExact, quantity, 36);
+        const paymentFactor = paymentTotal / pricing.total;
+        const displayId = (counterSnap.exists ? Number(counterSnap.data().value) : 499) + 1;
+        const createdAt = admin.firestore.Timestamp.now();
+
+        tx.update(walletRef, {
+          reservedBalances: reservation.reservedBalances,
+          lastReservationOrderId: requestId,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        tx.set(counterRef, { value: displayId, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+        tx.set(db.collection("counterMetadata").doc("orders"), {
+          lastDocumentId: requestId,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        tx.create(orderRef, {
+          displayId,
+          userId: uid,
+          customerEmail: String(user.email || "").slice(0, 254),
+          customerName: String(user.displayName || user.customerName || "").slice(0, 160),
+          serviceId: SERVICE_ID,
+          serviceName: service.name,
+          target,
+          quantity,
+          packageQuantity: service.packageQuantity,
+          unitPrice: Number(paymentUnitPriceExact),
+          unitPriceExact: paymentUnitPriceExact,
+          serviceFee: 0,
+          serviceFeeExact: "0",
+          amount: paymentTotal,
+          amountExact: paymentTotalExact,
+          reservedAmount: paymentTotal,
+          reservedAmountExact: paymentTotalExact,
+          serviceAmount: pricing.total,
+          serviceAmountExact: pricing.totalExact,
+          serviceCurrency: currency,
+          exchangeRate: paymentFactor,
+          reservationStatus: "held",
+          fulfillment: "manual",
+          executionChannel: PROVIDER,
+          phoneExecutionStatus: "queued",
+          phoneExecutionAttempts: 0,
+          currency: paymentCurrency,
+          status: "processing",
+          estimatedTime: service.estimatedTime,
+          refundPolicy: service.refundPolicy,
+          createdAt: createdAt,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        tx.create(queueRef, {
+          orderId: requestId,
+          serviceId: SERVICE_ID,
+          userId: uid,
+          targetUserId: target,
+          diamonds: quantity,
+          serviceAmountExact: pricing.totalExact,
+          currency,
+          status: "queued",
+          attempts: 0,
+          createdAt,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        return {
+          existing: false, displayId, target, quantity, serviceName: service.name,
+          customerName: String(user.displayName || user.customerName || user.email || uid),
+          amount: paymentTotal, currency: paymentCurrency, phoneExecutionStatus: "queued",
+          createdAt: createdAt.toDate().toISOString()
+        };
+      });
+
+      if (prepared.existing) {
+        return res.status(200).json({
+          ok: true, duplicate: true, orderId: requestId, status: prepared.status,
+          executionChannel: PROVIDER, phoneExecutionStatus: prepared.phoneExecutionStatus
+        });
+      }
+      try {
+        await sendEventNotification("yaahlan-phone-order-" + requestId,
+          "📦 <b>طلب ياأهلان جديد</b>\nرقم الطلب: <b>" + escapeHtml(prepared.displayId) +
+          "</b>\nالعميل: " + escapeHtml(prepared.customerName) +
+          "\nUser ID: <b>" + escapeHtml(prepared.target) + "</b>" +
+          "\nالماسات: <b>" + Number(prepared.quantity).toLocaleString("en-US") + "</b>" +
+          "\nالقيمة: <b>" + Number(prepared.amount).toLocaleString("en-US", { maximumFractionDigits: 3 }) + " " + escapeHtml(prepared.currency) + "</b>" +
+          "\nالتنفيذ: طابور الهاتف المباشر");
+      } catch (err) {
+        console.warn("Yaahlan phone order notification failed:", err.code || err.message);
+      }
+      return res.status(200).json({
+        ok: true, orderId: requestId, status: "processing",
+        executionChannel: PROVIDER, phoneExecutionStatus: "queued"
+      });
+    } catch (err) {
+      const message = String(err.message || "تعذر إنشاء طلب ياأهلان.");
+      const validation = /كمية الماسات|User ID|غير مكتملة|غير سليمة|رصيدك|أسعار الصرف|عملة|محفظة|معرّف مرتبط|معرّف الطلب/.test(message);
+      console.error("Yaahlan direct phone order failed:", err.code || err.name || "Error", message.slice(0, 180));
+      return res.status(validation ? 400 : 503).json({
+        ok: false,
+        error: message.slice(0, 220)
+      });
+    }
+  };
+}
+
+
+function registerYaahlanPhoneAgentRoutes(app, deps) {
+  const { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer } = deps;
+
+  function requireAgent(req, res, next) {
+    const expected = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
+    const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+    if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+    if (expected.length < 32) return res.status(503).json({ ok: false, error: "Phone agent is not configured." });
+    const expectedBytes = Buffer.from(expected);
+    const suppliedBytes = Buffer.from(supplied);
+    if (expectedBytes.length !== suppliedBytes.length || !crypto.timingSafeEqual(expectedBytes, suppliedBytes)) {
+      return res.status(401).json({ ok: false, error: "Unauthorized phone agent." });
+    }
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  }
+
+  app.get("/api/phone-agent/next", requireAgent, async (_req, res) => {
+    try {
+      const snapshot = await db.collection("phoneTopupQueue").where("status", "in", ["queued", "claimed"]).limit(40).get();
+      const now = Date.now();
+      const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+        .filter(item => item.status === "queued" ||
+          (item.status === "claimed" && !item.startedAt && (item.leaseUntil?.toMillis?.() || 0) < now))
+        .sort((a, b) => {
+          const aTime = a.createdAt?.toMillis?.() || 0;
+          const bTime = b.createdAt?.toMillis?.() || 0;
+          return aTime - bTime;
+        })
+        .map(item => ({
+          orderId: item.orderId || item.id,
+          targetUserId: item.targetUserId,
+          diamonds: item.diamonds,
+          createdAt: item.createdAt?.toDate?.().toISOString?.() || null
+        }));
+      return res.status(200).json({ ok: true, items });
+    } catch (err) {
+      console.error("Yaahlan phone queue read failed:", err.code || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر قراءة طابور شحن الهاتف." });
+    }
+  });
+
+  app.post("/api/phone-agent/orders/:orderId/claim", requireAgent, async (req, res) => {
+    const orderId = String(req.params.orderId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(orderId)) return res.status(400).json({ ok: false, error: "Invalid order ID." });
+    const queueRef = db.collection("phoneTopupQueue").doc(orderId);
+    const orderRef = db.collection("orders").doc(orderId);
+    const claimToken = crypto.randomUUID();
+    try {
+      const result = await db.runTransaction(async tx => {
+        const [queueSnap, orderSnap] = await Promise.all([tx.get(queueRef), tx.get(orderRef)]);
+        if (!queueSnap.exists || !orderSnap.exists) throw new Error("الطلب غير موجود في طابور الهاتف.");
+        const queue = queueSnap.data();
+        const order = orderSnap.data();
+        const leaseUntil = queue.leaseUntil?.toMillis?.() || 0;
+        const expiredUnstartedClaim = queue.status === "claimed" && leaseUntil > 0 &&
+          leaseUntil < Date.now() && !queue.startedAt;
+        if (["completed", "rejected"].includes(String(order.status))) {
+          tx.update(queueRef, { status: order.status, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+          return { alreadyTerminal: true, status: order.status };
+        }
+        if (queue.status !== "queued" && !expiredUnstartedClaim) throw new Error("الطلب مستلم أو بدأ تنفيذه بالفعل.");
+        if (order.status !== "processing" || order.executionChannel !== PROVIDER) throw new Error("حالة الطلب لا تسمح بالتنفيذ عبر الهاتف.");
+        const attempts = Number(queue.attempts || 0) + 1;
+        tx.update(queueRef, {
+          status: "claimed",
+          claimToken,
+          claimedAt: admin.firestore.FieldValue.serverTimestamp(),
+          leaseUntil: admin.firestore.Timestamp.fromMillis(Date.now() + 120000),
+          attempts,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        tx.update(orderRef, {
+          phoneExecutionStatus: "claimed",
+          phoneExecutionAttempts: attempts,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        return { claimToken, attempts, targetUserId: queue.targetUserId, diamonds: queue.diamonds };
+      });
+      return res.status(200).json({ ok: true, ...result });
+    } catch (err) {
+      const message = String(err.message || "تعذر استلام الطلب.");
+      return res.status(409).json({ ok: false, error: message.slice(0, 180) });
+    }
+  });
+
+  app.post("/api/phone-agent/orders/:orderId/start", requireAgent, async (req, res) => {
+    const orderId = String(req.params.orderId || "");
+    const claimToken = String(req.body?.claimToken || "");
+    if (!/^[0-9a-f-]{36}$/i.test(orderId) || !claimToken) return res.status(400).json({ ok: false, error: "Invalid execution claim." });
+    const queueRef = db.collection("phoneTopupQueue").doc(orderId);
+    const orderRef = db.collection("orders").doc(orderId);
+    try {
+      const result = await db.runTransaction(async tx => {
+        const [queueSnap, orderSnap] = await Promise.all([tx.get(queueRef), tx.get(orderRef)]);
+        if (!queueSnap.exists || !orderSnap.exists) throw new Error("الطلب غير موجود.");
+        const queue = queueSnap.data();
+        if (queue.claimToken !== claimToken) throw new Error("رمز استلام الطلب غير صالح.");
+        if (queue.status === "executing") return { alreadyStarted: true };
+        if (queue.status !== "claimed" || orderSnap.get("status") !== "processing") throw new Error("لا يمكن بدء تنفيذ هذا الطلب.");
+        tx.update(queueRef, {
+          status: "executing",
+          startedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        tx.update(orderRef, {
+          phoneExecutionStatus: "executing",
+          phoneExecutionStartedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        return { alreadyStarted: false };
+      });
+      return res.status(200).json({ ok: true, ...result });
+    } catch (err) {
+      return res.status(409).json({ ok: false, error: String(err.message || "تعذر بدء التنفيذ.").slice(0, 180) });
+    }
+  });
+
+  app.get("/api/store/orders/:orderId/phone-proof", requireStoreCustomer, async (req, res) => {
+    const orderId = String(req.params.orderId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(orderId)) return res.status(400).json({ ok: false, error: "Invalid order ID." });
+    try {
+      const orderSnap = await db.collection("orders").doc(orderId).get();
+      if (!orderSnap.exists || String(orderSnap.get("userId") || "") !== String(req.storeUid || "") ||
+          orderSnap.get("executionChannel") !== PROVIDER || orderSnap.get("status") !== "completed" ||
+          orderSnap.get("phoneProofAvailable") !== true) {
+        return res.status(404).json({ ok: false, error: "صورة إثبات الشحن غير متاحة لهذا الطلب." });
+      }
+      const proofSnap = await db.collection("phoneTopupProofs").doc(orderId).get();
+      if (!proofSnap.exists) return res.status(404).json({ ok: false, error: "صورة إثبات الشحن غير موجودة." });
+      const proof = proofSnap.data();
+      res.setHeader("Cache-Control", "private, no-store");
+      return res.status(200).json({ ok: true, imageDataUrl: "data:" + proof.contentType + ";base64," + proof.imageBase64 });
+    } catch (err) {
+      console.error("Yaahlan phone proof read failed:", err.code || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر تحميل صورة إثبات الشحن." });
+    }
+  });
+
+  app.post("/api/phone-agent/orders/:orderId/result", requireAgent, async (req, res) => {
+    const orderId = String(req.params.orderId || "");
+    const claimToken = String(req.body?.claimToken || "");
+    const outcome = String(req.body?.outcome || "");
+    const detail = String(req.body?.detail || "").replace(/[\u0000-\u001F\u007F]/g, " ").slice(0, 300);
+    const proof = req.body?.proof && typeof req.body.proof === "object" ? req.body.proof : null;
+    if (outcome === "completed") {
+      const imageBase64 = String(proof?.imageBase64 || "");
+      if (proof?.contentType !== "image/png" || !imageBase64 || imageBase64.length > 820000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64)) {
+        return res.status(400).json({ ok: false, error: "صورة إثبات PNG مطلوبة لإكمال طلب ياأهلان." });
+      }
+      const imageBytes = Buffer.from(imageBase64, "base64");
+      const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      if (imageBytes.length < 100 || imageBytes.length > 600 * 1024 || !imageBytes.subarray(0, 8).equals(pngSignature) || imageBytes.toString("base64") !== imageBase64) {
+        return res.status(400).json({ ok: false, error: "ملف صورة إثبات الشحن غير صالح أو حجمه كبير." });
+      }
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(orderId) || !claimToken ||
+        !["completed", "rejected", "uncertain"].includes(outcome)) {
+      return res.status(400).json({ ok: false, error: "Invalid phone execution result." });
+    }
+    const queueRef = db.collection("phoneTopupQueue").doc(orderId);
+    const orderRef = db.collection("orders").doc(orderId);
+    const proofRef = db.collection("phoneTopupProofs").doc(orderId);
+    const ledgerRef = db.collection("walletTransactions").doc(
+      "yaahlan-phone-capture-" + crypto.createHash("sha256").update(orderId).digest("hex")
+    );
+    try {
+      const applied = await db.runTransaction(async tx => {
+        const [queueSnap, orderSnap, proofSnap] = await Promise.all([tx.get(queueRef), tx.get(orderRef), outcome === "completed" ? tx.get(proofRef) : Promise.resolve(null)]);
+        if (!queueSnap.exists || !orderSnap.exists) throw new Error("الطلب غير موجود.");
+        const queue = queueSnap.data();
+        const order = { ...orderSnap.data(), id: orderId };
+        if (queue.claimToken !== claimToken) throw new Error("رمز استلام الطلب غير صالح.");
+        if (["completed", "rejected"].includes(order.status)) {
+          tx.update(queueRef, { status: order.status, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+          return { duplicate: true, status: order.status };
+        }
+        if (outcome === "completed" && (String(proof?.targetUserId || "") !== String(queue.targetUserId || "") ||
+            Number(proof?.diamonds) !== Number(queue.diamonds) || proofSnap.exists)) {
+          throw new Error("بيانات صورة الإثبات لا تطابق طلب الشحن أو أن الإثبات مسجل مسبقاً.");
+        }
+        if (outcome === "uncertain") {
+          if (!["executing", "claimed"].includes(queue.status)) throw new Error("حالة الطابور لا تسمح بتسجيل نتيجة غير مؤكدة.");
+          tx.update(queueRef, {
+            status: "uncertain",
+            detail: detail || "لم يتمكن الهاتف من تأكيد نتيجة التحويل.",
+            finishedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          tx.update(orderRef, {
+            phoneExecutionStatus: "uncertain",
+            phoneExecutionDetail: detail || "لم يتمكن الهاتف من تأكيد نتيجة التحويل.",
+            phoneExecutionUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          return { uncertain: true, status: "processing", userId: String(order.userId || "") };
+        }
+        if (queue.status !== "executing") throw new Error("لا يمكن تسوية طلب لم يبدأ تنفيذه.");
+        const walletRef = db.collection("wallets").doc(String(order.userId));
+        const statsRef = db.collection("publicStats").doc("daily");
+        const [walletSnap, statsSnap, ledgerSnap] = await Promise.all([
+          tx.get(walletRef),
+          outcome === "completed" ? tx.get(statsRef) : Promise.resolve(null),
+          outcome === "completed" ? tx.get(ledgerRef) : Promise.resolve(null)
+        ]);
+        if (!walletSnap.exists) throw new Error("محفظة العميل غير موجودة؛ يلزم التدقيق اليدوي.");
+        const settlement = planOrderSettlement(order, walletSnap.data(), outcome);
+        if (settlement.createLedger && ledgerSnap?.exists) throw new Error("سجل خصم الطلب موجود مسبقاً؛ يلزم التدقيق اليدوي.");
+        if (settlement.walletPatch) {
+          tx.update(walletRef, { ...settlement.walletPatch, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+        }
+        tx.update(orderRef, {
+          status: outcome,
+          reservationStatus: settlement.reservationStatus,
+          phoneExecutionStatus: outcome,
+          phoneExecutionDetail: detail || (outcome === "completed" ? "تم تأكيد نجاح التحويل من الهاتف." : "فشل التحويل وتم تحرير المبلغ المحجوز."),
+          ...(outcome === "completed" ? { phoneCustomerReply: "تم الشحن بنجاح", phoneProofAvailable: true } : { phoneCustomerReply: "تعذر الشحن، تحقق من الآيدي الصحيح.", phoneProofAvailable: false }),
+          phoneExecutionFinishedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        if (outcome === "completed") {
+          tx.create(proofRef, {
+            contentType: "image/png",
+            imageBase64: String(proof.imageBase64),
+            targetUserId: String(queue.targetUserId),
+            diamonds: Number(queue.diamonds),
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+        }
+        tx.update(queueRef, {
+          status: outcome,
+          detail: detail || "",
+          finishedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        if (settlement.createLedger) {
+          const wallet = walletSnap.data();
+          const currency = String(order.currency);
+          const balanceBefore = Number(wallet.balances?.[currency] || 0);
+          const debtBefore = Number(wallet.debts?.[currency] || 0);
+          tx.create(ledgerRef, {
+            userId: String(order.userId),
+            type: "purchase",
+            amount: -Number(settlement.capturedAmount),
+            amountExact: "-" + String(order.amountExact || order.amount),
+            currency,
+            description: "خصم مقابل شحن ماسات ياأهلان",
+            serviceName: String(order.serviceName || "ياأهلان"),
+            relatedOrderId: orderId,
+            balanceBefore,
+            balanceAfter: Number(settlement.walletPatch?.balances?.[currency] ?? balanceBefore),
+            debtBefore,
+            debtAfter: Number(settlement.walletPatch?.debts?.[currency] ?? debtBefore),
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            createdBy: "yaahlan-phone-agent"
+          });
+          const previousStats = statsSnap?.exists ? statsSnap.data() : {};
+          const sameDay = previousStats.dateKey === istanbulDayKey();
+          tx.set(statsRef, {
+            dateKey: istanbulDayKey(),
+            deposits: sameDay ? Number(previousStats.deposits || 0) : 0,
+            shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1
+          });
+        }
+        const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
+        tx.set(notificationRef, {
+          title: outcome === "completed" ? "تم الشحن بنجاح" : "تعذر شحن الماسات",
+          message: outcome === "completed"
+            ? "تم الشحن بنجاح"
+            : "تعذر الشحن، تحقق من الآيدي الصحيح.",
+          kind: outcome === "completed" ? "order_completed" : "order_rejected",
+          read: false,
+          createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        return {
+          status: outcome, userId: String(order.userId || ""),
+          displayId: order.displayId || orderId,
+          serviceName: String(order.serviceName || "ياأهلان")
+        };
+      });
+      if (applied?.userId && !applied.uncertain && !applied.duplicate) {
+        await sendPushToUser(applied.userId, {
+          title: applied.status === "completed" ? "ابن العرب ستور" : "تعذر شحن الماسات",
+          body: applied.status === "completed" ? "تم الشحن بنجاح" : "تعذر الشحن، تحقق من الآيدي الصحيح.",
+          kind: "order",
+          orderId
+        }, "yaahlan-phone-order:" + orderId + ":" + applied.status).catch(err =>
+          console.warn("Yaahlan phone customer push failed:", err.code || err.message)
+        );
+      }
+      return res.status(200).json({ ok: true, ...applied });
+    } catch (err) {
+      console.error("Yaahlan phone execution result failed:", err.code || err.name || "Error", String(err.message || "").slice(0, 180));
+      return res.status(409).json({ ok: false, error: String(err.message || "تعذر حفظ نتيجة تنفيذ الهاتف.").slice(0, 180) });
+    }
+  });
+}
+
+module.exports = { createYaahlanPhoneOrderHandler, registerYaahlanPhoneAgentRoutes };

@@ -174,3 +174,31 @@ test("checkout multiplies the exact package ratio before division so per-unit ro
   assert.equal(order.totalExact, "100");
   assert.equal(order.total, 100);
 });
+
+test("Yaahlan fixed-rate diamonds preserve the exact 0.106 TRY rate and ignore user markups", async () => {
+  const pricing = await import("../shared/pricing-core.mjs");
+  const service = {
+    id: "yaahlan_diamonds_direct_v1",
+    provider: "yaahlan_phone",
+    pricingMode: "fixed_quantity_rate",
+    price: 1060,
+    packageQuantity: 10000,
+    minQuantity: 1000,
+    maxQuantity: 1000000000,
+    minimumOrderAmount: 0,
+    serviceFee: 0
+  };
+  const profile = { customMarkupPercent: 90, customPrices: { [service.id]: 1 } };
+  assert.equal(pricing.calculateServicePackagePrice({ service, profile }), 1060);
+  const minimum = pricing.calculateOrderPricing({ service, profile, quantity: 1000 });
+  const arbitrary = pricing.calculateOrderPricing({ service, profile, quantity: 1001 });
+  const packageAmount = pricing.calculateOrderPricing({ service, profile, quantity: 10000 });
+  const maximum = pricing.calculateOrderPricing({ service, profile, quantity: 1000000000 });
+  assert.equal(minimum.totalExact, "106");
+  assert.equal(arbitrary.totalExact, "106.106");
+  assert.equal(arbitrary.unitPriceExact, "0.106");
+  assert.equal(packageAmount.totalExact, "1060");
+  assert.equal(maximum.totalExact, "106000000");
+  assert.throws(() => pricing.calculateOrderPricing({ service, profile, quantity: 999 }), /الكمية المطلوبة/);
+  assert.throws(() => pricing.calculateOrderPricing({ service, profile, quantity: 1000000001 }), /الكمية المطلوبة/);
+});

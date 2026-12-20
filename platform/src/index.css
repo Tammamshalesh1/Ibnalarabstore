@@ -758,3 +758,8 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
     object-position: center;
   }
 }
+
+.yaahlan-order-reply { margin: 12px 0; padding: 12px; border: 1px solid var(--border, #d8dee8); border-radius: 12px; }
+.yaahlan-order-reply > p:first-child { margin: 0 0 10px; font-weight: 700; }
+.yaahlan-order-reply a { display: block; width: fit-content; max-width: 100%; }
+.yaahlan-order-reply img { display: block; width: 100%; max-width: 420px; height: auto; border-radius: 8px; border: 1px solid var(--border, #d8dee8); }

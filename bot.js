@@ -4,6 +4,8 @@ const path = require("path");
 const crypto = require("crypto");
 const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
+const { SERVICE_ID: YAAHLAN_PHONE_SERVICE_ID, buildYaahlanServiceEntry } = require("./yaahlan-direct-service.cjs");
+const { createYaahlanPhoneOrderHandler, registerYaahlanPhoneAgentRoutes } = require("./yaahlan-phone-queue.cjs");
 const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog-discovery");
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
@@ -11,7 +13,7 @@ const { extractAlayhamBalance, extractAlayhamAccountName } = require("./alayham-
 const { parseSupplierJson } = require("./supplier-json.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
 const decimalMathPromise = import("./shared/decimal-math.mjs");
-const { planWalletReservation, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, extractSupplierReplay, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, buildAlayhamOrderPath, classifyAlayhamApiErrorCode, istanbulDayKey } = require("./order-lifecycle.cjs");
+const { planWalletReservation, planOrderSettlement, planSupplierStatusTransition, normalizeSupplierResponseStatus, extractSupplierOrderId, extractSupplierResponseDetails, extractSupplierReplay, classifySupplierRejectionMessage, shouldDispatchSupplierOrder, resolveSupplierPlayerId, isSupplierPlayerIdParam, buildSupplierStatusLookup, buildAlayhamOrderPath, classifyAlayhamApiErrorCode, istanbulDayKey } = require("./order-lifecycle.cjs");
 const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
@@ -309,6 +311,7 @@ const approvedCatalogPricePendingIds = new Set();
 const APPROVED_CATALOG_CACHE_MS = 60 * 1000;
 function applyApprovedCatalogPriceReadiness(snapshot) {
   for (const entry of snapshot.services) {
+    if (entry.privateService.provider !== "alayhamcell") continue;
     const pending = entry.privateService.pricePending === true || approvedCatalogPricePendingIds.has(String(entry.privateService.supplierProductId || ""));
     entry.privateService.pricePending = pending;
     entry.privateService.supplierPriceReady = !pending;
@@ -332,6 +335,11 @@ async function getApprovedCatalogSnapshot(options = {}) {
     approvedCatalogCache.pending = (async () => {
       const stored = await readCatalogFile("approved");
       const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(stored.payload));
+      const directServiceEntry = buildYaahlanServiceEntry();
+      snapshot.services.push(directServiceEntry);
+      snapshot.revision = crypto.createHash("sha256")
+        .update(snapshot.revision + JSON.stringify(directServiceEntry.publicService))
+        .digest("hex");
       // A concurrent admin approval may invalidate this in-flight read.
       if (approvedCatalogCache.generation === generation) {
         approvedCatalogCache.snapshot = snapshot;
@@ -372,7 +380,12 @@ app.get("/api/store/services", async (_req, res) => {
     });
   } catch (err) {
     console.error("Approved private catalog read failed:", err.statusCode || err.name || "Error");
-    return res.status(503).json({ ok: false, error: "تعذر تحميل الكتالوج المعتمد من المصدر الخاص." });
+    const directService = buildYaahlanServiceEntry();
+    const directRevision = crypto.createHash("sha256").update(JSON.stringify(directService.publicService)).digest("hex");
+    return res.status(200).json({
+      ok: true, data: [directService.publicService], catalogRevision: directRevision,
+      source: "local-direct-service", degraded: true
+    });
   }
 });
 
@@ -1224,6 +1237,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     return res.status(400).json({ ok: false, error: "معرّف الطلب غير صالح. أعد المحاولة." });
   }
   if (!serviceId || serviceId.length > 180) return res.status(400).json({ ok: false, error: "الخدمة المحددة غير صالحة." });
+  if (serviceId === YAAHLAN_PHONE_SERVICE_ID) return createYaahlanPhoneOrder(req, res, uid, requestId);
   const orderRef = db.collection("orders").doc(requestId);
   let approvedCatalogEntry = null;
   let approvedCatalogRevision = null;
@@ -2225,7 +2239,7 @@ async function collectAuthUsers() {
 
 async function createStoreBackup() {
   const collectionNames = [
-    "users", "orders", "depositRequests", "wallets", "walletTransactions",
+    "users", "orders", "phoneTopupQueue", "phoneTopupProofs", "depositRequests", "wallets", "walletTransactions",
     "settings", "adminSettings", "counters", "counterMetadata", "announcements",
     "adminInbox", "publicStats", "depositLocks", "supplierOrderLocks",
     "system", "telegramBotState"
@@ -3171,6 +3185,12 @@ process.on("uncaughtExceptionMonitor", (err, origin) => {
 });
 
 const port = Number(process.env.PORT || 10000);
+const createYaahlanPhoneOrder = createYaahlanPhoneOrderHandler({
+  db, admin, pricingCorePromise, decimalMathPromise, planWalletReservation,
+  convertWalletCurrencyAmount, sendEventNotification, escapeHtml
+});
+registerYaahlanPhoneAgentRoutes(app, { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer });
+
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
 startAlayhamOrderReconciliation();
 startApprovedAlayhamPriceMonitor();

@@ -39,6 +39,7 @@ beforeEach(async () => {
     await setDoc(doc(db, "settings", "exchangeRates"), { usdToTry: 42, usdToSyp: 13000 });
     await setDoc(doc(db, "settings", "apiPricing"), { supplierApiEndpoints: { catalog: "https://private.example/api" } });
     await setDoc(doc(db, "adminSettings", "apiPricing"), { supplierApiEndpoints: { catalog: "https://private.example/api" } });
+    await setDoc(doc(db, "adminSettings", "catalogControl"), { paused: true });
   });
 });
 
@@ -134,6 +135,7 @@ test("customers cannot read supplier settings or counter metadata", async () => 
   const db = customerDb();
   await assertFails(getDoc(doc(db, "settings", "apiPricing")));
   await assertFails(getDoc(doc(db, "adminSettings", "apiPricing")));
+  await assertFails(getDoc(doc(db, "adminSettings", "catalogControl")));
   await assertFails(getDoc(doc(db, "counterMetadata", "accounts")));
 });
 
@@ -145,7 +147,8 @@ test("admins can read operational counter metadata but not retired API pricing s
   const db = customerDb("admin-1");
   await assertFails(getDoc(doc(db, "settings", "apiPricing")));
   await assertFails(getDoc(doc(db, "adminSettings", "apiPricing")));
-  await assertSucceeds(getDoc(doc(db, "counterMetadata", "accounts")));
+  await assertFails(getDoc(doc(db, "adminSettings", "catalogControl")));
+  await assertFails(getDoc(doc(db, "counterMetadata", "accounts")));
 });
 
 test("clients cannot create orders directly; purchases must use the authenticated Render API", async () => {

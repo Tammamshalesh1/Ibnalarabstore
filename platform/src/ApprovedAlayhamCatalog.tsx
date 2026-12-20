@@ -538,10 +538,6 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const supplierCurrency = kind === "draft" ? (String(result?.supplierCurrency || "TRY").trim().toUpperCase() || "TRY") : "TRY";
       const currencySource = kind === "draft" ? String(result?.currencySource || "unavailable") : "";
       const parsed = parseProducts(result.data, supplierCurrency);
-      if (kind === "approved" && parsed.length === 0) {
-        setError("لا توجد منتجات معتمدة محفوظة بعد. قائمة المراجعة لم تُحذف؛ حمّلها من زر «تحميل قائمة المراجعة» ثم اضغط «حفظ التعديلات ونشرها فوراً».");
-        return;
-      }
       // Alphabetize only the approved catalog view. Keep every supplier product
       // separate and use its ID as the stable identity, even for duplicate names.
       const displayProducts = kind === "approved"
@@ -571,7 +567,9 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         ? "تم تحميل " + parsed.length + " منتجاً من قائمة المراجعة الخاصة على GitHub. " +
           (supplierCurrency ? "العملة (" + supplierCurrency + ") — المصدر: " + (currencySource === "api_profile" ? "استجابة API" : currencySource === "api_products" ? "بيانات المنتجات من API" : currencySource === "server_default" || currencySource === "unavailable" ? "العملة الافتراضية المعتمدة للمتجر (TRY)" : "إعداد عملة الحساب على Render").toString() + ". تم تعبئة المنتجات التي كانت عملتها فارغة؛ لم تتغير أسعار المورد أو نسب الربح."
             : "تم استخدام عملة حساب المورد المعتمدة TRY للمنتجات التي لم تتضمن رمز عملة.")
-        : "تم تحميل " + parsed.length + " منتجاً من ملف المنتجات المعتمدة الخاص على GitHub.");
+        : parsed.length
+          ? "تم تحميل " + parsed.length + " منتجاً من ملف المنتجات المعتمدة الخاص على GitHub."
+          : "ملف المنتجات المعتمدة فارغ حالياً. قائمة المورد لم تُحذف؛ اضغط «جلب كتالوج المورد» لاختيار الخدمات الجديدة ثم احفظ الخدمات التي تريد نشرها.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل القائمة المحفوظة."); }
     finally { setLoading(false); }
   }

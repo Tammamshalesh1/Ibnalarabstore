@@ -52,3 +52,18 @@ test("project documentation describes the single JSON catalog source without leg
     assert.equal(readme.includes(legacy), false, "legacy documentation reference remains: " + legacy);
   }
 });
+
+test("full storefront reset reuses the approved-file write and publish flows", () => {
+  const categoryManagement = read("platform/src/StoreCategoryManagement.tsx");
+  assert.ok(categoryManagement.includes('request("PUT", emptyPayload)'));
+  assert.ok(categoryManagement.includes("await publish()"));
+  assert.ok(categoryManagement.includes("products: []"));
+  assert.ok(categoryManagement.includes("حذف جميع خدمات المتجر وأقسامها"));
+  assert.ok(server.includes("buildApprovedCatalogSnapshot(req.body)"));
+  assert.ok(server.includes("approvedCatalogCache.snapshot = approvedSnapshot"));
+  assert.ok(server.includes("if (allowStale && approvedCatalogCache.snapshot)"));
+  assert.ok(server.includes('res.setHeader("Cache-Control", "no-store")'));
+  assert.ok(server.includes("An empty approved file is an intentional reset"));
+  assert.equal(server.includes('app.delete("/api/admin/alayhamcell/approved/clear"'), false);
+  assert.equal(categoryManagement.includes("/approved/clear"), false);
+});

@@ -74,6 +74,55 @@ export default function StoreCategoryManagement({ user }: Props) {
 
   useEffect(() => { void load(); }, [user?.uid]);
 
+  async function clearAllStoreCatalog() {
+    if (!user || !payload) return;
+    setLoading(true); setError(""); setNotice("");
+    let saved = false;
+    try {
+      // Use the already-loaded approved snapshot for the confirmation counts.
+      // The existing server-side GitHub write still reads the current file and
+      // applies its SHA guard before replacing it, avoiding an extra catalog read.
+      const productCount = payload.products.length;
+      const categoryCount = categories.length;
+      if (!productCount) {
+        setSelected([]);
+        setNotice("الكتالوج فارغ بالفعل؛ لا توجد خدمات أو أقسام لحذفها.");
+        return;
+      }
+      const confirmed = window.confirm(
+        "تحذير: حذف كامل كتالوج المتجر؟\n\n" +
+        "الخدمات التي سيتم حذفها: " + productCount.toLocaleString("ar") + "\n" +
+        "الأقسام التي ستختفي معها: " + categoryCount.toLocaleString("ar") + "\n\n" +
+        "سيُفرغ ملف الخدمات المعتمد وتُزال الخدمات والأقسام من واجهة العملاء. " +
+        "لن تُحذف قائمة المورد للمراجعة، ولن تتغير الطلبات السابقة أو المحافظ أو الأرصدة أو الإيداعات أو حسابات العملاء. " +
+        "لن تتم قراءة أو كتابة Firestore.\n\nهل تريد المتابعة؟"
+      );
+      if (!confirmed) return;
+      const emptyPayload: CatalogPayload = {
+        ...payload,
+        updatedAt: new Date().toISOString(),
+        products: []
+      };
+      // Reuse the existing approved-file PUT and publish flows; no parallel endpoint.
+      await request("PUT", emptyPayload);
+      saved = true;
+      await publish();
+      setPayload(emptyPayload);
+      setSelected([]);
+      setTarget("");
+      setEditing("");
+      setRenameValue("");
+      setNotice("تم حذف جميع الخدمات (" + productCount.toLocaleString("ar") +
+        ") والأقسام التابعة لها (" + categoryCount.toLocaleString("ar") +
+        ") من كتالوج المتجر ونشر القائمة الفارغة. قائمة المورد للمراجعة محفوظة، والطلبات والحسابات والأرصدة كما هي، ولم يتم استخدام Firestore.");
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "حدث خطأ غير متوقع.";
+      setError(saved
+        ? "تم تفريغ ملف الخدمات المعتمد وتحديث النسخة المنشورة، لكن تعذر تأكيد خطوة النشر: " + message
+        : message);
+    } finally { setLoading(false); }
+  }
+
   async function saveCategoryChanges(transform: (products: Array<Record<string, any>>) => Array<Record<string, any>>, success: string) {
     if (!payload || !user) return;
     setLoading(true); setError(""); setNotice("");
@@ -133,9 +182,10 @@ export default function StoreCategoryManagement({ user }: Props) {
   return <>
     <h3>إدارة أقسام المتجر</h3>
     <section className="page-card">
-      <p className="muted">تُدار الأقسام من ملف الكتالوج المعتمد على الخادم. تعديل الاسم أو نقل/حذف القسم يحدّث تصنيف المنتجات وينشره للعملاء مباشرة. لا تُحذف المنتجات أو الطلبات، ولا يُستخدم Firestore.</p>
+      <p className="muted">تُدار الأقسام من ملف الكتالوج المعتمد على الخادم. تعديل الاسم أو نقل/حذف القسم يحدّث تصنيف المنتجات وينشره للعملاء مباشرة. زر الحذف الكامل يزيل جميع الخدمات والأقسام التابعة لها فقط، مع إبقاء قائمة المورد للمراجعة والطلبات والحسابات والأرصدة دون تغيير. لا يُستخدم Firestore.</p>
       <div className="service-actions">
         <button type="button" className="secondary" disabled={loading || !user} onClick={() => void load()}>{loading ? "جارٍ التحميل..." : "تحديث قائمة الأقسام"}</button>
+        <button type="button" className="secondary danger-button" disabled={loading || !user || !payload?.products.length} onClick={() => void clearAllStoreCatalog()}>حذف جميع خدمات المتجر وأقسامها</button>
         <button type="button" className="secondary small" disabled={!categories.length || loading} onClick={() => setSelected(categories.map(item => item.name))}>تحديد الكل</button>
         <button type="button" className="secondary small" disabled={!selected.length || loading} onClick={() => setSelected([])}>إلغاء التحديد</button>
       </div>

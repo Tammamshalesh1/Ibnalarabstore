@@ -315,9 +315,15 @@ async function getApprovedCatalogSnapshot(options = {}) {
   }
   const pending = approvedCatalogCache.pending;
   try {
-    return await pending;
+    const snapshot = await pending;
+    // Never return an in-flight pre-clear snapshot after an administrator has
+    // deliberately replaced the approved catalog.
+    if (generation !== approvedCatalogCache.generation) return getApprovedCatalogSnapshot(options);
+    return snapshot;
   } catch (err) {
-    if (allowStale && approvedCatalogCache.snapshot && approvedCatalogCache.snapshot.services.length) return applyApprovedCatalogPriceReadiness(approvedCatalogCache.snapshot);
+    // An explicitly cached empty snapshot is intentional and must remain empty
+    // during a temporary GitHub read outage; do not resurrect old products.
+    if (allowStale && approvedCatalogCache.snapshot) return applyApprovedCatalogPriceReadiness(approvedCatalogCache.snapshot);
     throw err;
   } finally {
     if (approvedCatalogCache.pending === pending) approvedCatalogCache.pending = null;
@@ -327,11 +333,12 @@ async function getApprovedCatalogSnapshot(options = {}) {
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
-  res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+  // Do not let a browser or intermediary keep serving products after an admin reset.
+  res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   try {
     const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
-    if (!snapshot.services.length) return res.status(503).json({ ok: false, error: "لا توجد منتجات معتمدة ومفعّلة للنشر حالياً." });
+    // An empty approved list is a valid deliberate storefront state after a full reset.
     return res.status(200).json({
       ok: true, data: snapshot.services.map(item => item.publicService),
       catalogRevision: snapshot.revision, source: "approved-private-catalog"
@@ -1898,14 +1905,18 @@ async function handleCatalogFileWrite(kind, req, res) {
     console.warn("Private catalog payload rejected:", kind, issues);
     return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة: " + issues.slice(0, 5).join("؛ ") });
   }
+  const approvedSnapshot = kind === "approved"
+    ? applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(req.body))
+    : null;
   catalogWriteLimits.set(uid, now);
   try {
     const count = await writeCatalogFile(kind, req.body);
     if (kind === "approved") {
-      // Invalidate the process-local snapshot only after GitHub confirms the write.
+      // Keep the exact validated replacement, including an intentional empty list,
+      // as the live snapshot immediately after GitHub confirms the write.
       approvedCatalogCache.generation++;
-      approvedCatalogCache.snapshot = null;
-      approvedCatalogCache.expiresAt = 0;
+      approvedCatalogCache.snapshot = approvedSnapshot;
+      approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
       approvedCatalogCache.pending = null;
     }
     return res.status(200).json({ ok: true, replaced: true, kind, count });
@@ -1984,13 +1995,11 @@ app.delete("/api/admin/alayhamcell/approved/:productId", requireAlayhamCatalogAd
 // private GitHub file. This route is allowlist-authenticated and never touches Firestore.
 app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_req, res) => {
   try {
-    // Read and validate the replacement before touching the last-known-good cache.
-    // A GitHub outage or an empty file must never hide a catalog already being served.
+    // Read and validate the replacement before updating the live cache.
+    // An empty approved file is an intentional reset; read failures still leave
+    // the last-known-good snapshot untouched.
     const stored = await readCatalogFile("approved");
-    const snapshot = buildApprovedCatalogSnapshot(stored.payload);
-    if (!snapshot.services.length) {
-      return res.status(409).json({ ok: false, error: "لا توجد منتجات معتمدة في الملف الخاص للنشر." });
-    }
+    const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(stored.payload));
     approvedCatalogCache.generation++;
     approvedCatalogCache.snapshot = snapshot;
     approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;

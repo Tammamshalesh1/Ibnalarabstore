@@ -25,10 +25,7 @@ const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
-const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf";
-const CATALOG_OPERATIONS_PAUSED = true;
-// Explicit, disabled-by-default mode: serve and purchase only from the approved private GitHub catalog.
-const APPROVED_CATALOG_MODE_ENABLED = process.env.APPROVED_CATALOG_MODE_ENABLED === "true";
+// The approved private GitHub JSON catalog is the sole source of storefront services.
 // Temporarily stop non-essential background Firestore polling while project quota is protected.
 const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;
 // Keep non-essential Firestore polling paused. API order reconciliation is a separate,
@@ -208,7 +205,7 @@ app.post("/api/diagnostics/client-error", (req, res) => {
 });
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), catalogOperationsPaused: CATALOG_OPERATIONS_PAUSED, firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 /*
  * AlayhamCell webhook receiver.
@@ -279,80 +276,9 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
 const storeAdminReadLimits = new Map();
 
-// Public catalog is published as versioned Firestore chunks. Customers read the
-// small manifest plus bounded chunks, never the 6k+ source service documents.
-// The last good in-process snapshot is retained if Firestore temporarily exhausts quota.
-const publicServicesCache = { expiresAt: 0, data: null, pending: null };
-const PUBLIC_SERVICES_CACHE_MS = 60 * 60 * 1000;
 const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null, generation: 0 };
 const approvedCatalogPricePendingIds = new Set();
 const APPROVED_CATALOG_CACHE_MS = 60 * 1000;
-const PUBLIC_CATALOG_CHUNK_SIZE = 200;
-const PUBLIC_SERVICE_FIELDS = [
-  // Keep only the provider flags and customer input schema required by the
-  // checkout UI. Supplier product IDs, supplier cost, private credentials,
-  // supplier status details and internal diagnostics remain server-side.
-  "name", "category", "storeCategory", "description", "imageUrl", "catalogVisible",
-  "packageQuantity", "price", "currency", "enabled", "allowCustomAmount",
-  "minimumOrderAmount", "serviceFee", "estimatedTime", "refundPolicy",
-  "provider", "supplierParams", "supplierQtyValues",
-  "supplierAvailable", "supplierUnavailable", "supplierOrderable"
-];
-function toPublicService(id, source) {
-  const safe = { id };
-  for (const field of PUBLIC_SERVICE_FIELDS) if (source[field] !== undefined) safe[field] = source[field];
-  return safe;
-}
-async function publishPublicServicesCatalog(serviceEntries) {
-  const services = serviceEntries.map(([id, source]) => toPublicService(id, source));
-  const version = Date.now().toString(36) + "-" + crypto.randomBytes(4).toString("hex");
-  const chunks = [];
-  for (let i = 0; i < services.length; i += PUBLIC_CATALOG_CHUNK_SIZE) {
-    chunks.push(services.slice(i, i + PUBLIC_CATALOG_CHUNK_SIZE));
-  }
-  const chunkCollection = db.collection("publicStoreCatalogChunks");
-  for (let i = 0; i < chunks.length; i += 150) {
-    const batch = db.batch();
-    for (let j = i; j < Math.min(i + 150, chunks.length); j++) {
-      batch.set(chunkCollection.doc(version + "-" + String(j).padStart(4, "0")), {
-        version, index: j, services: chunks[j]
-      });
-    }
-    await batch.commit();
-  }
-  const metaRef = db.collection("system").doc("publicStoreCatalog");
-  const previous = await metaRef.get();
-  await metaRef.set({
-    version, chunkCount: chunks.length, serviceCount: services.length,
-    publishedAt: admin.firestore.FieldValue.serverTimestamp()
-  });
-  publicServicesCache.data = services;
-  publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
-  if (previous.exists && previous.get("version") && previous.get("version") !== version) {
-    const old = await chunkCollection.where("version", "==", previous.get("version")).get().catch(() => null);
-    if (old && !old.empty) {
-      for (let i = 0; i < old.docs.length; i += 400) {
-        const batch = db.batch();
-        old.docs.slice(i, i + 400).forEach(doc => batch.delete(doc.ref));
-        await batch.commit().catch(err => console.warn("Old public catalog cache cleanup deferred:", err.code || err.message));
-      }
-    }
-  }
-  return services.length;
-}
-async function readPublishedPublicServicesCatalog() {
-  const meta = await db.collection("system").doc("publicStoreCatalog").get();
-  if (!meta.exists || !meta.get("version") || !Number(meta.get("chunkCount"))) return null;
-  const version = String(meta.get("version"));
-  const count = Number(meta.get("chunkCount"));
-  const refs = Array.from({ length: count }, (_, i) =>
-    db.collection("publicStoreCatalogChunks").doc(version + "-" + String(i).padStart(4, "0")));
-  const snaps = await db.getAll(...refs);
-  if (snaps.some(snap => !snap.exists || snap.get("version") !== version || !Array.isArray(snap.get("services")))) {
-    throw new Error("Published public catalog cache is incomplete.");
-  }
-  return snaps.flatMap(snap => snap.get("services"));
-}
 function applyApprovedCatalogPriceReadiness(snapshot) {
   for (const entry of snapshot.services) {
     const pending = entry.privateService.pricePending === true || approvedCatalogPricePendingIds.has(String(entry.privateService.supplierProductId || ""));
@@ -400,58 +326,18 @@ async function getApprovedCatalogSnapshot(options = {}) {
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
-  res.setHeader("Cache-Control", APPROVED_CATALOG_MODE_ENABLED ? "public, max-age=60, stale-while-revalidate=300" : CATALOG_OPERATIONS_PAUSED ? "no-store" : "public, max-age=300, stale-while-revalidate=3600");
+  res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  if (APPROVED_CATALOG_MODE_ENABLED) {
-    // This path is GitHub-backed and read-only: it never queries or writes Firestore services.
-    try {
-      const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
-      if (!snapshot.services.length) return res.status(503).json({ ok: false, paused: true, error: "لا توجد منتجات معتمدة ومفعّلة للنشر حالياً." });
-      return res.status(200).json({
-        ok: true, data: snapshot.services.map(item => item.publicService),
-        catalogRevision: snapshot.revision, source: "approved-private-catalog"
-      });
-    } catch (err) {
-      console.error("Approved private catalog read failed:", err.statusCode || err.name || "Error");
-      return res.status(503).json({ ok: false, error: "تعذر تحميل الكتالوج المعتمد من المصدر الخاص. لم يتم الوصول إلى Firestore." });
-    }
-  }
-  if (CATALOG_OPERATIONS_PAUSED) {
-    // Preserve any in-memory snapshot and never access Firestore in paused mode.
-    if (Array.isArray(publicServicesCache.data) && publicServicesCache.data.length > 0) {
-      return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true, stale: true, paused: true });
-    }
-    return res.status(503).json({ ok: false, paused: true, error: "تحديث كتالوج الخدمات متوقف مؤقتاً." });
-  }
-  if (!db) return res.status(503).json({ ok: false, error: "كتالوج الخدمات غير متاح مؤقتاً." });
-  if (publicServicesCache.data && Date.now() < publicServicesCache.expiresAt) {
-    return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true });
-  }
-  if (!publicServicesCache.pending) {
-    publicServicesCache.pending = (async () => {
-      const published = await readPublishedPublicServicesCatalog();
-      if (published) return published;
-      // One-time bootstrap only, used before the first successful catalog publish.
-      const snapshot = await db.collection("services").get();
-      const services = snapshot.docs.map(item => toPublicService(item.id, item.data()));
-      await publishPublicServicesCatalog(snapshot.docs.map(item => [item.id, item.data()]));
-      return services;
-    })();
-  }
-  const pending = publicServicesCache.pending;
   try {
-    const data = await pending;
-    publicServicesCache.data = data;
-    publicServicesCache.expiresAt = Date.now() + PUBLIC_SERVICES_CACHE_MS;
-    return res.status(200).json({ ok: true, data, cached: true });
+    const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
+    if (!snapshot.services.length) return res.status(503).json({ ok: false, error: "لا توجد منتجات معتمدة ومفعّلة للنشر حالياً." });
+    return res.status(200).json({
+      ok: true, data: snapshot.services.map(item => item.publicService),
+      catalogRevision: snapshot.revision, source: "approved-private-catalog"
+    });
   } catch (err) {
-    console.error("Public storefront catalog read failed:", err.code || err.message);
-    if (publicServicesCache.data) {
-      return res.status(200).json({ ok: true, data: publicServicesCache.data, cached: true, stale: true });
-    }
-    return res.status(503).json({ ok: false, error: "تعذر تحديث الكتالوج حالياً؛ ستبقى الخدمات المحفوظة متاحة عند استعادة الاتصال." });
-  } finally {
-    if (publicServicesCache.pending === pending) publicServicesCache.pending = null;
+    console.error("Approved private catalog read failed:", err.statusCode || err.name || "Error");
+    return res.status(503).json({ ok: false, error: "تعذر تحميل الكتالوج المعتمد من المصدر الخاص." });
   }
 });
 

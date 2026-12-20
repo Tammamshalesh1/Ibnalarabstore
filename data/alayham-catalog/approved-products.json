@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T13:53:58.765Z",
+  "updatedAt": "2026-12-20T14:45:33.989Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -2155,7 +2155,7 @@
         "min": "1000",
         "max": "5000000"
       },
-      "storeCategory": "yaahlan chat",
+      "storeCategory": "تطبيقات الدردشة",
       "pricePending": false
     },
     {

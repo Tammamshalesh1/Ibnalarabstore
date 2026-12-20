@@ -496,31 +496,6 @@ export default function App() {
       setStoreGreeting("مساء الخير" + greetingName + " 🌙 سعداء بزيارتك لمتجر ابن العرب، نتمنى لك أمسية سعيدة وتجربة تسوق ممتعة.");
     }
   }, [user?.uid, profile?.role, profile?.displayName, profile?.customerName, profile?.surname, customerPage]);
-  useEffect(() => {
-    if (profile?.role !== "admin") return;
-    const applyApiPricingData = (data: Record<string, any>) => {
-      const margin = Number(data.defaultMarkupPercent);
-      setApiMarkupPercent(String(Number.isFinite(margin) && margin >= 0 && margin <= 500 ? margin : 20));
-      setAllowApiForMappedServices(data.allowApiForMappedServices === true);
-      setSupplierApiEnabled(data.supplierApiEnabled === true);
-      const savedEndpoints = data.supplierApiEndpoints && typeof data.supplierApiEndpoints === "object" ? data.supplierApiEndpoints : {};
-      setSupplierApiEndpoints({ catalog: String(savedEndpoints.catalog || ""), balance: String(savedEndpoints.balance || ""), submitOrder: String(savedEndpoints.submitOrder || ""), orderStatus: String(savedEndpoints.orderStatus || ""), cancelOrder: String(savedEndpoints.cancelOrder || ""), accountInfo: String(savedEndpoints.accountInfo || "") });
-      const overrides = data.serviceMarkupPercentages && typeof data.serviceMarkupPercentages === "object" ? data.serviceMarkupPercentages : {};
-      setApiServiceMarkupOverrides(Object.fromEntries(Object.entries(overrides).map(([id, value]) => [id, String(value)])));
-      setApiPricingUpdatedAt(data.updatedAt ?? null);
-    };
-    return onSnapshot(doc(db, "adminSettings", "apiPricing"), snap => {
-      if (snap.exists()) {
-        applyApiPricingData(snap.data());
-        return;
-      }
-      // Preserve the existing supplier configuration without exposing it to customers.
-      getDoc(doc(db, "settings", "apiPricing")).then(legacy => {
-        if (legacy.exists()) applyApiPricingData(legacy.data());
-      }).catch(e => console.warn("تعذر تحميل إعدادات API القديمة:", e.message));
-    }, e => console.warn("تعذر تحميل إعدادات تسعير API:", e.message));
-  }, [profile?.role]);
-
   // These public, low-change documents are fetched once per page session instead
   // of holding global snapshot listeners open for every visitor.
   useEffect(() => {
@@ -664,21 +639,6 @@ export default function App() {
     const isAdmin = profile.role === "admin";
     const cleanups: Array<() => void> = [];
 
-    // Admin catalog writes remain paused independently of the customer approved-catalog read path.
-    if (!APPROVED_CATALOG_MODE_ENABLED && (isAdmin || customerPage === "home" || customerPage === "favorites")) {
-      cleanups.push(onSnapshot(doc(db, "settings", "categoryImages"), snap =>
-        setCategoryImages((snap.exists() ? snap.data().images : {}) || {}),
-        e => setError("تعذر تحميل صور الأقسام: " + e.message)));
-    }
-    if (!APPROVED_CATALOG_MODE_ENABLED) {
-      cleanups.push(onSnapshot(doc(db, "settings", "storeCategories"), snap => {
-        const data = snap.exists() ? snap.data() : {};
-        setStoreCategoryNames(data.names || {});
-        setCustomStoreCategories(Array.isArray(data.custom) ? data.custom.filter((v: any) => typeof v === "string" && v.trim()) : []);
-        setHiddenStoreCategories(Array.isArray(data.hidden) ? data.hidden.filter((v: any) => typeof v === "string") : []);
-        setStoreCategoryOrder(Array.isArray(data.order) ? data.order.filter((v: any) => typeof v === "string") : []);
-      }, e => setError("تعذر تحميل إعدادات الأقسام: " + e.message)));
-    }
     const customerStorefrontActive = !isAdmin || isAdminStorefrontMode;
     if (customerStorefrontActive && (customerPage === "home" || customerPage === "favorites")) {
       cleanups.push(onSnapshot(query(collection(db, "users", user.uid, "favorites"), limit(100)), snap =>
@@ -902,7 +862,7 @@ export default function App() {
     ? service.catalogVisible !== false && service.supplierAvailable !== false && service.supplierUnavailable !== true
     : (service.enabled || service.catalogVisible === true);
 
-  const categoryLabel = (category: string) => APPROVED_CATALOG_MODE_ENABLED ? category : storeCategoryNames[category] || category;
+  const categoryLabel = (category: string) => category;
   const catalogDerivedCategories = useMemo(() => {
     const seen = new Set<string>();
     for (const service of services) {
@@ -912,12 +872,7 @@ export default function App() {
     }
     return Array.from(seen).sort((a, b) => a.localeCompare(b, "ar"));
   }, [services]);
-  const storeCategories = useMemo(() => {
-    if (APPROVED_CATALOG_MODE_ENABLED) return catalogDerivedCategories;
-    const available = [...mainStoreCategories.filter(category => !hiddenStoreCategories.includes(category)), ...customStoreCategories.filter(category => !hiddenStoreCategories.includes(category) && !mainStoreCategories.includes(category))];
-    const ordered = storeCategoryOrder.filter(category => available.includes(category));
-    return [...ordered, ...available.filter(category => !ordered.includes(category))];
-  }, [catalogDerivedCategories, customStoreCategories, hiddenStoreCategories, storeCategoryOrder]);
+  const storeCategories = catalogDerivedCategories;
   const toggleFavorite = async (serviceId: string) => {
     if (!user || (profile?.role === "admin" && !isAdminStorefrontMode)) return;
     try {
@@ -925,75 +880,6 @@ export default function App() {
       if (favoriteServiceIds.includes(serviceId)) await deleteDoc(ref);
       else await setDoc(ref, { serviceId, createdAt: serverTimestamp() });
     } catch (err: any) { setError("تعذر تحديث المفضلة: " + (err?.message || "خطأ غير معروف")); }
-  };
-  const saveCategoryRename = async (event: any) => {
-    event.preventDefault();
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    const name = categoryRenameValue.trim();
-    if (!name) return;
-    setBusy(true);
-    try {
-      await setDoc(doc(db, "settings", "storeCategories"), { names: { ...storeCategoryNames, [categoryRenameBase]: name }, updatedAt: serverTimestamp() }, { merge: true });
-      setNotice("تم حفظ اسم القسم الجديد.");
-      setCategoryRenameValue("");
-    } catch (err: any) { setError("تعذر تعديل اسم القسم: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
-  };
-  const addStoreCategory = async (event: any) => {
-    event.preventDefault();
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    const name = newStoreCategoryName.trim();
-    if (!name || name.length > 60 || storeCategories.includes(name)) return;
-    setBusy(true);
-    try {
-      await setDoc(doc(db, "settings", "storeCategories"), { custom: [...customStoreCategories, name], hidden: hiddenStoreCategories.filter(value => value !== name), order: [...storeCategories, name], updatedAt: serverTimestamp() }, { merge: true });
-      setNewStoreCategoryName("");
-      setNotice("تمت إضافة القسم. يمكنك الآن نقل الخدمات إليه من إدارة الكتالوج.");
-    } catch (err: any) { setError("تعذرت إضافة القسم: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
-  };
-  const deleteStoreCategory = async () => {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    const target = deleteCategoryTarget;
-    if (!target || target === moveServicesToCategory) { setError("اختر قسماً آخر لنقل الخدمات إليه قبل حذف القسم."); return; }
-    const affected = services.filter(service => getMainServiceCategory(service) === target);
-    setBusy(true);
-    try {
-      for (let i = 0; i < affected.length; i += 400) {
-        const batch = writeBatch(db);
-        affected.slice(i, i + 400).forEach(service => batch.update(doc(db, "services", service.id), { storeCategory: moveServicesToCategory, updatedAt: serverTimestamp() }));
-        await batch.commit();
-      }
-      await setDoc(doc(db, "settings", "storeCategories"), { custom: customStoreCategories.filter(value => value !== target), hidden: [...new Set([...hiddenStoreCategories, target])], order: storeCategories.filter(value => value !== target), names: Object.fromEntries(Object.entries(storeCategoryNames).filter(([key]) => key !== target)), updatedAt: serverTimestamp() }, { merge: true });
-      setNotice("تم حذف القسم ونقل " + affected.length + " خدمة إلى " + categoryLabel(moveServicesToCategory) + ". لم تُحذف أي خدمة أو طلب.");
-    } catch (err: any) { setError("تعذر حذف القسم: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
-  };
-  const moveStoreCategory = async (category: string, direction: -1 | 1) => {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    const index = storeCategories.indexOf(category), next = index + direction;
-    if (index < 0 || next < 0 || next >= storeCategories.length) return;
-    const reordered = [...storeCategories];
-    [reordered[index], reordered[next]] = [reordered[next], reordered[index]];
-    setBusy(true);
-    try { await setDoc(doc(db, "settings", "storeCategories"), { order: reordered, updatedAt: serverTimestamp() }, { merge: true }); setNotice("تم تحديث ترتيب الأقسام في المتجر."); }
-    catch (err: any) { setError("تعذر نقل القسم: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
-  };
-  const moveSelectedServices = async () => {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!selectedAdminServiceIds.length) return;
-    setBusy(true);
-    try {
-      for (let i = 0; i < selectedAdminServiceIds.length; i += 400) {
-        const batch = writeBatch(db);
-        selectedAdminServiceIds.slice(i, i + 400).forEach(id => batch.update(doc(db, "services", id), { storeCategory: moveServicesToCategory, updatedAt: serverTimestamp() }));
-        await batch.commit();
-      }
-      setNotice("تم نقل " + selectedAdminServiceIds.length + " خدمة إلى قسم " + categoryLabel(moveServicesToCategory) + ".");
-      setSelectedAdminServiceIds([]);
-    } catch (err: any) { setError("تعذر نقل الخدمات المحددة: " + (err?.message || "خطأ غير معروف")); }
-    finally { setBusy(false); }
   };
   // Approved AlayhamCell products are authoritative customer catalog entries.
   // Do not let an old hidden-category preference suppress their storefront sections.
@@ -1040,11 +926,6 @@ export default function App() {
   const activeStorefrontServices = selectedSearchApp
     ? customerSearchAppGroups.find(group => group.appName === selectedSearchApp)?.services ?? []
     : services.filter(service => getMainServiceCategory(service) === activeCategory && isCustomerCatalogServiceVisible(service));
-
-  const adminServiceGroups = useMemo(() => storeCategories.map(category => ({
-    category,
-    services: services.filter(service => getMainServiceCategory(service) === category)
-  })).filter(group => group.services.length > 0), [services, storeCategories]);
 
   const adminOrdersFiltered = useMemo(() => {
     const term = orderSearch.trim().toLocaleLowerCase("ar");
@@ -1731,172 +1612,6 @@ export default function App() {
 
 
 
-  async function loadAdminServicesPage(reset = false) {
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
-    if (servicesLoading) return;
-    setServicesLoading(true); setError(""); setNotice("");
-    try {
-      const cursor = reset ? "" : servicesPageCursor || "";
-      const params = new URLSearchParams({ limit: "50" });
-      if (cursor) params.set("cursor", cursor);
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/list?" + params.toString(), {
-        method: "GET", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true || !Array.isArray(result.data) ||
-          result.data.some((item: any) => !item || typeof item.id !== "string")) {
-        throw new Error(result?.error || "تعذر تحميل صفحة الخدمات.");
-      }
-      const page = result.data as Service[];
-      setServices(current => {
-        if (reset) return page;
-        const ids = new Set(current.map(item => item.id));
-        return [...current, ...page.filter(item => !ids.has(item.id))];
-      });
-      setServicesPageCursor(typeof result.nextCursor === "string" ? result.nextCursor : null);
-      setServicesHasMore(typeof result.nextCursor === "string" && page.length > 0);
-      setNotice("تم تحميل " + page.length.toLocaleString("ar") + " خدمة في هذه الصفحة. إجمالي ما تم تحميله في الواجهة: " + (reset ? page.length : services.length + page.length).toLocaleString("ar") + ". لا يوجد مستمع مباشر؛ تُقرأ الصفحة عند طلبك فقط.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر تحميل الخدمات.");
-    } finally { setServicesLoading(false); }
-  }
-
-  async function readServicesDeletionCount() {
-    if (CATALOG_OPERATIONS_PAUSED) {
-      setError("عمليات الكتالوج متوقفة للحماية. لم يتم إرسال أي طلب إلى الخادم.");
-      return;
-    }
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
-    setServicesDeletionBusy(true); setServicesDeletionResult(null); setError(""); setNotice("");
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/deletion/count", {
-        method: "GET", headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true || result?.readOnly !== true || result?.projectId !== firebaseConfig.projectId || !Number.isSafeInteger(result?.servicesCount) || !result?.protectedCounts || !PROTECTED_AUDIT_COLLECTIONS.every(name => Number.isSafeInteger(result.protectedCounts[name]))) {
-        throw new Error(result?.error || "تعذر التحقق من عدد الخدمات وهوية المشروع.");
-      }
-      setServicesDeletionPreflight({ projectId: result.projectId, servicesCount: result.servicesCount, protectedCounts: result.protectedCounts || {} });
-      setNotice("اكتمل العدّ للقراءة فقط في " + result.projectId + ": " + result.servicesCount.toLocaleString("ar") + " مستند خدمة. لم يتغير أي مستند.");
-    } catch (err) {
-      setServicesDeletionPreflight(null);
-      setError(err instanceof Error ? err.message : "تعذر عدّ الخدمات.");
-    } finally { setServicesDeletionBusy(false); }
-  }
-
-  async function deleteServicesDirectly() {
-    if (CATALOG_OPERATIONS_PAUSED) {
-      setError("الحذف معطّل أثناء حماية الكتالوج. لم يتم إرسال أي طلب إلى الخادم.");
-      return;
-    }
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
-    const preflight = servicesDeletionPreflight;
-    if (!preflight || preflight.projectId !== firebaseConfig.projectId) {
-      setError("أعد العدّ للقراءة فقط في المشروع الصحيح قبل طلب الحذف."); return;
-    }
-    if (!window.confirm("سيتم حذف " + preflight.servicesCount.toLocaleString("ar") + " مستنداً من services فقط في المشروع " + preflight.projectId + ". لن تُنشأ نسخة احتياطية، ولن تُفحص أو تُحذف المجموعات الفرعية. هل تؤكد الحذف؟")) return;
-    setServicesDeletionBusy(true); setError(""); setNotice("");
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/deletion/direct", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ projectId: preflight.projectId, expectedCount: preflight.servicesCount, confirmation: "DELETE_ALL_SERVICES_ROOT_DOCUMENTS_ONLY" })
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true || result?.projectId !== preflight.projectId || result?.remainingServices !== 0 || result?.deletedServices !== preflight.servicesCount || result?.subcollectionsInspected !== false || result?.otherCollectionsChanged !== false) {
-        const partialCount = Number(result?.deletedServices || 0);
-        const detail = result?.error || "لم تتطابق نتيجة الحذف مع نطاق services المتوقع.";
-        throw new Error(partialCount > 0 ? detail + " تم حذف " + partialCount.toLocaleString("ar") + " مستنداً قبل التوقف؛ لا تعاود المحاولة قبل إعادة العد والتحقق." : detail);
-      }
-      setServices([]);
-      setServicesDeletionPreflight(null);
-      await new Promise(resolve => window.setTimeout(resolve, 1700));
-      const verifyToken = await user.getIdToken();
-      const verifyResponse = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/services/deletion/count", {
-        method: "GET", headers: { Authorization: "Bearer " + verifyToken, Accept: "application/json" }
-      });
-      const verification = await verifyResponse.json();
-      if (!verifyResponse.ok || verification?.ok !== true || verification?.projectId !== preflight.projectId || verification?.servicesCount !== 0) {
-        throw new Error("اكتمل حذف " + result.deletedServices + " مستنداً لكن تعذر تأكيد العدّ النهائي للكتالوج.");
-      }
-      const names = Object.keys(preflight.protectedCounts);
-      const protectedCountsUnchanged = names.every(name => verification.protectedCounts?.[name] === preflight.protectedCounts[name]);
-      setServicesDeletionResult({ deletedServices: result.deletedServices, protectedCountsBefore: preflight.protectedCounts, protectedCountsAfter: verification.protectedCounts || {}, protectedCountsUnchanged });
-      setNotice("تم حذف " + result.deletedServices.toLocaleString("ar") + " مستند خدمة. أصبحت services فارغة، والاستيراد والمزامنة ما زالا متوقفين.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر إكمال الحذف أو التحقق منه.");
-    } finally { setServicesDeletionBusy(false); }
-  }
-
-  async function addService(e: React.FormEvent) {
-    e.preventDefault();
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const packageQuantity = Number(newPackageQuantity);
-      const packagePrice = Number(newPrice);
-      if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || packageQuantity > 100000000 || !Number.isFinite(packagePrice) || packagePrice <= 0) { setError("أدخل كمية باقة وسعراً صحيحين أكبر من الصفر."); setBusy(false); return; }
-      if (newEstimatedTime.length > 120 || newRefundPolicy.length > 500) throw new Error("وقت التنفيذ حتى 120 حرفاً وسياسة الاسترداد حتى 500 حرف.");
-      await addDoc(collection(db, "services"), { name: newName.trim(), category: newCategory, packageQuantity, price: packagePrice, currency: newCurrency, estimatedTime: newEstimatedTime.trim(), refundPolicy: newRefundPolicy.trim(), enabled: true, createdAt: serverTimestamp() });
-      setNewName(""); setNewPrice("0"); setNewPackageQuantity("500"); setNewEstimatedTime(""); setNewRefundPolicy(""); setNotice("تمت إضافة الخدمة.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة الخدمة"); }
-    finally { setBusy(false); }
-  }
-
-  function startEditService(s: Service) {
-    setEditingService(s.id); setEditName(s.name); setEditCategory(s.category);
-    setEditPackageQuantity(String(s.packageQuantity ?? 1)); setEditPrice(String(s.price)); setEditCurrency(s.currency); setEditEstimatedTime(s.estimatedTime || ""); setEditRefundPolicy(s.refundPolicy || "");
-    setError(""); setNotice("");
-  }
-
-  async function saveServiceEdit(e: React.FormEvent) {
-    e.preventDefault();
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!editingService) return;
-    const packageQuantity = Number(editPackageQuantity);
-    const price = Number(editPrice);
-    if (!editName.trim() || !Number.isSafeInteger(packageQuantity) || packageQuantity < 1 || packageQuantity > 100000000 || !Number.isFinite(price) || price <= 0 || price > 100000000) {
-      setError("تحقق من اسم الخدمة وكمية الباقة والسعر؛ يجب أن يكون السعر أكبر من صفر ولا يتجاوز 100,000,000 TRY."); return;
-    }
-    setBusy(true); setError(""); setNotice("");
-    try {
-      if (editEstimatedTime.length > 120 || editRefundPolicy.length > 500) throw new Error("وقت التنفيذ حتى 120 حرفاً وسياسة الاسترداد حتى 500 حرف.");
-      await updateDoc(doc(db, "services", editingService), { name: editName.trim(), category: editCategory, packageQuantity, price, currency: editCurrency, estimatedTime: editEstimatedTime.trim(), refundPolicy: editRefundPolicy.trim() });
-      setEditingService(null); setNotice("تم حفظ تعديلات الخدمة بنجاح.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
-    finally { setBusy(false); }
-  }
-
-  async function removeService(s: Service) {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!window.confirm(`هل أنت متأكد من حذف خدمة "${s.name}"؟ لن يتم حذف الطلبات السابقة المرتبطة بها.`)) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await deleteDoc(doc(db, "services", s.id));
-      if (selected === s.id) setSelected("");
-      if (editingService === s.id) setEditingService(null);
-      setNotice("تم حذف الخدمة. بقيت الطلبات السابقة محفوظة.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حذف الخدمة"); }
-    finally { setBusy(false); }
-  }
-
-  async function toggleService(s: Service) {
-    if (CATALOG_OPERATIONS_PAUSED) { setError(CATALOG_PAUSED_MESSAGE); return; }
-    if (!s.enabled && s.provider === "alayhamcell" && (s.supplierAvailable === false || s.supplierOrderable === false || s.supplierUnavailable === true)) {
-      setError("لا يمكن تفعيل هذه الخدمة لأنها غير متاحة حالياً لدى المورد. ستعود تلقائياً عند توفرها.");
-      return;
-    }
-    if (!s.enabled && (!Number.isFinite(Number(s.price)) || Number(s.price) <= 0 || Number(s.price) > 100000000)) {
-      setError("لا يمكن تفعيل الخدمة قبل إدخال سعر بيع صالح لا يتجاوز 100,000,000 TRY."); return;
-    }
-    try {
-      await updateDoc(doc(db, "services", s.id), { enabled: !s.enabled, supplierAutoDisabled: false });
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تعديل الخدمة"); }
-  }
-
   async function chooseDepositReceipt(file?: File) {
     if (!file) return;
     if (!file.type.startsWith("image/")) { setError("\u0627\u0644\u0631\u062c\u0627\u0621 \u0627\u062e\u062a\u064a\u0627\u0631 \u0635\u0648\u0631\u0629 \u0635\u0627\u0644\u062d\u0629."); return; }
@@ -2130,62 +1845,6 @@ export default function App() {
       setExchangeRates({ usdToTry, usdToSyp });
       setNotice("تم حفظ أسعار الصرف. ستُستخدم الأسعار الجديدة في عمليات الشراء الجديدة فقط، وتبقى الطلبات السابقة على سعرها المسجل.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ أسعار الصرف"); }
-    finally { setBusy(false); }
-  }
-
-  async function loadAlayhamcellProfile() {
-    if (!user || profile?.role !== "admin") { setAlayhamcellError("Administrator access required."); return; }
-    setAlayhamcellBusy(true); setAlayhamcellError(""); setAlayhamcellNotice("");
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/alayhamcell/profile", {
-        method: "GET",
-        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" }
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذر قراءة حساب AlayhamCell.");
-      setAlayhamcellProfile(result.data);
-      setAlayhamcellCurrency("TRY");
-      setAlayhamcellNotice("تم التحقق من اتصال حساب المورد. العملة المعتمدة TRY.");
-    } catch (err) {
-      setAlayhamcellError(err instanceof Error ? err.message : "تعذر الاتصال بحساب AlayhamCell.");
-    } finally { setAlayhamcellBusy(false); }
-  }
-  async function saveApiPricingSettings(e: React.FormEvent) {
-    e.preventDefault();
-    if (!user || profile?.role !== "admin") { setError("إعدادات API متاحة للمدير فقط."); return; }
-    const margin = Number(apiMarkupPercent);
-    if (!Number.isFinite(margin) || margin < 0 || margin > 500) { setError("أدخل هامش ربح عام من 0 إلى 500%."); return; }
-    const serviceMarkupPercentages: Record<string, number> = {};
-    for (const [serviceId, rawValue] of Object.entries(apiServiceMarkupOverrides)) {
-      if (rawValue.trim() === "") continue;
-      const value = Number(rawValue);
-      if (!Number.isFinite(value) || value < 0 || value > 500) { setError("تحقق من نسب الربح الخاصة بالخدمات؛ يجب أن تكون بين 0 و500% أو فارغة لاستخدام النسبة العامة."); return; }
-      serviceMarkupPercentages[serviceId] = value;
-    }
-    const endpointLabels: Record<string, string> = { catalog: "كتالوج الخدمات", balance: "الاستعلام عن الرصيد", submitOrder: "إرسال طلب شحن", orderStatus: "الاستعلام عن حالة الطلب", cancelOrder: "إلغاء الطلب", accountInfo: "معلومات الحساب" };
-    for (const [key, rawUrl] of Object.entries(supplierApiEndpoints)) {
-      const value = rawUrl.trim();
-      if (!value) continue;
-      try {
-        const parsed = new URL(value);
-        if (parsed.protocol !== "https:" || parsed.username || parsed.password || /token|api[_-]?key|password|secret|authorization/i.test(parsed.search)) throw new Error();
-      } catch { setError(`رابط API غير آمن أو غير صحيح في خانة ${endpointLabels[key] || key}. استخدم رابط HTTPS دون وضع كلمة مرور أو مفتاح سري داخله.`); return; }
-    }
-    if (supplierApiEnabled && !Object.values(supplierApiEndpoints).some(value => value.trim())) { setError("أدخل رابط API واحداً على الأقل قبل تفعيل الربط."); return; }
-    setBusy(true); setError(""); setNotice("");
-    try {
-      await setDoc(doc(db, "adminSettings", "apiPricing"), {
-        defaultMarkupPercent: margin,
-        serviceMarkupPercentages,
-        allowApiForMappedServices,
-        supplierApiEnabled,
-        supplierApiEndpoints: Object.fromEntries(Object.entries(supplierApiEndpoints).map(([key, value]) => [key, value.trim()])),
-        updatedAt: serverTimestamp(),
-        updatedBy: user.uid
-      }, { merge: true });
-      setNotice("تم حفظ إعدادات API وروابط المورد. زر التفعيل يحفظ اختيارك فقط؛ لن تُرسل طلبات حقيقية حتى نكمل مطابقة طريقة الاتصال والحقول والاستجابات مع وثائق المورد ونختبرها.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ إعدادات API"); }
     finally { setBusy(false); }
   }
 

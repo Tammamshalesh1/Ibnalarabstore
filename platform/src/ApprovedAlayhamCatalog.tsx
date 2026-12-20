@@ -1,102 +1,298 @@
 import { useMemo, useState } from "react";
+import { calculateCatalogPrice, isValidCatalogSupplierPrice } from "../../shared/pricing-core.mjs";
 
-type SupplierProduct = Record<string, unknown>;
+type RawProduct = Record<string, unknown>;
+type CatalogProduct = {
+  id: string;
+  name: string;
+  nameAr: string;
+  category: string;
+  supplierPrice: number | string;
+  basePrice?: number | null;
+  currency: string;
+  imageUrl: string;
+  available: boolean;
+  productType: string;
+  parentId: string;
+  params: unknown;
+  qtyValues: unknown;
+  raw: RawProduct;
+};
 
-function categoryName(product: SupplierProduct): string {
-  const value = product.category_name ?? product.categor_name ?? product.category;
-  if (value == null || value === "") return "بدون قسم";
-  if (typeof value === "string" || typeof value === "number") return String(value);
-  return JSON.stringify(value) ?? String(value);
+const API = "https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/";
+const PAGE_SIZE = 15;
+
+function hasPrice(item: RawProduct): boolean {
+  const value = item.price ?? item.supplierPrice ?? item.supplier_price;
+  return value !== undefined && value !== null && String(value).trim() !== "";
 }
 
-function prettyRaw(value: unknown): string {
-  return JSON.stringify(value, null, 2) ?? String(value);
+function parseProducts(payload: unknown): CatalogProduct[] {
+  const data = payload as any;
+  const rows = Array.isArray(data) ? data
+    : Array.isArray(data?.products) ? data.products
+    : Array.isArray(data?.data) ? data.data
+    : Array.isArray(data?.items) ? data.items : [];
+  return rows.map((item: RawProduct, index: number) => {
+    const id = String(item.id ?? item.providerProductId ?? item.provider_product_id ?? item.product_id ?? "").trim();
+    const price = item.price ?? item.supplierPrice ?? item.supplier_price;
+    const base = item.base_price ?? item.basePrice;
+    return {
+      id: id || "missing-" + index,
+      name: String(item.name ?? item.title ?? item.product_name ?? ""),
+      nameAr: String(item.nameAr ?? item.name_ar ?? ""),
+      category: String(item.category_name ?? item.categor_name ?? item.category ?? item.categoryName ?? "بدون قسم"),
+      supplierPrice: price as number | string,
+      basePrice: base == null || base === "" ? null : Number(base),
+      currency: "TRY",
+      imageUrl: String(item.imageUrl ?? item.image_url ?? item.image ?? item.photo_url ?? ""),
+      available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false" || item.status === "unavailable"),
+      productType: String(item.product_type ?? item.productType ?? ""),
+      parentId: String(item.parent_id ?? item.parentId ?? ""),
+      params: item.params ?? null,
+      qtyValues: item.qty_values ?? item.qtyValues ?? null,
+      raw: item
+    };
+  });
+}
+
+function sortProducts(items: CatalogProduct[]): CatalogProduct[] {
+  return [...items].sort((a, b) =>
+    a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }) ||
+    Number(a.supplierPrice) - Number(b.supplierPrice)
+  );
 }
 
 export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; getIdToken: (forceRefresh?: boolean) => Promise<string> } | null }) {
-  const [products, setProducts] = useState<SupplierProduct[]>([]);
+  const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [reviewProducts, setReviewProducts] = useState<CatalogProduct[]>([]);
+  const [approvedProducts, setApprovedProducts] = useState<CatalogProduct[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [reviewSelectedIds, setReviewSelectedIds] = useState<string[]>([]);
+  const [category, setCategory] = useState("");
+  const [page, setPage] = useState(1);
+  const [view, setView] = useState<"supplier" | "review" | "approved">("supplier");
+  const [profitPercent, setProfitPercent] = useState("20");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const categories = useMemo(() => {
-    const grouped = new Map<string, SupplierProduct[]>();
-    for (const product of products) {
-      const name = categoryName(product);
-      const rows = grouped.get(name) || [];
-      rows.push(product);
-      grouped.set(name, rows);
-    }
-    return Array.from(grouped, ([name, items]) => ({ name, items }));
-  }, [products]);
+  const categories = useMemo(() => Array.from(new Set(products.map(p => p.category))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })), [products]);
+  const categoryProducts = useMemo(() => sortProducts(products.filter(p => !category || p.category === category)), [products, category]);
+  const totalPages = Math.max(1, Math.ceil(categoryProducts.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageProducts = categoryProducts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  async function request(kind: "draft" | "approved" | "publish", method: "GET" | "PUT" | "POST", payload?: unknown) {
+    if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
+    const token = await user.getIdToken();
+    const response = await fetch(API + kind, {
+      method,
+      headers: { Authorization: "Bearer " + token, Accept: "application/json", ...(method === "PUT" ? { "Content-Type": "application/json" } : {}) },
+      ...(method === "PUT" ? { body: JSON.stringify(payload) } : {}),
+      cache: "no-store"
+    });
+    const result = await response.json();
+    if (!response.ok || result?.ok !== true) throw new Error(result?.error || "تعذرت العملية.");
+    return result;
+  }
 
   async function fetchSupplierCatalog() {
-    if (!user) {
-      setError("سجّل الدخول بحساب المدير أولاً.");
+    setLoading(true); setError(""); setNotice("");
+    try {
+      if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
+      const token = await user.getIdToken();
+      const response = await fetch(API + "products", { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كاتالوج المورد.");
+      const parsed = parseProducts(result.data);
+      setProducts(parsed);
+      setSelectedIds([]);
+      setCategory("");
+      setPage(1);
+      setView("supplier");
+      setNotice("تم جلب " + parsed.length.toLocaleString("ar") + " منتج خام. افتح القسم المطلوب وحدد المنتجات التي تريد تنزيلها إلى قائمة المراجعة.");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر الاتصال بالمورد."); }
+    finally { setLoading(false); }
+  }
+
+  async function loadReview() {
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const result = await request("draft", "GET");
+      const parsed = sortProducts(parseProducts(result.data));
+      setReviewProducts(parsed);
+      setReviewSelectedIds(parsed.map(p => p.id));
+      setView("review");
+      setNotice("قائمة المراجعة تحتوي على " + parsed.length.toLocaleString("ar") + " منتجاً. أزل التحديد عن أي منتج لا تريد اعتماده.");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل قائمة المراجعة."); }
+    finally { setLoading(false); }
+  }
+
+  async function loadApproved() {
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const result = await request("approved", "GET");
+      const parsed = sortProducts(parseProducts(result.data));
+      setApprovedProducts(parsed);
+      setView("approved");
+      setNotice("قائمة المنتجات المعتمدة: " + parsed.length.toLocaleString("ar") + " منتجاً. النشر للعملاء يتم بزر «نشر فوري» فقط.");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل المنتجات المعتمدة."); }
+    finally { setLoading(false); }
+  }
+
+  async function downloadSelectedToReview() {
+    const chosen = products.filter(p => selectedIds.includes(p.id) && hasPrice(p.raw) && p.id && !p.id.startsWith("missing-"));
+    if (!chosen.length) { setError("حدد منتجاً واحداً على الأقل يحتوي على سعر لدى المورد."); return; }
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const current = await request("draft", "GET");
+      const existing = parseProducts(current.data);
+      const byId = new Map(existing.map(p => [p.id, p]));
+      for (const product of chosen) byId.set(product.id, product);
+      const merged = sortProducts(Array.from(byId.values()));
+      const payload = {
+        schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
+        products: merged.map(p => ({
+          id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
+          category: p.category, imageUrl: p.imageUrl, supplierPrice: p.supplierPrice,
+          basePrice: p.basePrice ?? null, currency: p.currency, available: p.available,
+          productType: p.productType, parentId: p.parentId, params: p.params, qtyValues: p.qtyValues
+        }))
+      };
+      const saved = await request("draft", "PUT", payload);
+      setNotice("تم تنزيل " + chosen.length + " منتجاً إلى قائمة المراجعة. إجمالي القائمة الآن: " + saved.count + ". لم يتم اعتمادها أو نشرها.");
+      await loadReview();
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر تنزيل المنتجات إلى قائمة المراجعة."); }
+    finally { setLoading(false); }
+  }
+
+  async function saveApprovedSelection() {
+    const chosen = reviewProducts.filter(p => reviewSelectedIds.includes(p.id));
+    if (!chosen.length) { setError("حدد المنتجات التي تريد حفظها في قائمة المنتجات المعتمدة."); return; }
+    const percent = Number(profitPercent);
+    if (!Number.isFinite(percent) || percent < 0 || percent > 500 || profitPercent.trim() === "") {
+      setError("أدخل نسبة ربح صحيحة بين 0 و500 بالمئة."); return;
+    }
+    const invalid = chosen.filter(p => !p.available || !p.name || !isValidCatalogSupplierPrice(Number(p.supplierPrice)) ||
+      !["package", "amount", "specificpackage"].includes(p.productType.toLowerCase()));
+    if (invalid.length) {
+      setError("لا يمكن اعتماد المنتجات التالية قبل توفر سعر صالح ونوع خدمة مدعوم وحالة متاحة: " + invalid.slice(0, 8).map(p => p.name || p.id).join("، "));
       return;
     }
-    setLoading(true);
-    setError("");
-    setNotice("");
+    setLoading(true); setError(""); setNotice("");
     try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/products", {
-        method: "GET",
-        headers: { Authorization: "Bearer " + idToken, Accept: "application/json" },
-        cache: "no-store"
-      });
-      const result = await response.json();
-      if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) {
-        throw new Error(result?.error || "تعذر جلب كتالوج المورد.");
+      const current = await request("approved", "GET");
+      const currentPayload = current.data || {};
+      const merged = Array.isArray(currentPayload.products) ? [...currentPayload.products] : [];
+      const indexById = new Map(merged.map((p: any, i: number) => [String(p.id), i]));
+      for (const p of chosen) {
+        const customerPrice = calculateCatalogPrice(Number(p.supplierPrice), percent);
+        const row = {
+          id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
+          category: p.category, imageUrl: p.imageUrl, supplierPrice: Number(p.supplierPrice),
+          basePrice: p.basePrice ?? null, currency: "TRY", customerPrice, profitPercent: percent,
+          available: true, productType: p.productType, parentId: p.parentId,
+          params: p.params, qtyValues: p.qtyValues
+        };
+        const index = indexById.get(p.id);
+        if (index === undefined) { indexById.set(p.id, merged.length); merged.push(row); }
+        else merged[index as number] = { ...merged[index as number], ...row };
       }
-      setProducts(result.data);
-      setNotice("تم جلب " + result.data.length.toLocaleString("ar") + " منتج خام من AlayhamCell. البيانات معروضة كما وصلت من المورد دون تعديل أو حفظ.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر الاتصال بمورد AlayhamCell.");
-    } finally {
-      setLoading(false);
-    }
+      const payload = {
+        schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
+        pricing: { mode: "global", globalProfitPercent: percent }, products: merged
+      };
+      const saved = await request("approved", "PUT", payload);
+      setNotice("تم حفظ " + chosen.length + " منتجاً في قائمة المنتجات المعتمدة. لم يتم نشرها للعملاء بعد.");
+      setApprovedProducts(sortProducts(parseProducts({ products: merged })));
+      setView("approved");
+      setReviewProducts(reviewProducts.filter(p => !reviewSelectedIds.includes(p.id)));
+      setReviewSelectedIds([]);
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ المنتجات المعتمدة."); }
+    finally { setLoading(false); }
+  }
+
+  async function publishNow() {
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const result = await request("publish", "POST");
+      setNotice("تم النشر الفوري بنجاح. عدد الخدمات المنشورة: " + Number(result.count).toLocaleString("ar") + ".");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر نشر المنتجات."); }
+    finally { setLoading(false); }
+  }
+
+  function toggleSelection(id: string, checked: boolean, review = false) {
+    const setter = review ? setReviewSelectedIds : setSelectedIds;
+    setter(current => checked ? Array.from(new Set([...current, id])) : current.filter(value => value !== id));
   }
 
   return (
     <section className="page-card">
       <h3>كتالوج AlayhamCell</h3>
       <div className="service-actions">
-        <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>
-          {loading ? "جارٍ الاتصال بالمورد..." : "جلب كاتالوج المورد"}
-        </button>
+        <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>{loading ? "جارٍ الاتصال..." : "جلب كاتالوج المورد"}</button>
+        <button type="button" className="secondary" disabled={loading || !user} onClick={() => void loadReview()}>قائمة المراجعة</button>
+        <button type="button" className="secondary" disabled={loading || !user} onClick={() => void loadApproved()}>قائمة المنتجات المعتمدة</button>
       </div>
-      {notice && <p className="notice" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {products.length > 0 && (
-        <div>
-          <p className="muted">عدد الأقسام: {categories.length.toLocaleString("ar")} · إجمالي المنتجات: {products.length.toLocaleString("ar")}</p>
-          {categories.map((category, index) => (
-            <details className="page-card" key={category.name + "-" + index}>
-              <summary>
-                <b>{category.name}</b>
-                <span className="muted"> — {category.items.length.toLocaleString("ar")} منتج</span>
-              </summary>
-              <div>
-                {category.items.map((product, productIndex) => {
-                  const title = String(product.name ?? product.title ?? product.product_name ?? product.id ?? ("منتج " + (productIndex + 1)));
-                  return (
-                    <details className="page-card" key={String(product.id ?? product.providerProductId ?? "product") + "-" + productIndex}>
-                      <summary>{title}</summary>
-                      <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", direction: "ltr", textAlign: "left", maxHeight: "480px", overflow: "auto" }}>
-                        {prettyRaw(product)}
-                      </pre>
-                    </details>
-                  );
-                })}
-              </div>
-            </details>
-          ))}
-        </div>
-      )}
-      {!loading && products.length === 0 && !error && (
-        <p className="muted">اضغط «جلب كاتالوج المورد» لعرض أقسام ومنتجات المورد الخام هنا.</p>
-      )}
+      {notice && <p className="notice" role="status">{notice}</p>}
+
+      {view === "supplier" && products.length > 0 && <>
+        <p className="muted">الأقسام: {categories.length} · المنتجات: {products.length.toLocaleString("ar")} · المحدد: {selectedIds.length}</p>
+        {categories.map(name => {
+          const count = products.filter(p => p.category === name).length;
+          return <details className="page-card" key={name}>
+            <summary><b>{name}</b><span className="muted"> — {count.toLocaleString("ar")} منتج</span></summary>
+            <div className="service-actions">
+              <button type="button" className="secondary small" onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...products.filter(p => p.category === name && hasPrice(p.raw)).map(p => p.id)])))}>تحديد كل منتجات القسم التي لديها سعر</button>
+              <button type="button" className="secondary small" onClick={() => setSelectedIds(current => current.filter(id => !products.some(p => p.category === name && p.id === id)))}>إلغاء تحديد القسم</button>
+            </div>
+            {(() => {
+              const rows = sortProducts(products.filter(p => p.category === name));
+              const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+              const currentPage = Math.min(page, pages);
+              const visible = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+              return <>
+                <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>اسم المنتج</th><th>السعر</th><th>التفاصيل الخام من المورد</th></tr></thead>
+                  <tbody>{visible.map((p, i) => <tr key={p.id + "-" + i}>
+                    <td><input type="checkbox" checked={selectedIds.includes(p.id)} disabled={!hasPrice(p.raw) || p.id.startsWith("missing-")} onChange={e => toggleSelection(p.id, e.target.checked)} aria-label={"اختيار " + p.name} /></td>
+                    <td>{p.name}</td><td>{String(p.supplierPrice ?? "—")} TRY</td>
+                    <td><details><summary>عرض جميع الحقول</summary><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", direction: "ltr", textAlign: "left", maxHeight: 420, overflow: "auto" }}>{JSON.stringify(p.raw, null, 2)}</pre></details></td>
+                  </tr>)}</tbody></table></div>
+                <div className="service-actions">
+                  <button type="button" className="secondary small" disabled={currentPage <= 1} onClick={() => setPage(v => Math.max(1, v - 1))}>السابقة</button>
+                  <span className="muted">صفحة {currentPage} من {pages} — {visible.length} من {rows.length}</span>
+                  <button type="button" className="secondary small" disabled={currentPage >= pages} onClick={() => setPage(v => Math.min(pages, v + 1))}>التالية</button>
+                </div>
+              </>;
+            })()}
+          </details>;
+        })}
+        <button type="button" disabled={loading || selectedIds.length === 0} onClick={() => void downloadSelectedToReview()}>تنزيل المحدد إلى قائمة المراجعة ({selectedIds.length})</button>
+      </>}
+
+      {view === "review" && <>
+        <h4>قائمة المراجعة</h4>
+        <p className="muted">أزل التحديد عن أي منتج لا تريد اعتماده. المنتجات المتشابهة بالاسم تبقى مستقلة حسب معرّف المورد وسعر كل منتج.</p>
+        <p>عدد المنتجات: {reviewProducts.length} · المحدد: {reviewSelectedIds.length}</p>
+        <div className="service-actions"><button type="button" className="secondary small" onClick={() => setReviewSelectedIds(reviewProducts.map(p => p.id))}>تحديد الكل</button><button type="button" className="secondary small" onClick={() => setReviewSelectedIds([])}>إلغاء تحديد الكل</button></div>
+        <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج</th><th>السعر المباشر لدى المورد</th><th>التوفر</th></tr></thead><tbody>
+          {reviewProducts.map(p => <tr key={p.id}><td><input type="checkbox" checked={reviewSelectedIds.includes(p.id)} onChange={e => toggleSelection(p.id, e.target.checked, true)} /></td><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>{p.available ? "متاح" : "غير متاح"}</td></tr>)}
+        </tbody></table></div>
+        <label>نسبة الربح عند الاعتماد (%)<input type="number" min="0" max="500" step="0.01" value={profitPercent} onChange={e => setProfitPercent(e.target.value)} /></label>
+        <button type="button" disabled={loading || reviewSelectedIds.length === 0} onClick={() => void saveApprovedSelection()}>حفظ في قائمة المنتجات المعتمدة ({reviewSelectedIds.length})</button>
+      </>}
+
+      {view === "approved" && <>
+        <h4>قائمة المنتجات المعتمدة</h4>
+        <p>عدد المنتجات المعتمدة: {approvedProducts.length}</p>
+        <div className="table-wrap"><table><thead><tr><th>المنتج</th><th>سعر المورد</th><th>سعر العميل</th></tr></thead><tbody>
+          {approvedProducts.map(p => <tr key={p.id}><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>يُدار من إعدادات قائمة الاعتماد</td></tr>)}
+        </tbody></table></div>
+        <button type="button" disabled={loading || approvedProducts.length === 0} onClick={() => void publishNow()}>نشر فوري</button>
+      </>}
+      {!loading && view === "supplier" && products.length === 0 && <p className="muted">اضغط «جلب كاتالوج المورد» لعرض أقسام ومنتجات المورد.</p>}
     </section>
   );
 }

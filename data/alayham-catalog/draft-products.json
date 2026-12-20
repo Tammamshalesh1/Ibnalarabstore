@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T15:41:08.284Z",
+  "updatedAt": "2026-12-20T15:41:57.670Z",
   "products": [
     {
       "id": "5632",
@@ -2791,6 +2791,132 @@
       }
     },
     {
+      "id": "5800",
+      "providerProductId": "5800",
+      "name": "E-PARTY",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0019414792835820897,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5801",
+      "providerProductId": "5801",
+      "name": "TOMOHI",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.01241664250909091,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5803",
+      "providerProductId": "5803",
+      "name": "ROOH CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.03045033758181818,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "2100",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5805",
+      "providerProductId": "5805",
+      "name": "HART LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0057944331709090914,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "12000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5806",
+      "providerProductId": "5806",
+      "name": "DAWA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00103656792375,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "25000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5807",
+      "providerProductId": "5807",
+      "name": "DOLI LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.005103103624615384,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "13000",
+        "max": "5000000"
+      }
+    },
+    {
       "id": "5552",
       "providerProductId": "5552",
       "name": "XENA LIVE",
@@ -2809,6 +2935,174 @@
       "qtyValues": {
         "min": "10000",
         "max": "10000000"
+      }
+    },
+    {
+      "id": "5809",
+      "providerProductId": "5809",
+      "name": "VOCA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.007051657124210525,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5810",
+      "providerProductId": "5810",
+      "name": "ZAAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006764113824000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5811",
+      "providerProductId": "5811",
+      "name": "WILL CHILL",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00547416263,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "12000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5812",
+      "providerProductId": "5812",
+      "name": "NADDY STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.03045033758181818,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "22000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5813",
+      "providerProductId": "5813",
+      "name": "CLOZ CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.04910486478000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5817",
+      "providerProductId": "5817",
+      "name": "OUR TALK",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.001969769410285715,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "33000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "5818",
+      "providerProductId": "5818",
+      "name": "SIYA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.025765670261538455,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1300",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5820",
+      "providerProductId": "5820",
+      "name": "YO2",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.001218013503272727,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "5500",
+        "max": "50000000"
       }
     },
     {
@@ -2833,6 +3127,90 @@
       }
     },
     {
+      "id": "5822",
+      "providerProductId": "5822",
+      "name": "ECHO CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.08064904944,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5825",
+      "providerProductId": "5825",
+      "name": "YOSO CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.008536441725,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "8000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5826",
+      "providerProductId": "5826",
+      "name": "SHILA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0065039556,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5828",
+      "providerProductId": "5828",
+      "name": "LIVEME",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.13442197583465818,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "629",
+        "max": "89999"
+      }
+    },
+    {
       "id": "5576",
       "providerProductId": "5576",
       "name": "TAMI CHAT",
@@ -2851,6 +3229,69 @@
       "qtyValues": {
         "min": "10000",
         "max": "100000000"
+      }
+    },
+    {
+      "id": "5832",
+      "providerProductId": "5832",
+      "name": "HATI",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.03397277879671263,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "2000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5833",
+      "providerProductId": "5833",
+      "name": "LOTFUN CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.01163865684177216,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "5835",
+      "providerProductId": "5835",
+      "name": "VVPARTY",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.007262750420000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "5000000"
       }
     },
     {
@@ -3169,6 +3610,27 @@
       }
     },
     {
+      "id": "4583",
+      "providerProductId": "4583",
+      "name": "4party",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.004459556289,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "أيدي اللعب"
+      ],
+      "qtyValues": {
+        "min": "20000",
+        "max": "1000000"
+      }
+    },
+    {
       "id": "1350",
       "providerProductId": "1350",
       "name": "SOYO",
@@ -3355,6 +3817,130 @@
       "qtyValues": {
         "min": "10000",
         "max": "1000000"
+      }
+    },
+    {
+      "id": "4581",
+      "providerProductId": "4581",
+      "name": "HAYUKI",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0026938504022,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "20000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "4584",
+      "providerProductId": "4584",
+      "name": "Majlis Chat",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0553302879448,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "4585",
+      "providerProductId": "4585",
+      "name": "AMO",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0034910410987,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "600000"
+      }
+    },
+    {
+      "id": "4586",
+      "providerProductId": "4586",
+      "name": "FOFO CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00045192295450000004,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "150000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "4588",
+      "providerProductId": "4588",
+      "name": "SoulStar",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0052643403,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [],
+      "qtyValues": {
+        "min": "10000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "4589",
+      "providerProductId": "4589",
+      "name": "SoulStar",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0059437621767,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "10000000"
       }
     },
     {

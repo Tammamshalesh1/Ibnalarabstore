@@ -1321,7 +1321,6 @@ export default function App() {
         setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب.");
         return;
       }
-    }
     if (submittedTarget.length > 2000) { setError("البيانات المدخلة طويلة جداً؛ اختصرها إلى 2000 حرف."); return; }
     // طلب الإيداع المعلّق لا يُعد رصيداً متاحاً للشحن.
     if (depositRequests.some(request => request.userId === user.uid && request.status === "pending")) {

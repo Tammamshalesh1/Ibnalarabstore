@@ -3,9 +3,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { spawn } = require("node:child_process");
-const { generateKeyPairSync, randomUUID } = require("node:crypto");
+const { generateKeyPairSync, randomUUID, createHash } = require("node:crypto");
 const admin = require("firebase-admin");
 const { stableServiceId } = require("../approved-catalog");
+const { SERVICE_ID: yaahlanServiceId } = require("../yaahlan-direct-service.cjs");
+const phoneAgentToken = "emulator-yaahlan-phone-agent-token-with-32-plus-characters";
 
 const serviceIds = {
   main: stableServiceId("emulator-only-product"),
@@ -139,6 +141,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
       TELEGRAM_BOT_TOKEN: "",
       TELEGRAM_CHAT_ID: "",
       ALAYHAMCELL_API_TOKEN: "",
+      YAAHLAN_PHONE_AGENT_TOKEN: phoneAgentToken,
       GITHUB_CATALOG_TOKEN: "test-token",
       NODE_OPTIONS: [process.env.NODE_OPTIONS, "--require=" + require.resolve("./mock-catalog-github.cjs")].filter(Boolean).join(" ")
     },
@@ -339,6 +342,206 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.match(underfundedBody.error || "", /رصيدك بالعملة المطلوبة غير كافٍ/);
     assert.equal((await testDb.collection("orders").doc(underfundedRequestId).get()).exists, false);
     assert.equal((await testDb.collection("wallets").doc(customer.uid).get()).get("reservedBalances.TRY"), 0);
+
+
+    // The local Yaahlan service is independent of the supplier allowlist and uses a fixed
+    // 1060 TRY per 10,000 diamonds rate even if the customer has custom markups.
+    const yaahlanCustomer = await createAuthToken();
+    await seedCustomer(yaahlanCustomer, 1000);
+    await testDb.collection("users").doc(yaahlanCustomer.uid).update({
+      customMarkupPercent: 90,
+      customPrices: { [yaahlanServiceId]: 1 }
+    });
+    const yaahlanCatalog = await (await fetch(baseUrl + "/api/store/services")).json();
+    const publicYaahlan = yaahlanCatalog.data.find(item => item.id === yaahlanServiceId);
+    assert.ok(publicYaahlan, "the direct Yaahlan service must appear in its own storefront category");
+    assert.equal(publicYaahlan.name, "ياأهلان");
+    assert.equal(publicYaahlan.storeCategory, "ياأهلان");
+    assert.equal(publicYaahlan.provider, "yaahlan_phone");
+    assert.equal(publicYaahlan.price, 1060);
+    assert.equal(publicYaahlan.packageQuantity, 10000);
+    assert.equal(publicYaahlan.minQuantity, 1000);
+    assert.equal(publicYaahlan.maxQuantity, 1000000000);
+    assert.equal("internalName" in publicYaahlan, false);
+    assert.equal("supplierProductId" in publicYaahlan, false);
+
+    const yaahlanRequestId = randomUUID();
+    const yaahlanResponse = await postOrder(yaahlanCustomer, {
+      requestId: yaahlanRequestId,
+      serviceId: yaahlanServiceId,
+      quantity: 1001,
+      target: "YA-USER-001"
+    });
+    const yaahlanBody = await yaahlanResponse.json();
+    assert.equal(yaahlanResponse.status, 200, "Direct Yaahlan order failed: " + JSON.stringify(yaahlanBody) + "\\n" + serverOutput);
+    assert.equal(yaahlanBody.executionChannel, "yaahlan_phone");
+    assert.equal(yaahlanBody.phoneExecutionStatus, "queued");
+    const yaahlanOrderRef = testDb.collection("orders").doc(yaahlanRequestId);
+    const yaahlanQueueRef = testDb.collection("phoneTopupQueue").doc(yaahlanRequestId);
+    const yaahlanWalletRef = testDb.collection("wallets").doc(yaahlanCustomer.uid);
+    const [yaahlanOrder, yaahlanQueue, yaahlanWallet] = await Promise.all([
+      yaahlanOrderRef.get(), yaahlanQueueRef.get(), yaahlanWalletRef.get()
+    ]);
+    assert.equal(yaahlanOrder.get("status"), "processing");
+    assert.equal(yaahlanOrder.get("fulfillment"), "manual");
+    assert.equal(yaahlanOrder.get("executionChannel"), "yaahlan_phone");
+    assert.equal(yaahlanOrder.get("phoneExecutionStatus"), "queued");
+    assert.equal(yaahlanOrder.get("quantity"), 1001);
+    assert.equal(yaahlanOrder.get("target"), "YA-USER-001");
+    assert.equal(yaahlanOrder.get("unitPriceExact"), "0.106");
+    assert.equal(yaahlanOrder.get("serviceAmountExact"), "106.106");
+    assert.equal(yaahlanOrder.get("amountExact"), "106.106");
+    assert.equal(yaahlanOrder.get("amount"), 106.106);
+    assert.equal(yaahlanOrder.get("supplierProductId"), undefined);
+    assert.equal(yaahlanQueue.get("status"), "queued");
+    assert.equal(yaahlanQueue.get("targetUserId"), "YA-USER-001");
+    assert.equal(yaahlanQueue.get("diamonds"), 1001);
+    assert.equal(yaahlanWallet.get("balances.TRY"), 1000, "Creating the order must reserve but not debit the actual wallet balance.");
+    assert.equal(yaahlanWallet.get("reservedBalances.TRY"), 106.106);
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const yaahlanDuplicate = await postOrder(yaahlanCustomer, {
+      requestId: yaahlanRequestId,
+      serviceId: yaahlanServiceId,
+      quantity: 1001,
+      target: "YA-USER-001"
+    });
+    const yaahlanDuplicateBody = await yaahlanDuplicate.json();
+    assert.equal(yaahlanDuplicate.status, 200);
+    assert.equal(yaahlanDuplicateBody.duplicate, true);
+    assert.equal((await yaahlanWalletRef.get()).get("reservedBalances.TRY"), 106.106);
+
+    const unauthorizedAgent = await fetch(baseUrl + "/api/phone-agent/next");
+    assert.equal(unauthorizedAgent.status, 401, "Phone agent queue must require its dedicated secret.");
+    const agentHeaders = { Authorization: "Bearer " + phoneAgentToken, "Content-Type": "application/json" };
+    const agentQueueResponse = await fetch(baseUrl + "/api/phone-agent/next", { headers: agentHeaders });
+    const agentQueueBody = await agentQueueResponse.json();
+    assert.equal(agentQueueResponse.status, 200);
+    assert.ok(agentQueueBody.items.some(item => item.orderId === yaahlanRequestId));
+
+    const claimResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/claim", {
+      method: "POST", headers: agentHeaders, body: JSON.stringify({})
+    });
+    const claimBody = await claimResponse.json();
+    assert.equal(claimResponse.status, 200, "Phone agent claim failed: " + JSON.stringify(claimBody));
+    assert.ok(claimBody.claimToken);
+    const startResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/start", {
+      method: "POST", headers: agentHeaders, body: JSON.stringify({ claimToken: claimBody.claimToken })
+    });
+    assert.equal(startResponse.status, 200);
+    const resultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
+      method: "POST",
+      headers: agentHeaders,
+      body: JSON.stringify({ claimToken: claimBody.claimToken, outcome: "completed", detail: "emulator confirmed transfer" })
+    });
+    const resultBody = await resultResponse.json();
+    assert.equal(resultResponse.status, 200, "Phone agent settlement failed: " + JSON.stringify(resultBody));
+    assert.equal(resultBody.status, "completed");
+    const [completedOrder, completedQueue, completedWallet] = await Promise.all([
+      yaahlanOrderRef.get(), yaahlanQueueRef.get(), yaahlanWalletRef.get()
+    ]);
+    assert.equal(completedOrder.get("status"), "completed");
+    assert.equal(completedOrder.get("reservationStatus"), "captured");
+    assert.equal(completedOrder.get("phoneExecutionStatus"), "completed");
+    assert.equal(completedQueue.get("status"), "completed");
+    assert.equal(completedWallet.get("balances.TRY"), 893.894);
+    assert.equal(completedWallet.get("reservedBalances.TRY"), 0);
+    const ledgerId = "yaahlan-phone-capture-" + createHash("sha256").update(yaahlanRequestId).digest("hex");
+    const yaahlanLedger = await testDb.collection("walletTransactions").doc(ledgerId).get();
+    assert.equal(yaahlanLedger.get("amountExact"), "-106.106");
+    assert.equal(yaahlanLedger.get("createdBy"), "yaahlan-phone-agent");
+
+    const duplicateResultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
+      method: "POST",
+      headers: agentHeaders,
+      body: JSON.stringify({ claimToken: claimBody.claimToken, outcome: "completed", detail: "duplicate completion callback" })
+    });
+    const duplicateResultBody = await duplicateResultResponse.json();
+    assert.equal(duplicateResultResponse.status, 200);
+    assert.equal(duplicateResultBody.duplicate, true);
+    assert.equal((await yaahlanWalletRef.get()).get("balances.TRY"), 893.894, "A repeated phone result must never debit the wallet twice.");
+
+    const maxCustomer = await createAuthToken();
+    await seedCustomer(maxCustomer, 200000000);
+    const maxRequestId = randomUUID();
+    const maxResponse = await postOrder(maxCustomer, {
+      requestId: maxRequestId,
+      serviceId: yaahlanServiceId,
+      quantity: 1000000000,
+      target: "MAX-USER-001"
+    });
+    const maxBody = await maxResponse.json();
+    assert.equal(maxResponse.status, 200, "The requested 1,000,000,000-diamond maximum must be accepted: " + JSON.stringify(maxBody));
+    const maxOrder = await testDb.collection("orders").doc(maxRequestId).get();
+    assert.equal(maxOrder.get("serviceAmountExact"), "106000000");
+    assert.equal(maxOrder.get("amountExact"), "106000000");
+    assert.equal(maxOrder.get("unitPriceExact"), "0.106");
+    const maxQueueRef = testDb.collection("phoneTopupQueue").doc(maxRequestId);
+    assert.equal((await maxQueueRef.get()).get("diamonds"), 1000000000);
+    assert.equal((await testDb.collection("wallets").doc(maxCustomer.uid).get()).get("reservedBalances.TRY"), 106000000);
+    await maxQueueRef.update({
+      status: "claimed",
+      attempts: 1,
+      leaseUntil: admin.firestore.Timestamp.fromMillis(Date.now() - 1000)
+    });
+    const recoveredQueueResponse = await fetch(baseUrl + "/api/phone-agent/next", { headers: agentHeaders });
+    const recoveredQueue = await recoveredQueueResponse.json();
+    assert.ok(recoveredQueue.items.some(item => item.orderId === maxRequestId), "Expired, unstarted phone claims must return to the queue.");
+    const recoveredClaimResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + maxRequestId + "/claim", {
+      method: "POST", headers: agentHeaders, body: JSON.stringify({})
+    });
+    const recoveredClaim = await recoveredClaimResponse.json();
+    assert.equal(recoveredClaimResponse.status, 200);
+    assert.equal(recoveredClaim.attempts, 2);
+
+    const invalidCustomer = await createAuthToken();
+    await seedCustomer(invalidCustomer, 1000);
+    const invalidRequestId = randomUUID();
+    const invalidQuantityResponse = await postOrder(invalidCustomer, {
+      requestId: invalidRequestId,
+      serviceId: yaahlanServiceId,
+      quantity: 999,
+      target: "YA-USER-INVALID"
+    });
+    assert.equal(invalidQuantityResponse.status, 400);
+    assert.equal((await testDb.collection("orders").doc(invalidRequestId).get()).exists, false);
+
+    const uncertainCustomer = await createAuthToken();
+    await seedCustomer(uncertainCustomer, 500);
+    const uncertainRequestId = randomUUID();
+    const uncertainResponse = await postOrder(uncertainCustomer, {
+      requestId: uncertainRequestId,
+      serviceId: yaahlanServiceId,
+      quantity: 1000,
+      target: "YA-USER-UNCERTAIN"
+    });
+    assert.equal(uncertainResponse.status, 200);
+    const uncertainClaimResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + uncertainRequestId + "/claim", {
+      method: "POST", headers: agentHeaders, body: JSON.stringify({})
+    });
+    const uncertainClaim = await uncertainClaimResponse.json();
+    assert.equal(uncertainClaimResponse.status, 200);
+    const uncertainStartResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + uncertainRequestId + "/start", {
+      method: "POST", headers: agentHeaders, body: JSON.stringify({ claimToken: uncertainClaim.claimToken })
+    });
+    assert.equal(uncertainStartResponse.status, 200);
+    const uncertainResultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + uncertainRequestId + "/result", {
+      method: "POST",
+      headers: agentHeaders,
+      body: JSON.stringify({ claimToken: uncertainClaim.claimToken, outcome: "uncertain", detail: "phone result not confirmed" })
+    });
+    assert.equal(uncertainResultResponse.status, 200);
+    const [uncertainOrder, uncertainQueue, uncertainWallet] = await Promise.all([
+      testDb.collection("orders").doc(uncertainRequestId).get(),
+      testDb.collection("phoneTopupQueue").doc(uncertainRequestId).get(),
+      testDb.collection("wallets").doc(uncertainCustomer.uid).get()
+    ]);
+    assert.equal(uncertainOrder.get("status"), "processing");
+    assert.equal(uncertainOrder.get("reservationStatus"), "held");
+    assert.equal(uncertainOrder.get("phoneExecutionStatus"), "uncertain");
+    assert.equal(uncertainQueue.get("status"), "uncertain");
+    assert.equal(uncertainWallet.get("balances.TRY"), 500);
+    assert.equal(uncertainWallet.get("reservedBalances.TRY"), 106);
 
     // No ALAYHAMCELL_API_TOKEN is present in the child process. The route must
     // preserve the reservation as unknown without making any supplier request.

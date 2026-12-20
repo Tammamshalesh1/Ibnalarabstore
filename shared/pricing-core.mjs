@@ -47,6 +47,7 @@ function positivePrice(value, label) {
 function calculateServicePackagePriceExact({ service, profile, serviceId = service?.id }) {
   if (!service || typeof service !== "object") throw new Error("بيانات الخدمة غير مكتملة.");
   const storedPrice = positivePrice(service.price, "سعر الخدمة العام في قاعدة البيانات ليس رقماً صالحاً.");
+  if (service.pricingMode === "fixed_quantity_rate") return storedPrice;
   const markup = resolveUserMarkup(profile, serviceId);
   if (markup.hasPercentageMarkup) {
     const supplierBacked = String(service.provider || "") === "alayhamcell";
@@ -89,12 +90,15 @@ export function calculateOrderPricing({
 }) {
   if (!service || typeof service !== "object") throw new Error("بيانات الخدمة غير مكتملة.");
   const customAmount = service.allowCustomAmount === true;
+  const fixedQuantityRate = service.pricingMode === "fixed_quantity_rate";
   const packageQuantity = customAmount ? 1 : Number(service.packageQuantity ?? 1);
   if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) {
     throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة.");
   }
 
-  const markup = resolveUserMarkup(profile, serviceId);
+  const markup = fixedQuantityRate
+    ? { hasPercentageMarkup: false, percent: null }
+    : resolveUserMarkup(profile, serviceId);
   const serviceFeeRaw = String(service.serviceFee ?? 0);
   const minimumOrderAmountRaw = String(service.minimumOrderAmount ?? 500);
   const serviceFee = Number(serviceFeeRaw);
@@ -115,7 +119,11 @@ export function calculateOrderPricing({
   }
   const packagePrice = decimalToNumberAtLeast(packagePriceExact);
   const orderQuantity = customAmount ? 1 : Number(quantity);
-  if (!Number.isSafeInteger(orderQuantity) || orderQuantity < 1 || orderQuantity > 100_000_000) {
+  const minimumQuantity = fixedQuantityRate ? Number(service.minQuantity ?? 1) : 1;
+  const maximumQuantity = fixedQuantityRate ? Number(service.maxQuantity ?? 1_000_000_000) : 100_000_000;
+  if (!Number.isSafeInteger(orderQuantity) || !Number.isSafeInteger(minimumQuantity) ||
+      !Number.isSafeInteger(maximumQuantity) || minimumQuantity < 1 ||
+      maximumQuantity < minimumQuantity || orderQuantity < minimumQuantity || orderQuantity > maximumQuantity) {
     throw new Error("الكمية المطلوبة غير صالحة.");
   }
   const divisionPlaces = Math.max(36, (packagePriceExact.split(".")[1] || "").length + 30);
@@ -128,7 +136,8 @@ export function calculateOrderPricing({
   const totalExact = decimalCompare(subtotalExact, minimumOrderAmountRaw) >= 0 ? subtotalExact : minimumOrderAmountRaw;
   const subtotal = decimalToNumberAtLeast(subtotalExact);
   const total = decimalToNumberAtLeast(totalExact);
-  if (!Number.isFinite(unitPrice) || unitPrice <= 0 || !Number.isFinite(total) || total <= 0 || total > 100_000_000) {
+  const maximumTotal = fixedQuantityRate ? 200_000_000 : 100_000_000;
+  if (!Number.isFinite(unitPrice) || unitPrice <= 0 || !Number.isFinite(total) || total <= 0 || total > maximumTotal) {
     throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
   }
   return {

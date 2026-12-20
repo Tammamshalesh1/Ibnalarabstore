@@ -52,6 +52,7 @@ const uploadedCategoryArtwork: Record<string, string> = {
   "chat section": renderCategoryImage("chat-section.png"),
   "قسم الدردشة": renderCategoryImage("chat-section.png"),
   "yaahlan chat": "/yaahlan-official-icon.png",
+  "ياأهلان": "/yaahlan-official-icon.png",
   "Recharge apps": renderCategoryImage("google-play.svg"),
   "Games section": renderCategoryImage("google-play-games.svg"),
   "yoho chat": renderCategoryImage("yoho-chat.png"),

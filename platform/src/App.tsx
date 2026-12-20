@@ -285,8 +285,13 @@ const getVerifiedServiceArtwork = (name: string, category = "") => {
   if (category.toLocaleLowerCase("en") === "chat section") return getCategoryArtwork("chat section");
   return makeLocalServiceArtwork(name, category);
 };
-function ServiceArtwork({ name, category = "", className = "" }: ServiceArtworkProps) {
-  return <img className={["service-artwork", className].filter(Boolean).join(" ")} src={getVerifiedServiceArtwork(name, category)} alt={name} loading="lazy" decoding="async" />;
+function ServiceArtwork({ name, imageUrl, category = "", className = "" }: ServiceArtworkProps) {
+  // Prefer a supplier-provided product image when present; otherwise retain the
+  // existing verified name-to-artwork map and generated local fallback.
+  const suppliedImage = typeof imageUrl === "string" && /^https:\/\//i.test(imageUrl.trim())
+    ? imageUrl.trim()
+    : "";
+  return <img className={["service-artwork", className].filter(Boolean).join(" ")} src={suppliedImage || getVerifiedServiceArtwork(name, category)} alt={name} loading="lazy" decoding="async" />;
 }
 type CategoryArtworkProps = { name: string; imageUrl?: string; displayName?: string };
 function CategoryArtwork({ name, displayName }: CategoryArtworkProps) {

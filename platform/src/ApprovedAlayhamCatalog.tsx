@@ -70,7 +70,8 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [reviewSelectedIds, setReviewSelectedIds] = useState<string[]>([]);
   const [category, setCategory] = useState("");
-  const [page, setPage] = useState(1);
+  const [pageByCategory, setPageByCategory] = useState<Record<string, number>>({});
+  const [reviewPage, setReviewPage] = useState(1);
   const [view, setView] = useState<"supplier" | "review" | "approved">("supplier");
   const [profitPercent, setProfitPercent] = useState("20");
   const [loading, setLoading] = useState(false);
@@ -109,7 +110,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       setProducts(parsed);
       setSelectedIds([]);
       setCategory("");
-      setPage(1);
+      setPageByCategory({});
       setView("supplier");
       setNotice("تم جلب " + parsed.length.toLocaleString("ar") + " منتج خام. افتح القسم المطلوب وحدد المنتجات التي تريد تنزيلها إلى قائمة المراجعة.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر الاتصال بالمورد."); }
@@ -122,6 +123,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const result = await request("draft", "GET");
       const parsed = sortProducts(parseProducts(result.data));
       setReviewProducts(parsed);
+      setReviewPage(1);
       setReviewSelectedIds(parsed.map(p => p.id));
       setView("review");
       setNotice("قائمة المراجعة تحتوي على " + parsed.length.toLocaleString("ar") + " منتجاً. أزل التحديد عن أي منتج لا تريد اعتماده.");
@@ -203,11 +205,24 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
         pricing: { mode: "global", globalProfitPercent: percent }, products: merged
       };
-      const saved = await request("approved", "PUT", payload);
+      await request("approved", "PUT", payload);
+      const remainingReview = reviewProducts.filter(p => !reviewSelectedIds.includes(p.id));
+      try {
+        const draftNow = await request("draft", "GET");
+        const draftPayload = { ...draftNow.data, updatedAt: new Date().toISOString(), products: remainingReview.map(p => ({
+          id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
+          category: p.category, imageUrl: p.imageUrl, supplierPrice: p.supplierPrice,
+          basePrice: p.basePrice ?? null, currency: p.currency, available: p.available,
+          productType: p.productType, parentId: p.parentId, params: p.params, qtyValues: p.qtyValues
+        })) };
+        await request("draft", "PUT", draftPayload);
+      } catch (queueError) {
+        setError("تم حفظ المنتجات المعتمدة، لكن تعذر تحديث قائمة المراجعة لإزالة المنتجات التي اعتمدتها: " + (queueError instanceof Error ? queueError.message : "خطأ غير معروف"));
+      }
       setNotice("تم حفظ " + chosen.length + " منتجاً في قائمة المنتجات المعتمدة. لم يتم نشرها للعملاء بعد.");
       setApprovedProducts(sortProducts(parseProducts({ products: merged })));
       setView("approved");
-      setReviewProducts(reviewProducts.filter(p => !reviewSelectedIds.includes(p.id)));
+      setReviewProducts(remainingReview);
       setReviewSelectedIds([]);
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ المنتجات المعتمدة."); }
     finally { setLoading(false); }
@@ -251,7 +266,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
             {(() => {
               const rows = sortProducts(products.filter(p => p.category === name));
               const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-              const currentPage = Math.min(page, pages);
+              const currentPage = Math.min(pageByCategory[name] || 1, pages);
               const visible = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
               return <>
                 <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>اسم المنتج</th><th>السعر</th><th>التفاصيل الخام من المورد</th></tr></thead>
@@ -261,9 +276,9 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
                     <td><details><summary>عرض جميع الحقول</summary><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", direction: "ltr", textAlign: "left", maxHeight: 420, overflow: "auto" }}>{JSON.stringify(p.raw, null, 2)}</pre></details></td>
                   </tr>)}</tbody></table></div>
                 <div className="service-actions">
-                  <button type="button" className="secondary small" disabled={currentPage <= 1} onClick={() => setPage(v => Math.max(1, v - 1))}>السابقة</button>
+                  <button type="button" className="secondary small" disabled={currentPage <= 1} onClick={() => setPageByCategory(current => ({ ...current, [name]: Math.max(1, currentPage - 1) }))}>السابقة</button>
                   <span className="muted">صفحة {currentPage} من {pages} — {visible.length} من {rows.length}</span>
-                  <button type="button" className="secondary small" disabled={currentPage >= pages} onClick={() => setPage(v => Math.min(pages, v + 1))}>التالية</button>
+                  <button type="button" className="secondary small" disabled={currentPage >= pages} onClick={() => setPageByCategory(current => ({ ...current, [name]: Math.min(pages, currentPage + 1) }))}>التالية</button>
                 </div>
               </>;
             })()}
@@ -278,8 +293,13 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
         <p>عدد المنتجات: {reviewProducts.length} · المحدد: {reviewSelectedIds.length}</p>
         <div className="service-actions"><button type="button" className="secondary small" onClick={() => setReviewSelectedIds(reviewProducts.map(p => p.id))}>تحديد الكل</button><button type="button" className="secondary small" onClick={() => setReviewSelectedIds([])}>إلغاء تحديد الكل</button></div>
         <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج</th><th>السعر المباشر لدى المورد</th><th>التوفر</th></tr></thead><tbody>
-          {reviewProducts.map(p => <tr key={p.id}><td><input type="checkbox" checked={reviewSelectedIds.includes(p.id)} onChange={e => toggleSelection(p.id, e.target.checked, true)} /></td><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>{p.available ? "متاح" : "غير متاح"}</td></tr>)}
+          {reviewProducts.slice((reviewPage - 1) * PAGE_SIZE, reviewPage * PAGE_SIZE).map(p => <tr key={p.id}><td><input type="checkbox" checked={reviewSelectedIds.includes(p.id)} onChange={e => toggleSelection(p.id, e.target.checked, true)} /></td><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>{p.available ? "متاح" : "غير متاح"}</td></tr>)}
         </tbody></table></div>
+        {reviewProducts.length > PAGE_SIZE && <div className="service-actions">
+          <button type="button" className="secondary small" disabled={reviewPage <= 1} onClick={() => setReviewPage(v => Math.max(1, v - 1))}>السابقة</button>
+          <span className="muted">صفحة {reviewPage} من {Math.ceil(reviewProducts.length / PAGE_SIZE)} — 15 منتجاً كحد أقصى</span>
+          <button type="button" className="secondary small" disabled={reviewPage >= Math.ceil(reviewProducts.length / PAGE_SIZE)} onClick={() => setReviewPage(v => Math.min(Math.ceil(reviewProducts.length / PAGE_SIZE), v + 1))}>التالية</button>
+        </div>}
         <label>نسبة الربح عند الاعتماد (%)<input type="number" min="0" max="500" step="0.01" value={profitPercent} onChange={e => setProfitPercent(e.target.value)} /></label>
         <button type="button" disabled={loading || reviewSelectedIds.length === 0} onClick={() => void saveApprovedSelection()}>حفظ في قائمة المنتجات المعتمدة ({reviewSelectedIds.length})</button>
       </>}

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T15:33:59.780Z",
+  "updatedAt": "2026-12-20T15:34:28.856Z",
   "products": [
     {
       "id": "5650",
@@ -87,6 +87,27 @@
       ],
       "qtyValues": {
         "min": "1500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5655",
+      "providerProductId": "5655",
+      "name": "DiMO CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.058892995979999994,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
         "max": "500000"
       }
     },
@@ -256,6 +277,69 @@
       "qtyValues": {
         "min": "10000",
         "max": "10000000"
+      }
+    },
+    {
+      "id": "5566",
+      "providerProductId": "5566",
+      "name": "WAHO CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006449106647700001,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى أدخال معرف الأيدي"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5576",
+      "providerProductId": "5576",
+      "name": "TAMI CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0007823707646666666,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "100000000"
+      }
+    },
+    {
+      "id": "5596",
+      "providerProductId": "5596",
+      "name": "YAAHLAN CHAT اتوماتيك",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.11494059465517241,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
       }
     },
     {

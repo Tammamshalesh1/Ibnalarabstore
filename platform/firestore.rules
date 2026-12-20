@@ -415,12 +415,12 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow get: if settingId in ['exchangeRates','walletDepositRates'];
       allow list: if false;
-      allow write: if isAdmin();
+      allow write: if isAdmin() && !(settingId in ['categoryImages','storeCategories','apiPricing']);
     }
 
     match /adminSettings/{settingId} {
-      allow read: if isAdmin() && settingId != "apiPricing";
-      allow write: if isAdmin() && settingId != "apiPricing";
+      allow read: if isAdmin() && settingId != "apiPricing" && settingId != "catalogControl";
+      allow write: if isAdmin() && settingId != "apiPricing" && settingId != "catalogControl";
     }
 
     match /{document=**} {

@@ -1,5 +1,6 @@
 import { planOrderSettlement } from "../../shared/order-lifecycle.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { calculateOrderPricing } from "../../shared/pricing-core.mjs";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
@@ -1045,7 +1046,7 @@ export default function App() {
         quantity: previewQuantity
       }).total;
     } catch {
-      // A malformed legacy service record must not crash the entire storefront.
+      // Invalid product data must not crash the storefront.
       return fallbackTotal;
     }
   };
@@ -1303,8 +1304,7 @@ export default function App() {
         return;
       }
     }
-    {
-      const requiredSupplierParams = Array.isArray(chosen.supplierParams)
+    const requiredSupplierParams = Array.isArray(chosen.supplierParams)
         ? chosen.supplierParams.map(value => String(value).trim()).filter(Boolean)
         : [];
       const missingSupplierParam = requiredSupplierParams.find(key => !String(submittedSupplierParams[key] || "").trim());

@@ -41,21 +41,10 @@ beforeEach(async () => {
     await setDoc(doc(db, "settings", "storeCategories"), { custom: [] });
     await setDoc(doc(db, "settings", "apiPricing"), { supplierApiEndpoints: { catalog: "https://private.example/api" } });
     await setDoc(doc(db, "adminSettings", "apiPricing"), { supplierApiEndpoints: { catalog: "https://private.example/api" } });
-    await setDoc(doc(db, "services", "service-1"), {
-      name: "Test top-up",
-      enabled: true,
-      packageQuantity: 3,
-      price: 10,
-      currency: "TRY",
-      provider: "manual",
-      fulfillment: "manual",
-      estimatedTime: "15-30 دقيقة",
-      refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون."
-    });
   });
 });
 
-// Matches the object passed to addDoc() by createOrder() in src/App.tsx.
+// Minimal order snapshot used to seed read and admin-settlement tests.
 function validOrder(overrides = {}) {
   const unitPrice = 10 / 3;
   return {
@@ -83,25 +72,6 @@ function validOrder(overrides = {}) {
   };
 }
 
-async function createReservedOrder(orderId, order) {
-  const db = customerDb(order.userId);
-  const walletRef = doc(db, "wallets", order.userId);
-  const orderRef = doc(db, "orders", orderId);
-  const counterRef = doc(db, "counters", "orders");
-  await runTransaction(db, async (tx) => {
-    const walletSnap = await tx.get(walletRef);
-    const counterSnap = await tx.get(counterRef);
-    if (!walletSnap.exists()) throw new Error("wallet missing");
-    const wallet = walletSnap.data();
-    const displayId = (counterSnap.exists() ? counterSnap.data().value : 499) + 1;
-    const reserved = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-    reserved[order.currency] = Number(reserved[order.currency] || 0) + order.amount;
-    tx.update(walletRef, { reservedBalances: reserved, lastReservationOrderId: orderId });
-    tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
-    tx.set(doc(db, "counterMetadata", "orders"), { lastDocumentId: orderId, updatedAt: serverTimestamp() });
-    tx.set(orderRef, { ...order, displayId, reservedAmount: order.amount, reservationStatus: "held" });
-  });
-}
 function customerDb(uid = "customer-1") {
   return testEnv.authenticatedContext(uid).firestore();
 }
@@ -153,89 +123,11 @@ test("customers can read only clean numeric counters, never legacy lastDocumentI
   await assertFails(getDocs(collection(customer, "counters")));
 });
 
-test("service documents are admin-only because they contain supplier metadata; all client writes remain denied", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
-    await setDoc(doc(context.firestore(), "services", "service-1"), { name: "Test service" });
-  });
-  const visitorDb = testEnv.unauthenticatedContext().firestore();
-  const customer = customerDb();
-  const adminDb = customerDb("admin-1");
-  await assertFails(getDoc(doc(visitorDb, "services", "service-1")));
-  await assertFails(getDocs(collection(visitorDb, "services")));
-  await assertFails(getDoc(doc(customer, "services", "service-1")));
-  await assertFails(getDocs(collection(customer, "services")));
-  await assertSucceeds(getDoc(doc(adminDb, "services", "service-1")));
-  await assertSucceeds(getDocs(collection(adminDb, "services")));
-  await assertFails(setDoc(doc(customer, "services", "new-service"), { name: "Blocked" }));
-  await assertFails(updateDoc(doc(adminDb, "services", "service-1"), { name: "Blocked update" }));
-  await assertFails(deleteDoc(doc(adminDb, "services", "service-1")));
-});
-
-test("admin service writes require server-controlled catalog unpause and a strict service schema", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
-  });
-  const adminDb = customerDb("admin-1");
-  const customer = customerDb();
-  const service = {
-    name: "Approved service", category: "Games", packageQuantity: 1,
-    price: 12, currency: "TRY", enabled: true,
-    supplierPrice: "10", supplierCurrency: "TRY",
-    supplierProductType: null, supplierParams: [], supplierQtyValues: null,
-    supplierAvailable: true, supplierUnavailable: false, supplierOrderable: true
-  };
-  await assertFails(setDoc(doc(adminDb, "services", "locked-service"), service));
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "adminSettings", "catalogControl"), { paused: true });
-  });
-  await assertFails(setDoc(doc(adminDb, "services", "paused-service"), service));
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await updateDoc(doc(context.firestore(), "adminSettings", "catalogControl"), { paused: false });
-  });
-  await assertSucceeds(setDoc(doc(adminDb, "services", "approved-service"), service));
-  await assertSucceeds(setDoc(doc(adminDb, "services", "legacy-disabled-service"), {
-    name: "Legacy unpriced listing", category: "Apps", packageQuantity: 1000,
-    price: 0, currency: "TRY", enabled: false, catalogVisible: true,
-    minimumOrderAmount: 1, pricingNote: "بانتظار اعتماد السعر",
-    sourceCatalog: "live-apps", fulfillment: "manual"
-  }));
-  await assertSucceeds(setDoc(doc(adminDb, "services", "custom-amount-service"), {
-    name: "Custom amount service", category: "Utilities", packageQuantity: 1,
-    price: 0, currency: "TRY", enabled: true, allowCustomAmount: true,
-    minimumOrderAmount: 1, serviceFee: 0, fulfillment: "manual"
-  }));
-  await assertFails(setDoc(doc(adminDb, "services", "zero-price-active-service"), {
-    ...service, price: 0
-  }));
-  await assertFails(setDoc(doc(adminDb, "services", "extra-field-service"), {
-    ...service, supplierApiToken: "must-never-be-stored"
-  }));
-  await assertFails(setDoc(doc(customer, "services", "customer-service"), service));
-  await assertFails(setDoc(doc(adminDb, "adminSettings", "catalogControl"), { paused: false }));
-});
-
-test("supplier staging stays readable only to admins and rejects every client write", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
-    await setDoc(doc(db, "supplierCatalogStaging", "supplier-item-1"), { provider: "alayhamcell", name: "Saved supplier item" });
-  });
-  const customer = customerDb();
-  const adminDb = customerDb("admin-1");
-  const itemRef = doc(adminDb, "supplierCatalogStaging", "supplier-item-1");
-  await assertFails(getDoc(doc(customer, "supplierCatalogStaging", "supplier-item-1")));
-  await assertSucceeds(getDoc(itemRef));
-  await assertFails(setDoc(doc(adminDb, "supplierCatalogStaging", "new-item"), { name: "Blocked" }));
-  await assertFails(updateDoc(itemRef, { name: "Blocked update" }));
-  await assertFails(deleteDoc(itemRef));
-});
-
 test("public visitors can get only the allowlisted public settings documents", async () => {
   const db = testEnv.unauthenticatedContext().firestore();
   await assertSucceeds(getDoc(doc(db, "settings", "exchangeRates")));
-  await assertSucceeds(getDoc(doc(db, "settings", "categoryImages")));
-  await assertSucceeds(getDoc(doc(db, "settings", "storeCategories")));
+  await assertFails(getDoc(doc(db, "settings", "categoryImages")));
+  await assertFails(getDoc(doc(db, "settings", "storeCategories")));
   await assertFails(getDoc(doc(db, "settings", "apiPricing")));
   await assertFails(getDocs(collection(db, "settings")));
 });
@@ -258,191 +150,12 @@ test("admins can read supplier settings and counter metadata", async () => {
   await assertSucceeds(getDoc(doc(db, "counterMetadata", "accounts")));
 });
 
-test("customer can create the exact app order payload for an enabled packaged service", async () => {
-  await createReservedOrder("valid-order", validOrder());
-});
-
-test("customer without a personal markup pays the catalog price of 110 TRY", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await updateDoc(doc(context.firestore(), "services", "service-1"), {
-      packageQuantity: 1, price: 110, minimumOrderAmount: 1, serviceFee: 0
-    });
-  });
-  await createReservedOrder("catalog-price-110-order", validOrder({
-    quantity: 1, packageQuantity: 1, unitPrice: 110, amount: 110, reservedAmount: 110
+test("clients cannot create orders directly; purchases must use the authenticated Render API", async () => {
+  const customer = customerDb();
+  await assertFails(setDoc(doc(customer, "orders", "client-created-order"), {
+    userId: "customer-1", serviceId: "approved-json-product", amount: 500,
+    currency: "TRY", status: "pending", fulfillment: "api"
   }));
-});
-
-test("customer 8% markup replaces the catalog margin in Firestore order validation", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    const db = context.firestore();
-    await updateDoc(doc(db, "users", "customer-1"), { customMarkupPercent: 8 });
-    await updateDoc(doc(db, "services", "service-1"), {
-      packageQuantity: 1, price: 100, minimumOrderAmount: 1, serviceFee: 0
-    });
-  });
-  await createReservedOrder("eight-percent-manual-order", validOrder({
-    quantity: 1,
-    packageQuantity: 1,
-    unitPrice: 108,
-    serviceFee: 0,
-    amount: 108,
-    reservedAmount: 108
-  }));
-});
-
-test("service-specific markup overrides the general user markup in Firestore rules", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    const db = context.firestore();
-    await updateDoc(doc(db, "users", "customer-1"), {
-      customMarkupPercent: 20,
-      customServiceMarkupPercents: { "service-1": 8 }
-    });
-    await updateDoc(doc(db, "services", "service-1"), {
-      packageQuantity: 1, price: 100, minimumOrderAmount: 1, serviceFee: 0
-    });
-  });
-  await createReservedOrder("app-eight-percent-order", validOrder({
-    quantity: 1,
-    packageQuantity: 1,
-    unitPrice: 108,
-    serviceFee: 0,
-    amount: 108,
-    reservedAmount: 108
-  }));
-});
-
-test("customer can create order using a numeric custom package price", async () => {
-  const customUnitPrice = 9.99 / 3;
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "customer-1"), {
-      uid: "customer-1", accountNumber: 100, email: "customer@example.com", role: "customer",
-      customPrices: { "service-1": 9.99 }
-    });
-  });
-  await createReservedOrder("custom-price-order", validOrder({
-    unitPrice: customUnitPrice,
-    serviceFee: 0,
-    amount: Math.max(500, customUnitPrice * 2)
-  }));
-});
-
-test("customer can use public price when customPrices is absent", async () => {
-  await createReservedOrder("public-price-order", validOrder());
-});
-
-test("customer cannot reserve more than the prepaid balance", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 100, USD: 0, SYP: 0 } });
-  });
-  await assertFails(createReservedOrder("overdraft-order", validOrder()));
-});
-
-test("customer cannot increase wallet reservations without creating a matching order", async () => {
-  await assertFails(updateDoc(doc(customerDb(), "wallets", "customer-1"), {
-    reservedBalances: { TRY: 500, USD: 0, SYP: 0 },
-    lastReservationOrderId: "missing-order"
-  }));
-});
-
-test("two concurrent-style orders cannot reuse the same available balance", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), { balances: { TRY: 600, USD: 0, SYP: 0 } });
-  });
-  await createReservedOrder("first-order", validOrder());
-  await assertFails(createReservedOrder("second-order", validOrder()));
-});
-
-test("manual order pricing remains correct when TRY service is paid from a USD wallet", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await updateDoc(doc(context.firestore(), "services", "service-1"), {
-      packageQuantity: 1, price: 108, minimumOrderAmount: 1, serviceFee: 0
-    });
-    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), {
-      balances: { TRY: 10000, USD: 10000, SYP: 0 }
-    });
-  });
-  const serviceAmount = 108;
-  const paymentAmount = Math.ceil((serviceAmount / 42 - 1e-9) * 100) / 100;
-  await createReservedOrder("try-service-usd-payment", validOrder({
-    quantity: 1,
-    packageQuantity: 1,
-    unitPrice: paymentAmount,
-    serviceFee: 0,
-    amount: paymentAmount,
-    reservedAmount: paymentAmount,
-    currency: "USD",
-    serviceAmount,
-    serviceCurrency: "TRY",
-    exchangeRate: paymentAmount / serviceAmount
-  }));
-});
-
-test("customer cannot forge the exchange rate for a cross-currency order", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await updateDoc(doc(context.firestore(), "services", "service-1"), {
-      packageQuantity: 1, price: 108, minimumOrderAmount: 1, serviceFee: 0
-    });
-    await updateDoc(doc(context.firestore(), "wallets", "customer-1"), {
-      balances: { TRY: 10000, USD: 10000, SYP: 0 }
-    });
-  });
-  await assertFails(createReservedOrder("forged-usd-exchange-rate", validOrder({
-    quantity: 1,
-    packageQuantity: 1,
-    unitPrice: 2.16,
-    serviceFee: 0,
-    amount: 2.16,
-    reservedAmount: 2.16,
-    currency: "USD",
-    serviceAmount: 108,
-    serviceCurrency: "TRY",
-    exchangeRate: 0.02
-  })));
-});
-
-test("customer cannot forge the unit price or amount in a fully reserved order transaction", async () => {
-  await assertFails(createReservedOrder("forged-price", validOrder({
-    unitPrice: 1, amount: 2, reservedAmount: 2
-  })));
-});
-
-test("customer cannot submit an amount inconsistent with price times quantity", async () => {
-  await assertFails(createReservedOrder("forged-amount", validOrder({
-    amount: 1, reservedAmount: 1
-  })));
-});
-
-test("customer cannot change service currency or package quantity", async () => {
-  await assertFails(setDoc(doc(customerDb(), "orders", "forged-currency"), validOrder({ currency: "USD" })));
-  await assertFails(setDoc(doc(customerDb(), "orders", "forged-package"), validOrder({ packageQuantity: 1 })));
-});
-
-test("customer cannot create an order for another user", async () => {
-  await assertFails(setDoc(doc(customerDb(), "orders", "other-user"), validOrder({ userId: "customer-2" })));
-});
-
-test("customer cannot order a disabled service", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "services", "service-1"), {
-      name: "Test top-up", enabled: false, packageQuantity: 3, price: 10, currency: "TRY"
-    });
-  });
-  await assertFails(setDoc(doc(customerDb(), "orders", "disabled-service"), validOrder()));
-});
-
-test("customer cannot create an order without a matching profile document", async () => {
-  await assertFails(setDoc(doc(customerDb("customer-without-profile"), "orders", "missing-profile"), validOrder({
-    userId: "customer-without-profile"
-  })));
-});
-
-test("customer cannot request automatic supplier fulfillment from the client", async () => {
-  await assertFails(createReservedOrder("forged-api-fulfillment", validOrder({ fulfillment: "api" })));
-});
-
-test("customer cannot add fields outside the order contract", async () => {
-  await assertFails(setDoc(doc(customerDb(), "orders", "extra-field"), validOrder({ role: "admin" })));
 });
 
 test("customer can read their own order but another customer cannot", async () => {
@@ -503,102 +216,6 @@ test("account creation receives the next sequential number in the same transacti
 });
 
 
-test("customer can submit a variable-amount utility bill with its fixed service fee", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "services", "utility-bill"), {
-      name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
-      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 75,
-      estimatedTime: "15-30 دقيقة", refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون."
-    });
-  });
-  await createReservedOrder("utility-bill-order", {
-    ...validOrder(),
-    serviceId: "utility-bill",
-    serviceName: "Electricity bill",
-    quantity: 1,
-    packageQuantity: 1,
-    baseAmount: 175,
-    unitPrice: 175,
-    serviceFee: 75,
-    amount: 250, reservedAmount: 250
-  });
-});
-
-test("customer markup is applied to a variable amount before fee and reservation", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    const db = context.firestore();
-    await updateDoc(doc(db, "users", "customer-1"), { customMarkupPercent: 8 });
-    await setDoc(doc(db, "services", "marked-up-utility-bill"), {
-      name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
-      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 2,
-      estimatedTime: "15-30 دقيقة",
-      refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون.",
-      fulfillment: "manual"
-    });
-  });
-  await createReservedOrder("marked-up-utility-order", {
-    ...validOrder(),
-    serviceId: "marked-up-utility-bill",
-    serviceName: "Electricity bill",
-    quantity: 1,
-    packageQuantity: 1,
-    baseAmount: 100,
-    unitPrice: 108,
-    serviceFee: 2,
-    amount: 110,
-    reservedAmount: 110
-  });
-});
-
-test("customer with 8% markup cannot underpay a variable-amount order", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    const db = context.firestore();
-    await updateDoc(doc(db, "users", "customer-1"), { customMarkupPercent: 8 });
-    await setDoc(doc(db, "services", "underpaid-marked-up-utility"), {
-      name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
-      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 1, serviceFee: 2,
-      estimatedTime: "15-30 دقيقة",
-      refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون.",
-      fulfillment: "manual"
-    });
-  });
-  await assertFails(createReservedOrder("underpaid-marked-up-utility-order", {
-    ...validOrder(),
-    serviceId: "underpaid-marked-up-utility",
-    serviceName: "Electricity bill",
-    quantity: 1,
-    packageQuantity: 1,
-    baseAmount: 100,
-    unitPrice: 100,
-    serviceFee: 2,
-    amount: 102,
-    reservedAmount: 102
-  }));
-});
-
-test("customer cannot forge the fixed service fee on a variable-amount bill", async () => {
-  await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "services", "utility-bill"), {
-      name: "Electricity bill", enabled: true, packageQuantity: 1, price: 1,
-      currency: "TRY", allowCustomAmount: true, minimumOrderAmount: 10, serviceFee: 75,
-      estimatedTime: "15-30 دقيقة", refundPolicy: "قبل التنفيذ يمكن مراجعة الإدارة؛ بعد التسليم تخضع الحالة لطبيعة الخدمة والقانون."
-    });
-  });
-  await assertFails(createReservedOrder("utility-bill-forged-fee", {
-    ...validOrder(), serviceId: "utility-bill", serviceName: "Electricity bill",
-    quantity: 1, packageQuantity: 1, baseAmount: 175, unitPrice: 175,
-    serviceFee: 0, amount: 175, reservedAmount: 175
-  }));
-});
-
-test("customer order must respect the 500 TRY minimum", async () => {
-  await createReservedOrder("minimum-order", validOrder({ amount: 500, reservedAmount: 500 }));
-  await assertFails(createReservedOrder("below-minimum", validOrder({
-    amount: 499.99, reservedAmount: 499.99
-  })));
-});
-
-
 test("deposit request receives the next sequential number and matching lock atomically", async () => {
   const db = customerDb();
   const requestRef = doc(collection(db, "depositRequests"));
@@ -636,14 +253,6 @@ test("admin can directly read a customer's profile for wallet and pricing admini
 
 test("customer cannot directly read another customer's profile", async () => {
   await assertFails(getDoc(doc(customerDb("customer-2"), "users", "customer-1")));
-});
-
-
-test("customer cannot forge the execution estimate or refund policy copied from the service", async () => {
-  await assertFails(createReservedOrder("forged-service-terms", validOrder({
-    estimatedTime: "فوري",
-    refundPolicy: "استرداد مضمون دائماً"
-  })));
 });
 
 

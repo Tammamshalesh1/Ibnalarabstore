@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T15:33:44.901Z",
+  "updatedAt": "2026-12-20T15:34:03.604Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -767,6 +767,259 @@
       "qtyValues": {
         "min": "100",
         "max": "100000"
+      }
+    },
+    {
+      "id": "5654",
+      "providerProductId": "5654",
+      "name": "CARNI LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0498636596,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.05485,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "1500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "5461",
+      "providerProductId": "5461",
+      "name": "POPPO LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006562362409199999,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.007219,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5492",
+      "providerProductId": "5492",
+      "name": "PARTY STAR",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0676359060975,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.074399,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "2000000"
+      }
+    },
+    {
+      "id": "5754",
+      "providerProductId": "5754",
+      "name": "LKLK",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.04943006256,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.054373,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "1500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1354",
+      "providerProductId": "1354",
+      "name": "POCKET CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0125839735,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.013842,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "6054",
+      "providerProductId": "6054",
+      "name": "HALA ME",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0022607309629,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.002487,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "6540",
+      "providerProductId": "6540",
+      "name": "DIWAN",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0012030278666,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.001323,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "6541",
+      "providerProductId": "6541",
+      "name": "yabi",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.005551544676,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.006107,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "1500000"
+      }
+    },
+    {
+      "id": "6543",
+      "providerProductId": "6543",
+      "name": "ULFAA CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.000997326855,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.001097,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": "30000",
+        "max": "3000000"
+      }
+    },
+    {
+      "id": "6544",
+      "providerProductId": "6544",
+      "name": "TALA PARTY",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0005514869848571429,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.000607,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": "70000",
+        "max": "7000000"
+      }
+    },
+    {
+      "id": "6545",
+      "providerProductId": "6545",
+      "name": "SOHHA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0009748313254000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.001072,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "50000",
+        "max": "5000000"
       }
     }
   ]

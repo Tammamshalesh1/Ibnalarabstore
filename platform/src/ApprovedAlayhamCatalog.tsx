@@ -6,7 +6,7 @@ function categoryName(product: SupplierProduct): string {
   const value = product.category_name ?? product.categor_name ?? product.category;
   if (value == null || value === "") return "بدون قسم";
   if (typeof value === "string" || typeof value === "number") return String(value);
-  return JSON.stringify(value);
+  return JSON.stringify(value) ?? String(value);
 }
 
 function prettyRaw(value: unknown): string {
@@ -81,7 +81,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
                 {category.items.map((product, productIndex) => {
                   const title = String(product.name ?? product.title ?? product.product_name ?? product.id ?? ("منتج " + (productIndex + 1)));
                   return (
-                    <details className="page-card" key={String(product.id ?? product.providerProductId ?? productIndex)}>
+                    <details className="page-card" key={String(product.id ?? product.providerProductId ?? "product") + "-" + productIndex}>
                       <summary>{title}</summary>
                       <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", direction: "ltr", textAlign: "left", maxHeight: "480px", overflow: "auto" }}>
                         {prettyRaw(product)}

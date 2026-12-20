@@ -179,225 +179,9 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    function catalogOperationsEnabled() {
-      let controlPath = /databases/$(database)/documents/adminSettings/catalogControl;
-      return isAdmin()
-        && exists(controlPath)
-        && get(controlPath).data.get('paused', true) == false;
-    }
-
-    function validServiceDocument() {
-      let data = request.resource.data;
-      return data.keys().hasOnly([
-          'name','category','storeCategory','description','imageUrl','catalogVisible',
-          'packageQuantity','price','currency','enabled','allowCustomAmount',
-          'minimumOrderAmount','serviceFee','estimatedTime','refundPolicy','provider',
-          'supplierProductId','supplierPrice','supplierCurrency','supplierProductType',
-          'supplierParams','supplierQtyValues','supplierAvailable','supplierUnavailable',
-          'supplierOrderable','supplierAutoDisabled','supplierStatus','supplierSyncedAt',
-          'supplierImageUrl','imageSyncedAt','createdAt','updatedAt','fulfillment',
-          'sourceCatalog','pricingNote'
-        ])
-        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
-        && data.category is string && data.category.size() <= 120
-        && data.price is number && data.price >= 0 && data.price <= 100000000
-        && (data.price > 0 || data.get('allowCustomAmount', false) == true || data.get('enabled', false) == false)
-        && data.currency in ['TRY','USD','SYP']
-        && (!('enabled' in data) || data.enabled is bool)
-        && data.packageQuantity is number && data.packageQuantity >= 1
-        && data.packageQuantity % 1 == 0
-        && (!('storeCategory' in data) || (data.storeCategory is string && data.storeCategory.size() <= 80))
-        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
-        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 2048))
-        && (!('supplierImageUrl' in data) || data.supplierImageUrl == null || (data.supplierImageUrl is string && data.supplierImageUrl.size() <= 2048))
-        && (!('sourceCatalog' in data) || (data.sourceCatalog is string && data.sourceCatalog.size() <= 80))
-        && (!('pricingNote' in data) || (data.pricingNote is string && data.pricingNote.size() <= 500))
-        && (!('catalogVisible' in data) || data.catalogVisible is bool)
-        && (!('allowCustomAmount' in data) || data.allowCustomAmount is bool)
-        && (!('minimumOrderAmount' in data) || (data.minimumOrderAmount is number && data.minimumOrderAmount >= 0 && data.minimumOrderAmount <= 100000000))
-        && (!('serviceFee' in data) || (data.serviceFee is number && data.serviceFee >= 0 && data.serviceFee <= 100000000))
-        && (!('estimatedTime' in data) || (data.estimatedTime is string && data.estimatedTime.size() <= 120))
-        && (!('refundPolicy' in data) || (data.refundPolicy is string && data.refundPolicy.size() <= 500))
-        && (!('provider' in data) || (data.provider is string && data.provider.size() <= 40))
-        && (!('supplierProductId' in data) || (data.supplierProductId is string && data.supplierProductId.size() <= 120))
-        && (!('supplierPrice' in data) || data.supplierPrice == null || data.supplierPrice is string || data.supplierPrice is number)
-        && (!('supplierCurrency' in data) || data.supplierCurrency in ['TRY','USD','SYP'])
-        && (!('supplierProductType' in data) || data.supplierProductType == null || (data.supplierProductType is string && data.supplierProductType.size() <= 40))
-        && (!('supplierParams' in data) || (data.supplierParams is list && data.supplierParams.size() <= 40))
-        && (!('supplierQtyValues' in data) || data.supplierQtyValues == null || data.supplierQtyValues is list || data.supplierQtyValues is map)
-        && (!('supplierAvailable' in data) || data.supplierAvailable is bool)
-        && (!('supplierUnavailable' in data) || data.supplierUnavailable is bool)
-        && (!('supplierOrderable' in data) || data.supplierOrderable is bool)
-        && (!('supplierAutoDisabled' in data) || data.supplierAutoDisabled is bool)
-        && (!('supplierStatus' in data) || data.supplierStatus == null || (data.supplierStatus is string && data.supplierStatus.size() <= 60))
-        && (!('fulfillment' in data) || data.fulfillment in ['manual','api']);
-    }
-
-    match /services/{serviceId} {
-      // Supplier fields live in the service documents; only administrators may
-      // inspect them. Customers receive a sanitized server-published catalog.
-      allow read: if isAdmin();
-      // Admin UI writes are locked unless a separate server-managed control
-      // document explicitly sets paused=false. Clients cannot change that flag.
-      allow create, update: if catalogOperationsEnabled() && validServiceDocument();
-      allow delete: if catalogOperationsEnabled();
-    }
-
-    // Supplier products are staged for admin review only; they are not store services.
-    match /supplierCatalogStaging/{productId} {
-      allow read: if isAdmin();
-      allow create, update, delete: if false;
-    }
-
-    function userMarkupPercent(customer, serviceId) {
-      let appMarkupPercents = customer.get('customServiceMarkupPercents', {});
-      let hasAppMarkup = appMarkupPercents is map
-        && appMarkupPercents.keys().hasAny([serviceId]);
-      return hasAppMarkup ? appMarkupPercents[serviceId] : customer.get('customMarkupPercent', 0);
-    }
-
-    function customerAmountPrice(baseAmount, hasMarkup, markupPercent) {
-      return hasMarkup ? baseAmount * (1 + markupPercent * 0.01) : baseAmount;
-    }
-
-    function expectedOrderTotal(unitPrice, quantity, serviceFee, minimumOrderAmount) {
-      let subtotal = unitPrice * quantity + serviceFee;
-      return subtotal < minimumOrderAmount ? minimumOrderAmount : subtotal;
-    }
-
-    function orderCrossCurrencyRateValid(serviceCurrency, paymentCurrency, serviceAmount, paymentAmount, exchangeRate) {
-      let rates = get(/databases/$(database)/documents/settings/exchangeRates).data;
-      let fromPerUsd = serviceCurrency == 'USD' ? 1
-        : (serviceCurrency == 'TRY' ? rates.usdToTry : rates.usdToSyp);
-      let toPerUsd = paymentCurrency == 'USD' ? 1
-        : (paymentCurrency == 'TRY' ? rates.usdToTry : rates.usdToSyp);
-      return paymentAmount * fromPerUsd >= serviceAmount * toPerUsd - 0.000001
-        && paymentAmount * fromPerUsd <= serviceAmount * toPerUsd + fromPerUsd * 0.01 + 0.000001
-        && exchangeRate * serviceAmount >= paymentAmount - 0.000001
-        && exchangeRate * serviceAmount <= paymentAmount + 0.000001;
-    }
-
-    function orderExchangeRateIsValid(serviceCurrency, paymentCurrency, serviceAmount, paymentAmount, exchangeRate) {
-      return serviceCurrency == paymentCurrency
-        ? exchangeRate == 1 && paymentAmount == serviceAmount
-        : orderCrossCurrencyRateValid(serviceCurrency, paymentCurrency, serviceAmount, paymentAmount, exchangeRate);
-    }
-
-    function orderPaymentFieldsValid(serviceDoc, orderData) {
-      let paymentCurrency = orderData.get('currency', '');
-      let serviceCurrency = orderData.get('serviceCurrency', paymentCurrency);
-      let serviceAmount = orderData.get('serviceAmount', orderData.get('amount', 0));
-      let exchangeRate = orderData.get('exchangeRate', 1);
-      return serviceCurrency == serviceDoc.currency
-        && serviceAmount is number && serviceAmount > 0
-        && exchangeRate is number && exchangeRate > 0
-        && serviceAmount * exchangeRate >= orderData.amount - 0.000001
-        && serviceAmount * exchangeRate <= orderData.amount + 0.000001
-        && orderExchangeRateIsValid(serviceCurrency, paymentCurrency, serviceAmount, orderData.amount, exchangeRate);
-    }
-
-    function orderPricingIsValid() {
-      let serviceDoc = get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data;
-      let customer = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-      let markupPercent = userMarkupPercent(customer, request.resource.data.serviceId);
-      let hasMarkup = ('customMarkupPercent' in customer)
-        || (customer.get('customServiceMarkupPercents', {}) is map
-          && customer.get('customServiceMarkupPercents', {}).keys().hasAny([request.resource.data.serviceId]));
-      let customAmount = serviceDoc.get('allowCustomAmount', false) == true;
-      let packageQuantity = serviceDoc.get('packageQuantity', 1);
-      let customPrices = customer.get('customPrices', {});
-      let packagePrice = hasMarkup
-        ? serviceDoc.get('price', 0) * (1 + markupPercent * 0.01)
-        : (customPrices is map && customPrices.keys().hasAny([request.resource.data.serviceId])
-          ? customPrices[request.resource.data.serviceId]
-          : serviceDoc.get('price', 0));
-      let minimumOrderAmount = serviceDoc.get('minimumOrderAmount', 500);
-      let serviceFee = serviceDoc.get('serviceFee', 0);
-      return serviceDoc.enabled == true
-        && serviceDoc.get('provider', '') != 'alayhamcell'
-        && serviceDoc.get('fulfillment', 'manual') == 'manual'
-        && orderPaymentFieldsValid(serviceDoc, request.resource.data)
-        && minimumOrderAmount is number
-        && minimumOrderAmount >= 0
-        && serviceFee is number
-        && serviceFee >= 0
-        && request.resource.data.get('exchangeRate', 1) is number && request.resource.data.get('exchangeRate', 1) > 0
-        && request.resource.data.serviceFee >= serviceFee * request.resource.data.get('exchangeRate', 1) - 0.000001
-        && request.resource.data.serviceFee <= serviceFee * request.resource.data.get('exchangeRate', 1) + 0.000001
-        && request.resource.data.get('estimatedTime', '') == serviceDoc.get('estimatedTime', '')
-        && request.resource.data.get('refundPolicy', '') == serviceDoc.get('refundPolicy', '')
-        && (!hasMarkup || (markupPercent is number && markupPercent >= 0 && markupPercent <= 1000))
-        && (customAmount
-          ? request.resource.data.quantity == 1
-            && request.resource.data.packageQuantity == 1
-            && 'baseAmount' in request.resource.data
-            && request.resource.data.baseAmount is number
-            && request.resource.data.baseAmount > 0
-            && request.resource.data.baseAmount >= minimumOrderAmount
-            && request.resource.data.baseAmount <= 100000000
-            && request.resource.data.unitPrice >= customerAmountPrice(request.resource.data.baseAmount, hasMarkup, markupPercent) * request.resource.data.get('exchangeRate', 1) - 0.000001
-            && request.resource.data.unitPrice <= customerAmountPrice(request.resource.data.baseAmount, hasMarkup, markupPercent) * request.resource.data.get('exchangeRate', 1) + 0.000001
-            && request.resource.data.amount >= expectedOrderTotal(request.resource.data.unitPrice, 1, request.resource.data.serviceFee, minimumOrderAmount * request.resource.data.get('exchangeRate', 1)) - 0.000001
-            && request.resource.data.amount <= expectedOrderTotal(request.resource.data.unitPrice, 1, request.resource.data.serviceFee, minimumOrderAmount * request.resource.data.get('exchangeRate', 1)) + 0.000001
-          : !('baseAmount' in request.resource.data)
-            && packagePrice is number
-            && packagePrice > 0
-            && packagePrice <= 100000000
-            && packageQuantity is number
-            && packageQuantity >= 1
-            && packageQuantity % 1 == 0
-            && request.resource.data.packageQuantity == packageQuantity
-            && request.resource.data.unitPrice * packageQuantity >= packagePrice * request.resource.data.get('exchangeRate', 1) - 0.000001
-            && request.resource.data.unitPrice * packageQuantity <= packagePrice * request.resource.data.get('exchangeRate', 1) + 0.000001
-            && request.resource.data.amount >= expectedOrderTotal(request.resource.data.unitPrice, request.resource.data.quantity, request.resource.data.serviceFee, minimumOrderAmount * request.resource.data.get('exchangeRate', 1)) - 0.000001
-            && request.resource.data.amount <= expectedOrderTotal(request.resource.data.unitPrice, request.resource.data.quantity, request.resource.data.serviceFee, minimumOrderAmount * request.resource.data.get('exchangeRate', 1)) + 0.000001);
-    }
-
-    function orderWalletReservationIsValid(orderId) {
-      let walletPath = /databases/$(database)/documents/wallets/$(request.auth.uid);
-      let oldWallet = get(walletPath).data;
-      let newWallet = getAfter(walletPath).data;
-      let currency = request.resource.data.currency;
-      let oldReserved = oldWallet.get('reservedBalances', {});
-      let newReserved = newWallet.get('reservedBalances', {});
-      return exists(walletPath)
-        && request.resource.data.reservationStatus == 'held'
-        && request.resource.data.reservedAmount == request.resource.data.amount
-        && currency in ['TRY','USD','SYP']
-        && newWallet.get('lastReservationOrderId', '') == orderId
-        && newReserved.get(currency, 0) == oldReserved.get(currency, 0) + request.resource.data.amount;
-    }
-
     match /orders/{orderId} {
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['displayId','userId','customerEmail','customerName','serviceId','serviceName','target','quantity','packageQuantity','unitPrice','serviceFee','amount','reservedAmount','reservationStatus','fulfillment','currency','estimatedTime','refundPolicy','status','createdAt','baseAmount','serviceAmount','serviceCurrency','exchangeRate'])
-        && request.resource.data.displayId is int
-        && getAfter(/databases/$(database)/documents/counters/orders).data.value == request.resource.data.displayId
-        && getAfter(/databases/$(database)/documents/counterMetadata/orders).data.lastDocumentId == orderId
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.get('customerEmail', '') is string
-        && request.resource.data.get('customerEmail', '').size() <= 254
-        && request.resource.data.get('customerName', '') is string
-        && request.resource.data.get('customerName', '').size() <= 160
-        && request.resource.data.status == 'pending'
-        && request.resource.data.fulfillment == 'manual'
-        && orderWalletReservationIsValid(orderId)
-        && request.resource.data.amount is number
-        && request.resource.data.amount > 0
-        && request.resource.data.unitPrice is number
-        && request.resource.data.quantity is number
-        && request.resource.data.quantity % 1 == 0
-        && request.resource.data.quantity >= 1
-        && request.resource.data.quantity <= 100000000
-        && request.resource.data.packageQuantity is number
-        && request.resource.data.packageQuantity % 1 == 0
-        && request.resource.data.packageQuantity >= 1
-        && request.resource.data.target is string
-        && request.resource.data.target.size() > 0
-        && request.resource.data.serviceId is string
-        && exists(/databases/$(database)/documents/services/$(request.resource.data.serviceId))
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && orderPricingIsValid();
+      // Orders are created only by the authenticated Render API using the approved JSON catalog.
+      allow create: if false;
       allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       // Administrators may finalize only orders that are currently processing.
       // Completed/rejected orders and pending orders are immutable from the client.
@@ -629,19 +413,14 @@ service cloud.firestore {
     }
 
     match /settings/{settingId} {
-      allow get: if settingId in ['exchangeRates','walletDepositRates','categoryImages','storeCategories'] || (settingId == 'apiPricing' && isAdmin());
+      allow get: if settingId in ['exchangeRates','walletDepositRates'];
       allow list: if false;
       allow write: if isAdmin();
     }
 
-    match /adminSettings/catalogControl {
-      allow read: if isAdmin();
-      allow write: if false;
-    }
-
     match /adminSettings/{settingId} {
       allow read: if isAdmin();
-      allow write: if isAdmin() && settingId != 'catalogControl';
+      allow write: if isAdmin();
     }
 
     match /{document=**} {

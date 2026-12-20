@@ -1181,7 +1181,7 @@ app.post("/api/notifications/deposit", async (req, res) => {
 app.post("/api/store/prices", requireStoreCustomer, async (req, res) => {
   try {
     const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
-    const { calculateServicePackagePrice } = await pricingCorePromise;
+    const { calculateServicePackagePrice, resolveUserMarkup } = await pricingCorePromise;
     const prices = {};
     const unavailableServiceIds = [];
     for (const entry of snapshot.services) {
@@ -1191,6 +1191,11 @@ app.post("/api/store/prices", requireStoreCustomer, async (req, res) => {
         continue;
       }
       try {
+        const markup = resolveUserMarkup(req.storeProfile, entry.id);
+        if (!markup.hasPercentageMarkup && !["admin", "Admin"].includes(String(req.storeProfile.role || ""))) {
+          unavailableServiceIds.push(entry.id);
+          continue;
+        }
         prices[entry.id] = calculateServicePackagePrice({
           service: entry.privateService,
           profile: req.storeProfile,
@@ -1307,7 +1312,11 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       }
       if (!requiredParams.length && !target && productType !== "amount") throw new Error("بيانات العميل المطلوبة غير مكتملة.");
 
-      const { calculateOrderPricing } = await pricingCorePromise;
+      const { calculateOrderPricing, resolveUserMarkup } = await pricingCorePromise;
+      const markup = resolveUserMarkup(user, serviceId);
+      if (!markup.hasPercentageMarkup && !["admin", "Admin"].includes(String(user.role || ""))) {
+        throw new Error("لم تحدد الإدارة نسبة ربح لهذا الحساب؛ لا يمكن عرض أو شراء خدمات المورد.");
+      }
       const pricing = calculateOrderPricing({
         service,
         profile: user,

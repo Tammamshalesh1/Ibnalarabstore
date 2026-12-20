@@ -1905,21 +1905,12 @@ async function handleCatalogFileWrite(kind, req, res) {
     console.warn("Private catalog payload rejected:", kind, issues);
     return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة: " + issues.slice(0, 5).join("؛ ") });
   }
-  const approvedSnapshot = kind === "approved"
-    ? applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(req.body))
-    : null;
   catalogWriteLimits.set(uid, now);
   try {
+    // Saving the approved file is a staging step only. Customer-visible cache
+    // changes happen exclusively through the explicit /publish action.
     const count = await writeCatalogFile(kind, req.body);
-    if (kind === "approved") {
-      // Keep the exact validated replacement, including an intentional empty list,
-      // as the live snapshot immediately after GitHub confirms the write.
-      approvedCatalogCache.generation++;
-      approvedCatalogCache.snapshot = approvedSnapshot;
-      approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
-      approvedCatalogCache.pending = null;
-    }
-    return res.status(200).json({ ok: true, replaced: true, kind, count });
+    return res.status(200).json({ ok: true, replaced: true, kind, count, published: false });
   } catch (err) {
     console.warn("Private catalog file replacement failed:", kind, err.statusCode || err.name);
     return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "تعذر استبدال ملف القائمة." });

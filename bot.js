@@ -2239,7 +2239,7 @@ async function collectAuthUsers() {
 
 async function createStoreBackup() {
   const collectionNames = [
-    "users", "orders", "phoneTopupQueue", "depositRequests", "wallets", "walletTransactions",
+    "users", "orders", "phoneTopupQueue", "phoneTopupProofs", "depositRequests", "wallets", "walletTransactions",
     "settings", "adminSettings", "counters", "counterMetadata", "announcements",
     "adminInbox", "publicStats", "depositLocks", "supplierOrderLocks",
     "system", "telegramBotState"
@@ -3189,7 +3189,7 @@ const createYaahlanPhoneOrder = createYaahlanPhoneOrderHandler({
   db, admin, pricingCorePromise, decimalMathPromise, planWalletReservation,
   convertWalletCurrencyAmount, sendEventNotification, escapeHtml
 });
-registerYaahlanPhoneAgentRoutes(app, { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser });
+registerYaahlanPhoneAgentRoutes(app, { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer });
 
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
 startAlayhamOrderReconciliation();

@@ -30,3 +30,9 @@ Run `npm run agent:yaahlan:dry-run` to verify the phone screen without reading t
 The agent checks the merchant diamond balance before claiming an order. If the balance is insufficient, the order stays queued and the customer reservation stays held. Once execution has started, an ambiguous result is marked `uncertain` and is never automatically retried, preventing duplicate transfers. Resolve uncertain orders manually after checking the phone's transfer history.
 
 Do not commit the agent token. The service and agent are not active in the live store until this feature branch is reviewed, deployed, and the same secret is configured on the backend and laptop.
+
+## Customer completion reply and screenshot proof
+
+After a successful transfer, the agent captures the actual Android screen as a PNG. It only reports `completed` when the success signal is present and the accessibility text on that same screen contains the exact customer User ID and diamond quantity. The PNG is size-limited and sent with the completion callback; the backend checks its PNG signature and verifies that the supplied User ID and quantity match the claimed queue item before settling the wallet.
+
+The image is stored separately in the private `phoneTopupProofs/{orderId}` Firestore collection so it does not inflate the customer's live order-list snapshots. The order stores only `phoneProofAvailable` and the exact customer reply `تم الشحن بنجاح`. The customer can retrieve the image only through the authenticated order-owner endpoint; Firestore client rules do not expose the proof collection. The customer order history displays the text `تم الشحن بنجاح` and then the screenshot. If the phone cannot capture a valid image, or the result screen does not visibly include both the target ID and quantity, the order is left `uncertain` and the wallet reservation remains held; the system does not send a success reply or retry the transfer.

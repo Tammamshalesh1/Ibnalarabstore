@@ -107,6 +107,20 @@ function inputText(value) {
   adb(["shell", "input", "text", String(value)]);
 }
 
+function captureProofScreenshot() {
+  const png = execFileSync(ADB, ["exec-out", "screencap", "-p"], {
+    timeout: 20000, windowsHide: true, maxBuffer: 8 * 1024 * 1024
+  });
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (!Buffer.isBuffer(png) || png.length < 100 || !png.subarray(0, 8).equals(signature)) {
+    throw new Error("تعذر التقاط صورة شاشة PNG صحيحة من الهاتف.");
+  }
+  if (png.length > 600 * 1024) {
+    throw new Error("حجم صورة إثبات الشحن أكبر من الحد الآمن للإرسال.");
+  }
+  return png.toString("base64");
+}
+
 function clearField(bounds) {
   tap(bounds);
   adb(["shell", "input", "keyevent", "123", ...Array(110).fill("67")]);
@@ -206,20 +220,33 @@ async function processOrder(item) {
   }
   const afterBalance = merchantBalance(afterNodes);
   const visibleText = afterNodes.map(node => node.text).join(" | ");
+  const normalizedVisibleText = visibleText.replaceAll(" ", "").replaceAll(",", "").replaceAll("،", "").replaceAll("٬", "").replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const proofHasTargetAndQuantity = visibleText.includes(target) && normalizedVisibleText.includes(String(quantity));
   const changedByExactAmount = Number.isSafeInteger(afterBalance) && screen.balance - afterBalance === quantity;
   const successText = /تم التحويل|تم الإرسال|اكتمل التحويل|successful|success/i.test(visibleText);
   const failureText = /فشل التحويل|تعذر التحويل|معرّف غير صحيح|مستخدم غير موجود|رصيد غير كاف|غير صالح|حدث خطأ|failed|error/i.test(visibleText);
   let outcome = "uncertain";
   let detail = "لم يظهر تأكيد قاطع لنجاح التحويل أو فشله؛ تم إيقاف إعادة الإرسال للمراجعة.";
-  if (changedByExactAmount || successText) {
-    outcome = "completed";
-    detail = "تم تأكيد نجاح التحويل من شاشة الهاتف.";
+  let proofImageBase64 = "";
+  if ((changedByExactAmount || successText) && proofHasTargetAndQuantity) {
+    try {
+      proofImageBase64 = captureProofScreenshot();
+      outcome = "completed";
+      detail = "تم تأكيد نجاح التحويل والتقط الهاتف صورة إثبات تتضمن المعرّف والكمية.";
+    } catch (proofError) {
+      outcome = "uncertain";
+      detail = "ظهر نجاح التحويل لكن تعذر تجهيز صورة إثبات مؤكدة: " + String(proofError.message || proofError).slice(0, 160);
+    }
+  } else if ((changedByExactAmount || successText) && !proofHasTargetAndQuantity) {
+    outcome = "uncertain";
+    detail = "تأكد التحويل لكن شاشة النتيجة لا تعرض معرّف العميل والكمية معاً لإثباتهما؛ يلزم التحقق اليدوي دون إعادة الإرسال.";
   } else if (failureText && afterBalance === screen.balance) {
     outcome = "rejected";
     detail = visibleText.slice(-260);
   }
   await request("/api/phone-agent/orders/" + encodeURIComponent(item.orderId) + "/result", {
-    claimToken: claimed.claimToken, outcome, detail
+    claimToken: claimed.claimToken, outcome, detail,
+    ...(outcome === "completed" ? { proof: { contentType: "image/png", imageBase64: proofImageBase64, targetUserId: target, diamonds: quantity } } : {})
   });
   console.log("PHONE_ORDER_RESULT", JSON.stringify({ orderId: item.orderId, outcome, balanceBefore: screen.balance, balanceAfter: afterBalance }));
   return true;

@@ -429,10 +429,17 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
       method: "POST", headers: agentHeaders, body: JSON.stringify({ claimToken: claimBody.claimToken })
     });
     assert.equal(startResponse.status, 200);
+    const missingProofResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
+      method: "POST", headers: agentHeaders,
+      body: JSON.stringify({ claimToken: claimBody.claimToken, outcome: "completed", detail: "emulator confirmed transfer" })
+    });
+    assert.equal(missingProofResponse.status, 400, "A completed phone order must include a real PNG proof image.");
+    const proofPng = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(128, 1)]).toString("base64");
+    const proofPayload = { contentType: "image/png", imageBase64: proofPng, targetUserId: "YA-USER-001", diamonds: 1001 };
     const resultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
       method: "POST",
       headers: agentHeaders,
-      body: JSON.stringify({ claimToken: claimBody.claimToken, outcome: "completed", detail: "emulator confirmed transfer" })
+      body: JSON.stringify({ claimToken: claimBody.claimToken, outcome: "completed", detail: "emulator confirmed transfer", proof: proofPayload })
     });
     const resultBody = await resultResponse.json();
     assert.equal(resultResponse.status, 200, "Phone agent settlement failed: " + JSON.stringify(resultBody));
@@ -443,6 +450,27 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(completedOrder.get("status"), "completed");
     assert.equal(completedOrder.get("reservationStatus"), "captured");
     assert.equal(completedOrder.get("phoneExecutionStatus"), "completed");
+    assert.equal(completedOrder.get("phoneCustomerReply"), "تم الشحن بنجاح");
+    assert.equal(completedOrder.get("phoneProofAvailable"), true);
+    const savedPhoneProof = await testDb.collection("phoneTopupProofs").doc(yaahlanRequestId).get();
+    assert.equal(savedPhoneProof.exists, true);
+    assert.equal(savedPhoneProof.get("targetUserId"), "YA-USER-001");
+    assert.equal(savedPhoneProof.get("diamonds"), 1001);
+    assert.equal(savedPhoneProof.get("imageBase64"), proofPng);
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const customerProofResponse = await fetch(baseUrl + "/api/store/orders/" + yaahlanRequestId + "/phone-proof", {
+      headers: { Authorization: "Bearer " + yaahlanCustomer.idToken }
+    });
+    const customerProofBody = await customerProofResponse.json();
+    assert.equal(customerProofResponse.status, 200);
+    assert.equal(customerProofBody.ok, true);
+    assert.equal(customerProofBody.imageDataUrl, "data:image/png;base64," + proofPng);
+    const otherCustomer = await createAuthToken();
+    await seedCustomer(otherCustomer, 0);
+    const forbiddenProofResponse = await fetch(baseUrl + "/api/store/orders/" + yaahlanRequestId + "/phone-proof", {
+      headers: { Authorization: "Bearer " + otherCustomer.idToken }
+    });
+    assert.equal(forbiddenProofResponse.status, 404, "Only the order owner may retrieve its screenshot.");
     assert.equal(completedQueue.get("status"), "completed");
     assert.equal(completedWallet.get("balances.TRY"), 893.894);
     assert.equal(completedWallet.get("reservedBalances.TRY"), 0);
@@ -454,7 +482,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const duplicateResultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
       method: "POST",
       headers: agentHeaders,
-      body: JSON.stringify({ claimToken: claimBody.claimToken, outcome: "completed", detail: "duplicate completion callback" })
+      body: JSON.stringify({ claimToken: claimBody.claimToken, outcome: "completed", detail: "duplicate completion callback", proof: proofPayload })
     });
     const duplicateResultBody = await duplicateResultResponse.json();
     assert.equal(duplicateResultResponse.status, 200);

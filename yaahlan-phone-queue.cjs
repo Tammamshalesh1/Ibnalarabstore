@@ -188,7 +188,7 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer } = deps;
 
   function requireAgent(req, res, next) {
     const expected = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
@@ -305,23 +305,57 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     }
   });
 
+  app.get("/api/store/orders/:orderId/phone-proof", requireStoreCustomer, async (req, res) => {
+    const orderId = String(req.params.orderId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(orderId)) return res.status(400).json({ ok: false, error: "Invalid order ID." });
+    try {
+      const orderSnap = await db.collection("orders").doc(orderId).get();
+      if (!orderSnap.exists || String(orderSnap.get("userId") || "") !== String(req.storeUid || "") ||
+          orderSnap.get("executionChannel") !== PROVIDER || orderSnap.get("status") !== "completed" ||
+          orderSnap.get("phoneProofAvailable") !== true) {
+        return res.status(404).json({ ok: false, error: "صورة إثبات الشحن غير متاحة لهذا الطلب." });
+      }
+      const proofSnap = await db.collection("phoneTopupProofs").doc(orderId).get();
+      if (!proofSnap.exists) return res.status(404).json({ ok: false, error: "صورة إثبات الشحن غير موجودة." });
+      const proof = proofSnap.data();
+      res.setHeader("Cache-Control", "private, no-store");
+      return res.status(200).json({ ok: true, imageDataUrl: "data:" + proof.contentType + ";base64," + proof.imageBase64 });
+    } catch (err) {
+      console.error("Yaahlan phone proof read failed:", err.code || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر تحميل صورة إثبات الشحن." });
+    }
+  });
+
   app.post("/api/phone-agent/orders/:orderId/result", requireAgent, async (req, res) => {
     const orderId = String(req.params.orderId || "");
     const claimToken = String(req.body?.claimToken || "");
     const outcome = String(req.body?.outcome || "");
     const detail = String(req.body?.detail || "").replace(/[\u0000-\u001F\u007F]/g, " ").slice(0, 300);
+    const proof = req.body?.proof && typeof req.body.proof === "object" ? req.body.proof : null;
+    if (outcome === "completed") {
+      const imageBase64 = String(proof?.imageBase64 || "");
+      if (proof?.contentType !== "image/png" || !imageBase64 || imageBase64.length > 820000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64)) {
+        return res.status(400).json({ ok: false, error: "صورة إثبات PNG مطلوبة لإكمال طلب ياأهلان." });
+      }
+      const imageBytes = Buffer.from(imageBase64, "base64");
+      const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      if (imageBytes.length < 100 || imageBytes.length > 600 * 1024 || !imageBytes.subarray(0, 8).equals(pngSignature) || imageBytes.toString("base64") !== imageBase64) {
+        return res.status(400).json({ ok: false, error: "ملف صورة إثبات الشحن غير صالح أو حجمه كبير." });
+      }
+    }
     if (!/^[0-9a-f-]{36}$/i.test(orderId) || !claimToken ||
         !["completed", "rejected", "uncertain"].includes(outcome)) {
       return res.status(400).json({ ok: false, error: "Invalid phone execution result." });
     }
     const queueRef = db.collection("phoneTopupQueue").doc(orderId);
     const orderRef = db.collection("orders").doc(orderId);
+    const proofRef = db.collection("phoneTopupProofs").doc(orderId);
     const ledgerRef = db.collection("walletTransactions").doc(
       "yaahlan-phone-capture-" + crypto.createHash("sha256").update(orderId).digest("hex")
     );
     try {
       const applied = await db.runTransaction(async tx => {
-        const [queueSnap, orderSnap] = await Promise.all([tx.get(queueRef), tx.get(orderRef)]);
+        const [queueSnap, orderSnap, proofSnap] = await Promise.all([tx.get(queueRef), tx.get(orderRef), outcome === "completed" ? tx.get(proofRef) : Promise.resolve(null)]);
         if (!queueSnap.exists || !orderSnap.exists) throw new Error("الطلب غير موجود.");
         const queue = queueSnap.data();
         const order = { ...orderSnap.data(), id: orderId };
@@ -329,6 +363,10 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         if (["completed", "rejected"].includes(order.status)) {
           tx.update(queueRef, { status: order.status, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
           return { duplicate: true, status: order.status };
+        }
+        if (outcome === "completed" && (String(proof?.targetUserId || "") !== String(queue.targetUserId || "") ||
+            Number(proof?.diamonds) !== Number(queue.diamonds) || proofSnap.exists)) {
+          throw new Error("بيانات صورة الإثبات لا تطابق طلب الشحن أو أن الإثبات مسجل مسبقاً.");
         }
         if (outcome === "uncertain") {
           if (!["executing", "claimed"].includes(queue.status)) throw new Error("حالة الطابور لا تسمح بتسجيل نتيجة غير مؤكدة.");
@@ -365,9 +403,19 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           reservationStatus: settlement.reservationStatus,
           phoneExecutionStatus: outcome,
           phoneExecutionDetail: detail || (outcome === "completed" ? "تم تأكيد نجاح التحويل من الهاتف." : "فشل التحويل وتم تحرير المبلغ المحجوز."),
+          ...(outcome === "completed" ? { phoneCustomerReply: "تم الشحن بنجاح", phoneProofAvailable: true } : {}),
           phoneExecutionFinishedAt: admin.firestore.FieldValue.serverTimestamp(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp()
         });
+        if (outcome === "completed") {
+          tx.create(proofRef, {
+            contentType: "image/png",
+            imageBase64: String(proof.imageBase64),
+            targetUserId: String(queue.targetUserId),
+            diamonds: Number(queue.diamonds),
+            createdAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+        }
         tx.update(queueRef, {
           status: outcome,
           detail: detail || "",
@@ -405,9 +453,9 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         }
         const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
         tx.set(notificationRef, {
-          title: outcome === "completed" ? "تم شحن الماسات بنجاح" : "تعذر شحن الماسات",
+          title: outcome === "completed" ? "تم الشحن بنجاح" : "تعذر شحن الماسات",
           message: outcome === "completed"
-            ? "تم تنفيذ طلب ياأهلان بنجاح."
+            ? "تم الشحن بنجاح"
             : "لم ينجح تحويل الماسات، وتم تحرير المبلغ المحجوز إلى محفظتك.",
           kind: outcome === "completed" ? "order_completed" : "order_rejected",
           read: false,
@@ -421,8 +469,8 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       });
       if (applied?.userId && !applied.uncertain && !applied.duplicate) {
         await sendPushToUser(applied.userId, {
-          title: "تحديث طلب ياأهلان #" + String(applied.displayId),
-          body: applied.status === "completed" ? "تم شحن الماسات بنجاح." : "تعذر الشحن وتم تحرير المبلغ إلى محفظتك.",
+          title: applied.status === "completed" ? "ابن العرب ستور" : "تعذر شحن الماسات",
+          body: applied.status === "completed" ? "تم الشحن بنجاح" : "تعذر الشحن وتم تحرير المبلغ إلى محفظتك.",
           kind: "order",
           orderId
         }, "yaahlan-phone-order:" + orderId + ":" + applied.status).catch(err =>

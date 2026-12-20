@@ -2108,11 +2108,10 @@ async function collectAuthUsers() {
 
 async function createStoreBackup() {
   const collectionNames = [
-    "users", "services", "orders", "depositRequests", "wallets",
-    "walletTransactions", "settings", "adminSettings", "counters",
-    "counterMetadata", "announcements", "adminInbox", "publicStats",
-    "depositLocks", "supplierOrderLocks", "supplierCatalogStaging",
-    "publicStoreCatalogChunks", "system", "telegramBotState"
+    "users", "orders", "depositRequests", "wallets", "walletTransactions",
+    "settings", "adminSettings", "counters", "counterMetadata", "announcements",
+    "adminInbox", "publicStats", "depositLocks", "supplierOrderLocks",
+    "system", "telegramBotState"
   ];
   const files = [];
   const collectionCounts = {};
@@ -2299,7 +2298,7 @@ if (bot) {
     if (!db) return ctx.reply("Firebase غير متصل.");
     try {
       const lines = ["📋 جرد قاعدة بيانات ابن العرب ستور"];
-      for (const name of ["users","services","orders","depositRequests","wallets","walletTransactions","settings","announcements","adminInbox","publicStats","depositLocks","telegramBotState"]) {
+      for (const name of ["users","orders","depositRequests","wallets","walletTransactions","settings","announcements","adminInbox","publicStats","depositLocks","telegramBotState"]) {
         const snap = await db.collection(name).get();
         lines.push(name + ": " + snap.size);
       }

@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { calculateCatalogPrice, isValidCatalogSupplierPrice } from "../../shared/pricing-core.mjs";
 
 type RawProduct = Record<string, unknown>;
+type SupplierAccountSnapshot = { name: string | null; balance: string; currency: string; updatedAt: string };
 type CatalogProduct = {
   id: string;
   name: string;
@@ -83,6 +84,66 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [supplierAccount, setSupplierAccount] = useState<SupplierAccountSnapshot | null>(null);
+  const [supplierAccountError, setSupplierAccountError] = useState("");
+
+  useEffect(() => {
+    if (!user) {
+      setSupplierAccount(null);
+      setSupplierAccountError("");
+      return;
+    }
+    let stopped = false;
+    let controller: AbortController | null = null;
+    const connect = async () => {
+      while (!stopped) {
+        try {
+          const token = await user.getIdToken();
+          controller = new AbortController();
+          const response = await fetch(API + "account/events", {
+            headers: { Authorization: "Bearer " + token, Accept: "text/event-stream" },
+            cache: "no-store",
+            signal: controller.signal
+          });
+          if (!response.ok || !response.body) throw new Error("تعذر الاتصال بتحديث رصيد المورد.");
+          setSupplierAccountError("");
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          while (!stopped) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            buffer += decoder.decode(chunk.value, { stream: true });
+            let boundary = buffer.indexOf("\n\n");
+            while (boundary >= 0) {
+              const event = buffer.slice(0, boundary);
+              buffer = buffer.slice(boundary + 2);
+              for (const line of event.split("\n")) {
+                if (!line.startsWith("data: ")) continue;
+                try {
+                  const snapshot = JSON.parse(line.slice(6)) as SupplierAccountSnapshot;
+                  if (typeof snapshot.balance === "string" && typeof snapshot.currency === "string") {
+                    setSupplierAccount(snapshot);
+                    setSupplierAccountError("");
+                  }
+                } catch { /* Ignore malformed stream frames; the next valid frame remains usable. */ }
+              }
+              boundary = buffer.indexOf("\n\n");
+            }
+          }
+        } catch (err) {
+          if (stopped || (err instanceof Error && err.name === "AbortError")) break;
+          setSupplierAccountError(err instanceof Error ? err.message : "انقطع اتصال تحديث الرصيد.");
+        }
+        if (!stopped) await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+    };
+    void connect();
+    return () => {
+      stopped = true;
+      controller?.abort();
+    };
+  }, [user]);
 
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })), [products]);
 
@@ -246,6 +307,12 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   return (
     <section className="page-card">
       <h3>كتالوج AlayhamCell</h3>
+      <div className="page-card" aria-label="حساب المورد">
+        <h4>حساب AlayhamCell</h4>
+        <p>اسم الحساب: <b>{supplierAccount?.name || "—"}</b></p>
+        <p>الرصيد: <b>{supplierAccount ? supplierAccount.balance + " " + supplierAccount.currency : "جارٍ جلب الرصيد..."}</b></p>
+        <p className="muted">{supplierAccountError || "يتحدث الرصيد تلقائياً عند ورود إشعار من المورد."}</p>
+      </div>
       <div className="service-actions">
         <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>{loading ? "جارٍ الاتصال..." : "جلب كاتالوج المورد"}</button>
         <button type="button" className="secondary" disabled={loading || !user} onClick={() => void loadReview()}>قائمة المراجعة</button>

@@ -8,7 +8,7 @@ function supplierProductId(product) {
 function supplierPrice(product) {
   const raw = product?.price ?? product?.supplierPrice ?? product?.supplier_price;
   const price = Number(raw);
-  return Number.isFinite(price) && price > 0 && price <= 100000000
+  return Number.isFinite(price) && price > 0 && price <= 1000000000000
     ? (typeof raw === "string" ? raw.trim() : price)
     : null;
 }

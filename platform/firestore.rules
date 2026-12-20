@@ -419,8 +419,8 @@ service cloud.firestore {
     }
 
     match /adminSettings/{settingId} {
-      allow read: if isAdmin();
-      allow write: if isAdmin();
+      allow read: if isAdmin() && settingId != "apiPricing";
+      allow write: if isAdmin() && settingId != "apiPricing";
     }
 
     match /{document=**} {

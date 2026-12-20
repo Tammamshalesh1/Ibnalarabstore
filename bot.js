@@ -1898,14 +1898,15 @@ async function handleCatalogFileRead(kind, req, res) {
 }
 async function handleCatalogFileWrite(kind, req, res) {
   const now = Date.now(), uid = req.alayhamAdminUid;
-  const last = catalogWriteLimits.get(uid) || 0;
+  const rateKey = uid + ":" + kind;
+  const last = catalogWriteLimits.get(rateKey) || 0;
   if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
   if (!validateCatalogPayload(kind, req.body)) {
     const issues = catalogValidationIssues(kind, req.body);
     console.warn("Private catalog payload rejected:", kind, issues);
     return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة: " + issues.slice(0, 5).join("؛ ") });
   }
-  catalogWriteLimits.set(uid, now);
+  catalogWriteLimits.set(rateKey, now);
   try {
     // Saving the approved file is a staging step only. Customer-visible cache
     // changes happen exclusively through the explicit /publish action.
@@ -1925,13 +1926,14 @@ for (const kind of ["draft", "approved"]) {
 // This is GitHub-backed only: historical orders, customer accounts and Firestore are untouched.
 app.delete("/api/admin/alayhamcell/approved/:productId", requireAlayhamCatalogAdmin, async (req, res) => {
   const now = Date.now(), uid = req.alayhamAdminUid;
-  const last = catalogWriteLimits.get(uid) || 0;
+  const rateKey = uid + ":approved";
+  const last = catalogWriteLimits.get(rateKey) || 0;
   if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
   const productId = String(req.params.productId || "").trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(productId)) {
     return res.status(400).json({ ok: false, error: "معرّف الخدمة غير صالح." });
   }
-  catalogWriteLimits.set(uid, now);
+  catalogWriteLimits.set(rateKey, now);
   try {
     const stored = await readCatalogFile("approved");
     const currentProducts = stored.payload.products;

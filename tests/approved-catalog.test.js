@@ -31,6 +31,11 @@ function approvedPayload(overrides = {}) {
   };
 }
 
+test("supports an intentionally empty approved storefront catalog", () => {
+  const snapshot = buildApprovedCatalogSnapshot({ ...approvedPayload(), products: [] });
+  assert.deepEqual(snapshot.services, []);
+  assert.match(snapshot.revision, /^[a-f0-9]{64}$/);
+});
 test("maps an approved product to a stable collision-resistant internal ID", () => {
   const first = buildApprovedCatalogSnapshot(approvedPayload());
   const second = buildApprovedCatalogSnapshot(approvedPayload());

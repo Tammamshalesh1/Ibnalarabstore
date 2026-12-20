@@ -2923,9 +2923,7 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
     for (const item of plan.changes.slice(0, 25)) {
       lines.push(
         "• <b>" + escapeTelegramHtml(item.name) + "</b>",
-        "تكلفة المورد: " + item.oldSupplierPrice + " ← " + item.newSupplierPrice + " TRY",
-        "سعر البيع: " + item.oldCustomerPrice + " ← " + item.newCustomerPrice + " TRY",
-        "نسبة الربح المحفوظة: " + item.profitPercent + "%"
+        "سعر المورد: " + item.oldSupplierPrice + " ← " + item.newSupplierPrice + " TRY"
       );
     }
     if (plan.changes.length > 25) lines.push("ويوجد " + (plan.changes.length - 25) + " تغييرات إضافية.");

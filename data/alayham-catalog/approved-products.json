@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T14:54:59.397Z",
+  "updatedAt": "2026-12-20T14:59:02.150Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -2129,31 +2129,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "500000"
-      },
-      "storeCategory": "تطبيقات الدردشة",
-      "pricePending": false
-    },
-    {
-      "id": "1410",
-      "providerProductId": "1410",
-      "name": "YAAHLAN CHAT A1",
-      "nameAr": "",
-      "category": "YAAHLAN CHAT",
-      "imageUrl": "",
-      "supplierPrice": "0.09576636989982758",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.10534300688981034,
-      "profitPercent": 10,
-      "available": true,
-      "productType": "amount",
-      "parentId": "449",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
       },
       "storeCategory": "تطبيقات الدردشة",
       "pricePending": false

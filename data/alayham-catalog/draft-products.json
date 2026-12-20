@@ -1,27 +1,90 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T08:17:15.583Z",
+  "updatedAt": "2026-12-20T15:31:54.110Z",
   "products": [
     {
-      "id": "6435",
-      "providerProductId": "6435",
-      "name": "SOUL STAR",
+      "id": "5650",
+      "providerProductId": "5650",
+      "name": "COCCO LIVE",
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.0070808861158937995,
+      "supplierPrice": 0.00647013503088,
       "basePrice": null,
       "currency": "TRY",
       "available": true,
       "productType": "amount",
-      "parentId": "1133",
+      "parentId": "837",
       "params": [
-        "Please enter ID"
+        "USER ID"
       ],
       "qtyValues": {
         "min": "10000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5750",
+      "providerProductId": "5750",
+      "name": "UP FUN",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.002658138375652174,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "20000",
         "max": "50000000"
+      }
+    },
+    {
+      "id": "1350",
+      "providerProductId": "1350",
+      "name": "SOYO",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0044249651192,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "5150",
+      "providerProductId": "5150",
+      "name": "POTA LIVE",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0013562142664000003,
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "50000",
+        "max": "5000000"
       }
     }
   ]

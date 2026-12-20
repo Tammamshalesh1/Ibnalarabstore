@@ -53,17 +53,31 @@ test("project documentation describes the single JSON catalog source without leg
   }
 });
 
-test("full storefront reset reuses the approved-file write and publish flows", () => {
+test("full storefront reset writes an empty approved file and explicitly republishes its empty snapshot", () => {
   const categoryManagement = read("platform/src/StoreCategoryManagement.tsx");
   assert.ok(categoryManagement.includes('request("PUT", emptyPayload)'));
   assert.ok(categoryManagement.includes("await publish()"));
   assert.ok(categoryManagement.includes("products: []"));
   assert.ok(categoryManagement.includes("حذف جميع خدمات المتجر وأقسامها"));
-  assert.ok(server.includes("buildApprovedCatalogSnapshot(req.body)"));
-  assert.ok(server.includes("approvedCatalogCache.snapshot = approvedSnapshot"));
-  assert.ok(server.includes("if (allowStale && approvedCatalogCache.snapshot)"));
-  assert.ok(server.includes('res.setHeader("Cache-Control", "no-store")'));
+
+  // The current backend flow validates and writes the approved file first;
+  // the separate publish route then rebuilds and replaces the live snapshot.
+  assert.ok(server.includes('app.put("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin'));
+  assert.ok(server.includes("async function handleCatalogFileWrite(kind, req, res)"));
+  assert.ok(server.includes("validateCatalogPayload(kind, req.body)"));
+  assert.ok(server.includes('const count = await writeCatalogFile(kind, req.body)'));
+  assert.ok(server.includes('app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin'));
+  assert.ok(server.includes('const stored = await readCatalogFile("approved")'));
+  assert.ok(server.includes("buildApprovedCatalogSnapshot(stored.payload)"));
+  assert.ok(server.includes("approvedCatalogCache.snapshot = snapshot"));
+  assert.ok(server.includes("approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS"));
   assert.ok(server.includes("An empty approved file is an intentional reset"));
+
+  // Customer reads return the services in the published snapshot, including an
+  // intentionally empty array; browser/intermediary caching is disabled.
+  assert.ok(server.includes('app.get("/api/store/services"'));
+  assert.ok(server.includes("data: snapshot.services.map(item => item.publicService)"));
+  assert.ok(server.includes('res.setHeader("Cache-Control", "no-store")'));
   assert.equal(server.includes('app.delete("/api/admin/alayhamcell/approved/clear"'), false);
   assert.equal(categoryManagement.includes("/approved/clear"), false);
 });

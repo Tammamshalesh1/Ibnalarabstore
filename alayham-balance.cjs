@@ -48,4 +48,25 @@ function extractAlayhamBalance(profile) {
   return null;
 }
 
-module.exports = { extractAlayhamBalance };
+function extractAlayhamAccountName(profile) {
+  const queue = [profile];
+  const seen = new Set();
+  const nameKeys = new Set(["name", "username", "fullname", "displayname", "clientname", "accountname"]);
+  while (queue.length) {
+    const value = queue.shift();
+    if (!value || typeof value !== "object" || Array.isArray(value) || seen.has(value)) continue;
+    seen.add(value);
+    for (const [key, child] of Object.entries(value)) {
+      const normalizedKey = key.replace(/[^a-z0-9]/gi, "").toLowerCase();
+      if (nameKeys.has(normalizedKey) && typeof child === "string" && child.trim()) {
+        return child.trim().slice(0, 160);
+      }
+    }
+    for (const child of Object.values(value)) {
+      if (child && typeof child === "object") queue.push(child);
+    }
+  }
+  return null;
+}
+
+module.exports = { extractAlayhamBalance, extractAlayhamAccountName };

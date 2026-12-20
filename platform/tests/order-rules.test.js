@@ -151,7 +151,7 @@ test("admins can read operational counter metadata but not retired API pricing s
   await assertFails(getDoc(doc(db, "settings", "apiPricing")));
   await assertFails(getDoc(doc(db, "adminSettings", "apiPricing")));
   await assertFails(getDoc(doc(db, "adminSettings", "catalogControl")));
-  await assertFails(getDoc(doc(db, "counterMetadata", "accounts")));
+  await assertSucceeds(getDoc(doc(db, "counterMetadata", "accounts")));
 });
 
 test("clients cannot create orders directly; purchases must use the authenticated Render API", async () => {

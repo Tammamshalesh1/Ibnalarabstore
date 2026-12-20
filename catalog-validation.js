@@ -25,6 +25,16 @@ function validSupplierPrice(value) {
     /^[+]?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?$/.test(raw) &&
     Number.isFinite(Number(raw)) && Number(raw) > 0 && Number(raw) <= 100000000;
 }
+function validDraftSupplierPrice(value) {
+  // Review staging accepts any finite numeric supplier price, including zero,
+  // negative and very large values. Numeric strings are allowed without
+  // coercing arbitrary text such as "not-a-price" into a staged price.
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value !== "string" || value.length > 160) return false;
+  const raw = value.trim();
+  if (!raw || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) return false;
+  return Number.isFinite(Number(raw));
+}
 function boundedText(value, max, required = false) {
   return typeof value === "string" && value.length <= max && (!required || value.trim().length > 0);
 }
@@ -101,7 +111,7 @@ function validateCatalogPayload(kind, body) {
         !boundedText(item.nameAr ?? "", 180) || !boundedText(item.category, 120, true) ||
         !boundedText(item.storeCategory ?? "", 120) || !boundedText(item.imageUrl ?? "", 2048)) return false;
     if (item.imageUrl && (!/^https:\/\//i.test(item.imageUrl) || /[\r\n]/.test(item.imageUrl))) return false;
-    if (!validSupplierPrice(item.supplierPrice)) return false;
+    if (kind === "draft" ? !validDraftSupplierPrice(item.supplierPrice) : !validSupplierPrice(item.supplierPrice)) return false;
     if (item.basePrice !== undefined && item.basePrice !== null &&
         (!finiteNumber(item.basePrice) || item.basePrice < 0 || item.basePrice > 100000000)) return false;
     if (!CURRENCIES.has(item.currency)) {

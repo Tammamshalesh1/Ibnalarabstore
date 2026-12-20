@@ -7,7 +7,7 @@ const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog-discovery");
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
-const { extractAlayhamBalance } = require("./alayham-balance.cjs");
+const { extractAlayhamBalance, extractAlayhamAccountName } = require("./alayham-balance.cjs");
 const { parseSupplierJson } = require("./supplier-json.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
 const decimalMathPromise = import("./shared/decimal-math.mjs");
@@ -54,6 +54,13 @@ const sendPushToAll = createSendPushToAll({ db, admin });
 const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+
+// Supplier account data is cached in Render memory. Webhook payloads are signals only;
+// every displayed balance is re-read from the supplier's authenticated profile API.
+const alayhamAccountStreams = new Set();
+let alayhamAccountSnapshot = null;
+let alayhamAccountRefreshPending = null;
+let alayhamAccountLastRefreshAt = 0;
 
 // Serve catalog artwork directly from this Render service, not Firebase Storage/Firestore.
 app.use("/store-assets", express.static(path.join(__dirname, "public", "images"), {
@@ -236,8 +243,28 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
   }
   const externalId = String(body.orderId ?? body.order_id ?? body.id ?? "").trim();
   if (!/^ID_[A-Za-z0-9_-]{4,170}$/i.test(externalId)) {
-    return res.status(400).json({ ok: false, error: "Invalid supplier order ID." });
+    // Balance/deposit callbacks may carry a transaction ID rather than an order ID.
+    // Treat them as a refresh signal only; never trust a balance supplied in the body.
+    if (!process.env.ALAYHAMCELL_API_TOKEN) {
+      return res.status(503).json({ ok: false, error: "Supplier account verification is unavailable." });
+    }
+    try {
+      const account = await refreshAlayhamAccountSnapshot(true);
+      void monitorApprovedAlayhamPrices().catch(err => console.warn("Webhook-triggered AlayhamCell price refresh failed:", err.code || err.name));
+      return res.status(200).json({ ok: true, received: true, balanceRefreshed: true, updatedAt: account.updatedAt });
+    } catch (err) {
+      console.warn("AlayhamCell balance webhook refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"));
+      return res.status(503).json({ ok: false, error: "Supplier balance could not be refreshed; retry later." });
+    }
   }
+  // Existing order callbacks also wake the balance display; order settlement below
+  // remains unchanged and continues to verify the order against the supplier API.
+  void refreshAlayhamAccountSnapshot(true).catch(err =>
+    console.warn("AlayhamCell order-webhook balance refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"))
+  );
+  void monitorApprovedAlayhamPrices().catch(err =>
+    console.warn("Webhook-triggered AlayhamCell price refresh failed:", err.code || err.name || "Error")
+  );
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) {
     return res.status(503).json({ ok: false, error: "Supplier status verification is unavailable." });
   }
@@ -859,6 +886,9 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     let applied;
     try {
       applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplierOrderId);
+      void refreshAlayhamAccountSnapshot(true).catch(err =>
+        console.warn("AlayhamCell post-order balance refresh failed:", err.code || err.name || "Error")
+      );
     } catch (err) {
       console.error("ALAYHAMCELL_ORDER_DISPATCH_STATUS_PERSIST_FAILED", {
         orderId,
@@ -1154,7 +1184,7 @@ app.post("/api/notifications/deposit", async (req, res) => {
 app.post("/api/store/prices", requireStoreCustomer, async (req, res) => {
   try {
     const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
-    const { calculateServicePackagePrice } = await pricingCorePromise;
+    const { calculateServicePackagePrice, resolveUserMarkup } = await pricingCorePromise;
     const prices = {};
     const unavailableServiceIds = [];
     for (const entry of snapshot.services) {
@@ -1164,6 +1194,11 @@ app.post("/api/store/prices", requireStoreCustomer, async (req, res) => {
         continue;
       }
       try {
+        const markup = resolveUserMarkup(req.storeProfile, entry.id);
+        if (!markup.hasPercentageMarkup && !["admin", "Admin"].includes(String(req.storeProfile.role || ""))) {
+          unavailableServiceIds.push(entry.id);
+          continue;
+        }
         prices[entry.id] = calculateServicePackagePrice({
           service: entry.privateService,
           profile: req.storeProfile,
@@ -1280,7 +1315,11 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       }
       if (!requiredParams.length && !target && productType !== "amount") throw new Error("بيانات العميل المطلوبة غير مكتملة.");
 
-      const { calculateOrderPricing } = await pricingCorePromise;
+      const { calculateOrderPricing, resolveUserMarkup } = await pricingCorePromise;
+      const markup = resolveUserMarkup(user, serviceId);
+      if (!markup.hasPercentageMarkup && !["admin", "Admin"].includes(String(user.role || ""))) {
+        throw new Error("لم تحدد الإدارة نسبة ربح لهذا الحساب؛ لا يمكن عرض أو شراء خدمات المورد.");
+      }
       const pricing = calculateOrderPricing({
         service,
         profile: user,
@@ -1669,6 +1708,46 @@ function resolveAlayhamSupplierCurrency(profile, products = []) {
   return { currency: "", source: "unavailable" };
 }
 
+function broadcastAlayhamAccountSnapshot(snapshot) {
+  const message = "data: " + JSON.stringify(snapshot) + "\n\n";
+  for (const response of alayhamAccountStreams) {
+    try { response.write(message); }
+    catch (_) { alayhamAccountStreams.delete(response); }
+  }
+}
+
+async function refreshAlayhamAccountSnapshot(force = false) {
+  if (alayhamAccountRefreshPending) return alayhamAccountRefreshPending;
+  if (!force && alayhamAccountSnapshot && Date.now() - alayhamAccountLastRefreshAt < 1200) return alayhamAccountSnapshot;
+  const pending = (async () => {
+    const profile = await alayhamGet("/client/api/profile");
+    const balance = extractAlayhamBalance(profile);
+    if (balance === null) {
+      const error = new Error("Supplier profile did not contain a valid account balance.");
+      error.code = "ALAYHAM_BALANCE_UNAVAILABLE";
+      throw error;
+    }
+    const next = {
+      name: extractAlayhamAccountName(profile),
+      balance,
+      currency: extractAlayhamSupplierCurrency(profile) || normalizeAlayhamCurrency(process.env.ALAYHAMCELL_CURRENCY) || "TRY",
+      updatedAt: new Date().toISOString()
+    };
+    const previous = alayhamAccountSnapshot;
+    alayhamAccountLastRefreshAt = Date.now();
+    if (!previous || previous.name !== next.name || previous.balance !== next.balance || previous.currency !== next.currency) {
+      alayhamAccountSnapshot = next;
+      broadcastAlayhamAccountSnapshot(next);
+    } else {
+      alayhamAccountSnapshot = { ...previous, updatedAt: next.updatedAt };
+    }
+    return alayhamAccountSnapshot;
+  })();
+  alayhamAccountRefreshPending = pending;
+  try { return await pending; }
+  finally { if (alayhamAccountRefreshPending === pending) alayhamAccountRefreshPending = null; }
+}
+
 function handleAlayhamError(res, err) {
   const status = Number(err.statusCode) || (err.name === "AbortError" ? 504 : 502);
   console.error("AlayhamCell read request failed:", status, err.name || "Error");
@@ -1731,6 +1810,40 @@ app.get("/api/admin/alayhamcell/diagnostics/github-read", requireAlayhamCatalogA
       code: err.code || "GITHUB_READ_FAILED",
       error: err.message || "تعذر التحقق من وصول الخادم إلى ملف الكتالوج الخاص."
     });
+  }
+});
+
+app.get("/api/admin/alayhamcell/account", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const account = await refreshAlayhamAccountSnapshot();
+    return res.status(200).json({ ok: true, data: account, source: "authenticated-supplier-profile", firestoreAccess: false });
+  } catch (err) {
+    console.warn("AlayhamCell account profile read failed:", err.code || err.name || "Error");
+    return res.status(502).json({ ok: false, error: "تعذر قراءة اسم الحساب ورصيده من حساب المورد." });
+  }
+});
+
+app.get("/api/admin/alayhamcell/account/events", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const account = await refreshAlayhamAccountSnapshot();
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+    alayhamAccountStreams.add(res);
+    res.write("data: " + JSON.stringify(account) + "\n\n");
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) res.write(": keep-alive\n\n");
+    }, 25000);
+    res.on("close", () => {
+      clearInterval(heartbeat);
+      alayhamAccountStreams.delete(res);
+    });
+  } catch (err) {
+    console.warn("AlayhamCell account event stream failed:", err.code || err.name || "Error");
+    if (!res.headersSent) res.status(502).json({ ok: false, error: "تعذر فتح تحديثات رصيد المورد." });
+    else res.end();
   }
 });
 
@@ -1852,8 +1965,9 @@ async function readCatalogFile(kind) {
 }
 async function writeCatalogFile(kind, payload, expectedSha = null) {
   const path = catalogFilePath(kind);
+  const enforceExpectedSha = arguments.length >= 3;
   const current = await readCatalogFile(kind);
-  if (expectedSha !== null && current.sha !== expectedSha) {
+  if (enforceExpectedSha && current.sha !== expectedSha) {
     const error = new Error("تغير ملف الكتالوج أثناء العملية؛ أعد تحميل القائمة وحاول مجدداً.");
     error.statusCode = 409;
     throw error;
@@ -1898,28 +2012,20 @@ async function handleCatalogFileRead(kind, req, res) {
 }
 async function handleCatalogFileWrite(kind, req, res) {
   const now = Date.now(), uid = req.alayhamAdminUid;
-  const last = catalogWriteLimits.get(uid) || 0;
+  const rateKey = uid + ":" + kind;
+  const last = catalogWriteLimits.get(rateKey) || 0;
   if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
   if (!validateCatalogPayload(kind, req.body)) {
     const issues = catalogValidationIssues(kind, req.body);
     console.warn("Private catalog payload rejected:", kind, issues);
     return res.status(400).json({ ok: false, error: "بيانات القائمة غير صالحة: " + issues.slice(0, 5).join("؛ ") });
   }
-  const approvedSnapshot = kind === "approved"
-    ? applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(req.body))
-    : null;
-  catalogWriteLimits.set(uid, now);
+  catalogWriteLimits.set(rateKey, now);
   try {
+    // Saving the approved file is a staging step only. Customer-visible cache
+    // changes happen exclusively through the explicit /publish action.
     const count = await writeCatalogFile(kind, req.body);
-    if (kind === "approved") {
-      // Keep the exact validated replacement, including an intentional empty list,
-      // as the live snapshot immediately after GitHub confirms the write.
-      approvedCatalogCache.generation++;
-      approvedCatalogCache.snapshot = approvedSnapshot;
-      approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
-      approvedCatalogCache.pending = null;
-    }
-    return res.status(200).json({ ok: true, replaced: true, kind, count });
+    return res.status(200).json({ ok: true, replaced: true, kind, count, published: false });
   } catch (err) {
     console.warn("Private catalog file replacement failed:", kind, err.statusCode || err.name);
     return res.status(err.statusCode || 502).json({ ok: false, error: err.message || "تعذر استبدال ملف القائمة." });
@@ -1934,13 +2040,14 @@ for (const kind of ["draft", "approved"]) {
 // This is GitHub-backed only: historical orders, customer accounts and Firestore are untouched.
 app.delete("/api/admin/alayhamcell/approved/:productId", requireAlayhamCatalogAdmin, async (req, res) => {
   const now = Date.now(), uid = req.alayhamAdminUid;
-  const last = catalogWriteLimits.get(uid) || 0;
+  const rateKey = uid + ":approved";
+  const last = catalogWriteLimits.get(rateKey) || 0;
   if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
   const productId = String(req.params.productId || "").trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(productId)) {
     return res.status(400).json({ ok: false, error: "معرّف الخدمة غير صالح." });
   }
-  catalogWriteLimits.set(uid, now);
+  catalogWriteLimits.set(rateKey, now);
   try {
     const stored = await readCatalogFile("approved");
     const currentProducts = stored.payload.products;
@@ -2817,9 +2924,7 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
     for (const item of plan.changes.slice(0, 25)) {
       lines.push(
         "• <b>" + escapeTelegramHtml(item.name) + "</b>",
-        "تكلفة المورد: " + item.oldSupplierPrice + " ← " + item.newSupplierPrice + " TRY",
-        "سعر البيع: " + item.oldCustomerPrice + " ← " + item.newCustomerPrice + " TRY",
-        "نسبة الربح المحفوظة: " + item.profitPercent + "%"
+        "سعر المورد: " + item.oldSupplierPrice + " ← " + item.newSupplierPrice + " TRY"
       );
     }
     if (plan.changes.length > 25) lines.push("ويوجد " + (plan.changes.length - 25) + " تغييرات إضافية.");
@@ -2845,6 +2950,94 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
     await sendAdminMessage(lines.join("\n"));
   } catch (err) {
     console.warn("Telegram supplier price notification failed:", err.code || err.message || "Error");
+  }
+}
+
+
+let alayhamCatalogDiscoveryTimer = null;
+let alayhamCatalogDiscoveryInitialTimer = null;
+let alayhamCatalogDiscoveryRunning = false;
+
+function normalizeAlayhamDraftProduct(item) {
+  const id = supplierProductId(item);
+  const supplierPrice = item?.price ?? item?.supplierPrice ?? item?.supplier_price;
+  const name = String(item?.name ?? item?.title ?? item?.product_name ?? "").trim();
+  if (!id || !name || supplierPrice === undefined || supplierPrice === null || String(supplierPrice).trim() === "") return null;
+  const rawImage = String(item?.imageUrl ?? item?.image_url ?? item?.image ?? item?.photo_url ?? "");
+  const baseRaw = item?.base_price ?? item?.basePrice;
+  const basePrice = baseRaw === undefined || baseRaw === null || baseRaw === "" ? null : Number(baseRaw);
+  return {
+    id,
+    providerProductId: id,
+    name: name.slice(0, 180),
+    nameAr: String(item?.nameAr ?? item?.name_ar ?? "").slice(0, 180),
+    category: String(item?.category_name ?? item?.categor_name ?? item?.category ?? item?.categoryName ?? "بدون قسم").slice(0, 120) || "بدون قسم",
+    imageUrl: /^https:\/\//i.test(rawImage) ? rawImage.slice(0, 2048) : "",
+    supplierPrice,
+    ...(Number.isFinite(basePrice) && basePrice >= 0 && basePrice <= 100000000 ? { basePrice } : {}),
+    currency: "TRY",
+    available: !(
+      item?.available === false || item?.available === 0 || item?.available === "0" ||
+      item?.available === "false" || String(item?.status || "").toLowerCase() === "unavailable"
+    ),
+    productType: String(item?.product_type ?? item?.productType ?? "").slice(0, 40),
+    parentId: String(item?.parent_id ?? item?.parentId ?? "").slice(0, 120),
+    params: item?.params ?? null,
+    qtyValues: item?.qty_values ?? item?.qtyValues ?? null
+  };
+}
+
+async function discoverAndQueueNewAlayhamProducts() {
+  if (alayhamCatalogDiscoveryRunning || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  alayhamCatalogDiscoveryRunning = true;
+  try {
+    const [approved, draft, supplierResponse] = await Promise.all([
+      readCatalogFile("approved"),
+      readCatalogFile("draft"),
+      alayhamGet("/client/api/products")
+    ]);
+    const supplierProducts = extractAlayhamProductRows(supplierResponse);
+    if (!supplierProducts || supplierProducts.length > 10000) {
+      throw new Error("Supplier catalog response was invalid or exceeded the safety limit.");
+    }
+    const candidates = findNewSupplierProducts(
+      [...approved.payload.products, ...draft.payload.products],
+      supplierProducts
+    );
+    if (!candidates.length) return;
+    const additions = [];
+    for (const source of candidates) {
+      const product = normalizeAlayhamDraftProduct(source);
+      if (!product) continue;
+      const candidatePayload = {
+        schemaVersion: 1, provider: "alayhamcell",
+        updatedAt: new Date().toISOString(), products: [product]
+      };
+      if (validateCatalogPayload("draft", candidatePayload)) additions.push(product);
+    }
+    if (!additions.length) return;
+    const payload = {
+      schemaVersion: 1,
+      provider: "alayhamcell",
+      updatedAt: new Date().toISOString(),
+      products: [...draft.payload.products, ...additions]
+    };
+    if (!validateCatalogPayload("draft", payload)) {
+      throw new Error("New supplier products did not pass draft-list validation; no products were queued.");
+    }
+    await writeCatalogFile("draft", payload, draft.sha);
+    console.info("ALAYHAM_NEW_PRODUCTS_QUEUED", JSON.stringify({
+      discovered: candidates.length,
+      queued: additions.length,
+      reviewOnly: true,
+      approvedChanged: false,
+      published: false,
+      firestoreAccess: false
+    }));
+  } catch (err) {
+    console.warn("AlayhamCell automatic new-product discovery failed:", err.statusCode || err.code || err.name || "Error");
+  } finally {
+    alayhamCatalogDiscoveryRunning = false;
   }
 }
 
@@ -2939,8 +3132,18 @@ function startApprovedAlayhamPriceMonitor() {
   approvedPriceMonitorTimer = setInterval(() => {
     monitorApprovedAlayhamPrices().catch(err => console.warn("Scheduled approved price monitor failed:", err.code || err.name));
   }, ALAYHAM_PRICE_MONITOR_INTERVAL_MS);
+  // Newly listed supplier products are staged in the review file only. They are
+  // never copied into the approved allowlist or customer cache by this job.
+  alayhamCatalogDiscoveryInitialTimer = setTimeout(() => {
+    discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Initial new-product discovery failed:", err.code || err.name));
+  }, 30000);
+  alayhamCatalogDiscoveryTimer = setInterval(() => {
+    discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Scheduled new-product discovery failed:", err.code || err.name));
+  }, 5 * 60 * 1000);
   if (typeof approvedPriceMonitorInitialTimer.unref === "function") approvedPriceMonitorInitialTimer.unref();
   if (typeof approvedPriceMonitorTimer.unref === "function") approvedPriceMonitorTimer.unref();
+  if (typeof alayhamCatalogDiscoveryInitialTimer.unref === "function") alayhamCatalogDiscoveryInitialTimer.unref();
+  if (typeof alayhamCatalogDiscoveryTimer.unref === "function") alayhamCatalogDiscoveryTimer.unref();
 }
 
 // The legacy Firestore catalog sync has been removed. Approved JSON price monitoring is separate.

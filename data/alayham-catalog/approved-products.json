@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T20:54:56.643Z",
+  "updatedAt": "2026-12-20T21:02:56.592Z",
   "pricing": {
     "mode": "per_product"
   },
@@ -9337,7 +9337,8 @@
       "qtyValues": {
         "min": "50000",
         "max": "50000000"
-      }
+      },
+      "pricePending": true
     },
     {
       "id": "6498",

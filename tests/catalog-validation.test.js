@@ -61,11 +61,22 @@ test("rejects oversized or deeply nested raw metadata", () => {
   assert.equal(validateCatalogPayload("draft", tooLarge), false);
   assert.equal(validateCatalogPayload("draft", tooDeep), false);
 });
-test("rejects unsupported currencies and supplier prices", () => {
+test("rejects unsupported currencies and non-numeric draft supplier prices", () => {
   const badCurrency = approved(); badCurrency.products[0].currency = "USD";
-  const badPrice = draft(); badPrice.products[0].supplierPrice = "not-a-price";
+  const badPrices = ["not-a-price", "NaN", "Infinity", "", "   ", "0x10", "1e999", null, true];
   assert.equal(validateCatalogPayload("approved", badCurrency), false);
-  assert.equal(validateCatalogPayload("draft", badPrice), false);
+  for (const price of badPrices) {
+    const bad = draft(); bad.products[0].supplierPrice = price;
+    assert.equal(validateCatalogPayload("draft", bad), false, "accepted invalid draft price: " + String(price));
+  }
+});
+
+test("accepts finite numeric draft prices including zero, negatives and very large values", () => {
+  const validPrices = [0, -1, 1e200, Number.MAX_VALUE, "0", "-0.25", "+12.50", ".75", "1.", "-3.2e150"];
+  for (const price of validPrices) {
+    const candidate = draft(); candidate.products[0].supplierPrice = price;
+    assert.equal(validateCatalogPayload("draft", candidate), true, "rejected valid numeric draft price: " + String(price));
+  }
 });
 test("rejects approved products that are unavailable, untyped, or below supplier cost", () => {
   const unavailable = approved(); unavailable.products[0].available = false;

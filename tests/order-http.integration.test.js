@@ -60,6 +60,27 @@ async function seedCustomer(user, balance) {
   });
 }
 
+async function setGeneralMarkupThroughAdminSettings(user, percent) {
+  // Mirrors App.tsx saveUserGeneralMarkup: the admin's "Save general markup"
+  // action persists this exact profile field.
+  await testDb.collection("users").doc(user.uid).update({
+    customMarkupPercent: percent,
+    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+}
+
+async function setServiceMarkupThroughAdminSettings(user, serviceIdsToSet, percent) {
+  // Mirrors App.tsx saveUserAppMarkup: merge the selected service IDs into the
+  // user's existing application-specific percentages.
+  const userRef = testDb.collection("users").doc(user.uid);
+  const userSnap = await userRef.get();
+  const customServiceMarkupPercents = { ...(userSnap.data()?.customServiceMarkupPercents || {}) };
+  for (const serviceId of serviceIdsToSet) customServiceMarkupPercents[serviceId] = percent;
+  await userRef.update({
+    customServiceMarkupPercents,
+    updatedAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+}
 async function postOrder(user, body) {
   return fetch(baseUrl + "/api/store/orders", {
     method: "POST",
@@ -134,7 +155,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     const customer = await createAuthToken();
     await seedCustomer(customer, 5000);
-    await testDb.collection("users").doc(customer.uid).update({ customMarkupPercent: 20 });
+    await setGeneralMarkupThroughAdminSettings(customer, 20);
 
     const catalogResponse = await fetch(baseUrl + "/api/store/services");
     const catalogResult = await catalogResponse.json();
@@ -204,7 +225,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     // A distinct request for the same service is accepted while the first order
     // remains unresolved; the old service-level lock must not block it.
     await new Promise(resolve => setTimeout(resolve, 1000));
-    await testDb.collection("users").doc(customer.uid).update({ customServiceMarkupPercents: { [serviceIds.main]: 30 } });
+    await setServiceMarkupThroughAdminSettings(customer, [serviceIds.main], 30);
     const nextRequestId = randomUUID();
     const nextRequest = await postOrder(customer, {
       requestId: nextRequestId,
@@ -223,7 +244,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     const eightPercentCustomer = await createAuthToken();
     await seedCustomer(eightPercentCustomer, 1000);
-    await testDb.collection("users").doc(eightPercentCustomer.uid).update({ customMarkupPercent: 8 });
+    await setGeneralMarkupThroughAdminSettings(eightPercentCustomer, 8);
     const eightPercentRequestId = randomUUID();
     const eightPercentResponse = await postOrder(eightPercentCustomer, {
       requestId: eightPercentRequestId,
@@ -246,7 +267,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
 
     const precisionCustomer = await createAuthToken();
     await seedCustomer(precisionCustomer, 1000);
-    await testDb.collection("users").doc(precisionCustomer.uid).update({ customMarkupPercent: 10 });
+    await setGeneralMarkupThroughAdminSettings(precisionCustomer, 10);
     const precisionRequestId = randomUUID();
     const precisionResponse = await postOrder(precisionCustomer, {
       requestId: precisionRequestId,
@@ -267,21 +288,22 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(precisionOrder.get("amount"), 602.8016628458002, "Firestore numeric amount must round upward only once, not multiply an already-rounded unit Number.");
     assert.equal((await testDb.collection("wallets").doc(precisionCustomer.uid).get()).get("reservedBalances.TRY"), 602.8016628458002);
 
+    // A customer without a percentage configured through the user-management
+    // markup settings must be rejected; do not inject a test-only percentage.
     const poorCustomer = await createAuthToken();
     await seedCustomer(poorCustomer, 10);
-    const poorRequestId = randomUUID();
-    const underfunded = await postOrder(poorCustomer, {
-      requestId: poorRequestId,
+    const noMarkupRequestId = randomUUID();
+    const noMarkupResponse = await postOrder(poorCustomer, {
+      requestId: noMarkupRequestId,
       serviceId: serviceIds.underfunded,
       quantity: 1,
       target: "EMULATOR-PLAYER-002"
     });
-    const underfundedBody = await underfunded.json();
-    assert.equal(underfunded.status, 400, "Insufficient funds must be a client validation error.");
-    assert.match(underfundedBody.error || "", /رصيدك بالعملة المطلوبة غير كافٍ/);
-    assert.equal((await testDb.collection("orders").doc(poorRequestId).get()).exists, false);
+    const noMarkupBody = await noMarkupResponse.json();
+    assert.equal(noMarkupResponse.ok, false, "A customer without an admin-configured markup must not place an AlayhamCell order. Response: " + JSON.stringify(noMarkupBody) + "\nServer output: " + serverOutput);
+    assert.match(noMarkupBody.error || "", /لم تحدد الإدارة نسبة ربح لهذا الحساب/);
+    assert.equal((await testDb.collection("orders").doc(noMarkupRequestId).get()).exists, false);
     assert.equal((await testDb.collection("wallets").doc(poorCustomer.uid).get()).get("reservedBalances.TRY"), 0);
-
     // AlayhamCell playerId must be numeric; verify the local route accepts a numeric ID.
     await new Promise(resolve => setTimeout(resolve, 1000));
     const numericPlayerRequestId = randomUUID();
@@ -297,6 +319,26 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const numericPlayerOrder = await testDb.collection("orders").doc(numericPlayerRequestId).get();
     assert.equal(numericPlayerOrder.get("supplierParams.playerId"), "1720501");
     assert.equal(numericPlayerOrder.get("target"), "playerId: 1720501");
+
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    // Reuse the customer whose percentage is already configured in this test
+    // profile, and reduce only its wallet balance to exercise insufficient funds.
+    await testDb.collection("wallets").doc(customer.uid).update({
+      balances: { TRY: 10, USD: 0, SYP: 0 },
+      reservedBalances: { TRY: 0, USD: 0, SYP: 0 }
+    });
+    const underfundedRequestId = randomUUID();
+    const underfunded = await postOrder(customer, {
+      requestId: underfundedRequestId,
+      serviceId: serviceIds.underfunded,
+      quantity: 1,
+      target: "EMULATOR-PLAYER-002"
+    });
+    const underfundedBody = await underfunded.json();
+    assert.equal(underfunded.status, 400, "Insufficient funds must be a client validation error. Response: " + JSON.stringify(underfundedBody) + "\nServer output: " + serverOutput);
+    assert.match(underfundedBody.error || "", /رصيدك بالعملة المطلوبة غير كافٍ/);
+    assert.equal((await testDb.collection("orders").doc(underfundedRequestId).get()).exists, false);
+    assert.equal((await testDb.collection("wallets").doc(customer.uid).get()).get("reservedBalances.TRY"), 0);
 
     // No ALAYHAMCELL_API_TOKEN is present in the child process. The route must
     // preserve the reservation as unknown without making any supplier request.

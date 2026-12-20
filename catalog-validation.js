@@ -26,9 +26,14 @@ function validSupplierPrice(value) {
     Number.isFinite(Number(raw)) && Number(raw) > 0 && Number(raw) <= 100000000;
 }
 function validDraftSupplierPrice(value) {
-  // Review staging requires only a non-empty supplier price; approval validation stays strict.
+  // Review staging accepts any finite numeric supplier price, including zero,
+  // negative and very large values. Numeric strings are allowed without
+  // coercing arbitrary text such as "not-a-price" into a staged price.
   if (typeof value === "number") return Number.isFinite(value);
-  return typeof value === "string" && value.trim().length > 0 && value.length <= 160;
+  if (typeof value !== "string" || value.length > 160) return false;
+  const raw = value.trim();
+  if (!raw || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) return false;
+  return Number.isFinite(Number(raw));
 }
 function boundedText(value, max, required = false) {
   return typeof value === "string" && value.length <= max && (!required || value.trim().length > 0);

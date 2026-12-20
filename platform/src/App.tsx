@@ -708,7 +708,9 @@ export default function App() {
     let pricedCatalogStatusSignature = "";
     let pricedServices: Service[] | null = null;
     const controller = new AbortController();
-
+    const accountHasAssignedMarkup = profile?.role === "admin" ||
+      Number.isFinite(profile?.customMarkupPercent) ||
+      Object.values(profile?.customServiceMarkupPercents || {}).some(value => Number.isFinite(value));
     const loadPublicServices = async () => {
       if (loading) return;
       loading = true;
@@ -737,7 +739,7 @@ export default function App() {
           item.id + ":" + (item.pricePending === true ? "pending" : "ready")
         ).join("|");
 
-        if (supplierProducts.length && (
+        if (supplierProducts.length && accountHasAssignedMarkup && (
           !pricedCatalogRevision ||
           pricedCatalogRevision !== String(result.catalogRevision || "") ||
           statusSignature !== pricedCatalogStatusSignature
@@ -845,12 +847,15 @@ export default function App() {
   }, [profile?.uid]);
 
   const isCustomerCatalogServiceVisible = (service: Service) => service.provider === "alayhamcell"
-    // Supplier products are customer-visible only after the Render pricing endpoint
-    // confirms that this account has an assigned percentage in User Management.
-    ? service.catalogVisible !== false && service.supplierAvailable !== false &&
+    // A customer must have a percentage explicitly assigned in User Management:
+    // either a general percentage or an override for this exact service.
+    // A supplier price response alone must never make an unpriced account visible.
+    ? (profile?.role === "admin" ||
+        Number.isFinite(profile?.customMarkupPercent) ||
+        Number.isFinite(profile?.customServiceMarkupPercents?.[service.id])) &&
+      service.catalogVisible !== false && service.supplierAvailable !== false &&
       service.supplierUnavailable !== true && service.supplierPriceReady === true
     : (service.enabled || service.catalogVisible === true);
-
   const categoryLabel = (category: string) => category;
   const catalogDerivedCategories = useMemo(() => {
     const seen = new Set<string>();

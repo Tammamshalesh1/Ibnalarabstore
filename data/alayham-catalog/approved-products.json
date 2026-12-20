@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T15:43:00.133Z",
+  "updatedAt": "2026-12-20T15:44:18.744Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -501,10 +501,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0007922290155200001",
+      "supplierPrice": 0.0007962794987600001,
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0008714519170720002,
+      "customerPrice": 0.000876,
       "profitPercent": 10,
       "available": true,
       "productType": "amount",
@@ -5034,6 +5034,29 @@
       "qtyValues": {
         "min": "10000",
         "max": "10000000"
+      }
+    },
+    {
+      "id": "6059",
+      "providerProductId": "6059",
+      "name": "YOPARTI",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.011111568106,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.012223,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
       }
     }
   ]

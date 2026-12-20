@@ -2942,6 +2942,94 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
   }
 }
 
+
+let alayhamCatalogDiscoveryTimer = null;
+let alayhamCatalogDiscoveryInitialTimer = null;
+let alayhamCatalogDiscoveryRunning = false;
+
+function normalizeAlayhamDraftProduct(item) {
+  const id = supplierProductId(item);
+  const supplierPrice = item?.price ?? item?.supplierPrice ?? item?.supplier_price;
+  const name = String(item?.name ?? item?.title ?? item?.product_name ?? "").trim();
+  if (!id || !name || supplierPrice === undefined || supplierPrice === null || String(supplierPrice).trim() === "") return null;
+  const rawImage = String(item?.imageUrl ?? item?.image_url ?? item?.image ?? item?.photo_url ?? "");
+  const baseRaw = item?.base_price ?? item?.basePrice;
+  const basePrice = baseRaw === undefined || baseRaw === null || baseRaw === "" ? null : Number(baseRaw);
+  return {
+    id,
+    providerProductId: id,
+    name: name.slice(0, 180),
+    nameAr: String(item?.nameAr ?? item?.name_ar ?? "").slice(0, 180),
+    category: String(item?.category_name ?? item?.categor_name ?? item?.category ?? item?.categoryName ?? "بدون قسم").slice(0, 120) || "بدون قسم",
+    imageUrl: /^https:\/\//i.test(rawImage) ? rawImage.slice(0, 2048) : "",
+    supplierPrice,
+    ...(Number.isFinite(basePrice) && basePrice >= 0 && basePrice <= 100000000 ? { basePrice } : {}),
+    currency: "TRY",
+    available: !(
+      item?.available === false || item?.available === 0 || item?.available === "0" ||
+      item?.available === "false" || String(item?.status || "").toLowerCase() === "unavailable"
+    ),
+    productType: String(item?.product_type ?? item?.productType ?? "").slice(0, 40),
+    parentId: String(item?.parent_id ?? item?.parentId ?? "").slice(0, 120),
+    params: item?.params ?? null,
+    qtyValues: item?.qty_values ?? item?.qtyValues ?? null
+  };
+}
+
+async function discoverAndQueueNewAlayhamProducts() {
+  if (alayhamCatalogDiscoveryRunning || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  alayhamCatalogDiscoveryRunning = true;
+  try {
+    const [approved, draft, supplierResponse] = await Promise.all([
+      readCatalogFile("approved"),
+      readCatalogFile("draft"),
+      alayhamGet("/client/api/products")
+    ]);
+    const supplierProducts = extractAlayhamProductRows(supplierResponse);
+    if (!supplierProducts || supplierProducts.length > 10000) {
+      throw new Error("Supplier catalog response was invalid or exceeded the safety limit.");
+    }
+    const candidates = findNewSupplierProducts(
+      [...approved.payload.products, ...draft.payload.products],
+      supplierProducts
+    );
+    if (!candidates.length) return;
+    const additions = [];
+    for (const source of candidates) {
+      const product = normalizeAlayhamDraftProduct(source);
+      if (!product) continue;
+      const candidatePayload = {
+        schemaVersion: 1, provider: "alayhamcell",
+        updatedAt: new Date().toISOString(), products: [product]
+      };
+      if (validateCatalogPayload("draft", candidatePayload)) additions.push(product);
+    }
+    if (!additions.length) return;
+    const payload = {
+      schemaVersion: 1,
+      provider: "alayhamcell",
+      updatedAt: new Date().toISOString(),
+      products: [...draft.payload.products, ...additions]
+    };
+    if (!validateCatalogPayload("draft", payload)) {
+      throw new Error("New supplier products did not pass draft-list validation; no products were queued.");
+    }
+    await writeCatalogFile("draft", payload, draft.sha);
+    console.info("ALAYHAM_NEW_PRODUCTS_QUEUED", JSON.stringify({
+      discovered: candidates.length,
+      queued: additions.length,
+      reviewOnly: true,
+      approvedChanged: false,
+      published: false,
+      firestoreAccess: false
+    }));
+  } catch (err) {
+    console.warn("AlayhamCell automatic new-product discovery failed:", err.statusCode || err.code || err.name || "Error");
+  } finally {
+    alayhamCatalogDiscoveryRunning = false;
+  }
+}
+
 async function monitorApprovedAlayhamPrices() {
   if (approvedPriceMonitorRunning || !process.env.ALAYHAMCELL_API_TOKEN) return;
   approvedPriceMonitorRunning = true;
@@ -3033,8 +3121,18 @@ function startApprovedAlayhamPriceMonitor() {
   approvedPriceMonitorTimer = setInterval(() => {
     monitorApprovedAlayhamPrices().catch(err => console.warn("Scheduled approved price monitor failed:", err.code || err.name));
   }, ALAYHAM_PRICE_MONITOR_INTERVAL_MS);
+  // Newly listed supplier products are staged in the review file only. They are
+  // never copied into the approved allowlist or customer cache by this job.
+  alayhamCatalogDiscoveryInitialTimer = setTimeout(() => {
+    discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Initial new-product discovery failed:", err.code || err.name));
+  }, 30000);
+  alayhamCatalogDiscoveryTimer = setInterval(() => {
+    discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Scheduled new-product discovery failed:", err.code || err.name));
+  }, 5 * 60 * 1000);
   if (typeof approvedPriceMonitorInitialTimer.unref === "function") approvedPriceMonitorInitialTimer.unref();
   if (typeof approvedPriceMonitorTimer.unref === "function") approvedPriceMonitorTimer.unref();
+  if (typeof alayhamCatalogDiscoveryInitialTimer.unref === "function") alayhamCatalogDiscoveryInitialTimer.unref();
+  if (typeof alayhamCatalogDiscoveryTimer.unref === "function") alayhamCatalogDiscoveryTimer.unref();
 }
 
 // The legacy Firestore catalog sync has been removed. Approved JSON price monitoring is separate.

@@ -7,7 +7,7 @@ const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog-discovery");
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
-const { extractAlayhamBalance } = require("./alayham-balance.cjs");
+const { extractAlayhamBalance, extractAlayhamAccountName } = require("./alayham-balance.cjs");
 const { parseSupplierJson } = require("./supplier-json.cjs");
 const pricingCorePromise = import("./shared/pricing-core.mjs");
 const decimalMathPromise = import("./shared/decimal-math.mjs");
@@ -54,6 +54,13 @@ const sendPushToAll = createSendPushToAll({ db, admin });
 const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+
+// Supplier account data is cached in Render memory. Webhook payloads are signals only;
+// every displayed balance is re-read from the supplier's authenticated profile API.
+const alayhamAccountStreams = new Set();
+let alayhamAccountSnapshot = null;
+let alayhamAccountRefreshPending = null;
+let alayhamAccountLastRefreshAt = 0;
 
 // Serve catalog artwork directly from this Render service, not Firebase Storage/Firestore.
 app.use("/store-assets", express.static(path.join(__dirname, "public", "images"), {
@@ -235,9 +242,26 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
     return res.status(400).json({ ok: false, error: "Expected a JSON object." });
   }
   const externalId = String(body.orderId ?? body.order_id ?? body.id ?? "").trim();
+  if (!externalId) {
+    if (!process.env.ALAYHAMCELL_API_TOKEN) {
+      return res.status(503).json({ ok: false, error: "Supplier account verification is unavailable." });
+    }
+    try {
+      const account = await refreshAlayhamAccountSnapshot();
+      return res.status(200).json({ ok: true, received: true, balanceRefreshed: true, updatedAt: account.updatedAt });
+    } catch (err) {
+      console.warn("AlayhamCell balance webhook refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"));
+      return res.status(503).json({ ok: false, error: "Supplier balance could not be refreshed; retry later." });
+    }
+  }
   if (!/^ID_[A-Za-z0-9_-]{4,170}$/i.test(externalId)) {
     return res.status(400).json({ ok: false, error: "Invalid supplier order ID." });
   }
+  // Existing order callbacks also wake the balance display; order settlement below
+  // remains unchanged and continues to verify the order against the supplier API.
+  void refreshAlayhamAccountSnapshot().catch(err =>
+    console.warn("AlayhamCell order-webhook balance refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"))
+  );
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) {
     return res.status(503).json({ ok: false, error: "Supplier status verification is unavailable." });
   }
@@ -859,6 +883,9 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
     let applied;
     try {
       applied = await applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplierOrderId);
+      void refreshAlayhamAccountSnapshot().catch(err =>
+        console.warn("AlayhamCell post-order balance refresh failed:", err.code || err.name || "Error")
+      );
     } catch (err) {
       console.error("ALAYHAMCELL_ORDER_DISPATCH_STATUS_PERSIST_FAILED", {
         orderId,
@@ -1669,6 +1696,46 @@ function resolveAlayhamSupplierCurrency(profile, products = []) {
   return { currency: "", source: "unavailable" };
 }
 
+function broadcastAlayhamAccountSnapshot(snapshot) {
+  const message = "data: " + JSON.stringify(snapshot) + "\n\n";
+  for (const response of alayhamAccountStreams) {
+    try { response.write(message); }
+    catch (_) { alayhamAccountStreams.delete(response); }
+  }
+}
+
+async function refreshAlayhamAccountSnapshot() {
+  if (alayhamAccountRefreshPending) return alayhamAccountRefreshPending;
+  if (alayhamAccountSnapshot && Date.now() - alayhamAccountLastRefreshAt < 1200) return alayhamAccountSnapshot;
+  const pending = (async () => {
+    const profile = await alayhamGet("/client/api/profile");
+    const balance = extractAlayhamBalance(profile);
+    if (balance === null) {
+      const error = new Error("Supplier profile did not contain a valid account balance.");
+      error.code = "ALAYHAM_BALANCE_UNAVAILABLE";
+      throw error;
+    }
+    const next = {
+      name: extractAlayhamAccountName(profile),
+      balance,
+      currency: extractAlayhamSupplierCurrency(profile) || normalizeAlayhamCurrency(process.env.ALAYHAMCELL_CURRENCY) || "TRY",
+      updatedAt: new Date().toISOString()
+    };
+    const previous = alayhamAccountSnapshot;
+    alayhamAccountLastRefreshAt = Date.now();
+    if (!previous || previous.name !== next.name || previous.balance !== next.balance || previous.currency !== next.currency) {
+      alayhamAccountSnapshot = next;
+      broadcastAlayhamAccountSnapshot(next);
+    } else {
+      alayhamAccountSnapshot = { ...previous, updatedAt: next.updatedAt };
+    }
+    return alayhamAccountSnapshot;
+  })();
+  alayhamAccountRefreshPending = pending;
+  try { return await pending; }
+  finally { if (alayhamAccountRefreshPending === pending) alayhamAccountRefreshPending = null; }
+}
+
 function handleAlayhamError(res, err) {
   const status = Number(err.statusCode) || (err.name === "AbortError" ? 504 : 502);
   console.error("AlayhamCell read request failed:", status, err.name || "Error");
@@ -1731,6 +1798,40 @@ app.get("/api/admin/alayhamcell/diagnostics/github-read", requireAlayhamCatalogA
       code: err.code || "GITHUB_READ_FAILED",
       error: err.message || "تعذر التحقق من وصول الخادم إلى ملف الكتالوج الخاص."
     });
+  }
+});
+
+app.get("/api/admin/alayhamcell/account", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const account = await refreshAlayhamAccountSnapshot();
+    return res.status(200).json({ ok: true, data: account, source: "authenticated-supplier-profile", firestoreAccess: false });
+  } catch (err) {
+    console.warn("AlayhamCell account profile read failed:", err.code || err.name || "Error");
+    return res.status(502).json({ ok: false, error: "تعذر قراءة اسم الحساب ورصيده من حساب المورد." });
+  }
+});
+
+app.get("/api/admin/alayhamcell/account/events", requireAlayhamCatalogAdmin, async (_req, res) => {
+  try {
+    const account = await refreshAlayhamAccountSnapshot();
+    res.status(200);
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+    alayhamAccountStreams.add(res);
+    res.write("data: " + JSON.stringify(account) + "\n\n");
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) res.write(": keep-alive\n\n");
+    }, 25000);
+    res.on("close", () => {
+      clearInterval(heartbeat);
+      alayhamAccountStreams.delete(res);
+    });
+  } catch (err) {
+    console.warn("AlayhamCell account event stream failed:", err.code || err.name || "Error");
+    if (!res.headersSent) res.status(502).json({ ok: false, error: "تعذر فتح تحديثات رصيد المورد." });
+    else res.end();
   }
 });
 

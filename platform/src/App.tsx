@@ -1,5 +1,4 @@
 import { planOrderSettlement } from "../../shared/order-lifecycle.mjs";
-import { calculateOrderPricing, calculateServicePackagePrice } from "../../shared/pricing-core.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
@@ -11,7 +10,7 @@ import ApprovedAlayhamCatalog from "./ApprovedAlayhamCatalog";
 import StoreCategoryManagement from "./StoreCategoryManagement";
 import {
   addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction, writeBatch
+  serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction
 } from "firebase/firestore";
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number>; customMarkupPercent?: number; customServiceMarkupPercents?: Record<string, number> };
@@ -19,7 +18,7 @@ type Profile = { uid: string; accountNumber?: number; email: string; displayName
 // Artwork is generated locally; no remote image catalog is fetched.
 
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean; pricePending?: boolean; supplierPriceReady?: boolean };
-type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; supplierReply?: string[]; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
+type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; supplierProductId?: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; supplierReply?: string[]; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; receiptImageDataUrl?: string; walletDepositRate?: { usdFrom: number; usdToTry: number; sypFrom: number; sypToTry: number }; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; serviceName?: string; displayId?: number | string; balanceBefore?: number; balanceAfter?: number; debtBefore?: number; debtAfter?: number; amountAppliedToDebt?: number; relatedRequestId?: string; relatedOrderId?: string; createdAt?: any };
@@ -954,14 +953,7 @@ export default function App() {
     return results.slice(0, 60);
   }, [globalSearch, services, profile, walletUsers, orders, depositRequests]);
 
-  const adminModalService = useMemo(() => services.find(service => service.id === adminServiceModalId), [services, adminServiceModalId]);
-
-  const getEffectiveUserServicePrice = (service: Service, pricingProfile: Profile | null | undefined = profile) => {
-    // Supplier-backed prices are already resolved privately by Render for this
-    // authenticated customer. Never derive or expose supplier cost in the browser.
-    if (service.provider === "alayhamcell") return Number(service.price);
-    return calculateServicePackagePrice({ service, profile: pricingProfile, serviceId: service.id });
-  };
+  const getEffectiveUserServicePrice = (service: Service) => Number(service.price);
   const chosen = useMemo(() => {
     const service = services.find(s => s.id === selected);
     return service ? { ...service, price: getEffectiveUserServicePrice(service) } : undefined;
@@ -1277,10 +1269,10 @@ export default function App() {
     e.preventDefault();
     if (!user) { setError("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً."); return; }
     if (!chosen) { setError("اختر خدمة أولاً قبل إرسال الطلب."); return; }
-    if (chosen.provider === "alayhamcell" && chosen.supplierPriceReady !== true) { setError("سعر الخدمة قيد التحقق؛ لا يمكن إرسال الطلب حالياً."); return; }
+    if (chosen.provider !== "alayhamcell") { setError("الشراء متاح فقط للخدمات الموجودة في الكتالوج المعتمد."); return; }
+    if (chosen.supplierPriceReady !== true) { setError("سعر الخدمة قيد التحقق؛ لا يمكن إرسال الطلب حالياً."); return; }
     const submittedTarget = target.trim();
     const submittedSupplierParams = { ...supplierParamValues };
-    let targetValue = submittedTarget;
     const isCustomAmount = chosen.allowCustomAmount === true;
     const qty = isCustomAmount ? 1 : Number(quantity);
     const requestedAmount = Number(billingAmount);
@@ -1289,7 +1281,7 @@ export default function App() {
     }
     // Validate supplier quantity options before closing the checkout modal or
     // contacting the order endpoint. The server repeats this check as authority.
-    if (chosen.provider === "alayhamcell" && !isCustomAmount) {
+    if (!isCustomAmount) {
       const qtyOptions = chosen.supplierQtyValues;
       if (Array.isArray(qtyOptions)) {
         const options = qtyOptions.map((value: any) => Number(value));
@@ -1311,8 +1303,7 @@ export default function App() {
         return;
       }
     }
-    if (!targetValue && chosen.provider !== "alayhamcell") { setError("أدخل رقم الهاتف أو رقم الاشتراك/الفاتورة أو تفاصيل الطلب."); return; }
-    if (chosen.provider === "alayhamcell") {
+    {
       const requiredSupplierParams = Array.isArray(chosen.supplierParams)
         ? chosen.supplierParams.map(value => String(value).trim()).filter(Boolean)
         : [];
@@ -1352,7 +1343,7 @@ export default function App() {
     setCustomerPage("orders");
     setNotice("جار تنفيد الطلب يا غالي");
     try {
-      if (chosen.provider === "alayhamcell") {
+      {
         orderStage = "إرسال طلب شراء آمن إلى Render";
         const requestFingerprint = JSON.stringify({
           uid: user.uid, serviceId: chosen.id, quantity: qty, amount: isCustomAmount ? requestedAmount : null,
@@ -1421,163 +1412,6 @@ export default function App() {
              result.supplierStatus === "wait" ? "بانتظار تأكيد المورد" : "قيد التحقق من المورد") +
             ". لن يُعاد إرسال عملية الشراء عند انقطاع الاتصال.");
         return;
-      }
-      // اقرأ أحدث نسخة من مستند الخدمة وملف العميل لتجنب إرسال بيانات قديمة من الواجهة.
-      orderStage = "قراءة بيانات الخدمة وملف العميل";
-      const [serviceSnap, userSnap] = await Promise.all([
-        getDoc(doc(db, "services", chosen.id)),
-        getDoc(doc(db, "users", user.uid))
-      ]);
-      if (!serviceSnap.exists()) throw new Error("الخدمة لم تعد موجودة في قاعدة البيانات. حدّث الصفحة واختر خدمة أخرى.");
-      if (!userSnap.exists()) throw new Error("ملف العميل غير موجود في Firestore. سجّل الخروج ثم الدخول، وإذا استمرت المشكلة أخبر الإدارة.");
-      const serviceData = serviceSnap.data();
-      const userData = userSnap.data();
-      if (serviceData.enabled !== true) throw new Error("هذه الخدمة غير مفعّلة حالياً.");
-      if (serviceData.provider === "alayhamcell" && (serviceData.supplierAvailable !== true || serviceData.supplierOrderable !== true || serviceData.supplierUnavailable === true)) {
-        throw new Error("الخدمة غير متاحة حالياً لدى المورد. حدّث الصفحة واختر خدمة متاحة.");
-      }
-      const supplierParams = Array.isArray(serviceData.supplierParams) ? serviceData.supplierParams.map((value: any) => String(value).trim()).filter(Boolean) : [];
-      if (supplierParams.length) {
-        const missing = supplierParams.find((key: string) => !String(submittedSupplierParams[key] || "").trim());
-        if (missing) throw new Error("أدخل البيانات المطلوبة: " + missing);
-        targetValue = supplierParams.map((key: string) => key + ": " + String(submittedSupplierParams[key]).trim()).join(" | ");
-      } else if (serviceData.provider === "alayhamcell") {
-        targetValue = submittedTarget || "لا يتطلب بيانات إضافية";
-      }
-      if (!targetValue) throw new Error("أدخل البيانات المطلوبة للخدمة.");
-      if (targetValue.length > 2000) throw new Error("البيانات المدخلة طويلة جداً؛ اختصرها إلى 2000 حرف.");
-      const supplierQtyValues = serviceData.supplierQtyValues;
-      if (Array.isArray(supplierQtyValues)) {
-        const options = supplierQtyValues.map((value: any) => Number(value));
-        if (!options.includes(qty)) throw new Error("اختر كمية من الخيارات المتاحة لهذه الخدمة.");
-      } else if (supplierQtyValues && typeof supplierQtyValues === "object") {
-        const min = Number(supplierQtyValues.min ?? 1), max = Number(supplierQtyValues.max ?? min);
-        if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || qty < min || qty > max) throw new Error("الكمية يجب أن تكون بين " + min + " و" + max + ".");
-      } else if (qty !== 1) {
-        throw new Error("هذه الخدمة لا تقبل إلا كمية واحدة.");
-      }
-      // Firestore Rules تقارن القيم الخام المخزنة، لذلك لا نحول النصوص إلى أرقام بصمت.
-      const rawPackageQuantity = serviceData.packageQuantity ?? 1;
-      const rawServicePrice = serviceData.price;
-      if (typeof rawPackageQuantity !== "number" || !Number.isSafeInteger(rawPackageQuantity)) {
-        throw new Error("قيمة كمية الباقة في قاعدة البيانات ليست رقماً صحيحاً. افتح الخدمة من لوحة الإدارة واضغط تعديل ثم حفظ لتصحيحها.");
-      }
-      if (typeof rawServicePrice !== "number" || !Number.isFinite(rawServicePrice) || rawServicePrice <= 0) {
-        throw new Error("سعر الخدمة العام في قاعدة البيانات ليس رقماً صالحاً. افتح الخدمة من لوحة الإدارة واضغط تعديل ثم حفظ لتصحيحه.");
-      }
-      if (typeof serviceData.currency !== "string" || !serviceData.currency.trim()) throw new Error("عملة الخدمة غير محددة.");
-      const currency = serviceData.currency;
-      const customAmountService = serviceData.allowCustomAmount === true;
-      const pricing = calculateOrderPricing({
-        service: { ...serviceData, id: chosen.id, price: rawServicePrice as number, packageQuantity: rawPackageQuantity as number },
-        profile: userData,
-        serviceId: chosen.id,
-        quantity: qty,
-        requestedAmount: isCustomAmount ? requestedAmount : null
-      });
-      const packageQuantity = pricing.packageQuantity;
-      const unitPrice = pricing.unitPrice;
-      const serviceFee = pricing.serviceFee;
-      const total = pricing.total;
-
-      orderStage = "حجز المبلغ وحفظ الطلب بمعاملة ذرية";
-      const orderRef = doc(collection(db, "orders"));
-      await runTransaction(db, async tx => {
-        const walletRef = doc(db, "wallets", user.uid);
-        const counterRef = doc(db, "counters", "orders");
-        const walletSnap = await tx.get(walletRef);
-        const counterSnap = await tx.get(counterRef);
-        const displayId = (counterSnap.exists() ? Number(counterSnap.data().value) : 499) + 1;
-        if (!walletSnap.exists()) throw new Error("لا توجد محفظة مفعّلة لهذا الحساب. تواصل مع الإدارة لتفعيل المحفظة.");
-        const wallet = walletSnap.data();
-        const currencyBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-        const reservedBalances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-        const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-        let paymentCurrency = currency;
-        let paymentTotal = total;
-        const walletType = wallet.walletType || "prepaid";
-        const reservedFor = (code: string) => Number(reservedBalances[code] || 0);
-        const rateSnapshot = async () => {
-          const snap = await tx.get(doc(db, "settings", "exchangeRates"));
-          const data = snap.exists() ? snap.data() : {};
-          if (!Number.isFinite(Number(data.usdToTry)) || Number(data.usdToTry) <= 0 || !Number.isFinite(Number(data.usdToSyp)) || Number(data.usdToSyp) <= 0) {
-            throw new Error("لا يمكن الدفع بعملة مختلفة حالياً؛ على الإدارة ضبط أسعار الصرف أولاً.");
-          }
-          return { usdToTry: Number(data.usdToTry), usdToSyp: Number(data.usdToSyp) };
-        };
-        if (walletType === "prepaid") {
-          const reservedBefore = reservedFor(currency);
-          if (!Number.isFinite(reservedBefore) || reservedBefore < 0) throw new Error("بيانات المبالغ المحجوزة في المحفظة غير سليمة. تواصل مع الإدارة.");
-          const available = Number(currencyBalances[currency] || 0) - reservedBefore;
-          if (!Number.isFinite(available)) throw new Error("بيانات رصيد المحفظة غير سليمة.");
-          if (available + 0.000001 < total) {
-            const rates = await rateSnapshot();
-            const candidates = ["USD", "TRY", "SYP"].filter(code => code !== currency);
-            const alternative = candidates.map(code => ({ code, amount: convertWalletCurrencyAmount(total, currency, code, rates) }))
-              .find(item => item.amount !== null && Number(currencyBalances[item.code] || 0) - reservedFor(item.code) + 0.000001 >= Number(item.amount));
-            if (!alternative) {
-              throw new Error("رصيدك غير كافٍ بالعملة المطلوبة أو العملات المتاحة. المطلوب: " + money(total, currency) + "، المتاح: " + money(Math.max(0, available), currency) + "، ويمكن الدفع بعملة أخرى عند توفر رصيد وسعر صرف معتمد.");
-            }
-            paymentCurrency = alternative.code;
-            paymentTotal = Number(alternative.amount);
-          }
-        } else if (walletType === "postpaid") {
-          const limitCurrency = String(wallet.creditLimitCurrency || "TRY");
-          const limit = Number(wallet.creditLimit || 0);
-          const reservedBefore = reservedFor(limitCurrency);
-          if (!Number.isFinite(reservedBefore) || reservedBefore < 0) throw new Error("بيانات المبالغ المحجوزة في المحفظة غير سليمة.");
-          if (limitCurrency !== currency) {
-            const rates = await rateSnapshot();
-            const converted = convertWalletCurrencyAmount(total, currency, limitCurrency, rates);
-            if (converted === null) throw new Error("تعذر تحويل مبلغ الطلب إلى عملة الحد الائتماني.");
-            paymentCurrency = limitCurrency;
-            paymentTotal = converted;
-          }
-          const creditAvailable = limit - Number(debts[limitCurrency] || 0) - reservedBefore;
-          if (!Number.isFinite(creditAvailable) || creditAvailable + 0.000001 < paymentTotal) throw new Error("الحد الائتماني المتاح غير كافٍ بعد احتساب الطلبات المحجوزة.");
-        } else {
-          throw new Error("نوع المحفظة غير معروف. أوقفنا الطلب لحماية الرصيد.");
-        }
-        const paymentFactor = paymentTotal / total;
-        reservedBalances[paymentCurrency] = reservedFor(paymentCurrency) + paymentTotal;
-        tx.update(walletRef, { reservedBalances, lastReservationOrderId: orderRef.id, updatedAt: serverTimestamp() });
-        tx.set(counterRef, { value: displayId, updatedAt: serverTimestamp() });
-        tx.set(doc(db, "counterMetadata", "orders"), { lastDocumentId: orderRef.id, updatedAt: serverTimestamp() });
-        tx.set(orderRef, {
-          displayId,
-          userId: user.uid,
-          customerEmail: (user.email ?? "").slice(0, 254),
-          customerName: String(userData.displayName || userData.customerName || "").slice(0, 160),
-          serviceId: chosen.id,
-          serviceName: String(serviceData.name ?? chosen.name),
-          target: targetValue,
-          quantity: qty,
-          packageQuantity,
-          unitPrice: unitPrice * paymentFactor,
-          serviceFee: serviceFee * paymentFactor,
-          ...(customAmountService ? { baseAmount: requestedAmount } : {}),
-          amount: paymentTotal,
-          reservedAmount: paymentTotal,
-          serviceAmount: total,
-          serviceCurrency: currency,
-          exchangeRate: paymentFactor,
-          reservationStatus: "held",
-          fulfillment: "manual",
-          currency: paymentCurrency,
-          estimatedTime: String(serviceData.estimatedTime || ""),
-          refundPolicy: String(serviceData.refundPolicy || ""),
-          status: "pending",
-          createdAt: serverTimestamp()
-        });
-      });
-      try {
-        await sendNotificationEvent(user, "order", { orderId: orderRef.id });
-      } catch (notificationError) {
-        console.warn("تعذر إرسال إشعار طلب الشحن إلى تيليجرام:", notificationError);
-      }
-      setTarget(""); setSupplierParamValues({}); setQuantity("1"); setBillingAmount(""); setSelected(""); setOrderModalOpen(false); setActiveCategory("");
-      setCustomerPage("orders");
-      setNotice("تم إرسال طلبك وحفظه بنجاح. الطلب بانتظار مراجعة الإدارة والتنفيذ اليدوي؛ لم يتم إرسال طلب شراء آلي إلى المورد.");
     } catch (e) {
       const err = e as { code?: string; message?: string };
       const code = err?.code ? String(err.code) : "validation";
@@ -2185,7 +2019,7 @@ export default function App() {
         <div className="admin-order-filter-row admin-order-source-row">{[["all","الكل"],["manual","يدوي"],["api","API"]].map(([value,label])=><button type="button" key={value} className={orderSourceFilter===value?"active":""} onClick={()=>setOrderSourceFilter(value)}><span>{value==="all"?orders.length:orders.filter(o=>(o.fulfillment==="api"?"api":"manual")===value).length}</span>{label}</button>)}</div>
         <div className="admin-orders-total"><strong>إجمالي المعروض: {(["TRY","USD","SYP"] as const).filter(currency=>adminOrdersFiltered.some(o=>o.currency===currency)).map(currency=>money(adminOrdersFiltered.filter(o=>o.currency===currency).reduce((sum,o)=>sum+Number(o.amount||0),0),currency)).join(" · ") || "0"}</strong><button type="button" onClick={exportOrdersCsv} disabled={!adminOrdersFiltered.length}>تصدير Excel</button></div>
         <p className="muted admin-orders-count">عرض {adminOrdersFiltered.length} من أصل {orders.length} طلب · الأوقات بتوقيت إسطنبول</p>
-        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{(() => { const supplierProductId = services.find(service => service.id === o.serviceId)?.supplierProductId; return supplierProductId ? <p className="muted">معرّف المنتج لدى المورد: {supplierProductId}</p> : null; })()}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · معامل التحويل: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}<p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div>{o.status === "processing" ? <select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select> : <span className="muted" aria-label="حالة نهائية غير قابلة للتعديل">{statusName[o.status] ?? o.status} · نهائي</span>}</article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
+        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{o.supplierProductId && <p className="muted">معرّف المنتج لدى المورد: {o.supplierProductId}</p>}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {money(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {money(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · معامل التحويل: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}<p className="muted">نوع التنفيذ: {o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div>{o.status === "processing" ? <select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="processing">قيد التنفيذ</option><option value="completed">مكتمل</option><option value="rejected">مرفوض</option></select> : <span className="muted" aria-label="حالة نهائية غير قابلة للتعديل">{statusName[o.status] ?? o.status} · نهائي</span>}</article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p>{r.receiptImageDataUrl && <a className="deposit-receipt-link" href={r.receiptImageDataUrl} target="_blank" rel="noreferrer"><img className="deposit-receipt-thumbnail" src={r.receiptImageDataUrl} alt="Transfer receipt" />{String.fromCharCode(0x0639,0x0631,0x0636,0x0020,0x0635,0x0648,0x0631,0x0629,0x0020,0x0627,0x0644,0x0625,0x0634,0x0639,0x0627,0x0631)}</a>}<p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}

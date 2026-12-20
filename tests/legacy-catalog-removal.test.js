@@ -36,10 +36,11 @@ test("Render serves and purchases only from the approved private JSON file", () 
 });
 
 test("Firestore and Cloud Functions no longer contain legacy service catalog paths", () => {
-  for (const legacy of ["match /services/{serviceId}", "supplierCatalogStaging", "catalogControl", "orderPricingIsValid", "validServiceDocument"]) {
+  for (const legacy of ["match /services/{serviceId}", "supplierCatalogStaging", "orderPricingIsValid", "validServiceDocument"]) {
     assert.equal(rules.includes(legacy), false, "legacy Firestore rule remains: " + legacy);
   }
   assert.ok(rules.includes("allow create: if false;"));
+  assert.ok(rules.includes('settingId != "catalogControl"'));
   assert.equal(functions.includes("adminSetUserServicePrice"), false);
   assert.equal(functions.includes('collection("services")'), false);
 });

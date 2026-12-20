@@ -136,6 +136,15 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     await seedCustomer(customer, 5000);
     await testDb.collection("users").doc(customer.uid).update({ customMarkupPercent: 20 });
 
+    const catalogResponse = await fetch(baseUrl + "/api/store/services");
+    const catalogResult = await catalogResponse.json();
+    assert.equal(catalogResponse.status, 200);
+    assert.equal(catalogResult.ok, true);
+    const publicMainProduct = catalogResult.data.find(item => item.id === serviceIds.main);
+    assert.ok(publicMainProduct, "approved JSON product should be served to the storefront");
+    assert.equal("supplierProductId" in publicMainProduct, false);
+    assert.equal("supplierPrice" in publicMainProduct, false);
+
     const unauthenticated = await fetch(baseUrl + "/api/store/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

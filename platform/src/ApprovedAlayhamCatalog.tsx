@@ -22,9 +22,16 @@ type CatalogProduct = {
 const API = "https://ibnalarabstore-telegram.onrender.com/api/admin/alayhamcell/";
 const PAGE_SIZE = 15;
 
+function supplierPriceValue(item: RawProduct): unknown {
+  for (const key of ["price", "supplierPrice", "supplier_price"]) {
+    const value = item[key];
+    if (value !== undefined && value !== null && String(value).trim() !== "") return value;
+  }
+  return undefined;
+}
+
 function hasPrice(item: RawProduct): boolean {
-  const value = item.price ?? item.supplierPrice ?? item.supplier_price;
-  return value !== undefined && value !== null && String(value).trim() !== "";
+  return supplierPriceValue(item) !== undefined;
 }
 
 function parseProducts(payload: unknown): CatalogProduct[] {
@@ -35,7 +42,7 @@ function parseProducts(payload: unknown): CatalogProduct[] {
     : Array.isArray(data?.items) ? data.items : [];
   return rows.map((item: RawProduct, index: number) => {
     const id = String(item.id ?? item.providerProductId ?? item.provider_product_id ?? item.product_id ?? "").trim();
-    const price = item.price ?? item.supplierPrice ?? item.supplier_price;
+    const price = supplierPriceValue(item);
     const base = item.base_price ?? item.basePrice;
     return {
       id: id || "missing-" + index,
@@ -80,9 +87,6 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
 
   const categories = useMemo(() => Array.from(new Set(products.map(p => p.category))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })), [products]);
   const categoryProducts = useMemo(() => sortProducts(products.filter(p => !category || p.category === category)), [products, category]);
-  const totalPages = Math.max(1, Math.ceil(categoryProducts.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pageProducts = categoryProducts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   async function request(kind: "draft" | "approved" | "publish", method: "GET" | "PUT" | "POST", payload?: unknown) {
     if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");

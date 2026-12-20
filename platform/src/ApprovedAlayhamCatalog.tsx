@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { calculateCatalogPrice, isValidCatalogSupplierPrice } from "../../shared/pricing-core.mjs";
+import { isValidCatalogSupplierPrice } from "../../shared/pricing-core.mjs";
 
 type RawProduct = Record<string, unknown>;
 type SupplierAccountSnapshot = { name: string | null; balance: string; currency: string; updatedAt: string };
@@ -80,7 +80,6 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   const [pageByCategory, setPageByCategory] = useState<Record<string, number>>({});
   const [reviewPage, setReviewPage] = useState(1);
   const [view, setView] = useState<"supplier" | "review" | "approved">("supplier");
-  const [profitPercent, setProfitPercent] = useState("20");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -234,10 +233,6 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
   async function saveApprovedSelection() {
     const chosen = reviewProducts.filter(p => reviewSelectedIds.includes(p.id));
     if (!chosen.length) { setError("حدد المنتجات التي تريد حفظها في قائمة المنتجات المعتمدة."); return; }
-    const percent = Number(profitPercent);
-    if (!Number.isFinite(percent) || percent < 0 || percent > 500 || profitPercent.trim() === "") {
-      setError("أدخل نسبة ربح صحيحة بين 0 و500 بالمئة."); return;
-    }
     const invalid = chosen.filter(p => !p.available || !p.name || !isValidCatalogSupplierPrice(Number(p.supplierPrice)) ||
       !["package", "amount", "specificpackage"].includes(p.productType.toLowerCase()));
     if (invalid.length) {
@@ -251,11 +246,10 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       const merged = Array.isArray(currentPayload.products) ? [...currentPayload.products] : [];
       const indexById = new Map(merged.map((p: any, i: number) => [String(p.id), i]));
       for (const p of chosen) {
-        const customerPrice = calculateCatalogPrice(Number(p.supplierPrice), percent);
         const row = {
           id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
           category: p.category, imageUrl: p.imageUrl, supplierPrice: Number(p.supplierPrice),
-          basePrice: p.basePrice ?? null, currency: "TRY", customerPrice, profitPercent: percent,
+          basePrice: p.basePrice ?? null, currency: "TRY", customerPrice: Number(p.supplierPrice), profitPercent: 0,
           available: true, productType: p.productType, parentId: p.parentId,
           params: p.params, qtyValues: p.qtyValues
         };
@@ -265,7 +259,7 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
       }
       const payload = {
         schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
-        pricing: { mode: "global", globalProfitPercent: percent }, products: merged
+        pricing: { mode: "per_product" }, products: merged
       };
       await request("approved", "PUT", payload);
       const remainingReview = reviewProducts.filter(p => !reviewSelectedIds.includes(p.id));
@@ -373,7 +367,6 @@ export default function ApprovedAlayhamCatalog({ user }: { user: { uid: string; 
           )}
           <button type="button" className="secondary small" disabled={reviewPage >= Math.ceil(reviewProducts.length / PAGE_SIZE)} onClick={() => setReviewPage(v => Math.min(Math.ceil(reviewProducts.length / PAGE_SIZE), v + 1))}>التالية</button>
         </div>}
-        <label>نسبة الربح عند الاعتماد (%)<input type="number" min="0" max="500" step="0.01" value={profitPercent} onChange={e => setProfitPercent(e.target.value)} /></label>
         <button type="button" disabled={loading || reviewSelectedIds.length === 0} onClick={() => void saveApprovedSelection()}>حفظ في قائمة المنتجات المعتمدة ({reviewSelectedIds.length})</button>
       </>}
 

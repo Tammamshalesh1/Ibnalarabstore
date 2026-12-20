@@ -1145,9 +1145,6 @@ app.post("/api/notifications/deposit", async (req, res) => {
 
 app.post("/api/store/prices", requireStoreCustomer, async (req, res) => {
   try {
-    if (!APPROVED_CATALOG_MODE_ENABLED) {
-      return res.status(503).json({ ok: false, error: "تسعير خدمات المورد للمستخدم يتطلب تفعيل الكتالوج المعتمد على الخادم." });
-    }
     const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
     const { calculateServicePackagePrice } = await pricingCorePromise;
     const prices = {};
@@ -1188,17 +1185,14 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
   let approvedCatalogEntry = null;
   let approvedCatalogRevision = null;
   let approvedCatalogLookupError = null;
-  if (APPROVED_CATALOG_MODE_ENABLED) {
-    try {
-      const snapshot = await getApprovedCatalogSnapshot();
-      approvedCatalogEntry = snapshot.services.find(item => item.id === serviceId) || null;
-      approvedCatalogRevision = snapshot.revision;
-    } catch (err) {
-      // Keep the transaction's idempotency check first: a retry of an existing
-      // order must still return its stored result even if GitHub is temporarily down.
-      approvedCatalogLookupError = err;
-      console.warn("Approved catalog order lookup failed:", err.statusCode || err.name || "Error");
-    }
+  try {
+    const snapshot = await getApprovedCatalogSnapshot();
+    approvedCatalogEntry = snapshot.services.find(item => item.id === serviceId) || null;
+    approvedCatalogRevision = snapshot.revision;
+  } catch (err) {
+    // Existing idempotent orders remain readable if GitHub is temporarily unavailable.
+    approvedCatalogLookupError = err;
+    console.warn("Approved catalog order lookup failed:", err.statusCode || err.name || "Error");
   }
   try {
     const prepared = await db.runTransaction(async tx => {
@@ -1208,24 +1202,22 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         if (String(existing.userId) !== uid) throw new Error("هذا المعرّف مرتبط بحساب آخر.");
         return { existing: true, status: existing.status, supplierStatus: existing.supplierStatus || "unknown" };
       }
-      if (APPROVED_CATALOG_MODE_ENABLED && approvedCatalogLookupError) {
+      if (approvedCatalogLookupError) {
         throw new Error("تعذر التحقق من القائمة المعتمدة. لم يتم إنشاء الطلب أو حجز أي مبلغ.");
       }
-      if (APPROVED_CATALOG_MODE_ENABLED && !approvedCatalogEntry) {
+      if (!approvedCatalogEntry) {
         throw new Error("المنتج غير موجود ضمن القائمة المعتمدة أو لم يعد متاحاً.");
       }
-      const serviceRef = db.collection("services").doc(serviceId);
       const userRef = db.collection("users").doc(uid);
       const walletRef = db.collection("wallets").doc(uid);
       const counterRef = db.collection("counters").doc("orders");
-      const serviceRead = approvedCatalogEntry ? Promise.resolve(null) : tx.get(serviceRef);
-      const [serviceSnap, userSnap, walletSnap, counterSnap] = await Promise.all([
-        serviceRead, tx.get(userRef), tx.get(walletRef), tx.get(counterRef)
+      const [userSnap, walletSnap, counterSnap] = await Promise.all([
+        tx.get(userRef), tx.get(walletRef), tx.get(counterRef)
       ]);
-      if ((!approvedCatalogEntry && !serviceSnap.exists) || !userSnap.exists || !walletSnap.exists) throw new Error("بيانات الخدمة أو العميل أو المحفظة غير مكتملة.");
-      const service = approvedCatalogEntry ? approvedCatalogEntry.privateService : serviceSnap.data();
+      if (!userSnap.exists || !walletSnap.exists) throw new Error("بيانات العميل أو المحفظة غير مكتملة.");
+      const service = approvedCatalogEntry.privateService;
       const user = userSnap.data(), wallet = walletSnap.data();
-      if (approvedCatalogEntry && (service.pricePending === true || approvedCatalogPricePendingIds.has(String(service.supplierProductId || "")))) {
+      if (service.pricePending === true || approvedCatalogPricePendingIds.has(String(service.supplierProductId || ""))) {
         throw new Error("تم تعليق هذه الخدمة مؤقتاً حتى التحقق من سعر المورد الجديد. جرّب بعد قليل.");
       }
       if (service.provider !== "alayhamcell" || service.enabled !== true ||
@@ -1298,7 +1290,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       if (decimalCompare(total, supplierCost) < 0) {
         throw new Error("إجمالي العميل أقل من تكلفة المورد الفعلية؛ تم إيقاف الطلب لحماية المتجر.");
       }
-      if (approvedCatalogEntry && decimalCompare(salePrice, service.supplierPrice) < 0) {
+      if (decimalCompare(salePrice, service.supplierPrice) < 0) {
         throw new Error("السعر الخاص بهذا العميل أقل من تكلفة المورد؛ تم إيقاف الطلب لحماية المتجر.");
       }
 
@@ -1990,9 +1982,6 @@ app.delete("/api/admin/alayhamcell/approved/:productId", requireAlayhamCatalogAd
 // Explicit publish action: refreshes the public in-memory snapshot from the approved
 // private GitHub file. This route is allowlist-authenticated and never touches Firestore.
 app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_req, res) => {
-  if (!APPROVED_CATALOG_MODE_ENABLED) {
-    return res.status(503).json({ ok: false, error: "نشر كتالوج العملاء غير مفعّل على الخادم حالياً." });
-  }
   try {
     // Read and validate the replacement before touching the last-known-good cache.
     // A GitHub outage or an empty file must never hide a catalog already being served.
@@ -2851,7 +2840,7 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
 }
 
 async function monitorApprovedAlayhamPrices() {
-  if (approvedPriceMonitorRunning || !APPROVED_CATALOG_MODE_ENABLED || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  if (approvedPriceMonitorRunning || !process.env.ALAYHAMCELL_API_TOKEN) return;
   approvedPriceMonitorRunning = true;
   let pendingWasPersisted = false;
   let plan = null;
@@ -2924,8 +2913,8 @@ async function monitorApprovedAlayhamPrices() {
 }
 
 function startApprovedAlayhamPriceMonitor() {
-  if (!APPROVED_CATALOG_MODE_ENABLED || !process.env.ALAYHAMCELL_API_TOKEN) {
-    console.log("Approved AlayhamCell price monitor is disabled: approved catalog mode or supplier token is missing.");
+  if (!process.env.ALAYHAMCELL_API_TOKEN) {
+    console.log("Approved AlayhamCell price monitor is disabled: supplier token is missing.");
     return;
   }
   const publicUrl = String(process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, "");

@@ -137,14 +137,14 @@ test("customers cannot read supplier settings or counter metadata", async () => 
   await assertFails(getDoc(doc(db, "counterMetadata", "accounts")));
 });
 
-test("admins can read supplier settings and counter metadata", async () => {
+test("admins can read operational counter metadata but not retired API pricing settings", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
     await setDoc(doc(context.firestore(), "counterMetadata", "accounts"), { lastDocumentId: "customer-1" });
   });
   const db = customerDb("admin-1");
-  await assertSucceeds(getDoc(doc(db, "settings", "apiPricing")));
-  await assertSucceeds(getDoc(doc(db, "adminSettings", "apiPricing")));
+  await assertFails(getDoc(doc(db, "settings", "apiPricing")));
+  await assertFails(getDoc(doc(db, "adminSettings", "apiPricing")));
   await assertSucceeds(getDoc(doc(db, "counterMetadata", "accounts")));
 });
 

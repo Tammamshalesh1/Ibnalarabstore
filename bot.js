@@ -248,6 +248,7 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
     }
     try {
       const account = await refreshAlayhamAccountSnapshot();
+      void monitorApprovedAlayhamPrices().catch(err => console.warn("Webhook-triggered AlayhamCell price refresh failed:", err.code || err.name));
       return res.status(200).json({ ok: true, received: true, balanceRefreshed: true, updatedAt: account.updatedAt });
     } catch (err) {
       console.warn("AlayhamCell balance webhook refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"));
@@ -261,6 +262,9 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
   // remains unchanged and continues to verify the order against the supplier API.
   void refreshAlayhamAccountSnapshot().catch(err =>
     console.warn("AlayhamCell order-webhook balance refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"))
+  );
+  void monitorApprovedAlayhamPrices().catch(err =>
+    console.warn("Webhook-triggered AlayhamCell price refresh failed:", err.code || err.name || "Error")
   );
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) {
     return res.status(503).json({ ok: false, error: "Supplier status verification is unavailable." });

@@ -15,37 +15,39 @@ const productionEnv = read("platform/.env.production");
 const readme = read("README.md");
 
 test("the customer storefront and admin catalog screens use the approved JSON catalog only", () => {
-  assert.match(app, /api\\/store\\/services/);
-  assert.match(app, /ApprovedAlayhamCatalog/);
-  assert.match(app, /StoreCategoryManagement/);
-  assert.doesNotMatch(app, /CATALOG_OPERATIONS_PAUSED|APPROVED_CATALOG_MODE_ENABLED|CATALOG_PAUSED_MESSAGE/);
-  assert.doesNotMatch(app, /(?:collection|doc)\\(db,\\s*["']services["']/);
-  assert.doesNotMatch(app, /adminTab\\s*===\\s*["']services["']/);
-  assert.doesNotMatch(app, /apiPricing|supplierApiEndpoints|loadAdminServicesPage|deleteServicesDirectly/);
-  assert.doesNotMatch(productionEnv, /VITE_APPROVED_CATALOG_MODE_ENABLED/);
+  assert.ok(app.includes("/api/store/services"));
+  assert.ok(app.includes("ApprovedAlayhamCatalog"));
+  assert.ok(app.includes("StoreCategoryManagement"));
+  for (const legacy of ["CATALOG_OPERATIONS_PAUSED", "APPROVED_CATALOG_MODE_ENABLED", "CATALOG_PAUSED_MESSAGE", 'collection(db, "services")', 'doc(db, "services")', 'adminTab === "services"', "apiPricing", "supplierApiEndpoints", "loadAdminServicesPage", "deleteServicesDirectly"]) {
+    assert.equal(app.includes(legacy), false, "legacy frontend reference remains: " + legacy);
+  }
+  assert.equal(productionEnv.includes("VITE_APPROVED_CATALOG_MODE_ENABLED"), false);
 });
 
 test("Render serves and purchases only from the approved private JSON file", () => {
-  assert.match(server, /CATALOG_GITHUB_BRANCH = "catalog-data"/);
-  assert.match(server, /data\\/alayham-catalog/);
-  assert.match(server, /app\\.get\\("\\/api\\/store\\/services"/);
-  assert.match(server, /getApprovedCatalogSnapshot/);
-  assert.match(server, /const service = approvedCatalogEntry\\.privateService/);
-  assert.doesNotMatch(server, /CATALOG_OPERATIONS_PAUSED|APPROVED_CATALOG_MODE_ENABLED/);
-  assert.doesNotMatch(server, /db\\.collection\\(["']services["']\\)/);
-  assert.doesNotMatch(server, /app\\.(?:get|post|delete)\\(["']\\/api\\/admin\\/services/);
-  assert.doesNotMatch(server, /supplierCatalogStaging|publicStoreCatalogChunks|clearsamacardstaging/);
+  assert.ok(server.includes('CATALOG_GITHUB_BRANCH = "catalog-data"'));
+  assert.ok(server.includes("data/alayham-catalog"));
+  assert.ok(server.includes('app.get("/api/store/services"'));
+  assert.ok(server.includes("getApprovedCatalogSnapshot"));
+  assert.ok(server.includes("const service = approvedCatalogEntry.privateService"));
+  for (const legacy of ["CATALOG_OPERATIONS_PAUSED", "APPROVED_CATALOG_MODE_ENABLED", 'db.collection("services")', '/api/admin/services', "supplierCatalogStaging", "publicStoreCatalogChunks", "clearsamacardstaging"]) {
+    assert.equal(server.includes(legacy), false, "legacy server reference remains: " + legacy);
+  }
 });
 
 test("Firestore and Cloud Functions no longer contain legacy service catalog paths", () => {
-  assert.doesNotMatch(rules, /match\\s*\\/services\\//);
-  assert.doesNotMatch(rules, /supplierCatalogStaging|catalogControl|orderPricingIsValid|validServiceDocument/);
-  assert.match(rules, /allow create: if false;/);
-  assert.doesNotMatch(functions, /adminSetUserServicePrice|collection\\(["']services["']\\)/);
+  for (const legacy of ["match /services/{serviceId}", "supplierCatalogStaging", "catalogControl", "orderPricingIsValid", "validServiceDocument"]) {
+    assert.equal(rules.includes(legacy), false, "legacy Firestore rule remains: " + legacy);
+  }
+  assert.ok(rules.includes("allow create: if false;"));
+  assert.equal(functions.includes("adminSetUserServicePrice"), false);
+  assert.equal(functions.includes('collection("services")'), false);
 });
 
 test("project documentation describes the single JSON catalog source without legacy mode switches", () => {
-  assert.match(readme, /approved-products\\.json/);
-  assert.match(readme, /لا يقرأ مجموعة Firestore \\x60services\\x60/);
-  assert.doesNotMatch(readme, /APPROVED_CATALOG_MODE_ENABLED|VITE_APPROVED_CATALOG_MODE_ENABLED|CATALOG_OPERATIONS_PAUSED/);
+  assert.ok(readme.includes("approved-products.json"));
+  assert.ok(readme.includes("لا يقرأ مجموعة Firestore " + String.fromCharCode(96) + "services" + String.fromCharCode(96)));
+  for (const legacy of ["APPROVED_CATALOG_MODE_ENABLED", "VITE_APPROVED_CATALOG_MODE_ENABLED", "CATALOG_OPERATIONS_PAUSED"]) {
+    assert.equal(readme.includes(legacy), false, "legacy documentation reference remains: " + legacy);
+  }
 });

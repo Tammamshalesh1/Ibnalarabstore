@@ -79,14 +79,12 @@ export default function StoreCategoryManagement({ user }: Props) {
     setLoading(true); setError(""); setNotice("");
     let saved = false;
     try {
-      // Read the latest approved file before showing the destructive confirmation.
-      const freshResult = await request("GET");
-      const fresh = freshResult.data as CatalogPayload;
-      if (!fresh || !Array.isArray(fresh.products)) throw new Error("تعذر قراءة أحدث نسخة من الكتالوج.");
-      const productCount = fresh.products.length;
-      const categoryCount = new Set(fresh.products.map(effectiveCategory)).size;
+      // Use the already-loaded approved snapshot for the confirmation counts.
+      // The existing server-side GitHub write still reads the current file and
+      // applies its SHA guard before replacing it, avoiding an extra catalog read.
+      const productCount = payload.products.length;
+      const categoryCount = categories.length;
       if (!productCount) {
-        setPayload(fresh);
         setSelected([]);
         setNotice("الكتالوج فارغ بالفعل؛ لا توجد خدمات أو أقسام لحذفها.");
         return;
@@ -101,7 +99,7 @@ export default function StoreCategoryManagement({ user }: Props) {
       );
       if (!confirmed) return;
       const emptyPayload: CatalogPayload = {
-        ...fresh,
+        ...payload,
         updatedAt: new Date().toISOString(),
         products: []
       };

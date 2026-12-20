@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T15:31:58.587Z",
+  "updatedAt": "2026-12-20T15:32:19.100Z",
   "pricing": {
     "mode": "global",
     "globalProfitPercent": 10
@@ -97,6 +97,190 @@
       "qtyValues": {
         "min": "50000",
         "max": "5000000"
+      }
+    },
+    {
+      "id": "5651",
+      "providerProductId": "5651",
+      "name": "YOHO WAKA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.006617613834000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.007279,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "5751",
+      "providerProductId": "5751",
+      "name": "HAYUKI",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.00333109584405,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.003664,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
+      ],
+      "qtyValues": {
+        "min": "20000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "5147",
+      "providerProductId": "5147",
+      "name": "UP FUN",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0019719515778499996,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.002169,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "30000",
+        "max": "50000000"
+      }
+    },
+    {
+      "id": "5149",
+      "providerProductId": "5149",
+      "name": "SAHRA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0387682386907,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.042645,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1500",
+        "max": "6000000"
+      }
+    },
+    {
+      "id": "5151",
+      "providerProductId": "5151",
+      "name": "PARTY GO",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.060403072800000006,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.066443,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "1000000"
+      }
+    },
+    {
+      "id": "5154",
+      "providerProductId": "5154",
+      "name": "MAZA",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0034373244357000002,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.003781,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "15000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "5155",
+      "providerProductId": "5155",
+      "name": "KESSMET CHAT",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0076142699014999995,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.008376,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "5000",
+        "max": "5000000"
+      }
+    },
+    {
+      "id": "6051",
+      "providerProductId": "6051",
+      "name": "OUR TALK",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": 0.0012905092892000001,
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.00142,
+      "profitPercent": 10,
+      "available": true,
+      "productType": "amount",
+      "parentId": "3",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "33000",
+        "max": "50000000"
       }
     }
   ]

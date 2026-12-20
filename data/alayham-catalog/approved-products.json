@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-20T20:53:59.715Z",
+  "updatedAt": "2026-12-20T20:54:56.643Z",
   "pricing": {
     "mode": "per_product"
   },
@@ -2676,10 +2676,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.0008782432916999999,
+      "supplierPrice": "0.0008800463684999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0008782432916999999,
+      "customerPrice": 0.0008800463684999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -6930,10 +6930,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.0492970695471,
+      "supplierPrice": "0.0492723952997",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0492970695471,
+      "customerPrice": 0.0492723952997,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -6944,7 +6944,8 @@
       "qtyValues": {
         "min": "2000",
         "max": "500000"
-      }
+      },
+      "pricePending": false
     },
     {
       "id": "6303",
@@ -9414,10 +9415,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.009279117968566666,
+      "supplierPrice": "0.0092746192204",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.009279117968566666,
+      "customerPrice": 0.0092746192204,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -9428,7 +9429,8 @@
       "qtyValues": {
         "min": "5000",
         "max": "10000000"
-      }
+      },
+      "pricePending": false
     },
     {
       "id": "6339",
@@ -13628,10 +13630,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.005461120588616999,
+      "supplierPrice": "0.0054584210560435125",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.005461120588616999,
+      "customerPrice": 0.0054584210560435125,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -13642,7 +13644,8 @@
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
-      }
+      },
+      "pricePending": false
     },
     {
       "id": "6354",

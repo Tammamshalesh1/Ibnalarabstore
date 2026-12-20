@@ -37,8 +37,6 @@ beforeEach(async () => {
       reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 }
     });
     await setDoc(doc(db, "settings", "exchangeRates"), { usdToTry: 42, usdToSyp: 13000 });
-    await setDoc(doc(db, "settings", "categoryImages"), { images: {} });
-    await setDoc(doc(db, "settings", "storeCategories"), { custom: [] });
     await setDoc(doc(db, "settings", "apiPricing"), { supplierApiEndpoints: { catalog: "https://private.example/api" } });
     await setDoc(doc(db, "adminSettings", "apiPricing"), { supplierApiEndpoints: { catalog: "https://private.example/api" } });
   });

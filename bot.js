@@ -883,8 +883,8 @@ let alayhamPurchaseQueue = Promise.resolve();
 async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params, requiredSupplierCost, customerSaleTotal, customerSaleCurrency) {
   const { decimalCompare, decimalMultiply, decimalMultiplyToNumberAtLeast } = await decimalMathPromise;
   const execute = async () => {
-    // Serialize checks and purchases in this Render process so two simultaneous
-    // requests cannot both spend the same observed supplier balance.
+    // Serialize supplier dispatches in this Render process to preserve
+    // the existing one-at-a-time purchase execution flow.
     if (process.env.ALAYHAMCELL_API_TOKEN) {
       try {
         // Re-fetch this product immediately before dispatch. A scheduled catalog
@@ -911,33 +911,11 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
           throw error;
         }
 
-        const profile = await alayhamGet("/client/api/profile");
-        const availableBalance = extractAlayhamBalance(profile);
-        if (availableBalance === null) {
-          const error = new Error("Supplier balance field was missing or unreadable.");
-          error.code = "ALAYHAM_BALANCE_UNAVAILABLE";
-          throw error;
-        }
-        const accountCurrency = extractAlayhamSupplierCurrency(profile) ||
-          normalizeAlayhamCurrency(process.env.ALAYHAMCELL_CURRENCY) || "TRY";
-        if (accountCurrency !== "TRY") {
-          const error = new Error("Supplier account currency is not TRY.");
-          error.code = "ALAYHAM_BALANCE_CURRENCY_UNSUPPORTED";
-          throw error;
-        }
-        if (decimalCompare(requiredSupplierCost, "0") <= 0 ||
-            decimalCompare(availableBalance, requiredSupplierCost) < 0) {
-          const error = new Error("Supplier account balance is insufficient for this order.");
-          error.code = "ALAYHAM_SUPPLIER_BALANCE_LOW";
-          error.availableBalance = availableBalance;
-          throw error;
-        }
-      } catch (balanceError) {
+      } catch (preflightError) {
         console.warn("ALAYHAMCELL_ORDER_BLOCKED_BEFORE_DISPATCH", {
           orderId,
-          reason: safeAlayhamDiagnostic(balanceError.code || balanceError.name || "BALANCE_CHECK_FAILED"),
-          requiredSupplierCost: requiredSupplierCost === null || requiredSupplierCost === undefined ? null : String(requiredSupplierCost),
-          availableBalance: balanceError.availableBalance === null || balanceError.availableBalance === undefined ? null : String(balanceError.availableBalance)
+          reason: safeAlayhamDiagnostic(preflightError.code || preflightError.name || "LIVE_PRODUCT_CHECK_FAILED"),
+          requiredSupplierCost: requiredSupplierCost === null || requiredSupplierCost === undefined ? null : String(requiredSupplierCost)
         });
         const genericCustomerDetail = "تعذر إتمام الطلب حالياً.";
         const applied = await applyAlayhamOrderStatus(orderId, "reject", genericCustomerDetail, "");

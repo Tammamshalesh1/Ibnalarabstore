@@ -55,10 +55,12 @@ function parseProducts(payload: unknown): CatalogProduct[] {
       currency: "TRY",
       imageUrl: String(item.imageUrl ?? item.image_url ?? item.image ?? item.photo_url ?? ""),
       available: (() => {
-        const rawAvailability = item.available ?? item.is_available ?? item.isAvailable ?? item.status ?? item.status_name ?? item.availability;
-        const normalized = String(rawAvailability ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-        return !(rawAvailability === false || rawAvailability === 0 || normalized === "0" ||
-          ["false", "unavailable", "not_available", "inactive", "disabled", "out_of_stock", "sold_out"].includes(normalized));
+        const signals = [item.available, item.is_available, item.isAvailable, item.active, item.status, item.status_name, item.availability]
+          .filter(value => value !== undefined && value !== null);
+        return !signals.some(value => {
+          const normalized = String(value).trim().toLowerCase().replace(/[\s-]+/g, "_");
+          return value === false || value === 0 || ["0", "false", "no", "unavailable", "not_available", "inactive", "disabled", "out_of_stock", "sold_out"].includes(normalized);
+        });
       })(),
       productType: String(item.product_type ?? item.productType ?? ""),
       parentId: String(item.parent_id ?? item.parentId ?? ""),
@@ -282,7 +284,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       setReviewPage(1);
       setReviewSelectedIds(parsed.map(p => p.id));
       setView("review");
-      setNotice("قائمة المراجعة تعرض أرخص نسخة فقط عند تطابق اسم الخدمة والكمية ومواصفات التنفيذ.");
+      setNotice("تظهر في قائمة المراجعة المنتجات التي اخترتها فقط، بما فيها النسخ المتشابهة؛ تُحذف النسخ الأغلى عند اعتماد القائمة.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل قائمة المراجعة."); }
     finally { setLoading(false); }
   }
@@ -478,8 +480,8 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
 
       {view === "review" && <>
         <h4>قائمة المراجعة</h4>
-        <p className="muted">تُعرض أرخص نسخة واحدة فقط للخدمات المتطابقة في الاسم والكمية ومواصفات التنفيذ. الأقسام المحددة هي وحدها التي تدخل في المزامنة التلقائية.</p>
-        <p>المنتجات المطابقة: {visibleReviewProducts.length} من {reviewProducts.length} · المحدد: {reviewSelectedIds.filter(id => visibleReviewProducts.some(p => p.id === id)).length}</p>
+        <p className="muted">تظهر هنا المنتجات التي اخترتها فقط، وتبقى النسخ المتشابهة ظاهرة للمراجعة. عند الاعتماد تُقارن الخدمات المتطابقة بالاسم والكمية ومواصفات التنفيذ ويُحتفظ بأرخص سعر. الأقسام المحددة هي وحدها التي تدخل في المزامنة التلقائية.</p>
+        <p>منتجات المراجعة: {visibleReviewProducts.length} من {reviewProducts.length} · المحدد: {reviewSelectedIds.filter(id => visibleReviewProducts.some(p => p.id === id)).length}</p>
         <div className="service-actions"><button type="button" className="secondary small" onClick={() => setReviewSelectedIds(reviewProducts.map(p => p.id))}>تحديد الكل</button><button type="button" className="secondary small" onClick={() => setReviewSelectedIds([])}>إلغاء تحديد الكل</button></div>
         <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج</th><th>السعر المباشر لدى المورد</th><th>التوفر</th></tr></thead><tbody>
           {visibleReviewProducts.slice((reviewPage - 1) * PAGE_SIZE, reviewPage * PAGE_SIZE).map(p => <tr key={p.id}><td><input type="checkbox" checked={reviewSelectedIds.includes(p.id)} onChange={e => toggleSelection(p.id, e.target.checked, true)} /></td><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>{p.available ? "متاح" : "غير متاح"}</td></tr>)}

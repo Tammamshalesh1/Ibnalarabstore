@@ -83,4 +83,72 @@ function findSupplierPriceChanges(approvedProducts, supplierProducts) {
   return changes;
 }
 
-module.exports = { supplierProductId, findNewSupplierProducts, findSupplierPriceChanges };
+function stableJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableJson(value[key])).join(",") + "}";
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function duplicateServiceKey(product) {
+  if (!product || typeof product !== "object") return "";
+  const name = String(product.name ?? product.title ?? product.product_name ?? "").normalize("NFKC").trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+  if (!name) return "";
+  const quantity = product.qtyValues ?? product.qty_values ?? product.quantity ?? product.qty ?? product.packageQuantity ?? product.package_quantity ?? null;
+  const productType = String(product.productType ?? product.product_type ?? "").trim().toLowerCase();
+  const params = product.params ?? product.parameters ?? null;
+  return JSON.stringify([name, productType, stableJson(quantity), stableJson(params)]);
+}
+
+function compareSupplierPrices(left, right) {
+  const a = canonicalDecimal(left), b = canonicalDecimal(right);
+  if (a === null || b === null) return null;
+  const parse = value => {
+    const [digits, scaleText] = value.split(":");
+    const negative = digits.startsWith("-");
+    return { negative, digits: negative ? digits.slice(1) : digits, scale: Number(scaleText) };
+  };
+  const x = parse(a), y = parse(b);
+  if (x.negative !== y.negative) return x.negative ? -1 : 1;
+  const scale = Math.max(x.scale, y.scale);
+  const ax = BigInt(x.digits + "0".repeat(scale - x.scale));
+  const by = BigInt(y.digits + "0".repeat(scale - y.scale));
+  const result = ax < by ? -1 : ax > by ? 1 : 0;
+  return x.negative ? -result : result;
+}
+
+/**
+ * Keep the cheapest supplier row for each genuinely equivalent service.
+ * Product identity (supplier ID) is preserved on the winning row.
+ */
+function selectCheapestDuplicateProducts(products) {
+  if (!Array.isArray(products)) throw new TypeError("Expected a supplier product array.");
+  const winners = new Map();
+  const ungrouped = [];
+  for (const product of products) {
+    const key = duplicateServiceKey(product);
+    const price = product?.supplierPrice ?? product?.supplier_price ?? product?.price;
+    if (!key || compareSupplierPrices(price, price) === null || Number(price) <= 0) {
+      ungrouped.push(product);
+      continue;
+    }
+    const current = winners.get(key);
+    if (!current) {
+      winners.set(key, product);
+      continue;
+    }
+    const comparison = compareSupplierPrices(price, current?.supplierPrice ?? current?.supplier_price ?? current?.price);
+    const currentId = supplierProductId(current), nextId = supplierProductId(product);
+    if (comparison < 0 || (comparison === 0 && nextId.localeCompare(currentId) < 0)) winners.set(key, product);
+  }
+  return [...winners.values(), ...ungrouped];
+}
+
+function filterProductsToCategories(products, selectedCategories) {
+  if (!Array.isArray(products) || !Array.isArray(selectedCategories)) return [];
+  const allowed = new Set(selectedCategories.map(value => String(value ?? "").trim()).filter(Boolean));
+  return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
+}
+
+module.exports = { supplierProductId, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, filterProductsToCategories };

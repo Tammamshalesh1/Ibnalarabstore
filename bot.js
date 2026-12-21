@@ -2163,10 +2163,9 @@ app.post("/api/admin/alayhamcell/approved/merge", requireAlayhamCatalogAdmin, as
       schemaVersion: 1,
       provider: "alayhamcell",
       pricing: stored.payload.pricing || { mode: "per_product" },
-      selectedCategories: Array.from(new Set([
-        ...(Array.isArray(stored.payload.selectedCategories) ? stored.payload.selectedCategories : []),
-        ...(Array.isArray(selectedCategories) ? selectedCategories.map(value => value.trim()) : [])
-      ])),
+      selectedCategories: Array.isArray(selectedCategories)
+        ? Array.from(new Set(selectedCategories.map(value => value.trim())))
+        : (Array.isArray(stored.payload.selectedCategories) ? stored.payload.selectedCategories : []),
       updatedAt: new Date().toISOString()
     };
     const merged = [...payload.products];

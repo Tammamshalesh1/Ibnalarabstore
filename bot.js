@@ -881,7 +881,7 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
 let alayhamPurchaseQueue = Promise.resolve();
 
 async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, target, params, requiredSupplierCost) {
-  const { decimalCompare, decimalMultiplyToNumberAtLeast } = await decimalMathPromise;
+  const { decimalCompare } = await decimalMathPromise;
   const execute = async () => {
     // Preserve the original purchase path: verify the linked supplier account
     // balance, then send the order directly to /newOrder. Product-feed refreshes
@@ -1510,7 +1510,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     if (!shouldDispatchSupplierOrder(prepared)) {
       return res.status(200).json({ ok: true, duplicate: true, orderId: requestId, status: "processing", supplierStatus: "unknown" });
     }
-    const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams, prepared.supplierCost, prepared.serviceAmount, prepared.serviceCurrency);
+    const result = await dispatchAlayhamOrder(requestId, requestId, prepared.productId, prepared.supplierQty, prepared.target, prepared.safeParams, prepared.supplierCost);
     return res.status(200).json({ ok: true, orderId: requestId, status: result.status || "processing", supplierStatus: result.supplierStatus || "unknown", supplierOrderId: result.supplierOrderId || "", ...(result.blocked ? { blocked: true } : {}) });
   } catch (err) {
     const message = String(err.message || "تعذر إنشاء الطلب.");

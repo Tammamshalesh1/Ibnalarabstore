@@ -136,7 +136,8 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [reviewProducts, setReviewProducts] = useState<CatalogProduct[]>([]);
   const [approvedProducts, setApprovedProducts] = useState<CatalogProduct[]>([]);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);\n  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [reviewSelectedIds, setReviewSelectedIds] = useState<string[]>([]);
   const [pageByCategory, setPageByCategory] = useState<Record<string, number>>({});
   const [reviewPage, setReviewPage] = useState(1);
@@ -174,11 +175,14 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
             const chunk = await reader.read();
             if (chunk.done) break;
             buffer += decoder.decode(chunk.value, { stream: true });
-            let boundary = buffer.indexOf("\n\n");
+            let boundary = buffer.indexOf("
+
+");
             while (boundary >= 0) {
               const event = buffer.slice(0, boundary);
               buffer = buffer.slice(boundary + 2);
-              for (const line of event.split("\n")) {
+              for (const line of event.split("
+")) {
                 if (!line.startsWith("data: ")) continue;
                 try {
                   const snapshot = JSON.parse(line.slice(6)) as SupplierAccountSnapshot;
@@ -188,7 +192,9 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
                   }
                 } catch { /* Ignore malformed stream frames; the next valid frame remains usable. */ }
               }
-              boundary = buffer.indexOf("\n\n");
+              boundary = buffer.indexOf("
+
+");
             }
           }
         } catch (err) {
@@ -283,7 +289,8 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       const existing = parseProducts(current.data);
       const byId = new Map(existing.map(p => [p.id, p]));
       for (const product of chosen) byId.set(product.id, product);
-      const merged = selectCheapestReviewProducts(Array.from(byId.values()));\n      const categories = Array.from(new Set([...selectedCategories, ...chosen.map(p => p.category)]));
+      const merged = selectCheapestReviewProducts(Array.from(byId.values()));
+      const categories = Array.from(new Set([...selectedCategories, ...chosen.map(p => p.category)]));
       const payload = {
         schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(), selectedCategories: categories,
         products: merged.map(p => ({
@@ -407,7 +414,8 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
             })()}
           </details>;
         })}
-        <p className="muted">الأقسام المحددة للمزامنة التلقائية: {selectedCategories.length}</p>\n        <button type="button" disabled={loading || selectedIds.length === 0} onClick={() => void downloadSelectedToReview()}>تنزيل المحدد إلى قائمة المراجعة ({selectedIds.length})</button>
+        <p className="muted">الأقسام المحددة للمزامنة التلقائية: {selectedCategories.length}</p>
+        <button type="button" disabled={loading || selectedIds.length === 0} onClick={() => void downloadSelectedToReview()}>تنزيل المحدد إلى قائمة المراجعة ({selectedIds.length})</button>
       </>}
 
       {view === "review" && <>

@@ -2186,7 +2186,13 @@ app.post("/api/admin/alayhamcell/approved/merge", requireAlayhamCatalogAdmin, as
       }
       excluded.delete(id);
     }
-    payload.products = merged;
+    const selectedCategorySet = new Set(payload.selectedCategories || []);
+    const outsideSelectedCategories = merged.filter(item => !selectedCategorySet.has(String(item.category || "").trim()));
+    const selectedCategoryProducts = merged.filter(item => selectedCategorySet.has(String(item.category || "").trim()));
+    payload.products = [
+      ...outsideSelectedCategories,
+      ...selectCheapestDuplicateProducts(selectedCategoryProducts)
+    ];
     payload.excludedProductIds = Array.from(excluded);
     if (!validateCatalogPayload("approved", payload)) {
       return res.status(413).json({ ok: false, error: "تعذر التحقق من كتالوج المنتجات بعد الدمج؛ لم يتم حفظ أي تغيير." });

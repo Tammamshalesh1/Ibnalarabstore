@@ -131,3 +131,16 @@ test("accepts exact supplier decimal strings without truncating their scale", ()
   precise.products[0].profitPercent = 0;
   assert.equal(validateCatalogPayload("approved", precise), true);
 });
+
+
+test("accepts bounded supplier IDs intentionally excluded from automatic discovery", () => {
+  const payload = approved();
+  payload.excludedProductIds = ["supplier-10", "supplier:20"];
+  assert.equal(validateCatalogPayload("approved", payload), true);
+  const duplicate = approved();
+  duplicate.excludedProductIds = ["supplier-10", "supplier-10"];
+  assert.equal(validateCatalogPayload("approved", duplicate), false);
+  const draftExclusion = draft();
+  draftExclusion.excludedProductIds = ["supplier-10"];
+  assert.equal(validateCatalogPayload("draft", draftExclusion), false);
+});

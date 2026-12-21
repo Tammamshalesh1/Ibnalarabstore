@@ -267,10 +267,12 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     setLoading(true); setError(""); setNotice("");
     try {
       const result = await request("draft", "GET");
-      const selectedScope = Array.isArray(result.data?.selectedCategories) ? result.data.selectedCategories : null;
+      const selectedScope = Array.isArray(result.data?.selectedCategories)
+        ? result.data.selectedCategories
+        : selectedCategories.length ? selectedCategories : null;
       const scopedRows = parseProducts(result.data).filter(product => !selectedScope || selectedScope.includes(product.category));
       const parsed = selectCheapestReviewProducts(scopedRows);
-      setSelectedCategories(selectedScope || []);
+      if (selectedScope) setSelectedCategories(selectedScope);
       setReviewProducts(parsed);
       setReviewPage(1);
       setReviewSelectedIds(parsed.map(p => p.id));

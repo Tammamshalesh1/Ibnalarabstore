@@ -144,3 +144,21 @@ test("accepts bounded supplier IDs intentionally excluded from automatic discove
   draftExclusion.excludedProductIds = ["supplier-10"];
   assert.equal(validateCatalogPayload("draft", draftExclusion), false);
 });
+
+test("accepts selected category allowlists on draft and approved catalogs", () => {
+  const draftWithCategories = draft();
+  draftWithCategories.selectedCategories = ["Chat", "Games"];
+  const approvedWithCategories = approved();
+  approvedWithCategories.selectedCategories = ["Chat"];
+  assert.equal(validateCatalogPayload("draft", draftWithCategories), true);
+  assert.equal(validateCatalogPayload("approved", approvedWithCategories), true);
+});
+
+test("rejects invalid or duplicate selected categories", () => {
+  const empty = draft(); empty.selectedCategories = [""];
+  const duplicate = approved(); duplicate.selectedCategories = ["Chat", "Chat"];
+  const tooManyChars = draft(); tooManyChars.selectedCategories = ["x".repeat(121)];
+  assert.equal(validateCatalogPayload("draft", empty), false);
+  assert.equal(validateCatalogPayload("approved", duplicate), false);
+  assert.equal(validateCatalogPayload("draft", tooManyChars), false);
+});

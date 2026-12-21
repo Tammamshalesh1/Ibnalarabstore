@@ -175,14 +175,11 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
             const chunk = await reader.read();
             if (chunk.done) break;
             buffer += decoder.decode(chunk.value, { stream: true });
-            let boundary = buffer.indexOf("
-
-");
+            let boundary = buffer.indexOf("\n\n");
             while (boundary >= 0) {
               const event = buffer.slice(0, boundary);
               buffer = buffer.slice(boundary + 2);
-              for (const line of event.split("
-")) {
+              for (const line of event.split("\n")) {
                 if (!line.startsWith("data: ")) continue;
                 try {
                   const snapshot = JSON.parse(line.slice(6)) as SupplierAccountSnapshot;
@@ -192,9 +189,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
                   }
                 } catch { /* Ignore malformed stream frames; the next valid frame remains usable. */ }
               }
-              boundary = buffer.indexOf("
-
-");
+              boundary = buffer.indexOf("\n\n");
             }
           }
         } catch (err) {

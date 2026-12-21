@@ -1,31 +1,9 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-21T16:16:51.296Z",
+  "updatedAt": "2026-12-21T16:17:08.492Z",
   "selectedCategories": [
     "YAAHLAN CHAT"
   ],
-  "products": [
-    {
-      "id": "5146",
-      "providerProductId": "5146",
-      "name": "YAAHLAN CHAT  A2",
-      "nameAr": "",
-      "category": "YAAHLAN CHAT",
-      "imageUrl": "",
-      "supplierPrice": "0.09576645316999999",
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "449",
-      "params": [
-        "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    }
-  ]
+  "products": []
 }

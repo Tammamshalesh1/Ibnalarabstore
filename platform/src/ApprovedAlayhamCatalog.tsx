@@ -267,8 +267,10 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     setLoading(true); setError(""); setNotice("");
     try {
       const result = await request("draft", "GET");
-      const parsed = selectCheapestReviewProducts(parseProducts(result.data));
-      setSelectedCategories(Array.isArray(result.data?.selectedCategories) ? result.data.selectedCategories : []);
+      const selectedScope = Array.isArray(result.data?.selectedCategories) ? result.data.selectedCategories : null;
+      const scopedRows = parseProducts(result.data).filter(product => !selectedScope || selectedScope.includes(product.category));
+      const parsed = selectCheapestReviewProducts(scopedRows);
+      setSelectedCategories(selectedScope || []);
       setReviewProducts(parsed);
       setReviewPage(1);
       setReviewSelectedIds(parsed.map(p => p.id));
@@ -298,10 +300,11 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     try {
       const current = await request("draft", "GET");
       const existing = parseProducts(current.data);
-      const byId = new Map(existing.map(p => [p.id, p]));
+      const categories = Array.from(new Set([...selectedCategories, ...chosen.map(p => p.category)]));
+      const selectedScope = new Set(categories);
+      const byId = new Map(existing.filter(product => selectedScope.has(product.category)).map(p => [p.id, p]));
       for (const product of chosen) byId.set(product.id, product);
       const merged = selectCheapestReviewProducts(Array.from(byId.values()));
-      const categories = Array.from(new Set([...selectedCategories, ...chosen.map(p => p.category)]));
       const payload = {
         schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(), selectedCategories: categories,
         products: merged.map(p => ({
@@ -365,7 +368,18 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     try {
       const [currentApproved, currentDraft] = await Promise.all([request("approved", "GET"), request("draft", "GET")]);
       await request("approved", "PUT", { ...currentApproved.data, selectedCategories });
-      await request("draft", "PUT", { ...currentDraft.data, selectedCategories });
+      const scopedDraftProducts = parseProducts(currentDraft.data).filter(product => selectedCategories.includes(product.category));
+      await request("draft", "PUT", {
+        ...currentDraft.data,
+        selectedCategories,
+        updatedAt: new Date().toISOString(),
+        products: scopedDraftProducts.map(p => ({
+          id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
+          category: p.category, imageUrl: p.imageUrl, supplierPrice: p.supplierPrice,
+          basePrice: p.basePrice ?? null, currency: p.currency, available: p.available,
+          productType: p.productType, parentId: p.parentId, params: p.params, qtyValues: p.qtyValues
+        }))
+      });
       setNotice("تم حفظ نطاق المزامنة: " + selectedCategories.length.toLocaleString("ar") + " قسم. لم يتم تغيير الخدمات المنشورة.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر حفظ الأقسام المختارة.");

@@ -54,7 +54,12 @@ function parseProducts(payload: unknown): CatalogProduct[] {
       basePrice: base == null || base === "" ? null : Number(base),
       currency: "TRY",
       imageUrl: String(item.imageUrl ?? item.image_url ?? item.image ?? item.photo_url ?? ""),
-      available: !(item.available === false || item.available === 0 || item.available === "0" || item.available === "false" || item.status === "unavailable"),
+      available: (() => {
+        const rawAvailability = item.available ?? item.is_available ?? item.isAvailable ?? item.status ?? item.status_name ?? item.availability;
+        const normalized = String(rawAvailability ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+        return !(rawAvailability === false || rawAvailability === 0 || normalized === "0" ||
+          ["false", "unavailable", "not_available", "inactive", "disabled", "out_of_stock", "sold_out"].includes(normalized));
+      })(),
       productType: String(item.product_type ?? item.productType ?? ""),
       parentId: String(item.parent_id ?? item.parentId ?? ""),
       params: item.params ?? null,
@@ -248,7 +253,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       const response = await fetch(API + "products", { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, cache: "no-store" });
       const result = await response.json();
       if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كاتالوج المورد.");
-      const parsed = parseProducts(result.data);
+      const parsed = parseProducts(result.data).filter(product => product.available);
       const [approvedResult, draftResult] = await Promise.all([request("approved", "GET"), request("draft", "GET")]);
       const savedScope = Array.isArray(draftResult.data?.selectedCategories)
         ? draftResult.data.selectedCategories
@@ -271,7 +276,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
         ? result.data.selectedCategories
         : selectedCategories.length ? selectedCategories : null;
       const scopedRows = parseProducts(result.data).filter(product => !selectedScope || selectedScope.includes(product.category));
-      const parsed = selectCheapestReviewProducts(scopedRows);
+      const parsed = scopedRows.filter(product => product.available);
       if (selectedScope) setSelectedCategories(selectedScope);
       setReviewProducts(parsed);
       setReviewPage(1);
@@ -296,20 +301,16 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
   }
 
   async function downloadSelectedToReview() {
-    const chosen = products.filter(p => selectedIds.includes(p.id) && hasPrice(p.raw) && p.id && !p.id.startsWith("missing-"));
+    const chosen = products.filter(p => selectedIds.includes(p.id) && p.available && hasPrice(p.raw) && p.id && !p.id.startsWith("missing-"));
     if (!chosen.length) { setError("حدد منتجاً واحداً على الأقل يحتوي على سعر لدى المورد."); return; }
     setLoading(true); setError(""); setNotice("");
     try {
       const current = await request("draft", "GET");
-      const existing = parseProducts(current.data);
-      const categories = Array.from(new Set([...selectedCategories, ...chosen.map(p => p.category)]));
-      const selectedScope = new Set(categories);
-      const byId = new Map(existing.filter(product => selectedScope.has(product.category)).map(p => [p.id, p]));
-      for (const product of chosen) byId.set(product.id, product);
-      const merged = selectCheapestReviewProducts(Array.from(byId.values()));
+      const currentCategories = Array.isArray(current.data?.selectedCategories) ? current.data.selectedCategories : selectedCategories;
+      const categories = Array.from(new Set([...currentCategories, ...selectedCategories, ...chosen.map(p => p.category)]));
       const payload = {
         schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(), selectedCategories: categories,
-        products: merged.map(p => ({
+        products: chosen.map(p => ({
           id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
           category: p.category, imageUrl: p.imageUrl, supplierPrice: p.supplierPrice,
           basePrice: p.basePrice ?? null, currency: p.currency, available: p.available,
@@ -317,15 +318,18 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
         }))
       };
       const saved = await request("draft", "PUT", payload);
-      setNotice("تم تنزيل " + chosen.length + " منتجاً إلى قائمة المراجعة. إجمالي القائمة الآن: " + saved.count + ". لم يتم اعتمادها أو نشرها.");
+      setSelectedCategories(categories);
+      setNotice("تم تنزيل المنتجات المحددة فقط (" + chosen.length + ") إلى قائمة المراجعة. إجمالي القائمة الآن: " + saved.count + ". لم يتم اعتمادها أو نشرها.");
       await loadReview();
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تنزيل المنتجات إلى قائمة المراجعة."); }
     finally { setLoading(false); }
   }
 
   async function saveApprovedSelection() {
-    const chosen = reviewProducts.filter(p => reviewSelectedIds.includes(p.id));
-    if (!chosen.length) { setError("حدد المنتجات التي تريد حفظها في قائمة المنتجات المعتمدة."); return; }
+    const selectedRows = reviewProducts.filter(p => reviewSelectedIds.includes(p.id));
+    if (!selectedRows.length) { setError("حدد المنتجات التي تريد حفظها في قائمة المنتجات المعتمدة."); return; }
+    const chosen = selectCheapestReviewProducts(selectedRows);
+    const duplicatesRemoved = selectedRows.length - chosen.length;
     const invalid = chosen.filter(p => !p.available || !p.name || !isValidCatalogSupplierPrice(Number(p.supplierPrice)) ||
       !["package", "amount", "specificpackage"].includes(p.productType.toLowerCase()));
     if (invalid.length) {
@@ -357,7 +361,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       }
       const approvedNow = await request("approved", "GET");
       setApprovedProducts(sortProducts(parseProducts(approvedNow.data)));
-      setNotice("تم حفظ " + chosen.length + " منتجاً في قائمة المنتجات المعتمدة. الأقسام المختارة محفوظة للمزامنة التلقائية؛ المنتجات الجديدة الأرخص ضمنها ستُنشر مباشرة بعد اكتشافها.");
+      setNotice("تمت فلترة " + selectedRows.length + " منتجاً عند الاعتماد، وإزالة " + duplicatesRemoved + " نسخة مكررة أغلى، وحفظ الأرخص فقط (" + chosen.length + "). الأقسام المختارة محفوظة للمزامنة التلقائية.");
       setView("approved");
       setReviewProducts(remainingReview);
       setReviewSelectedIds([]);

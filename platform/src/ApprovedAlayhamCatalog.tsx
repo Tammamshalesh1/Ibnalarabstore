@@ -361,7 +361,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     try {
       const current = await request("approved", "GET");
       const payload = { ...current.data, selectedCategories };
-      const saved = await request("approved", "PUT", payload);
+      await request("approved", "PUT", payload);
       setNotice("تم حفظ نطاق المزامنة: " + selectedCategories.length.toLocaleString("ar") + " قسم. لم يتم تغيير الخدمات المنشورة.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر حفظ الأقسام المختارة.");

@@ -470,7 +470,7 @@ app.get("/api/store/maintenance", async (req, res) => {
   if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN); res.setHeader("Vary", "Origin"); res.setHeader("Cache-Control", "no-store");
   try { return res.status(200).json({ ok: true, ...(await getMaintenanceStatus()) }); }
-  catch (err) { console.error("Maintenance status read failed:", err.code || err.name || "Error"); return res.status(503).json({ ok: false, error: "???? ?????? ?? ???? ???????." }); }
+  catch (err) { console.error("Maintenance status read failed:", err.code || err.name || "Error"); return res.status(503).json({ ok: false, error: "تعذر جلب حالة الصيانة حالياً." }); }
 });
 app.use("/api/admin/maintenance", (req, res, next) => {
   const origin = String(req.headers.origin || ""); if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
@@ -480,7 +480,7 @@ app.use("/api/admin/maintenance", (req, res, next) => {
 });
 app.get("/api/admin/maintenance", requireStoreAdmin, async (_req, res) => {
   try { return res.status(200).json({ ok: true, ...(await getMaintenanceStatus(true)) }); }
-  catch (_) { return res.status(503).json({ ok: false, error: "???? ????? ??????? ???????." }); }
+  catch (_) { return res.status(503).json({ ok: false, error: "تعذر قراءة حالة الصيانة حالياً." }); }
 });
 app.put("/api/admin/maintenance", requireStoreAdmin, async (req, res) => {
   try {
@@ -488,13 +488,13 @@ app.put("/api/admin/maintenance", requireStoreAdmin, async (req, res) => {
     let enabled = false, endsAtMs = 0;
     if (action === "start" || action === "extend") {
       const durationMinutes = Number(req.body?.durationMinutes);
-      if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 10080) return res.status(400).json({ ok: false, error: "??? ??? ????? ??? ????? ?7 ????." });
+      if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 10080) return res.status(400).json({ ok: false, error: "يجب أن تكون مدة الصيانة بين دقيقة و7 أيام." });
       enabled = true; endsAtMs = (action === "extend" && current.active ? current.endsAtMs : now) + durationMinutes * 60000;
-    } else if (action !== "stop") return res.status(400).json({ ok: false, error: "????? ??????? ??? ????." });
+    } else if (action !== "stop") return res.status(400).json({ ok: false, error: "إجراء الصيانة غير صالح." });
     await db.collection("settings").doc("maintenance").set({ enabled, endsAtMs, endsAt: admin.firestore.Timestamp.fromMillis(endsAtMs || now), updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: req.storeAdminUid }, { merge: true });
     maintenanceStatusCache.value = { enabled, endsAtMs }; maintenanceStatusCache.expiresAt = Date.now() + 3000;
     return res.status(200).json({ ok: true, active: enabled && endsAtMs > Date.now(), endsAtMs, serverNowMs: Date.now() });
-  } catch (err) { console.error("Maintenance update failed:", err.code || err.name || "Error"); return res.status(503).json({ ok: false, error: "???? ??? ??????? ???????." }); }
+  } catch (err) { console.error("Maintenance update failed:", err.code || err.name || "Error"); return res.status(503).json({ ok: false, error: "تعذر تحديث حالة الصيانة حالياً." }); }
 });
 
 app.get("/api/store/services", async (_req, res) => {

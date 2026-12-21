@@ -245,6 +245,8 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       const result = await response.json();
       if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كاتالوج المورد.");
       const parsed = parseProducts(result.data);
+      const approvedResult = await request("approved", "GET");
+      setSelectedCategories(Array.isArray(approvedResult.data?.selectedCategories) ? approvedResult.data.selectedCategories : []);
       setProducts(parsed);
       setSelectedIds([]);
       setPageByCategory({});
@@ -258,7 +260,8 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     setLoading(true); setError(""); setNotice("");
     try {
       const result = await request("draft", "GET");
-      const parsed = sortProducts(parseProducts(result.data));
+      const parsed = selectCheapestReviewProducts(parseProducts(result.data));
+      setSelectedCategories(Array.isArray(result.data?.selectedCategories) ? result.data.selectedCategories : []);
       setReviewProducts(parsed);
       setReviewPage(1);
       setReviewSelectedIds(parsed.map(p => p.id));
@@ -273,6 +276,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     try {
       const result = await request("approved", "GET");
       const parsed = sortProducts(parseProducts(result.data));
+      setSelectedCategories(Array.isArray(result.data?.selectedCategories) ? result.data.selectedCategories : []);
       setApprovedProducts(parsed);
       setView("approved");
       setNotice("قائمة المنتجات المعتمدة: " + parsed.length.toLocaleString("ar") + " منتجاً. المنتجات الجديدة المتاحة تُنشر تلقائياً بعد المزامنة، ويمكن استخدام «نشر فوري» للتحديث اليدوي.");
@@ -361,6 +365,15 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
   function toggleSelection(id: string, checked: boolean, review = false) {
     const setter = review ? setReviewSelectedIds : setSelectedIds;
     setter(current => checked ? Array.from(new Set([...current, id])) : current.filter(value => value !== id));
+    if (!review && checked) {
+      const product = products.find(item => item.id === id);
+      if (product) setSelectedCategories(current => Array.from(new Set([...current, product.category])));
+    }
+  }
+
+  function toggleCategory(category: string, checked: boolean) {
+    setSelectedCategories(current => checked ? Array.from(new Set([...current, category])) : current.filter(value => value !== category));
+    if (!checked) setSelectedIds(current => current.filter(id => !products.some(product => product.id === id && product.category === category)));
   }
 
   return (
@@ -387,8 +400,9 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
           return <details className="page-card" key={name}>
             <summary><b>{name}</b><span className="muted"> — {count.toLocaleString("ar")} منتج</span></summary>
             <div className="service-actions">
-              <button type="button" className="secondary small" onClick={() => setSelectedIds(current => Array.from(new Set([...current, ...products.filter(p => p.category === name && hasPrice(p.raw)).map(p => p.id)])))}>تحديد كل منتجات القسم التي لديها سعر</button>
-              <button type="button" className="secondary small" onClick={() => setSelectedIds(current => current.filter(id => !products.some(p => p.category === name && p.id === id)))}>إلغاء تحديد القسم</button>
+              <label><input type="checkbox" checked={selectedCategories.includes(name)} onChange={e => toggleCategory(name, e.target.checked)} /> مراقبة هذا القسم وإضافة خدماته الجديدة تلقائياً</label>
+              <button type="button" className="secondary small" onClick={() => { setSelectedCategories(current => Array.from(new Set([...current, name]))); setSelectedIds(current => Array.from(new Set([...current, ...products.filter(p => p.category === name && hasPrice(p.raw)).map(p => p.id)]))); }}>تحديد كل منتجات القسم</button>
+              <button type="button" className="secondary small" onClick={() => toggleCategory(name, false)}>إلغاء تحديد القسم</button>
             </div>
             {(() => {
               const rows = sortProducts(visibleProducts.filter(p => p.category === name));

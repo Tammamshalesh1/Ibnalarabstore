@@ -217,6 +217,82 @@ app.post("/api/diagnostics/client-error", (req, res) => {
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
 app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
+// One-shot, server-to-server photo gateway. It can only send to TELEGRAM_CHAT_ID.
+// Keep the gateway token separate from the Telegram bot token and never log it.
+const photoGatewayRateLimits = new Map();
+function verifyPhotoGatewayToken(req, res, next) {
+  const configuredSecret = String(process.env.TELEGRAM_PHOTO_GATEWAY_TOKEN || "");
+  const suppliedSecret = String(req.get("x-photo-gateway-token") || "");
+  if (configuredSecret.length < 32) {
+    return res.status(503).json({ ok: false, error: "Photo gateway is not configured." });
+  }
+  const expected = Buffer.from(configuredSecret, "utf8");
+  const supplied = Buffer.from(suppliedSecret, "utf8");
+  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) {
+    return res.status(401).json({ ok: false, error: "Unauthorized." });
+  }
+
+  const now = Date.now();
+  const key = String(req.ip || req.socket?.remoteAddress || "unknown").slice(0, 128);
+  const current = photoGatewayRateLimits.get(key);
+  if (current && current.resetAt > now && current.count >= 10) {
+    return res.status(429).json({ ok: false, error: "Photo gateway rate limit exceeded." });
+  }
+  if (!current || current.resetAt <= now) photoGatewayRateLimits.set(key, { count: 1, resetAt: now + 60_000 });
+  else current.count++;
+  if (photoGatewayRateLimits.size > 1500) {
+    for (const [entryKey, entry] of photoGatewayRateLimits) {
+      if (entry.resetAt <= now) photoGatewayRateLimits.delete(entryKey);
+    }
+  }
+  return next();
+}
+
+app.post(
+  "/api/telegram/send-photo",
+  verifyPhotoGatewayToken,
+  express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit: "10mb" }),
+  async (req, res) => {
+    if (!bot || !chatId) {
+      return res.status(503).json({ ok: false, error: "Telegram bot or destination chat is not configured." });
+    }
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ ok: false, error: "Send the image as a raw JPEG, PNG, or WEBP request body." });
+    }
+    const contentType = String(req.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const image = req.body;
+    const validPng = contentType === "image/png" &&
+      image.length >= 8 && image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    const validJpeg = contentType === "image/jpeg" &&
+      image.length >= 3 && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff;
+    const validWebp = contentType === "image/webp" &&
+      image.length >= 12 && image.toString("ascii", 0, 4) === "RIFF" &&
+      image.toString("ascii", 8, 12) === "WEBP";
+    if (!validPng && !validJpeg && !validWebp) {
+      return res.status(415).json({ ok: false, error: "Image bytes do not match the declared JPEG, PNG, or WEBP type." });
+    }
+
+    const caption = String(req.get("x-photo-caption") || "").slice(0, 900);
+    try {
+      const sent = await bot.telegram.sendPhoto(
+        chatId,
+        { source: image, filename: "chat-photo." + (validPng ? "png" : validJpeg ? "jpg" : "webp") },
+        caption ? { caption } : {}
+      );
+      return res.status(200).json({
+        ok: true,
+        messageId: sent.message_id,
+        chatId: String(chatId),
+        bytes: image.length,
+        contentType
+      });
+    } catch (err) {
+      console.warn("Telegram photo gateway send failed:", err.code || err.name || "TelegramError");
+      return res.status(502).json({ ok: false, error: "Telegram did not accept the photo." });
+    }
+  }
+);
+
 /*
  * AlayhamCell webhook receiver.
  * Treat the provider callback only as a wake-up signal: verify the current

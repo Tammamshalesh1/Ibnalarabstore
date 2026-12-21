@@ -93,7 +93,7 @@ function stableJson(value) {
 
 function duplicateServiceKey(product) {
   if (!product || typeof product !== "object") return "";
-  const name = String(product.name ?? product.title ?? product.product_name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+  const name = String(product.name ?? product.title ?? product.product_name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
   if (!name) return "";
   const quantity = product.qtyValues ?? product.qty_values ?? product.quantity ?? product.qty ?? product.packageQuantity ?? product.package_quantity ?? null;
   const productType = String(product.productType ?? product.product_type ?? "").trim().toLowerCase();
@@ -129,7 +129,7 @@ function selectCheapestDuplicateProducts(products) {
   for (const product of products) {
     const key = duplicateServiceKey(product);
     const price = product?.supplierPrice ?? product?.supplier_price ?? product?.price;
-    if (!key || compareSupplierPrices(price, price) === null || Number(price) <= 0) {
+    if (!key) {
       ungrouped.push(product);
       continue;
     }
@@ -138,9 +138,14 @@ function selectCheapestDuplicateProducts(products) {
       winners.set(key, product);
       continue;
     }
-    const comparison = compareSupplierPrices(price, current?.supplierPrice ?? current?.supplier_price ?? current?.price);
+    const currentPrice = current?.supplierPrice ?? current?.supplier_price ?? current?.price;
+    const nextIsPriced = Number.isFinite(Number(price)) && Number(price) > 0 && compareSupplierPrices(price, "0") > 0;
+    const currentIsPriced = Number.isFinite(Number(currentPrice)) && Number(currentPrice) > 0 && compareSupplierPrices(currentPrice, "0") > 0;
+    const comparison = nextIsPriced && currentIsPriced ? compareSupplierPrices(price, currentPrice) : 0;
     const currentId = supplierProductId(current), nextId = supplierProductId(product);
-    if (comparison < 0 || (comparison === 0 && nextId.localeCompare(currentId) < 0)) winners.set(key, product);
+    if ((nextIsPriced && !currentIsPriced) ||
+        (nextIsPriced && currentIsPriced && comparison < 0) ||
+        (nextIsPriced === currentIsPriced && comparison === 0 && nextId.localeCompare(currentId) < 0)) winners.set(key, product);
   }
   return [...winners.values(), ...ungrouped];
 }

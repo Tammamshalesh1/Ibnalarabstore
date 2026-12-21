@@ -80,7 +80,7 @@ function stableCatalogValue(value: unknown): string {
 }
 
 function duplicateServiceKey(product: CatalogProduct): string {
-  const name = product.name.normalize("NFKC").trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+  const name = product.name.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
   if (!name) return "";
   const raw = product.raw;
   const quantity = product.qtyValues ?? raw.qty_values ?? raw.quantity ?? raw.qty ?? raw.packageQuantity ?? raw.package_quantity ?? null;
@@ -90,7 +90,7 @@ function duplicateServiceKey(product: CatalogProduct): string {
 function compareSupplierPrice(left: unknown, right: unknown): number {
   const normalize = (value: unknown) => {
     const raw = String(value ?? "").trim();
-    const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/.exec(raw);
+    const match = /^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
     if (!match || raw.length > 160) return null;
     const exponent = Number(match[4] || 0);
     if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300) return null;

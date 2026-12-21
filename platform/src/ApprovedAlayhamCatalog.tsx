@@ -324,7 +324,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     try {
       const rows = chosen.map(p => ({
         id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
-        category: p.category, imageUrl: p.imageUrl, supplierPrice: Number(p.supplierPrice),
+        category: p.category, imageUrl: p.imageUrl, supplierPrice: p.supplierPrice,
         basePrice: p.basePrice ?? null, currency: "TRY", customerPrice: Number(p.supplierPrice), profitPercent: 0,
         available: true, productType: p.productType, parentId: p.parentId,
         params: p.params, qtyValues: p.qtyValues

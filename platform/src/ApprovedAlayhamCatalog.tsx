@@ -71,11 +71,72 @@ function sortProducts(items: CatalogProduct[]): CatalogProduct[] {
   );
 }
 
+function stableCatalogValue(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(stableCatalogValue).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value as object).sort().map(key => JSON.stringify(key) + ":" + stableCatalogValue((value as Record<string, unknown>)[key])).join(",") + "}";
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function duplicateServiceKey(product: CatalogProduct): string {
+  const name = product.name.normalize("NFKC").trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+  if (!name) return "";
+  const raw = product.raw;
+  const quantity = product.qtyValues ?? raw.qty_values ?? raw.quantity ?? raw.qty ?? raw.packageQuantity ?? raw.package_quantity ?? null;
+  return JSON.stringify([name, product.productType.trim().toLowerCase(), stableCatalogValue(quantity), stableCatalogValue(product.params)]);
+}
+
+function compareSupplierPrice(left: unknown, right: unknown): number {
+  const normalize = (value: unknown) => {
+    const raw = String(value ?? "").trim();
+    const match = /^([+-]?)(\\d+)(?:\\.(\\d*))?(?:[eE]([+-]?\\d+))?$/.exec(raw);
+    if (!match || raw.length > 160) return null;
+    const exponent = Number(match[4] || 0);
+    if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300) return null;
+    let digits = (match[2] + (match[3] || "")).replace(/^0+/, "") || "0";
+    let scale = (match[3] || "").length - exponent;
+    if (scale < 0) { digits += "0".repeat(-scale); scale = 0; }
+    while (scale > 0 && digits.endsWith("0")) { digits = digits.slice(0, -1); scale--; }
+    return { negative: match[1] === "-" && digits !== "0", digits, scale };
+  };
+  const a = normalize(left), b = normalize(right);
+  if (!a || !b) return Number.POSITIVE_INFINITY;
+  if (a.negative !== b.negative) return a.negative ? -1 : 1;
+  const scale = Math.max(a.scale, b.scale);
+  const x = BigInt(a.digits + "0".repeat(scale - a.scale));
+  const y = BigInt(b.digits + "0".repeat(scale - b.scale));
+  const result = x < y ? -1 : x > y ? 1 : 0;
+  return a.negative ? -result : result;
+}
+
+function selectCheapestReviewProducts(products: CatalogProduct[]): CatalogProduct[] {
+  const winners = new Map<string, CatalogProduct>();
+  const ungrouped: CatalogProduct[] = [];
+  for (const product of products) {
+    const key = duplicateServiceKey(product);
+    const price = product.supplierPrice;
+    if (!key || compareSupplierPrice(price, price) === Number.POSITIVE_INFINITY || Number(price) <= 0) {
+      ungrouped.push(product);
+      continue;
+    }
+    const current = winners.get(key);
+    if (!current || compareSupplierPrice(price, current.supplierPrice) < 0 ||
+      (compareSupplierPrice(price, current.supplierPrice) === 0 && product.id.localeCompare(current.id) < 0)) {
+      winners.set(key, product);
+    }
+  }
+  return [...winners.values(), ...ungrouped].sort((a, b) =>
+    a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }) ||
+    Number(a.supplierPrice) - Number(b.supplierPrice)
+  );
+}
+
 export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { user: { uid: string; getIdToken: (forceRefresh?: boolean) => Promise<string> } | null; globalSearch?: string }) {
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [reviewProducts, setReviewProducts] = useState<CatalogProduct[]>([]);
   const [approvedProducts, setApprovedProducts] = useState<CatalogProduct[]>([]);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);\n  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [reviewSelectedIds, setReviewSelectedIds] = useState<string[]>([]);
   const [pageByCategory, setPageByCategory] = useState<Record<string, number>>({});
   const [reviewPage, setReviewPage] = useState(1);
@@ -182,7 +243,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       setSelectedIds([]);
       setPageByCategory({});
       setView("supplier");
-      setNotice("تم جلب " + parsed.length.toLocaleString("ar") + " منتج خام. افتح القسم المطلوب وحدد المنتجات التي تريد تنزيلها إلى قائمة المراجعة.");
+      setNotice("تم جلب منتجات المورد للعرض والاختيار فقط. اختر الأقسام والمنتجات التي تريد إضافتها إلى قائمة المراجعة؛ لن تُستورد الأقسام غير المحددة.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر الاتصال بالمورد."); }
     finally { setLoading(false); }
   }
@@ -196,7 +257,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       setReviewPage(1);
       setReviewSelectedIds(parsed.map(p => p.id));
       setView("review");
-      setNotice("قائمة المراجعة تحتوي على " + parsed.length.toLocaleString("ar") + " منتجاً. أزل التحديد عن أي منتج لا تريد اعتماده.");
+      setNotice("قائمة المراجعة تعرض أرخص نسخة فقط عند تطابق اسم الخدمة والكمية ومواصفات التنفيذ.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل قائمة المراجعة."); }
     finally { setLoading(false); }
   }
@@ -222,7 +283,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       const existing = parseProducts(current.data);
       const byId = new Map(existing.map(p => [p.id, p]));
       for (const product of chosen) byId.set(product.id, product);
-      const merged = sortProducts(Array.from(byId.values()));
+      const merged = selectCheapestReviewProducts(Array.from(byId.values()));\n      const categories = Array.from(new Set([...selectedCategories, ...chosen.map(p => p.category)]));
       const payload = {
         schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
         products: merged.map(p => ({
@@ -257,7 +318,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
         available: true, productType: p.productType, parentId: p.parentId,
         params: p.params, qtyValues: p.qtyValues
       }));
-      const saved = await request("merge", "POST", { products: rows });
+      const saved = await request("merge", "POST", { products: rows, selectedCategories });
       const remainingReview = reviewProducts.filter(p => !reviewSelectedIds.includes(p.id));
       try {
         const draftNow = await request("draft", "GET");
@@ -273,7 +334,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       }
       const approvedNow = await request("approved", "GET");
       setApprovedProducts(sortProducts(parseProducts(approvedNow.data)));
-      setNotice("تم حفظ " + chosen.length + " منتجاً في قائمة المنتجات المعتمدة. إجمالي القائمة: " + Number(saved.count || 0) + ". النشر اليدوي يبقى متاحاً للمنتجات التي تعتمدها من المراجعة.");
+      setNotice("تم حفظ " + chosen.length + " منتجاً في قائمة المنتجات المعتمدة. الأقسام المختارة محفوظة للمزامنة التلقائية؛ المنتجات الجديدة الأرخص ضمنها ستُنشر مباشرة بعد اكتشافها.");
       setView("approved");
       setReviewProducts(remainingReview);
       setReviewSelectedIds([]);
@@ -346,12 +407,12 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
             })()}
           </details>;
         })}
-        <button type="button" disabled={loading || selectedIds.length === 0} onClick={() => void downloadSelectedToReview()}>تنزيل المحدد إلى قائمة المراجعة ({selectedIds.length})</button>
+        <p className="muted">الأقسام المحددة للمزامنة التلقائية: {selectedCategories.length}</p>\n        <button type="button" disabled={loading || selectedIds.length === 0} onClick={() => void downloadSelectedToReview()}>تنزيل المحدد إلى قائمة المراجعة ({selectedIds.length})</button>
       </>}
 
       {view === "review" && <>
         <h4>قائمة المراجعة</h4>
-        <p className="muted">أزل التحديد عن أي منتج لا تريد اعتماده. المنتجات المتشابهة بالاسم تبقى مستقلة حسب معرّف المورد وسعر كل منتج.</p>
+        <p className="muted">تُعرض أرخص نسخة واحدة فقط للخدمات المتطابقة في الاسم والكمية ومواصفات التنفيذ. الأقسام المحددة هي وحدها التي تدخل في المزامنة التلقائية.</p>
         <p>المنتجات المطابقة: {visibleReviewProducts.length} من {reviewProducts.length} · المحدد: {reviewSelectedIds.filter(id => visibleReviewProducts.some(p => p.id === id)).length}</p>
         <div className="service-actions"><button type="button" className="secondary small" onClick={() => setReviewSelectedIds(reviewProducts.map(p => p.id))}>تحديد الكل</button><button type="button" className="secondary small" onClick={() => setReviewSelectedIds([])}>إلغاء تحديد الكل</button></div>
         <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج</th><th>السعر المباشر لدى المورد</th><th>التوفر</th></tr></thead><tbody>

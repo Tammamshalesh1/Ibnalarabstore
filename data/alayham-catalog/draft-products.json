@@ -1,47 +1,29 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-21T16:13:28.975Z",
+  "updatedAt": "2026-12-21T16:16:51.296Z",
+  "selectedCategories": [
+    "YAAHLAN CHAT"
+  ],
   "products": [
     {
-      "id": "3302",
-      "providerProductId": "3302",
-      "name": "HIHA CHAT",
+      "id": "5146",
+      "providerProductId": "5146",
+      "name": "YAAHLAN CHAT  A2",
       "nameAr": "",
-      "category": "برامج الدردشة",
+      "category": "YAAHLAN CHAT",
       "imageUrl": "",
-      "supplierPrice": "2.98775460375",
+      "supplierPrice": "0.09576645316999999",
       "basePrice": null,
       "currency": "TRY",
       "available": true,
       "productType": "amount",
-      "parentId": "427",
+      "parentId": "449",
       "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+        "ادخل الايدي"
       ],
       "qtyValues": {
         "min": "1000",
-        "max": "200000"
-      }
-    },
-    {
-      "id": "1414",
-      "providerProductId": "1414",
-      "name": "HIHA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "1073260000000",
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
         "max": "500000"
       }
     }

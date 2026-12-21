@@ -3123,6 +3123,7 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
 let alayhamCatalogDiscoveryTimer = null;
 let alayhamCatalogDiscoveryInitialTimer = null;
 let alayhamCatalogDiscoveryRunning = false;
+let alayhamFullProductCatalogCache = { products: null, fetchedAt: 0 };
 
 function normalizeAlayhamDraftProduct(item) {
   const id = supplierProductId(item);
@@ -3165,6 +3166,9 @@ async function discoverAndQueueNewAlayhamProducts() {
     if (!supplierProducts || supplierProducts.length > 10000) {
       throw new Error("Supplier catalog response was invalid or exceeded the safety limit.");
     }
+    // Share this full supplier snapshot with the approved-price monitor so a
+    // 6k-product catalog does not trigger dozens of filtered API calls per cycle.
+    alayhamFullProductCatalogCache = { products: supplierProducts, fetchedAt: Date.now() };
 
     // Availability controls catalog membership; customer sale prices are never
     // copied from the supplier. Each customer's existing User Management markup
@@ -3240,7 +3244,10 @@ async function monitorApprovedAlayhamPrices() {
     const stored = await readCatalogFile("approved");
     const ids = stored.payload.products.map(item => String(item.providerProductId || item.id || "").trim()).filter(Boolean);
     if (!ids.length) return;
-    const liveProducts = await fetchApprovedSupplierProducts(ids);
+    const cachedFullCatalog = alayhamFullProductCatalogCache.products &&
+      Date.now() - alayhamFullProductCatalogCache.fetchedAt <= 5 * 60 * 1000
+      ? alayhamFullProductCatalogCache.products : null;
+    const liveProducts = cachedFullCatalog || await fetchApprovedSupplierProducts(ids);
     const returnedIds = new Set(liveProducts.map(supplierProductId).filter(Boolean));
     const matchedCount = ids.filter(id => returnedIds.has(id)).length;
     if (matchedCount < Math.ceil(ids.length * 0.8)) {

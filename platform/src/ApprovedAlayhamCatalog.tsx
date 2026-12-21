@@ -155,13 +155,13 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
   }, [searchTerm]);
   const categories = useMemo(() => Array.from(new Set(visibleProducts.map(p => p.category))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })), [visibleProducts]);
 
-  async function request(kind: "draft" | "approved" | "publish", method: "GET" | "PUT" | "POST", payload?: unknown) {
+  async function request(kind: "draft" | "approved" | "merge" | "publish", method: "GET" | "PUT" | "POST", payload?: unknown) {
     if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
     const token = await user.getIdToken();
     const response = await fetch(API + kind, {
       method,
-      headers: { Authorization: "Bearer " + token, Accept: "application/json", ...(method === "PUT" ? { "Content-Type": "application/json" } : {}) },
-      ...(method === "PUT" ? { body: JSON.stringify(payload) } : {}),
+      headers: { Authorization: "Bearer " + token, Accept: "application/json", ...(payload !== undefined ? { "Content-Type": "application/json" } : {}) },
+      ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
       cache: "no-store"
     });
     const result = await response.json();
@@ -250,27 +250,14 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     }
     setLoading(true); setError(""); setNotice("");
     try {
-      const current = await request("approved", "GET");
-      const currentPayload = current.data || {};
-      const merged = Array.isArray(currentPayload.products) ? [...currentPayload.products] : [];
-      const indexById = new Map(merged.map((p: any, i: number) => [String(p.id), i]));
-      for (const p of chosen) {
-        const row = {
-          id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
-          category: p.category, imageUrl: p.imageUrl, supplierPrice: Number(p.supplierPrice),
-          basePrice: p.basePrice ?? null, currency: "TRY", customerPrice: Number(p.supplierPrice), profitPercent: 0,
-          available: true, productType: p.productType, parentId: p.parentId,
-          params: p.params, qtyValues: p.qtyValues
-        };
-        const index = indexById.get(p.id);
-        if (index === undefined) { indexById.set(p.id, merged.length); merged.push(row); }
-        else merged[index as number] = { ...merged[index as number], ...row };
-      }
-      const payload = {
-        schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
-        pricing: { mode: "per_product" }, products: merged
-      };
-      await request("approved", "PUT", payload);
+      const rows = chosen.map(p => ({
+        id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
+        category: p.category, imageUrl: p.imageUrl, supplierPrice: Number(p.supplierPrice),
+        basePrice: p.basePrice ?? null, currency: "TRY", customerPrice: Number(p.supplierPrice), profitPercent: 0,
+        available: true, productType: p.productType, parentId: p.parentId,
+        params: p.params, qtyValues: p.qtyValues
+      }));
+      const saved = await request("merge", "POST", { products: rows });
       const remainingReview = reviewProducts.filter(p => !reviewSelectedIds.includes(p.id));
       try {
         const draftNow = await request("draft", "GET");
@@ -284,12 +271,13 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       } catch (queueError) {
         setError("تم حفظ المنتجات المعتمدة، لكن تعذر تحديث قائمة المراجعة لإزالة المنتجات التي اعتمدتها: " + (queueError instanceof Error ? queueError.message : "خطأ غير معروف"));
       }
-      setNotice("تم حفظ " + chosen.length + " منتجاً في قائمة المنتجات المعتمدة. لم يتم نشرها للعملاء بعد.");
-      setApprovedProducts(sortProducts(parseProducts({ products: merged })));
+      const approvedNow = await request("approved", "GET");
+      setApprovedProducts(sortProducts(parseProducts(approvedNow.data)));
+      setNotice("تم حفظ " + chosen.length + " منتجاً في قائمة المنتجات المعتمدة. إجمالي القائمة: " + Number(saved.count || 0) + ". النشر اليدوي يبقى متاحاً للمنتجات التي تعتمدها من المراجعة.");
       setView("approved");
       setReviewProducts(remainingReview);
       setReviewSelectedIds([]);
-    } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ المنتجات المعتمدة."); }
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ المنتجات."); }
     finally { setLoading(false); }
   }
 

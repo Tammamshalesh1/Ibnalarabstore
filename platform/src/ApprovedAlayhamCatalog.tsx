@@ -80,7 +80,7 @@ function stableCatalogValue(value: unknown): string {
 }
 
 function duplicateServiceKey(product: CatalogProduct): string {
-  const name = product.name.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+  const name = product.name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
   if (!name) return "";
   const raw = product.raw;
   const quantity = product.qtyValues ?? raw.qty_values ?? raw.quantity ?? raw.qty ?? raw.packageQuantity ?? raw.package_quantity ?? null;
@@ -116,13 +116,22 @@ function selectCheapestReviewProducts(products: CatalogProduct[]): CatalogProduc
   for (const product of products) {
     const key = duplicateServiceKey(product);
     const price = product.supplierPrice;
-    if (!key || compareSupplierPrice(price, price) === Number.POSITIVE_INFINITY || Number(price) <= 0) {
+    if (!key) {
       ungrouped.push(product);
       continue;
     }
     const current = winners.get(key);
-    if (!current || compareSupplierPrice(price, current.supplierPrice) < 0 ||
-      (compareSupplierPrice(price, current.supplierPrice) === 0 && product.id.localeCompare(current.id) < 0)) {
+    if (!current) {
+      winners.set(key, product);
+      continue;
+    }
+    const nextIsPriced = Number.isFinite(Number(price)) && Number(price) > 0 && compareSupplierPrice(price, "0") > 0;
+    const currentIsPriced = Number.isFinite(Number(current.supplierPrice)) && Number(current.supplierPrice) > 0 &&
+      compareSupplierPrice(current.supplierPrice, "0") > 0;
+    const comparison = nextIsPriced && currentIsPriced ? compareSupplierPrice(price, current.supplierPrice) : 0;
+    if ((nextIsPriced && !currentIsPriced) ||
+      (nextIsPriced && currentIsPriced && comparison < 0) ||
+      (nextIsPriced === currentIsPriced && comparison === 0 && product.id.localeCompare(current.id) < 0)) {
       winners.set(key, product);
     }
   }

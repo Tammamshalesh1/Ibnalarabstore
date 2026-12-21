@@ -3184,7 +3184,13 @@ async function discoverAndQueueNewAlayhamProducts() {
       const product = normalizeAlayhamDraftProduct(source);
       if (!product || product.available !== true ||
           !["package", "amount", "specificpackage"].includes(String(product.productType).toLowerCase())) continue;
-      const customerPrice = calculateCatalogPrice(product.supplierPrice, 0);
+      let customerPrice;
+      try {
+        customerPrice = calculateCatalogPrice(product.supplierPrice, 0);
+      } catch (_) {
+        // One malformed supplier row must not block other valid available products.
+        continue;
+      }
       const approvedProduct = {
         ...product,
         customerPrice,

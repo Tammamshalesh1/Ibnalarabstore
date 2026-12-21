@@ -87,7 +87,8 @@ function validateQtyValues(value) {
 
 function validateCatalogPayload(kind, body) {
   if (!["draft", "approved"].includes(kind) || !isPlainObject(body)) return false;
-  if (Buffer.byteLength(JSON.stringify(body), "utf8") > 10 * 1024 * 1024) return false;
+  const maximumPayloadBytes = kind === "approved" ? 10 * 1024 * 1024 : 900 * 1024;
+  if (Buffer.byteLength(JSON.stringify(body), "utf8") > maximumPayloadBytes) return false;
   if (Object.keys(body).some(key => !TOP_LEVEL_KEYS.has(key))) return false;
   if (body.schemaVersion !== 1 || body.provider !== "alayhamcell" ||
       !Array.isArray(body.products) || body.products.length > 10000) return false;

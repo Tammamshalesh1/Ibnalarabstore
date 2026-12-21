@@ -94,3 +94,11 @@ test("filters supplier rows to explicitly selected categories only", () => {
   assert.deepEqual(filterProductsToCategories(rows, ["Chat", "Social"]).map(item => item.id), ["1", "3"]);
   assert.deepEqual(filterProductsToCategories(rows, []), []);
 });
+
+test("prefers a valid priced duplicate over an invalid-price copy", () => {
+  const rows = [
+    { id: "invalid", name: "Coins", productType: "package", qtyValues: [50], params: [], price: 0 },
+    { id: "valid", name: " coins ", productType: "package", qtyValues: [50], params: [], price: "0.0025" }
+  ];
+  assert.deepEqual(selectCheapestDuplicateProducts(rows).map(item => item.id), ["valid"]);
+});

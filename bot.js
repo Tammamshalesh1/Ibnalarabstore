@@ -2044,7 +2044,7 @@ async function readCatalogFile(kind) {
   const path = catalogFilePath(kind);
   try {
     const file = await githubCatalogRequest(path + "?ref=" + encodeURIComponent(CATALOG_GITHUB_BRANCH));
-    const encoded = String(file.content || "").replace(/\\s/g, "");
+    const encoded = String(file.content || "").replace(/\s/g, "");
     const storedText = Buffer.from(encoded, "base64").toString("utf8");
     let payload = JSON.parse(storedText);
     if (payload?.storageFormat === "gzip-base64-v1") {
@@ -3322,8 +3322,8 @@ function startApprovedAlayhamPriceMonitor() {
   approvedPriceMonitorTimer = setInterval(() => {
     monitorApprovedAlayhamPrices().catch(err => console.warn("Scheduled approved price monitor failed:", err.code || err.name));
   }, ALAYHAM_PRICE_MONITOR_INTERVAL_MS);
-  // Newly listed supplier products are staged in the review file only. They are
-  // never copied into the approved allowlist or customer cache by this job.
+  // Newly listed, available supplier products are auto-published to the approved catalog.
+  // Customer-visible sale prices still come exclusively from per-user markup settings.
   alayhamCatalogDiscoveryInitialTimer = setTimeout(() => {
     discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Initial new-product discovery failed:", err.code || err.name));
   }, 30000);

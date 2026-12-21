@@ -32,7 +32,8 @@ function sameDecimal(a, b) {
 
 function supplierAvailable(product) {
   const value = product?.available;
-  return !(value === false || value === 0 || value === "0" || value === "false");
+  const status = String(product?.status || "").trim().toLowerCase();
+  return !(value === false || value === 0 || value === "0" || value === "false" || status === "unavailable");
 }
 
 function planApprovedCatalogPriceUpdate(payload, supplierProducts, calculateCatalogPrice) {

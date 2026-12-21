@@ -34,7 +34,7 @@ function parseNodes(xml) {
     const end = chunk.indexOf(">");
     if (end < 0) continue;
     const tag = "<node" + chunk.slice(0, end + 1);
-    const boundsMatch = nodeAttribute(tag, "bounds").match(/^\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]$/);
+    const boundsMatch = nodeAttribute(tag, "bounds").match(/^\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]$/);
     const bounds = boundsMatch ? boundsMatch.slice(1).map(Number) : null;
     nodes.push({
       text: nodeAttribute(tag, "text"),

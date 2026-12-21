@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-21T12:14:47.380Z",
+  "updatedAt": "2026-12-21T12:38:45.024Z",
   "pricing": {
     "mode": "per_product"
   },
@@ -962,10 +962,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": 0.000993194804,
+      "supplierPrice": "0.0009833565873333333",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.000993194804,
+      "customerPrice": 0.0009833565873333333,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",

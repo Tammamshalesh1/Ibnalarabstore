@@ -4,9 +4,11 @@
   "pricing": {
     "mode": "per_product"
   },
-  "selectedCategories": [],
+  "selectedCategories": [
+    "YAAHLAN CHAT"
+  ],
   "excludedProductIds": [],
-  "updatedAt": "2026-12-21T16:13:26.514Z",
+  "updatedAt": "2026-12-21T16:17:03.266Z",
   "products": [
     {
       "id": "5779",
@@ -7932,6 +7934,29 @@
         "رقمك لتواصل"
       ],
       "qtyValues": null
+    },
+    {
+      "id": "5146",
+      "providerProductId": "5146",
+      "name": "YAAHLAN CHAT  A2",
+      "nameAr": "",
+      "category": "YAAHLAN CHAT",
+      "imageUrl": "",
+      "supplierPrice": "0.09576645316999999",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.09576645316999999,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "449",
+      "params": [
+        "ادخل الايدي"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
     }
   ]
 }

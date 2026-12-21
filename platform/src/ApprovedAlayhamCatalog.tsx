@@ -233,10 +233,11 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
   }, [searchTerm]);
   const categories = useMemo(() => Array.from(new Set(visibleProducts.map(p => p.category))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })), [visibleProducts]);
 
-  async function request(kind: "draft" | "approved" | "merge" | "publish", method: "GET" | "PUT" | "POST", payload?: unknown) {
+  async function request(kind: "draft" | "approved" | "merge" | "publish" | "reset", method: "GET" | "PUT" | "POST" | "DELETE", payload?: unknown) {
     if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
     const token = await user.getIdToken();
-    const response = await fetch(API + kind, {
+    const endpoint = API + (kind === "merge" ? "approved/merge" : kind === "reset" ? "approved" : kind);
+    const response = await fetch(endpoint, {
       method,
       headers: { Authorization: "Bearer " + token, Accept: "application/json", ...(payload !== undefined ? { "Content-Type": "application/json" } : {}) },
       ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
@@ -405,6 +406,22 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     finally { setLoading(false); }
   }
 
+  async function resetApprovedCatalog() {
+    const confirmed = window.confirm("سيتم حذف جميع خدمات AlayhamCell المعتمدة وإلغاء تحديد الأقسام المعتمدة وإفراغ كتالوجها المنشور. لن تتأثر الطلبات السابقة أو حسابات العملاء أو Firestore أو الخدمات الأخرى. هل تريد المتابعة؟");
+    if (!confirmed) return;
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const result = await request("reset", "DELETE");
+      setApprovedProducts([]);
+      setSelectedCategories([]);
+      setView("supplier");
+      setNotice("تمت إزالة " + Number(result.removedProducts || 0).toLocaleString("ar") + " خدمة و" + Number(result.removedCategories || 0).toLocaleString("ar") + " قسماً معتمداً. أصبح كتالوج AlayhamCell المنشور فارغاً، ويمكنك جلب الكتالوج واختيار الأقسام من جديد.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذرت إزالة الخدمات والأقسام المعتمدة.");
+    } finally {
+      setLoading(false);
+    }
+  }
   function toggleSelection(id: string, checked: boolean, review = false) {
     const setter = review ? setReviewSelectedIds : setSelectedIds;
     setter(current => checked ? Array.from(new Set([...current, id])) : current.filter(value => value !== id));
@@ -429,6 +446,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
         <p className="muted">{supplierAccountError || "يتحدث الرصيد تلقائياً عند ورود إشعار من المورد."}</p>
       </div>
       <div className="service-actions">
+        <button type="button" className="secondary" disabled={loading || !user} onClick={() => void resetApprovedCatalog()}>إزالة الخدمات والأقسام المعتمدة</button>
         <button type="button" disabled={loading || !user} onClick={() => void fetchSupplierCatalog()}>{loading ? "جارٍ الاتصال..." : "جلب كاتالوج المورد"}</button>
         <button type="button" className="secondary" disabled={loading || !user} onClick={() => void loadReview()}>قائمة المراجعة</button>
         <button type="button" className="secondary" disabled={loading || !user} onClick={() => void loadApproved()}>قائمة المنتجات المعتمدة</button>

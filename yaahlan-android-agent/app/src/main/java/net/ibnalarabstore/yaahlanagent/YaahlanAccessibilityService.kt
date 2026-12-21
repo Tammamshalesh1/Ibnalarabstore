@@ -12,6 +12,8 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
 
 class YaahlanAccessibilityService : AccessibilityService() {
+    // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin
+    // recognizer is supplementary for Latin IDs and digits, not Arabic-language OCR.
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     private val captureInProgress = AtomicBoolean(false)
 
@@ -49,15 +51,15 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     buffer.close()
                     if (bitmap == null) { captureInProgress.set(false); return }
                     recognizer.process(InputImage.fromBitmap(bitmap, 0))
-                        .addOnSuccessListener { text ->
-                            latestOcrSummary = if (text.text.contains("معرّف التحويل") && text.text.contains("عدد الماسات"))
-                                "OCR محلي: تم التعرف على حقلي التحويل."
-                            else "OCR محلي: لم يتم تأكيد حقول التحويل."
+                        .addOnSuccessListener { recognized ->
+                            latestOcrSummary = "OCR محلي مساعد: تمت قراءة " + recognized.text.length +
+                                " محرفاً لاتينياً/رقمياً. تسميات الشاشة العربية تؤخذ من Accessibility."
                         }
+                        .addOnFailureListener { latestOcrSummary = "تعذر إكمال OCR المحلي المساعد." }
                         .addOnCompleteListener { bitmap.recycle(); captureInProgress.set(false) }
                 }
                 override fun onFailure(errorCode: Int) {
-                    latestOcrSummary = "تعذر التقاط الشاشة للفحص المحلي (رمز $errorCode)."
+                    latestOcrSummary = "تعذر التقاط الشاشة للفحص المحلي (رمز " + errorCode + ")."
                     captureInProgress.set(false)
                 }
             })

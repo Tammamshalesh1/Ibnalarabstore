@@ -912,14 +912,26 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
         }
 
       } catch (preflightError) {
-        console.warn("ALAYHAMCELL_ORDER_BLOCKED_BEFORE_DISPATCH", {
+        const preflightCode = String(preflightError.code || "");
+        if (preflightCode === "ALAYHAM_LIVE_PRICE_UNVERIFIED" ||
+            preflightCode === "ALAYHAM_LIVE_PRICE_EXCEEDS_SALE") {
+          console.warn("ALAYHAMCELL_ORDER_BLOCKED_BEFORE_DISPATCH", {
+            orderId,
+            reason: safeAlayhamDiagnostic(preflightCode),
+            requiredSupplierCost: requiredSupplierCost === null || requiredSupplierCost === undefined ? null : String(requiredSupplierCost)
+          });
+          const genericCustomerDetail = "تعذر إتمام الطلب حالياً.";
+          const applied = await applyAlayhamOrderStatus(orderId, "reject", genericCustomerDetail, "");
+          return { ...applied, status: applied.status || "rejected", supplierStatus: "reject", blocked: true };
+        }
+        // A failed optional product-read/preflight must not reject a funded customer
+        // order. Continue through the existing supplier purchase request unchanged;
+        // the purchase endpoint remains authoritative for the actual supplier result.
+        console.warn("ALAYHAMCELL_LIVE_PRODUCT_PREFLIGHT_SKIPPED", {
           orderId,
-          reason: safeAlayhamDiagnostic(preflightError.code || preflightError.name || "LIVE_PRODUCT_CHECK_FAILED"),
-          requiredSupplierCost: requiredSupplierCost === null || requiredSupplierCost === undefined ? null : String(requiredSupplierCost)
+          reason: safeAlayhamDiagnostic(preflightError.code || preflightError.name || "PRODUCT_LOOKUP_FAILED"),
+          supplierHttpStatus: Number(preflightError.statusCode) || null
         });
-        const genericCustomerDetail = "تعذر إتمام الطلب حالياً.";
-        const applied = await applyAlayhamOrderStatus(orderId, "reject", genericCustomerDetail, "");
-        return { ...applied, status: applied.status || "rejected", supplierStatus: "reject", blocked: true };
       }
     }
 

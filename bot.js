@@ -2124,9 +2124,22 @@ async function handleCatalogFileWrite(kind, req, res) {
   }
   catalogWriteLimits.set(rateKey, now);
   try {
+    let payload = req.body;
+    if (kind === "approved" && Array.isArray(payload.selectedCategories)) {
+      const selectedCategorySet = new Set(payload.selectedCategories);
+      const outsideSelectedCategories = payload.products.filter(item => !selectedCategorySet.has(String(item.category || "").trim()));
+      const selectedCategoryProducts = payload.products.filter(item => selectedCategorySet.has(String(item.category || "").trim()));
+      payload = {
+        ...payload,
+        products: [...outsideSelectedCategories, ...selectCheapestDuplicateProducts(selectedCategoryProducts)]
+      };
+      if (!validateCatalogPayload("approved", payload)) {
+        return res.status(400).json({ ok: false, error: "تعذر التحقق من القائمة بعد إزالة النسخ الأغلى." });
+      }
+    }
     // Saving the approved file is a staging step only. Customer-visible cache
     // changes happen exclusively through the explicit /publish action.
-    const count = await writeCatalogFile(kind, req.body);
+    const count = await writeCatalogFile(kind, payload);
     return res.status(200).json({ ok: true, replaced: true, kind, count, published: false });
   } catch (err) {
     console.warn("Private catalog file replacement failed:", kind, err.statusCode || err.name);

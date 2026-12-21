@@ -2219,6 +2219,32 @@ app.post("/api/admin/alayhamcell/approved/merge", requireAlayhamCatalogAdmin, as
   }
 });
 
+// Explicit full reset of the AlayhamCell approved catalog and selected category scope.
+// GitHub catalog and live cache only; draft review, orders, accounts, other providers and Firestore stay untouched.
+app.delete("/api/admin/alayhamcell/approved", requireAlayhamCatalogAdmin, async (req, res) => {
+  const now = Date.now(), uid = req.alayhamAdminUid;
+  const rateKey = uid + ":approved";
+  const last = catalogWriteLimits.get(rateKey) || 0;
+  if (now - last < 2500) return res.status(429).json({ ok: false, error: "Please wait before changing the approved catalog again." });
+  catalogWriteLimits.set(rateKey, now);
+  try {
+    const stored = await readCatalogFile("approved");
+    const payload = { schemaVersion: 1, provider: "alayhamcell", pricing: stored.payload.pricing || { mode: "per_product" }, selectedCategories: [], excludedProductIds: [], updatedAt: new Date().toISOString(), products: [] };
+    const snapshot = buildApprovedCatalogSnapshot(payload);
+    const directServiceEntry = buildYaahlanServiceEntry();
+    snapshot.services.push(directServiceEntry);
+    snapshot.revision = crypto.createHash("sha256").update(snapshot.revision + JSON.stringify(directServiceEntry.publicService)).digest("hex");
+    await writeCatalogFile("approved", payload, stored.sha);
+    approvedCatalogCache.generation++;
+    approvedCatalogCache.snapshot = snapshot;
+    approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+    approvedCatalogCache.pending = null;
+    return res.status(200).json({ ok: true, reset: true, removedProducts: stored.payload.products.length, removedCategories: Array.isArray(stored.payload.selectedCategories) ? stored.payload.selectedCategories.length : 0, count: 0, published: true, firestoreAccess: false, historicalOrdersChanged: false, otherProvidersChanged: false });
+  } catch (err) {
+    console.warn("Approved AlayhamCell catalog reset failed:", err.statusCode || err.name || "Error");
+    return res.status(err.statusCode || 503).json({ ok: false, error: err.message || "Could not reset the approved AlayhamCell catalog." });
+  }
+});
 // Remove one explicitly selected service from the customer-approved catalog.
 // This is GitHub-backed only: historical orders, customer accounts and Firestore are untouched.
 app.delete("/api/admin/alayhamcell/approved/:productId", requireAlayhamCatalogAdmin, async (req, res) => {

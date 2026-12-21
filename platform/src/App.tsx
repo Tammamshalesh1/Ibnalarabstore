@@ -1329,13 +1329,13 @@ export default function App() {
     try {
       if (mode === "register") {
         // onAuthStateChanged owns profile bootstrap; avoid a duplicate create race.
-        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
         try {
           await sendNotificationEvent(credential.user, "signup");
         } catch (notificationError) {
           console.warn("تعذر إرسال إشعار تسجيل العميل إلى تيليجرام:", notificationError);
         }
-      } else await signInWithEmailAndPassword(auth, email, password);
+      } else await signInWithEmailAndPassword(auth, email.trim(), password);
     } catch (authError) { setError(getAuthErrorMessage(authError)); }
     finally { setBusy(false); }
   }
@@ -2119,7 +2119,7 @@ export default function App() {
       <p className="muted">أنشئ حسابك للوصول إلى خدمات المنصة.</p>
       {error && <p className="error auth-error-banner" role="alert" aria-live="polite">{error}</p>}
       <form onSubmit={submitAuth}>
-        <label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
+        <label>البريد الإلكتروني<input type="text" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={e => setEmail(e.target.value)} required /></label>
         <label>كلمة المرور<input type="password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} required /></label>
         <button disabled={busy}>{busy ? "يرجى الانتظار..." : mode === "register" ? "إنشاء الحساب" : "دخول"}</button>
       </form>

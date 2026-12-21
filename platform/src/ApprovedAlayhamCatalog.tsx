@@ -208,7 +208,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       const parsed = sortProducts(parseProducts(result.data));
       setApprovedProducts(parsed);
       setView("approved");
-      setNotice("قائمة المنتجات المعتمدة: " + parsed.length.toLocaleString("ar") + " منتجاً. النشر للعملاء يتم بزر «نشر فوري» فقط.");
+      setNotice("قائمة المنتجات المعتمدة: " + parsed.length.toLocaleString("ar") + " منتجاً. المنتجات الجديدة المتاحة تُنشر تلقائياً بعد المزامنة، ويمكن استخدام «نشر فوري» للتحديث اليدوي.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل المنتجات المعتمدة."); }
     finally { setLoading(false); }
   }

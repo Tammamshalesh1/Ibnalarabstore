@@ -6,7 +6,7 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { SERVICE_ID: YAAHLAN_PHONE_SERVICE_ID, buildYaahlanServiceEntry } = require("./yaahlan-direct-service.cjs");
 const { createYaahlanPhoneOrderHandler, registerYaahlanPhoneAgentRoutes } = require("./yaahlan-phone-queue.cjs");
-const { findNewSupplierProducts, findSupplierPriceChanges } = require("./catalog-discovery");
+const { findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance, extractAlayhamAccountName } = require("./alayham-balance.cjs");
@@ -2124,9 +2124,22 @@ async function handleCatalogFileWrite(kind, req, res) {
   }
   catalogWriteLimits.set(rateKey, now);
   try {
+    let payload = req.body;
+    if (kind === "approved" && Array.isArray(payload.selectedCategories)) {
+      const selectedCategorySet = new Set(payload.selectedCategories);
+      const outsideSelectedCategories = payload.products.filter(item => !selectedCategorySet.has(String(item.category || "").trim()));
+      const selectedCategoryProducts = payload.products.filter(item => selectedCategorySet.has(String(item.category || "").trim()));
+      payload = {
+        ...payload,
+        products: [...outsideSelectedCategories, ...selectCheapestDuplicateProducts(selectedCategoryProducts)]
+      };
+      if (!validateCatalogPayload("approved", payload)) {
+        return res.status(400).json({ ok: false, error: "تعذر التحقق من القائمة بعد إزالة النسخ الأغلى." });
+      }
+    }
     // Saving the approved file is a staging step only. Customer-visible cache
     // changes happen exclusively through the explicit /publish action.
-    const count = await writeCatalogFile(kind, req.body);
+    const count = await writeCatalogFile(kind, payload);
     return res.status(200).json({ ok: true, replaced: true, kind, count, published: false });
   } catch (err) {
     console.warn("Private catalog file replacement failed:", kind, err.statusCode || err.name);
@@ -2152,11 +2165,20 @@ app.post("/api/admin/alayhamcell/approved/merge", requireAlayhamCatalogAdmin, as
   catalogWriteLimits.set(rateKey, now);
   try {
     const stored = await readCatalogFile("approved");
+    const selectedCategories = req.body?.selectedCategories;
+    if (selectedCategories !== undefined && (!Array.isArray(selectedCategories) ||
+        selectedCategories.length > 500 ||
+        selectedCategories.some(category => typeof category !== "string" || !category.trim() || category.length > 120))) {
+      return res.status(400).json({ ok: false, error: "قائمة الأقسام المختارة غير صالحة." });
+    }
     const payload = {
       ...stored.payload,
       schemaVersion: 1,
       provider: "alayhamcell",
       pricing: stored.payload.pricing || { mode: "per_product" },
+      selectedCategories: Array.isArray(selectedCategories)
+        ? Array.from(new Set(selectedCategories.map(value => value.trim())))
+        : (Array.isArray(stored.payload.selectedCategories) ? stored.payload.selectedCategories : []),
       updatedAt: new Date().toISOString()
     };
     const merged = [...payload.products];
@@ -2177,7 +2199,13 @@ app.post("/api/admin/alayhamcell/approved/merge", requireAlayhamCatalogAdmin, as
       }
       excluded.delete(id);
     }
-    payload.products = merged;
+    const selectedCategorySet = new Set(payload.selectedCategories || []);
+    const outsideSelectedCategories = merged.filter(item => !selectedCategorySet.has(String(item.category || "").trim()));
+    const selectedCategoryProducts = merged.filter(item => selectedCategorySet.has(String(item.category || "").trim()));
+    payload.products = [
+      ...outsideSelectedCategories,
+      ...selectCheapestDuplicateProducts(selectedCategoryProducts)
+    ];
     payload.excludedProductIds = Array.from(excluded);
     if (!validateCatalogPayload("approved", payload)) {
       return res.status(413).json({ ok: false, error: "تعذر التحقق من كتالوج المنتجات بعد الدمج؛ لم يتم حفظ أي تغيير." });
@@ -3148,78 +3176,94 @@ async function discoverAndQueueNewAlayhamProducts() {
   if (alayhamCatalogDiscoveryRunning || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamCatalogDiscoveryRunning = true;
   try {
-    const [approved, supplierResponse] = await Promise.all([
-      readCatalogFile("approved"),
-      alayhamGet("/client/api/products")
-    ]);
-    const supplierProducts = extractAlayhamProductRows(supplierResponse);
-    if (!supplierProducts || supplierProducts.length > 10000) {
+    const approved = await readCatalogFile("approved");
+    const selectedCategories = Array.isArray(approved.payload.selectedCategories)
+      ? approved.payload.selectedCategories.map(value => String(value).trim()).filter(Boolean) : [];
+    // No category allowlist means no automatic catalog scan or publication.
+    if (!selectedCategories.length) return;
+
+    const supplierResponse = await alayhamGet("/client/api/products");
+    const allSupplierProducts = extractAlayhamProductRows(supplierResponse);
+    if (!allSupplierProducts || allSupplierProducts.length > 10000) {
       throw new Error("Supplier catalog response was invalid or exceeded the safety limit.");
     }
-    // Share this full supplier snapshot with the approved-price monitor so a
-    // 6k-product catalog does not trigger dozens of filtered API calls per cycle.
-    alayhamFullProductCatalogCache = { products: supplierProducts, fetchedAt: Date.now() };
+    // Share the full read-only snapshot with the price monitor; only IDs in
+    // selected categories are evaluated or changed by that monitor.
+    alayhamFullProductCatalogCache = { products: allSupplierProducts, fetchedAt: Date.now() };
+    const supplierProducts = filterProductsToCategories(allSupplierProducts, selectedCategories);
 
-    // Availability controls catalog membership; customer sale prices are never
-    // copied from the supplier. Each customer's existing User Management markup
-    // is applied later by the existing /api/store/prices endpoint.
     const excludedIds = new Set(approved.payload.excludedProductIds || []);
     const candidates = findNewSupplierProducts(approved.payload.products, supplierProducts)
       .filter(item => !excludedIds.has(supplierProductId(item)));
-    if (!candidates.length) return;
-
-    const { calculateCatalogPrice } = await pricingCorePromise;
     const additions = [];
-    for (const source of candidates) {
-      const product = normalizeAlayhamDraftProduct(source);
-      if (!product || product.available !== true ||
-          !["package", "amount", "specificpackage"].includes(String(product.productType).toLowerCase())) continue;
-      let customerPrice;
-      try {
-        customerPrice = calculateCatalogPrice(product.supplierPrice, 0);
-      } catch (_) {
-        // One malformed supplier row must not block other valid available products.
-        continue;
+    if (candidates.length) {
+      const { calculateCatalogPrice } = await pricingCorePromise;
+      for (const source of candidates) {
+        const product = normalizeAlayhamDraftProduct(source);
+        if (!product || product.available !== true ||
+            !["package", "amount", "specificpackage"].includes(String(product.productType).toLowerCase())) continue;
+        let customerPrice;
+        try {
+          customerPrice = calculateCatalogPrice(product.supplierPrice, 0);
+        } catch (_) {
+          continue;
+        }
+        const approvedProduct = {
+          ...product,
+          customerPrice,
+          profitPercent: 0,
+          available: true,
+          pricePending: false
+        };
+        const candidatePayload = {
+          ...approved.payload,
+          schemaVersion: 1,
+          provider: "alayhamcell",
+          pricing: approved.payload.pricing || { mode: "per_product" },
+          selectedCategories,
+          updatedAt: new Date().toISOString(),
+          products: [approvedProduct]
+        };
+        if (validateCatalogPayload("approved", candidatePayload)) additions.push(approvedProduct);
       }
-      const approvedProduct = {
-        ...product,
-        customerPrice,
-        profitPercent: 0,
-        available: true,
-        pricePending: false
-      };
-      const candidatePayload = {
-        ...approved.payload,
-        schemaVersion: 1,
-        provider: "alayhamcell",
-        pricing: approved.payload.pricing || { mode: "per_product" },
-        updatedAt: new Date().toISOString(),
-        products: [approvedProduct]
-      };
-      if (validateCatalogPayload("approved", candidatePayload)) additions.push(approvedProduct);
     }
-    if (!additions.length) return;
+
+    // Compare only inside the selected categories. If a newly discovered
+    // equivalent service is cheaper, replace the old source ID with the winner;
+    // otherwise keep the already-approved cheaper row.
+    const selectedSet = new Set(selectedCategories);
+    const outsideSelected = approved.payload.products.filter(item => !selectedSet.has(String(item.category || "").trim()));
+    const currentSelected = approved.payload.products.filter(item => selectedSet.has(String(item.category || "").trim()));
+    const winners = selectCheapestDuplicateProducts([...currentSelected, ...additions]);
+    const nextProducts = [...outsideSelected, ...winners];
+    const nextIds = new Set(nextProducts.map(item => String(item.providerProductId || item.id)));
+    const oldIds = new Set(approved.payload.products.map(item => String(item.providerProductId || item.id)));
+    const publishedCount = [...nextIds].filter(id => !oldIds.has(id)).length;
+    const replacedCount = [...oldIds].filter(id => !nextIds.has(id)).length;
+    if (!publishedCount && !replacedCount && nextProducts.length === approved.payload.products.length) return;
 
     const payload = {
       ...approved.payload,
       schemaVersion: 1,
       provider: "alayhamcell",
       pricing: approved.payload.pricing || { mode: "per_product" },
+      selectedCategories,
       updatedAt: new Date().toISOString(),
-      products: [...approved.payload.products, ...additions]
+      products: nextProducts
     };
     if (!validateCatalogPayload("approved", payload)) {
-      throw new Error("New available supplier products did not pass approved-catalog validation; no products were published.");
+      throw new Error("Selected-category supplier products did not pass approved-catalog validation; no products were published.");
     }
 
     await writeCatalogFile("approved", payload, approved.sha);
-    // Auto-publish only the catalog snapshot. Purchase routes and supplier-order
-    // request construction are intentionally outside this synchronization path.
     cacheApprovedCatalogPayload(payload);
-    console.info("ALAYHAM_NEW_PRODUCTS_AUTO_PUBLISHED", JSON.stringify({
+    console.info("ALAYHAM_SELECTED_CATEGORY_CATALOG_AUTO_PUBLISHED", JSON.stringify({
+      selectedCategoryCount: selectedCategories.length,
+      selectedSupplierRows: supplierProducts.length,
       discovered: candidates.length,
-      published: additions.length,
-      skippedUnavailableOrInvalid: candidates.length - additions.length,
+      publishedOrReplaced: publishedCount + replacedCount,
+      published: publishedCount,
+      replacedByCheaperDuplicate: replacedCount,
       customerPricing: "per-user-user-management-markup",
       firestoreAccess: false,
       purchaseApiChanged: false
@@ -3238,27 +3282,45 @@ async function monitorApprovedAlayhamPrices() {
   let plan = null;
   try {
     const stored = await readCatalogFile("approved");
-    const ids = stored.payload.products.map(item => String(item.providerProductId || item.id || "").trim()).filter(Boolean);
+    const selectedCategories = new Set((Array.isArray(stored.payload.selectedCategories) ? stored.payload.selectedCategories : []).map(value => String(value).trim()));
+    const ids = stored.payload.products
+      .filter(item => selectedCategories.has(String(item.category || "").trim()))
+      .map(item => String(item.providerProductId || item.id || "").trim()).filter(Boolean);
     if (!ids.length) return;
     const cachedFullCatalog = alayhamFullProductCatalogCache.products &&
       Date.now() - alayhamFullProductCatalogCache.fetchedAt <= 5 * 60 * 1000
       ? alayhamFullProductCatalogCache.products : null;
-    const liveProducts = cachedFullCatalog || await fetchApprovedSupplierProducts(ids);
-    const returnedIds = new Set(liveProducts.map(supplierProductId).filter(Boolean));
+    const allLiveProducts = cachedFullCatalog || await fetchApprovedSupplierProducts(ids);
+    const selectedLiveProducts = cachedFullCatalog
+      ? filterProductsToCategories(allLiveProducts, Array.from(selectedCategories))
+      : allLiveProducts;
+    const returnedIds = new Set(selectedLiveProducts.map(supplierProductId).filter(Boolean));
     const matchedCount = ids.filter(id => returnedIds.has(id)).length;
     if (matchedCount < Math.ceil(ids.length * 0.8)) {
       throw new Error("AlayhamCell filtered product feed was unexpectedly incomplete; no catalog changes were applied.");
     }
 
+    // Evaluate only services in the selected categories. Keep every product
+    // outside that scope byte-for-byte unchanged in both pending and final writes.
+    const selectedApproved = stored.payload.products.filter(item => selectedCategories.has(String(item.category || "").trim()));
+    const outsideSelected = stored.payload.products.filter(item => !selectedCategories.has(String(item.category || "").trim()));
+    const scopedPayload = { ...stored.payload, products: selectedApproved };
     const { calculateCatalogPrice } = await pricingCorePromise;
-    plan = planApprovedCatalogPriceUpdate(stored.payload, liveProducts, calculateCatalogPrice);
+    plan = planApprovedCatalogPriceUpdate(scopedPayload, selectedLiveProducts, calculateCatalogPrice);
     if (!plan.pendingChanged && !plan.finalChanged) return;
+    const mergeScoped = scoped => ({
+      ...stored.payload,
+      updatedAt: scoped.updatedAt || new Date().toISOString(),
+      products: [...outsideSelected, ...scoped.products]
+    });
+    const pendingFullPayload = mergeScoped(plan.pendingPayload);
+    const finalFullPayload = mergeScoped(plan.finalPayload);
 
     if (plan.pendingChanged) {
       for (const item of plan.newlyPending) approvedCatalogPricePendingIds.add(String(item.id));
-      await writeCatalogFile("approved", plan.pendingPayload, stored.sha);
+      await writeCatalogFile("approved", pendingFullPayload, stored.sha);
       pendingWasPersisted = true;
-      cacheApprovedCatalogPayload(plan.pendingPayload);
+      cacheApprovedCatalogPayload(pendingFullPayload);
     }
 
     let expectedSha = stored.sha;
@@ -3268,23 +3330,23 @@ async function monitorApprovedAlayhamPrices() {
     }
 
     if (plan.finalChanged) {
-      await writeCatalogFile("approved", plan.finalPayload, expectedSha);
-      for (const item of plan.finalPayload.products) {
+      await writeCatalogFile("approved", finalFullPayload, expectedSha);
+      for (const item of finalFullPayload.products) {
         if (item.pricePending !== true) approvedCatalogPricePendingIds.delete(String(item.providerProductId || item.id));
       }
-      cacheApprovedCatalogPayload(plan.finalPayload);
+      cacheApprovedCatalogPayload(finalFullPayload);
     } else if (pendingWasPersisted) {
-      cacheApprovedCatalogPayload(plan.pendingPayload);
+      cacheApprovedCatalogPayload(pendingFullPayload);
     }
 
-    await notifyApprovedPriceChanges(plan, plan.finalChanged ? plan.finalPayload : plan.pendingPayload);
+    await notifyApprovedPriceChanges(plan, plan.finalChanged ? finalFullPayload : pendingFullPayload);
     console.log("ALAYHAM_APPROVED_PRICE_MONITOR", JSON.stringify({
       checked: ids.length,
-      supplierRows: liveProducts.length,
+      supplierRows: selectedLiveProducts.length,
       changed: plan.changes.length,
       recovered: plan.recovered.length,
       newlyPending: plan.newlyPending.length,
-      remainingPending: (plan.finalChanged ? plan.finalPayload : plan.pendingPayload).products.filter(item => item.pricePending === true).length,
+      remainingPending: (plan.finalChanged ? finalFullPayload : pendingFullPayload).products.filter(item => item.pricePending === true).length,
       firestoreAccess: false
     }));
   } catch (err) {

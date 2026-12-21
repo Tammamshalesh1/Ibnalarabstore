@@ -768,3 +768,22 @@ footer a{color:#55c3cb;text-decoration:underline;text-underline-offset:3px}
 .shipping-agent-logo{width:100%;max-width:1180px;margin:10px auto 16px;display:flex;justify-content:center;align-items:center;overflow:hidden;border-radius:14px;background:#03101c;}
 .shipping-agent-logo img{display:block;width:100%;height:auto;max-height:250px;object-fit:contain;}
 @media(max-width:600px){.shipping-agent-logo{margin:7px auto 12px;border-radius:10px}.shipping-agent-logo img{max-height:190px}}
+
+
+/* Store maintenance mode */
+.maintenance-customer-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--page-bg, #10131b); }
+.maintenance-customer-card { width: min(100%, 460px); padding: 28px 22px; border: 1px solid var(--border, rgba(255,255,255,.14)); border-radius: 22px; background: var(--card-bg, #191e29); text-align: center; box-shadow: 0 18px 60px rgba(0,0,0,.22); }
+.maintenance-customer-icon { font-size: 42px; margin-bottom: 8px; }
+.maintenance-customer-card h1 { margin: 10px 0; }
+.maintenance-customer-card > p { color: var(--muted, #aab2c0); line-height: 1.8; }
+.maintenance-countdown { display: grid; gap: 8px; margin: 22px 0; padding: 18px 12px; border-radius: 16px; background: rgba(128,128,128,.12); }
+.maintenance-countdown span { color: var(--muted, #aab2c0); font-size: .9rem; }
+.maintenance-countdown strong { direction: ltr; font-variant-numeric: tabular-nums; font-size: clamp(2rem, 9vw, 3.2rem); letter-spacing: .08em; }
+.maintenance-customer-card form { display: grid; gap: 12px; text-align: right; }
+.maintenance-admin-card { display: grid; gap: 16px; }
+.maintenance-admin-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border-radius: 14px; background: rgba(128,128,128,.12); }
+.maintenance-admin-status.active { border: 1px solid rgba(220,160,55,.55); }
+.maintenance-admin-status strong { direction: ltr; font-variant-numeric: tabular-nums; font-size: 1.35rem; }
+.maintenance-admin-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.maintenance-admin-actions .danger { background: #9f3030; color: white; }
+@media (max-width: 560px) { .maintenance-admin-status { align-items: flex-start; flex-direction: column; } .maintenance-admin-actions > button { flex: 1 1 100%; } }

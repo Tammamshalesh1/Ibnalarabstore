@@ -65,7 +65,7 @@ test("full storefront reset writes an empty approved file and explicitly republi
   assert.ok(server.includes('app.put("/api/admin/alayhamcell/" + kind, requireAlayhamCatalogAdmin'));
   assert.ok(server.includes("async function handleCatalogFileWrite(kind, req, res)"));
   assert.ok(server.includes("validateCatalogPayload(kind, req.body)"));
-  assert.ok(server.includes('const count = await writeCatalogFile(kind, req.body)'));
+  assert.ok(server.includes('const count = await writeCatalogFile(kind, payload)'));
   assert.ok(server.includes('app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin'));
   assert.ok(server.includes('const stored = await readCatalogFile("approved")'));
   assert.ok(server.includes("buildApprovedCatalogSnapshot(stored.payload)"));

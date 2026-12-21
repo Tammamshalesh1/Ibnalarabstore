@@ -478,6 +478,8 @@ const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { 
   return "تطبيقات الدردشة";
 };
 
+function formatMaintenanceCountdown(ms: number) { const t=Math.max(0,Math.ceil(ms/1000)),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),sec=t%60; return [d?String(d).padStart(2,"0"):null,String(h).padStart(2,"0"),String(m).padStart(2,"0"),String(sec).padStart(2,"0")].filter(Boolean).join(":"); }
+
 export default function App() {
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     try { return (localStorage.getItem("ibnalarabstore-theme") as "dark" | "light") || "dark"; }
@@ -552,9 +554,14 @@ export default function App() {
   const [supplierParamValues, setSupplierParamValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"home" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "alayhamcellCatalog" | "categories" | "store" | "walletRates">("home");
+  const [adminTab, setAdminTab] = useState<"home" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "alayhamcellCatalog" | "categories" | "store" | "walletRates" | "maintenance">("home");
+  const [maintenanceStatus, setMaintenanceStatus] = useState<{active:boolean;endsAtMs:number;serverNowMs:number}>({active:false,endsAtMs:0,serverNowMs:Date.now()});
+  const [maintenanceChecked,setMaintenanceChecked]=useState(false); const [maintenanceClock,setMaintenanceClock]=useState(Date.now()); const [maintenanceOffsetMs,setMaintenanceOffsetMs]=useState(0);
+  const [maintenanceDurationMinutes,setMaintenanceDurationMinutes]=useState("60"); const [maintenanceBusy,setMaintenanceBusy]=useState(false);
   const [desktopLayout, setDesktopLayout] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 760px)").matches);
   const isAdminStorefrontMode = profile?.role === "admin" && adminTab === "store";
+  const maintenanceLocked = profile?.role !== "admin" && (maintenanceStatus.active || (!!user && !maintenanceChecked));
+  const maintenanceRemainingMs = Math.max(0,maintenanceStatus.endsAtMs-(maintenanceClock+maintenanceOffsetMs));
   const [orderDateFrom, setOrderDateFrom] = useState(() => istanbulDayKey());
   const [orderDateTo, setOrderDateTo] = useState(() => istanbulDayKey());
   const [orderSearch, setOrderSearch] = useState("");
@@ -661,6 +668,7 @@ export default function App() {
   // These public, low-change documents are fetched once per page session instead
   // of holding global snapshot listeners open for every visitor.
   useEffect(() => {
+    if (!maintenanceChecked || (maintenanceStatus.active && profile?.role !== "admin")) return;
     getDoc(doc(db, "settings", "exchangeRates")).then(snap => {
       const data = snap.exists() ? snap.data() : null;
       if (data && Number(data.usdToTry) > 0 && Number(data.usdToSyp) > 0) { setExchangeRates(data as any); setRateTry(String(data.usdToTry)); setRateSyp(String(data.usdToSyp)); }
@@ -674,7 +682,7 @@ export default function App() {
       const data = snap.exists() ? snap.data() : {};
       setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
     }).catch(e => console.warn("تعذر تحميل العدادات العامة:", e.message));
-  }, []);
+  }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
   useEffect(() => {
     if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return;
     let active = true;
@@ -732,6 +740,10 @@ export default function App() {
     };
   }, []);
 
+
+  useEffect(() => {
+    let active=true; const refresh=async()=>{try{const r=await fetch(( ["127.0.0.1","localhost"].includes(window.location.hostname) ? "/__local_api/api/store/maintenance" : "https://ibnalarabstore-telegram.onrender.com/api/store/maintenance"),{headers:{Accept:"application/json"},cache:"no-store"});const v=await r.json().catch(()=>({}));if(!r.ok||v.ok!==true)throw Error();if(active){setMaintenanceStatus({active:v.active===true,endsAtMs:Number(v.endsAtMs||0),serverNowMs:Number(v.serverNowMs||Date.now())});setMaintenanceOffsetMs(Number(v.serverNowMs||Date.now())-Date.now());setMaintenanceChecked(true);if(v.active)setMode("login");}}catch{if(active){setMaintenanceStatus(current=>({...current,active:true,serverNowMs:Date.now()}));setMaintenanceChecked(true);setMode("login");}}}; void refresh(); const poll=window.setInterval(()=>void refresh(),5000),clock=window.setInterval(()=>setMaintenanceClock(Date.now()),1000);return()=>{active=false;window.clearInterval(poll);window.clearInterval(clock);};
+  },[]);
 
   useEffect(() => onAuthStateChanged(auth, async current => {
     setUser(current); setProfile(null); setError("");
@@ -799,6 +811,7 @@ export default function App() {
       return;
     }
     const isAdmin = profile.role === "admin";
+    if (!isAdmin && maintenanceLocked) { setFavoriteServiceIds([]); setOrders([]); setDepositRequests([]); setWalletTransactions([]); setNotifications([]); setAnnouncements([]); return; }
     const cleanups: Array<() => void> = [];
 
     const customerStorefrontActive = !isAdmin || isAdminStorefrontMode;
@@ -849,12 +862,13 @@ export default function App() {
     }
 
     return () => cleanups.forEach(unsubscribe => unsubscribe());
-  }, [user, profile?.role, customerPage, notificationOpen, isAdminStorefrontMode]);
+  }, [user, profile?.role, customerPage, notificationOpen, isAdminStorefrontMode, maintenanceLocked]);
 
   // The approved private GitHub JSON catalog is the only storefront source.
   useEffect(() => {
     if (!user || !profile) return;
     const isAdmin = profile.role === "admin";
+    if (!isAdmin && maintenanceLocked) { setServices([]); return; }
     const storefrontOpen = isAdmin
       ? adminTab === "store"
       : customerPage === "home" || customerPage === "favorites";
@@ -949,7 +963,7 @@ export default function App() {
       controller.abort();
       window.clearInterval(refreshTimer);
     };
-  }, [user, profile?.role, profile?.customMarkupPercent, JSON.stringify(profile?.customServiceMarkupPercents || {}), JSON.stringify(profile?.customPrices || {}), adminTab, customerPage]);
+  }, [user, profile?.role, profile?.customMarkupPercent, JSON.stringify(profile?.customServiceMarkupPercents || {}), JSON.stringify(profile?.customPrices || {}), adminTab, customerPage, maintenanceLocked]);
 
 
   useEffect(() => {
@@ -1325,7 +1339,7 @@ export default function App() {
   }
 
   async function submitAuth(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setError("");
+    e.preventDefault(); if (maintenanceStatus.active && mode === "register") { setError("??????? ????? ????? ???????. ????? ????? ?????? ??? ????? ?????? ???."); return; } setBusy(true); setError("");
     try {
       if (mode === "register") {
         // onAuthStateChanged owns profile bootstrap; avoid a duplicate create race.
@@ -1341,6 +1355,7 @@ export default function App() {
   }
 
   async function signInWithGoogle() {
+    if (maintenanceStatus.active) { setError("????? ?????? ????? ??????? ???? ???????? ??????? ??????? ????? ?????? ???."); return; }
     setBusy(true); setError("");
     try {
       const provider = new GoogleAuthProvider();
@@ -1357,6 +1372,12 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+
+  async function updateMaintenance(action: "start" | "extend" | "stop") {
+    if(!user||profile?.role!=="admin")return; const durationMinutes=Number(maintenanceDurationMinutes);
+    if(action!=="stop"&&(!Number.isInteger(durationMinutes)||durationMinutes<1||durationMinutes>10080)){setError("??? ??? ????? ??? ????? ?7 ????.");return;}
+    setMaintenanceBusy(true);setError("");setNotice("");try{const token=await user.getIdToken();const r=await fetch(( ["127.0.0.1","localhost"].includes(window.location.hostname) ? "/__local_api/api/admin/maintenance" : "https://ibnalarabstore-telegram.onrender.com/api/admin/maintenance"),{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action,durationMinutes})});const v=await r.json().catch(()=>({}));if(!r.ok||v.ok!==true)throw Error(v.error||"???? ????? ??? ???????.");setMaintenanceStatus({active:v.active===true,endsAtMs:Number(v.endsAtMs||0),serverNowMs:Number(v.serverNowMs||Date.now())});setMaintenanceOffsetMs(Number(v.serverNowMs||Date.now())-Date.now());setMaintenanceChecked(true);setNotice(action==="stop"?"?? ????? ??????? ?????? ?????? ??? ???? ???????.":action==="extend"?"?? ????? ??????? ?????? ???? ???????.":"?? ????? ??????? ??? ???????.");}catch(e){setError(e instanceof Error?e.message:"???? ????? ??? ???????.");}finally{setMaintenanceBusy(false);}
+  }
 
   async function linkAdminEmailPassword(e: React.FormEvent) {
     e.preventDefault();
@@ -2096,10 +2117,11 @@ export default function App() {
     const isAdminStorefront = isAdminStorefrontMode;
     const isAdminDashboard = profile?.role === "admin" && !isAdminStorefront;
     const legalPath = window.location.pathname.endsWith("/") && window.location.pathname !== "/" ? window.location.pathname.slice(0, -1) : window.location.pathname;
+    if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
+  if (maintenanceLocked) return <main className="shell maintenance-customer-shell" dir="rtl"><section className="maintenance-customer-card"><div className="maintenance-customer-icon">??</div><span className="eyebrow">IBN-ALARAB STORE</span><h1>?????? ??? ???????</h1><p>???? ?????? ??? ????? ??????. ????? ??????? ???????? ??? ?????? ????? ??????.</p><div className="maintenance-countdown"><span>{maintenanceStatus.endsAtMs>0?"????? ???????":"???? ?????? ?? ???? ???????"}</span><strong>{maintenanceStatus.endsAtMs>0?formatMaintenanceCountdown(maintenanceRemainingMs):"..."}</strong></div>{!user?<><h2>????? ??????</h2>{error&&<p className="error" role="alert">{error}</p>}<form onSubmit={submitAuth}><label>?????? ??????????<input type="text" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>???? ??????<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>{busy?"???? ????? ??????...":"????? ??????"}</button></form></>:<button type="button" className="secondary" onClick={()=>void signOut(auth)}>????? ??????</button>}</section></main>;
     if (legalPath === "/privacy-policy") return <LegalPage kind="privacy" />;
     if (legalPath === "/terms") return <LegalPage kind="terms" />;
     if (legalPath === "/faq") return <FaqPage />;
-    if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   return <main className={"shell " + (desktopLayout ? "layout-desktop" : "layout-mobile")}>
     <header><div className="mark">I</div><div className="brand-copy"><h1 className="store-brand-title">متجر ابن العرب ستور | İbnalarabStore</h1></div>{user && isAdminStorefront && <button type="button" className="secondary small admin-store-return" onClick={() => {setAdminTab("home");setCustomerPage("home");setActiveCategory("");setSelected("");setOrderModalOpen(false);setMenuOpen(false);}}>↩ الإدارة</button>}{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
     <div className="shipping-agent-logo"><img src="/ibn-alarab-shipping-logo.webp" alt="وكيل شحن IBN-ALARAB" /></div>
@@ -2109,7 +2131,8 @@ export default function App() {
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="side-menu-greeting">مرحبا بك يا {[profile?.customerName, profile?.surname].map(value => String(value || "").trim()).filter(Boolean).join(" ") || profile?.displayName || user?.email?.split("@")[0] || "عميلنا"} في متجر ابن العرب ستور | İbnalarabStore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) && !isAdminStorefront ? <>
         <button type="button" className={adminTab === "home" ? "side-menu-item admin-home-menu-item active" : "side-menu-item admin-home-menu-item"} onClick={() => {setAdminTab("home");setMenuOpen(false);}}><span>الصفحة الرئيسية</span><b>⌂</b></button>
         {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسائل مباشرة",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
-        <button className={adminTab==="store"?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab("store");setCustomerPage("home");setActiveCategory("");setSelected("");setMenuOpen(false);}}><span>دخول إلى المتجر</span><b>🏪</b></button>
+        <button type="button" className={adminTab==="maintenance"?"side-menu-item active":"side-menu-item"} onClick={()=>{setAdminTab("maintenance");setMenuOpen(false);}}><span>??? ???????</span><b>??</b></button>
+         <button className={adminTab==="store"?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab("store");setCustomerPage("home");setActiveCategory("");setSelected("");setMenuOpen(false);}}><span>دخول إلى المتجر</span><b>🏪</b></button>
       </> : <>
         {([{id:"home",label:"الرئيسية",icon:"⌂"},{id:"favorites",label:"خدماتي المفضلة",icon:"♥"},{id:"deposit",label:"إضافة رصيد",icon:"＋"},{id:"orders",label:"طلباتي",icon:"🛒"},{id:"wallet",label:"محفظتي",icon:"▣"},{id:"account",label:"حسابي",icon:"♙"},{id:"about",label:"من نحن",icon:"ⓘ"}] as const).map(item => <button key={item.id} className={customerPage===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setCustomerPage(item.id);if (item.id === "home") {setActiveCategory("");setSelectedSearchApp("");setOrderModalOpen(false);}setMenuOpen(false);setSelected("");}}><span>{item.label}</span><b>{item.icon}</b></button>)}
         <a className="side-menu-item side-menu-link" href="/terms" onClick={() => setMenuOpen(false)}><span>شروط الاستخدام</span><b>▤</b></a><a className="side-menu-item side-menu-link" href="/privacy-policy" onClick={() => setMenuOpen(false)}><span>سياسة الخصوصية</span><b>♧</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://chat.whatsapp.com/Jr9RDhKEsVc1cszYWFYPBd?s=cl&p=a&iam=2" target="_blank" rel="noopener noreferrer" onClick={() => setMenuOpen(false)}><span>قناة ابن العرب ستور للاستعلامات</span><b>◉</b></a><a className="side-menu-item side-menu-link whatsapp-menu-link" href="https://wa.me/905366303897" target="_blank" rel="noreferrer"><span>تواصل مع الإدارة عبر واتساب</span><b>☏</b></a>
@@ -2152,7 +2175,12 @@ export default function App() {
         </div>}
       </section>}
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} globalSearch={globalSearch} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
+      {profile?.role === "admin" && adminTab === "maintenance" ? <>
+        <h3>??? ???????</h3><section className="page-card maintenance-admin-card"><p className="muted">????? ??????? ?? ?????? ?????? ???? ??????? ?? ??????? ?? ??????? ?? ???????. ????? ?? ??? ?????? ?????? ??????? ??????? ??????.</p>
+          <div className={maintenanceStatus.active?"maintenance-admin-status active":"maintenance-admin-status"}><b>{maintenanceStatus.active?"??????? ??????":"?????? ???? ???? ?????"}</b>{maintenanceStatus.active&&maintenanceStatus.endsAtMs>0&&<strong>{formatMaintenanceCountdown(maintenanceRemainingMs)}</strong>}{maintenanceStatus.active&&maintenanceStatus.endsAtMs<=0&&<small>???? ????? ??? ????????.</small>}</div>
+          <label>??? ??????? ?? ??????? ????????<input type="number" min="1" max="10080" step="1" value={maintenanceDurationMinutes} onChange={e=>setMaintenanceDurationMinutes(e.target.value)}/></label>
+          <div className="service-actions maintenance-admin-actions"><button type="button" disabled={maintenanceBusy||maintenanceStatus.active} onClick={()=>void updateMaintenance("start")}>????? ???????</button><button type="button" className="secondary" disabled={maintenanceBusy||!maintenanceStatus.active} onClick={()=>void updateMaintenance("extend")}>????? ?????</button><button type="button" className="danger" disabled={maintenanceBusy||!maintenanceStatus.active} onClick={()=>void updateMaintenance("stop")}>????? ??????? ????</button></div></section>
+      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} globalSearch={globalSearch} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>
          <section className="page-card"><p className="muted">أدخل قيمة العملات مقابل دولار أمريكي واحد. مثال توضيحي فقط؛ أدخل أسعارك الفعلية قبل تفعيل التحويلات.</p>
            <form onSubmit={saveExchangeRates}>

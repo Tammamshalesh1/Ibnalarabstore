@@ -3290,22 +3290,37 @@ async function monitorApprovedAlayhamPrices() {
     const cachedFullCatalog = alayhamFullProductCatalogCache.products &&
       Date.now() - alayhamFullProductCatalogCache.fetchedAt <= 5 * 60 * 1000
       ? alayhamFullProductCatalogCache.products : null;
-    const liveProducts = cachedFullCatalog || await fetchApprovedSupplierProducts(ids);
-    const returnedIds = new Set(liveProducts.map(supplierProductId).filter(Boolean));
+    const allLiveProducts = cachedFullCatalog || await fetchApprovedSupplierProducts(ids);
+    const selectedLiveProducts = cachedFullCatalog
+      ? filterProductsToCategories(allLiveProducts, Array.from(selectedCategories))
+      : allLiveProducts;
+    const returnedIds = new Set(selectedLiveProducts.map(supplierProductId).filter(Boolean));
     const matchedCount = ids.filter(id => returnedIds.has(id)).length;
     if (matchedCount < Math.ceil(ids.length * 0.8)) {
       throw new Error("AlayhamCell filtered product feed was unexpectedly incomplete; no catalog changes were applied.");
     }
 
+    // Evaluate only services in the selected categories. Keep every product
+    // outside that scope byte-for-byte unchanged in both pending and final writes.
+    const selectedApproved = stored.payload.products.filter(item => selectedCategories.has(String(item.category || "").trim()));
+    const outsideSelected = stored.payload.products.filter(item => !selectedCategories.has(String(item.category || "").trim()));
+    const scopedPayload = { ...stored.payload, products: selectedApproved };
     const { calculateCatalogPrice } = await pricingCorePromise;
-    plan = planApprovedCatalogPriceUpdate(stored.payload, liveProducts, calculateCatalogPrice);
+    plan = planApprovedCatalogPriceUpdate(scopedPayload, selectedLiveProducts, calculateCatalogPrice);
     if (!plan.pendingChanged && !plan.finalChanged) return;
+    const mergeScoped = scoped => ({
+      ...stored.payload,
+      updatedAt: scoped.updatedAt || new Date().toISOString(),
+      products: [...outsideSelected, ...scoped.products]
+    });
+    const pendingFullPayload = mergeScoped(plan.pendingPayload);
+    const finalFullPayload = mergeScoped(plan.finalPayload);
 
     if (plan.pendingChanged) {
       for (const item of plan.newlyPending) approvedCatalogPricePendingIds.add(String(item.id));
-      await writeCatalogFile("approved", plan.pendingPayload, stored.sha);
+      await writeCatalogFile("approved", pendingFullPayload, stored.sha);
       pendingWasPersisted = true;
-      cacheApprovedCatalogPayload(plan.pendingPayload);
+      cacheApprovedCatalogPayload(pendingFullPayload);
     }
 
     let expectedSha = stored.sha;
@@ -3315,23 +3330,23 @@ async function monitorApprovedAlayhamPrices() {
     }
 
     if (plan.finalChanged) {
-      await writeCatalogFile("approved", plan.finalPayload, expectedSha);
-      for (const item of plan.finalPayload.products) {
+      await writeCatalogFile("approved", finalFullPayload, expectedSha);
+      for (const item of finalFullPayload.products) {
         if (item.pricePending !== true) approvedCatalogPricePendingIds.delete(String(item.providerProductId || item.id));
       }
-      cacheApprovedCatalogPayload(plan.finalPayload);
+      cacheApprovedCatalogPayload(finalFullPayload);
     } else if (pendingWasPersisted) {
-      cacheApprovedCatalogPayload(plan.pendingPayload);
+      cacheApprovedCatalogPayload(pendingFullPayload);
     }
 
-    await notifyApprovedPriceChanges(plan, plan.finalChanged ? plan.finalPayload : plan.pendingPayload);
+    await notifyApprovedPriceChanges(plan, plan.finalChanged ? finalFullPayload : pendingFullPayload);
     console.log("ALAYHAM_APPROVED_PRICE_MONITOR", JSON.stringify({
       checked: ids.length,
-      supplierRows: liveProducts.length,
+      supplierRows: selectedLiveProducts.length,
       changed: plan.changes.length,
       recovered: plan.recovered.length,
       newlyPending: plan.newlyPending.length,
-      remainingPending: (plan.finalChanged ? plan.finalPayload : plan.pendingPayload).products.filter(item => item.pricePending === true).length,
+      remainingPending: (plan.finalChanged ? finalFullPayload : pendingFullPayload).products.filter(item => item.pricePending === true).length,
       firestoreAccess: false
     }));
   } catch (err) {

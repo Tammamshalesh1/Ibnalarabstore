@@ -106,3 +106,12 @@ test("supplier price monitor preserves all supplier decimal places", async () =>
   assert.equal(result.finalPayload.products[0].customerPrice, calculateCatalogPrice(exactPrice, 0));
   assert.equal(result.finalPayload.products[0].customerPrice, 0.0054773159);
 });
+
+
+test("explicit unavailable supplier status suspends an approved service", () => {
+  const result = plan([product("status-101", 10)], [
+    { id: "status-101", price: 10, status: "unavailable" }
+  ]);
+  assert.equal(result.pendingPayload.products[0].pricePending, true);
+  assert.equal(result.newlyPending[0].reason, "supplier_unavailable");
+});

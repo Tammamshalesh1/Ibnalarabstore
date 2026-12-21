@@ -2,7 +2,7 @@
 
 const CURRENCIES = new Set(["TRY", "USD", "SYP"]);
 const PRODUCT_TYPES = new Set(["package", "amount", "specificpackage"]);
-const TOP_LEVEL_KEYS = new Set(["schemaVersion", "provider", "updatedAt", "pricing", "products", "excludedProductIds"]);
+const TOP_LEVEL_KEYS = new Set(["schemaVersion", "provider", "updatedAt", "pricing", "products", "excludedProductIds", "selectedCategories"]);
 const PRODUCT_KEYS = new Set([
   "id", "providerProductId", "name", "nameAr", "category", "storeCategory", "imageUrl",
   "supplierPrice", "basePrice", "currency", "customerPrice", "profitPercent",
@@ -93,6 +93,14 @@ function validateCatalogPayload(kind, body) {
   if (body.schemaVersion !== 1 || body.provider !== "alayhamcell" ||
       !Array.isArray(body.products) || body.products.length > 10000) return false;
   if (body.updatedAt !== undefined && !boundedText(body.updatedAt, 40)) return false;
+  if (body.selectedCategories !== undefined) {
+    if (!Array.isArray(body.selectedCategories) || body.selectedCategories.length > 500) return false;
+    const categories = new Set();
+    for (const category of body.selectedCategories) {
+      if (!boundedText(category, 120, true) || categories.has(category.trim())) return false;
+      categories.add(category.trim());
+    }
+  }
   if (body.excludedProductIds !== undefined) {
     if (kind !== "approved" || !Array.isArray(body.excludedProductIds) ||
         body.excludedProductIds.length > 10000) return false;

@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { findNewSupplierProducts, findSupplierPriceChanges, supplierProductId } = require("../catalog-discovery");
+const { findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, filterProductsToCategories } = require("../catalog-discovery");
 
 test("detects only supplier IDs absent from the approved allowlist", () => {
   const approved = [{ id: "101", providerProductId: "101" }, { id: "102", providerProductId: "102" }];
@@ -64,4 +64,33 @@ test("does not report invalid prices or mutate price comparison inputs", () => {
   assert.deepEqual(findSupplierPriceChanges(approved, live), []);
   assert.equal(JSON.stringify(approved), beforeApproved);
   assert.equal(JSON.stringify(live), beforeLive);
+});
+
+test("keeps only the cheapest exact duplicate by name, quantity, type and parameters", () => {
+  const rows = [
+    { id: "expensive", name: "  Game Coins  ", productType: "package", qtyValues: [100], params: ["Player ID"], price: "0.150000" },
+    { id: "cheap", name: "game coins", productType: "package", qty_values: [100], params: ["Player ID"], price: "0.0125" },
+    { id: "other-quantity", name: "Game Coins", productType: "package", qtyValues: [200], params: ["Player ID"], price: "0.01" },
+    { id: "other-params", name: "Game Coins", productType: "package", qtyValues: [100], params: ["Account ID"], price: "0.001" }
+  ];
+  assert.deepEqual(selectCheapestDuplicateProducts(rows).map(item => item.id).sort(),
+    ["cheap", "other-quantity", "other-params"].sort());
+});
+
+test("compares exact decimal supplier prices and breaks ties by stable product ID", () => {
+  const rows = [
+    { id: "z", name: "Same", productType: "package", qtyValues: [1], params: [], price: "0.0100" },
+    { id: "a", name: "same", productType: "package", qtyValues: [1], params: [], price: "0.01" }
+  ];
+  assert.deepEqual(selectCheapestDuplicateProducts(rows).map(item => item.id), ["a"]);
+});
+
+test("filters supplier rows to explicitly selected categories only", () => {
+  const rows = [
+    { id: "1", category_name: "Chat" },
+    { id: "2", category: "Games" },
+    { id: "3", categoryName: "Social" }
+  ];
+  assert.deepEqual(filterProductsToCategories(rows, ["Chat", "Social"]).map(item => item.id), ["1", "3"]);
+  assert.deepEqual(filterProductsToCategories(rows, []), []);
 });

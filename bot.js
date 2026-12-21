@@ -441,6 +441,62 @@ async function getApprovedCatalogSnapshot(options = {}) {
   }
 }
 
+// Maintenance mode is stored server-side and cached briefly to keep Firestore reads bounded.
+const maintenanceStatusCache = { value: null, expiresAt: 0, pending: null };
+async function getMaintenanceStatus(force = false) {
+  const now = Date.now();
+  if (!force && maintenanceStatusCache.value && maintenanceStatusCache.expiresAt > now) {
+    const cached = maintenanceStatusCache.value;
+    return { active: cached.enabled === true && cached.endsAtMs > now, endsAtMs: cached.endsAtMs, serverNowMs: now };
+  }
+  if (!maintenanceStatusCache.pending) {
+    maintenanceStatusCache.pending = (async () => {
+      if (!db) throw new Error("Firebase Admin is unavailable.");
+      const snap = await db.collection("settings").doc("maintenance").get();
+      const data = snap.exists ? snap.data() : {};
+      const endsAtMs = Number(data.endsAtMs || 0);
+      const value = { enabled: data.enabled === true, endsAtMs: Number.isFinite(endsAtMs) ? endsAtMs : 0 };
+      maintenanceStatusCache.value = value; maintenanceStatusCache.expiresAt = Date.now() + 3000;
+      return value;
+    })();
+  }
+  try {
+    const value = await maintenanceStatusCache.pending;
+    return { active: value.enabled === true && value.endsAtMs > Date.now(), endsAtMs: value.endsAtMs, serverNowMs: Date.now() };
+  } finally { maintenanceStatusCache.pending = null; }
+}
+app.get("/api/store/maintenance", async (req, res) => {
+  const origin = String(req.headers.origin || "");
+  if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN); res.setHeader("Vary", "Origin"); res.setHeader("Cache-Control", "no-store");
+  try { return res.status(200).json({ ok: true, ...(await getMaintenanceStatus()) }); }
+  catch (err) { console.error("Maintenance status read failed:", err.code || err.name || "Error"); return res.status(503).json({ ok: false, error: "???? ?????? ?? ???? ???????." }); }
+});
+app.use("/api/admin/maintenance", (req, res, next) => {
+  const origin = String(req.headers.origin || ""); if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN); res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type"); res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS"); res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204); next();
+});
+app.get("/api/admin/maintenance", requireStoreAdmin, async (_req, res) => {
+  try { return res.status(200).json({ ok: true, ...(await getMaintenanceStatus(true)) }); }
+  catch (_) { return res.status(503).json({ ok: false, error: "???? ????? ??????? ???????." }); }
+});
+app.put("/api/admin/maintenance", requireStoreAdmin, async (req, res) => {
+  try {
+    const action = String(req.body?.action || ""), now = Date.now(), current = await getMaintenanceStatus(true);
+    let enabled = false, endsAtMs = 0;
+    if (action === "start" || action === "extend") {
+      const durationMinutes = Number(req.body?.durationMinutes);
+      if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 10080) return res.status(400).json({ ok: false, error: "??? ??? ????? ??? ????? ?7 ????." });
+      enabled = true; endsAtMs = (action === "extend" && current.active ? current.endsAtMs : now) + durationMinutes * 60000;
+    } else if (action !== "stop") return res.status(400).json({ ok: false, error: "????? ??????? ??? ????." });
+    await db.collection("settings").doc("maintenance").set({ enabled, endsAtMs, endsAt: admin.firestore.Timestamp.fromMillis(endsAtMs || now), updatedAt: admin.firestore.FieldValue.serverTimestamp(), updatedBy: req.storeAdminUid }, { merge: true });
+    maintenanceStatusCache.value = { enabled, endsAtMs }; maintenanceStatusCache.expiresAt = Date.now() + 3000;
+    return res.status(200).json({ ok: true, active: enabled && endsAtMs > Date.now(), endsAtMs, serverNowMs: Date.now() });
+  } catch (err) { console.error("Maintenance update failed:", err.code || err.name || "Error"); return res.status(503).json({ ok: false, error: "???? ??? ??????? ???????." }); }
+});
+
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
@@ -448,6 +504,8 @@ app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   try {
+    const maintenance = await getMaintenanceStatus();
+    if (maintenance.active) return res.status(423).json({ ok: false, maintenance: true, endsAtMs: maintenance.endsAtMs });
     const snapshot = await getApprovedCatalogSnapshot({ allowStale: true });
     // An empty approved list is a valid deliberate storefront state after a full reset.
     return res.status(200).json({
@@ -656,6 +714,10 @@ async function requireStoreCustomer(req, res, next) {
     }
     req.storeUid = decoded.uid;
     req.storeProfile = userSnap.data();
+    if (!["admin", "Admin"].includes(String(req.storeProfile.role || ""))) {
+      const maintenance = await getMaintenanceStatus();
+      if (maintenance.active) return res.status(423).json({ ok: false, maintenance: true, endsAtMs: maintenance.endsAtMs });
+    }
     next();
   } catch (err) {
     const code = String(err.code || err.name || "Error").toLowerCase();

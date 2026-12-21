@@ -142,6 +142,27 @@ test("customers cannot read supplier settings or counter metadata", async () => 
   await assertFails(getDoc(doc(db, "counterMetadata", "accounts")));
 });
 
+test("maintenance blocks customer store data while preserving login identity and administrator access", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "settings", "maintenance"), { enabled: true, endsAtMs: Date.now() + 3600000, endsAt: new Date(Date.now() + 3600000) });
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin", email: "admin@example.com" });
+    await setDoc(doc(db, "orders", "maintenance-order"), validOrder());
+    await setDoc(doc(db, "publicStats", "daily"), { dateKey: "2026-12-21", deposits: 1, shipments: 2 });
+  });
+  const customer = customerDb();
+  await assertSucceeds(getDoc(doc(customer, "users", "customer-1")));
+  await assertFails(getDoc(doc(customer, "wallets", "customer-1")));
+  await assertFails(getDoc(doc(customer, "orders", "maintenance-order")));
+  await assertFails(getDoc(doc(customer, "counters", "accounts")));
+  await assertFails(getDoc(doc(customer, "settings", "exchangeRates")));
+  await assertFails(getDoc(doc(customer, "publicStats", "daily")));
+  await assertFails(setDoc(doc(customer, "settings", "maintenance"), { enabled: false }));
+  const admin = testEnv.authenticatedContext("admin-1").firestore();
+  await assertSucceeds(getDoc(doc(admin, "wallets", "customer-1")));
+  await assertSucceeds(getDoc(doc(admin, "orders", "maintenance-order")));
+});
+
 test("admins can read operational counter metadata but not retired API pricing settings", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });

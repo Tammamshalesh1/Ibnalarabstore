@@ -3195,39 +3195,38 @@ async function discoverAndQueueNewAlayhamProducts() {
     const excludedIds = new Set(approved.payload.excludedProductIds || []);
     const candidates = findNewSupplierProducts(approved.payload.products, supplierProducts)
       .filter(item => !excludedIds.has(supplierProductId(item)));
-    if (!candidates.length) return;
-
-    const { calculateCatalogPrice } = await pricingCorePromise;
     const additions = [];
-    for (const source of candidates) {
-      const product = normalizeAlayhamDraftProduct(source);
-      if (!product || product.available !== true ||
-          !["package", "amount", "specificpackage"].includes(String(product.productType).toLowerCase())) continue;
-      let customerPrice;
-      try {
-        customerPrice = calculateCatalogPrice(product.supplierPrice, 0);
-      } catch (_) {
-        continue;
+    if (candidates.length) {
+      const { calculateCatalogPrice } = await pricingCorePromise;
+      for (const source of candidates) {
+        const product = normalizeAlayhamDraftProduct(source);
+        if (!product || product.available !== true ||
+            !["package", "amount", "specificpackage"].includes(String(product.productType).toLowerCase())) continue;
+        let customerPrice;
+        try {
+          customerPrice = calculateCatalogPrice(product.supplierPrice, 0);
+        } catch (_) {
+          continue;
+        }
+        const approvedProduct = {
+          ...product,
+          customerPrice,
+          profitPercent: 0,
+          available: true,
+          pricePending: false
+        };
+        const candidatePayload = {
+          ...approved.payload,
+          schemaVersion: 1,
+          provider: "alayhamcell",
+          pricing: approved.payload.pricing || { mode: "per_product" },
+          selectedCategories,
+          updatedAt: new Date().toISOString(),
+          products: [approvedProduct]
+        };
+        if (validateCatalogPayload("approved", candidatePayload)) additions.push(approvedProduct);
       }
-      const approvedProduct = {
-        ...product,
-        customerPrice,
-        profitPercent: 0,
-        available: true,
-        pricePending: false
-      };
-      const candidatePayload = {
-        ...approved.payload,
-        schemaVersion: 1,
-        provider: "alayhamcell",
-        pricing: approved.payload.pricing || { mode: "per_product" },
-        selectedCategories,
-        updatedAt: new Date().toISOString(),
-        products: [approvedProduct]
-      };
-      if (validateCatalogPayload("approved", candidatePayload)) additions.push(approvedProduct);
     }
-    if (!additions.length) return;
 
     // Compare only inside the selected categories. If a newly discovered
     // equivalent service is cheaper, replace the old source ID with the winner;

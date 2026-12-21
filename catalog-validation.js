@@ -2,7 +2,7 @@
 
 const CURRENCIES = new Set(["TRY", "USD", "SYP"]);
 const PRODUCT_TYPES = new Set(["package", "amount", "specificpackage"]);
-const TOP_LEVEL_KEYS = new Set(["schemaVersion", "provider", "updatedAt", "pricing", "products"]);
+const TOP_LEVEL_KEYS = new Set(["schemaVersion", "provider", "updatedAt", "pricing", "products", "excludedProductIds"]);
 const PRODUCT_KEYS = new Set([
   "id", "providerProductId", "name", "nameAr", "category", "storeCategory", "imageUrl",
   "supplierPrice", "basePrice", "currency", "customerPrice", "profitPercent",
@@ -87,11 +87,20 @@ function validateQtyValues(value) {
 
 function validateCatalogPayload(kind, body) {
   if (!["draft", "approved"].includes(kind) || !isPlainObject(body)) return false;
-  if (Buffer.byteLength(JSON.stringify(body), "utf8") > 900 * 1024) return false;
+  if (Buffer.byteLength(JSON.stringify(body), "utf8") > 10 * 1024 * 1024) return false;
   if (Object.keys(body).some(key => !TOP_LEVEL_KEYS.has(key))) return false;
   if (body.schemaVersion !== 1 || body.provider !== "alayhamcell" ||
       !Array.isArray(body.products) || body.products.length > 10000) return false;
   if (body.updatedAt !== undefined && !boundedText(body.updatedAt, 40)) return false;
+  if (body.excludedProductIds !== undefined) {
+    if (kind !== "approved" || !Array.isArray(body.excludedProductIds) ||
+        body.excludedProductIds.length > 10000) return false;
+    const excluded = new Set();
+    for (const id of body.excludedProductIds) {
+      if (!boundedText(id, 120, true) || !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(id) || excluded.has(id)) return false;
+      excluded.add(id);
+    }
+  }
   if (body.pricing !== undefined) {
     if (kind !== "approved" || !isPlainObject(body.pricing) ||
         Object.keys(body.pricing).some(key => !["mode", "globalProfitPercent"].includes(key)) ||

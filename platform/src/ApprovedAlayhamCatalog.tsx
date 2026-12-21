@@ -76,7 +76,7 @@ function stableCatalogValue(value: unknown): string {
   if (value && typeof value === "object") {
     return "{" + Object.keys(value as object).sort().map(key => JSON.stringify(key) + ":" + stableCatalogValue((value as Record<string, unknown>)[key])).join(",") + "}";
   }
-  return JSON.stringify(value ?? null);
+  return JSON.stringify(value ?? null) ?? "null";
 }
 
 function duplicateServiceKey(product: CatalogProduct): string {
@@ -285,7 +285,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       for (const product of chosen) byId.set(product.id, product);
       const merged = selectCheapestReviewProducts(Array.from(byId.values()));\n      const categories = Array.from(new Set([...selectedCategories, ...chosen.map(p => p.category)]));
       const payload = {
-        schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(),
+        schemaVersion: 1, provider: "alayhamcell", updatedAt: new Date().toISOString(), selectedCategories: categories,
         products: merged.map(p => ({
           id: p.id, providerProductId: p.id, name: p.name, nameAr: p.nameAr,
           category: p.category, imageUrl: p.imageUrl, supplierPrice: p.supplierPrice,

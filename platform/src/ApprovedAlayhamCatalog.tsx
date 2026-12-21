@@ -245,8 +245,11 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       const result = await response.json();
       if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كاتالوج المورد.");
       const parsed = parseProducts(result.data);
-      const approvedResult = await request("approved", "GET");
-      setSelectedCategories(Array.isArray(approvedResult.data?.selectedCategories) ? approvedResult.data.selectedCategories : []);
+      const [approvedResult, draftResult] = await Promise.all([request("approved", "GET"), request("draft", "GET")]);
+      const savedScope = Array.isArray(draftResult.data?.selectedCategories)
+        ? draftResult.data.selectedCategories
+        : Array.isArray(approvedResult.data?.selectedCategories) ? approvedResult.data.selectedCategories : [];
+      setSelectedCategories(savedScope);
       setProducts(parsed);
       setSelectedIds([]);
       setPageByCategory({});
@@ -279,7 +282,7 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       setSelectedCategories(Array.isArray(result.data?.selectedCategories) ? result.data.selectedCategories : []);
       setApprovedProducts(parsed);
       setView("approved");
-      setNotice("قائمة المنتجات المعتمدة: " + parsed.length.toLocaleString("ar") + " منتجاً. المنتجات الجديدة المتاحة تُنشر تلقائياً بعد المزامنة، ويمكن استخدام «نشر فوري» للتحديث اليدوي.");
+      setNotice("قائمة المنتجات المعتمدة: " + parsed.length.toLocaleString("ar") + " منتجاً. المزامنة التلقائية تراقب الأقسام المختارة فقط وتُنشر الخدمات الجديدة الأرخص ضمنها مباشرة.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل المنتجات المعتمدة."); }
     finally { setLoading(false); }
   }
@@ -351,6 +354,20 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       setReviewSelectedIds([]);
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ المنتجات."); }
     finally { setLoading(false); }
+  }
+
+  async function saveSelectedCategoryScope() {
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const current = await request("approved", "GET");
+      const payload = { ...current.data, selectedCategories };
+      const saved = await request("approved", "PUT", payload);
+      setNotice("تم حفظ نطاق المزامنة: " + selectedCategories.length.toLocaleString("ar") + " قسم. لم يتم تغيير الخدمات المنشورة.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر حفظ الأقسام المختارة.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function publishNow() {
@@ -429,7 +446,10 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
           </details>;
         })}
         <p className="muted">الأقسام المحددة للمزامنة التلقائية: {selectedCategories.length}</p>
-        <button type="button" disabled={loading || selectedIds.length === 0} onClick={() => void downloadSelectedToReview()}>تنزيل المحدد إلى قائمة المراجعة ({selectedIds.length})</button>
+        <div className="service-actions">
+          <button type="button" className="secondary" disabled={loading} onClick={() => void saveSelectedCategoryScope()}>حفظ نطاق الأقسام للمزامنة</button>
+          <button type="button" disabled={loading || selectedIds.length === 0} onClick={() => void downloadSelectedToReview()}>تنزيل المحدد إلى قائمة المراجعة ({selectedIds.length})</button>
+        </div>
       </>}
 
       {view === "review" && <>

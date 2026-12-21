@@ -5,6 +5,11 @@ on:
     paths:
       - 'yaahlan-android-agent/**'
       - '.github/workflows/yaahlan-android-apk.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'yaahlan-android-agent/**'
+      - '.github/workflows/yaahlan-android-apk.yml'
   workflow_dispatch:
 permissions:
   contents: read

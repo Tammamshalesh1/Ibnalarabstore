@@ -93,7 +93,7 @@ function stableJson(value) {
 
 function duplicateServiceKey(product) {
   if (!product || typeof product !== "object") return "";
-  const name = String(product.name ?? product.title ?? product.product_name ?? "").normalize("NFKC").trim().replace(/\\s+/g, " ").toLocaleLowerCase();
+  const name = String(product.name ?? product.title ?? product.product_name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
   if (!name) return "";
   const quantity = product.qtyValues ?? product.qty_values ?? product.quantity ?? product.qty ?? product.packageQuantity ?? product.package_quantity ?? null;
   const productType = String(product.productType ?? product.product_type ?? "").trim().toLowerCase();

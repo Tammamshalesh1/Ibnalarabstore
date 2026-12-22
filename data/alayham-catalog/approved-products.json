@@ -103,9 +103,10 @@
     "5584",
     "1730",
     "1758",
-    "1754"
+    "1754",
+    "1743"
   ],
-  "updatedAt": "2026-12-22T11:55:39.867Z",
+  "updatedAt": "2026-12-22T11:55:45.573Z",
   "products": [
     {
       "id": "5779",
@@ -9944,26 +9945,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.03439503099837,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1743",
-      "providerProductId": "1743",
-      "name": "PUBG 1800 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "43350.81526068",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "234",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 43350.81526068,
       "profitPercent": 0,
       "pricePending": false
     },

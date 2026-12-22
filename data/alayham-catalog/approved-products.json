@@ -98,9 +98,10 @@
     "1580",
     "5489",
     "5488",
-    "5887"
+    "5887",
+    "1704"
   ],
-  "updatedAt": "2026-12-22T11:52:05.150Z",
+  "updatedAt": "2026-12-22T11:52:27.207Z",
   "products": [
     {
       "id": "5779",
@@ -12086,29 +12087,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 1050.6389815384864,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1704",
-      "providerProductId": "1704",
-      "name": "Free Fire TR 530+53",
-      "nameAr": "",
-      "category": "FREE FIRE TR",
-      "imageUrl": "",
-      "supplierPrice": "231.46193474999998",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "224",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 231.46193474999998,
       "profitPercent": 0,
       "pricePending": false
     },

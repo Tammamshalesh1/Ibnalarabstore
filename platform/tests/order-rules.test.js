@@ -741,3 +741,91 @@ test("supplier cost and profit audit records are visible only to administrators 
   await assertFails(setDoc(doc(adminDb, "orderFinancials", "forged"), { grossProfitExact: "999999" }));
   await assertFails(updateDoc(doc(adminDb, "orderFinancials", "order-private-1"), { grossProfitExact: "0" }));
 });
+
+
+test("admin wallet balance cannot be changed without an atomic transfer or order settlement", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin", email: "admin@example.com" });
+  });
+  const admin = customerDb("admin-1");
+  await assertFails(updateDoc(doc(admin, "wallets", "customer-1"), {
+    balances: { TRY: 999999, USD: 0, SYP: 0 }, updatedAt: serverTimestamp()
+  }));
+});
+
+test("admin-to-customer wallet transfer atomically debits source, credits target, and pays target debt", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin", email: "admin@example.com" });
+    await setDoc(doc(db, "wallets", "admin-1"), {
+      walletType: "prepaid", balances: { TRY: 1000, USD: 0, SYP: 0 },
+      reservedBalances: { TRY: 100, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 }
+    });
+    await setDoc(doc(db, "wallets", "customer-1"), {
+      walletType: "postpaid", creditLimit: 500, creditLimitCurrency: "TRY",
+      balances: { TRY: 20, USD: 0, SYP: 0 },
+      reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 50, USD: 0, SYP: 0 }
+    });
+  });
+  const db = customerDb("admin-1");
+  const transferRef = doc(db, "walletTransfers", "transfer-valid-1");
+  const debitRef = doc(db, "walletTransactions", "transfer-debit-1");
+  const creditRef = doc(db, "walletTransactions", "transfer-credit-1");
+  await assertSucceeds(runTransaction(db, async tx => {
+    const now = serverTimestamp();
+    tx.update(doc(db, "wallets", "admin-1"), {
+      balances: { TRY: 800, USD: 0, SYP: 0 }, updatedAt: now, lastTransferId: transferRef.id
+    });
+    tx.update(doc(db, "wallets", "customer-1"), {
+      balances: { TRY: 170, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 },
+      updatedAt: now, lastTransferId: transferRef.id
+    });
+    tx.set(debitRef, {
+      userId: "admin-1", type: "admin_transfer_debit", amount: -200, currency: "TRY",
+      description: "Transfer debit", createdAt: now, createdBy: "admin-1",
+      relatedTransferId: transferRef.id, balanceBefore: 1000, balanceAfter: 800,
+      debtBefore: 0, debtAfter: 0
+    });
+    tx.set(creditRef, {
+      userId: "customer-1", type: "admin_transfer_credit", amount: 200, currency: "TRY",
+      description: "Transfer credit", createdAt: now, createdBy: "admin-1",
+      relatedTransferId: transferRef.id, amountAppliedToDebt: 50,
+      balanceBefore: 20, balanceAfter: 170, debtBefore: 50, debtAfter: 0
+    });
+    tx.set(transferRef, {
+      sourceUid: "admin-1", targetUid: "customer-1", amount: 200, currency: "TRY",
+      amountAppliedToDebt: 50, debitTransactionId: debitRef.id, creditTransactionId: creditRef.id,
+      sourceBalanceBefore: 1000, sourceBalanceAfter: 800,
+      targetBalanceBefore: 20, targetBalanceAfter: 170,
+      targetDebtBefore: 50, targetDebtAfter: 0,
+      createdBy: "admin-1", createdAt: now
+    });
+  }));
+  const [source, target, transfer, debit, credit] = await Promise.all([
+    getDoc(doc(db, "wallets", "admin-1")),
+    getDoc(doc(db, "wallets", "customer-1")),
+    getDoc(transferRef), getDoc(debitRef), getDoc(creditRef)
+  ]);
+  assert.equal(source.data().balances.TRY, 800);
+  assert.equal(source.data().reservedBalances.TRY, 100);
+  assert.equal(target.data().balances.TRY, 170);
+  assert.equal(target.data().debts.TRY, 0);
+  assert.equal(transfer.exists(), true);
+  assert.equal(debit.data().amount, -200);
+  assert.equal(credit.data().amountAppliedToDebt, 50);
+  await assertFails(updateDoc(transferRef, { amount: 500 }));
+});
+
+test("customers cannot create wallet transfers or change their wallet balance", async () => {
+  const customer = customerDb();
+  await assertFails(setDoc(doc(customer, "walletTransfers", "customer-forged-transfer"), {
+    sourceUid: "customer-1", targetUid: "customer-2", amount: 10, currency: "TRY",
+    amountAppliedToDebt: 0, debitTransactionId: "d", creditTransactionId: "c",
+    sourceBalanceBefore: 10, sourceBalanceAfter: 0, targetBalanceBefore: 0, targetBalanceAfter: 10,
+    targetDebtBefore: 0, targetDebtAfter: 0, createdBy: "customer-1", createdAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(doc(customer, "wallets", "customer-1"), {
+    balances: { TRY: 99999, USD: 0, SYP: 0 }
+  }));
+});

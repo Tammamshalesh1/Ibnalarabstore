@@ -302,6 +302,10 @@ service cloud.firestore {
         && validCurrencyAmounts(data.get('debts', {}))
         && (!('lastReservationOrderId' in data) ||
           (data.lastReservationOrderId is string && data.lastReservationOrderId.size() <= 180))
+        && (!('lastTransferId' in data) ||
+          (data.lastTransferId is string && data.lastTransferId.size() <= 180))
+        && (!('lastSettlementOrderId' in data) ||
+          (data.lastSettlementOrderId is string && data.lastSettlementOrderId.size() <= 180))
         && (!('createdAt' in data) || data.createdAt is timestamp)
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
@@ -382,6 +386,9 @@ service cloud.firestore {
         && held is number && held > 0
         && request.resource.data.get('reservedBalances', {}).get(currency, 0)
           == resource.data.get('reservedBalances', {}).get(currency, 0) - held
+        && sameOtherCurrencyAmounts(resource.data.get('reservedBalances', {}), request.resource.data.get('reservedBalances', {}), currency)
+        && sameOtherCurrencyAmounts(resource.data.get('balances', {}), request.resource.data.get('balances', {}), currency)
+        && sameOtherCurrencyAmounts(resource.data.get('debts', {}), request.resource.data.get('debts', {}), currency)
         && (order.status == 'completed'
           ? (resource.data.get('walletType', 'prepaid') == 'prepaid'
               ? request.resource.data.get('balances', {}).get(currency, 0) == resource.data.get('balances', {}).get(currency, 0) - order.amount

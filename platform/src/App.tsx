@@ -1740,43 +1740,112 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-    async function addWalletBalance(e: React.FormEvent) {
+  async function addWalletBalance(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(walletAddAmount);
-    if (!walletTarget || !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
-      setError("اختر مستخدماً وأدخل مبلغاً صحيحاً أكبر من الصفر."); return;
+    if (!user || profile?.role !== "admin") {
+      setError("تحويل الرصيد متاح للإدارة فقط."); return;
+    }
+    if (!walletTarget || walletTarget === user.uid || !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+      setError("اختر عميلاً غير حساب الإدارة وأدخل مبلغاً صحيحاً أكبر من الصفر."); return;
+    }
+    if (!["TRY", "USD", "SYP"].includes(walletAddCurrency)) {
+      setError("العملة المحددة غير مدعومة."); return;
     }
     setBusy(true); setError(""); setNotice("");
     try {
-      const ledgerRef = doc(collection(db, "walletTransactions"));
+      const transferRef = doc(collection(db, "walletTransfers"));
+      const debitLedgerRef = doc(collection(db, "walletTransactions"));
+      const creditLedgerRef = doc(collection(db, "walletTransactions"));
       await runTransaction(db, async tx => {
-        const userRef = doc(db, "users", walletTarget);
-        const walletRef = doc(db, "wallets", walletTarget);
-        const [userSnap, walletSnap] = await Promise.all([tx.get(userRef), tx.get(walletRef)]);
-        if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
-        const wallet = walletSnap.exists() ? walletSnap.data() : {};
-        const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-        const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-        const balanceBefore = Number(balances[walletAddCurrency] || 0);
-        const debtBefore = Number(debts[walletAddCurrency] || 0);
-        let appliedToDebt = 0;
-        if ((wallet.walletType || "prepaid") === "postpaid") {
-          const due = Number(debts[walletAddCurrency] || 0);
-          appliedToDebt = Math.min(due, amount);
-          debts[walletAddCurrency] = due - appliedToDebt;
+        const adminProfileRef = doc(db, "users", user.uid);
+        const targetProfileRef = doc(db, "users", walletTarget);
+        const adminWalletRef = doc(db, "wallets", user.uid);
+        const targetWalletRef = doc(db, "wallets", walletTarget);
+        const [adminProfileSnap, targetProfileSnap, adminWalletSnap, targetWalletSnap] = await Promise.all([
+          tx.get(adminProfileRef), tx.get(targetProfileRef), tx.get(adminWalletRef), tx.get(targetWalletRef)
+        ]);
+        if (!adminProfileSnap.exists() || !["admin", "Admin"].includes(String(adminProfileSnap.data().role || ""))) {
+          throw new Error("تعذر التحقق من صلاحية حساب الإدارة.");
         }
-        balances[walletAddCurrency] = Number(balances[walletAddCurrency] || 0) + amount - appliedToDebt;
-        tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
-        tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
+        if (!targetProfileSnap.exists() || targetProfileSnap.data().role !== "customer") {
+          throw new Error("الحساب المحدد غير موجود أو ليس حساب عميل.");
+        }
+        if (!adminWalletSnap.exists()) throw new Error("محفظة الإدارة غير موجودة؛ لا يمكن إنشاء رصيد تلقائياً.");
+        const source = adminWalletSnap.data();
+        const target = targetWalletSnap.exists() ? targetWalletSnap.data() : {};
+        const sourceBalances = { TRY: 0, USD: 0, SYP: 0, ...(source.balances || {}) };
+        const sourceReserved = { TRY: 0, USD: 0, SYP: 0, ...(source.reservedBalances || {}) };
+        const sourceDebts = { TRY: 0, USD: 0, SYP: 0, ...(source.debts || {}) };
+        const targetBalances = { TRY: 0, USD: 0, SYP: 0, ...(target.balances || {}) };
+        const targetDebts = { TRY: 0, USD: 0, SYP: 0, ...(target.debts || {}) };
+        const sourceBefore = Number(sourceBalances[walletAddCurrency] || 0);
+        const reserved = Number(sourceReserved[walletAddCurrency] || 0);
+        const available = sourceBefore - reserved;
+        if (!Number.isFinite(available) || available + 1e-9 < amount) {
+          throw new Error("رصيد الإدارة المتاح غير كافٍ بعد استبعاد المبالغ المحجوزة.");
+        }
+        const targetBalanceBefore = Number(targetBalances[walletAddCurrency] || 0);
+        const targetDebtBefore = Number(targetDebts[walletAddCurrency] || 0);
+        const appliedToDebt = (target.walletType || "prepaid") === "postpaid"
+          ? Math.min(targetDebtBefore, amount) : 0;
+        sourceBalances[walletAddCurrency] = sourceBefore - amount;
+        targetDebts[walletAddCurrency] = targetDebtBefore - appliedToDebt;
+        targetBalances[walletAddCurrency] = targetBalanceBefore + amount - appliedToDebt;
+        const now = serverTimestamp();
+        tx.set(adminWalletRef, {
+          walletType: source.walletType || "prepaid",
+          creditLimit: Number(source.creditLimit || 0),
+          creditLimitCurrency: source.creditLimitCurrency || "TRY",
+          balances: sourceBalances,
+          reservedBalances: sourceReserved,
+          debts: sourceDebts,
+          updatedAt: now
+        }, { merge: true });
+        tx.set(targetWalletRef, {
+          walletType: target.walletType || "prepaid",
+          creditLimit: Number(target.creditLimit || 0),
+          creditLimitCurrency: target.creditLimitCurrency || "TRY",
+          balances: targetBalances,
+          reservedBalances: { TRY: 0, USD: 0, SYP: 0, ...(target.reservedBalances || {}) },
+          debts: targetDebts,
+          updatedAt: now
+        }, { merge: true });
+        const sharedLedger = {
+          currency: walletAddCurrency,
+          amount,
+          createdAt: now,
+          createdBy: user.uid,
+          relatedTransferId: transferRef.id
+        };
+        tx.set(debitLedgerRef, {
+          ...sharedLedger, userId: user.uid, type: "admin_transfer_debit",
+          description: "تحويل رصيد إلى العميل " + (targetProfileSnap.data().email || walletTarget),
+          balanceBefore: sourceBefore, balanceAfter: sourceBalances[walletAddCurrency],
+          debtBefore: Number(sourceDebts[walletAddCurrency] || 0), debtAfter: Number(sourceDebts[walletAddCurrency] || 0)
+        });
+        tx.set(creditLedgerRef, {
+          ...sharedLedger, userId: walletTarget, type: "admin_transfer_credit",
+          description: appliedToDebt > 0
+            ? "استلام تحويل من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي"
+            : "استلام تحويل رصيد من الإدارة",
+          amountAppliedToDebt: appliedToDebt,
+          balanceBefore: targetBalanceBefore, balanceAfter: targetBalances[walletAddCurrency],
+          debtBefore: targetDebtBefore, debtAfter: targetDebts[walletAddCurrency]
+        });
+        tx.set(transferRef, {
+          sourceUid: user.uid, targetUid: walletTarget, amount, currency: walletAddCurrency,
+          amountAppliedToDebt: appliedToDebt,
+          debitTransactionId: debitLedgerRef.id, creditTransactionId: creditLedgerRef.id,
+          sourceBalanceBefore: sourceBefore, sourceBalanceAfter: sourceBalances[walletAddCurrency],
+          targetBalanceBefore, targetBalanceAfter: targetBalances[walletAddCurrency],
+          targetDebtBefore, targetDebtAfter: targetDebts[walletAddCurrency],
+          createdBy: user.uid, createdAt: now
+        });
       });
-      try {
-        await sendNotificationEvent(user!, "admin-credit", { transactionId: ledgerRef.id });
-      } catch (notificationError) {
-        console.warn("تعذر إرسال إشعار إضافة رصيد المحفظة إلى تيليجرام:", notificationError);
-      }
       setWalletAddAmount("");
-      setNotice("تمت إضافة الرصيد. إذا كانت المحفظة آجلة فسيُسدد الدين أولاً ثم يضاف المتبقي كرصيد متاح.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة الرصيد"); }
+      setNotice("تم تحويل الرصيد من محفظة الإدارة إلى العميل بنجاح، مع تسجيل الخصم والإضافة وسداد الدين إن وجد.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تحويل الرصيد"); }
     finally { setBusy(false); }
   }
 
@@ -2261,7 +2330,7 @@ export default function App() {
           {pricingMode === "general" ? <form onSubmit={saveUserGeneralMarkup}><p className="muted">تُضاف هذه النسبة إلى السعر الأساسي لجميع تطبيقات وخدمات المستخدم، ما لم تحدد نسبة خاصة لتطبيق معين.</p><label>نسبة الربح العامة %<input type="number" min="0" max="1000" step="0.01" value={pricingGeneralPercent} onChange={e => setPricingGeneralPercent(e.target.value)} placeholder="مثال: 20" required /></label><p className="muted">النسبة المحفوظة حالياً: {walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent !== undefined ? Number(walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent) + "%" : "لم يتم تحديد نسبة عامة"}</p><button disabled={busy}>حفظ النسبة العامة</button></form> : <form onSubmit={saveUserAppMarkup}><p className="muted">حدد التطبيق ثم نسبة الربح. تُطبّق على جميع خدمات هذا التطبيق، وتكون لها الأولوية على النسبة العامة.</p><label>التطبيق<select value={pricingAppName} onChange={e => { setPricingAppName(e.target.value); const group = customerSearchAppGroups.find(item => item.appName === e.target.value); const u = walletUsers.find(item => item.uid === selectedPricingUser); const values = group?.services.map(service => u?.customServiceMarkupPercents?.[service.id]).filter(value => value !== undefined) ?? []; setPricingAppPercent(values.length && values.every(value => value === values[0]) ? String(values[0]) : ""); }} required><option value="">اختر التطبيق</option>{customerSearchAppGroups.map(group => <option key={group.appName} value={group.appName}>{group.appName} ({group.services.length} خدمة)</option>)}</select></label><label>نسبة ربح التطبيق %<input type="number" min="0" max="1000" step="0.01" value={pricingAppPercent} onChange={e => setPricingAppPercent(e.target.value)} placeholder="مثال: 30" required /></label><div className="service-actions"><button disabled={busy || !pricingAppName}>حفظ نسبة التطبيق</button><button type="button" className="secondary" disabled={busy || !pricingAppName} onClick={resetUserAppMarkup}>إلغاء نسبة التطبيق</button></div></form>}
         </section>}
         {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + (u.accountNumber || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button type="button" className="secondary small" aria-expanded={selectedPricingUser === u.uid} onClick={() => { setSelectedPricingUser(u.uid); setPricingMode("general"); setPricingGeneralPercent(u.customMarkupPercent !== undefined ? String(u.customMarkupPercent) : ""); setPricingAppName(customerSearchAppGroups[0]?.appName || ""); setPricingAppPercent(""); }}>تحديد نسب الربح</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}      </> : profile?.role === "admin" && adminTab === "wallets" ? <>
-        <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته (مسبقة أو آجلة)، وتعيين الحد الائتماني أو إضافة رصيد مباشر.</p>
+        <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته (مسبقة أو آجلة)، وتعيين الحد الائتماني أو تحويل رصيد من محفظة الإدارة.</p>
         <form onSubmit={saveWalletSettings}>
           <label>اختر المستخدم<select value={walletTarget} onChange={e => setWalletTarget(e.target.value)} required><option value="">اختر حساباً</option><option value={user?.uid || ""}>محفظة حساب الإدارة الحالية</option>{walletUsers.filter(u => u.uid !== user?.uid).map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
           <label>نوع المحفظة<select value={walletTypeEdit} onChange={e => setWalletTypeEdit(e.target.value as "prepaid" | "postpaid")}><option value="prepaid">مسبقة الدفع</option><option value="postpaid">آجلة الدفع</option></select></label>
@@ -2269,10 +2338,10 @@ export default function App() {
           <button disabled={busy || !walletTarget}>حفظ إعدادات المحفظة</button>
         </form>
         <p className="notice">تغيير نوع المحفظة لا يضيف أموالاً. المحفظة المسبقة تعتمد على الرصيد المتاح، والآجلة تسمح بالشراء ضمن الحد الائتماني. عند إضافة رصيد لمحفظة آجلة يُسدد الدين أولاً.</p>
-        <h3>إضافة رصيد للمستخدم</h3>
+        <h3>تحويل رصيد من محفظة الإدارة</h3>
         <form onSubmit={addWalletBalance}>
           <div className="two"><label>المبلغ<input type="number" min="0.01" max="100000000" step="0.01" value={walletAddAmount} onChange={e => setWalletAddAmount(e.target.value)} required /></label><label>العملة<select value={walletAddCurrency} onChange={e => setWalletAddCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
-          <button disabled={busy || !walletTarget}>إضافة الرصيد إلى المحفظة</button>
+          <button disabled={busy || !walletTarget}>تحويل الرصيد للعميل</button>
         </form>
         {walletTarget && <section className="page-card wallet-card admin-wallet-ledger">
           <div className="wallet-heading"><div><span className="eyebrow">{walletTarget === user?.uid ? "محفظة الإدارة" : "محفظة العميل المحدد"}</span><h3>ملخص المحفظة</h3></div><span className="status">{adminWalletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>

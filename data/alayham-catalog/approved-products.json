@@ -108,9 +108,10 @@
     "1722",
     "6258",
     "6245",
-    "6252"
+    "6252",
+    "5260"
   ],
-  "updatedAt": "2026-12-22T11:56:14.828Z",
+  "updatedAt": "2026-12-22T11:56:40.800Z",
   "products": [
     {
       "id": "5779",
@@ -7266,29 +7267,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 493.28317512000007,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5260",
-      "providerProductId": "5260",
-      "name": "325 شدة",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": "258.870312",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "772",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 258.870312,
       "profitPercent": 0,
       "pricePending": false
     },

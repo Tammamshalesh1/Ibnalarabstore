@@ -306,6 +306,12 @@ service cloud.firestore {
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
+    function sameOtherCurrencyAmounts(before, after, currency) {
+      return (currency == 'TRY' || before.get('TRY', 0) == after.get('TRY', 0))
+        && (currency == 'USD' || before.get('USD', 0) == after.get('USD', 0))
+        && (currency == 'SYP' || before.get('SYP', 0) == after.get('SYP', 0));
+    }
+
     function validAdminWalletTransfer(uid) {
       let transferId = request.resource.data.get('lastTransferId', '');
       let transferPath = /databases/$(database)/documents/walletTransfers/$(transferId);
@@ -332,6 +338,7 @@ service cloud.firestore {
             && beforeBalance == resource.data.get('balances', {}).get(currency, 0)
             && afterBalance == beforeBalance - amount
             && beforeBalance - resource.data.get('reservedBalances', {}).get(currency, 0) >= amount
+            && sameOtherCurrencyAmounts(resource.data.get('balances', {}), request.resource.data.get('balances', {}), currency)
             && request.resource.data.get('reservedBalances', {}) == resource.data.get('reservedBalances', {})
             && request.resource.data.get('debts', {}) == resource.data.get('debts', {})
           : transfer.targetUid == uid
@@ -341,6 +348,8 @@ service cloud.firestore {
             && afterDebt == beforeDebt - transfer.amountAppliedToDebt
             && afterBalance == beforeBalance + amount - transfer.amountAppliedToDebt
             && transfer.amountAppliedToDebt >= 0 && transfer.amountAppliedToDebt <= amount
+            && sameOtherCurrencyAmounts(resource.data.get('balances', {}), request.resource.data.get('balances', {}), currency)
+            && sameOtherCurrencyAmounts(resource.data.get('debts', {}), request.resource.data.get('debts', {}), currency)
             && request.resource.data.get('reservedBalances', {}) == resource.data.get('reservedBalances', {}));
     }
 

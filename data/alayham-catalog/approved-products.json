@@ -86,9 +86,10 @@
     "6238",
     "6239",
     "6127",
-    "6126"
+    "6126",
+    "5550"
   ],
-  "updatedAt": "2026-12-22T11:48:27.438Z",
+  "updatedAt": "2026-12-22T11:48:51.570Z",
   "products": [
     {
       "id": "5779",
@@ -12295,29 +12296,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 436.5054755298486,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5550",
-      "providerProductId": "5550",
-      "name": "Free Fire 1080",
-      "nameAr": "",
-      "category": "FREE FIRE اوتوماتيك",
-      "imageUrl": "",
-      "supplierPrice": "604.8678708",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1069",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 604.8678708,
       "profitPercent": 0,
       "pricePending": false
     },

@@ -46,9 +46,10 @@
     "يوتيوب"
   ],
   "excludedProductIds": [
-    "5413"
+    "5413",
+    "1996"
   ],
-  "updatedAt": "2026-12-22T11:41:04.433Z",
+  "updatedAt": "2026-12-22T11:42:59.134Z",
   "products": [
     {
       "id": "5779",
@@ -10136,26 +10137,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.24384857973965998,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1996",
-      "providerProductId": "1996",
-      "name": "100 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "2677.0281249600002",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "283",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": null,
-      "customerPrice": 2677.0281249600002,
       "profitPercent": 0,
       "pricePending": false
     },

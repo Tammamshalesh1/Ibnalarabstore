@@ -10,7 +10,6 @@
     "FC MOBILE FIFA",
     "Free Fire",
     "FREE FIRE",
-    "free fire",
     "FREE FIRE Manual",
     "FREE FIRE TR",
     "FREE FIRE اوتوماتيك",
@@ -57,9 +56,23 @@
     "1998",
     "1999",
     "2000",
-    "2001"
+    "2001",
+    "4658",
+    "4685",
+    "4714",
+    "4732",
+    "4754",
+    "4763",
+    "4774",
+    "4780",
+    "4791",
+    "4804",
+    "4810",
+    "4814",
+    "4816",
+    "4597"
   ],
-  "updatedAt": "2026-12-22T11:43:19.525Z",
+  "updatedAt": "2026-12-22T11:43:57.979Z",
   "products": [
     {
       "id": "5779",
@@ -8567,26 +8580,6 @@
       "pricePending": false
     },
     {
-      "id": "4658",
-      "providerProductId": "4658",
-      "name": "110  Free Fire jewel 2",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "53.86047984",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 53.86047984,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6450",
       "providerProductId": "6450",
       "name": "PUBG 60 TR",
@@ -9262,26 +9255,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 4015.5421874400004,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4685",
-      "providerProductId": "4685",
-      "name": "210  Free Fire jewel 1",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "114.46961855999999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 114.46961855999999,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10988,26 +10961,6 @@
       "pricePending": false
     },
     {
-      "id": "4714",
-      "providerProductId": "4714",
-      "name": "341  Free Fire jewel 2",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "159.99730776",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 159.99730776,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "4970",
       "providerProductId": "4970",
       "name": "2200  point FC",
@@ -11901,26 +11854,6 @@
       "pricePending": false
     },
     {
-      "id": "4732",
-      "providerProductId": "4732",
-      "name": "572 Free Fire jewel 2",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "266.6621796",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 266.6621796,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "4734",
       "providerProductId": "4734",
       "name": "16011   syriatel",
@@ -12167,26 +12100,6 @@
       "pricePending": false
     },
     {
-      "id": "4754",
-      "providerProductId": "4754",
-      "name": "583  Free Fire jewel",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "286.82444196",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 286.82444196,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "4755",
       "providerProductId": "4755",
       "name": "75000   mtn",
@@ -12363,26 +12276,6 @@
       "pricePending": false
     },
     {
-      "id": "4763",
-      "providerProductId": "4763",
-      "name": "1166 Free Fire jewel 2",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "533.97475476",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 533.97475476,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "5531",
       "providerProductId": "5531",
       "name": "Free Fire 530 يدوي",
@@ -12519,26 +12412,6 @@
       "pricePending": false
     },
     {
-      "id": "4774",
-      "providerProductId": "4774",
-      "name": "1188  Free Fire jewel 1",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "572.99848836",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 572.99848836,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1703",
       "providerProductId": "1703",
       "name": "Free Fire TR 210+21",
@@ -12664,26 +12537,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 582.458202,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4780",
-      "providerProductId": "4780",
-      "name": "2398 Free Fire jewel 2",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "1065.9983228400001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 1065.9983228400001,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -12833,26 +12686,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 813.49995546,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4791",
-      "providerProductId": "4791",
-      "name": "2420 Free Fire jewel 1",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "1145.34658116",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 1145.34658116,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13204,26 +13037,6 @@
       "pricePending": false
     },
     {
-      "id": "4804",
-      "providerProductId": "4804",
-      "name": "Weekly membership",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "110.56724520000002",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 110.56724520000002,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "5573",
       "providerProductId": "5573",
       "name": "JAWAKER 805.000",
@@ -13307,26 +13120,6 @@
       "pricePending": false
     },
     {
-      "id": "4810",
-      "providerProductId": "4810",
-      "name": "Monthly membership",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "392.18852268000006",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 392.18852268000006,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "4811",
       "providerProductId": "4811",
       "name": "8100  UC Automatic",
@@ -13367,26 +13160,6 @@
       "pricePending": false
     },
     {
-      "id": "4814",
-      "providerProductId": "4814",
-      "name": "Boyah's statement",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "159.99730776",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 159.99730776,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1231",
       "providerProductId": "1231",
       "name": "Black Accelerator",
@@ -13406,26 +13179,6 @@
         "max": "1"
       },
       "customerPrice": 809.04270668,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4816",
-      "providerProductId": "4816",
-      "name": "level up",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "81.94984056",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 81.94984056,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13757,26 +13510,6 @@
         "max": "100"
       },
       "customerPrice": 1227.3643365395399,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4597",
-      "providerProductId": "4597",
-      "name": "110  Free Fire jewel 1",
-      "nameAr": "",
-      "category": "free fire",
-      "imageUrl": "",
-      "supplierPrice": "58.45832568000001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "618",
-      "params": [
-        "Enter the player id"
-      ],
-      "qtyValues": null,
-      "customerPrice": 58.45832568000001,
       "profitPercent": 0,
       "pricePending": false
     },

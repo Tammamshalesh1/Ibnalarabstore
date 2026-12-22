@@ -73,9 +73,10 @@
     "4597",
     "1806",
     "1809",
-    "1808"
+    "1808",
+    "1807"
   ],
-  "updatedAt": "2026-12-22T11:44:51.907Z",
+  "updatedAt": "2026-12-22T11:44:59.748Z",
   "products": [
     {
       "id": "5779",
@@ -6701,26 +6702,6 @@
         "max": "2000000"
       },
       "customerPrice": 0.40633462611,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1807",
-      "providerProductId": "1807",
-      "name": "Free Fire 530",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "9297.89232687",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "237",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 9297.89232687,
       "profitPercent": 0,
       "pricePending": false
     },

@@ -77,3 +77,20 @@ The user requested that all further development remain on the cloud GitHub branc
 A GitHub Actions workflow was added at `.github/workflows/wallet-transfer-emulator.yml` (commit `42fd3aa894f4672ae185c13fa4db955bce4b09c9`) to run the Firestore rules suite on a GitHub-hosted runner. Its first run and retry both ended in failure before any job steps were reported; the GitHub connector returned no step list or downloadable job logs (404 for the logs artifact). Therefore this does not establish that the emulator or rules tests ran, and no test result may be claimed. Investigate the Actions runner/workflow failure before relying on cloud emulator validation.
 
 Cloud-only work can continue with repository review and isolated branch edits. Do not merge the branch or deploy Firestore rules/Hosting to production. Local emulator testing remains deferred until the user chooses to use the local environment.
+
+
+## Implementation progress (cloud branch)
+
+The branch now contains an initial implementation of the transfer path:
+
+- Reused the existing admin wallet-management form and handler; the former direct client-side admin_credit behavior in that form is replaced with an admin-to-customer transfer.
+- The transaction reads both profiles and both wallets before writing. It requires an existing admin source wallet, a customer target profile, a positive supported-currency amount, and sufficient source balance after reserved funds are excluded.
+- It debits the admin wallet and credits the customer wallet in one Firestore transaction. For postpaid customers, the transfer pays down debt first and credits only the remainder.
+- It writes paired immutable ledger entries and an immutable walletTransfers/{transferId} audit document. The source ledger amount is negative; the customer ledger amount is positive.
+- Firestore wallet writes were narrowed: administrators can no longer freely overwrite balances. Wallet settings updates must leave balances, debts, and reservations unchanged; balance changes must match an atomic transfer or a terminal order settlement. New wallet documents must start at zero unless created as the target of a validated transfer.
+- Existing order settlement now writes a lastSettlementOrderId audit marker so the tightened rules can validate the wallet patch against the matching processing order. Owner reservation behavior remains separately authorized.
+- Added emulator test cases for direct-balance-mint denial, successful transfer including postpaid debt payment, customer-forged transfer denial, and transfer immutability. Updated the existing settlement test and wallet-creation expectations for the stricter rules.
+
+### Validation status
+
+These are committed source changes only. The Firestore Emulator suite and TypeScript/Vite build have NOT been run in this cloud-only pass. GitHub Actions was skipped per the user's instruction after its earlier runs failed before producing usable job logs. Do not treat the code or rules as production-ready until the emulator suite and build have actually passed. No merge to main, Firebase deployment, Cloud Functions change, or billing change has been made.

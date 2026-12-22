@@ -1,5 +1,22 @@
 "use strict";
 
+function normalizeSupplierAvailability(product) {
+  if (!product || typeof product !== "object" || Array.isArray(product)) return null;
+  const value = product.available;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value === 1 ? true : value === 0 ? false : null;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (["true", "1", "yes", "available", "active", "enabled"].includes(normalized)) return true;
+    if (["false", "0", "no", "unavailable", "inactive", "disabled"].includes(normalized)) return false;
+    if (normalized) return null;
+  }
+  const status = String(product.status ?? "").trim().toLowerCase();
+  if (["available", "active", "enabled"].includes(status)) return true;
+  if (["unavailable", "inactive", "disabled"].includes(status)) return false;
+  return null;
+}
+
 function supplierProductId(product) {
   if (!product || typeof product !== "object" || Array.isArray(product)) return "";
   for (const key of ["providerProductId", "provider_product_id", "product_id", "product_code", "sku", "id"]) {
@@ -208,4 +225,4 @@ function filterProductsToCategories(products, selectedCategories) {
   return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
 }
 
-module.exports = { supplierProductId, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories };
+module.exports = { normalizeSupplierAvailability, supplierProductId, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories };

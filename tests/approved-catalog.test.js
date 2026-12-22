@@ -159,9 +159,9 @@ test("maps blank supplier storefront categories and groups balance services cons
   assert.equal(snapshot.services.find(item => item.privateService.supplierProductId === "syriatel").publicService.storeCategory, "أرصدة الهاتف");
 });
 
-test("keeps every price-pending approved product visible but not orderable", () => {
+test("hides price-pending approved products until supplier availability and price are confirmed", () => {
   const item = buildApprovedCatalogSnapshot(approvedPayload({ pricePending: true })).services[0];
-  assert.equal(item.publicService.catalogVisible, true);
+  assert.equal(item.publicService.catalogVisible, false);
   assert.equal(item.publicService.enabled, false);
   assert.equal(item.publicService.pricePending, true);
   assert.equal(item.publicService.supplierPriceReady, false);

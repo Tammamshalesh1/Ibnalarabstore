@@ -80,7 +80,8 @@ function validateQtyValues(value) {
   if (!isPlainObject(value)) return false;
   const keys = Object.keys(value);
   if (keys.some(key => !["min", "max", "step"].includes(key))) return validateJsonTree(value);
-  const min = Number(value.min ?? 1), max = Number(value.max ?? min), step = Number(value.step ?? 1);
+  if (!Object.prototype.hasOwnProperty.call(value, "min") || !Object.prototype.hasOwnProperty.call(value, "max")) return false;
+  const min = Number(value.min), max = Number(value.max), step = Number(value.step ?? 1);
   return Number.isFinite(min) && Number.isFinite(max) && Number.isFinite(step) &&
     min > 0 && max >= min && max <= 100000000 && step > 0 && step <= max;
 }

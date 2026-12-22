@@ -82,11 +82,11 @@ test("missing approved products are suspended safely until the supplier confirms
   assert.equal(result.finalPayload.products[0].supplierPrice, 10);
 });
 
-test("pending price remains visible in catalog but cannot be ordered", () => {
+test("pending price is hidden from catalog and cannot be ordered", () => {
   const payload = catalog([product("101", 10, 20, { pricePending: true })]);
   const snapshot = buildApprovedCatalogSnapshot(payload);
   const entry = snapshot.services[0];
-  assert.equal(entry.publicService.catalogVisible, true);
+  assert.equal(entry.publicService.catalogVisible, false);
   assert.equal(entry.publicService.pricePending, true);
   assert.equal(entry.publicService.supplierPriceReady, false);
   assert.equal(entry.publicService.enabled, false);
@@ -114,4 +114,29 @@ test("explicit unavailable supplier status suspends an approved service", () => 
   ]);
   assert.equal(result.pendingPayload.products[0].pricePending, true);
   assert.equal(result.newlyPending[0].reason, "supplier_unavailable");
+});
+
+test("unknown supplier availability is treated as unavailable until confirmed", () => {
+  const result = plan([product("unknown-101", 10)], [
+    { id: "unknown-101", price: 10 }
+  ]);
+  assert.equal(result.pendingPayload.products[0].pricePending, true);
+  assert.equal(result.newlyPending[0].reason, "supplier_unavailable");
+});
+
+test("unavailable service is hidden from customers and automatically visible again after recovery", () => {
+  const suspended = plan([product("recover-101", 10)], [
+    { id: "recover-101", price: 10, available: false }
+  ]);
+  const suspendedSnapshot = buildApprovedCatalogSnapshot(suspended.finalPayload);
+  assert.equal(suspendedSnapshot.services[0].publicService.catalogVisible, false);
+  assert.equal(suspendedSnapshot.services[0].publicService.enabled, false);
+
+  const recovered = plan(suspended.finalPayload.products, [
+    { id: "recover-101", price: 10, available: true }
+  ]);
+  const recoveredSnapshot = buildApprovedCatalogSnapshot(recovered.finalPayload);
+  assert.equal(recovered.finalPayload.products[0].pricePending, false);
+  assert.equal(recoveredSnapshot.services[0].publicService.catalogVisible, true);
+  assert.equal(recoveredSnapshot.services[0].publicService.enabled, true);
 });

@@ -2,7 +2,19 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("../catalog-discovery");
+const { normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("../catalog-discovery");
+
+test("supplier availability is accepted only when explicitly confirmed", () => {
+  for (const product of [{ available: true }, { available: 1 }, { available: "true" }, { available: "available" }, { status: "active" }]) {
+    assert.equal(normalizeSupplierAvailability(product), true);
+  }
+  for (const product of [{ available: false }, { available: 0 }, { available: "false" }, { available: "unavailable" }, { status: "disabled" }]) {
+    assert.equal(normalizeSupplierAvailability(product), false);
+  }
+  for (const product of [{}, { available: null }, { available: "unknown" }, null]) {
+    assert.equal(normalizeSupplierAvailability(product), null);
+  }
+});
 
 test("detects only supplier IDs absent from the approved allowlist", () => {
   const approved = [{ id: "101", providerProductId: "101" }, { id: "102", providerProductId: "102" }];

@@ -6,7 +6,7 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { SERVICE_ID: YAAHLAN_PHONE_SERVICE_ID, buildYaahlanServiceEntry } = require("./yaahlan-direct-service.cjs");
 const { createYaahlanPhoneOrderHandler, registerYaahlanPhoneAgentRoutes } = require("./yaahlan-phone-queue.cjs");
-const { findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
+const { normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance, extractAlayhamAccountName } = require("./alayham-balance.cjs");
@@ -956,11 +956,13 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
         const liveProduct = liveProducts.find(item => supplierProductId(item) === String(productId));
         const livePriceRaw = liveProduct?.price ?? liveProduct?.supplierPrice ?? liveProduct?.supplier_price;
         const livePrice = Number(livePriceRaw);
-        const liveAvailable = liveProduct && !(
-          liveProduct.available === false || liveProduct.available === 0 ||
-          liveProduct.available === "0" || liveProduct.available === "false"
-        );
-        if (!liveAvailable || !Number.isFinite(livePrice) || decimalCompare(livePriceRaw, "0") <= 0 ||
+        const liveAvailability = normalizeSupplierAvailability(liveProduct);
+        if (liveAvailability === false) {
+          const error = new Error("Supplier explicitly reports that this product is unavailable.");
+          error.code = "ALAYHAM_LIVE_PRODUCT_UNAVAILABLE";
+          throw error;
+        }
+        if (liveAvailability !== true || !Number.isFinite(livePrice) || decimalCompare(livePriceRaw, "0") <= 0 ||
             customerSaleCurrency !== "TRY" || !Number.isFinite(customerSaleTotal) || decimalCompare(customerSaleTotal, "0") <= 0) {
           const error = new Error("Live supplier price or availability could not be verified.");
           error.code = "ALAYHAM_LIVE_PRICE_UNVERIFIED";
@@ -975,7 +977,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
 
       } catch (preflightError) {
         const preflightCode = String(preflightError.code || "");
-        if (preflightCode === "ALAYHAM_LIVE_PRICE_UNVERIFIED" ||
+        if (preflightCode === "ALAYHAM_LIVE_PRODUCT_UNAVAILABLE" ||
             preflightCode === "ALAYHAM_LIVE_PRICE_EXCEEDS_SALE") {
           console.warn("ALAYHAMCELL_ORDER_BLOCKED_BEFORE_DISPATCH", {
             orderId,
@@ -986,14 +988,16 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
           const applied = await applyAlayhamOrderStatus(orderId, "reject", genericCustomerDetail, "");
           return { ...applied, status: applied.status || "rejected", supplierStatus: "reject", blocked: true };
         }
-        // A failed optional product-read/preflight must not reject a funded customer
-        // order. Continue through the existing supplier purchase request unchanged;
-        // the purchase endpoint remains authoritative for the actual supplier result.
-        console.warn("ALAYHAMCELL_LIVE_PRODUCT_PREFLIGHT_SKIPPED", {
+        // Never dispatch a purchase when live product availability/price
+        // cannot be verified. Keep the reservation and reconcile later.
+        console.warn("ALAYHAMCELL_LIVE_PRODUCT_PREFLIGHT_UNVERIFIED", {
           orderId,
           reason: safeAlayhamDiagnostic(preflightError.code || preflightError.name || "PRODUCT_LOOKUP_FAILED"),
-          supplierHttpStatus: Number(preflightError.statusCode) || null
+          supplierHttpStatus: Number(preflightError.statusCode) || Number(preflightError.supplierHttpStatus) || null
         });
+        const pendingDetail = { customerMessage: "تعذر التحقق من توفر الخدمة وسعرها لدى المورد؛ بقي الطلب قيد المراجعة ولم يُرسل طلب شراء.", code: safeAlayhamDiagnostic(preflightError.code || preflightError.name || "PRODUCT_LOOKUP_FAILED") };
+        const pending = await applyAlayhamOrderStatus(orderId, "unknown", pendingDetail, "");
+        return { ...pending, status: pending.status || "processing", supplierStatus: "unknown", blocked: true };
       }
     }
 
@@ -1436,8 +1440,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       }
       if (Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(supplierQty)) throw new Error("الكمية أو المبلغ غير موجود ضمن خيارات المنتج.");
       if (qtyOptions && typeof qtyOptions === "object" && !Array.isArray(qtyOptions)) {
-        const min = Number(qtyOptions.min ?? 1), max = Number(qtyOptions.max ?? min);
-        if (!Number.isFinite(min) || !Number.isFinite(max) || supplierQty < min || supplierQty > max ||
+        if (qtyOptions.min === undefined || qtyOptions.max === undefined) throw new Error("خيارات كمية المنتج غير مكتملة لدى المورد.");
+        const min = Number(qtyOptions.min), max = Number(qtyOptions.max);
+        if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min || supplierQty < min || supplierQty > max ||
             (!isCustomAmount && (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)))) throw new Error("الكمية أو المبلغ خارج حدود المنتج.");
       }
       if (!isCustomAmount && !qtyOptions && customerQty !== 1) throw new Error("هذا المنتج يقبل كمية واحدة فقط.");
@@ -3255,10 +3260,7 @@ function normalizeAlayhamDraftProduct(item) {
     supplierPrice,
     ...(Number.isFinite(basePrice) && basePrice >= 0 && basePrice <= 100000000 ? { basePrice } : {}),
     currency: "TRY",
-    available: !(
-      item?.available === false || item?.available === 0 || item?.available === "0" ||
-      item?.available === "false" || String(item?.status || "").toLowerCase() === "unavailable"
-    ),
+    available: normalizeSupplierAvailability(item) === true,
     productType: String(item?.product_type ?? item?.productType ?? "").slice(0, 40),
     parentId: String(item?.parent_id ?? item?.parentId ?? "").slice(0, 120),
     params: item?.params ?? null,

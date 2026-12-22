@@ -148,9 +148,10 @@
     "4649",
     "4691",
     "4717",
-    "3209"
+    "3209",
+    "4524"
   ],
-  "updatedAt": "2026-12-22T12:09:37.826Z",
+  "updatedAt": "2026-12-22T12:09:45.568Z",
   "products": [
     {
       "id": "5779",
@@ -12452,29 +12453,6 @@
         "max": "10"
       },
       "customerPrice": 5338.755855360001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4524",
-      "providerProductId": "4524",
-      "name": "MTN FATURA",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "0.2610102421836",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "437",
-      "params": [
-        "يرجى إدخال رقم' الهاتف"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "500000"
-      },
-      "customerPrice": 0.2610102421836,
       "profitPercent": 0,
       "pricePending": false
     }

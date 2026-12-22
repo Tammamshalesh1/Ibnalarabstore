@@ -99,9 +99,10 @@
     "5489",
     "5488",
     "5887",
-    "1704"
+    "1704",
+    "5584"
   ],
-  "updatedAt": "2026-12-22T11:52:41.026Z",
+  "updatedAt": "2026-12-22T11:54:56.056Z",
   "products": [
     {
       "id": "5779",
@@ -12700,29 +12701,6 @@
         "max": "1"
       },
       "customerPrice": 809.04270668,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5584",
-      "providerProductId": "5584",
-      "name": "PUBG TR 60",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "56.119960455000005",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "840",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 56.119960455000005,
       "profitPercent": 0,
       "pricePending": false
     },

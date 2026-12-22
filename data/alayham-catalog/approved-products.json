@@ -114,7 +114,7 @@
     "5262",
     "5263"
   ],
-  "updatedAt": "2026-12-22T11:57:29.783Z",
+  "updatedAt": "2026-12-22T11:57:41.131Z",
   "products": [
     {
       "id": "5779",
@@ -13221,6 +13221,167 @@
         "max": "1"
       },
       "customerPrice": 9130.008168,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5408",
+      "providerProductId": "5408",
+      "name": "325 شدة",
+      "nameAr": "",
+      "category": "ببجي تركي",
+      "imageUrl": "",
+      "supplierPrice": "269.3023992",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "829",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      },
+      "customerPrice": 269.3023992,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5409",
+      "providerProductId": "5409",
+      "name": "660 شدة",
+      "nameAr": "",
+      "category": "ببجي تركي",
+      "imageUrl": "",
+      "supplierPrice": "534.66378768",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "829",
+      "params": [
+        "ايدي الاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      },
+      "customerPrice": 534.66378768,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5411",
+      "providerProductId": "5411",
+      "name": "3850 شدة",
+      "nameAr": "",
+      "category": "ببجي تركي",
+      "imageUrl": "",
+      "supplierPrice": "2669.3779276800005",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "829",
+      "params": [
+        "ايدي الاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      },
+      "customerPrice": 2669.3779276800005,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5410",
+      "providerProductId": "5410",
+      "name": "1800 شدة",
+      "nameAr": "",
+      "category": "ببجي تركي",
+      "imageUrl": "",
+      "supplierPrice": "1413.50917824",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "829",
+      "params": [
+        "ايدي الاعب"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "10"
+      },
+      "customerPrice": 1413.50917824,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "6250",
+      "providerProductId": "6250",
+      "name": "660 UC",
+      "nameAr": "",
+      "category": "PUBG GLOBAL",
+      "imageUrl": "",
+      "supplierPrice": "588.2575441645799",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "1137",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      },
+      "customerPrice": 588.2575441645799,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "6259",
+      "providerProductId": "6259",
+      "name": "3850 UC",
+      "nameAr": "",
+      "category": "PUBG GLOBAL",
+      "imageUrl": "",
+      "supplierPrice": "2962.26074632536",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "1137",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      },
+      "customerPrice": 2962.26074632536,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "1072",
+      "providerProductId": "1072",
+      "name": "PUBG TR 60",
+      "nameAr": "",
+      "category": "Games section",
+      "imageUrl": "",
+      "supplierPrice": "1821.8359069639102",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "2",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      },
+      "customerPrice": 1821.8359069639102,
       "profitPercent": 0,
       "pricePending": false
     }

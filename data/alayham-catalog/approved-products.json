@@ -112,9 +112,10 @@
     "5260",
     "5261",
     "5262",
-    "5263"
+    "5263",
+    "5264"
   ],
-  "updatedAt": "2026-12-22T11:57:41.131Z",
+  "updatedAt": "2026-12-22T11:57:44.816Z",
   "products": [
     {
       "id": "5779",
@@ -7451,29 +7452,6 @@
         "max": "1000000"
       },
       "customerPrice": 2.37789413403255,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5264",
-      "providerProductId": "5264",
-      "name": "8100 شدة",
-      "nameAr": "",
-      "category": "ببجي تركي",
-      "imageUrl": "",
-      "supplierPrice": "5198.11586496",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "772",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 5198.11586496,
       "profitPercent": 0,
       "pricePending": false
     },

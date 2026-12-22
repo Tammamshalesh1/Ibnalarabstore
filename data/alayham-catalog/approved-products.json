@@ -84,9 +84,10 @@
     "3099",
     "6235",
     "6238",
-    "6239"
+    "6239",
+    "6127"
   ],
-  "updatedAt": "2026-12-22T11:47:39.812Z",
+  "updatedAt": "2026-12-22T11:47:53.325Z",
   "products": [
     {
       "id": "5779",
@@ -13177,29 +13178,6 @@
         "max": "1"
       },
       "customerPrice": 124.06359702600001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6127",
-      "providerProductId": "6127",
-      "name": "2200+550 Diamonds",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "1237.9793136831001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1548",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 1237.9793136831001,
       "profitPercent": 0,
       "pricePending": false
     },

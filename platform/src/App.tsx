@@ -1793,24 +1793,27 @@ export default function App() {
         targetDebts[walletAddCurrency] = targetDebtBefore - appliedToDebt;
         targetBalances[walletAddCurrency] = targetBalanceBefore + amount - appliedToDebt;
         const now = serverTimestamp();
-        tx.set(adminWalletRef, {
-          walletType: source.walletType || "prepaid",
-          creditLimit: Number(source.creditLimit || 0),
-          creditLimitCurrency: source.creditLimitCurrency || "TRY",
-          balances: sourceBalances,
-          reservedBalances: sourceReserved,
-          debts: sourceDebts,
-          updatedAt: now
-        }, { merge: true });
-        tx.set(targetWalletRef, {
+        tx.update(adminWalletRef, {
+          balances: sourceBalances, updatedAt: now, lastTransferId: transferRef.id
+        });
+        const targetWalletPatch = {
           walletType: target.walletType || "prepaid",
           creditLimit: Number(target.creditLimit || 0),
           creditLimitCurrency: target.creditLimitCurrency || "TRY",
           balances: targetBalances,
           reservedBalances: { TRY: 0, USD: 0, SYP: 0, ...(target.reservedBalances || {}) },
           debts: targetDebts,
-          updatedAt: now
-        }, { merge: true });
+          updatedAt: now,
+          lastTransferId: transferRef.id
+        };
+        if (targetWalletSnap.exists()) {
+          tx.update(targetWalletRef, {
+            balances: targetBalances, debts: targetDebts,
+            updatedAt: now, lastTransferId: transferRef.id
+          });
+        } else {
+          tx.set(targetWalletRef, targetWalletPatch);
+        }
         const sharedLedger = {
           currency: walletAddCurrency,
           amount,
@@ -2135,7 +2138,7 @@ export default function App() {
           const manualUnknownDecision = order.fulfillment === "api" && order.supplierStatus === "unknown";
           const settlement = planOrderSettlement(order as any, wallet as any, status as "completed" | "rejected");
           if (settlement.walletPatch) {
-            tx.update(walletRef, { ...settlement.walletPatch, updatedAt: serverTimestamp() });
+            tx.update(walletRef, { ...settlement.walletPatch, updatedAt: serverTimestamp(), lastSettlementOrderId: o.id });
           }
           if (settlement.createLedger) {
             const ledgerRef = doc(collection(db, "walletTransactions"));

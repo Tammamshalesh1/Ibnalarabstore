@@ -8,7 +8,7 @@
     "YAAHLAN CHAT"
   ],
   "excludedProductIds": [],
-  "updatedAt": "2026-12-22T08:32:21.176Z",
+  "updatedAt": "2026-12-22T08:35:15.177Z",
   "products": [
     {
       "id": "5779",
@@ -395,29 +395,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "600000"
-      }
-    },
-    {
-      "id": "5737",
-      "providerProductId": "5737",
-      "name": "AMO",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.003983672805",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.003983672805,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "15000",
@@ -977,29 +954,6 @@
       }
     },
     {
-      "id": "1904",
-      "providerProductId": "1904",
-      "name": "Chirp",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "0.20723065931610002",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.20723065931610002,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "300000"
-      }
-    },
-    {
       "id": "5301",
       "providerProductId": "5301",
       "name": "CLOZ CHAT",
@@ -1016,29 +970,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "5813",
-      "providerProductId": "5813",
-      "name": "CLOZ CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.04910486478000001",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.04910486478000001,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "1000",
@@ -1154,29 +1085,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "25000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "5806",
-      "providerProductId": "5806",
-      "name": "DAWA CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.00103656792375",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.00103656792375,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "25000",
@@ -1391,29 +1299,6 @@
       }
     },
     {
-      "id": "5807",
-      "providerProductId": "5807",
-      "name": "DOLI LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.005103103624615384",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.005103103624615384,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "13000",
-        "max": "5000000"
-      }
-    },
-    {
       "id": "5674",
       "providerProductId": "5674",
       "name": "DREAM CHAT",
@@ -1430,29 +1315,6 @@
       "parentId": "837",
       "params": [
         "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "250000"
-      }
-    },
-    {
-      "id": "1843",
-      "providerProductId": "1843",
-      "name": "DREAM CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "2.9638525669200004",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 2.9638525669200004,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "500",
@@ -1646,29 +1508,6 @@
       "parentId": "837",
       "params": [
         "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "6466",
-      "providerProductId": "6466",
-      "name": "FUN STAR",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0075710182211189995",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.0075710182211189995,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
       ],
       "qtyValues": {
         "min": "10000",
@@ -2389,29 +2228,6 @@
       }
     },
     {
-      "id": "5751",
-      "providerProductId": "5751",
-      "name": "HAYUKI",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.00333109584405",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.00333109584405,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "50000000"
-      }
-    },
-    {
       "id": "1024",
       "providerProductId": "1024",
       "name": "HAYYAKOM LIVE",
@@ -2451,29 +2267,6 @@
       "parentId": "236",
       "params": [
         "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "6292",
-      "providerProductId": "6292",
-      "name": "HAZA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "3.4474797001250495",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 3.4474797001250495,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
       ],
       "qtyValues": {
         "min": "1000",
@@ -2589,29 +2382,6 @@
       "parentId": "837",
       "params": [
         "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "6463",
-      "providerProductId": "6463",
-      "name": "HILLA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0140649288480684",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.0140649288480684,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
       ],
       "qtyValues": {
         "min": "5000",
@@ -2987,29 +2757,6 @@
       }
     },
     {
-      "id": "6448",
-      "providerProductId": "6448",
-      "name": "JOYO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.006878824893862201",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.006878824893862201,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      }
-    },
-    {
       "id": "4572",
       "providerProductId": "4572",
       "name": "JUNKO",
@@ -3102,29 +2849,6 @@
       }
     },
     {
-      "id": "6425",
-      "providerProductId": "6425",
-      "name": "KARAWAN",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.06883186858619401",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.06883186858619401,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "100000"
-      }
-    },
-    {
       "id": "1928",
       "providerProductId": "1928",
       "name": "KARAWAN CHAT",
@@ -3164,29 +2888,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "5766",
-      "providerProductId": "5766",
-      "name": "KESSMET CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.009385708235076923",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.009385708235076923,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "5000",
@@ -3371,29 +3072,6 @@
       "parentId": "1943",
       "params": [
         "USER ID"
-      ],
-      "qtyValues": {
-        "min": "200",
-        "max": "20000"
-      }
-    },
-    {
-      "id": "1871",
-      "providerProductId": "1871",
-      "name": "KWAI LIVE",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "26.10102421836",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 26.10102421836,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "200",
@@ -3723,29 +3401,6 @@
       }
     },
     {
-      "id": "6341",
-      "providerProductId": "6341",
-      "name": "LIGO LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.080875609416",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.080875609416,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
       "id": "1817",
       "providerProductId": "1817",
       "name": "LIGO LIVE",
@@ -3808,29 +3463,6 @@
       "parentId": "837",
       "params": [
         "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "2000000"
-      }
-    },
-    {
-      "id": "6429",
-      "providerProductId": "6429",
-      "name": "LIONS CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.007976894511546",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007976894511546,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
       ],
       "qtyValues": {
         "min": "10000",
@@ -3923,29 +3555,6 @@
       "parentId": "837",
       "params": [
         "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "629",
-        "max": "89999"
-      }
-    },
-    {
-      "id": "6320",
-      "providerProductId": "6320",
-      "name": "LIVEME",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.13745848943790143",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.13745848943790143,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
       ],
       "qtyValues": {
         "min": "629",
@@ -4176,29 +3785,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "5762",
-      "providerProductId": "5762",
-      "name": "MAZA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.00406497225",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.00406497225,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "15000",
@@ -4718,29 +4304,6 @@
       }
     },
     {
-      "id": "5817",
-      "providerProductId": "5817",
-      "name": "OUR TALK",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.001969769410285715",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.001969769410285715,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "33000",
-        "max": "50000000"
-      }
-    },
-    {
       "id": "5151",
       "providerProductId": "5151",
       "name": "PARTY GO",
@@ -4849,29 +4412,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "5742",
-      "providerProductId": "5742",
-      "name": "PAWA LIVE",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.0053982831480000005",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.0053982831480000005,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
       ],
       "qtyValues": {
         "min": "10000",
@@ -5155,29 +4695,6 @@
       }
     },
     {
-      "id": "5803",
-      "providerProductId": "5803",
-      "name": "ROOH CHAT",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.03045033758181818",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.03045033758181818,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "2100",
-        "max": "5000000"
-      }
-    },
-    {
       "id": "5734",
       "providerProductId": "5734",
       "name": "ROSTAR",
@@ -5217,29 +4734,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "5716",
-      "providerProductId": "5716",
-      "name": "SAADA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.06901419553333334",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.06901419553333334,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
       ],
       "qtyValues": {
         "min": "1000",
@@ -5309,29 +4803,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "6000000"
-      }
-    },
-    {
-      "id": "5763",
-      "providerProductId": "5763",
-      "name": "SAHRA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.05003042769230769",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.05003042769230769,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "1500",
@@ -5470,29 +4941,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "6437",
-      "providerProductId": "6437",
-      "name": "SAMA VOICE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.08293001696704981",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.08293001696704981,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
       ],
       "qtyValues": {
         "min": "1000",
@@ -5707,29 +5155,6 @@
       }
     },
     {
-      "id": "1864",
-      "providerProductId": "1864",
-      "name": "SKY CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "2.45751181871328",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 2.45751181871328,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "250000"
-      }
-    },
-    {
       "id": "1391",
       "providerProductId": "1391",
       "name": "SO MATCH",
@@ -5937,29 +5362,6 @@
       }
     },
     {
-      "id": "6395",
-      "providerProductId": "6395",
-      "name": "SOULFA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0860293804729866",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.0860293804729866,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "500000"
-      }
-    },
-    {
       "id": "4588",
       "providerProductId": "4588",
       "name": "SoulStar",
@@ -5975,29 +5377,6 @@
       "productType": "amount",
       "parentId": "3",
       "params": [],
-      "qtyValues": {
-        "min": "10000",
-        "max": "10000000"
-      }
-    },
-    {
-      "id": "4589",
-      "providerProductId": "4589",
-      "name": "SoulStar",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.0059437621767",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.0059437621767,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "ادخل الايدي"
-      ],
       "qtyValues": {
         "min": "10000",
         "max": "10000000"
@@ -6043,29 +5422,6 @@
       "parentId": "837",
       "params": [
         "يرجى التأكد من معرف الطلب قبل أرسال الأيدي"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "6408",
-      "providerProductId": "6408",
-      "name": "SPARTY CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.06432714979544162",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.06432714979544162,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
       ],
       "qtyValues": {
         "min": "1000",
@@ -6720,29 +6076,6 @@
       }
     },
     {
-      "id": "5809",
-      "providerProductId": "5809",
-      "name": "VOCA",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.007051657124210525",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.007051657124210525,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      }
-    },
-    {
       "id": "5768",
       "providerProductId": "5768",
       "name": "VOVA",
@@ -7065,29 +6398,6 @@
       }
     },
     {
-      "id": "5811",
-      "providerProductId": "5811",
-      "name": "WILL CHILL",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.00547416263",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.00547416263,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "12000",
-        "max": "5000000"
-      }
-    },
-    {
       "id": "6091",
       "providerProductId": "6091",
       "name": "WINKO",
@@ -7341,29 +6651,6 @@
       }
     },
     {
-      "id": "6462",
-      "providerProductId": "6462",
-      "name": "YEEHA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0003250893378096",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.0003250893378096,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "200000",
-        "max": "5000000"
-      }
-    },
-    {
       "id": "6536",
       "providerProductId": "6536",
       "name": "YENA CHAT",
@@ -7525,29 +6812,6 @@
       }
     },
     {
-      "id": "5781",
-      "providerProductId": "5781",
-      "name": "YOHOO STAR",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.003280255867826087",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.003280255867826087,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      }
-    },
-    {
       "id": "6060",
       "providerProductId": "6060",
       "name": "YOKI CHAT",
@@ -7587,29 +6851,6 @@
       "parentId": "837",
       "params": [
         "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "10000000"
-      }
-    },
-    {
-      "id": "6382",
-      "providerProductId": "6382",
-      "name": "YOLO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0116765460472518",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.0116765460472518,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
       ],
       "qtyValues": {
         "min": "5000",
@@ -7702,29 +6943,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "5777",
-      "providerProductId": "5777",
-      "name": "YOPARTI",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.01430870232",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.01430870232,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "5000",
@@ -7863,29 +7081,6 @@
       "parentId": "3",
       "params": [
         "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      }
-    },
-    {
-      "id": "5810",
-      "providerProductId": "5810",
-      "name": "ZAAR",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.006764113824000001",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.006764113824000001,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
       ],
       "qtyValues": {
         "min": "10000",

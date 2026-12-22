@@ -105,9 +105,10 @@
     "1758",
     "1754",
     "1743",
-    "1736"
+    "1736",
+    "1722"
   ],
-  "updatedAt": "2026-12-22T11:55:51.742Z",
+  "updatedAt": "2026-12-22T11:55:58.129Z",
   "products": [
     {
       "id": "5779",
@@ -8856,26 +8857,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.22881419857358998,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1722",
-      "providerProductId": "1722",
-      "name": "PUBG 60 UC  TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "1739.808123",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "234",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": null,
-      "customerPrice": 1739.808123,
       "profitPercent": 0,
       "pricePending": false
     },

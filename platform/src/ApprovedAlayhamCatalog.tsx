@@ -412,9 +412,9 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
     const description = [
       categoryNames.length ? "الأقسام: " + categoryNames.join("، ") : "",
       productIds.length ? "الخدمات المحددة: " + productIds.length : ""
-    ].filter(Boolean).join("\\n");
-    const confirmed = window.confirm("سيتم إزالة العناصر التالية من كاتالوج AlayhamCell المعتمد والمنشور:\\n" + description +
-      "\\nلن تتأثر الطلبات السابقة أو حسابات العملاء أو Firestore أو خدمات الموردين الآخرين. الأقسام المحذوفة ستُزال أيضاً من نطاق المزامنة، والخدمات المحذوفة لن يعيدها الاكتشاف التلقائي. هل تريد المتابعة؟");
+    ].filter(Boolean).join("\n");
+    const confirmed = window.confirm("سيتم إزالة العناصر التالية من كاتالوج AlayhamCell المعتمد والمنشور:\n" + description +
+      "\nلن تتأثر الطلبات السابقة أو حسابات العملاء أو Firestore أو خدمات الموردين الآخرين. الأقسام المحذوفة ستُزال أيضاً من نطاق المزامنة، والخدمات المحذوفة لن يعيدها الاكتشاف التلقائي. هل تريد المتابعة؟");
     if (!confirmed) return;
     setLoading(true); setError(""); setNotice("");
     try {

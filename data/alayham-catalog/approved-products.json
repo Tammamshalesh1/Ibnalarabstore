@@ -29,7 +29,6 @@
     "PUBG ROBOT",
     "syriatel",
     "TiK TOK",
-    "TIKTOK",
     "Turkish Free Fire",
     "Turkish pubg",
     "ببجي تركي",
@@ -120,9 +119,10 @@
     "3228",
     "3229",
     "4519",
-    "4520"
+    "4520",
+    "6112"
   ],
-  "updatedAt": "2026-12-22T11:59:10.945Z",
+  "updatedAt": "2026-12-22T12:00:50.226Z",
   "products": [
     {
       "id": "5779",
@@ -12503,27 +12503,6 @@
         "max": "10"
       },
       "customerPrice": 924.2120907599999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6112",
-      "providerProductId": "6112",
-      "name": "1000 coins",
-      "nameAr": "",
-      "category": "TIKTOK",
-      "imageUrl": "",
-      "supplierPrice": "729.78388526232",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1212",
-      "params": [
-        "phone number + username",
-        "password"
-      ],
-      "qtyValues": null,
-      "customerPrice": 729.78388526232,
       "profitPercent": 0,
       "pricePending": false
     },

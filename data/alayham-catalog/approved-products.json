@@ -104,9 +104,10 @@
     "1730",
     "1758",
     "1754",
-    "1743"
+    "1743",
+    "1736"
   ],
-  "updatedAt": "2026-12-22T11:55:45.573Z",
+  "updatedAt": "2026-12-22T11:55:51.742Z",
   "products": [
     {
       "id": "5779",
@@ -9511,26 +9512,6 @@
         "max": "250000"
       },
       "customerPrice": 1.9083386205072002,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1736",
-      "providerProductId": "1736",
-      "name": "PUBG 660 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "17340.196025160003",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "234",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 17340.196025160003,
       "profitPercent": 0,
       "pricePending": false
     },

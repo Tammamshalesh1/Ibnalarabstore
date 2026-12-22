@@ -1782,7 +1782,7 @@ export default function App() {
         const sourceBefore = Number(sourceBalances[walletAddCurrency] || 0);
         const reserved = Number(sourceReserved[walletAddCurrency] || 0);
         const available = sourceBefore - reserved;
-        if (!Number.isFinite(available) || available + 1e-9 < amount) {
+        if (!Number.isFinite(available) || available < amount) {
           throw new Error("رصيد الإدارة المتاح غير كافٍ بعد استبعاد المبالغ المحجوزة.");
         }
         const targetBalanceBefore = Number(targetBalances[walletAddCurrency] || 0);

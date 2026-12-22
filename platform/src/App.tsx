@@ -1783,12 +1783,20 @@ export default function App() {
         const targetDebts = { TRY: 0, USD: 0, SYP: 0, ...(target.debts || {}) };
         const sourceBefore = Number(sourceBalances[walletAddCurrency] || 0);
         const reserved = Number(sourceReserved[walletAddCurrency] || 0);
-        const available = sourceBefore - reserved;
-        if (!Number.isFinite(available) || available < amount) {
-          throw new Error("رصيد الإدارة المتاح غير كافٍ بعد استبعاد المبالغ المحجوزة.");
-        }
         const targetBalanceBefore = Number(targetBalances[walletAddCurrency] || 0);
         const targetDebtBefore = Number(targetDebts[walletAddCurrency] || 0);
+        if (![sourceBefore, reserved, targetBalanceBefore, targetDebtBefore].every(Number.isFinite) ||
+            sourceBefore < 0 || reserved < 0 || targetBalanceBefore < 0 || targetDebtBefore < 0) {
+          throw new Error("بيانات إحدى المحافظ غير سليمة؛ أوقفنا التحويل لحماية الأرصدة.");
+        }
+        const available = sourceBefore - reserved;
+        if (available < amount) {
+          throw new Error("رصيد الإدارة المتاح غير كافٍ بعد استبعاد المبالغ المحجوزة.");
+        }
+        if ((target.walletType || "prepaid") === "postpaid" && targetDebtBefore > 0 &&
+            (target.creditLimitCurrency || "TRY") !== walletAddCurrency) {
+          throw new Error("عملة دين العميل لا تطابق عملة الحد الائتماني؛ لا يمكن تسوية الدين بهذه العملة.");
+        }
         const appliedToDebt = (target.walletType || "prepaid") === "postpaid"
           ? Math.min(targetDebtBefore, amount) : 0;
         sourceBalances[walletAddCurrency] = sourceBefore - amount;

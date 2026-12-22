@@ -2286,6 +2286,78 @@ app.post("/api/admin/alayhamcell/approved/merge", requireAlayhamCatalogAdmin, as
   }
 });
 
+// Remove selected services and/or complete categories from the approved catalog.
+// Removed supplier IDs are deny-listed so the recurring discovery job cannot re-add them.
+// Removing a category also removes it from the future synchronization scope.
+app.post("/api/admin/alayhamcell/approved/remove", requireAlayhamCatalogAdmin, async (req, res) => {
+  const now = Date.now(), uid = req.alayhamAdminUid;
+  const rateKey = uid + ":approved";
+  const last = catalogWriteLimits.get(rateKey) || 0;
+  if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
+  const productIds = req.body?.productIds;
+  const categories = req.body?.categories;
+  if (!Array.isArray(productIds) || !Array.isArray(categories) ||
+      productIds.length > 500 || categories.length > 200 ||
+      productIds.some(id => typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(id.trim())) ||
+      categories.some(category => typeof category !== "string" || !category.trim() || category.length > 120)) {
+    return res.status(400).json({ ok: false, error: "قائمة الخدمات أو الأقسام المحددة غير صالحة." });
+  }
+  const ids = Array.from(new Set(productIds.map(id => id.trim())));
+  const categoryNames = Array.from(new Set(categories.map(category => category.trim())));
+  if (!ids.length && !categoryNames.length) {
+    return res.status(400).json({ ok: false, error: "حدد خدمة واحدة أو قسماً واحداً على الأقل للإزالة." });
+  }
+  catalogWriteLimits.set(rateKey, now);
+  try {
+    const stored = await readCatalogFile("approved");
+    const categorySet = new Set(categoryNames);
+    const idSet = new Set(ids);
+    const removedProducts = stored.payload.products.filter(item =>
+      categorySet.has(String(item.category || "").trim()) ||
+      idSet.has(String(item.id || "")) ||
+      idSet.has(String(item.providerProductId || item.id || ""))
+    );
+    const removedSupplierIds = removedProducts.map(item => String(item.providerProductId || item.id || "").trim()).filter(Boolean);
+    const nextProducts = stored.payload.products.filter(item => !removedProducts.includes(item));
+    const previousScope = Array.isArray(stored.payload.selectedCategories) ? stored.payload.selectedCategories : [];
+    const nextScope = previousScope.filter(category => !categorySet.has(String(category).trim()));
+    const removedScopeCategories = previousScope.filter(category => categorySet.has(String(category).trim()));
+    if (!removedProducts.length && !removedScopeCategories.length) {
+      return res.status(404).json({ ok: false, error: "لم يتم العثور على الخدمات أو الأقسام المحددة في القائمة المعتمدة." });
+    }
+    const nextPayload = {
+      ...stored.payload,
+      selectedCategories: nextScope,
+      excludedProductIds: Array.from(new Set([...(stored.payload.excludedProductIds || []), ...ids, ...removedSupplierIds])),
+      updatedAt: new Date().toISOString(),
+      products: nextProducts
+    };
+    const snapshot = buildApprovedCatalogSnapshot(nextPayload);
+    await writeCatalogFile("approved", nextPayload, stored.sha);
+    approvedCatalogCache.generation++;
+    approvedCatalogCache.snapshot = snapshot;
+    approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+    approvedCatalogCache.pending = null;
+    return res.status(200).json({
+      ok: true, removed: true, published: true,
+      removedProducts: removedProducts.length,
+      removedCategories: categoryNames.length,
+      removedScopeCategories: removedScopeCategories.length,
+      remainingProducts: nextProducts.length,
+      revision: snapshot.revision,
+      firestoreAccess: false,
+      historicalOrdersChanged: false,
+      otherProvidersChanged: false
+    });
+  } catch (err) {
+    console.warn("Approved AlayhamCell selective removal failed:", err.statusCode || err.name || "Error");
+    return res.status(err.statusCode || 503).json({
+      ok: false,
+      error: err.statusCode === 409 ? err.message : "تعذرت إزالة العناصر المحددة ونشر القائمة الجديدة."
+    });
+  }
+});
+
 // Explicit full reset of the AlayhamCell approved catalog and selected category scope.
 // GitHub catalog and live cache only; draft review, orders, accounts, other providers and Firestore stay untouched.
 app.delete("/api/admin/alayhamcell/approved", requireAlayhamCatalogAdmin, async (req, res) => {

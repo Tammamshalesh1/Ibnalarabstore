@@ -95,9 +95,10 @@
     "5562",
     "5589",
     "5886",
-    "1580"
+    "1580",
+    "5489"
   ],
-  "updatedAt": "2026-12-22T11:51:07.144Z",
+  "updatedAt": "2026-12-22T11:51:29.529Z",
   "products": [
     {
       "id": "5779",
@@ -11155,29 +11156,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 620.2101224999999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5489",
-      "providerProductId": "5489",
-      "name": "Free Fire 210",
-      "nameAr": "",
-      "category": "FREE FIRE اوتوماتيك",
-      "imageUrl": "",
-      "supplierPrice": "120.97357416",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1069",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 120.97357416,
       "profitPercent": 0,
       "pricePending": false
     },

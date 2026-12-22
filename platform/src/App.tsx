@@ -1752,6 +1752,8 @@ export default function App() {
     if (!["TRY", "USD", "SYP"].includes(walletAddCurrency)) {
       setError("العملة المحددة غير مدعومة."); return;
     }
+    const targetLabel = walletUsers.find(item => item.uid === walletTarget)?.email || walletTarget;
+    if (!window.confirm("تأكيد تحويل " + amount + " " + walletAddCurrency + " من محفظة الإدارة إلى " + targetLabel + "؟ سيتم خصم المبلغ من رصيد الإدارة فوراً.")) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const transferRef = doc(collection(db, "walletTransfers"));

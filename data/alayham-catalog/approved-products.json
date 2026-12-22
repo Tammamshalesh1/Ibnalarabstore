@@ -71,9 +71,10 @@
     "4814",
     "4816",
     "4597",
-    "1806"
+    "1806",
+    "1809"
   ],
-  "updatedAt": "2026-12-22T11:44:29.226Z",
+  "updatedAt": "2026-12-22T11:44:41.586Z",
   "products": [
     {
       "id": "5779",
@@ -6822,26 +6823,6 @@
         "62320"
       ],
       "customerPrice": 0.005865151248000001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1809",
-      "providerProductId": "1809",
-      "name": "Free Fire 2200",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "37167.66727065",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "237",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 37167.66727065,
       "profitPercent": 0,
       "pricePending": false
     },

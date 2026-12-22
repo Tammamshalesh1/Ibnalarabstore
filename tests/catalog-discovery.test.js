@@ -66,7 +66,7 @@ test("does not report invalid prices or mutate price comparison inputs", () => {
   assert.equal(JSON.stringify(live), beforeLive);
 });
 
-test("keeps only the cheapest exact duplicate by name, quantity, type and parameters", () => {
+test("keeps only the cheapest duplicate by name and quantity even when type or parameters differ", () => {
   const rows = [
     { id: "expensive", name: "  Game Coins  ", productType: "package", qtyValues: [100], params: ["Player ID"], price: "0.150000" },
     { id: "cheap", name: "game coins", productType: "package", qty_values: [100], params: ["Player ID"], price: "0.0125" },
@@ -74,7 +74,7 @@ test("keeps only the cheapest exact duplicate by name, quantity, type and parame
     { id: "other-params", name: "Game Coins", productType: "package", qtyValues: [100], params: ["Account ID"], price: "0.001" }
   ];
   assert.deepEqual(selectCheapestDuplicateProducts(rows).map(item => item.id).sort(),
-    ["cheap", "other-quantity", "other-params"].sort());
+    ["other-params", "other-quantity"].sort());
 });
 
 test("compares exact decimal supplier prices and breaks ties by stable product ID", () => {

@@ -155,7 +155,7 @@
     "1746",
     "1784"
   ],
-  "updatedAt": "2026-12-22T12:16:51.992Z",
+  "updatedAt": "2026-12-22T12:17:32.858Z",
   "products": [
     {
       "id": "5779",
@@ -7153,7 +7153,8 @@
       },
       "customerPrice": 0.2574790105459584,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "4560",
@@ -7317,7 +7318,8 @@
       },
       "customerPrice": 0.006899234448189576,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "1721",
@@ -8264,7 +8266,8 @@
       },
       "customerPrice": 133167.91617927002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "2021",
@@ -8594,7 +8597,8 @@
       },
       "customerPrice": 206350.28453004,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "5513",
@@ -8825,7 +8829,8 @@
       },
       "customerPrice": 259137.56661911999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "6050",
@@ -9007,7 +9012,8 @@
       },
       "customerPrice": 92.7564955,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "4790",
@@ -9117,7 +9123,8 @@
       "qtyValues": null,
       "customerPrice": 1642.558531836,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "5842",
@@ -9251,7 +9258,8 @@
       },
       "customerPrice": 432.62573969999994,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "4802",
@@ -9271,7 +9279,8 @@
       "qtyValues": null,
       "customerPrice": 2737.165243932,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "5573",
@@ -9335,7 +9344,8 @@
       "qtyValues": null,
       "customerPrice": 3558.120278004,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "4811",
@@ -9376,7 +9386,8 @@
       "qtyValues": null,
       "customerPrice": 5474.330487864,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "1231",
@@ -9399,7 +9410,8 @@
       },
       "customerPrice": 809.04270668,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "1238",
@@ -9419,7 +9431,8 @@
       "qtyValues": null,
       "customerPrice": 47988.4382628,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "5088",
@@ -9439,7 +9452,8 @@
       "qtyValues": null,
       "customerPrice": 156.27974977199997,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "5089",
@@ -9459,7 +9473,8 @@
       "qtyValues": null,
       "customerPrice": 100.51187226,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "5090",
@@ -9479,7 +9494,8 @@
       "qtyValues": null,
       "customerPrice": 1239.2141154120002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "5605",
@@ -9666,7 +9682,8 @@
       },
       "customerPrice": 0.006899234448189576,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "4605",

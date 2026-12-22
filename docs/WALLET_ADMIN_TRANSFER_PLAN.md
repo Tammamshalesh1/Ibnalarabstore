@@ -68,3 +68,12 @@ This branch is isolated from `main`. No production Firestore data, production ru
 ## Security decision
 
 Do not implement this as a simple client-side pair of balance writes under the existing broad `isAdmin()` wallet rule. That would appear to work but would leave admins able to mint value through direct Firestore writes. The implementation is acceptable only after Firestore rules validate the complete atomic transfer and preserve the existing reservation/order-settlement paths. If those constraints cannot be expressed and tested safely in Firestore Security Rules, stop and report the limitation rather than silently weakening the rules or introducing Cloud Functions.
+
+
+## Cloud-only development constraint (confirmed)
+
+The user requested that all further development remain on the cloud GitHub branch so the nearly exhausted local development-computer quota is preserved. Do not use Remote Desktop Commander or the local Windows environment for this work unless the user later explicitly chooses to spend the remaining local quota.
+
+A GitHub Actions workflow was added at `.github/workflows/wallet-transfer-emulator.yml` (commit `42fd3aa894f4672ae185c13fa4db955bce4b09c9`) to run the Firestore rules suite on a GitHub-hosted runner. Its first run and retry both ended in failure before any job steps were reported; the GitHub connector returned no step list or downloadable job logs (404 for the logs artifact). Therefore this does not establish that the emulator or rules tests ran, and no test result may be claimed. Investigate the Actions runner/workflow failure before relying on cloud emulator validation.
+
+Cloud-only work can continue with repository review and isolated branch edits. Do not merge the branch or deploy Firestore rules/Hosting to production. Local emulator testing remains deferred until the user chooses to use the local environment.

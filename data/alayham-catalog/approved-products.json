@@ -8,7 +8,6 @@
     "YAAHLAN CHAT",
     "FC MOBILE",
     "FC MOBILE FIFA",
-    "Free Fire",
     "FREE FIRE",
     "FREE FIRE Manual",
     "FREE FIRE TR",
@@ -114,9 +113,16 @@
     "5262",
     "5263",
     "5264",
-    "3225"
+    "3225",
+    "6128",
+    "3226",
+    "3227",
+    "3228",
+    "3229",
+    "4519",
+    "4520"
   ],
-  "updatedAt": "2026-12-22T11:58:44.594Z",
+  "updatedAt": "2026-12-22T11:59:10.945Z",
   "products": [
     {
       "id": "5779",
@@ -12608,29 +12614,6 @@
       "pricePending": false
     },
     {
-      "id": "6128",
-      "providerProductId": "6128",
-      "name": "310 Diamonds",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "177.13912991958",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1361",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
-      },
-      "customerPrice": 177.13912991958,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "5367",
       "providerProductId": "5367",
       "name": "رصيد MTN",
@@ -12945,126 +12928,6 @@
         "max": "1"
       },
       "customerPrice": 60.48678708,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3226",
-      "providerProductId": "3226",
-      "name": "Free Fire 310",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "5569.174581390001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "428",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 5569.174581390001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3227",
-      "providerProductId": "3227",
-      "name": "Free Fire 530",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "9297.89232687",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "428",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 9297.89232687,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3228",
-      "providerProductId": "3228",
-      "name": "Free Fire 1080",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "18595.78465374",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "428",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 18595.78465374,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3229",
-      "providerProductId": "3229",
-      "name": "Free Fire 2200",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "37167.66727065",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "428",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 37167.66727065,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4519",
-      "providerProductId": "4519",
-      "name": "عضوية اسبوعية",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "3776.5218191400004",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "428",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 3776.5218191400004,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4520",
-      "providerProductId": "4520",
-      "name": "عضوية شهرية",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "13170.02229333",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "428",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 13170.02229333,
       "profitPercent": 0,
       "pricePending": false
     },

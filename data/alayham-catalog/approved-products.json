@@ -113,9 +113,10 @@
     "5261",
     "5262",
     "5263",
-    "5264"
+    "5264",
+    "3225"
   ],
-  "updatedAt": "2026-12-22T11:57:44.816Z",
+  "updatedAt": "2026-12-22T11:58:44.594Z",
   "products": [
     {
       "id": "5779",
@@ -12944,26 +12945,6 @@
         "max": "1"
       },
       "customerPrice": 60.48678708,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3225",
-      "providerProductId": "3225",
-      "name": "Free Fire 100",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "1888.2609095700002",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "428",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 1888.2609095700002,
       "profitPercent": 0,
       "pricePending": false
     },

@@ -85,9 +85,10 @@
     "6235",
     "6238",
     "6239",
-    "6127"
+    "6127",
+    "6126"
   ],
-  "updatedAt": "2026-12-22T11:47:53.325Z",
+  "updatedAt": "2026-12-22T11:48:27.438Z",
   "products": [
     {
       "id": "5779",
@@ -13155,29 +13156,6 @@
         "max": "10"
       },
       "customerPrice": 1235.7515640000001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6126",
-      "providerProductId": "6126",
-      "name": "210+53 Diamonds",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "124.06359702600001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1548",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 124.06359702600001,
       "profitPercent": 0,
       "pricePending": false
     },

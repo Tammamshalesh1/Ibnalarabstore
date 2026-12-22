@@ -155,7 +155,7 @@
     "1746",
     "1784"
   ],
-  "updatedAt": "2026-12-22T12:10:20.346Z",
+  "updatedAt": "2026-12-22T12:12:12.455Z",
   "products": [
     {
       "id": "5779",
@@ -1867,29 +1867,6 @@
         "min": "10000",
         "max": "5000000"
       }
-    },
-    {
-      "id": "1936",
-      "providerProductId": "1936",
-      "name": "HiPLAY CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "2.0992202866315797",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 2.0992202866315797,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "1285",
@@ -5527,6 +5504,29 @@
       "qtyValues": null
     },
     {
+      "id": "1936",
+      "providerProductId": "1936",
+      "name": "HiPLAY CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "2.0992202866315797",
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      },
+      "customerPrice": 2.0992202866315797,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
       "id": "1914",
       "providerProductId": "1914",
       "name": "7STAR",
@@ -6643,7 +6643,8 @@
       "qtyValues": null,
       "customerPrice": 49.262634000000006,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي تركي"
     },
     {
       "id": "5400",
@@ -6709,7 +6710,8 @@
       "qtyValues": null,
       "customerPrice": 246.97000512000002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي تركي"
     },
     {
       "id": "5259",
@@ -6752,7 +6754,8 @@
       "qtyValues": null,
       "customerPrice": 493.28317512000007,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي تركي"
     },
     {
       "id": "4892",
@@ -6772,7 +6775,8 @@
       "qtyValues": null,
       "customerPrice": 1233.53635536,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي تركي"
     },
     {
       "id": "5404",
@@ -6843,7 +6847,8 @@
       "qtyValues": null,
       "customerPrice": 2467.07271072,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي تركي"
     },
     {
       "id": "4898",
@@ -6863,7 +6868,8 @@
       "qtyValues": null,
       "customerPrice": 4934.80225656,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي تركي"
     },
     {
       "id": "1943",

@@ -51,19 +51,37 @@ function extractAlayhamBalance(profile) {
 function extractAlayhamAccountName(profile) {
   const queue = [profile];
   const seen = new Set();
-  const nameKeys = new Set(["name", "username", "fullname", "displayname", "clientname", "accountname"]);
+  const nameKeys = new Set([
+    "name", "username", "fullname", "displayname", "clientname", "accountname",
+    "userfullname", "customername", "membername", "accountusername", "clientusername"
+  ]);
+  const identityKeys = new Set(["user", "account", "client", "login", "loginname", "handle", "nickname"]);
+  const profiles = [];
   while (queue.length) {
     const value = queue.shift();
     if (!value || typeof value !== "object" || Array.isArray(value) || seen.has(value)) continue;
     seen.add(value);
-    for (const [key, child] of Object.entries(value)) {
+    profiles.push(value);
+    for (const child of Object.values(value)) {
+      if (child && typeof child === "object") queue.push(child);
+    }
+  }
+  // Prefer explicit account/name fields anywhere in the response before using
+  // scalar identity aliases such as "user" or "account".
+  for (const profilePart of profiles) {
+    for (const [key, child] of Object.entries(profilePart)) {
       const normalizedKey = key.replace(/[^a-z0-9]/gi, "").toLowerCase();
       if (nameKeys.has(normalizedKey) && typeof child === "string" && child.trim()) {
         return child.trim().slice(0, 160);
       }
     }
-    for (const child of Object.values(value)) {
-      if (child && typeof child === "object") queue.push(child);
+  }
+  for (const profilePart of profiles) {
+    for (const [key, child] of Object.entries(profilePart)) {
+      const normalizedKey = key.replace(/[^a-z0-9]/gi, "").toLowerCase();
+      if (identityKeys.has(normalizedKey) && typeof child === "string" && child.trim()) {
+        return child.trim().slice(0, 160);
+      }
     }
   }
   return null;

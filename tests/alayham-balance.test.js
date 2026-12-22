@@ -30,6 +30,16 @@ test("extracts supplier account name from common profile fields", () => {
   assert.equal(extractAlayhamAccountName({ profile: { full_name: "Alayham Account" } }), "Alayham Account");
 });
 
+test("extracts supplier account name from username aliases and scalar identity fields", () => {
+  assert.equal(extractAlayhamAccountName({ data: { user_name: "my-alayham-login", balance: 328.362 } }), "my-alayham-login");
+  assert.equal(extractAlayhamAccountName({ profile: { login: "account-login" } }), "account-login");
+  assert.equal(extractAlayhamAccountName({ data: { account: "account-handle" } }), "account-handle");
+});
+
+test("prefers an explicit account name over email or generic identity fields", () => {
+  assert.equal(extractAlayhamAccountName({ email: "account@example.com", user: "login-id", data: { account_name: "My Alayham Account" } }), "My Alayham Account");
+});
+
 test("does not invent an account name when the profile has no name field", () => {
-  assert.equal(extractAlayhamAccountName({ data: { balance: 12 } }), null);
+  assert.equal(extractAlayhamAccountName({ data: { balance: 12, email: "account@example.com" } }), null);
 });

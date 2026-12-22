@@ -106,9 +106,10 @@
     "1754",
     "1743",
     "1736",
-    "1722"
+    "1722",
+    "6258"
   ],
-  "updatedAt": "2026-12-22T11:55:58.129Z",
+  "updatedAt": "2026-12-22T11:56:04.834Z",
   "products": [
     {
       "id": "5779",
@@ -11131,29 +11132,6 @@
         "75000"
       ],
       "customerPrice": 0.005910116175652267,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6258",
-      "providerProductId": "6258",
-      "name": "3850 UC",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "2249.0257929334202",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1358",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 2249.0257929334202,
       "profitPercent": 0,
       "pricePending": false
     },

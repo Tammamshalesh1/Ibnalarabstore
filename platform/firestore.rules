@@ -378,7 +378,9 @@ service cloud.firestore {
       let currency = order.currency;
       let held = order.reservedAmount;
       return orderId is string && orderId.size() > 0
+        && exists(orderPath) && get(orderPath).data.status == 'processing'
         && existsAfter(orderPath)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balances','debts','reservedBalances','updatedAt','lastSettlementOrderId'])
         && order.userId == uid
         && order.status in ['completed','rejected']
         && order.reservationStatus in ['captured','released']
@@ -430,6 +432,7 @@ service cloud.firestore {
         && request.resource.data.sourceUid == request.auth.uid
         && request.resource.data.targetUid is string
         && request.resource.data.targetUid != request.auth.uid
+        && get(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.role == 'customer'
         && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 100000000
         && request.resource.data.currency in ['TRY','USD','SYP']
         && request.resource.data.amountAppliedToDebt is number

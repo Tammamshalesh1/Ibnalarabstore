@@ -145,9 +145,10 @@
     "4768",
     "4755",
     "4738",
-    "4649"
+    "4649",
+    "4691"
   ],
-  "updatedAt": "2026-12-22T12:08:56.862Z",
+  "updatedAt": "2026-12-22T12:09:03.232Z",
   "products": [
     {
       "id": "5779",
@@ -9232,26 +9233,6 @@
         "max": "1"
       },
       "customerPrice": 76.15982311656371,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4691",
-      "providerProductId": "4691",
-      "name": "10000   mtn",
-      "nameAr": "",
-      "category": "mtn",
-      "imageUrl": "",
-      "supplierPrice": "70.04259876923243",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "648",
-      "params": [
-        "Enter a phone number"
-      ],
-      "qtyValues": null,
-      "customerPrice": 70.04259876923243,
       "profitPercent": 0,
       "pricePending": false
     },

@@ -344,7 +344,7 @@ test("admin unknown-result completion transaction settles wallet, ledger, order,
     const wallet = walletSnap.data();
     const balances = { ...wallet.balances, TRY: wallet.balances.TRY - order.amount };
     const reservedBalances = { ...wallet.reservedBalances, TRY: wallet.reservedBalances.TRY - order.reservedAmount };
-    tx.update(walletRef, { balances, reservedBalances, updatedAt: serverTimestamp() });
+    tx.update(walletRef, { balances, reservedBalances, updatedAt: serverTimestamp(), lastSettlementOrderId: "unknown-api-atomic" });
     tx.update(orderRef, {
       status: "completed", reservationStatus: "captured",
       reviewedBy: "admin-1", reviewedAt: serverTimestamp(),
@@ -420,7 +420,13 @@ test("admin wallet writes enforce bounded currency maps and reject unexpected fi
     reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
     debts: { TRY: 0, USD: 0, SYP: 0 }, updatedAt: serverTimestamp()
   };
-  await assertSucceeds(setDoc(doc(adminDb, "wallets", "new-wallet"), validWallet));
+  await assertFails(setDoc(doc(adminDb, "wallets", "new-wallet"), validWallet));
+  await assertSucceeds(setDoc(doc(adminDb, "wallets", "zero-wallet"), {
+    ...validWallet,
+    balances: { TRY: 0, USD: 0, SYP: 0 },
+    reservedBalances: { TRY: 0, USD: 0, SYP: 0 },
+    debts: { TRY: 0, USD: 0, SYP: 0 }
+  }));
   await assertFails(setDoc(doc(adminDb, "wallets", "negative-wallet"), {
     ...validWallet, balances: { TRY: -1, USD: 0, SYP: 0 }
   }));

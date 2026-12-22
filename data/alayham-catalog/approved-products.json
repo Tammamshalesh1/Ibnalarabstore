@@ -36,7 +36,6 @@
     "برامج الدردشة",
     "رصيد سوري",
     "قسم ال SYRIATEL",
-    "قسم الرصيد العالمي",
     "يوتيوب"
   ],
   "excludedProductIds": [
@@ -150,9 +149,13 @@
     "4717",
     "3209",
     "4524",
-    "3103"
+    "3103",
+    "1793",
+    "1732",
+    "1746",
+    "1784"
   ],
-  "updatedAt": "2026-12-22T12:10:00.225Z",
+  "updatedAt": "2026-12-22T12:10:10.242Z",
   "products": [
     {
       "id": "5779",
@@ -5915,37 +5918,6 @@
       "pricePending": false
     },
     {
-      "id": "1793",
-      "providerProductId": "1793",
-      "name": "Syriatel Cash",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "0.2610102421836",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "246",
-      "params": [
-        "يرجى إدخال رقم ' الهاتف '"
-      ],
-      "qtyValues": [
-        "5000",
-        "10000",
-        "20000",
-        "25000",
-        "50000",
-        "100000",
-        "200000",
-        "300000",
-        "400000",
-        "500000"
-      ],
-      "customerPrice": 0.2610102421836,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "3073",
       "providerProductId": "3073",
       "name": "JAWAKER 825000",
@@ -9024,42 +8996,6 @@
       "pricePending": false
     },
     {
-      "id": "1732",
-      "providerProductId": "1732",
-      "name": "MtN",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "0.2562298348176",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "246",
-      "params": [
-        "يرجى إدخال رقم ' الهاتف '"
-      ],
-      "qtyValues": [
-        "1000",
-        "2000",
-        "5000",
-        "7000",
-        "10000",
-        "15000",
-        "20000",
-        "23000",
-        "30000",
-        "40000",
-        "50000",
-        "60000",
-        "75000",
-        "100000",
-        "150000"
-      ],
-      "customerPrice": 0.2562298348176,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "4944",
       "providerProductId": "4944",
       "name": "100  point FC",
@@ -9679,27 +9615,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.17109077962914,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1746",
-      "providerProductId": "1746",
-      "name": "E-Lux Mobile",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "11831.50823085",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "246",
-      "params": [],
-      "qtyValues": {
-        "min": "1",
-        "max": "10"
-      },
-      "customerPrice": 11831.50823085,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10805,29 +10720,6 @@
         "max": "1"
       },
       "customerPrice": 206350.28453004,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1784",
-      "providerProductId": "1784",
-      "name": "SYRIA PHONE",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "2414.10571983",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "246",
-      "params": [
-        "يرجى إدخال رقم' الهاتف"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
-      },
-      "customerPrice": 2414.10571983,
       "profitPercent": 0,
       "pricePending": false
     },

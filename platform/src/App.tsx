@@ -1,4 +1,4 @@
-import { planOrderSettlement } from "../../shared/order-lifecycle.mjs";
+﻿import { planOrderSettlement } from "../../shared/order-lifecycle.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calculateOrderPricing } from "../../shared/pricing-core.mjs";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
@@ -16,7 +16,6 @@ import {
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number>; customMarkupPercent?: number; customServiceMarkupPercents?: Record<string, number> };
 
-// Artwork is generated locally; no remote image catalog is fetched.
 
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; minQuantity?: number; maxQuantity?: number; pricingMode?: string; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean; pricePending?: boolean; supplierPriceReady?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; supplierProductId?: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; executionChannel?: string; phoneExecutionStatus?: string; phoneExecutionDetail?: string; phoneCustomerReply?: string; phoneProofAvailable?: boolean; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; supplierReply?: string[]; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
@@ -54,20 +53,9 @@ function PhoneOrderProof({ orderId, user }: { orderId: string; user: User }) {
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 
 
-// All artwork is generated locally as SVG data URLs. No remote image hosts or image API calls.
-const escapeSvgText = (value: string) => value.replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char] || char));
-const makeLocalServiceArtwork = (name: string, category = "") => {
-  const source = (name + "|" + category).trim();
-  let hash = 2166136261;
-  for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 16777619);
-  const hue = Math.abs(hash) % 360;
-  const initials = escapeSvgText((name.trim() || "خدمة").slice(0, 2));
-  const title = escapeSvgText(name.trim().slice(0, 28));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl(${hue} 68% 19%)"/><stop offset="1" stop-color="hsl(${(hue + 48) % 360} 76% 42%)"/></linearGradient><radialGradient id="r"><stop stop-color="white" stop-opacity=".24"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs><rect width="240" height="240" rx="34" fill="url(#g)"/><circle cx="188" cy="42" r="105" fill="url(#r)"/><circle cx="120" cy="104" r="65" fill="white" fill-opacity=".10" stroke="white" stroke-opacity=".35" stroke-width="2"/><text x="120" y="126" text-anchor="middle" font-family="Arial,sans-serif" font-size="52" font-weight="800" fill="white">${initials}</text><path d="M42 176h156" stroke="white" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/><text x="120" y="202" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="white">${title}</text></svg>`;
-  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
-};
 type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string; serviceId?: string; className?: string };
 const catalogArtworkByName: Record<string, string> = {
+  "nimo tv": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/nimo-tv.png",
   "recharge num store": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/recharge-num-store.svg",
   "1star chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-1star-chat.jpg",
   "4fun chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-4fun-chat.jpg",
@@ -344,8 +332,8 @@ const catalogArtworkByName: Record<string, string> = {
   "LAMA LUDO": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-lama-ludo.jpg",
   "Telegram followers 500": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-telegram.svg",
   "Telegram followers 1000": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-telegram.svg",
-  "MTN 1 second": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-mtn-balance.png",
-  "Syriatel 1 second": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-syriatel-balance.jpg",
+  "MTN 1 second": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/mtn.png",
+  "Syriatel 1 second": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/syriatel.png",
   "YouTube social services": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-youtube.svg",
   "Facebook social services": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-facebook.svg",
   "WhatsApp social services": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-whatsapp.svg",
@@ -361,7 +349,7 @@ const catalogArtworkByName: Record<string, string> = {
   "اعضاء قنوات واتساب": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-whatsapp.svg",
   "تعليقات يوتيوب": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-youtube.svg",
   "تفاعل على منشور واتساب": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-whatsapp.svg",
-  "رصيد سيريتل": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-syriatel-balance.jpg",
+  "رصيد سيريتل": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/syriatel.png",
   "لايكات يوتيوب": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-youtube.svg",
   "متابعين حساب فيسبوك": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-facebook.svg",
   "متابعين لصفحة فيسبوك": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-facebook.svg",
@@ -393,8 +381,22 @@ const catalogArtworkByName: Record<string, string> = {
   "yoho chat f": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/yoho.png",
   "i mo": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-be4-imo.webp",
 };
-const getVerifiedServiceArtwork = (name: string, category = "") => {
-  const normalized = String(name || "").normalize("NFKC").toLocaleLowerCase("en").replace(/[\u064B-\u065F\u0670]/g, "").replace(/[^a-z0-9\u0600-\u06FF]+/g, " ").trim();
+const normalizeServiceArtworkName = (value: string): string =>
+  String(value || "")
+    .normalize("NFKC")
+    .toLocaleLowerCase("en")
+    .replace(/\u0307/g, "")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ")
+    .trim();
+
+const catalogArtworkByNormalizedName: Record<string, string> = Object.fromEntries(
+  Object.entries(catalogArtworkByName).map(([name, image]) => [normalizeServiceArtworkName(name), image])
+);
+const getVerifiedServiceArtwork = (name: string, category = "", imageUrl = ""): string | undefined => {
+  const suppliedImage = String(imageUrl || "").trim();
+  if (/^(https?:\/\/|\/)/i.test(suppliedImage)) return suppliedImage;
+  const normalized = normalizeServiceArtworkName(name);
   if (/\bmtn\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/mtn.png";
   if (/\bsyriatel\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/syriatel.png";
   if (/\bhaya\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/haya.jpg";
@@ -420,20 +422,19 @@ const getVerifiedServiceArtwork = (name: string, category = "") => {
   if (/\byaahlan\b/.test(normalized)) return "/yaahlan-official-icon.png";
   if (/\bahlan chat\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/ahlan-chat.png";
   if (/\byalla ludo\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/yalla-ludo.png";
-  if (catalogArtworkByName[normalized]) return catalogArtworkByName[normalized];
-  if (/\b8 ?ball pool\b/.test(normalized) || category === "8Ball Pool Coins") return getCategoryArtwork("8Ball Pool Coins");
-  if (/\bfree ?fire\b/.test(normalized) || category === "FREE FIRE") return getCategoryArtwork("FREE FIRE");
-  if (/\bpubg\b/.test(normalized) || category === "PUBG GLOBAL") return getCategoryArtwork("PUBG GLOBAL");
-  if (/\bjawaker\b/.test(normalized) || category === "Jawaker") return getCategoryArtwork("Jawaker");
-  if (category.toLocaleLowerCase("en") === "chat section") return getCategoryArtwork("chat section");
-  return makeLocalServiceArtwork(name, category);
+  if (catalogArtworkByNormalizedName[normalized]) return catalogArtworkByNormalizedName[normalized];
+  return getCategoryArtwork(category);
 };
-function ServiceArtwork({ name, category = "", className = "" }: ServiceArtworkProps) {
-  return <img className={["service-artwork", className].filter(Boolean).join(" ")} src={getVerifiedServiceArtwork(name, category)} alt={name} loading="lazy" decoding="async" />;
+function ServiceArtwork({ name, imageUrl, category = "", className = "" }: ServiceArtworkProps) {
+  const image = getVerifiedServiceArtwork(name, category, imageUrl);
+  if (!image) return null;
+  return <img className={["service-artwork", className].filter(Boolean).join(" ")} src={image} alt={name} loading="lazy" decoding="async" />;
 }
 type CategoryArtworkProps = { name: string; imageUrl?: string; displayName?: string };
 function CategoryArtwork({ name, displayName }: CategoryArtworkProps) {
-  return <img src={getCategoryArtwork(name, displayName)} alt={displayName || name} loading="eager" decoding="sync" fetchPriority="high" />;
+  const image = getCategoryArtwork(name, displayName);
+  if (!image) return null;
+  return <img src={image} alt={displayName || name} loading="eager" decoding="sync" fetchPriority="high" />;
 }
 
 const istanbulDayKey = (date = new Date()) => {

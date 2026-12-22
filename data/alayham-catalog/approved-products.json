@@ -96,9 +96,10 @@
     "5589",
     "5886",
     "1580",
-    "5489"
+    "5489",
+    "5488"
   ],
-  "updatedAt": "2026-12-22T11:51:29.529Z",
+  "updatedAt": "2026-12-22T11:51:52.096Z",
   "products": [
     {
       "id": "5779",
@@ -11089,29 +11090,6 @@
         "max": "300000"
       },
       "customerPrice": 0.20723065931610002,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5488",
-      "providerProductId": "5488",
-      "name": "Free Fire 210 يدوي",
-      "nameAr": "",
-      "category": "FREE FIRE Manual",
-      "imageUrl": "",
-      "supplierPrice": "120.3231786",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "844",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 120.3231786,
       "profitPercent": 0,
       "pricePending": false
     },

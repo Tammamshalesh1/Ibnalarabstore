@@ -48,3 +48,23 @@ An authenticated administrator transfers value from their own wallet to a select
 ## Execution boundary
 
 This branch is isolated from `main`. No production Firestore data, production rules, Hosting deployment, billing settings, or Cloud Functions were changed as part of this audit. Do not merge or deploy until the complete emulator suite and regression suite pass.
+
+
+## Additional regression findings (reviewed after the initial plan)
+
+6. The same admin wallet edit path is also used to change customer wallet configuration (prepaid/postpaid type and credit limit). This must remain possible without granting that path permission to change balances, debts, or reserved funds.
+7. Existing order finalization is a separate financial workflow: an administrator completes/rejects an order and the same transaction captures/releases the customer's reservation and settles the wallet. A blanket rule that only allows wallet changes for the new admin transfer would break order completion/refunds. The tightened rules must explicitly preserve only the exact wallet deltas justified by the linked processing order and its terminal status.
+8. Customer order reservation is already a customer-owned atomic operation guarded by `validOwnerWalletReservation(uid)`; it must remain unchanged and continue to pass emulator regression tests.
+9. The current wallet transaction ledger is append-only, but the rules currently authorize admin-created ledger rows without proving the corresponding wallet delta. The new rules need narrowly defined ledger variants for transfer debit/credit, while preserving existing order settlement/deposit ledger shapes only when linked to their matching validated operation.
+10. The existing UI reads the administrator's own wallet only when the customer wallet page is active, while the admin wallet management view subscribes to the selected customer's wallet. The transfer UI must obtain the signed-in administrator wallet independently and must never use the selected customer's wallet state as the source balance.
+
+## Implementation status
+
+- Audit and design notes committed to this isolated branch.
+- No production code or Firestore rules have been changed yet.
+- No emulator tests have been executed yet. The available GitHub connector can inspect and edit repository files but does not provide a local Windows emulator shell. The Remote Desktop Commander quota for the linked development PC is nearly exhausted, so it has deliberately not been consumed for a local test run.
+- Consequently, this work is not yet an implemented or tested transfer feature. It must not be merged or deployed in this state.
+
+## Security decision
+
+Do not implement this as a simple client-side pair of balance writes under the existing broad `isAdmin()` wallet rule. That would appear to work but would leave admins able to mint value through direct Firestore writes. The implementation is acceptable only after Firestore rules validate the complete atomic transfer and preserve the existing reservation/order-settlement paths. If those constraints cannot be expressed and tested safely in Firestore Security Rules, stop and report the limitation rather than silently weakening the rules or introducing Cloud Functions.

@@ -290,7 +290,7 @@ service cloud.firestore {
       let data = request.resource.data;
       return data.keys().hasOnly([
           'walletType','creditLimit','creditLimitCurrency','balances','reservedBalances',
-          'debts','lastReservationOrderId','createdAt','updatedAt'
+          'debts','lastReservationOrderId','lastTransferId','lastSettlementOrderId','createdAt','updatedAt'
         ])
         && data.get('walletType', 'prepaid') in ['prepaid','postpaid']
         && data.get('creditLimit', 0) is number
@@ -306,14 +306,135 @@ service cloud.firestore {
         && (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
+    function validAdminWalletTransfer(uid) {
+      let transferId = request.resource.data.get('lastTransferId', '');
+      let transferPath = /databases/$(database)/documents/walletTransfers/$(transferId);
+      let transfer = getAfter(transferPath).data;
+      let currency = transfer.currency;
+      let amount = transfer.amount;
+      let source = transfer.sourceUid == uid;
+      let beforeBalance = source ? transfer.sourceBalanceBefore : transfer.targetBalanceBefore;
+      let afterBalance = source ? transfer.sourceBalanceAfter : transfer.targetBalanceAfter;
+      let beforeDebt = source ? transfer.targetDebtBefore : transfer.targetDebtBefore;
+      let afterDebt = source ? transfer.targetDebtAfter : transfer.targetDebtAfter;
+      return transferId is string && transferId.size() > 0
+        && existsAfter(transferPath) && !exists(transferPath)
+        && transfer.createdBy == request.auth.uid
+        && transfer.sourceUid == request.auth.uid
+        && transfer.targetUid is string && transfer.targetUid != request.auth.uid
+        && transfer.amount is number && transfer.amount > 0 && transfer.amount <= 100000000
+        && currency in ['TRY','USD','SYP']
+        && request.resource.data.lastTransferId == transferId
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.balances.get(currency, 0) == afterBalance
+        && (source
+          ? request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balances','updatedAt','lastTransferId'])
+            && beforeBalance == resource.data.get('balances', {}).get(currency, 0)
+            && afterBalance == beforeBalance - amount
+            && beforeBalance - resource.data.get('reservedBalances', {}).get(currency, 0) >= amount
+            && request.resource.data.get('reservedBalances', {}) == resource.data.get('reservedBalances', {})
+            && request.resource.data.get('debts', {}) == resource.data.get('debts', {})
+          : transfer.targetUid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balances','debts','updatedAt','lastTransferId'])
+            && beforeBalance == resource.data.get('balances', {}).get(currency, 0)
+            && beforeDebt == resource.data.get('debts', {}).get(currency, 0)
+            && afterDebt == beforeDebt - transfer.amountAppliedToDebt
+            && afterBalance == beforeBalance + amount - transfer.amountAppliedToDebt
+            && transfer.amountAppliedToDebt >= 0 && transfer.amountAppliedToDebt <= amount
+            && request.resource.data.get('reservedBalances', {}) == resource.data.get('reservedBalances', {}));
+    }
+
+    function validAdminTransferWalletCreate(uid) {
+      let transferId = request.resource.data.get('lastTransferId', '');
+      let transferPath = /databases/$(database)/documents/walletTransfers/$(transferId);
+      let transfer = getAfter(transferPath).data;
+      return uid == transfer.targetUid
+        && transferId is string && transferId.size() > 0
+        && existsAfter(transferPath) && !exists(transferPath)
+        && transfer.createdBy == request.auth.uid && transfer.sourceUid == request.auth.uid
+        && request.resource.data.balances.get(transfer.currency, 0) == transfer.targetBalanceAfter
+        && request.resource.data.debts.get(transfer.currency, 0) == transfer.targetDebtAfter
+        && request.resource.data.reservedBalances == {'TRY': 0, 'USD': 0, 'SYP': 0}
+        && validWalletDocument();
+    }
+
+    function validAdminOrderSettlement(uid) {
+      let orderId = request.resource.data.get('lastSettlementOrderId', '');
+      let orderPath = /databases/$(database)/documents/orders/$(orderId);
+      let order = getAfter(orderPath).data;
+      let currency = order.currency;
+      let held = order.reservedAmount;
+      return orderId is string && orderId.size() > 0
+        && existsAfter(orderPath)
+        && order.userId == uid
+        && order.status in ['completed','rejected']
+        && order.reservationStatus in ['captured','released']
+        && currency in ['TRY','USD','SYP']
+        && held is number && held > 0
+        && request.resource.data.get('reservedBalances', {}).get(currency, 0)
+          == resource.data.get('reservedBalances', {}).get(currency, 0) - held
+        && (order.status == 'completed'
+          ? (resource.data.get('walletType', 'prepaid') == 'prepaid'
+              ? request.resource.data.get('balances', {}).get(currency, 0) == resource.data.get('balances', {}).get(currency, 0) - order.amount
+              : request.resource.data.get('debts', {}).get(currency, 0) == resource.data.get('debts', {}).get(currency, 0) + order.amount)
+          : request.resource.data.get('balances', {}) == resource.data.get('balances', {})
+            && request.resource.data.get('debts', {}) == resource.data.get('debts', {}));
+    }
+
     match /wallets/{uid} {
       allow read: if (isOwner(uid) && customerAccessAllowed()) || isAdmin();
-      allow create: if isAdmin() && validWalletDocument();
-      allow update: if (isAdmin() && validWalletDocument())
+      allow create: if isAdmin() && validWalletDocument()
+        && (validAdminTransferWalletCreate(uid)
+          || (request.resource.data.get('balances', {}) == {'TRY': 0, 'USD': 0, 'SYP': 0}
+            && request.resource.data.get('reservedBalances', {}) == {'TRY': 0, 'USD': 0, 'SYP': 0}
+            && request.resource.data.get('debts', {}) == {'TRY': 0, 'USD': 0, 'SYP': 0}));
+      allow update: if (isAdmin() && validWalletDocument()
+          && (validAdminWalletTransfer(uid)
+            || validAdminOrderSettlement(uid)
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['walletType','creditLimit','creditLimitCurrency','updatedAt'])
+              && request.resource.data.get('balances', {}) == resource.data.get('balances', {})
+              && request.resource.data.get('reservedBalances', {}) == resource.data.get('reservedBalances', {})
+              && request.resource.data.get('debts', {}) == resource.data.get('debts', {}))))
         || (isOwner(uid) && customerAccessAllowed()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reservedBalances','lastReservationOrderId','updatedAt'])
           && validOwnerWalletReservation(uid));
       allow delete: if false;
+    }
+
+    match /walletTransfers/{transferId} {
+      allow read: if isAdmin() || (signedIn() && customerAccessAllowed()
+        && (resource.data.sourceUid == request.auth.uid || resource.data.targetUid == request.auth.uid));
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'sourceUid','targetUid','amount','currency','amountAppliedToDebt',
+          'debitTransactionId','creditTransactionId',
+          'sourceBalanceBefore','sourceBalanceAfter','targetBalanceBefore','targetBalanceAfter',
+          'targetDebtBefore','targetDebtAfter','createdBy','createdAt'
+        ])
+        && request.resource.data.sourceUid == request.auth.uid
+        && request.resource.data.targetUid is string
+        && request.resource.data.targetUid != request.auth.uid
+        && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 100000000
+        && request.resource.data.currency in ['TRY','USD','SYP']
+        && request.resource.data.amountAppliedToDebt is number
+        && request.resource.data.amountAppliedToDebt >= 0
+        && request.resource.data.amountAppliedToDebt <= request.resource.data.amount
+        && request.resource.data.debitTransactionId is string
+        && request.resource.data.creditTransactionId is string
+        && request.resource.data.debitTransactionId != request.resource.data.creditTransactionId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && existsAfter(/databases/$(database)/documents/wallets/$(request.resource.data.sourceUid))
+        && existsAfter(/databases/$(database)/documents/wallets/$(request.resource.data.targetUid))
+        && getAfter(/databases/$(database)/documents/wallets/$(request.resource.data.sourceUid)).data.lastTransferId == transferId
+        && getAfter(/databases/$(database)/documents/wallets/$(request.resource.data.targetUid)).data.lastTransferId == transferId
+        && existsAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.debitTransactionId))
+        && existsAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId))
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.debitTransactionId)).data.relatedTransferId == transferId
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.relatedTransferId == transferId
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.debitTransactionId)).data.userId == request.resource.data.sourceUid
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.userId == request.resource.data.targetUid;
+      allow update, delete: if false;
     }
 
     match /walletTransactions/{transactionId} {
@@ -322,7 +443,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'userId','type','amount','currency','description','createdAt','createdBy',
           'relatedRequestId','relatedOrderId','amountAppliedToDebt','displayId','serviceName',
-          'balanceBefore','balanceAfter','debtBefore','debtAfter','amountExact'
+          'balanceBefore','balanceAfter','debtBefore','debtAfter','amountExact','relatedTransferId'
         ])
         && request.resource.data.userId is string
         && request.resource.data.userId.size() > 0
@@ -340,6 +461,7 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && (!('relatedRequestId' in request.resource.data) || request.resource.data.relatedRequestId is string)
         && (!('relatedOrderId' in request.resource.data) || request.resource.data.relatedOrderId is string)
+        && (!('relatedTransferId' in request.resource.data) || request.resource.data.relatedTransferId is string)
         && (!('amountAppliedToDebt' in request.resource.data) ||
           (request.resource.data.amountAppliedToDebt is number && request.resource.data.amountAppliedToDebt >= 0))
         && (!('displayId' in request.resource.data) || (request.resource.data.displayId is int || request.resource.data.displayId is string))

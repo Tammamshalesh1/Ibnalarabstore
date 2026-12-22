@@ -101,9 +101,10 @@
     "5887",
     "1704",
     "5584",
-    "1730"
+    "1730",
+    "1758"
   ],
-  "updatedAt": "2026-12-22T11:55:24.295Z",
+  "updatedAt": "2026-12-22T11:55:33.607Z",
   "products": [
     {
       "id": "5779",
@@ -10624,26 +10625,6 @@
         "max": "100000"
       },
       "customerPrice": 0.24384857973965998,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1758",
-      "providerProductId": "1758",
-      "name": "PUBG 8100 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "173404.56183383998",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "234",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 173404.56183383998,
       "profitPercent": 0,
       "pricePending": false
     },

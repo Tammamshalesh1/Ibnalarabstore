@@ -155,7 +155,7 @@
     "1746",
     "1784"
   ],
-  "updatedAt": "2026-12-22T12:18:38.349Z",
+  "updatedAt": "2026-12-22T12:18:58.335Z",
   "products": [
     {
       "id": "5779",
@@ -7731,7 +7731,8 @@
       },
       "customerPrice": 132.4962974394,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "syriatel"
     },
     {
       "id": "4944",
@@ -7774,7 +7775,8 @@
       },
       "customerPrice": 386.4480735114,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "syriatel"
     },
     {
       "id": "6481",
@@ -7797,7 +7799,8 @@
       },
       "customerPrice": 1048.93150223574,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "syriatel"
     },
     {
       "id": "5458",
@@ -7843,7 +7846,8 @@
       },
       "customerPrice": 76.15982311656371,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "syriatel"
     },
     {
       "id": "6483",
@@ -7866,7 +7870,8 @@
       },
       "customerPrice": 13.78225541088,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "syriatel"
     },
     {
       "id": "1878",

@@ -7,7 +7,6 @@
   "selectedCategories": [
     "YAAHLAN CHAT",
     "FC MOBILE",
-    "FC Mobile",
     "FC MOBILE FIFA",
     "Free Fire",
     "FREE FIRE",
@@ -47,9 +46,20 @@
   ],
   "excludedProductIds": [
     "5413",
-    "1996"
+    "1996",
+    "6131",
+    "6132",
+    "6133",
+    "6134",
+    "6135",
+    "1995",
+    "1997",
+    "1998",
+    "1999",
+    "2000",
+    "2001"
   ],
-  "updatedAt": "2026-12-22T11:42:59.134Z",
+  "updatedAt": "2026-12-22T11:43:19.525Z",
   "products": [
     {
       "id": "5779",
@@ -5723,121 +5733,6 @@
       }
     },
     {
-      "id": "6131",
-      "providerProductId": "6131",
-      "name": "520 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "394.74745571412",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1405",
-      "params": [
-        "USER"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 394.74745571412,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6132",
-      "providerProductId": "6132",
-      "name": "1070 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "789.49361707668",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1405",
-      "params": [
-        "USER"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 789.49361707668,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6133",
-      "providerProductId": "6133",
-      "name": "2200 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "1578.98723415336",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1405",
-      "params": [
-        "USER"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 1578.98723415336,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6134",
-      "providerProductId": "6134",
-      "name": "5750 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "3947.4687325591804",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1405",
-      "params": [
-        "USER"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 3947.4687325591804,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6135",
-      "providerProductId": "6135",
-      "name": "12000 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "7894.937465118361",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1405",
-      "params": [
-        "USER"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 7894.937465118361,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "3072",
       "providerProductId": "3072",
       "name": "JAWAKER 525000",
@@ -10057,26 +9952,6 @@
       "pricePending": false
     },
     {
-      "id": "1995",
-      "providerProductId": "1995",
-      "name": "40 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "1075.59165735",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "283",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": null,
-      "customerPrice": 1075.59165735,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "4695",
       "providerProductId": "4695",
       "name": "180  UC Automatic",
@@ -10231,26 +10106,6 @@
       "pricePending": false
     },
     {
-      "id": "1997",
-      "providerProductId": "1997",
-      "name": "520 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "13552.454882610002",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "283",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": null,
-      "customerPrice": 13552.454882610002,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "4953",
       "providerProductId": "4953",
       "name": "1163  jewel ML",
@@ -10291,26 +10146,6 @@
         "max": "200000"
       },
       "customerPrice": 2.98775460375,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1998",
-      "providerProductId": "1998",
-      "name": "1070 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "27081.00772839",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "283",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": null,
-      "customerPrice": 27081.00772839,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10402,26 +10237,6 @@
       "pricePending": false
     },
     {
-      "id": "1999",
-      "providerProductId": "1999",
-      "name": "2200 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "54185.917493609995",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "283",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": null,
-      "customerPrice": 54185.917493609995,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "4955",
       "providerProductId": "4955",
       "name": "6042  jewel ML",
@@ -10485,46 +10300,6 @@
         "max": "100000"
       },
       "customerPrice": 2.65312608813,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "2000",
-      "providerProductId": "2000",
-      "name": "5750 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "135452.84271561",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "283",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": null,
-      "customerPrice": 135452.84271561,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "2001",
-      "providerProductId": "2001",
-      "name": "12000 FC POINTS",
-      "nameAr": "",
-      "category": "FC Mobile",
-      "imageUrl": "",
-      "supplierPrice": "270881.78339439",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "283",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": null,
-      "customerPrice": 270881.78339439,
       "profitPercent": 0,
       "pricePending": false
     },

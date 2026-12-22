@@ -91,9 +91,10 @@
     "5563",
     "5464",
     "5531",
-    "5551"
+    "5551",
+    "5562"
   ],
-  "updatedAt": "2026-12-22T11:49:52.640Z",
+  "updatedAt": "2026-12-22T11:50:02.459Z",
   "products": [
     {
       "id": "5779",
@@ -12446,29 +12447,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 1642.558531836,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5562",
-      "providerProductId": "5562",
-      "name": "Free Fire 2200 يدوي",
-      "nameAr": "",
-      "category": "FREE FIRE Manual",
-      "imageUrl": "",
-      "supplierPrice": "1203.231786",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "844",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
-      },
-      "customerPrice": 1203.231786,
       "profitPercent": 0,
       "pricePending": false
     },

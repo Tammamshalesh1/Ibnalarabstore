@@ -820,6 +820,43 @@ test("admin-to-customer wallet transfer atomically debits source, credits target
   assert.equal(transfer.exists(), true);
   assert.equal(debit.data().amount, -200);
   assert.equal(credit.data().amountAppliedToDebt, 50);
+
+  const overdrawTransfer = doc(db, "walletTransfers", "transfer-overdraw-1");
+  const overdrawDebit = doc(db, "walletTransactions", "transfer-overdraw-debit");
+  const overdrawCredit = doc(db, "walletTransactions", "transfer-overdraw-credit");
+  await assertFails(runTransaction(db, async tx => {
+    const now = serverTimestamp();
+    tx.update(doc(db, "wallets", "admin-1"), {
+      balances: { TRY: 50, USD: 0, SYP: 0 }, updatedAt: now, lastTransferId: overdrawTransfer.id
+    });
+    tx.update(doc(db, "wallets", "customer-1"), {
+      balances: { TRY: 920, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 },
+      updatedAt: now, lastTransferId: overdrawTransfer.id
+    });
+    tx.set(overdrawDebit, {
+      userId: "admin-1", type: "admin_transfer_debit", amount: -750, currency: "TRY",
+      description: "Overdraw attempt", createdAt: now, createdBy: "admin-1",
+      relatedTransferId: overdrawTransfer.id, balanceBefore: 800, balanceAfter: 50,
+      debtBefore: 0, debtAfter: 0
+    });
+    tx.set(overdrawCredit, {
+      userId: "customer-1", type: "admin_transfer_credit", amount: 750, currency: "TRY",
+      description: "Overdraw attempt", createdAt: now, createdBy: "admin-1",
+      relatedTransferId: overdrawTransfer.id, amountAppliedToDebt: 0,
+      balanceBefore: 170, balanceAfter: 920, debtBefore: 0, debtAfter: 0
+    });
+    tx.set(overdrawTransfer, {
+      sourceUid: "admin-1", targetUid: "customer-1", amount: 750, currency: "TRY",
+      amountAppliedToDebt: 0, debitTransactionId: overdrawDebit.id, creditTransactionId: overdrawCredit.id,
+      sourceBalanceBefore: 800, sourceBalanceAfter: 50,
+      targetBalanceBefore: 170, targetBalanceAfter: 920,
+      targetDebtBefore: 0, targetDebtAfter: 0,
+      createdBy: "admin-1", createdAt: now
+    });
+  }));
+  const sourceAfterRejectedTransfer = await getDoc(doc(db, "wallets", "admin-1"));
+  assert.equal(sourceAfterRejectedTransfer.data().balances.TRY, 800);
+  assert.equal(sourceAfterRejectedTransfer.data().reservedBalances.TRY, 100);
   await assertFails(updateDoc(transferRef, { amount: 500 }));
 });
 

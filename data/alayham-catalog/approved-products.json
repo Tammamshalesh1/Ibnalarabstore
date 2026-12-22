@@ -5,10 +5,49 @@
     "mode": "per_product"
   },
   "selectedCategories": [
-    "YAAHLAN CHAT"
+    "YAAHLAN CHAT",
+    "FC MOBILE",
+    "FC Mobile",
+    "FC MOBILE FIFA",
+    "Free Fire",
+    "FREE FIRE",
+    "free fire",
+    "FREE FIRE Manual",
+    "FREE FIRE TR",
+    "FREE FIRE اوتوماتيك",
+    "Games section",
+    "Global pubg",
+    "JAWAKER",
+    "Jawaker",
+    "JAWAKER مسرعات",
+    "LORDS MOBILE",
+    "LUDO DIAMONDS",
+    "mobile legends",
+    "Monthly Internet Packages - Syriatel",
+    "mtn",
+    "PUBG Global",
+    "PUBG GLOBAL",
+    "PUBG MANUAL",
+    "PUBG MOBILE",
+    "PUBG ROBOT",
+    "PUBG TR",
+    "syriatel",
+    "TiK TOK",
+    "TIKTOK",
+    "Turkish Free Fire",
+    "Turkish pubg",
+    "ببجي تركي",
+    "ببجي موبايل العالمية",
+    "برامج الدردشة",
+    "رصيد سوري",
+    "فري فاير العالمية",
+    "قسم ال MTN",
+    "قسم ال SYRIATEL",
+    "قسم الرصيد العالمي",
+    "يوتيوب"
   ],
   "excludedProductIds": [],
-  "updatedAt": "2026-12-22T10:22:29.687Z",
+  "updatedAt": "2026-12-22T11:03:46.817Z",
   "products": [
     {
       "id": "5779",
@@ -123,29 +162,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "500000"
-      }
-    },
-    {
-      "id": "1914",
-      "providerProductId": "1914",
-      "name": "7STAR",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "0.25336159039799994",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.25336159039799994,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "10000000"
       }
     },
     {
@@ -352,29 +368,6 @@
       ],
       "qtyValues": {
         "min": "10000",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "1829",
-      "providerProductId": "1829",
-      "name": "ASWAT CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "1.6614305800533002",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 1.6614305800533002,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1200",
         "max": "500000"
       }
     },
@@ -1653,29 +1646,6 @@
       }
     },
     {
-      "id": "1909",
-      "providerProductId": "1909",
-      "name": "HAZA CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "2.7432367669791002",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 2.7432367669791002,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
       "id": "5717",
       "providerProductId": "5717",
       "name": "HGS",
@@ -2133,29 +2103,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "100000"
-      }
-    },
-    {
-      "id": "1928",
-      "providerProductId": "1928",
-      "name": "KARAWAN CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "2.3084109129677404",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 2.3084109129677404,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
       }
     },
     {
@@ -3151,32 +3098,6 @@
       ]
     },
     {
-      "id": "1915",
-      "providerProductId": "1915",
-      "name": "NİMO TV",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "27.93815193911263",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 27.93815193911263,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": [
-        "230",
-        "1018",
-        "1753",
-        "2892",
-        "6153"
-      ]
-    },
-    {
       "id": "1300",
       "providerProductId": "1300",
       "name": "OLAMET",
@@ -3729,29 +3650,6 @@
       }
     },
     {
-      "id": "1955",
-      "providerProductId": "1955",
-      "name": "SAMA CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "0.34653172996134",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.34653172996134,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
       "id": "4577",
       "providerProductId": "4577",
       "name": "SAMA VOICE",
@@ -3775,29 +3673,6 @@
       }
     },
     {
-      "id": "1847",
-      "providerProductId": "1847",
-      "name": "SANGO CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "1.1052301830192",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 1.1052301830192,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "250000"
-      }
-    },
-    {
       "id": "5712",
       "providerProductId": "5712",
       "name": "SAWALFNA",
@@ -3817,29 +3692,6 @@
       ],
       "qtyValues": {
         "min": "5000",
-        "max": "500000"
-      }
-    },
-    {
-      "id": "1870",
-      "providerProductId": "1870",
-      "name": "SAWALFNA CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "0.23667796869066",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.23667796869066,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "500",
         "max": "500000"
       }
     },
@@ -4259,29 +4111,6 @@
       }
     },
     {
-      "id": "1918",
-      "providerProductId": "1918",
-      "name": "SUGO TR",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "1.41103284222222",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 1.41103284222222,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      }
-    },
-    {
       "id": "1309",
       "providerProductId": "1309",
       "name": "SUPER LIVE",
@@ -4647,29 +4476,6 @@
       "qtyValues": {
         "min": "500",
         "max": "500000"
-      }
-    },
-    {
-      "id": "1916",
-      "providerProductId": "1916",
-      "name": "VECO",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "0.20015565641442",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.20015565641442,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "2000000"
       }
     },
     {
@@ -5613,6 +5419,239 @@
       "qtyValues": null
     },
     {
+      "id": "1914",
+      "providerProductId": "1914",
+      "name": "7STAR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "0.25336159039799994",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.25336159039799994,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "10000000"
+      }
+    },
+    {
+      "id": "1829",
+      "providerProductId": "1829",
+      "name": "ASWAT CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "1.6614305800533002",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.6614305800533002,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1200",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1909",
+      "providerProductId": "1909",
+      "name": "HAZA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "2.7432367669791002",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.7432367669791002,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1928",
+      "providerProductId": "1928",
+      "name": "KARAWAN CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "2.3084109129677404",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 2.3084109129677404,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1915",
+      "providerProductId": "1915",
+      "name": "NİMO TV",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "27.93815193911263",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 27.93815193911263,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "specificPackage",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": [
+        "230",
+        "1018",
+        "1753",
+        "2892",
+        "6153"
+      ]
+    },
+    {
+      "id": "1955",
+      "providerProductId": "1955",
+      "name": "SAMA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "0.34653172996134",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.34653172996134,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1847",
+      "providerProductId": "1847",
+      "name": "SANGO CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "1.1052301830192",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.1052301830192,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "250000"
+      }
+    },
+    {
+      "id": "1870",
+      "providerProductId": "1870",
+      "name": "SAWALFNA CHAT",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "0.23667796869066",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.23667796869066,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "500",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1918",
+      "providerProductId": "1918",
+      "name": "SUGO TR",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "1.41103284222222",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1.41103284222222,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "500000"
+      }
+    },
+    {
+      "id": "1916",
+      "providerProductId": "1916",
+      "name": "VECO",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "0.20015565641442",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.20015565641442,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "236",
+      "params": [
+        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "2000000"
+      }
+    },
+    {
       "id": "5146",
       "providerProductId": "5146",
       "name": "YAAHLAN CHAT  A2",
@@ -5657,6 +5696,144 @@
       "customerPrice": 0.09576636989982758,
       "profitPercent": 0,
       "pricePending": false
+    },
+    {
+      "id": "5830",
+      "providerProductId": "5830",
+      "name": "100 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "95.2410924",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 95.2410924,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5831",
+      "providerProductId": "5831",
+      "name": "520 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "459.784584",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 459.784584,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5834",
+      "providerProductId": "5834",
+      "name": "1070 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "942.5583972",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 942.5583972,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5836",
+      "providerProductId": "5836",
+      "name": "2200 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "1826.0016336000003",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 1826.0016336000003,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5837",
+      "providerProductId": "5837",
+      "name": "5750 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "4589.30698344",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 4589.30698344,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5838",
+      "providerProductId": "5838",
+      "name": "12000 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "9130.008168",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 9130.008168,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
     }
   ]
 }

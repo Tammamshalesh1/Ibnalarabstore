@@ -70,9 +70,10 @@
     "4810",
     "4814",
     "4816",
-    "4597"
+    "4597",
+    "1806"
   ],
-  "updatedAt": "2026-12-22T11:43:57.979Z",
+  "updatedAt": "2026-12-22T11:44:29.226Z",
   "products": [
     {
       "id": "5779",
@@ -6675,26 +6676,6 @@
         "max": "4000000"
       },
       "customerPrice": 0.67939149485592,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1806",
-      "providerProductId": "1806",
-      "name": "Free Fire 310",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "5569.174581390001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "237",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 5569.174581390001,
       "profitPercent": 0,
       "pricePending": false
     },

@@ -3203,16 +3203,13 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
   const lines = [];
   if (plan.changes.length) {
     lines.push("<b>تحديث أسعار خدمات AlayhamCell</b>");
-    lines.push("تم رصد تغييرات الأسعار وتحديث أسعار المورد والعميل بعد التحقق:");
+    lines.push("تم رصد تغييرات في أسعار المورد:");
     for (const item of plan.changes.slice(0, 25)) {
       lines.push(
         "• <b>" + escapeTelegramHtml(item.name) + "</b>",
         "معرّف الخدمة لدى المورد: <code>" + escapeTelegramHtml(item.id) + "</code>",
-        "سعر المورد القديم: " + item.oldSupplierPrice + " TRY",
-        "سعر المورد الجديد: " + item.newSupplierPrice + " TRY",
-        "سعر العميل القديم: " + item.oldCustomerPrice + " TRY",
-        "سعر العميل الجديد: " + item.newCustomerPrice + " TRY",
-        "نسبة الربح: " + item.profitPercent + "%"
+        "السعر السابق: " + item.oldSupplierPrice + " TRY",
+        "السعر الحالي: " + item.newSupplierPrice + " TRY"
       );
     }
     if (plan.changes.length > 25) lines.push("ويوجد " + (plan.changes.length - 25) + " تغييرات إضافية.");

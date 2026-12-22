@@ -261,9 +261,10 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       if (!response.ok || result?.ok !== true || !Array.isArray(result?.data)) throw new Error(result?.error || "تعذر جلب كاتالوج المورد.");
       const parsed = parseProducts(result.data).filter(product => product.available);
       const [approvedResult, draftResult] = await Promise.all([request("approved", "GET"), request("draft", "GET")]);
-      const savedScope = Array.isArray(draftResult.data?.selectedCategories)
-        ? draftResult.data.selectedCategories
-        : Array.isArray(approvedResult.data?.selectedCategories) ? approvedResult.data.selectedCategories : [];
+      // The approved catalog is the authoritative scope used by automatic supplier sync.
+      const savedScope = Array.isArray(approvedResult.data?.selectedCategories)
+        ? approvedResult.data.selectedCategories
+        : Array.isArray(draftResult.data?.selectedCategories) ? draftResult.data.selectedCategories : [];
       setSelectedCategories(savedScope);
       setProducts(parsed);
       setSelectedIds([]);

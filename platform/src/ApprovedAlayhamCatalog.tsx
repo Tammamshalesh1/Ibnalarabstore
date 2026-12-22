@@ -152,6 +152,9 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [reviewProducts, setReviewProducts] = useState<CatalogProduct[]>([]);
   const [approvedProducts, setApprovedProducts] = useState<CatalogProduct[]>([]);
+  const [approvedSelectedIds, setApprovedSelectedIds] = useState<string[]>([]);
+  const [approvedSelectedCategories, setApprovedSelectedCategories] = useState<string[]>([]);
+  const [expandedApprovedCategories, setExpandedApprovedCategories] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [reviewSelectedIds, setReviewSelectedIds] = useState<string[]>([]);
@@ -233,10 +236,10 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
   }, [searchTerm]);
   const categories = useMemo(() => Array.from(new Set(visibleProducts.map(p => p.category))).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })), [visibleProducts]);
 
-  async function request(kind: "draft" | "approved" | "merge" | "publish" | "reset", method: "GET" | "PUT" | "POST" | "DELETE", payload?: unknown) {
+  async function request(kind: "draft" | "approved" | "merge" | "publish" | "reset" | "remove", method: "GET" | "PUT" | "POST" | "DELETE", payload?: unknown) {
     if (!user) throw new Error("سجّل الدخول بحساب المدير أولاً.");
     const token = await user.getIdToken();
-    const endpoint = API + (kind === "merge" ? "approved/merge" : kind === "reset" ? "approved" : kind);
+    const endpoint = API + (kind === "merge" ? "approved/merge" : kind === "remove" ? "approved/remove" : kind === "reset" ? "approved" : kind);
     const response = await fetch(endpoint, {
       method,
       headers: { Authorization: "Bearer " + token, Accept: "application/json", ...(payload !== undefined ? { "Content-Type": "application/json" } : {}) },
@@ -297,6 +300,9 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       const parsed = sortProducts(parseProducts(result.data));
       setSelectedCategories(Array.isArray(result.data?.selectedCategories) ? result.data.selectedCategories : []);
       setApprovedProducts(parsed);
+      setApprovedSelectedIds([]);
+      setApprovedSelectedCategories([]);
+      setExpandedApprovedCategories([]);
       setView("approved");
       setNotice("قائمة المنتجات المعتمدة: " + parsed.length.toLocaleString("ar") + " منتجاً. المزامنة التلقائية تراقب الأقسام المختارة فقط وتُنشر الخدمات الجديدة الأرخص ضمنها مباشرة.");
     } catch (err) { setError(err instanceof Error ? err.message : "تعذر تحميل المنتجات المعتمدة."); }
@@ -392,6 +398,36 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
       setNotice("تم حفظ نطاق المزامنة: " + selectedCategories.length.toLocaleString("ar") + " قسم. لم يتم تغيير الخدمات المنشورة.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر حفظ الأقسام المختارة.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function removeApprovedSelection(productIds: string[], categoryNames: string[]) {
+    if (!productIds.length && !categoryNames.length) {
+      setError("حدد خدمة واحدة أو قسماً واحداً على الأقل للإزالة.");
+      return;
+    }
+    const description = [
+      categoryNames.length ? "الأقسام: " + categoryNames.join("، ") : "",
+      productIds.length ? "الخدمات المحددة: " + productIds.length : ""
+    ].filter(Boolean).join("\\n");
+    const confirmed = window.confirm("سيتم إزالة العناصر التالية من كاتالوج AlayhamCell المعتمد والمنشور:\\n" + description +
+      "\\nلن تتأثر الطلبات السابقة أو حسابات العملاء أو Firestore أو خدمات الموردين الآخرين. الأقسام المحذوفة ستُزال أيضاً من نطاق المزامنة، والخدمات المحذوفة لن يعيدها الاكتشاف التلقائي. هل تريد المتابعة؟");
+    if (!confirmed) return;
+    setLoading(true); setError(""); setNotice("");
+    try {
+      const result = await request("remove", "POST", { productIds, categories: categoryNames });
+      const current = await request("approved", "GET");
+      setApprovedProducts(sortProducts(parseProducts(current.data)));
+      setSelectedCategories(Array.isArray(current.data?.selectedCategories) ? current.data.selectedCategories : []);
+      setApprovedSelectedIds([]);
+      setApprovedSelectedCategories([]);
+      setNotice("تمت الإزالة بنجاح: " + Number(result.removedProducts || 0).toLocaleString("ar") +
+        " خدمة، و" + Number(result.removedScopeCategories || 0).toLocaleString("ar") +
+        " قسم من نطاق المزامنة. تم تحديث الكاتالوج المنشور فوراً.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذرت إزالة الخدمات المحددة.");
     } finally {
       setLoading(false);
     }
@@ -516,10 +552,49 @@ export default function ApprovedAlayhamCatalog({ user, globalSearch = "" }: { us
 
       {view === "approved" && <>
         <h4>قائمة المنتجات المعتمدة</h4>
-        <p>المنتجات المطابقة: {visibleApprovedProducts.length} من {approvedProducts.length}</p>
-        <div className="table-wrap"><table><thead><tr><th>المنتج</th><th>سعر المورد</th><th>سعر العميل</th></tr></thead><tbody>
-          {visibleApprovedProducts.map(p => <tr key={p.id}><td>{p.name}<div className="muted">{p.category} · {p.id}</div></td><td>{String(p.supplierPrice)} TRY</td><td>يُدار من إعدادات قائمة الاعتماد</td></tr>)}
-        </tbody></table></div>
+        <p>المنتجات المطابقة: {visibleApprovedProducts.length} من {approvedProducts.length} · الخدمات المحددة: {approvedSelectedIds.length} · الأقسام المحددة: {approvedSelectedCategories.length}</p>
+        <div className="service-actions">
+          <button type="button" className="secondary small" disabled={loading || !visibleApprovedProducts.length} onClick={() => setApprovedSelectedIds(Array.from(new Set([...approvedSelectedIds, ...visibleApprovedProducts.map(p => p.id)])))}>تحديد الخدمات الظاهرة</button>
+          <button type="button" className="secondary small" disabled={loading} onClick={() => { setApprovedSelectedIds([]); setApprovedSelectedCategories([]); }}>إلغاء كل التحديد</button>
+          <button type="button" className="secondary small" disabled={loading || (!approvedSelectedIds.length && !approvedSelectedCategories.length)} onClick={() => void removeApprovedSelection(approvedSelectedIds, approvedSelectedCategories)}>إزالة المحدد من الكاتالوج ({approvedSelectedIds.length + approvedSelectedCategories.length})</button>
+        </div>
+        {Array.from(new Set(visibleApprovedProducts.map(p => p.category))).sort((a, b) => a.localeCompare(b, "ar")).map(category => {
+          const rows = visibleApprovedProducts.filter(p => p.category === category);
+          const categoryIds = rows.map(p => p.id);
+          const categorySelected = approvedSelectedCategories.includes(category);
+          const expanded = expandedApprovedCategories.includes(category);
+          return <details className="page-card" key={category} open={expanded} onToggle={event => {
+            const isOpen = (event.currentTarget as HTMLDetailsElement).open;
+            setExpandedApprovedCategories(current => isOpen
+              ? Array.from(new Set([...current, category]))
+              : current.filter(value => value !== category));
+          }}>
+            <summary><b>{category}</b><span className="muted"> — {rows.length.toLocaleString("ar")} خدمة معتمدة</span></summary>
+            <div className="service-actions">
+              <label><input type="checkbox" checked={categorySelected} onChange={e => setApprovedSelectedCategories(current => e.target.checked
+                ? Array.from(new Set([...current, category]))
+                : current.filter(value => value !== category))} /> تحديد القسم بالكامل للإزالة</label>
+              <button type="button" className="secondary small" disabled={loading} onClick={() => setApprovedSelectedIds(current =>
+                current.some(id => categoryIds.includes(id))
+                  ? current.filter(id => !categoryIds.includes(id))
+                  : Array.from(new Set([...current, ...categoryIds]))
+              )}>تحديد / إلغاء تحديد خدمات القسم</button>
+              <button type="button" className="secondary small" disabled={loading} onClick={() => void removeApprovedSelection([], [category])}>إزالة القسم بالكامل</button>
+            </div>
+            <div className="table-wrap"><table><thead><tr><th>اختيار</th><th>المنتج</th><th>سعر المورد</th><th>سعر العميل</th><th>إجراء</th></tr></thead><tbody>
+              {rows.map(p => <tr key={p.id}>
+                <td><input type="checkbox" checked={approvedSelectedIds.includes(p.id)} onChange={e => setApprovedSelectedIds(current =>
+                  e.target.checked ? Array.from(new Set([...current, p.id])) : current.filter(id => id !== p.id)
+                )} aria-label={"تحديد " + p.name + " للإزالة"} /></td>
+                <td>{p.name}<div className="muted">{p.id}</div></td>
+                <td>{String(p.supplierPrice)} TRY</td>
+                <td>يُدار من إعدادات قائمة الاعتماد</td>
+                <td><button type="button" className="secondary small" disabled={loading} onClick={() => void removeApprovedSelection([p.id], [])}>إزالة الخدمة</button></td>
+              </tr>)}
+            </tbody></table></div>
+          </details>;
+        })}
+        {visibleApprovedProducts.length === 0 && <p className="muted">لا توجد خدمات مطابقة ضمن القائمة المعتمدة.</p>}
         <button type="button" disabled={loading || approvedProducts.length === 0} onClick={() => void publishNow()}>نشر فوري</button>
       </>}
       {!loading && view === "supplier" && products.length === 0 && <p className="muted">اضغط «جلب كاتالوج المورد» لعرض أقسام ومنتجات المورد.</p>}

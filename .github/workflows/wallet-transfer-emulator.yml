@@ -1,0 +1,49 @@
+name: Wallet transfer Firestore emulator tests
+
+on:
+  push:
+    branches:
+      - wallet-admin-transfer-emulator
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "platform/firestore.rules"
+      - "platform/tests/**"
+      - "platform/package.json"
+      - "platform/package-lock.json"
+      - "platform/firebase.json"
+      - ".github/workflows/wallet-transfer-emulator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out isolated branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: platform/package-lock.json
+
+      - name: Set up Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install platform dependencies
+        working-directory: platform
+        run: npm ci
+
+      - name: Run Firestore rules tests in GitHub-hosted emulator
+        working-directory: platform
+        run: npx --yes firebase-tools@latest emulators:exec --only firestore --project demo-ibnalarabstore-rules "node --test tests/order-rules.test.js"

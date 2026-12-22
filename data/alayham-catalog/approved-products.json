@@ -72,9 +72,10 @@
     "4816",
     "4597",
     "1806",
-    "1809"
+    "1809",
+    "1808"
   ],
-  "updatedAt": "2026-12-22T11:44:41.586Z",
+  "updatedAt": "2026-12-22T11:44:51.907Z",
   "products": [
     {
       "id": "5779",
@@ -6743,26 +6744,6 @@
         "max": "2000000"
       },
       "customerPrice": 0.29578770577125,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1808",
-      "providerProductId": "1808",
-      "name": "Free Fire 1080",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "18595.78465374",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "237",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 18595.78465374,
       "profitPercent": 0,
       "pricePending": false
     },

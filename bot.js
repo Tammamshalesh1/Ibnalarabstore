@@ -6,7 +6,7 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { SERVICE_ID: YAAHLAN_PHONE_SERVICE_ID, buildYaahlanServiceEntry } = require("./yaahlan-direct-service.cjs");
 const { createYaahlanPhoneOrderHandler, registerYaahlanPhoneAgentRoutes } = require("./yaahlan-phone-queue.cjs");
-const { findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
+const { findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance, extractAlayhamAccountName } = require("./alayham-balance.cjs");
@@ -2378,7 +2378,7 @@ app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_r
     // An empty approved file is an intentional reset; read failures still leave
     // the last-known-good snapshot untouched.
     const stored = await readCatalogFile("approved");
-    const deduplicatedProducts = selectCheapestDuplicateProducts(stored.payload.products);
+    const deduplicatedProducts = selectBestUnitPriceDuplicateProducts(stored.payload.products);
     const payload = deduplicatedProducts.length === stored.payload.products.length ? stored.payload : { ...stored.payload, products: deduplicatedProducts, updatedAt: new Date().toISOString() };
     if (deduplicatedProducts.length !== stored.payload.products.length) {
       if (!validateCatalogPayload("approved", payload)) throw new Error("Deduplicated approved catalog failed validation.");

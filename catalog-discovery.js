@@ -148,10 +148,64 @@ function selectCheapestDuplicateProducts(products) {
   return [...winners.values(), ...ungrouped];
 }
 
+function quantityNumber(product) {
+  const raw = product?.qtyValues ?? product?.qty_values ?? product?.quantity ?? product?.qty ?? product?.packageQuantity ?? product?.package_quantity;
+  const candidate = Array.isArray(raw) ? (raw.length === 1 ? raw[0] : null) : raw && typeof raw === "object" ? (raw.quantity ?? raw.value ?? raw.amount ?? raw.min) : raw;
+  const value = Number(candidate);
+  return Number.isFinite(value) && value > 0 ? candidate : null;
+}
+
+function decimalParts(value) {
+  const canonical = canonicalDecimal(value);
+  if (canonical === null) return null;
+  const [digits, scaleText] = canonical.split(":");
+  const negative = digits.startsWith("-");
+  return { numerator: BigInt(negative ? digits.slice(1) : digits) * (negative ? -1n : 1n), scale: Number(scaleText) };
+}
+
+function comparePricePerQuantity(left, right) {
+  const leftPrice = left?.supplierPrice ?? left?.supplier_price ?? left?.price;
+  const rightPrice = right?.supplierPrice ?? right?.supplier_price ?? right?.price;
+  const leftQty = quantityNumber(left), rightQty = quantityNumber(right);
+  const lp = decimalParts(leftPrice), rp = decimalParts(rightPrice);
+  if (!lp || !rp || !leftQty || !rightQty) return null;
+  const lq = decimalParts(leftQty), rq = decimalParts(rightQty);
+  if (!lq || !rq || lq.numerator <= 0n || rq.numerator <= 0n) return null;
+  const leftCross = lp.numerator * rq.numerator;
+  const rightCross = rp.numerator * lq.numerator;
+  const leftScale = lp.scale + rq.scale, rightScale = rp.scale + lq.scale;
+  const scale = Math.max(leftScale, rightScale);
+  const a = leftCross * 10n ** BigInt(scale - leftScale);
+  const b = rightCross * 10n ** BigInt(scale - rightScale);
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function selectBestUnitPriceDuplicateProducts(products) {
+  if (!Array.isArray(products)) throw new TypeError("Expected a supplier product array.");
+  const winners = new Map();
+  const ungrouped = [];
+  for (const product of products) {
+    const name = String(product?.name ?? product?.title ?? product?.product_name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+    const price = product?.supplierPrice ?? product?.supplier_price ?? product?.price;
+    if (!name) { ungrouped.push(product); continue; }
+    const current = winners.get(name);
+    if (!current) { winners.set(name, product); continue; }
+    const currentPrice = current?.supplierPrice ?? current?.supplier_price ?? current?.price;
+    const nextIsPriced = Number.isFinite(Number(price)) && Number(price) > 0 && compareSupplierPrices(price, "0") > 0;
+    const currentIsPriced = Number.isFinite(Number(currentPrice)) && Number(currentPrice) > 0 && compareSupplierPrices(currentPrice, "0") > 0;
+    const unitComparison = nextIsPriced && currentIsPriced ? comparePricePerQuantity(product, current) : null;
+    const comparison = unitComparison ?? (nextIsPriced && currentIsPriced ? compareSupplierPrices(price, currentPrice) : 0);
+    const currentId = supplierProductId(current), nextId = supplierProductId(product);
+    if ((nextIsPriced && !currentIsPriced) || (nextIsPriced && currentIsPriced && comparison < 0) ||
+      (nextIsPriced === currentIsPriced && comparison === 0 && nextId.localeCompare(currentId) < 0)) winners.set(name, product);
+  }
+  return [...winners.values(), ...ungrouped];
+}
+
 function filterProductsToCategories(products, selectedCategories) {
   if (!Array.isArray(products) || !Array.isArray(selectedCategories)) return [];
   const allowed = new Set(selectedCategories.map(value => String(value ?? "").trim()).filter(Boolean));
   return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
 }
 
-module.exports = { supplierProductId, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, filterProductsToCategories };
+module.exports = { supplierProductId, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories };

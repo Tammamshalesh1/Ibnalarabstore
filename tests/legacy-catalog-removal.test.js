@@ -83,12 +83,12 @@ test("full storefront reset writes an empty approved file and explicitly republi
 });
 
 
-test("the explicit AlayhamCell publish action deduplicates and persists the cheapest name-and-quantity matches", () => {
+test("the explicit AlayhamCell publish action deduplicates same-name products by best price per quantity and persists the winner", () => {
   const start = server.indexOf('app.post("/api/admin/alayhamcell/publish"');
   const end = server.indexOf('app.get("/api/alayhamcell/profile"', start);
   assert.ok(start >= 0 && end > start, "publish route must exist");
   const route = server.slice(start, end);
-  assert.ok(route.includes("selectCheapestDuplicateProducts(stored.payload.products)"));
+  assert.ok(route.includes("selectBestUnitPriceDuplicateProducts(stored.payload.products)"));
   assert.ok(route.includes('validateCatalogPayload("approved", payload)'));
   assert.ok(route.includes('writeCatalogFile("approved", payload, stored.sha)'));
   assert.ok(route.includes("buildApprovedCatalogSnapshot(payload)"));

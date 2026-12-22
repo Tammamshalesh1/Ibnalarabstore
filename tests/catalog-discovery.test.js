@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, filterProductsToCategories } = require("../catalog-discovery");
+const { findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("../catalog-discovery");
 
 test("detects only supplier IDs absent from the approved allowlist", () => {
   const approved = [{ id: "101", providerProductId: "101" }, { id: "102", providerProductId: "102" }];
@@ -66,7 +66,7 @@ test("does not report invalid prices or mutate price comparison inputs", () => {
   assert.equal(JSON.stringify(live), beforeLive);
 });
 
-test("keeps only the cheapest duplicate by name and quantity even when type or parameters differ", () => {
+test("keeps the cheapest duplicate by name and quantity even when type or parameters differ", () => {
   const rows = [
     { id: "expensive", name: "  Game Coins  ", productType: "package", qtyValues: [100], params: ["Player ID"], price: "0.150000" },
     { id: "cheap", name: "game coins", productType: "package", qty_values: [100], params: ["Player ID"], price: "0.0125" },
@@ -75,6 +75,15 @@ test("keeps only the cheapest duplicate by name and quantity even when type or p
   ];
   assert.deepEqual(selectCheapestDuplicateProducts(rows).map(item => item.id).sort(),
     ["other-params", "other-quantity"].sort());
+});
+
+
+test("chooses AHLAN CHAT 2500 for 56 over 2000 for 53 by lower price per unit", () => {
+  const rows = [
+    { id: "ahlan-2000", name: "AHLAN CHAT", qtyValues: [2000], price: "53" },
+    { id: "ahlan-2500", name: " ahlan chat ", qty_values: [2500], price: "56" }
+  ];
+  assert.deepEqual(selectBestUnitPriceDuplicateProducts(rows).map(item => item.id), ["ahlan-2500"]);
 });
 
 test("compares exact decimal supplier prices and breaks ties by stable product ID", () => {

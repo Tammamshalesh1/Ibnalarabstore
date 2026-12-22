@@ -452,7 +452,16 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.debitTransactionId)).data.relatedTransferId == transferId
         && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.relatedTransferId == transferId
         && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.debitTransactionId)).data.userId == request.resource.data.sourceUid
-        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.userId == request.resource.data.targetUid;
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.userId == request.resource.data.targetUid
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.debitTransactionId)).data.type == 'admin_transfer_debit'
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.type == 'admin_transfer_credit'
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.debitTransactionId)).data.amount == 0 - request.resource.data.amount
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.amount == request.resource.data.amount
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.debitTransactionId)).data.currency == request.resource.data.currency
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.currency == request.resource.data.currency
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.debitTransactionId)).data.createdBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.createdBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/walletTransactions/$(request.resource.data.creditTransactionId)).data.amountAppliedToDebt == request.resource.data.amountAppliedToDebt;
       allow update, delete: if false;
     }
 

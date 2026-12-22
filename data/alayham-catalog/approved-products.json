@@ -123,9 +123,10 @@
     "6112",
     "4809",
     "4800",
-    "4797"
+    "4797",
+    "4792"
   ],
-  "updatedAt": "2026-12-22T12:02:12.228Z",
+  "updatedAt": "2026-12-22T12:02:17.525Z",
   "products": [
     {
       "id": "5779",
@@ -11996,26 +11997,6 @@
         "max": "1"
       },
       "customerPrice": 119.49327386543999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4792",
-      "providerProductId": "4792",
-      "name": "76701   syriatel",
-      "nameAr": "",
-      "category": "syriatel",
-      "imageUrl": "",
-      "supplierPrice": "537.2337368198811",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "647",
-      "params": [
-        "Enter a phone number"
-      ],
-      "qtyValues": null,
-      "customerPrice": 537.2337368198811,
       "profitPercent": 0,
       "pricePending": false
     },

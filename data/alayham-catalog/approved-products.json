@@ -101,7 +101,7 @@
     "5887",
     "1704"
   ],
-  "updatedAt": "2026-12-22T11:52:27.207Z",
+  "updatedAt": "2026-12-22T11:52:41.026Z",
   "products": [
     {
       "id": "5779",
@@ -13234,6 +13234,284 @@
         "max": "1"
       },
       "customerPrice": 4884.56080944,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5465",
+      "providerProductId": "5465",
+      "name": "Free Fire 100",
+      "nameAr": "",
+      "category": "FREE FIRE اوتوماتيك",
+      "imageUrl": "",
+      "supplierPrice": "60.48678708",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "1069",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      },
+      "customerPrice": 60.48678708,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "3225",
+      "providerProductId": "3225",
+      "name": "Free Fire 100",
+      "nameAr": "",
+      "category": "Free Fire",
+      "imageUrl": "",
+      "supplierPrice": "1888.2609095700002",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "428",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": null,
+      "customerPrice": 1888.2609095700002,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "3226",
+      "providerProductId": "3226",
+      "name": "Free Fire 310",
+      "nameAr": "",
+      "category": "Free Fire",
+      "imageUrl": "",
+      "supplierPrice": "5569.174581390001",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "428",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": null,
+      "customerPrice": 5569.174581390001,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "3227",
+      "providerProductId": "3227",
+      "name": "Free Fire 530",
+      "nameAr": "",
+      "category": "Free Fire",
+      "imageUrl": "",
+      "supplierPrice": "9297.89232687",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "428",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": null,
+      "customerPrice": 9297.89232687,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "3228",
+      "providerProductId": "3228",
+      "name": "Free Fire 1080",
+      "nameAr": "",
+      "category": "Free Fire",
+      "imageUrl": "",
+      "supplierPrice": "18595.78465374",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "428",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": null,
+      "customerPrice": 18595.78465374,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "3229",
+      "providerProductId": "3229",
+      "name": "Free Fire 2200",
+      "nameAr": "",
+      "category": "Free Fire",
+      "imageUrl": "",
+      "supplierPrice": "37167.66727065",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "428",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": null,
+      "customerPrice": 37167.66727065,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "4519",
+      "providerProductId": "4519",
+      "name": "عضوية اسبوعية",
+      "nameAr": "",
+      "category": "Free Fire",
+      "imageUrl": "",
+      "supplierPrice": "3776.5218191400004",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "428",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": null,
+      "customerPrice": 3776.5218191400004,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "4520",
+      "providerProductId": "4520",
+      "name": "عضوية شهرية",
+      "nameAr": "",
+      "category": "Free Fire",
+      "imageUrl": "",
+      "supplierPrice": "13170.02229333",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "428",
+      "params": [
+        "ايدي اللاعب"
+      ],
+      "qtyValues": null,
+      "customerPrice": 13170.02229333,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5831",
+      "providerProductId": "5831",
+      "name": "520 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "459.784584",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      },
+      "customerPrice": 459.784584,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5834",
+      "providerProductId": "5834",
+      "name": "1070 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "942.5583972",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      },
+      "customerPrice": 942.5583972,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5836",
+      "providerProductId": "5836",
+      "name": "2200 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "1826.0016336000003",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      },
+      "customerPrice": 1826.0016336000003,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5837",
+      "providerProductId": "5837",
+      "name": "5750 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "4589.30698344",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      },
+      "customerPrice": 4589.30698344,
+      "profitPercent": 0,
+      "pricePending": false
+    },
+    {
+      "id": "5838",
+      "providerProductId": "5838",
+      "name": "12000 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "9130.008168",
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      },
+      "customerPrice": 9130.008168,
       "profitPercent": 0,
       "pricePending": false
     }

@@ -102,9 +102,10 @@
     "1704",
     "5584",
     "1730",
-    "1758"
+    "1758",
+    "1754"
   ],
-  "updatedAt": "2026-12-22T11:55:33.607Z",
+  "updatedAt": "2026-12-22T11:55:39.867Z",
   "products": [
     {
       "id": "5779",
@@ -10407,26 +10408,6 @@
         "max": "20000"
       },
       "customerPrice": 2.4141057198299998,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1754",
-      "providerProductId": "1754",
-      "name": "PUBG 3850 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "86702.28091691999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "234",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 86702.28091691999,
       "profitPercent": 0,
       "pricePending": false
     },

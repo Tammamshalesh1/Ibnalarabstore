@@ -4,6 +4,7 @@ import { calculateOrderPricing } from "../../shared/pricing-core.mjs";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
 import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
+import { getFunctions, httpsCallable } from "firebase/functions";
 import { getCategoryArtwork } from "./categoryArtwork";
 import LegalPage from "./LegalPage";
 import FaqPage from "./FaqPage";
@@ -1748,31 +1749,15 @@ export default function App() {
     }
     setBusy(true); setError(""); setNotice("");
     try {
-      const ledgerRef = doc(collection(db, "walletTransactions"));
-      await runTransaction(db, async tx => {
-        const userRef = doc(db, "users", walletTarget);
-        const walletRef = doc(db, "wallets", walletTarget);
-        const [userSnap, walletSnap] = await Promise.all([tx.get(userRef), tx.get(walletRef)]);
-        if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
-        const wallet = walletSnap.exists() ? walletSnap.data() : {};
-        const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-        const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-        const balanceBefore = Number(balances[walletAddCurrency] || 0);
-        const debtBefore = Number(debts[walletAddCurrency] || 0);
-        let appliedToDebt = 0;
-        if ((wallet.walletType || "prepaid") === "postpaid") {
-          const due = Number(debts[walletAddCurrency] || 0);
-          appliedToDebt = Math.min(due, amount);
-          debts[walletAddCurrency] = due - appliedToDebt;
+      const addWalletBalance = httpsCallable(getFunctions(undefined, "europe-west3"), "adminAddWalletBalance");
+      const callResult = await addWalletBalance({ uid: walletTarget, amount, currency: walletAddCurrency });
+      const transactionId = String((callResult.data as { transactionId?: string })?.transactionId || "");
+      if (transactionId) {
+        try {
+          await sendNotificationEvent(user!, "admin-credit", { transactionId });
+        } catch (notificationError) {
+          console.warn("تعذر إرسال إشعار إضافة الرصيد بعد تحديث المحفظة:", notificationError);
         }
-        balances[walletAddCurrency] = Number(balances[walletAddCurrency] || 0) + amount - appliedToDebt;
-        tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
-        tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
-      });
-      try {
-        await sendNotificationEvent(user!, "admin-credit", { transactionId: ledgerRef.id });
-      } catch (notificationError) {
-        console.warn("تعذر إرسال إشعار إضافة رصيد المحفظة إلى تيليجرام:", notificationError);
       }
       setWalletAddAmount("");
       setNotice("تمت إضافة الرصيد. إذا كانت المحفظة آجلة فسيُسدد الدين أولاً ثم يضاف المتبقي كرصيد متاح.");

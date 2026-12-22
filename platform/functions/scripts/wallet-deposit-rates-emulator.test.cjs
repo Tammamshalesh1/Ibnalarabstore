@@ -13,6 +13,7 @@ const db = getFirestore(app);
 const prefix = "wallet-rate-test-" + Date.now();
 const uids = [];
 const requestIds = [];
+const transferIds = [];
 
 async function createUser(role = "customer") {
   const uid = prefix + "-" + uids.length;
@@ -56,6 +57,29 @@ async function run() {
   const customer = await createUser();
   const adminToken = await signIn(admin.email);
   const customerToken = await signIn(customer.email);
+  await db.collection("wallets").doc(admin.uid).set({ walletType: "prepaid", balances: { TRY: 100, USD: 0, SYP: 0 }, reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } });
+  let addResult = await callFunction("adminAddWalletBalance", adminToken, { uid: admin.uid, amount: 25, currency: "TRY" });
+  assert.equal(addResult.status, 200, "Admin self-credit should succeed: " + JSON.stringify(addResult.body));
+  transferIds.push(addResult.body.result?.transactionId || addResult.body.transactionId);
+  assert.equal((await db.collection("wallets").doc(admin.uid).get()).get("balances.TRY"), 125, "Admin self-credit should increase only the admin wallet.");
+  await db.collection("wallets").doc(customer.uid).set({ walletType: "prepaid", balances: { TRY: 5, USD: 0, SYP: 0 }, reservedBalances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } });
+  addResult = await callFunction("adminAddWalletBalance", adminToken, { uid: customer.uid, amount: 40, currency: "TRY" });
+  assert.equal(addResult.status, 200, "Customer top-up should succeed: " + JSON.stringify(addResult.body));
+  const transferId = addResult.body.result?.transactionId || addResult.body.transactionId;
+  transferIds.push(transferId);
+  assert.equal((await db.collection("wallets").doc(admin.uid).get()).get("balances.TRY"), 85, "Customer top-up must debit the admin wallet by the exact amount.");
+  assert.equal((await db.collection("wallets").doc(customer.uid).get()).get("balances.TRY"), 45, "Customer wallet must receive the exact amount.");
+  let transferLedger = await db.collection("walletTransactions").where("relatedRequestId", "==", transferId).get();
+  assert.equal(transferLedger.size, 2, "Customer top-up must create matching debit and credit ledger entries.");
+  assert.equal(transferLedger.docs.find(d => d.data().userId === admin.uid).data().amount, -40);
+  assert.equal(transferLedger.docs.find(d => d.data().userId === customer.uid).data().amount, 40);
+  addResult = await callFunction("adminAddWalletBalance", adminToken, { uid: customer.uid, amount: 86, currency: "TRY" });
+  assert.notEqual(addResult.status, 200, "Insufficient admin funds must reject the transfer.");
+  assert.equal((await db.collection("wallets").doc(admin.uid).get()).get("balances.TRY"), 85, "Failed transfer must not debit admin wallet.");
+  assert.equal((await db.collection("wallets").doc(customer.uid).get()).get("balances.TRY"), 45, "Failed transfer must not credit customer wallet.");
+  const afterFailedTransfer = await db.collection("walletTransactions").where("userId", "==", customer.uid).get();
+  assert.equal(afterFailedTransfer.docs.filter(d => d.data().type === "admin_credit").length, 1, "Failed transfer must not create a credit ledger entry.");
+  console.log("PASS: admin self-credit is exempt; customer top-ups atomically debit admin and credit customer; insufficient admin balance rejects without changes.");
 
   await db.collection("settings").doc("walletDepositRates").set({
     usdFrom: 164, usdToTry: 8190, sypFrom: 30000, sypToTry: 9080, targetCurrency: "TRY"
@@ -153,6 +177,12 @@ run().catch(error => { console.error(error); process.exitCode = 1; }).finally(as
       await db.collection("wallets").doc(uid).delete();
       await db.collection("depositLocks").doc(uid).delete();
       await auth.deleteUser(uid);
+    } catch (_) {}
+  }
+  for (const transferId of transferIds.filter(Boolean)) {
+    try {
+      const entries = await db.collection("walletTransactions").where("relatedRequestId", "==", transferId).get();
+      for (const entry of entries.docs) await entry.ref.delete();
     } catch (_) {}
   }
   for (const requestId of requestIds) {

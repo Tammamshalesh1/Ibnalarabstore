@@ -1822,7 +1822,7 @@ export default function App() {
           relatedTransferId: transferRef.id
         };
         tx.set(debitLedgerRef, {
-          ...sharedLedger, userId: user.uid, type: "admin_transfer_debit",
+          ...sharedLedger, amount: -amount, userId: user.uid, type: "admin_transfer_debit",
           description: "تحويل رصيد إلى العميل " + (targetProfileSnap.data().email || walletTarget),
           balanceBefore: sourceBefore, balanceAfter: sourceBalances[walletAddCurrency],
           debtBefore: Number(sourceDebts[walletAddCurrency] || 0), debtAfter: Number(sourceDebts[walletAddCurrency] || 0)

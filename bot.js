@@ -3219,7 +3219,7 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
   }
   if (plan.recovered.length) {
     lines.push("<b>تمت إعادة إتاحة خدمات بعد التحقق من السعر:</b>");
-    for (const item of plan.recovered.slice(0, 25)) lines.push("• " + escapeTelegramHtml(item.name));
+    for (const item of plan.recovered.slice(0, 25)) lines.push("• " + escapeTelegramHtml(item.name) + " — معرّف المورد: <code>" + escapeTelegramHtml(item.id) + "</code>");
   }
   const pendingIds = new Set(finalPayload.products.filter(item => item.pricePending === true).map(item => String(item.providerProductId || item.id)));
   const pendingAlerts = plan.newlyPending.filter(item => pendingIds.has(String(item.id)));
@@ -3230,7 +3230,7 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
         : item.reason === "invalid_supplier_price" ? "السعر الوارد غير صالح"
         : item.reason === "missing_from_supplier_feed" ? "لم تظهر في رد المزود؛ أوقفناها احتياطياً"
         : "بانتظار التحقق من السعر";
-      lines.push("• " + escapeTelegramHtml(item.name) + " — " + reason);
+      lines.push("• " + escapeTelegramHtml(item.name) + " — معرّف المورد: <code>" + escapeTelegramHtml(item.id) + "</code> — " + reason);
     }
   }
   if (!lines.length) return;

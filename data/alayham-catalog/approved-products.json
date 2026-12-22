@@ -155,7 +155,7 @@
     "1746",
     "1784"
   ],
-  "updatedAt": "2026-12-22T12:13:39.414Z",
+  "updatedAt": "2026-12-22T12:14:40.423Z",
   "products": [
     {
       "id": "5779",
@@ -7127,7 +7127,8 @@
       "qtyValues": null,
       "customerPrice": 51.00910062804,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي موبايل العالمية"
     },
     {
       "id": "819",
@@ -8678,7 +8679,8 @@
       },
       "customerPrice": 10656.913361356801,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي موبايل العالمية"
     },
     {
       "id": "6036",
@@ -8701,7 +8703,8 @@
       },
       "customerPrice": 15985.370042035198,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي موبايل العالمية"
     },
     {
       "id": "6037",
@@ -8724,7 +8727,8 @@
       },
       "customerPrice": 26642.283403391997,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي موبايل العالمية"
     },
     {
       "id": "926",
@@ -8771,7 +8775,8 @@
       },
       "customerPrice": 53284.566806783994,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي موبايل العالمية"
     },
     {
       "id": "4762",
@@ -9583,7 +9588,8 @@
       },
       "customerPrice": 276.418113,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي موبايل العالمية"
     },
     {
       "id": "5627",
@@ -9606,7 +9612,8 @@
       },
       "customerPrice": 552.836226,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي موبايل العالمية"
     },
     {
       "id": "6139",
@@ -9742,7 +9749,8 @@
       },
       "customerPrice": 2679.6297072,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "ببجي موبايل العالمية"
     },
     {
       "id": "1284",

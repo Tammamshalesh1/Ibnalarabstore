@@ -94,3 +94,5 @@ The branch now contains an initial implementation of the transfer path:
 ### Validation status
 
 These are committed source changes only. The Firestore Emulator suite and TypeScript/Vite build have NOT been run in this cloud-only pass. GitHub Actions was skipped per the user's instruction after its earlier runs failed before producing usable job logs. Do not treat the code or rules as production-ready until the emulator suite and build have actually passed. No merge to main, Firebase deployment, Cloud Functions change, or billing change has been made.
+
+- Extended the transfer emulator test to attempt transferring more than the admin's unreserved balance; the expected result is a fully rejected transaction with the original source balance and reservation unchanged.

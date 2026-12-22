@@ -94,9 +94,10 @@
     "5551",
     "5562",
     "5589",
-    "5886"
+    "5886",
+    "1580"
   ],
-  "updatedAt": "2026-12-22T11:50:44.316Z",
+  "updatedAt": "2026-12-22T11:51:07.144Z",
   "products": [
     {
       "id": "5779",
@@ -8163,29 +8164,6 @@
         "max": "300000"
       },
       "customerPrice": 0.2841952179087,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1580",
-      "providerProductId": "1580",
-      "name": "Free Fire 100",
-      "nameAr": "",
-      "category": "FREE FIRE",
-      "imageUrl": "",
-      "supplierPrice": "48.04663042",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "10",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 48.04663042,
       "profitPercent": 0,
       "pricePending": false
     },

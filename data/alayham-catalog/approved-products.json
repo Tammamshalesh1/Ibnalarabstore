@@ -93,9 +93,10 @@
     "5531",
     "5551",
     "5562",
-    "5589"
+    "5589",
+    "5886"
   ],
-  "updatedAt": "2026-12-22T11:50:18.790Z",
+  "updatedAt": "2026-12-22T11:50:44.316Z",
   "products": [
     {
       "id": "5779",
@@ -13184,29 +13185,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 54.63322704000001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5886",
-      "providerProductId": "5886",
-      "name": "Free Fire TR 100+25",
-      "nameAr": "",
-      "category": "FREE FIRE TR",
-      "imageUrl": "",
-      "supplierPrice": "61.787578200000006",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1045",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 61.787578200000006,
       "profitPercent": 0,
       "pricePending": false
     },

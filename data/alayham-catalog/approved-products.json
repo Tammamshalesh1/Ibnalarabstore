@@ -155,7 +155,7 @@
     "1746",
     "1784"
   ],
-  "updatedAt": "2026-12-22T12:18:58.335Z",
+  "updatedAt": "2026-12-22T12:19:38.445Z",
   "products": [
     {
       "id": "5779",
@@ -7752,7 +7752,8 @@
       "qtyValues": null,
       "customerPrice": 70.83516000000002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "FC MOBILE"
     },
     {
       "id": "6480",
@@ -8241,7 +8242,8 @@
       "qtyValues": null,
       "customerPrice": 354.17580000000004,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "FC MOBILE"
     },
     {
       "id": "5992",
@@ -8305,7 +8307,8 @@
       "qtyValues": null,
       "customerPrice": 708.3516000000001,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "FC MOBILE"
     },
     {
       "id": "5993",
@@ -8348,7 +8351,8 @@
       "qtyValues": null,
       "customerPrice": 1416.7032000000002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "FC MOBILE"
     },
     {
       "id": "5994",
@@ -8391,7 +8395,8 @@
       "qtyValues": null,
       "customerPrice": 3541.7580000000003,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "FC MOBILE"
     },
     {
       "id": "1760",
@@ -8432,7 +8437,8 @@
       "qtyValues": null,
       "customerPrice": 7083.5160000000005,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "FC MOBILE"
     },
     {
       "id": "5485",

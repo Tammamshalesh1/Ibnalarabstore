@@ -76,9 +76,10 @@
     "1808",
     "1807",
     "1805",
-    "6129"
+    "6129",
+    "6226"
   ],
-  "updatedAt": "2026-12-22T11:45:29.253Z",
+  "updatedAt": "2026-12-22T11:45:40.125Z",
   "products": [
     {
       "id": "5779",
@@ -9444,29 +9445,6 @@
         "max": "10000000"
       },
       "customerPrice": 0.006795345689999999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6226",
-      "providerProductId": "6226",
-      "name": "1080 Diamonds",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "614.7555093009",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1361",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
-      },
-      "customerPrice": 614.7555093009,
       "profitPercent": 0,
       "pricePending": false
     },

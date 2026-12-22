@@ -96,9 +96,7 @@ function duplicateServiceKey(product) {
   const name = String(product.name ?? product.title ?? product.product_name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
   if (!name) return "";
   const quantity = product.qtyValues ?? product.qty_values ?? product.quantity ?? product.qty ?? product.packageQuantity ?? product.package_quantity ?? null;
-  const productType = String(product.productType ?? product.product_type ?? "").trim().toLowerCase();
-  const params = product.params ?? product.parameters ?? null;
-  return JSON.stringify([name, productType, stableJson(quantity), stableJson(params)]);
+  return JSON.stringify([name, stableJson(quantity)]);
 }
 
 function compareSupplierPrices(left, right) {

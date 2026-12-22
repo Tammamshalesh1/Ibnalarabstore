@@ -91,7 +91,7 @@ function duplicateServiceKey(product: CatalogProduct): string {
   if (!name) return "";
   const raw = product.raw;
   const quantity = product.qtyValues ?? raw.qty_values ?? raw.quantity ?? raw.qty ?? raw.packageQuantity ?? raw.package_quantity ?? null;
-  return JSON.stringify([name, product.productType.trim().toLowerCase(), stableCatalogValue(quantity), stableCatalogValue(product.params)]);
+  return JSON.stringify([name, stableCatalogValue(quantity)]);
 }
 
 function compareSupplierPrice(left: unknown, right: unknown): number {

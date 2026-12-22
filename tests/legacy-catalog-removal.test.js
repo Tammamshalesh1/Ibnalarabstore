@@ -81,3 +81,18 @@ test("full storefront reset writes an empty approved file and explicitly republi
   assert.equal(server.includes('app.delete("/api/admin/alayhamcell/approved/clear"'), false);
   assert.equal(categoryManagement.includes("/approved/clear"), false);
 });
+
+
+test("the explicit AlayhamCell publish action deduplicates and persists the cheapest name-and-quantity matches", () => {
+  const start = server.indexOf('app.post("/api/admin/alayhamcell/publish"');
+  const end = server.indexOf('app.get("/api/alayhamcell/profile"', start);
+  assert.ok(start >= 0 && end > start, "publish route must exist");
+  const route = server.slice(start, end);
+  assert.ok(route.includes("selectCheapestDuplicateProducts(stored.payload.products)"));
+  assert.ok(route.includes('validateCatalogPayload("approved", payload)'));
+  assert.ok(route.includes('writeCatalogFile("approved", payload, stored.sha)'));
+  assert.ok(route.includes("buildApprovedCatalogSnapshot(payload)"));
+  assert.ok(route.includes("removedDuplicates: stored.payload.products.length - deduplicatedProducts.length"));
+  assert.ok(route.indexOf('writeCatalogFile("approved", payload, stored.sha)') < route.indexOf("buildApprovedCatalogSnapshot(payload)"));
+  assert.equal(route.includes("firestoreAccess: false"), true);
+});

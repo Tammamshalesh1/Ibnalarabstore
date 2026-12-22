@@ -2378,13 +2378,19 @@ app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_r
     // An empty approved file is an intentional reset; read failures still leave
     // the last-known-good snapshot untouched.
     const stored = await readCatalogFile("approved");
-    const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(stored.payload));
+    const deduplicatedProducts = selectCheapestDuplicateProducts(stored.payload.products);
+    const payload = deduplicatedProducts.length === stored.payload.products.length ? stored.payload : { ...stored.payload, products: deduplicatedProducts, updatedAt: new Date().toISOString() };
+    if (deduplicatedProducts.length !== stored.payload.products.length) {
+      if (!validateCatalogPayload("approved", payload)) throw new Error("Deduplicated approved catalog failed validation.");
+      await writeCatalogFile("approved", payload, stored.sha);
+    }
+    const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(payload));
     approvedCatalogCache.generation++;
     approvedCatalogCache.snapshot = snapshot;
     approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
     approvedCatalogCache.pending = null;
     return res.status(200).json({
-      ok: true, published: true, count: snapshot.services.length,
+      ok: true, published: true, count: snapshot.services.length, removedDuplicates: stored.payload.products.length - deduplicatedProducts.length,
       revision: snapshot.revision, source: "approved-private-catalog", firestoreAccess: false
     });
   } catch (err) {

@@ -79,9 +79,10 @@
     "6129",
     "6226",
     "6234",
-    "6169"
+    "6169",
+    "3100"
   ],
-  "updatedAt": "2026-12-22T11:46:14.389Z",
+  "updatedAt": "2026-12-22T11:46:24.954Z",
   "products": [
     {
       "id": "5779",
@@ -7349,26 +7350,6 @@
         "max": "10"
       },
       "customerPrice": 517.740624,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3100",
-      "providerProductId": "3100",
-      "name": "عضوية شهرية",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "13170.02229333",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "237",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 13170.02229333,
       "profitPercent": 0,
       "pricePending": false
     },

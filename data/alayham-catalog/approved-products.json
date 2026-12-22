@@ -78,9 +78,10 @@
     "1805",
     "6129",
     "6226",
-    "6234"
+    "6234",
+    "6169"
   ],
-  "updatedAt": "2026-12-22T11:45:50.951Z",
+  "updatedAt": "2026-12-22T11:46:14.389Z",
   "products": [
     {
       "id": "5779",
@@ -7193,29 +7194,6 @@
         "max": "10"
       },
       "customerPrice": 43.36077726,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6169",
-      "providerProductId": "6169",
-      "name": "100 Diamonds",
-      "nameAr": "",
-      "category": "Free Fire",
-      "imageUrl": "",
-      "supplierPrice": "62.27060637582",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1361",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 62.27060637582,
       "profitPercent": 0,
       "pricePending": false
     },

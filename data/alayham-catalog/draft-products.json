@@ -1,9 +1,175 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-21T16:17:08.492Z",
+  "updatedAt": "2026-12-22T11:03:10.452Z",
   "selectedCategories": [
-    "YAAHLAN CHAT"
+    "YAAHLAN CHAT",
+    "FC MOBILE",
+    "FC Mobile",
+    "FC MOBILE FIFA",
+    "Free Fire",
+    "FREE FIRE",
+    "free fire",
+    "FREE FIRE Manual",
+    "FREE FIRE TR",
+    "FREE FIRE اوتوماتيك",
+    "Games section",
+    "Global pubg",
+    "JAWAKER",
+    "Jawaker",
+    "JAWAKER مسرعات",
+    "LORDS MOBILE",
+    "LUDO DIAMONDS",
+    "mobile legends",
+    "Monthly Internet Packages - Syriatel",
+    "mtn",
+    "PUBG Global",
+    "PUBG GLOBAL",
+    "PUBG MANUAL",
+    "PUBG MOBILE",
+    "PUBG ROBOT",
+    "PUBG TR",
+    "syriatel",
+    "TiK TOK",
+    "TIKTOK",
+    "Turkish Free Fire",
+    "Turkish pubg",
+    "ببجي تركي",
+    "ببجي موبايل العالمية",
+    "برامج الدردشة",
+    "رصيد سوري",
+    "فري فاير العالمية",
+    "قسم ال MTN",
+    "قسم ال SYRIATEL",
+    "قسم الرصيد العالمي",
+    "يوتيوب"
   ],
-  "products": []
+  "products": [
+    {
+      "id": "5830",
+      "providerProductId": "5830",
+      "name": "100 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "95.2410924",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5831",
+      "providerProductId": "5831",
+      "name": "520 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "459.784584",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5834",
+      "providerProductId": "5834",
+      "name": "1070 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "942.5583972",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5836",
+      "providerProductId": "5836",
+      "name": "2200 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "1826.0016336000003",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5837",
+      "providerProductId": "5837",
+      "name": "5750 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "4589.30698344",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    },
+    {
+      "id": "5838",
+      "providerProductId": "5838",
+      "name": "12000 FC POINTS",
+      "nameAr": "",
+      "category": "FC MOBILE",
+      "imageUrl": "",
+      "supplierPrice": "9130.008168",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "package",
+      "parentId": "856",
+      "params": [
+        "USER"
+      ],
+      "qtyValues": {
+        "min": 1,
+        "max": "1"
+      }
+    }
+  ]
 }

@@ -325,8 +325,6 @@ service cloud.firestore {
       let source = transfer.sourceUid == uid;
       let beforeBalance = source ? transfer.sourceBalanceBefore : transfer.targetBalanceBefore;
       let afterBalance = source ? transfer.sourceBalanceAfter : transfer.targetBalanceAfter;
-      let beforeDebt = source ? transfer.targetDebtBefore : transfer.targetDebtBefore;
-      let afterDebt = source ? transfer.targetDebtAfter : transfer.targetDebtAfter;
       return transferId is string && transferId.size() > 0
         && existsAfter(transferPath) && !exists(transferPath)
         && transfer.createdBy == request.auth.uid
@@ -348,8 +346,8 @@ service cloud.firestore {
           : transfer.targetUid == uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balances','debts','updatedAt','lastTransferId'])
             && beforeBalance == resource.data.get('balances', {}).get(currency, 0)
-            && beforeDebt == resource.data.get('debts', {}).get(currency, 0)
-            && afterDebt == beforeDebt - transfer.amountAppliedToDebt
+            && transfer.targetDebtBefore == resource.data.get('debts', {}).get(currency, 0)
+            && transfer.targetDebtAfter == transfer.targetDebtBefore - transfer.amountAppliedToDebt
             && afterBalance == beforeBalance + amount - transfer.amountAppliedToDebt
             && transfer.amountAppliedToDebt >= 0 && transfer.amountAppliedToDebt <= amount
             && sameOtherCurrencyAmounts(resource.data.get('balances', {}), request.resource.data.get('balances', {}), currency)

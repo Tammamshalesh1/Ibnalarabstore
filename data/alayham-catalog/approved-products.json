@@ -97,9 +97,10 @@
     "5886",
     "1580",
     "5489",
-    "5488"
+    "5488",
+    "5887"
   ],
-  "updatedAt": "2026-12-22T11:51:52.096Z",
+  "updatedAt": "2026-12-22T11:52:05.150Z",
   "products": [
     {
       "id": "5779",
@@ -13186,29 +13187,6 @@
         "max": "1"
       },
       "customerPrice": 2679.6297072,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5887",
-      "providerProductId": "5887",
-      "name": "Free Fire TR 210+53",
-      "nameAr": "",
-      "category": "FREE FIRE TR",
-      "imageUrl": "",
-      "supplierPrice": "123.57515640000001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1045",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 123.57515640000001,
       "profitPercent": 0,
       "pricePending": false
     },

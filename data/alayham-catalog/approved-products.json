@@ -142,9 +142,10 @@
     "3104",
     "4785",
     "4775",
-    "4768"
+    "4768",
+    "4755"
   ],
-  "updatedAt": "2026-12-22T12:08:39.835Z",
+  "updatedAt": "2026-12-22T12:08:45.885Z",
   "products": [
     {
       "id": "5779",
@@ -11012,26 +11013,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 326.8237689,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4755",
-      "providerProductId": "4755",
-      "name": "75000   mtn",
-      "nameAr": "",
-      "category": "mtn",
-      "imageUrl": "",
-      "supplierPrice": "525.3194907692325",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "648",
-      "params": [
-        "Enter a phone number"
-      ],
-      "qtyValues": null,
-      "customerPrice": 525.3194907692325,
       "profitPercent": 0,
       "pricePending": false
     },

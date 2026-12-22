@@ -100,9 +100,10 @@
     "5488",
     "5887",
     "1704",
-    "5584"
+    "5584",
+    "1730"
   ],
-  "updatedAt": "2026-12-22T11:54:56.056Z",
+  "updatedAt": "2026-12-22T11:55:24.295Z",
   "products": [
     {
       "id": "5779",
@@ -9099,26 +9100,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 4015.5421874400004,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1730",
-      "providerProductId": "1730",
-      "name": "PUBG 325 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "8670.423210359999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "234",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 8670.423210359999,
       "profitPercent": 0,
       "pricePending": false
     },

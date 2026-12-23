@@ -192,9 +192,10 @@
     "3074",
     "5600",
     "1231",
-    "1218"
+    "1218",
+    "5089"
   ],
-  "updatedAt": "2026-12-23T15:50:16.648Z",
+  "updatedAt": "2026-12-23T15:50:30.257Z",
   "products": [
     {
       "id": "5779",
@@ -9056,27 +9057,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 156.27974977199997,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "JAWAKER"
-    },
-    {
-      "id": "5089",
-      "providerProductId": "5089",
-      "name": "Red Speed ​​Joker",
-      "nameAr": "",
-      "category": "Jawaker",
-      "imageUrl": "",
-      "supplierPrice": "100.51187226",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "623",
-      "params": [
-        "Enter the player ID"
-      ],
-      "qtyValues": null,
-      "customerPrice": 100.51187226,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "JAWAKER"

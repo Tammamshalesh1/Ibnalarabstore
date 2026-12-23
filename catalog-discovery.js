@@ -265,6 +265,39 @@ function supplierNamedQuantity(product) {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+function classifySupplierDenomination(product) {
+  const name = String(product?.name ?? product?.title ?? "").normalize("NFKC").trim();
+  const category = String(product?.category_name ?? product?.categoryName ?? product?.category ?? "").normalize("NFKC").toLowerCase();
+  const lower = name.toLowerCase();
+  if (!name) return null;
+
+  const country = /\\bchile\\b/i.test(name) && /\\+\\s*56\\b/.test(name)
+    ? { country: "Chile", countryCode: "+56" }
+    : /\\bkenya\\b/i.test(name) && /\\+?\\s*254\\+?\\b/.test(name)
+      ? { country: "Kenya", countryCode: "+254" } : null;
+  if (country && (/number|numbers|رقم|gmail/i.test(category + " " + lower) || /\\b(chile|kenya)\\b/i.test(name))) {
+    return { type: "country_phone_number", ...country, source: "confirmed-product-label" };
+  }
+
+  if (/paycell/i.test(name) && /\\b700\\b/.test(name)) {
+    return { type: "stored_value_card", denomination: 700, denominationCurrency: "TRY", source: "user-confirmed-denomination" };
+  }
+
+  const code = /(?:كود|code)/i.test(name) ? name.match(/(\\d+(?:[.,]\\d+)?)\\s*\\$/) : null;
+  if (code) {
+    return { type: "digital_code", denomination: Number(code[1].replace(",", ".")), denominationCurrency: "USD", source: "product-code-value-not-supplier-price-currency" };
+  }
+
+  if (/free\\s*fire/i.test(name) && /\\bTR\\b/i.test(name)) {
+    const diamonds = name.match(/(\\d+)\\s*\\+\\s*(\\d+)/);
+    if (diamonds) {
+      const components = [Number(diamonds[1]), Number(diamonds[2])];
+      return { type: "game_currency_bundle", region: "TR", denominationComponents: components, totalDenomination: components.reduce((sum, value) => sum + value, 0), unit: "diamonds", source: "confirmed-product-label" };
+    }
+  }
+  return null;
+}
+
 function classifySupplierQuantity(product) {
   const type = String(product?.product_type ?? product?.productType ?? "");
   const rawOptions = product?.qty_values ?? product?.qtyValues;
@@ -312,4 +345,4 @@ function filterProductsToCategories(products, selectedCategories) {
   return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
 }
 
-module.exports = { extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };
+module.exports = { classifySupplierDenomination, extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };

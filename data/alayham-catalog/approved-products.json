@@ -30,7 +30,6 @@
     "PUBG MANUAL",
     "PUBG MOBILE",
     "PUBG ROBOT",
-    "PUBG TR",
     "syriatel",
     "TiK TOK",
     "TIKTOK",
@@ -215,9 +214,15 @@
     "5596",
     "1796",
     "1904",
-    "5682"
+    "5682",
+    "3142",
+    "3150",
+    "3156",
+    "3163",
+    "3174",
+    "3178"
   ],
-  "updatedAt": "2026-12-23T19:38:54.669Z",
+  "updatedAt": "2026-12-23T20:28:08.162Z",
   "products": [
     {
       "id": "5779",
@@ -12278,26 +12283,6 @@
       "pricePending": false
     },
     {
-      "id": "3142",
-      "providerProductId": "3142",
-      "name": "PUBG 60 UC  TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "1744.8171675",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "425",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": null,
-      "customerPrice": 1744.8171675,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6470",
       "providerProductId": "6470",
       "name": "DAWA CHAT",
@@ -12574,26 +12559,6 @@
       "pricePending": false
     },
     {
-      "id": "3150",
-      "providerProductId": "3150",
-      "name": "PUBG 325 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "8695.386041099999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "425",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 8695.386041099999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6478",
       "providerProductId": "6478",
       "name": "CLOZ CHAT",
@@ -12764,26 +12729,6 @@
         "max": "250000"
       },
       "customerPrice": 1.913832877572,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3156",
-      "providerProductId": "3156",
-      "name": "PUBG 660 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "17390.119814100002",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "425",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 17390.119814100002,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13117,26 +13062,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.03449405699932499,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3163",
-      "providerProductId": "3163",
-      "name": "PUBG 1800 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "43475.625669299996",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "425",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 43475.625669299996,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13544,26 +13469,6 @@
       "pricePending": false
     },
     {
-      "id": "3174",
-      "providerProductId": "3174",
-      "name": "PUBG 3850 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "86951.9036067",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "425",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 86951.9036067,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6502",
       "providerProductId": "6502",
       "name": "ROKA LIVE",
@@ -13744,26 +13649,6 @@
         "max": "100000"
       },
       "customerPrice": 0.24455063899034998,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3178",
-      "providerProductId": "3178",
-      "name": "PUBG 8100 UC TR",
-      "nameAr": "",
-      "category": "PUBG TR",
-      "imageUrl": "",
-      "supplierPrice": "173903.8072134",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "425",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": null,
-      "customerPrice": 173903.8072134,
       "profitPercent": 0,
       "pricePending": false
     },

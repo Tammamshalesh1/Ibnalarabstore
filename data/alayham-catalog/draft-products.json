@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-22T11:03:48.625Z",
+  "updatedAt": "2026-12-23T19:32:49.354Z",
   "selectedCategories": [
     "YAAHLAN CHAT",
     "FC MOBILE",
@@ -42,7 +42,30 @@
     "قسم ال MTN",
     "قسم ال SYRIATEL",
     "قسم الرصيد العالمي",
-    "يوتيوب"
+    "يوتيوب",
+    "Recharge apps"
   ],
-  "products": []
+  "products": [
+    {
+      "id": "6424",
+      "providerProductId": "6424",
+      "name": "Chirp",
+      "nameAr": "",
+      "category": "Recharge apps",
+      "imageUrl": "",
+      "supplierPrice": "0.049901263513002",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "1943",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "300000"
+      }
+    }
+  ]
 }

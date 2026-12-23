@@ -26,6 +26,8 @@ test("Reel normalization creates a fixed 9:16, 720p, 30fps H.264/AAC MP4 command
   const joined = args.join(" ");
   assert.match(joined, /scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30/);
   assert.match(joined, /libx264/);
+  assert.match(joined, /-preset ultrafast/);
+  assert.match(joined, /-threads 2/);
   assert.match(joined, /yuv420p/);
   assert.match(joined, /-r 30/);
   assert.match(joined, /-c:a aac/);
@@ -43,16 +45,16 @@ test("Reel normalization rejects empty and oversized input before invoking ffmpe
   });
 });
 
-test("actual FFmpeg conversion produces a decodable 720x1280 30fps Reel MP4", { timeout: 120000 }, async () => {
+test("actual FFmpeg conversion handles a 40-second high-frame-rate phone video", { timeout: 300000 }, async () => {
   assert.ok(ffmpegPath, "ffmpeg-static binary must be installed");
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "reel-normalize-test-"));
   const source = path.join(dir, "source.mp4");
   try {
     await run(ffmpegPath, [
       "-hide_banner", "-loglevel", "error", "-y",
-      "-f", "lavfi", "-i", "testsrc=size=360x640:rate=25",
+      "-f", "lavfi", "-i", "testsrc=size=720x1624:rate=57",
       "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=44100",
-      "-t", "2", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+      "-t", "40", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
       "-c:a", "aac", "-shortest", source
     ]);
     const original = await fs.readFile(source);

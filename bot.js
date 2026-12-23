@@ -216,7 +216,7 @@ app.post("/api/diagnostics/client-error", (req, res) => {
 });
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: false, alayhamSupplierEventDriven: true, telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 // One-shot, server-to-server photo gateway. It can only send to TELEGRAM_CHAT_ID.
 // Keep the gateway token separate from the Telegram bot token and never log it.
@@ -330,6 +330,7 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
     try {
       const account = await refreshAlayhamAccountSnapshot(true);
       void monitorApprovedAlayhamPrices().catch(err => console.warn("Webhook-triggered AlayhamCell price refresh failed:", err.code || err.name));
+      void discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Webhook-triggered AlayhamCell product discovery failed:", err.code || err.name));
       return res.status(200).json({ ok: true, received: true, balanceRefreshed: true, updatedAt: account.updatedAt });
     } catch (err) {
       console.warn("AlayhamCell balance webhook refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"));
@@ -343,6 +344,9 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
   );
   void monitorApprovedAlayhamPrices().catch(err =>
     console.warn("Webhook-triggered AlayhamCell price refresh failed:", err.code || err.name || "Error")
+  );
+  void discoverAndQueueNewAlayhamProducts().catch(err =>
+    console.warn("Webhook-triggered AlayhamCell product discovery failed:", err.code || err.name || "Error")
   );
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) {
     return res.status(503).json({ ok: false, error: "Supplier status verification is unavailable." });
@@ -1759,19 +1763,9 @@ async function reconcileAlayhamOrdersBatch() {
   }
 }
 function startAlayhamOrderReconciliation() {
-  if (process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED !== "true") {
-    console.log("AlayhamCell order reconciliation is disabled by ALAYHAM_ORDER_RECONCILIATION_ENABLED=false.");
-    return;
-  }
-  if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;
-  alayhamOrderCheckTimer = setInterval(() => {
-    reconcileAlayhamOrdersBatch().catch(err => console.warn("AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
-  }, 15 * 60 * 1000);
-  const initialCheck = setTimeout(() => {
-    reconcileAlayhamOrdersBatch().catch(err => console.warn("Initial AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
-  }, 45000);
-  if (typeof initialCheck.unref === "function") initialCheck.unref();
-  if (typeof alayhamOrderCheckTimer.unref === "function") alayhamOrderCheckTimer.unref();
+  // Supplier order outcomes are processed only when AlayhamCell calls our webhook.
+  // Manual administrator checks remain available; no timed /client/api/check requests run.
+  console.log("AlayhamCell order reconciliation is event-driven; scheduled supplier status polling is disabled.");
 }
 
 async function alayhamGet(path) {
@@ -3759,34 +3753,17 @@ async function monitorApprovedAlayhamPrices() {
 
 function startApprovedAlayhamPriceMonitor() {
   if (!process.env.ALAYHAMCELL_API_TOKEN) {
-    console.log("Approved AlayhamCell price monitor is disabled: supplier token is missing.");
+    console.log("AlayhamCell event-driven catalog updates are disabled: supplier token is missing.");
     return;
   }
   const publicUrl = String(process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, "");
   if (publicUrl !== "https://ibnalarabstore-telegram.onrender.com") {
-    console.log("Approved AlayhamCell price monitor skipped on non-production Render instance.");
+    console.log("AlayhamCell event-driven catalog updates skipped on non-production Render instance.");
     return;
   }
-  if (approvedPriceMonitorTimer) return;
-  console.log("Approved AlayhamCell per-service price monitor enabled; interval=" + ALAYHAM_PRICE_MONITOR_INTERVAL_MS + "ms; filtered IDs only; Firestore access disabled.");
-  approvedPriceMonitorInitialTimer = setTimeout(() => {
-    monitorApprovedAlayhamPrices().catch(err => console.warn("Initial approved price monitor failed:", err.code || err.name));
-  }, 20000);
-  approvedPriceMonitorTimer = setInterval(() => {
-    monitorApprovedAlayhamPrices().catch(err => console.warn("Scheduled approved price monitor failed:", err.code || err.name));
-  }, ALAYHAM_PRICE_MONITOR_INTERVAL_MS);
-  // Newly listed, available supplier products are auto-published to the approved catalog.
-  // Customer-visible sale prices still come exclusively from per-user markup settings.
-  alayhamCatalogDiscoveryInitialTimer = setTimeout(() => {
-    discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Initial new-product discovery failed:", err.code || err.name));
-  }, 30000);
-  alayhamCatalogDiscoveryTimer = setInterval(() => {
-    discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Scheduled new-product discovery failed:", err.code || err.name));
-  }, 5 * 60 * 1000);
-  if (typeof approvedPriceMonitorInitialTimer.unref === "function") approvedPriceMonitorInitialTimer.unref();
-  if (typeof approvedPriceMonitorTimer.unref === "function") approvedPriceMonitorTimer.unref();
-  if (typeof alayhamCatalogDiscoveryInitialTimer.unref === "function") alayhamCatalogDiscoveryInitialTimer.unref();
-  if (typeof alayhamCatalogDiscoveryTimer.unref === "function") alayhamCatalogDiscoveryTimer.unref();
+  // No startup scan, setTimeout, or setInterval: supplier callbacks wake both
+  // approved-price refresh and new-product discovery in the webhook receiver.
+  console.log("AlayhamCell catalog updates are webhook-driven only; scheduled supplier API polling is disabled.");
 }
 
 // The legacy Firestore catalog sync has been removed. Approved JSON price monitoring is separate.

@@ -276,3 +276,38 @@ test("Reel publishing times out without claiming success while Meta is still pro
     { code: "FACEBOOK_REEL_PROCESSING_TIMEOUT" }
   );
 });
+
+
+test("Reel processing failure preserves the video ID and all Meta phase diagnostics", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.includes("/video_reels") && new URLSearchParams(options.body).get("upload_phase") === "start") {
+      return { ok: true, json: async () => ({ video_id: "reel-diagnostic-456", upload_url: "https://rupload.facebook.com/upload/reel-diagnostic-456" }) };
+    }
+    if (target.includes("rupload.facebook.com")) return { ok: true, json: async () => ({ success: true }) };
+    if (target.includes("/video_reels")) return { ok: true, json: async () => ({ success: true }) };
+    if (target.includes("/reel-diagnostic-456?")) return { ok: true, json: async () => ({ status: {
+      video_status: "error",
+      processing_progress: 100,
+      uploading_phase: { status: "complete" },
+      processing_phase: { status: "complete", errors: [{ message: "Video format rejected" }] },
+      publishing_phase: { status: "not_started", publish_status: "not_published" }
+    } }) };
+    throw new Error("Unexpected Facebook request: " + target);
+  };
+  await assert.rejects(
+    publishFacebookPageReel({ buffer: Buffer.from("test") }, env, { pollIntervalMs: 0, maxPollAttempts: 1 }),
+    error => {
+      assert.equal(error.code, "FACEBOOK_REEL_PROCESSING_FAILED");
+      assert.equal(error.facebookVideoId, "reel-diagnostic-456");
+      assert.equal(error.facebookUploadingStatus, "complete");
+      assert.equal(error.facebookProcessingStatus, "complete");
+      assert.equal(error.facebookPublishingStatus, "not_published");
+      assert.match(error.facebookProcessingError, /Video format rejected/);
+      assert.match(error.facebookStatusSnapshot, /reel-diagnostic-456|video_status/);
+      return true;
+    }
+  );
+});

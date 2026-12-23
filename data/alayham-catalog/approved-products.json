@@ -183,9 +183,10 @@
     "4666",
     "5458",
     "5485",
-    "5513"
+    "5513",
+    "5610"
   ],
-  "updatedAt": "2026-12-23T15:48:07.030Z",
+  "updatedAt": "2026-12-23T15:48:12.359Z",
   "products": [
     {
       "id": "5779",
@@ -9230,29 +9231,6 @@
         "max": "10"
       },
       "customerPrice": 1719.6946403069999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5610",
-      "providerProductId": "5610",
-      "name": "عرض جواكر",
-      "nameAr": "",
-      "category": "JAWAKER",
-      "imageUrl": "",
-      "supplierPrice": "1235.7515640000001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "866",
-      "params": [
-        "ادخل ايدي المستخدم"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 1235.7515640000001,
       "profitPercent": 0,
       "pricePending": false
     },

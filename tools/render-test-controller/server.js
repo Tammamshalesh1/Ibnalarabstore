@@ -135,8 +135,35 @@ async function runOneShotLiveCheck() {
   }
 }
 
+
+async function restoreTemporaryBuildIfPresent() {
+  try {
+    const service = await render('/services/' + TARGET_SERVICE_ID);
+    if (!service || service.id !== TARGET_SERVICE_ID || service.name !== TARGET_SERVICE_NAME) {
+      throw new Error('Target service identity mismatch; refusing restoration');
+    }
+    const currentBuild = service.serviceDetails && service.serviceDetails.envSpecificDetails &&
+      service.serviceDetails.envSpecificDetails.buildCommand;
+    if (currentBuild === TEMP_BUILD_COMMAND) {
+      await render('/services/' + TARGET_SERVICE_ID, {
+        method: 'PATCH',
+        body: JSON.stringify({ serviceDetails: { envSpecificDetails: { buildCommand: ORIGINAL_BUILD_COMMAND } } })
+      });
+      console.log('[startup-restore] temporary build command detected and original command restored');
+    } else if (currentBuild === ORIGINAL_BUILD_COMMAND) {
+      console.log('[startup-restore] target already has the original build command');
+    } else {
+      console.error('[startup-restore] target build command differs from both known values; left unchanged');
+    }
+  } catch (error) {
+    console.error('[startup-restore] restoration check failed:', error.message, JSON.stringify(error.details || {}));
+  }
+}
+
 server.listen(PORT, '0.0.0.0');
 
 if (process.env.AUTO_RUN_LIVE_CHECK === 'true') {
   setImmediate(() => { runOneShotLiveCheck().catch(error => console.error('[one-shot] unexpected error:', error.message)); });
+} else {
+  setImmediate(() => { restoreTemporaryBuildIfPresent(); });
 }

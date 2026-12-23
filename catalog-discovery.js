@@ -303,7 +303,7 @@ function classifySupplierDenomination(product) {
     if (value) return { type: "stored_value_card", denomination: Number(value[1]), denominationCurrency: "TRY", source: "user-confirmed-paycell-denomination" };
   }
   if (/turk\s*telekom|vodafone|turkcell/i.test(context)) {
-    const lira = name.match(/(\d+(?:[.,]\d+)?)\s*(?:tl|lira|₺)\b?/i);
+    const lira = name.match(/(\d+(?:[.,]\d+)?)\s*(?:tl|lira|₺)(?:\s|$)/i);
     if (lira) return { type: "stored_value_card", denomination: Number(lira[1].replace(",", ".")), denominationCurrency: "TRY", source: "provider-label-and-lira-denomination" };
   }
 

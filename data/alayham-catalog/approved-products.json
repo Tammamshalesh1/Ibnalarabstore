@@ -28,7 +28,6 @@
     "PUBG MOBILE",
     "PUBG ROBOT",
     "syriatel",
-    "TiK TOK",
     "Turkish Free Fire",
     "Turkish pubg",
     "ببجي تركي",
@@ -153,9 +152,17 @@
     "1793",
     "1732",
     "1746",
-    "1784"
+    "1784",
+    "2021",
+    "2022",
+    "2023",
+    "2024",
+    "2025",
+    "2026",
+    "2027",
+    "3448"
   ],
-  "updatedAt": "2026-12-23T15:22:38.992Z",
+  "updatedAt": "2026-12-23T15:33:09.360Z",
   "products": [
     {
       "id": "5779",
@@ -8512,48 +8519,6 @@
       "storeCategory": "JAWAKER"
     },
     {
-      "id": "2021",
-      "providerProductId": "2021",
-      "name": "TiK TOK 1000",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "620.2101224999999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "292",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 620.2101224999999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "2022",
-      "providerProductId": "2022",
-      "name": "TiK TOK 2000",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "57364.888392",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "292",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 57364.888392,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "883",
       "providerProductId": "883",
       "name": "mobile legends 570",
@@ -8622,90 +8587,6 @@
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
-      "id": "2023",
-      "providerProductId": "2023",
-      "name": "TiK TOK 3500",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "102778.75836899999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "292",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 102778.75836899999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "2024",
-      "providerProductId": "2024",
-      "name": "TiK TOK 5000",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "148192.62834599998",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "292",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 148192.62834599998,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "2025",
-      "providerProductId": "2025",
-      "name": "TiK TOK 7000",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "203167.313055",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "292",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 203167.313055,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "2026",
-      "providerProductId": "2026",
-      "name": "TiK TOK 10000",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "286824.44196",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "292",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 286824.44196,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6267",
       "providerProductId": "6267",
       "name": "8100 UC",
@@ -8728,51 +8609,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي موبايل العالمية"
-    },
-    {
-      "id": "2027",
-      "providerProductId": "2027",
-      "name": "TiK TOK 20000",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "571258.680237",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "292",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 571258.680237,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3448",
-      "providerProductId": "3448",
-      "name": "TiK TOK كمية مفتوحة",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "29638.5256692",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "483",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "105000"
-      },
-      "customerPrice": 29638.5256692,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "1775",

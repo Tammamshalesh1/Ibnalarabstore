@@ -2983,24 +2983,50 @@ if (bot) {
   const FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
   async function downloadTelegramMedia(ctx, fileId, expectedKind) {
-    const fileLink = await ctx.telegram.getFileLink(fileId);
-    const response = await fetch(fileLink);
-    if (!response.ok) throw new Error("تعذر تنزيل الملف من تلغرام.");
-    const declaredLength = Number(response.headers.get("content-length") || 0);
-    if (declaredLength > FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES) throw new Error("حجم الملف يتجاوز حد 20 ميغابايت المدعوم حالياً.");
-    const arrayBuffer = await response.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-    if (!buffer.length || buffer.length > FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES) throw new Error("حجم الملف غير صالح أو يتجاوز 20 ميغابايت.");
-    const pathName = String(fileLink.pathname || "").toLowerCase();
-    const contentType = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
-    if (expectedKind === "photo") {
-      const type = contentType.startsWith("image/") ? contentType : (pathName.endsWith(".png") ? "image/png" : "image/jpeg");
-      if (!["image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff"].includes(type)) throw new Error("صيغة الصورة غير مدعومة.");
-      return { buffer, contentType: type, filename: pathName.split("/").pop() || (type === "image/png" ? "photo.png" : "photo.jpg") };
+    let stage = "validate_file_id";
+    try {
+      if (typeof fileId !== "string" || !fileId.trim()) {
+        throw new Error("لم يصل معرف الملف من رسالة تلغرام. أعد إرسال الفيديو كفيديو أو ملف MP4.");
+      }
+
+      stage = "telegram_get_file";
+      const telegramFile = await ctx.telegram.getFile(fileId);
+      if (!telegramFile || typeof telegramFile.file_path !== "string" || !telegramFile.file_path.trim()) {
+        throw new Error("تلغرام لم يُرجع مسار الملف للتنزيل.");
+      }
+
+      stage = "telegram_file_link";
+      const fileLink = await ctx.telegram.getFileLink(telegramFile);
+      const fileUrl = fileLink instanceof URL ? fileLink : new URL(String(fileLink || ""));
+      if (!["https:", "http:"].includes(fileUrl.protocol)) {
+        throw new Error("رابط تنزيل الملف من تلغرام غير صالح.");
+      }
+
+      stage = "download_file";
+      const response = await fetch(fileUrl);
+      if (!response.ok) throw new Error("تعذر تنزيل الملف من تلغرام (HTTP " + response.status + ").");
+      const declaredLength = Number(response.headers.get("content-length") || 0);
+      if (declaredLength > FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES) throw new Error("حجم الملف يتجاوز حد 20 ميغابايت المدعوم حالياً.");
+
+      stage = "read_file";
+      const arrayBuffer = await response.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      if (!buffer.length || buffer.length > FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES) throw new Error("حجم الملف غير صالح أو يتجاوز 20 ميغابايت.");
+
+      const pathName = fileUrl.pathname.toLowerCase();
+      const contentType = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      if (expectedKind === "photo") {
+        const type = contentType.startsWith("image/") ? contentType : (pathName.endsWith(".png") ? "image/png" : "image/jpeg");
+        if (!["image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff"].includes(type)) throw new Error("صيغة الصورة غير مدعومة.");
+        return { buffer, contentType: type, filename: pathName.split("/").pop() || (type === "image/png" ? "photo.png" : "photo.jpg") };
+      }
+      const type = contentType.startsWith("video/") ? contentType : "video/mp4";
+      if (!["video/mp4", "video/quicktime", "video/x-m4v"].includes(type)) throw new Error("صيغة الفيديو غير مدعومة حالياً. أرسل MP4 أو MOV.");
+      return { buffer, contentType: type, filename: pathName.split("/").pop() || "telegram-video.mp4" };
+    } catch (err) {
+      if (err && typeof err === "object") err.telegramMediaStage = stage;
+      throw err;
     }
-    const type = contentType.startsWith("video/") ? contentType : "video/mp4";
-    if (!["video/mp4", "video/quicktime", "video/x-m4v"].includes(type)) throw new Error("صيغة الفيديو غير مدعومة حالياً. أرسل MP4 أو MOV.");
-    return { buffer, contentType: type, filename: pathName.split("/").pop() || "telegram-video.mp4" };
   }
 
   async function publishIncomingFacebookPhotos(ctx, entries) {
@@ -3069,7 +3095,13 @@ if (bot) {
         }
       });
     } catch (err) {
-      console.warn("Telegram video preparation failed:", err.code || err.name || err.message);
+      console.warn("Telegram video preparation failed:", JSON.stringify({
+        stage: err.telegramMediaStage || "queue_or_reply",
+        code: err.code || null,
+        name: err.name || "Error",
+        message: String(err.message || "Unknown error").slice(0, 300),
+        stack: String(err.stack || "").split("\\n").slice(0, 4).join(" | ")
+      }));
       await ctx.reply("تعذر تجهيز الفيديو للنشر: " + String(err.message || "خطأ غير معروف").slice(0, 250));
     }
   }

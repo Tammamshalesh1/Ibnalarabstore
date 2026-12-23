@@ -643,9 +643,9 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(rejectedWallet.get("reservedBalances.TRY"), 0, "Wrong-ID rejection must release the reservation.");
     assert.equal((await testDb.collection("phoneTopupProofs").doc(rejectedRequestId).get()).exists, false);
 
-    // No ALAYHAMCELL_API_TOKEN is present in the child process. The route must
-    // preserve the reservation as unknown without making any supplier request.
-    assert.equal(process.env.ALAYHAMCELL_API_TOKEN, undefined);
+    // The spawned server receives an explicitly empty supplier token above,
+    // so this integration test cannot contact AlayhamCell. The parent test
+    // runner may still have the Render secret in its own environment.
   } finally {
     if (serverProcess && serverProcess.exitCode === null) serverProcess.kill("SIGTERM");
     if (testApp) await testApp.delete();

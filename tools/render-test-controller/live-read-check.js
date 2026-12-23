@@ -1,4 +1,5 @@
 'use strict';
+const { parseSupplierJson } = require('../../supplier-json.cjs');
 const token = process.env.ALAYHAMCELL_API_TOKEN;
 if (!token) { console.error('ALAYHAMCELL_API_TOKEN is missing'); process.exit(2); }
 const base = 'https://api.alayhamcell.net/client/api/';
@@ -10,7 +11,7 @@ async function get(path) {
   });
   const raw = await response.text();
   let data;
-  try { data = raw ? JSON.parse(raw) : null; } catch { data = { nonJson: raw.slice(0, 500) }; }
+  try { data = raw ? parseSupplierJson(raw) : null; } catch { data = { nonJson: raw.slice(0, 500) }; }
   console.log(JSON.stringify({ endpoint: path, status: response.status, topLevelKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [], dataSummary: summarize(path, data) }));
   if (!response.ok) process.exitCode = 1;
 }

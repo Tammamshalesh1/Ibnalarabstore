@@ -165,9 +165,10 @@
     "4802",
     "4807",
     "4812",
-    "5549"
+    "5549",
+    "5573"
   ],
-  "updatedAt": "2026-12-23T15:37:37.213Z",
+  "updatedAt": "2026-12-23T15:37:44.089Z",
   "products": [
     {
       "id": "5779",
@@ -9299,29 +9300,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "JAWAKER"
-    },
-    {
-      "id": "5573",
-      "providerProductId": "5573",
-      "name": "JAWAKER 805.000",
-      "nameAr": "",
-      "category": "JAWAKER",
-      "imageUrl": "",
-      "supplierPrice": "5547.8741268",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "866",
-      "params": [
-        "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "1",
-        "max": "1"
-      },
-      "customerPrice": 5547.8741268,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "4806",

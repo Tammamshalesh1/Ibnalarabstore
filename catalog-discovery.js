@@ -241,11 +241,20 @@ function selectBestUnitPriceDuplicateProducts(products) {
 }
 
 
+function supplierQuantityNumber(value) {
+  const normalized = String(value ?? "").replace(/[٠-٩۰-۹]/g, digit => {
+    const code = digit.charCodeAt(0);
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+  }).replace(/٬/g, "").replace(/٫/g, ".");
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number : null;
+}
+
 function supplierQuantityRange(product) {
   const raw = product?.qty_values ?? product?.qtyValues;
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const min = Number(raw.min), max = Number(raw.max);
-  if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) return null;
+  const min = supplierQuantityNumber(raw.min), max = supplierQuantityNumber(raw.max);
+  if (min === null || max === null || min <= 0 || max < min) return null;
   return { min, max };
 }
 
@@ -261,6 +270,9 @@ function classifySupplierQuantity(product) {
   const rawOptions = product?.qty_values ?? product?.qtyValues;
   const range = supplierQuantityRange(product);
   const namedQuantity = supplierNamedQuantity(product);
+  if (type === "amount" && range && range.min === 1 && range.max === 1 && namedQuantity !== null) {
+    return { classification: "fixed-named-amount", quantity: namedQuantity, range };
+  }
   if (type === "amount" && range && range.min < range.max) {
     return { classification: "open-amount", min: range.min, max: range.max, namedQuantity };
   }
@@ -279,7 +291,8 @@ function classifySupplierQuantity(product) {
 
 function compareSupplierQuantityBasis(left, right) {
   const a = classifySupplierQuantity(left), b = classifySupplierQuantity(right);
-  if (a.classification === "fixed-package" && b.classification === "fixed-package") {
+  if (["fixed-package", "fixed-named-amount"].includes(a.classification) &&
+      ["fixed-package", "fixed-named-amount"].includes(b.classification)) {
     return a.quantity === b.quantity
       ? { comparable: true, basis: "same-fixed-package-quantity", quantity: a.quantity }
       : { comparable: false, reason: "different-fixed-package-quantities" };
@@ -299,4 +312,4 @@ function filterProductsToCategories(products, selectedCategories) {
   return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
 }
 
-module.exports = { extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };
+module.exports = { extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };

@@ -182,9 +182,10 @@
     "4604",
     "4666",
     "5458",
-    "5485"
+    "5485",
+    "5513"
   ],
-  "updatedAt": "2026-12-23T15:48:00.461Z",
+  "updatedAt": "2026-12-23T15:48:07.030Z",
   "products": [
     {
       "id": "5779",
@@ -8488,29 +8489,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي موبايل العالمية"
-    },
-    {
-      "id": "5513",
-      "providerProductId": "5513",
-      "name": "JAWAKER COUNTER SYRIA",
-      "nameAr": "",
-      "category": "JAWAKER",
-      "imageUrl": "",
-      "supplierPrice": "0.006926712714",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "866",
-      "params": [
-        "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "10000000"
-      },
-      "customerPrice": 0.006926712714,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "4753",

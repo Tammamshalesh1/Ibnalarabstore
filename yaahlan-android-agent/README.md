@@ -11,5 +11,8 @@
 - لا يقرأ تطبيقات أخرى؛ خدمة Accessibility مقيدة بحزمة ياأهلان.
 
 ## البناء
-من هذا المجلد شغّل gradle --no-daemon assembleDebug.
-GitHub Actions يبني APK تجريبياً ويرفعه كـ artifact لمدة 14 يوماً عند تحديث هذا الفرع.
+من هذا المجلد شغّل `./gradlew --no-daemon assembleDebug` (أو `gradlew.bat` على Windows). تم تضمين Gradle Wrapper 8.9 لتوحيد بيئة البناء.
+
+للبناء السحابي المجاني، أنشئ Android Build Profile في Appcircle، اربط مستودع GitHub الخاص، اختر الفرع `feature/yaahlan-phone-android-agent`، واجعل Project Path هو `yaahlan-android-agent` وModule هو `app` وVariant هو `debug` وOutput هو `APK`. الخطة المجانية المنشورة حالياً توفر 20 بناءً شهرياً وبحد 30 دقيقة لكل بناء؛ لا تعتمد على رصيد AI الخاص بالمنصة لكتابة التطبيق.
+
+GitHub Actions workflow موجود كخيار إضافي فقط، لكنه ليس مسار البناء المعتمد بسبب نفاد الحصة المجانية السابقة.

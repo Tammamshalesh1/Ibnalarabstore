@@ -36,6 +36,19 @@ test("supplier webhook wakes both approved price refresh and new-product discove
   assert.match(webhook, /discoverAndQueueNewAlayhamProducts\(/);
 });
 
+test("webhook-discovered products stay in review and never auto-publish", () => {
+  const start = source.indexOf("async function discoverAndQueueNewAlayhamProducts()");
+  const end = source.indexOf("async function monitorApprovedAlayhamPrices()", start);
+  assert.notEqual(start, -1);
+  const discovery = source.slice(start, end);
+  assert.match(discovery, /readCatalogFile\("draft"\)/);
+  assert.match(discovery, /writeCatalogFile\("draft"/);
+  assert.match(discovery, /reviewOnly: true/);
+  assert.match(discovery, /approvedChanged: false/);
+  assert.doesNotMatch(discovery, /writeCatalogFile\("approved"/);
+  assert.doesNotMatch(discovery, /AUTO_PUBLISHED/);
+});
+
 test("health endpoint reports supplier event-driven mode and Firestore polling pause", () => {
   assert.match(source, /firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED/);
   assert.match(source, /alayhamSupplierEventDriven: true/);

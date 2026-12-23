@@ -39,7 +39,6 @@
     "ببجي موبايل العالمية",
     "برامج الدردشة",
     "رصيد سوري",
-    "فري فاير العالمية",
     "قسم ال MTN",
     "قسم ال SYRIATEL",
     "يوتيوب",
@@ -225,9 +224,10 @@
     "3166",
     "3204",
     "3213",
-    "4523"
+    "4523",
+    "5414"
   ],
-  "updatedAt": "2026-12-23T20:34:01.263Z",
+  "updatedAt": "2026-12-23T20:35:24.509Z",
   "products": [
     {
       "id": "5779",
@@ -10126,29 +10126,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "برامج الدردشة"
-    },
-    {
-      "id": "5414",
-      "providerProductId": "5414",
-      "name": "null",
-      "nameAr": "",
-      "category": "فري فاير العالمية",
-      "imageUrl": "",
-      "supplierPrice": "116.1037218",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "830",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 116.1037218,
-      "profitPercent": 0,
-      "pricePending": false
     }
   ]
 }

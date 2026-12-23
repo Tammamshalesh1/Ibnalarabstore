@@ -21,6 +21,7 @@ const { createSendPushToAll } = require("./push-notification-core.cjs");
 const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
 const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel, publishFacebookPageVideo } = require("./facebook-page.cjs");
+const { normalizeFacebookReelVideo } = require("./facebook-reel-video.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
 const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
 
@@ -3091,8 +3092,23 @@ if (bot) {
     try {
       await ctx.answerCbQuery("بدأ النشر...");
       await ctx.editMessageText(mode === "reel" ? "⏳ جارٍ نشر الفيديو كـ Reel..." : "⏳ جارٍ نشر الفيديو كفيديو عادي على الصفحة...");
+      let publishPayload = pending;
+      if (mode === "reel") {
+        await ctx.editMessageText("⏳ جارٍ تجهيز الفيديو تلقائياً بصيغة Reel متوافقة...");
+        const normalized = await normalizeFacebookReelVideo(pending.buffer, pending.filename);
+        publishPayload = { ...pending, buffer: normalized.buffer, filename: normalized.filename };
+        console.log("FACEBOOK_REEL_VIDEO_NORMALIZED", JSON.stringify({
+          originalBytes: pending.buffer.length,
+          normalizedBytes: normalized.buffer.length,
+          output: normalized.filename,
+          width: 720,
+          height: 1280,
+          fps: 30
+        }));
+        await ctx.editMessageText("⏳ اكتمل تصحيح الفيديو. جارٍ رفعه ونشره كـ Reel...");
+      }
       const publish = mode === "reel" ? publishFacebookPageReel : publishFacebookPageVideo;
-      const result = await publish(pending);
+      const result = await publish(publishPayload);
       const link = mode === "reel"
         ? "https://www.facebook.com/reel/" + encodeURIComponent(result.id)
         : "https://www.facebook.com/" + encodeURIComponent(result.id);

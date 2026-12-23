@@ -230,10 +230,29 @@ function summarize(path, data) {
       unknownPackageDenominationCounts.set(denomination.type, (unknownPackageDenominationCounts.get(denomination.type) || 0) + 1);
     }
   }
-  const unknownPackageSamples = unknownPackageRows.slice(0, 50).map(row => ({
+  // Stratified audit: sample across every category instead of taking only the first rows.
+  const unknownPackageRowsByCategory = new Map();
+  for (const row of unknownPackageRows) {
+    const category = String(row.category_name ?? '(blank)');
+    if (!unknownPackageRowsByCategory.has(category)) unknownPackageRowsByCategory.set(category, []);
+    unknownPackageRowsByCategory.get(category).push(row);
+  }
+  const unknownPackageSamplesByCategory = [...unknownPackageRowsByCategory.entries()]
+    .sort((a,b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+    .map(([category, categoryRows]) => ({
+      category,
+      totalRows: categoryRows.length,
+      samples: categoryRows.slice(0, 4).map(row => ({
+        id: row.id, name: row.name, price: row.price, base_price: row.base_price,
+        product_type: row.product_type, parent_id: row.parent_id,
+        qty_values: row.qty_values, params: row.params,
+        quantityInspection: inspectQuantity(row)
+      }))
+    }));
+  const unknownPackageSamples = unknownPackageRows.slice(0, 35).map(row => ({
     id: row.id, name: row.name, category: row.category_name, price: row.price,
-    qty_values: row.qty_values, params: row.params,
-    productDenomination: classifySupplierDenomination(row)
+    product_type: row.product_type, qty_values: row.qty_values, params: row.params,
+    quantityInspection: inspectQuantity(row)
   }));
   const deduplicatedCandidates = [...uniqueCandidatePatterns.values()];
   return {
@@ -256,6 +275,9 @@ function summarize(path, data) {
       denominationTypeCounts: [...denominationCounts.entries()].sort((a,b) => b[1]-a[1]),
       unknownPackageDenominationTypeCounts: [...unknownPackageDenominationCounts.entries()].sort((a,b) => b[1]-a[1]),
       topCategories: [...unknownPackageCategories.entries()].sort((a,b) => b[1]-a[1]).slice(0,25),
+      categoryCount: unknownPackageRowsByCategory.size,
+      samplesPerCategory: 4,
+      categorySamples: unknownPackageSamplesByCategory,
       denominationSamples,
       samples: unknownPackageSamples
     },

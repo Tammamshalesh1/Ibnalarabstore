@@ -177,9 +177,10 @@
     "4492",
     "4493",
     "1113",
-    "819"
+    "819",
+    "1072"
   ],
-  "updatedAt": "2026-12-23T15:46:39.993Z",
+  "updatedAt": "2026-12-23T15:46:53.921Z",
   "products": [
     {
       "id": "5779",
@@ -9902,29 +9903,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي موبايل العالمية"
-    },
-    {
-      "id": "1072",
-      "providerProductId": "1072",
-      "name": "PUBG TR 60",
-      "nameAr": "",
-      "category": "Games section",
-      "imageUrl": "",
-      "supplierPrice": "1821.8359069639102",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "2",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 1821.8359069639102,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "5412",

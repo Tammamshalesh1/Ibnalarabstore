@@ -108,7 +108,7 @@ function summarize(path, data) {
   }
   function quantitySignature(row) {
     const classification = classifySupplierQuantity(row);
-    if (classification.classification === 'fixed-package') return 'fixed-name-qty:' + String(classification.quantity);
+    if (['fixed-package', 'fixed-named-amount'].includes(classification.classification)) return 'fixed-name-qty:' + String(classification.quantity);
     if (classification.classification === 'open-amount') return 'open-amount-range:' + String(classification.min) + ':' + String(classification.max);
     if (classification.classification === 'fixed-options') return 'unverified-options-product:' + String(row.id);
     return classification.classification + ':' + String(row.id);

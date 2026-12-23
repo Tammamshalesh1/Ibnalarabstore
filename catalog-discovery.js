@@ -290,7 +290,7 @@ function classifySupplierDenomination(product) {
   const suffixCode = name.match(/(?:\+\s*(\d{1,3})|(\d{1,3})\s*\+)\s*$/);
   const numericCode = suffixCode ? (suffixCode[1] || suffixCode[2]) : null;
   const countryMatch = countryCodes.find(item => item.pattern.test(name));
-  const phoneContext = /number|numbers|gmail|whatsapp|telegram|رقم|ارقام|تليجرام|واتساب/i.test(context);
+  const phoneContext = /number|numbers|gmail|whatsapp|telegram|رقم|ارقام|تلجرام|تليجرام|واتساب/i.test(context);
   if (numericCode && countryMatch && numericCode === countryMatch.code) {
     return { type: "country_phone_number", country: countryMatch.country, countryCode: "+" + numericCode, source: "country-label-and-calling-code" };
   }

@@ -1,6 +1,6 @@
 'use strict';
 const { parseSupplierJson } = require('../../supplier-json.cjs');
-const { classifySupplierQuantity, compareSupplierQuantityBasis } = require('../../catalog-discovery');
+const { classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis } = require('../../catalog-discovery');
 const token = process.env.ALAYHAMCELL_API_TOKEN;
 if (!token) { console.error('ALAYHAMCELL_API_TOKEN is missing'); process.exit(2); }
 const base = 'https://api.alayhamcell.net/client/api/';
@@ -49,6 +49,7 @@ function inspectQuantity(row) {
   const paramLabels = Array.isArray(params) ? params.filter(x => typeof x === 'string').slice(0, 8) : [];
   return {
     classification: classification.classification,
+    productDenomination: classifySupplierDenomination(row),
     min: classification.min,
     max: classification.max,
     quantity: classification.quantity,

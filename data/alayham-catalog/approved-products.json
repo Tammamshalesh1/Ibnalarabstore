@@ -155,7 +155,7 @@
     "1746",
     "1784"
   ],
-  "updatedAt": "2026-12-23T12:22:39.988Z",
+  "updatedAt": "2026-12-23T12:26:39.995Z",
   "products": [
     {
       "id": "5779",
@@ -7394,7 +7394,7 @@
       "nameAr": "",
       "category": "Games section",
       "imageUrl": "",
-      "supplierPrice": "0.005555424510900001",
+      "supplierPrice": "0.0055500582109",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
@@ -7406,7 +7406,7 @@
         "min": "10000",
         "max": "1000000"
       },
-      "customerPrice": 0.005555424510900001,
+      "customerPrice": 0.0055500582109,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -7441,7 +7441,7 @@
       "nameAr": "",
       "category": "Games section",
       "imageUrl": "",
-      "supplierPrice": "0.005555424510900001",
+      "supplierPrice": "0.0055500582109",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
@@ -7453,7 +7453,7 @@
         "min": "10000",
         "max": "10000000"
       },
-      "customerPrice": 0.005555424510900001,
+      "customerPrice": 0.0055500582109,
       "profitPercent": 0,
       "pricePending": false
     },

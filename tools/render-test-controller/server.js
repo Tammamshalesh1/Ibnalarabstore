@@ -101,12 +101,16 @@ async function runOneShotLiveCheck() {
     }
 
     console.log('[one-shot] setting temporary build command for catalog tests plus supplier GET profile/products');
-    await render('/services/' + TARGET_SERVICE_ID, {
+    const patchResult = await render('/services/' + TARGET_SERVICE_ID, {
       method: 'PATCH',
-      body: JSON.stringify({ serviceDetails: { buildCommand: TEMP_BUILD_COMMAND } })
+      body: JSON.stringify({ serviceDetails: { envSpecificDetails: { buildCommand: TEMP_BUILD_COMMAND } } })
     });
     patched = true;
-    console.log('[one-shot] temporary build command is set; waiting 8 minutes for the agent-triggered test deploy before restoring it');
+    const readBack = await render('/services/' + TARGET_SERVICE_ID);
+    const actualBuild = readBack && readBack.serviceDetails && readBack.serviceDetails.envSpecificDetails && readBack.serviceDetails.envSpecificDetails.buildCommand;
+    console.log('[one-shot] PATCH accepted; read-back matches temporary command:', actualBuild === TEMP_BUILD_COMMAND, 'response keys:', Object.keys(patchResult || {}).join(','));
+    if (actualBuild !== TEMP_BUILD_COMMAND) throw new Error('Render PATCH did not persist the temporary build command');
+    console.log('[one-shot] temporary build command verified; waiting 8 minutes for the agent-triggered test deploy before restoring it');
     await sleep(8 * 60 * 1000);
     console.log('[one-shot] restore window reached');
   } catch (error) {
@@ -116,7 +120,7 @@ async function runOneShotLiveCheck() {
       try {
         await render('/services/' + TARGET_SERVICE_ID, {
           method: 'PATCH',
-          body: JSON.stringify({ serviceDetails: { buildCommand: ORIGINAL_BUILD_COMMAND } })
+          body: JSON.stringify({ serviceDetails: { envSpecificDetails: { buildCommand: ORIGINAL_BUILD_COMMAND } } })
         });
         console.log('[one-shot] original target build command restored (configuration only; no extra deploy queued)');
       } catch (restoreError) {

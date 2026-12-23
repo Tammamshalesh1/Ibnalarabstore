@@ -186,7 +186,7 @@ function summarize(path, data) {
     topCategories: [...categories.entries()].sort((a,b) => b[1]-a[1]).slice(0,15),
     exactServiceQuantityGroups: [...serviceGroups.values()].filter(g => g.length > 1).length,
     currencyPairCandidateCount: currencyPairCandidates.length,
-    currencyPairCandidates: currencyPairCandidates.slice(0,60),
+    currencyPairCandidates: currencyPairCandidates.slice(0,200),
     samplesByProductType: samplesByType,
     samplesByQuantityClassification: samplesByClass,
     note: 'Candidate classifications only; inspect raw params and qty_values before treating any product as definitively open or fixed. No supplier write, purchase, or shipping request is made.'

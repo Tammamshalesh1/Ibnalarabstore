@@ -236,15 +236,31 @@ test("compares fixed named amount bundles only when their named quantities match
 test("separates product denomination/content from order quantity", () => {
   const examples = [
     [{ product_type: "package", name: "Chile +56", category_name: "Gmail numbers", qty_values: null },
-      { type: "country_phone_number", country: "Chile", countryCode: "+56", source: "confirmed-product-label" }],
+      { type: "country_phone_number", country: "Chile", countryCode: "+56", source: "country-label-and-calling-code" }],
+    [{ product_type: "package", name: "Kenya 254+", category_name: "Gmail numbers", qty_values: null },
+      { type: "country_phone_number", country: "Kenya", countryCode: "+254", source: "country-label-and-calling-code" }],
+    [{ product_type: "package", name: "Colombia 57+", category_name: "Gmail numbers", qty_values: null },
+      { type: "country_phone_number", country: "Colombia", countryCode: "+57", source: "country-label-and-calling-code" }],
+    [{ product_type: "package", name: "South Africa 27+", category_name: "Gmail numbers", qty_values: null },
+      { type: "country_phone_number", country: "South Africa", countryCode: "+27", source: "country-label-and-calling-code" }],
+    [{ product_type: "package", name: "رقم تلجرام مباشر +44", category_name: "تلجرام المباشر", qty_values: null },
+      { type: "country_phone_number", countryCode: "+44", source: "phone-service-label-and-calling-code" }],
     [{ product_type: "package", name: "PAYCELL 700", category_name: "PAYCELL", qty_values: null },
-      { type: "stored_value_card", denomination: 700, denominationCurrency: "TRY", source: "user-confirmed-denomination" }],
+      { type: "stored_value_card", denomination: 700, denominationCurrency: "TRY", source: "user-confirmed-paycell-denomination" }],
+    [{ product_type: "package", name: "700 lira paycell automatic", category_name: "paycell", qty_values: null },
+      { type: "stored_value_card", denomination: 700, denominationCurrency: "TRY", source: "user-confirmed-paycell-denomination" }],
     [{ product_type: "package", name: "كود 30$", category_name: "أكواد شحن", qty_values: null },
       { type: "digital_code", denomination: 30, denominationCurrency: "USD", source: "product-code-value-not-supplier-price-currency" }],
-    [{ product_type: "package", name: "Kenya +254", category_name: "Gmail numbers", qty_values: null },
-      { type: "country_phone_number", country: "Kenya", countryCode: "+254", source: "confirmed-product-label" }],
+    [{ product_type: "package", name: "بطاقة 5$", category_name: "بطاقات آيتونز", qty_values: null },
+      { type: "gift_card", denomination: 5, denominationCurrency: "USD", brand: "iTunes", source: "gift-card-label-and-denomination" }],
     [{ product_type: "package", name: "Free Fire TR 530+133", qty_values: { min: 1, max: 1 } },
-      { type: "game_currency_bundle", region: "TR", denominationComponents: [530, 133], totalDenomination: 663, unit: "diamonds", source: "confirmed-product-label" }]
+      { type: "game_currency_bundle", region: "TR", denominationComponents: [530, 133], totalDenomination: 663, unit: "diamonds", source: "confirmed-product-label" }],
+    [{ product_type: "package", name: "بيغو لايف 5048 الماسة", category_name: "BIGO LIVE", qty_values: null },
+      { type: "virtual_currency_bundle", denomination: 5048, unit: "diamonds", source: "product-label" }],
+    [{ product_type: "package", name: "Fırsat 15GB", category_name: "Aylık paketler", qty_values: null },
+      { type: "mobile_data_bundle", denomination: 15, unit: "GB", durationMonths: undefined, source: "product-label-and-data-unit" }],
+    [{ product_type: "package", name: "Cep Magnet 1 Ay 300 GB Paketi", category_name: "Internet Wİ-Fİ", qty_values: null },
+      { type: "mobile_data_bundle", denomination: 300, unit: "GB", durationMonths: 1, source: "product-label-and-data-unit" }]
   ];
   for (const [product, expected] of examples) {
     assert.deepEqual(classifySupplierDenomination(product), expected, product.name);

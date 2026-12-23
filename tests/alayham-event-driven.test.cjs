@@ -23,7 +23,8 @@ test("AlayhamCell order status reconciliation does not schedule supplier polling
 test("approved supplier price and new-product checks are not scheduled at startup", () => {
   const body = functionBody("startApprovedAlayhamPriceMonitor", "// The legacy Firestore catalog sync");
   assert.match(body, /webhook-driven only/);
-  assert.doesNotMatch(body, /setInterval|setTimeout|monitorApprovedAlayhamPrices\(|discoverAndQueueNewAlayhamProducts\(/);
+  const executable = body.replace(/^\s*\/\/.*$/gm, "");
+  assert.doesNotMatch(executable, /setInterval|setTimeout|monitorApprovedAlayhamPrices\(|discoverAndQueueNewAlayhamProducts\(/);
 });
 
 test("supplier webhook wakes both approved price refresh and new-product discovery", () => {

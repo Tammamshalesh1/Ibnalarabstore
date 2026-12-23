@@ -15,6 +15,18 @@ async function get(path) {
   try { data = raw ? parseSupplierJson(raw) : null; } catch { data = { nonJson: raw.slice(0, 500) }; }
   const responseBodyPreview = response.ok ? undefined : raw.slice(0, 240).replace(/[\\r\\n\\t]+/g, ' ').replace(/(api-token|authorization|token)\\s*[:=]\\s*[^,\\s\"]+/gi, '$1=[REDACTED]');
   console.log(JSON.stringify({ endpoint: path, status: response.status, topLevelKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [], responseBodyPreview, dataSummary: summarize(path, data) }));
+  if (path === 'products' && response.ok) {
+    const summary = summarize(path, data);
+    const audit = summary.packageQuantityUnknownAudit;
+    console.log(JSON.stringify({
+      auditType: 'unknown-package-denomination-audit',
+      totalUnknownPackageRows: audit.total,
+      denominationTypeCounts: audit.denominationTypeCounts,
+      topCategories: audit.topCategories,
+      denominationSamples: audit.denominationSamples.slice(0, 40),
+      sampleUnknownPackageRows: audit.samples.slice(0, 35)
+    }));
+  }
   if (!response.ok) process.exitCode = 1;
 }
 function rowsFrom(data) {

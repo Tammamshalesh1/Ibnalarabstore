@@ -3103,9 +3103,12 @@ if (bot) {
         facebookCode: err.facebookCode ?? null,
         facebookHttpStatus: err.facebookHttpStatus ?? null,
         videoStatus: err.facebookVideoStatus ?? null,
+        uploadingStatus: err.facebookUploadingStatus ?? null,
         processingStatus: err.facebookProcessingStatus ?? null,
+        processingProgress: err.facebookProcessingProgress ?? null,
         publishingStatus: err.facebookPublishingStatus ?? null,
         processingError: err.facebookProcessingError ?? err.facebookMessage ?? null,
+        statusSnapshot: err.facebookStatusSnapshot ?? null,
         videoId: err.facebookVideoId ?? null
       }));
       const diagnostic = err.facebookProcessingError || err.facebookMessage || (err.facebookCode ? "Meta code: " + err.facebookCode : "");

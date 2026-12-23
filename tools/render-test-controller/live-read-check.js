@@ -26,10 +26,17 @@ async function get(path) {
       topCategories: audit.topCategories,
       categoryCount: audit.categoryCount,
       samplesPerCategory: audit.samplesPerCategory,
-      categorySamples: audit.categorySamples,
       denominationSamples: audit.denominationSamples.slice(0, 40),
-      sampleUnknownPackageRows: audit.samples.slice(0, 35)
+      sampleUnknownPackageRows: audit.samples.slice(0, 12)
     }));
+    for (const categoryAudit of audit.categorySamples) {
+      console.log(JSON.stringify({
+        auditType: 'unknown-package-category-samples',
+        category: categoryAudit.category,
+        totalRows: categoryAudit.totalRows,
+        samples: categoryAudit.samples
+      }));
+    }
   }
   if (!response.ok) process.exitCode = 1;
 }

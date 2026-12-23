@@ -160,9 +160,10 @@
     "2025",
     "2026",
     "2027",
-    "3448"
+    "3448",
+    "4794"
   ],
-  "updatedAt": "2026-12-23T15:36:40.094Z",
+  "updatedAt": "2026-12-23T15:36:55.583Z",
   "products": [
     {
       "id": "5779",
@@ -9182,27 +9183,6 @@
       "customerPrice": 588.73610972532,
       "profitPercent": 0,
       "pricePending": false
-    },
-    {
-      "id": "4794",
-      "providerProductId": "4794",
-      "name": "230000  Tokens Automatic",
-      "nameAr": "",
-      "category": "Jawaker",
-      "imageUrl": "",
-      "supplierPrice": "1642.558531836",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "623",
-      "params": [
-        "Enter the player ID"
-      ],
-      "qtyValues": null,
-      "customerPrice": 1642.558531836,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "JAWAKER"
     },
     {
       "id": "5842",

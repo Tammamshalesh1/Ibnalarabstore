@@ -94,6 +94,17 @@ async function postOrder(user, body) {
   });
 }
 
+async function postPrices(user) {
+  return fetch(baseUrl + "/api/store/prices", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + user.idToken
+    },
+    body: JSON.stringify({})
+  });
+}
+
 async function waitForServer(child) {
   const deadline = Date.now() + 15000;
   let lastError;
@@ -159,6 +170,13 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const customer = await createAuthToken();
     await seedCustomer(customer, 5000);
     await setGeneralMarkupThroughAdminSettings(customer, 20);
+
+    const customerPricesResponse = await postPrices(customer);
+    const customerPrices = await customerPricesResponse.json();
+    assert.equal(customerPricesResponse.status, 200);
+    assert.equal(customerPrices.ok, true);
+    assert.equal(customerPrices.prices[serviceIds.main], 480,
+      "The customer-facing catalog price must use this user's 20% User Management markup over the 400 TRY supplier cost.");
 
     const catalogResponse = await fetch(baseUrl + "/api/store/services");
     const catalogResult = await catalogResponse.json();
@@ -239,6 +257,11 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const nextRequestBody = await nextRequest.json();
     assert.equal(nextRequest.status, 200, "A different request must not be blocked by the unresolved previous order: " + JSON.stringify(nextRequestBody));
     assert.equal(nextRequestBody.ok, true);
+    const appOverridePricesResponse = await postPrices(customer);
+    const appOverridePrices = await appOverridePricesResponse.json();
+    assert.equal(appOverridePricesResponse.status, 200);
+    assert.equal(appOverridePrices.prices[serviceIds.main], 520,
+      "The service-specific User Management percentage must override the general percentage in the customer catalog.");
     const appOverrideOrder = await testDb.collection("orders").doc(nextRequestId).get();
     assert.equal(appOverrideOrder.get("amount"), 1040, "The 30% app-specific markup must replace catalog margin and override the general 20% markup.");
     assert.equal(appOverrideOrder.get("unitPrice"), 520, "The app-specific percentage must be calculated from supplier cost.");
@@ -248,6 +271,11 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const eightPercentCustomer = await createAuthToken();
     await seedCustomer(eightPercentCustomer, 1000);
     await setGeneralMarkupThroughAdminSettings(eightPercentCustomer, 8);
+    const eightPercentPricesResponse = await postPrices(eightPercentCustomer);
+    const eightPercentPrices = await eightPercentPricesResponse.json();
+    assert.equal(eightPercentPricesResponse.status, 200);
+    assert.equal(eightPercentPrices.prices[serviceIds.eightPercent], 108,
+      "A second customer must receive the same supplier service at their own 8% markup, not the first customer's 20%.");
     const eightPercentRequestId = randomUUID();
     const eightPercentResponse = await postOrder(eightPercentCustomer, {
       requestId: eightPercentRequestId,
@@ -295,6 +323,12 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     // markup settings must be rejected; do not inject a test-only percentage.
     const poorCustomer = await createAuthToken();
     await seedCustomer(poorCustomer, 10);
+    const noMarkupPricesResponse = await postPrices(poorCustomer);
+    const noMarkupPrices = await noMarkupPricesResponse.json();
+    assert.equal(noMarkupPricesResponse.status, 200);
+    assert.equal(noMarkupPrices.prices[serviceIds.underfunded], undefined,
+      "A customer without an administrator-assigned percentage must not receive a fallback catalog price.");
+    assert.ok(noMarkupPrices.unavailableServiceIds.includes(serviceIds.underfunded));
     const noMarkupRequestId = randomUUID();
     const noMarkupResponse = await postOrder(poorCustomer, {
       requestId: noMarkupRequestId,

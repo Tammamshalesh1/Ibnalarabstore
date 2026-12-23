@@ -197,9 +197,10 @@
     "6481",
     "6482",
     "6483",
-    "4610"
+    "4610",
+    "1878"
   ],
-  "updatedAt": "2026-12-23T15:56:40.189Z",
+  "updatedAt": "2026-12-23T15:58:45.179Z",
   "products": [
     {
       "id": "5779",
@@ -7549,29 +7550,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "FC MOBILE"
-    },
-    {
-      "id": "1878",
-      "providerProductId": "1878",
-      "name": "YAAHLAN CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "4.175685834201",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "50000"
-      },
-      "customerPrice": 4.175685834201,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "4950",

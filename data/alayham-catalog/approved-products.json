@@ -7,8 +7,11 @@
   "selectedCategories": [
     "YAAHLAN CHAT",
     "FC MOBILE",
+    "FC Mobile",
     "FC MOBILE FIFA",
+    "Free Fire",
     "FREE FIRE",
+    "free fire",
     "FREE FIRE Manual",
     "FREE FIRE TR",
     "FREE FIRE اوتوماتيك",
@@ -20,19 +23,29 @@
     "LORDS MOBILE",
     "LUDO DIAMONDS",
     "mobile legends",
+    "Monthly Internet Packages - Syriatel",
+    "mtn",
     "PUBG Global",
     "PUBG GLOBAL",
     "PUBG MANUAL",
     "PUBG MOBILE",
     "PUBG ROBOT",
+    "PUBG TR",
+    "syriatel",
+    "TiK TOK",
+    "TIKTOK",
     "Turkish Free Fire",
     "Turkish pubg",
     "ببجي تركي",
     "ببجي موبايل العالمية",
     "برامج الدردشة",
     "رصيد سوري",
+    "فري فاير العالمية",
+    "قسم ال MTN",
     "قسم ال SYRIATEL",
-    "يوتيوب"
+    "قسم الرصيد العالمي",
+    "يوتيوب",
+    "Recharge apps"
   ],
   "excludedProductIds": [
     "5413",
@@ -204,7 +217,7 @@
     "1904",
     "5682"
   ],
-  "updatedAt": "2026-12-23T19:31:12.140Z",
+  "updatedAt": "2026-12-23T19:32:59.465Z",
   "products": [
     {
       "id": "5779",
@@ -3192,30 +3205,6 @@
       "storeCategory": "برامج الدردشة"
     },
     {
-      "id": "6379",
-      "providerProductId": "6379",
-      "name": "NABD CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.01163820786191922",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.01163820786191922,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "storeCategory": "برامج الدردشة"
-    },
-    {
       "id": "5680",
       "providerProductId": "5680",
       "name": "NABD CHAT / HOOB",
@@ -5734,6 +5723,30 @@
         "رقمك لتواصل"
       ],
       "qtyValues": null
+    },
+    {
+      "id": "6379",
+      "providerProductId": "6379",
+      "name": "NABD CHAT",
+      "nameAr": "",
+      "category": "Recharge apps",
+      "imageUrl": "",
+      "supplierPrice": "0.01163820786191922",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.01163820786191922,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "1943",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "10000",
+        "max": "5000000"
+      },
+      "storeCategory": "برامج الدردشة"
     },
     {
       "id": "1936",
@@ -9502,6 +9515,29 @@
       "customerPrice": 4.1877079623224995,
       "profitPercent": 0,
       "pricePending": false
+    },
+    {
+      "id": "6424",
+      "providerProductId": "6424",
+      "name": "Chirp",
+      "nameAr": "",
+      "category": "Recharge apps",
+      "imageUrl": "",
+      "supplierPrice": "0.049901263513002",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 0.049901263513002,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "amount",
+      "parentId": "1943",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "300000"
+      }
     }
   ]
 }

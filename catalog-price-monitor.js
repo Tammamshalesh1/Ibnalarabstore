@@ -1,11 +1,6 @@
 "use strict";
 
-const { normalizeSupplierAvailability } = require("./catalog-discovery");
-
-function supplierProductId(product) {
-  if (!product || typeof product !== "object" || Array.isArray(product)) return "";
-  return String(product.providerProductId ?? product.provider_product_id ?? product.product_id ?? product.product_code ?? product.sku ?? product.id ?? "").trim();
-}
+const { normalizeSupplierAvailability, supplierProductId, canonicalDecimal } = require("./catalog-discovery");
 
 function supplierPrice(product) {
   const raw = product?.price ?? product?.supplierPrice ?? product?.supplier_price;
@@ -15,18 +10,6 @@ function supplierPrice(product) {
     : null;
 }
 
-function canonicalDecimal(value) {
-  const raw = typeof value === "number" ? value.toString() : String(value ?? "").trim();
-  const match = /^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
-  if (!match) return null;
-  const exponent = Number(match[4] || 0);
-  if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 300 || raw.length > 160) return null;
-  let digits = (match[2] + (match[3] || "")).replace(/^0+/, "") || "0";
-  let scale = (match[3] || "").length - exponent;
-  if (scale < 0) { digits += "0".repeat(-scale); scale = 0; }
-  while (scale > 0 && digits.endsWith("0")) { digits = digits.slice(0, -1); scale--; }
-  return (match[1] === "-" && digits !== "0" ? "-" : "") + digits + ":" + scale;
-}
 function sameDecimal(a, b) {
   const left = canonicalDecimal(a), right = canonicalDecimal(b);
   return left !== null && left === right;

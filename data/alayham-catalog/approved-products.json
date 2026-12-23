@@ -176,9 +176,10 @@
     "4491",
     "4492",
     "4493",
-    "1113"
+    "1113",
+    "819"
   ],
-  "updatedAt": "2026-12-23T15:42:57.115Z",
+  "updatedAt": "2026-12-23T15:43:02.882Z",
   "products": [
     {
       "id": "5779",
@@ -7339,30 +7340,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي موبايل العالمية"
-    },
-    {
-      "id": "819",
-      "providerProductId": "819",
-      "name": "JAWAKER COUNTER",
-      "nameAr": "",
-      "category": "JAWAKER مسرعات",
-      "imageUrl": "",
-      "supplierPrice": "0.2574790105459584",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "33",
-      "params": [
-        "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.2574790105459584,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "JAWAKER"
     },
     {
       "id": "4560",

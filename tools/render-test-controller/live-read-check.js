@@ -102,6 +102,60 @@ function summarize(path, data) {
     if (!samplesByClass[q.classification]) samplesByClass[q.classification] = [];
     if (samplesByClass[q.classification].length < 5) samplesByClass[q.classification].push(sample(row));
   }
+  const currencyPairCandidates = [];
+  const serviceGroups = new Map();
+  function serviceStem(row) {
+    return String(row.name ?? '').normalize('NFKC').toLowerCase().trim()
+      .replace(/^\\s*[\\d,.]+\\s*/, '')
+      .replace(/\\s+/g, ' ')
+      .replace(/[|–—-]+/g, ' ')
+      .trim();
+  }
+  function quantitySignature(row) {
+    const q = row.qty_values;
+    if (Array.isArray(q) && q.length) return 'options:' + [...q].map(String).sort((a,b)=>Number(a)-Number(b)).join(',');
+    if (q && typeof q === 'object' && q.min !== undefined && q.max !== undefined) return 'range:' + String(q.min) + ':' + String(q.max);
+    const match = String(row.name ?? '').match(/^\\s*([\\d,.]+)\\s+/);
+    return match ? 'name-qty:' + match[1].replace(/,/g,'') : 'no-quantity';
+  }
+  function numericPrice(row) {
+    const n = Number(row.price);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  function withinRatio(ratio, min, max) { return ratio >= min && ratio <= max; }
+  for (const row of rows) {
+    const stem = serviceStem(row);
+    const price = numericPrice(row);
+    if (!stem || price === null) continue;
+    const key = JSON.stringify([stem, quantitySignature(row)]);
+    if (!serviceGroups.has(key)) serviceGroups.set(key, []);
+    serviceGroups.get(key).push({ row, price, stem, quantity: quantitySignature(row) });
+  }
+  const fxBands = [
+    { label: 'USD↔TRY', min: 51.5, max: 53, interpretation: 'one price may be USD and the other TRY' },
+    { label: 'TRY↔SYP-new', min: 2.5, max: 3.35, interpretation: 'one price may be TRY and the other new SYP' },
+    { label: 'TRY↔SYP-old', min: 250, max: 335, interpretation: 'one price may be TRY and the other old SYP' }
+  ];
+  for (const group of serviceGroups.values()) {
+    if (group.length < 2) continue;
+    for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) {
+      const a = group[i], b = group[j];
+      if (a.row.id === b.row.id) continue;
+      const ratio = Math.max(a.price,b.price) / Math.min(a.price,b.price);
+      const band = fxBands.find(x => withinRatio(ratio,x.min,x.max));
+      if (!band) continue;
+      currencyPairCandidates.push({
+        service: a.stem, quantityBasis: a.quantity, band: band.label, ratio: Number(ratio.toFixed(6)),
+        interpretation: band.interpretation,
+        products: [
+          { id:a.row.id, name:a.row.name, rawPrice:a.row.price, productType:a.row.product_type, available:a.row.available },
+          { id:b.row.id, name:b.row.name, rawPrice:b.row.price, productType:b.row.product_type, available:b.row.available }
+        ],
+        confidence: 'low: inferred only from numeric ratio; supplier currency is undocumented'
+      });
+    }
+  }
+  currencyPairCandidates.sort((a,b) => (a.band.localeCompare(b.band)) || (b.ratio-a.ratio));
   return {
     productCount: rows.length,
     availabilityCounts: counts,
@@ -112,6 +166,9 @@ function summarize(path, data) {
     paramsKeyFrequency: keyCounts(rows, 'params'),
     qtyValuesKeyFrequency: keyCounts(rows, 'qty_values'),
     topCategories: [...categories.entries()].sort((a,b) => b[1]-a[1]).slice(0,15),
+    exactServiceQuantityGroups: [...serviceGroups.values()].filter(g => g.length > 1).length,
+    currencyPairCandidateCount: currencyPairCandidates.length,
+    currencyPairCandidates: currencyPairCandidates.slice(0,60),
     samplesByProductType: samplesByType,
     samplesByQuantityClassification: samplesByClass,
     note: 'Candidate classifications only; inspect raw params and qty_values before treating any product as definitively open or fixed. No supplier write, purchase, or shipping request is made.'

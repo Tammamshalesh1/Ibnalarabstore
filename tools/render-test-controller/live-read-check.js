@@ -192,6 +192,29 @@ function summarize(path, data) {
       }
     }
   }
+  const unknownPackageRows = rows.filter(row => classifySupplierQuantity(row).classification === 'package-quantity-unknown');
+  const denominationCounts = new Map();
+  const unknownPackageCategories = new Map();
+  const denominationSamples = [];
+  for (const row of rows) {
+    const denomination = classifySupplierDenomination(row);
+    if (denomination) {
+      denominationCounts.set(denomination.type, (denominationCounts.get(denomination.type) || 0) + 1);
+      if (denominationSamples.length < 100) denominationSamples.push({
+        id: row.id, name: row.name, category: row.category_name, denomination,
+        supplierPriceRaw: row.price
+      });
+    }
+  }
+  for (const row of unknownPackageRows) {
+    const category = String(row.category_name ?? '(blank)');
+    unknownPackageCategories.set(category, (unknownPackageCategories.get(category) || 0) + 1);
+  }
+  const unknownPackageSamples = unknownPackageRows.slice(0, 50).map(row => ({
+    id: row.id, name: row.name, category: row.category_name, price: row.price,
+    qty_values: row.qty_values, params: row.params,
+    productDenomination: classifySupplierDenomination(row)
+  }));
   const deduplicatedCandidates = [...uniqueCandidatePatterns.values()];
   return {
     productCount: rows.length,
@@ -208,6 +231,13 @@ function summarize(path, data) {
     currencyPairDuplicatePairCount: currencyPairCandidates.length - deduplicatedCandidates.length,
     currencyPairCandidateCount: deduplicatedCandidates.length,
     currencyPairCandidates: deduplicatedCandidates.slice(0,200),
+    packageQuantityUnknownAudit: {
+      total: unknownPackageRows.length,
+      denominationTypeCounts: [...denominationCounts.entries()].sort((a,b) => b[1]-a[1]),
+      topCategories: [...unknownPackageCategories.entries()].sort((a,b) => b[1]-a[1]).slice(0,25),
+      denominationSamples,
+      samples: unknownPackageSamples
+    },
     samplesByProductType: samplesByType,
     samplesByQuantityClassification: samplesByClass,
     note: 'Candidate classifications only; inspect raw params and qty_values before treating any product as definitively open or fixed. No supplier write, purchase, or shipping request is made.'

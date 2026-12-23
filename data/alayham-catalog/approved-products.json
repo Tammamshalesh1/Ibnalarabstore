@@ -168,9 +168,10 @@
     "5549",
     "5573",
     "3071",
-    "3072"
+    "3072",
+    "3073"
   ],
-  "updatedAt": "2026-12-23T15:37:59.188Z",
+  "updatedAt": "2026-12-23T15:38:07.403Z",
   "products": [
     {
       "id": "5779",
@@ -6115,29 +6116,6 @@
         "max": "1"
       },
       "customerPrice": 308.93789100000004,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3073",
-      "providerProductId": "3073",
-      "name": "JAWAKER 825000",
-      "nameAr": "",
-      "category": "JAWAKER",
-      "imageUrl": "",
-      "supplierPrice": "212584.71556602",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "406",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 212584.71556602,
       "profitPercent": 0,
       "pricePending": false
     },

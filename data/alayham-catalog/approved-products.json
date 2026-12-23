@@ -230,9 +230,10 @@
     "3442",
     "3443",
     "3444",
-    "3445"
+    "3445",
+    "3446"
   ],
-  "updatedAt": "2026-12-23T20:36:03.205Z",
+  "updatedAt": "2026-12-23T20:36:07.921Z",
   "products": [
     {
       "id": "5779",
@@ -9792,27 +9793,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "برامج الدردشة"
-    },
-    {
-      "id": "3446",
-      "providerProductId": "3446",
-      "name": "TiK TOK 10000",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "287650.2321",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "483",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 287650.2321,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "3447",

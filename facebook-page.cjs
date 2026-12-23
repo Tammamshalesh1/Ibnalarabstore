@@ -303,6 +303,31 @@ async function publishFacebookPageReel({ buffer, message, filename }, env = proc
   return { id: videoId, success: true, filename: String(filename || "video") };
 }
 
+
+async function publishFacebookPageVideo({ buffer, message, filename }, env = process.env) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 20 * 1024 * 1024) {
+    const error = new Error("The video must be non-empty and no larger than 20 MB.");
+    error.code = "FACEBOOK_INVALID_VIDEO";
+    throw error;
+  }
+  const config = getFacebookConfig(env);
+  validateFacebookConfig(config);
+  const form = new FormData();
+  form.append("access_token", config.pageAccessToken);
+  form.append("description", String(message || "").slice(0, MAX_POST_LENGTH));
+  form.append("source", new Blob([buffer], { type: "video/mp4" }), String(filename || "video.mp4"));
+  const result = await facebookRequest(encodeURIComponent(config.pageId) + "/videos", {
+    method: "POST",
+    body: form
+  }, env, "publish_page_video");
+  if (!result.id) {
+    const error = new Error("Facebook did not return a published video ID.");
+    error.code = "FACEBOOK_MISSING_VIDEO_ID";
+    throw error;
+  }
+  return { id: String(result.id), success: true, filename: String(filename || "video") };
+}
+
 module.exports = {
   DEFAULT_GRAPH_API_VERSION,
   MAX_POST_LENGTH,
@@ -315,5 +340,6 @@ module.exports = {
   extractFacebookPostMessage,
   publishFacebookPagePost,
   publishFacebookPagePhotos,
-  publishFacebookPageReel
+  publishFacebookPageReel,
+  publishFacebookPageVideo
 };

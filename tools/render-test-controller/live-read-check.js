@@ -116,6 +116,10 @@ function summarize(path, data) {
   function comparisonPrice(row) {
     const raw = Number(row.price);
     if (!Number.isFinite(raw) || raw <= 0) return null;
+    const classification = classifySupplierQuantity(row);
+    if (classification.classification === 'fixed-named-amount') {
+      return { value: raw, basis: 'fixed-package-total', namedQuantity: classification.quantity };
+    }
     const nameQty = String(row.name ?? '').match(/^\s*([\d,.]+)\s+/);
     const namedQuantity = nameQty ? Number(nameQty[1].replace(/,/g, '')) : null;
     if (row.product_type === 'amount' && Number.isFinite(namedQuantity) && namedQuantity > 0) {
@@ -166,11 +170,28 @@ function summarize(path, data) {
           { id:a.row.id, name:a.row.name, rawPrice:a.row.price, comparisonPrice:a.price, namedQuantity:a.namedQuantity, productType:a.row.product_type, available:a.row.available },
           { id:b.row.id, name:b.row.name, rawPrice:b.row.price, comparisonPrice:b.price, namedQuantity:b.namedQuantity, productType:b.row.product_type, available:b.row.available }
         ],
-        confidence: 'low: inferred only from numeric ratio; supplier currency is undocumented'
+        confidence: quantityComparison.basis === 'overlapping-open-amount-range'
+          ? 'very low: assumed unit price; range overlap only; price linearity is unverified'
+          : 'low: inferred only from numeric ratio; supplier currency is undocumented'
       });
     }
   }
   currencyPairCandidates.sort((a,b) => (a.band.localeCompare(b.band)) || (b.ratio-a.ratio));
+  const uniqueCandidatePatterns = new Map();
+  for (const candidate of currencyPairCandidates) {
+    const prices = candidate.products.map(product => String(product.rawPrice)).sort();
+    const key = JSON.stringify([candidate.service, candidate.quantityBasis, candidate.priceBasis, candidate.band, candidate.ratio, prices]);
+    const existing = uniqueCandidatePatterns.get(key);
+    if (!existing) {
+      uniqueCandidatePatterns.set(key, { ...candidate, duplicateProductIds: [] });
+    } else {
+      for (const product of candidate.products) {
+        if (!existing.products.some(item => String(item.id) === String(product.id)) &&
+            !existing.duplicateProductIds.includes(product.id)) existing.duplicateProductIds.push(product.id);
+      }
+    }
+  }
+  const deduplicatedCandidates = [...uniqueCandidatePatterns.values()];
   return {
     productCount: rows.length,
     availabilityCounts: counts,
@@ -182,8 +203,10 @@ function summarize(path, data) {
     qtyValuesKeyFrequency: keyCounts(rows, 'qty_values'),
     topCategories: [...categories.entries()].sort((a,b) => b[1]-a[1]).slice(0,15),
     exactServiceQuantityGroups: [...serviceGroups.values()].filter(g => g.length > 1).length,
-    currencyPairCandidateCount: currencyPairCandidates.length,
-    currencyPairCandidates: currencyPairCandidates.slice(0,200),
+    currencyPairRawPairCount: currencyPairCandidates.length,
+    currencyPairDuplicatePairCount: currencyPairCandidates.length - deduplicatedCandidates.length,
+    currencyPairCandidateCount: deduplicatedCandidates.length,
+    currencyPairCandidates: deduplicatedCandidates.slice(0,200),
     samplesByProductType: samplesByType,
     samplesByQuantityClassification: samplesByClass,
     note: 'Candidate classifications only; inspect raw params and qty_values before treating any product as definitively open or fixed. No supplier write, purchase, or shipping request is made.'

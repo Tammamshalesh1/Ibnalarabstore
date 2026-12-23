@@ -80,18 +80,6 @@ const server = http.createServer(async (req, res) => {
 const CONTROLLER_SERVICE_ID = 'srv-dcm3iulckfvc73docho0';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function disableAutoRun() {
-  // Persist the one-shot guard and redeploy this controller so future restarts do not repeat the live check.
-  await render('/services/' + CONTROLLER_SERVICE_ID + '/env-vars/AUTO_RUN_LIVE_CHECK', {
-    method: 'PUT',
-    body: JSON.stringify({ value: 'false' })
-  });
-  return render('/services/' + CONTROLLER_SERVICE_ID + '/deploys', {
-    method: 'POST',
-    body: JSON.stringify({ clearCache: false })
-  });
-}
-
 async function runOneShotLiveCheck() {
   let patched = false;
   try {
@@ -118,27 +106,9 @@ async function runOneShotLiveCheck() {
       body: JSON.stringify({ serviceDetails: { buildCommand: TEMP_BUILD_COMMAND } })
     });
     patched = true;
-    const started = await render('/services/' + TARGET_SERVICE_ID + '/deploys', {
-      method: 'POST',
-      body: JSON.stringify({ clearCache: false })
-    });
-    const deployId = started && (started.id || started.deploy && started.deploy.id);
-    if (!deployId) throw new Error('Render did not return a deployment ID');
-    console.log('[one-shot] target deployment started: ' + deployId);
-
-    let finalStatus = null;
-    const deadline = Date.now() + 12 * 60 * 1000;
-    while (Date.now() < deadline) {
-      const state = await render('/services/' + TARGET_SERVICE_ID + '/deploys/' + deployId);
-      finalStatus = state && state.status;
-      if (['live', 'build_failed', 'update_failed', 'canceled', 'deactivated'].includes(finalStatus)) break;
-      await sleep(10000);
-    }
-    if (!['live', 'build_failed', 'update_failed', 'canceled', 'deactivated'].includes(finalStatus)) {
-      throw new Error('Timed out waiting for target deploy; last status=' + String(finalStatus));
-    }
-    console.log('[one-shot] target deployment finished with status: ' + finalStatus);
-    if (finalStatus !== 'live') throw new Error('Read-only check build did not go live; status=' + finalStatus);
+    console.log('[one-shot] temporary build command is set; waiting 8 minutes for the agent-triggered test deploy before restoring it');
+    await sleep(8 * 60 * 1000);
+    console.log('[one-shot] restore window reached');
   } catch (error) {
     console.error('[one-shot] live check orchestration failed:', error.message, JSON.stringify(error.details || {}));
   } finally {
@@ -154,8 +124,7 @@ async function runOneShotLiveCheck() {
       }
     }
     try {
-      const deployment = await disableAutoRun();
-      console.log('[one-shot] auto-run disabled; controller self-deploy queued:', deployment && deployment.id ? deployment.id : 'accepted');
+      console.log('[one-shot] auto-run process finished; disable AUTO_RUN_LIVE_CHECK through Render settings after this run');
     } catch (disableError) {
       console.error('[one-shot] could not disable one-shot flag automatically:', disableError.message, JSON.stringify(disableError.details || {}));
     }

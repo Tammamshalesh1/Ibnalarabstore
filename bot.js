@@ -3091,49 +3091,64 @@ if (bot) {
     facebookPostInFlight = true;
     try {
       await ctx.answerCbQuery("بدأ النشر...");
-      await ctx.editMessageText(mode === "reel" ? "⏳ جارٍ نشر الفيديو كـ Reel..." : "⏳ جارٍ نشر الفيديو كفيديو عادي على الصفحة...");
-      let publishPayload = pending;
-      if (mode === "reel") {
-        await ctx.editMessageText("⏳ جارٍ تجهيز الفيديو تلقائياً بصيغة Reel متوافقة...");
-        const normalized = await normalizeFacebookReelVideo(pending.buffer, pending.filename);
-        publishPayload = { ...pending, buffer: normalized.buffer, filename: normalized.filename };
-        console.log("FACEBOOK_REEL_VIDEO_NORMALIZED", JSON.stringify({
-          originalBytes: pending.buffer.length,
-          normalizedBytes: normalized.buffer.length,
-          output: normalized.filename,
-          width: 720,
-          height: 1280,
-          fps: 30
-        }));
-        await ctx.editMessageText("⏳ اكتمل تصحيح الفيديو. جارٍ رفعه ونشره كـ Reel...");
-      }
-      const publish = mode === "reel" ? publishFacebookPageReel : publishFacebookPageVideo;
-      const result = await publish(publishPayload);
-      const link = mode === "reel"
-        ? "https://www.facebook.com/reel/" + encodeURIComponent(result.id)
-        : "https://www.facebook.com/" + encodeURIComponent(result.id);
-      await ctx.reply(mode === "reel" ? "✅ تم نشر الـReel وتأكد فيسبوك من اكتمال المعالجة والنشر على صفحة ابن العرب ستور.\n" + link : "✅ تم إرسال الفيديو العادي للنشر على صفحة ابن العرب ستور.\n" + link);
+      await ctx.editMessageText(mode === "reel"
+        ? "⏳ بدأ تجهيز الفيديو كـ Reel في الخلفية. سأرسل لك النتيجة عند الانتهاء..."
+        : "⏳ بدأ رفع الفيديو العادي في الخلفية. سأرسل لك النتيجة عند الانتهاء...");
     } catch (err) {
-      console.warn("Telegram Facebook video publishing failed:", mode, JSON.stringify({
-        code: err.code || err.name || "UNKNOWN",
-        facebookCode: err.facebookCode ?? null,
-        facebookHttpStatus: err.facebookHttpStatus ?? null,
-        videoStatus: err.facebookVideoStatus ?? null,
-        uploadingStatus: err.facebookUploadingStatus ?? null,
-        processingStatus: err.facebookProcessingStatus ?? null,
-        processingProgress: err.facebookProcessingProgress ?? null,
-        publishingStatus: err.facebookPublishingStatus ?? null,
-        processingError: err.facebookProcessingError ?? err.facebookMessage ?? null,
-        statusSnapshot: err.facebookStatusSnapshot ?? null,
-        videoId: err.facebookVideoId ?? null
-      }));
-      const diagnostic = err.facebookProcessingError || err.facebookMessage || (err.facebookCode ? "Meta code: " + err.facebookCode : "");
-      await ctx.reply("تعذر نشر الفيديو: " + String(err.message || "خطأ غير معروف").slice(0, 250) +
-        (diagnostic ? "\nتفاصيل فيسبوك: " + String(diagnostic).slice(0, 250) : ""));
-    } finally {
       facebookPostInFlight = false;
+      throw err;
     }
-  });
+
+    // Keep FFmpeg and Meta processing outside Telegram's webhook request lifecycle.
+    setImmediate(() => {
+      void (async () => {
+        try {
+          let publishPayload = pending;
+          if (mode === "reel") {
+            await ctx.editMessageText("⏳ جارٍ تصحيح الفيديو تلقائياً بصيغة Reel متوافقة...");
+            const normalized = await normalizeFacebookReelVideo(pending.buffer, pending.filename);
+            publishPayload = { ...pending, buffer: normalized.buffer, filename: normalized.filename };
+            console.log("FACEBOOK_REEL_VIDEO_NORMALIZED", JSON.stringify({
+              originalBytes: pending.buffer.length,
+              normalizedBytes: normalized.buffer.length,
+              output: normalized.filename,
+              width: 720,
+              height: 1280,
+              fps: 30
+            }));
+            await ctx.editMessageText("⏳ اكتمل تصحيح الفيديو. جارٍ رفعه ونشره كـ Reel...");
+          }
+          const publish = mode === "reel" ? publishFacebookPageReel : publishFacebookPageVideo;
+          const result = await publish(publishPayload);
+          const link = mode === "reel"
+            ? "https://www.facebook.com/reel/" + encodeURIComponent(result.id)
+            : "https://www.facebook.com/" + encodeURIComponent(result.id);
+          await ctx.reply(mode === "reel" ? "✅ تم نشر الـReel وتأكد فيسبوك من اكتمال المعالجة والنشر على صفحة ابن العرب ستور.\\n" + link : "✅ تم إرسال الفيديو العادي للنشر على صفحة ابن العرب ستور.\\n" + link);
+        } catch (err) {
+          console.warn("Telegram Facebook video publishing failed:", mode, JSON.stringify({
+            code: err.code || err.name || "UNKNOWN",
+            facebookCode: err.facebookCode ?? null,
+            facebookHttpStatus: err.facebookHttpStatus ?? null,
+            videoStatus: err.facebookVideoStatus ?? null,
+            uploadingStatus: err.facebookUploadingStatus ?? null,
+            processingStatus: err.facebookProcessingStatus ?? null,
+            processingProgress: err.facebookProcessingProgress ?? null,
+            publishingStatus: err.facebookPublishingStatus ?? null,
+            processingError: err.facebookProcessingError ?? err.facebookMessage ?? null,
+            statusSnapshot: err.facebookStatusSnapshot ?? null,
+            videoId: err.facebookVideoId ?? null
+          }));
+          const diagnostic = err.facebookProcessingError || err.facebookMessage || (err.facebookCode ? "Meta code: " + err.facebookCode : "");
+          await ctx.reply("تعذر نشر الفيديو: " + String(err.message || "خطأ غير معروف").slice(0, 250) +
+            (diagnostic ? "\\nتفاصيل فيسبوك: " + String(diagnostic).slice(0, 250) : ""));
+        } finally {
+          facebookPostInFlight = false;
+        }
+      })().catch(err => {
+        facebookPostInFlight = false;
+        console.error("FACEBOOK_VIDEO_BACKGROUND_JOB_FAILED", err.stack || err.message || err);
+      });
+    });
 
   bot.on("video", async (ctx) => handleIncomingFacebookVideo(ctx, ctx.message.video?.file_id, ctx.message.caption));
   bot.on("document", async (ctx) => {

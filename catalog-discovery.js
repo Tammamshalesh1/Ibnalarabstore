@@ -347,7 +347,8 @@ function classifySupplierQuantity(product) {
   const type = String(product?.product_type ?? product?.productType ?? "");
   const rawOptions = product?.qty_values ?? product?.qtyValues;
   const range = supplierQuantityRange(product);
-  const namedQuantity = supplierNamedQuantity(product);
+  const productDenomination = classifySupplierDenomination(product);
+  const namedQuantity = productDenomination ? null : supplierNamedQuantity(product);
   if (type === "amount" && range && range.min === 1 && range.max === 1 && namedQuantity !== null) {
     return { classification: "fixed-named-amount", quantity: namedQuantity, range };
   }

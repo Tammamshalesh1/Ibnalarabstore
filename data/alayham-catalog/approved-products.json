@@ -190,9 +190,10 @@
     "3075",
     "3076",
     "3074",
-    "5600"
+    "5600",
+    "1231"
   ],
-  "updatedAt": "2026-12-23T15:49:48.953Z",
+  "updatedAt": "2026-12-23T15:50:06.132Z",
   "products": [
     {
       "id": "5779",
@@ -9039,30 +9040,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي موبايل العالمية"
-    },
-    {
-      "id": "1231",
-      "providerProductId": "1231",
-      "name": "Black Accelerator",
-      "nameAr": "",
-      "category": "JAWAKER مسرعات",
-      "imageUrl": "",
-      "supplierPrice": "809.04270668",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "33",
-      "params": [
-        "User's hands"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 809.04270668,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "JAWAKER"
     },
     {
       "id": "1238",

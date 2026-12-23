@@ -12,7 +12,8 @@ async function get(path) {
   const raw = await response.text();
   let data;
   try { data = raw ? parseSupplierJson(raw) : null; } catch { data = { nonJson: raw.slice(0, 500) }; }
-  console.log(JSON.stringify({ endpoint: path, status: response.status, topLevelKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [], dataSummary: summarize(path, data) }));
+  const responseBodyPreview = response.ok ? undefined : raw.slice(0, 240).replace(/[\\r\\n\\t]+/g, ' ').replace(/(api-token|authorization|token)\\s*[:=]\\s*[^,\\s\"]+/gi, '$1=[REDACTED]');
+  console.log(JSON.stringify({ endpoint: path, status: response.status, topLevelKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [], responseBodyPreview, dataSummary: summarize(path, data) }));
   if (!response.ok) process.exitCode = 1;
 }
 function rowsFrom(data) {

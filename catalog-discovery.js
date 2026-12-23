@@ -31,7 +31,7 @@ function normalizeSupplierAvailability(product) {
     if (value === true || value === 1) { explicitlyAvailable = true; continue; }
     if (value === false || value === 0) return false;
     if (typeof value !== "string" && typeof value !== "number") continue;
-    const normalized = String(value).trim().toLowerCase().replace(/[\\s-]+/g, "_");
+    const normalized = String(value).trim().toLowerCase().replace(/[\s-]+/g, "_");
     if (unavailableValues.has(normalized)) return false;
     if (availableValues.has(normalized)) explicitlyAvailable = true;
   }

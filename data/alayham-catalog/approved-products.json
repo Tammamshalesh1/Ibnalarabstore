@@ -166,9 +166,10 @@
     "4807",
     "4812",
     "5549",
-    "5573"
+    "5573",
+    "3071"
   ],
-  "updatedAt": "2026-12-23T15:37:44.089Z",
+  "updatedAt": "2026-12-23T15:37:50.530Z",
   "products": [
     {
       "id": "5779",
@@ -8681,29 +8682,6 @@
         "max": "10000000"
       },
       "customerPrice": 0.006926712714,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3071",
-      "providerProductId": "3071",
-      "name": "JAWAKER 400000",
-      "nameAr": "",
-      "category": "JAWAKER",
-      "imageUrl": "",
-      "supplierPrice": "103065.58281096",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "406",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 103065.58281096,
       "profitPercent": 0,
       "pricePending": false
     },

@@ -198,9 +198,10 @@
     "6482",
     "6483",
     "4610",
-    "1878"
+    "1878",
+    "5596"
   ],
-  "updatedAt": "2026-12-23T15:58:45.179Z",
+  "updatedAt": "2026-12-23T15:58:56.650Z",
   "products": [
     {
       "id": "5779",
@@ -5204,30 +5205,6 @@
       "qtyValues": {
         "min": "10000",
         "max": "1000000"
-      },
-      "storeCategory": "برامج الدردشة"
-    },
-    {
-      "id": "5596",
-      "providerProductId": "5596",
-      "name": "YAAHLAN CHAT اتوماتيك",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.11494059465517241",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.11494059465517241,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
       },
       "storeCategory": "برامج الدردشة"
     },

@@ -24,6 +24,9 @@ async function get(path) {
       denominationTypeCounts: audit.denominationTypeCounts,
       unknownPackageDenominationTypeCounts: audit.unknownPackageDenominationTypeCounts,
       topCategories: audit.topCategories,
+      categoryCount: audit.categoryCount,
+      samplesPerCategory: audit.samplesPerCategory,
+      categorySamples: audit.categorySamples,
       denominationSamples: audit.denominationSamples.slice(0, 40),
       sampleUnknownPackageRows: audit.samples.slice(0, 35)
     }));

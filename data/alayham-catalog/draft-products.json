@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-23T19:33:03.347Z",
+  "updatedAt": "2026-12-23T22:14:35.859Z",
   "selectedCategories": [
     "YAAHLAN CHAT",
     "FC MOBILE",
@@ -43,7 +43,72 @@
     "قسم ال SYRIATEL",
     "قسم الرصيد العالمي",
     "يوتيوب",
-    "Recharge apps"
+    "Recharge apps",
+    "Chat section"
   ],
-  "products": []
+  "products": [
+    {
+      "id": "6424",
+      "providerProductId": "6424",
+      "name": "Chirp",
+      "nameAr": "",
+      "category": "Recharge apps",
+      "imageUrl": "",
+      "supplierPrice": "0.049901263513002",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "1943",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "5682",
+      "providerProductId": "5682",
+      "name": "Chirp",
+      "nameAr": "",
+      "category": "Chat section",
+      "imageUrl": "",
+      "supplierPrice": "0.00583688631966",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "837",
+      "params": [
+        "USER ID"
+      ],
+      "qtyValues": {
+        "min": "1500",
+        "max": "300000"
+      }
+    },
+    {
+      "id": "3324",
+      "providerProductId": "3324",
+      "name": "Chirp",
+      "nameAr": "",
+      "category": "برامج الدردشة",
+      "imageUrl": "",
+      "supplierPrice": "0.20782729269225003",
+      "basePrice": null,
+      "currency": "TRY",
+      "available": true,
+      "productType": "amount",
+      "parentId": "427",
+      "params": [
+        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
+      ],
+      "qtyValues": {
+        "min": "1000",
+        "max": "300000"
+      }
+    }
+  ]
 }

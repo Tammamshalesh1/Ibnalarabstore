@@ -184,9 +184,10 @@
     "5458",
     "5485",
     "5513",
-    "5610"
+    "5610",
+    "5090"
   ],
-  "updatedAt": "2026-12-23T15:48:12.359Z",
+  "updatedAt": "2026-12-23T15:48:43.812Z",
   "products": [
     {
       "id": "5779",
@@ -9186,27 +9187,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 100.51187226,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "JAWAKER"
-    },
-    {
-      "id": "5090",
-      "providerProductId": "5090",
-      "name": "Black Speed ​​Joker",
-      "nameAr": "",
-      "category": "Jawaker",
-      "imageUrl": "",
-      "supplierPrice": "1239.2141154120002",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "623",
-      "params": [
-        "Enter the player ID"
-      ],
-      "qtyValues": null,
-      "customerPrice": 1239.2141154120002,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "JAWAKER"

@@ -162,7 +162,7 @@ test("prefers a valid priced duplicate over an invalid-price copy", () => {
   ];
   assert.deepEqual(selectCheapestDuplicateProducts(rows).map(item => item.id), ["valid"]);
 });
-\n
+
 test("does not mistake package min/max order constraints for open-amount products", () => {
   assert.equal(classifySupplierQuantity({
     product_type: "package", name: "60 PAYCELL", qty_values: { min: 1, max: 5000 }

@@ -26,8 +26,38 @@ function summarize(path, data) {
     return out;
   }
   const rows = Array.isArray(data) ? data : data && (data.data || data.products || data.result);
-  if (Array.isArray(rows)) return { productCount: rows.length, sampleKeys: rows[0] && typeof rows[0] === 'object' ? Object.keys(rows[0]) : [] };
-  return { shape: data === null ? 'null' : typeof data };
+  if (!Array.isArray(rows)) return { shape: data === null ? 'null' : typeof data };
+  const counts = { availableTrue: 0, availableFalse: 0, availabilityOther: 0, missingPrice: 0 };
+  const categories = new Map();
+  const types = new Map();
+  const currencyKeys = new Set();
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    if (row.available === true) counts.availableTrue++;
+    else if (row.available === false) counts.availableFalse++;
+    else counts.availabilityOther++;
+    if (row.price === undefined || row.price === null || row.price === '') counts.missingPrice++;
+    for (const key of Object.keys(row)) if (/^currency(_code)?$/i.test(key)) currencyKeys.add(key);
+    const category = String(row.category_name ?? '(blank)');
+    categories.set(category, (categories.get(category) || 0) + 1);
+    const type = String(row.product_type ?? '(blank)');
+    types.set(type, (types.get(type) || 0) + 1);
+  }
+  const sampleFields = ['id','name','price','currency','currency_code','available','category_name','product_type','parent_id','base_price'];
+  const sampleRows = rows.slice(0, 3).map(row => {
+    const sample = {};
+    if (row && typeof row === 'object') for (const key of sampleFields) if (Object.hasOwn(row, key)) sample[key] = row[key];
+    return sample;
+  });
+  return {
+    productCount: rows.length,
+    sampleKeys: rows[0] && typeof rows[0] === 'object' ? Object.keys(rows[0]) : [],
+    sampleRows,
+    availabilityCounts: counts,
+    currencyKeys,
+    topCategories: [...categories.entries()].sort((a,b) => b[1]-a[1]).slice(0,15),
+    productTypes: [...types.entries()].sort((a,b) => b[1]-a[1]).slice(0,15)
+  };
 }
 (async () => {
   await get('profile');

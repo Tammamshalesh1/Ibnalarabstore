@@ -66,7 +66,7 @@ test("actual FFmpeg conversion produces a decodable 720x1280 30fps Reel MP4", { 
     assert.match(probe, /720x1280/);
     assert.match(probe, /30 fps/);
     assert.match(probe, /Audio: aac/);
-    assert.match(probe, /48 kHz/);
+    assert.match(probe, /48000 Hz|48 kHz/);
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }

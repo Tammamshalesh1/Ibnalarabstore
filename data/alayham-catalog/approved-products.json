@@ -267,10 +267,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006699074267999999",
+      "supplierPrice": "0.006718361429999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006699074267999999,
+      "customerPrice": 0.006718361429999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -283,7 +283,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1311",
@@ -292,10 +292,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0034372660771875003",
+      "supplierPrice": "0.00344716223671875",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0034372660771875003,
+      "customerPrice": 0.00344716223671875,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -308,7 +308,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4583",
@@ -317,10 +317,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.004459556289",
+      "supplierPrice": "0.004468386298750001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.004459556289,
+      "customerPrice": 0.004468386298750001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -333,7 +333,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5759",
@@ -342,10 +342,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0053982831480000005",
+      "supplierPrice": "0.0054138252300000005",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0053982831480000005,
+      "customerPrice": 0.0054138252300000005,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -358,7 +358,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5744",
@@ -367,10 +367,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.06568995156",
+      "supplierPrice": "0.0658790781",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.06568995156,
+      "customerPrice": 0.0658790781,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -383,7 +383,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1273",
@@ -392,10 +392,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.020363917181399998",
+      "supplierPrice": "0.020192293709499997",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.020363917181399998,
+      "customerPrice": 0.020192293709499997,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -408,7 +408,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5688",
@@ -417,10 +417,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006536475378",
+      "supplierPrice": "0.006555294404999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006536475378,
+      "customerPrice": 0.006555294404999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -433,7 +433,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5720",
@@ -442,10 +442,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006963134865360001",
+      "supplierPrice": "0.006983182278600001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006963134865360001,
+      "customerPrice": 0.006983182278600001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -458,7 +458,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1131",
@@ -467,10 +467,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.04593846407712591",
+      "supplierPrice": "0.046070724530323",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.04593846407712591,
+      "customerPrice": 0.046070724530323,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -483,7 +483,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6103",
@@ -492,10 +492,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0005790559678",
+      "supplierPrice": "0.0005807231155",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0005790559678,
+      "customerPrice": 0.0005807231155,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -508,7 +508,7 @@
         "max": "7000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4585",
@@ -517,10 +517,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0034910410987",
+      "supplierPrice": "0.00350109208075",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0034910410987,
+      "customerPrice": 0.00350109208075,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -533,7 +533,7 @@
         "max": "600000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5702",
@@ -542,10 +542,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006899672106737585",
+      "supplierPrice": "0.00691953680570132",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006899672106737585,
+      "customerPrice": 0.00691953680570132,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -558,7 +558,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5769",
@@ -567,10 +567,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006634034711999999",
+      "supplierPrice": "0.006653134619999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006634034711999999,
+      "customerPrice": 0.006653134619999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -583,7 +583,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4573",
@@ -592,10 +592,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006471757800000001",
+      "supplierPrice": "0.006490390500000001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006471757800000001,
+      "customerPrice": 0.006490390500000001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -608,7 +608,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1315",
@@ -617,10 +617,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.051517091758200004",
+      "supplierPrice": "0.051665413519500006",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.051517091758200004,
+      "customerPrice": 0.051665413519500006,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -633,7 +633,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1303",
@@ -642,10 +642,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.024905969600300004",
+      "supplierPrice": "0.024609521092749997",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.024905969600300004,
+      "customerPrice": 0.024609521092749997,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -658,7 +658,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6083",
@@ -667,10 +667,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0052478496601000004",
+      "supplierPrice": "0.005242298094000001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0052478496601000004,
+      "customerPrice": 0.005242298094000001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -683,7 +683,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1340",
@@ -717,10 +717,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.9472686044795807",
+      "supplierPrice": "0.94180625",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.9472686044795807,
+      "customerPrice": 0.94180625,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -733,7 +733,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5641",
@@ -742,10 +742,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0266131881834",
+      "supplierPrice": "0.0266898096465",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0266131881834,
+      "customerPrice": 0.0266898096465,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -758,7 +758,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5772",
@@ -767,10 +767,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.11056724520000001",
+      "supplierPrice": "0.110885577",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.11056724520000001,
+      "customerPrice": 0.110885577,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -783,7 +783,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5665",
@@ -792,10 +792,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0031023868212",
+      "supplierPrice": "0.0031113188369999998",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0031023868212,
+      "customerPrice": 0.0031113188369999998,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -808,7 +808,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5778",
@@ -817,10 +817,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006373876488",
+      "supplierPrice": "0.00639222738",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006373876488,
+      "customerPrice": 0.00639222738,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -833,7 +833,7 @@
         "max": "6000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6111",
@@ -842,10 +842,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00036673294199999996",
+      "supplierPrice": "0.000367788795",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00036673294199999996,
+      "customerPrice": 0.000367788795,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -858,7 +858,7 @@
         "max": "100000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5654",
@@ -867,10 +867,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0498636596",
+      "supplierPrice": "0.050007221",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0498636596,
+      "customerPrice": 0.050007221,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -883,7 +883,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1387",
@@ -892,10 +892,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0090961790128",
+      "supplierPrice": "0.009122367627999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0090961790128,
+      "customerPrice": 0.009122367627999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -908,7 +908,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6053",
@@ -917,10 +917,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00952786565",
+      "supplierPrice": "0.009555297124999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00952786565,
+      "customerPrice": 0.009555297124999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -933,7 +933,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5301",
@@ -942,10 +942,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.040718142825",
+      "supplierPrice": "0.0408353735625",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.040718142825,
+      "customerPrice": 0.0408353735625,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -958,7 +958,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1278",
@@ -967,10 +967,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0056878594286",
+      "supplierPrice": "0.005654965302249999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0056878594286,
+      "customerPrice": 0.005654965302249999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -983,7 +983,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6079",
@@ -992,10 +992,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.005591518244699999",
+      "supplierPrice": "0.0056076166657499996",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.005591518244699999,
+      "customerPrice": 0.0056076166657499996,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1008,7 +1008,7 @@
         "max": "3000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1428",
@@ -1017,10 +1017,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0023364709211",
+      "supplierPrice": "0.00234319780475",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0023364709211,
+      "customerPrice": 0.00234319780475,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1033,7 +1033,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5293",
@@ -1042,10 +1042,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0007922290155200001",
+      "supplierPrice": "0.0007945099052",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0007922290155200001,
+      "customerPrice": 0.0007945099052,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1058,7 +1058,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5793",
@@ -1067,10 +1067,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.033820569120000005",
+      "supplierPrice": "0.0339179412",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.033820569120000005,
+      "customerPrice": 0.0339179412,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1083,7 +1083,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6085",
@@ -1092,10 +1092,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0008209848707",
+      "supplierPrice": "0.00082334855075",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0008209848707,
+      "customerPrice": 0.00082334855075,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1108,7 +1108,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1295",
@@ -1117,10 +1117,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.049247721052300006",
+      "supplierPrice": "0.04946374497625001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.049247721052300006,
+      "customerPrice": 0.04946374497625001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1133,7 +1133,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1298",
@@ -1142,10 +1142,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.014554699868679506",
+      "supplierPrice": "0.014596603994980886",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.014554699868679506,
+      "customerPrice": 0.014596603994980886,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1158,7 +1158,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6540",
@@ -1167,10 +1167,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0012030278666",
+      "supplierPrice": "0.0012064914785000001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0012030278666,
+      "customerPrice": 0.0012064914785000001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1183,7 +1183,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5292",
@@ -1192,10 +1192,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0041460463104",
+      "supplierPrice": "0.004157983104",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0041460463104,
+      "customerPrice": 0.004157983104,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1208,7 +1208,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5674",
@@ -1217,10 +1217,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.08136448455599998",
+      "supplierPrice": "0.08159873930999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.08136448455599998,
+      "customerPrice": 0.08159873930999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1233,7 +1233,7 @@
         "max": "250000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5800",
@@ -1242,10 +1242,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0019414792835820897",
+      "supplierPrice": "0.0019470689552238806",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0019414792835820897,
+      "customerPrice": 0.0019470689552238806,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1258,7 +1258,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5822",
@@ -1267,10 +1267,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.08064904944",
+      "supplierPrice": "0.0808812444",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.08064904944,
+      "customerPrice": 0.0808812444,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1283,7 +1283,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5658",
@@ -1292,10 +1292,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0009564640588235295",
+      "supplierPrice": "0.0009592177941176471",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0009564640588235295,
+      "customerPrice": 0.0009592177941176471,
       "profitPercent": 0,
       "available": true,
       "productType": "specificPackage",
@@ -1317,7 +1317,7 @@
         "9129000"
       ],
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4586",
@@ -1326,10 +1326,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00045192295450000004",
+      "supplierPrice": "0.00045303571500000003",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00045192295450000004,
+      "customerPrice": 0.00045303571500000003,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1342,7 +1342,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5784",
@@ -1351,10 +1351,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0074221610964705885",
+      "supplierPrice": "0.007443530082352941",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0074221610964705885,
+      "customerPrice": 0.007443530082352941,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1367,7 +1367,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5640",
@@ -1376,10 +1376,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0171026986128",
+      "supplierPrice": "0.017151938627999998",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0171026986128,
+      "customerPrice": 0.017151938627999998,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1392,7 +1392,7 @@
         "max": "4000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6065",
@@ -1401,10 +1401,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.008013844599499999",
+      "supplierPrice": "0.00803691708875",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.008013844599499999,
+      "customerPrice": 0.00803691708875,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1417,7 +1417,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5741",
@@ -1426,10 +1426,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.009625854288",
+      "supplierPrice": "0.00965356788",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.009625854288,
+      "customerPrice": 0.00965356788,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1442,7 +1442,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5775",
@@ -1451,10 +1451,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.7154351159999999",
+      "supplierPrice": "0.7174949099999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.7154351159999999,
+      "customerPrice": 0.7174949099999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1467,7 +1467,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1375",
@@ -1476,10 +1476,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006883460336",
+      "supplierPrice": "0.006971841855",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006883460336,
+      "customerPrice": 0.006971841855,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1492,7 +1492,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1331",
@@ -1501,10 +1501,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.05409715193510762",
+      "supplierPrice": "0.0542529018926943",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.05409715193510762,
+      "customerPrice": 0.0542529018926943,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1517,7 +1517,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5660",
@@ -1526,10 +1526,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.029317561308708898",
+      "supplierPrice": "0.029401968874856813",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.029317561308708898,
+      "customerPrice": 0.029401968874856813,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1542,7 +1542,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1409",
@@ -1551,10 +1551,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.005649142507369565",
+      "supplierPrice": "0.005665406833206522",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.005649142507369565,
+      "customerPrice": 0.005665406833206522,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1567,7 +1567,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5743",
@@ -1576,10 +1576,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "1.1539276064516129",
+      "supplierPrice": "1.1572498548387096",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 1.1539276064516129,
+      "customerPrice": 1.1572498548387096,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1592,7 +1592,7 @@
         "max": "50000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6054",
@@ -1601,10 +1601,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0022607309629",
+      "supplierPrice": "0.00226723978525",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0022607309629,
+      "customerPrice": 0.00226723978525,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1617,7 +1617,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5278",
@@ -1626,10 +1626,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00038154393000000005",
+      "supplierPrice": "0.000382642425",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00038154393000000005,
+      "customerPrice": 0.000382642425,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1642,7 +1642,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1389",
@@ -1651,10 +1651,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0005190118408444445",
+      "supplierPrice": "0.0005223167766666666",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0005190118408444445,
+      "customerPrice": 0.0005223167766666666,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1667,7 +1667,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5728",
@@ -1676,10 +1676,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.06699074267999999",
+      "supplierPrice": "0.0671836143",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.06699074267999999,
+      "customerPrice": 0.0671836143,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1692,7 +1692,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6062",
@@ -1701,10 +1701,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "5.547680940000001e-5",
+      "supplierPrice": "5.5636531500000005e-5",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00005547680940000001,
+      "customerPrice": 0.000055636531500000005,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1717,7 +1717,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5805",
@@ -1726,10 +1726,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0057944331709090914",
+      "supplierPrice": "0.0058111158",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0057944331709090914,
+      "customerPrice": 0.0058111158,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1742,7 +1742,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5832",
@@ -1751,10 +1751,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.03397277879671263",
+      "supplierPrice": "0.03407058910035",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.03397277879671263,
+      "customerPrice": 0.03407058910035,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1767,7 +1767,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5711",
@@ -1776,10 +1776,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.03609338001772866",
+      "supplierPrice": "0.03619729569916166",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.03609338001772866,
+      "customerPrice": 0.03619729569916166,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1792,7 +1792,7 @@
         "max": "400000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "861",
@@ -1801,10 +1801,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.841655375333",
+      "supplierPrice": "0.8440785673925",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.841655375333,
+      "customerPrice": 0.8440785673925,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1817,7 +1817,7 @@
         "max": "250000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4581",
@@ -1826,10 +1826,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0026938504022",
+      "supplierPrice": "0.0027016062095",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0026938504022,
+      "customerPrice": 0.0027016062095,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1842,7 +1842,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1024",
@@ -1851,10 +1851,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0445832204",
+      "supplierPrice": "0.044711579",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0445832204,
+      "customerPrice": 0.044711579,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1867,7 +1867,7 @@
         "max": "200000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5717",
@@ -1876,10 +1876,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "1.87444000392",
+      "supplierPrice": "1.8798366642",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 1.87444000392,
+      "customerPrice": 1.8798366642,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1892,7 +1892,7 @@
         "max": "5000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1403",
@@ -1901,10 +1901,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "2.4723084930499235",
+      "supplierPrice": "2.47942646375928",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 2.4723084930499235,
+      "customerPrice": 2.47942646375928,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1917,7 +1917,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1416",
@@ -1926,10 +1926,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.005672876719",
+      "supplierPrice": "0.0056892093775",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.005672876719,
+      "customerPrice": 0.0056892093775,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1942,7 +1942,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1364",
@@ -1951,10 +1951,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.005719346321619047",
+      "supplierPrice": "0.005735812769761904",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.005719346321619047,
+      "customerPrice": 0.005735812769761904,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1967,7 +1967,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1285",
@@ -1976,10 +1976,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.05702725906425533",
+      "supplierPrice": "0.057191445030851065",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.05702725906425533,
+      "customerPrice": 0.057191445030851065,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -1992,7 +1992,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1289",
@@ -2001,10 +2001,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.005551532534973595",
+      "supplierPrice": "0.005567515834018624",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.005551532534973595,
+      "customerPrice": 0.005567515834018624,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2017,7 +2017,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5788",
@@ -2026,10 +2026,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.008373842834999999",
+      "supplierPrice": "0.0083979517875",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.008373842834999999,
+      "customerPrice": 0.0083979517875,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2042,7 +2042,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1221",
@@ -2051,10 +2051,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.4141301964569999",
+      "supplierPrice": "0.4159377515425",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.4141301964569999,
+      "customerPrice": 0.4159377515425,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2067,7 +2067,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1371",
@@ -2076,10 +2076,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.004404573179199999",
+      "supplierPrice": "0.004417254291999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.004404573179199999,
+      "customerPrice": 0.004417254291999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2092,7 +2092,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1433",
@@ -2101,10 +2101,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006471757800000001",
+      "supplierPrice": "0.006490390500000001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006471757800000001,
+      "customerPrice": 0.006490390500000001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2117,7 +2117,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5786",
@@ -2126,10 +2126,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.005662926858620691",
+      "supplierPrice": "0.005679230870689655",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.005662926858620691,
+      "customerPrice": 0.005679230870689655,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2142,7 +2142,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5735",
@@ -2151,10 +2151,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.7739707164",
+      "supplierPrice": "0.776199039",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.7739707164,
+      "customerPrice": 0.776199039,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2167,7 +2167,7 @@
         "max": "50000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5764",
@@ -2176,10 +2176,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006709343671578947",
+      "supplierPrice": "0.0067286604",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006709343671578947,
+      "customerPrice": 0.0067286604,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2192,7 +2192,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4572",
@@ -2201,10 +2201,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0010680171249000002",
+      "supplierPrice": "0.00107109203025",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0010680171249000002,
+      "customerPrice": 0.00107109203025,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2217,7 +2217,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5780",
@@ -2226,10 +2226,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.07226617333333334",
+      "supplierPrice": "0.07247423333333333",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.07226617333333334,
+      "customerPrice": 0.07247423333333333,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2242,7 +2242,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6070",
@@ -2251,10 +2251,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0007321371881199999",
+      "supplierPrice": "0.00072877828705",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0007321371881199999,
+      "customerPrice": 0.00072877828705,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2267,7 +2267,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5681",
@@ -2276,10 +2276,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.06747853935",
+      "supplierPrice": "0.067672815375",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.06747853935,
+      "customerPrice": 0.067672815375,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2292,7 +2292,7 @@
         "max": "100000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5155",
@@ -2301,10 +2301,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0076142699014999995",
+      "supplierPrice": "0.0076361919837499995",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0076142699014999995,
+      "customerPrice": 0.0076361919837499995,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2317,7 +2317,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5760",
@@ -2326,10 +2326,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.048659223377777776",
+      "supplierPrice": "0.04879931711111111",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.048659223377777776,
+      "customerPrice": 0.04879931711111111,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2342,7 +2342,7 @@
         "max": "1300000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5645",
@@ -2351,10 +2351,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.022697622506618182",
+      "supplierPrice": "0.022762970748",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.022697622506618182,
+      "customerPrice": 0.022762970748,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2367,7 +2367,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6538",
@@ -2376,10 +2376,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0033143395723",
+      "supplierPrice": "0.0033238818167499995",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0033143395723,
+      "customerPrice": 0.0033238818167499995,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2392,7 +2392,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5626",
@@ -2401,10 +2401,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.6796633602",
+      "supplierPrice": "0.6816201645",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.6796633602,
+      "customerPrice": 0.6816201645,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2417,7 +2417,7 @@
         "max": "30000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5782",
@@ -2426,10 +2426,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.05886079818000001",
+      "supplierPrice": "0.059030263050000004",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.05886079818000001,
+      "customerPrice": 0.059030263050000004,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2442,7 +2442,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6077",
@@ -2451,10 +2451,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.012060678755500001",
+      "supplierPrice": "0.012095402398750002",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.012060678755500001,
+      "customerPrice": 0.012095402398750002,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2467,7 +2467,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5771",
@@ -2476,10 +2476,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0032847384652444447",
+      "supplierPrice": "0.003294195485777778",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0032847384652444447,
+      "customerPrice": 0.003294195485777778,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2492,7 +2492,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1305",
@@ -2501,10 +2501,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.009270120472233332",
+      "supplierPrice": "0.009310344979833334",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.009270120472233332,
+      "customerPrice": 0.009310344979833334,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2517,7 +2517,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5663",
@@ -2526,10 +2526,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.017517320416",
+      "supplierPrice": "0.01756775416",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.017517320416,
+      "customerPrice": 0.01756775416,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2542,7 +2542,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5725",
@@ -2551,10 +2551,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.010674640145692815",
+      "supplierPrice": "0.010705373274711124",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.010674640145692815,
+      "customerPrice": 0.010705373274711124,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2567,7 +2567,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1164",
@@ -2576,10 +2576,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0121645059279",
+      "supplierPrice": "0.01217549360225",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0121645059279,
+      "customerPrice": 0.01217549360225,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2592,7 +2592,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5773",
@@ -2601,10 +2601,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0023650747636363638",
+      "supplierPrice": "0.002371884",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0023650747636363638,
+      "customerPrice": 0.002371884,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2617,7 +2617,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1276",
@@ -2626,10 +2626,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.012230280667000002",
+      "supplierPrice": "0.012265492607500001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.012230280667000002,
+      "customerPrice": 0.012265492607500001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2642,7 +2642,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5657",
@@ -2651,10 +2651,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0785759135925",
+      "supplierPrice": "0.07880213983124999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0785759135925,
+      "customerPrice": 0.07880213983124999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2667,7 +2667,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1245",
@@ -2676,10 +2676,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.9660285065055555",
+      "supplierPrice": "0.9688097785972222",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.9660285065055555,
+      "customerPrice": 0.9688097785972222,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2692,7 +2692,7 @@
         "max": "50000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5705",
@@ -2701,10 +2701,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00775883644517647",
+      "supplierPrice": "0.0077811747458823525",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00775883644517647,
+      "customerPrice": 0.0077811747458823525,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2717,7 +2717,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1336",
@@ -2726,10 +2726,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.009483546968314816",
+      "supplierPrice": "0.009510850846342593",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.009483546968314816,
+      "customerPrice": 0.009510850846342593,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2742,7 +2742,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6092",
@@ -2751,10 +2751,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.010069513140500001",
+      "supplierPrice": "0.010098504061250001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.010069513140500001,
+      "customerPrice": 0.010098504061250001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2767,7 +2767,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5828",
@@ -2776,10 +2776,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.13442197583465818",
+      "supplierPrice": "0.13480898728139903",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.13442197583465818,
+      "customerPrice": 0.13480898728139903,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2792,7 +2792,7 @@
         "max": "89999"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5754",
@@ -2801,10 +2801,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.04943006256",
+      "supplierPrice": "0.049572375599999996",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.04943006256,
+      "customerPrice": 0.049572375599999996,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2817,7 +2817,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5833",
@@ -2826,10 +2826,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.01163865684177216",
+      "supplierPrice": "0.011672165450721599",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.01163865684177216,
+      "customerPrice": 0.011672165450721599,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2842,7 +2842,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1407",
@@ -2851,10 +2851,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.013043033949031108",
+      "supplierPrice": "0.013080585870189546",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.013043033949031108,
+      "customerPrice": 0.013080585870189546,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2867,7 +2867,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5644",
@@ -2876,10 +2876,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.06812249534999999",
+      "supplierPrice": "0.06831862537499998",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.06812249534999999,
+      "customerPrice": 0.06831862537499998,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2892,7 +2892,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4584",
@@ -2901,10 +2901,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0553302879448",
+      "supplierPrice": "0.055988993071000005",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0553302879448,
+      "customerPrice": 0.055988993071000005,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2917,7 +2917,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1374",
@@ -2926,10 +2926,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.013731466552788911",
+      "supplierPrice": "0.013771000525589647",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.013731466552788911,
+      "customerPrice": 0.013771000525589647,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2942,7 +2942,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5787",
@@ -2951,10 +2951,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.016830595004999997",
+      "supplierPrice": "0.016879051612499998",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.016830595004999997,
+      "customerPrice": 0.016879051612499998,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2967,7 +2967,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6052",
@@ -2976,10 +2976,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0095734792",
+      "supplierPrice": "0.009601042",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0095734792,
+      "customerPrice": 0.009601042,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -2992,7 +2992,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5154",
@@ -3001,10 +3001,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0034373244357000002",
+      "supplierPrice": "0.00344722076325",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0034373244357000002,
+      "customerPrice": 0.00344722076325,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3017,7 +3017,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1390",
@@ -3026,10 +3026,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.007075788528",
+      "supplierPrice": "0.0070961602799999995",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.007075788528,
+      "customerPrice": 0.0070961602799999995,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3042,7 +3042,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1319",
@@ -3051,10 +3051,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.017639546842333334",
+      "supplierPrice": "0.017690332485833335",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.017639546842333334,
+      "customerPrice": 0.017690332485833335,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3067,7 +3067,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1380",
@@ -3076,10 +3076,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.09357485625",
+      "supplierPrice": "0.09384426562499999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.09357485625,
+      "customerPrice": 0.09384426562499999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3092,7 +3092,7 @@
         "max": "200000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1297",
@@ -3101,10 +3101,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.006484675737589895",
+      "supplierPrice": "0.006503345629348791",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.006484675737589895,
+      "customerPrice": 0.006503345629348791,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3117,7 +3117,7 @@
         "max": "8400000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6095",
@@ -3126,10 +3126,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0020547884678000002",
+      "supplierPrice": "0.00205259945",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0020547884678000002,
+      "customerPrice": 0.00205259945,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3142,7 +3142,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5723",
@@ -3151,10 +3151,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0069852483144",
+      "supplierPrice": "0.007005359394",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0069852483144,
+      "customerPrice": 0.007005359394,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3167,7 +3167,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6094",
@@ -3176,10 +3176,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0011627859829",
+      "supplierPrice": "0.00116613373525",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0011627859829,
+      "customerPrice": 0.00116613373525,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3192,7 +3192,7 @@
         "max": "20000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5668",
@@ -3201,10 +3201,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00045527689199999997",
+      "supplierPrice": "0.00045658767",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00045527689199999997,
+      "customerPrice": 0.00045658767,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3217,7 +3217,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5680",
@@ -3226,10 +3226,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.010292029134934298",
+      "supplierPrice": "0.010321660696743128",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.010292029134934298,
+      "customerPrice": 0.010321660696743128,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3242,7 +3242,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5698",
@@ -3251,10 +3251,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0065202959835",
+      "supplierPrice": "0.00653906842875",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0065202959835,
+      "customerPrice": 0.00653906842875,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3267,7 +3267,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1382",
@@ -3276,10 +3276,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.639984938",
+      "supplierPrice": "0.641827505",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.639984938,
+      "customerPrice": 0.641827505,
       "profitPercent": 0,
       "available": true,
       "productType": "specificPackage",
@@ -3295,7 +3295,7 @@
         "6153"
       ],
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1300",
@@ -3304,10 +3304,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.007653573095492308",
+      "supplierPrice": "0.00767560833473077",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.007653573095492308,
+      "customerPrice": 0.00767560833473077,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3320,7 +3320,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1099",
@@ -3329,10 +3329,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.038359090775453276",
+      "supplierPrice": "0.03834589908995816",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.038359090775453276,
+      "customerPrice": 0.03834589908995816,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3345,7 +3345,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4578",
@@ -3354,10 +3354,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.004350942377",
+      "supplierPrice": "0.0043634690825",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.004350942377,
+      "customerPrice": 0.0043634690825,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3370,7 +3370,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6051",
@@ -3379,10 +3379,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0012883520366000001",
+      "supplierPrice": "0.0012920613035",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0012883520366000001,
+      "customerPrice": 0.0012920613035,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3395,7 +3395,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5151",
@@ -3404,10 +3404,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.060403072800000006",
+      "supplierPrice": "0.060576978000000004",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.060403072800000006,
+      "customerPrice": 0.060576978000000004,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3420,7 +3420,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1261",
@@ -3429,10 +3429,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0563738132765",
+      "supplierPrice": "0.05653611792125",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0563738132765,
+      "customerPrice": 0.05653611792125,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3445,7 +3445,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5795",
@@ -3454,10 +3454,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00585356004",
+      "supplierPrice": "0.0058704129",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00585356004,
+      "customerPrice": 0.0058704129,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3470,7 +3470,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4576",
@@ -3479,10 +3479,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.004368436515",
+      "supplierPrice": "0.0043810135875",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.004368436515,
+      "customerPrice": 0.0043810135875,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3495,7 +3495,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1383",
@@ -3504,10 +3504,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.04334906722678572",
+      "supplierPrice": "0.04347387260267858",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.04334906722678572,
+      "customerPrice": 0.04347387260267858,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3520,7 +3520,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1354",
@@ -3529,10 +3529,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0125839735",
+      "supplierPrice": "0.01262020375",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0125839735,
+      "customerPrice": 0.01262020375,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3545,7 +3545,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1304",
@@ -3554,10 +3554,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00552349448927",
+      "supplierPrice": "0.005539397064575",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00552349448927,
+      "customerPrice": 0.005539397064575,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3570,7 +3570,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5150",
@@ -3579,10 +3579,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0013562142664000003",
+      "supplierPrice": "0.0013601189140000003",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0013562142664000003,
+      "customerPrice": 0.0013601189140000003,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3595,7 +3595,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4607",
@@ -3604,10 +3604,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "64.3956",
+      "supplierPrice": "64.581",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 64.3956,
+      "customerPrice": 64.581,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3620,7 +3620,7 @@
         "max": "1000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6104",
@@ -3629,10 +3629,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0008131178749",
+      "supplierPrice": "0.00081545890525",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0008131178749,
+      "customerPrice": 0.00081545890525,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3645,7 +3645,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6076",
@@ -3654,10 +3654,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0008831411137099999",
+      "supplierPrice": "0.0008814235531749999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0008831411137099999,
+      "customerPrice": 0.0008814235531749999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3670,7 +3670,7 @@
         "max": "20000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5283",
@@ -3679,10 +3679,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0014661536545",
+      "supplierPrice": "0.0014703748262499998",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0014661536545,
+      "customerPrice": 0.0014703748262499998,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3695,7 +3695,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5734",
@@ -3704,10 +3704,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.012396539373600001",
+      "supplierPrice": "0.012432229986",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.012396539373600001,
+      "customerPrice": 0.012432229986,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3720,7 +3720,7 @@
         "max": "2500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4574",
@@ -3729,10 +3729,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.05662072210580001",
+      "supplierPrice": "0.05656084168075",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.05662072210580001,
+      "customerPrice": 0.05656084168075,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3745,7 +3745,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5684",
@@ -3754,10 +3754,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0074795489400000005",
+      "supplierPrice": "0.00750108315",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0074795489400000005,
+      "customerPrice": 0.00750108315,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3770,7 +3770,7 @@
         "max": "2500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5149",
@@ -3779,10 +3779,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0387682386907",
+      "supplierPrice": "0.038879855500749995",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0387682386907,
+      "customerPrice": 0.038879855500749995,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3795,7 +3795,7 @@
         "max": "6000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5758",
@@ -3804,10 +3804,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.007544588496",
+      "supplierPrice": "0.00756630996",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.007544588496,
+      "customerPrice": 0.00756630996,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3820,7 +3820,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1347",
@@ -3829,10 +3829,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0005077925770599999",
+      "supplierPrice": "0.0005092545518499999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0005077925770599999,
+      "customerPrice": 0.0005092545518499999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3845,7 +3845,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4577",
@@ -3854,10 +3854,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.06741414375000002",
+      "supplierPrice": "0.067608234375",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.06741414375000002,
+      "customerPrice": 0.067608234375,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3870,7 +3870,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5712",
@@ -3879,10 +3879,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0065703089550311995",
+      "supplierPrice": "0.006589225391562",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0065703089550311995,
+      "customerPrice": 0.006589225391562,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3895,7 +3895,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5279",
@@ -3904,10 +3904,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0086547364422",
+      "supplierPrice": "0.0086796541095",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0086547364422,
+      "customerPrice": 0.0086796541095,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3920,7 +3920,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6093",
@@ -3954,10 +3954,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0065039556",
+      "supplierPrice": "0.006522681",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0065039556,
+      "customerPrice": 0.006522681,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3970,7 +3970,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5818",
@@ -3979,10 +3979,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.025765670261538455",
+      "supplierPrice": "0.025839851653846148",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.025765670261538455,
+      "customerPrice": 0.025839851653846148,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -3995,7 +3995,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5671",
@@ -4004,10 +4004,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.06438916044000001",
+      "supplierPrice": "0.0645745419",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.06438916044000001,
+      "customerPrice": 0.0645745419,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4020,7 +4020,7 @@
         "max": "250000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1391",
@@ -4029,10 +4029,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00675928308074",
+      "supplierPrice": "0.00677874358865",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00675928308074,
+      "customerPrice": 0.00677874358865,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4045,7 +4045,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4568",
@@ -4054,10 +4054,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0008800463684999999",
+      "supplierPrice": "0.0008825800912499998",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0008800463684999999,
+      "customerPrice": 0.0008825800912499998,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4070,7 +4070,7 @@
         "max": "1750000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6545",
@@ -4079,10 +4079,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0009748313254000001",
+      "supplierPrice": "0.000967961555",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0009748313254000001,
+      "customerPrice": 0.000967961555,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4095,7 +4095,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1345",
@@ -4104,10 +4104,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.007953232241",
+      "supplierPrice": "0.007956314619",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.007953232241,
+      "customerPrice": 0.007956314619,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4120,7 +4120,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1040",
@@ -4129,10 +4129,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.09331447042086208",
+      "supplierPrice": "0.09324623257456896",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.09331447042086208,
+      "customerPrice": 0.09324623257456896,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4145,7 +4145,7 @@
         "max": "600000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1427",
@@ -4154,10 +4154,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0059437621767",
+      "supplierPrice": "0.0059608747357500005",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0059437621767,
+      "customerPrice": 0.0059608747357500005,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4170,7 +4170,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1377",
@@ -4179,10 +4179,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.004485711635199999",
+      "supplierPrice": "0.0044177817034999995",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.004485711635199999,
+      "customerPrice": 0.0044177817034999995,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4195,7 +4195,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5694",
@@ -4204,10 +4204,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.08412911949971874",
+      "supplierPrice": "0.08437133385528414",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.08412911949971874,
+      "customerPrice": 0.08437133385528414,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4220,7 +4220,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "4588",
@@ -4229,10 +4229,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0052643403",
+      "supplierPrice": "0.00527949675",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0052643403,
+      "customerPrice": 0.00527949675,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4243,7 +4243,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1350",
@@ -4252,10 +4252,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0044249651192",
+      "supplierPrice": "0.0043564943344999996",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0044249651192,
+      "customerPrice": 0.0043564943344999996,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4268,7 +4268,7 @@
         "max": "250000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5785",
@@ -4277,10 +4277,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0630623534976",
+      "supplierPrice": "0.063243914976",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0630623534976,
+      "customerPrice": 0.063243914976,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4293,7 +4293,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5652",
@@ -4302,10 +4302,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.682915338",
+      "supplierPrice": "0.684881505",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.682915338,
+      "customerPrice": 0.684881505,
       "profitPercent": 0,
       "available": true,
       "productType": "specificPackage",
@@ -4321,7 +4321,7 @@
         "7189"
       ],
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1292",
@@ -4330,10 +4330,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.007428322240199999",
+      "supplierPrice": "0.0074862187565",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.007428322240199999,
+      "customerPrice": 0.0074862187565,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4346,7 +4346,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1309",
@@ -4355,10 +4355,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.369437181559",
+      "supplierPrice": "0.3667832150125",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.369437181559,
+      "customerPrice": 0.3667832150125,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4371,7 +4371,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5721",
@@ -4380,10 +4380,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.022115617702695375",
+      "supplierPrice": "0.022179290306445935",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.022115617702695375,
+      "customerPrice": 0.022179290306445935,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4396,7 +4396,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1328",
@@ -4405,10 +4405,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.06610593450941177",
+      "supplierPrice": "0.06629625869705882",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.06610593450941177,
+      "customerPrice": 0.06629625869705882,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4421,7 +4421,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1320",
@@ -4430,10 +4430,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.005453022554355644",
+      "supplierPrice": "0.005476843584553516",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.005453022554355644,
+      "customerPrice": 0.005476843584553516,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4446,7 +4446,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6544",
@@ -4455,10 +4455,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0005514869848571429",
+      "supplierPrice": "0.0005530747592857142",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0005514869848571429,
+      "customerPrice": 0.0005530747592857142,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4471,7 +4471,7 @@
         "max": "7000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1294",
@@ -4480,10 +4480,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0023261032294999997",
+      "supplierPrice": "0.0023328002637499996",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0023261032294999997,
+      "customerPrice": 0.0023328002637499996,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4496,7 +4496,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5576",
@@ -4505,10 +4505,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0007823707646666666",
+      "supplierPrice": "0.0007846232716666666",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0007823707646666666,
+      "customerPrice": 0.0007846232716666666,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4521,7 +4521,7 @@
         "max": "100000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1339",
@@ -4530,10 +4530,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.2952438600142857",
+      "supplierPrice": "0.2960938903214286",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.2952438600142857,
+      "customerPrice": 0.2960938903214286,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4546,7 +4546,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6102",
@@ -4555,10 +4555,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0057084713869000004",
+      "supplierPrice": "0.005724906525250001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0057084713869000004,
+      "customerPrice": 0.005724906525250001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4571,7 +4571,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6539",
@@ -4580,10 +4580,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.413324983142",
+      "supplierPrice": "0.414514978295",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.413324983142,
+      "customerPrice": 0.414514978295,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4596,7 +4596,7 @@
         "max": "100000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1367",
@@ -4605,10 +4605,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0015958772325260638",
+      "supplierPrice": "0.0016004718886657742",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0015958772325260638,
+      "customerPrice": 0.0016004718886657742,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4621,7 +4621,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6543",
@@ -4630,10 +4630,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0009833565873333333",
+      "supplierPrice": "0.0009861877483333334",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0009833565873333333,
+      "customerPrice": 0.0009861877483333334,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4646,7 +4646,7 @@
         "max": "3000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6084",
@@ -4655,10 +4655,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0010755621427",
+      "supplierPrice": "0.00107865877075",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0010755621427,
+      "customerPrice": 0.00107865877075,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4671,7 +4671,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5147",
@@ -4680,10 +4680,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00196102579105",
+      "supplierPrice": "0.0019445419826249997",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00196102579105,
+      "customerPrice": 0.0019445419826249997,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4696,7 +4696,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1348",
@@ -4705,10 +4705,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.7963589200000001",
+      "supplierPrice": "0.7986517000000001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.7963589200000001,
+      "customerPrice": 0.7986517000000001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4721,7 +4721,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5797",
@@ -4730,10 +4730,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0019826902149375",
+      "supplierPrice": "0.0019883985360937503",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0019826902149375,
+      "customerPrice": 0.0019883985360937503,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4746,7 +4746,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5295",
@@ -4755,10 +4755,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0008560536412",
+      "supplierPrice": "0.000858518287",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0008560536412,
+      "customerPrice": 0.000858518287,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4771,7 +4771,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5768",
@@ -4780,10 +4780,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00544104063388889",
+      "supplierPrice": "0.005456705818055556",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00544104063388889,
+      "customerPrice": 0.005456705818055556,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4796,7 +4796,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5835",
@@ -4805,10 +4805,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.007262750420000001",
+      "supplierPrice": "0.007283660450000001",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.007262750420000001,
+      "customerPrice": 0.007283660450000001,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4821,7 +4821,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5290",
@@ -4830,10 +4830,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0016367536978",
+      "supplierPrice": "0.00160960069875",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0016367536978,
+      "customerPrice": 0.00160960069875,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4846,7 +4846,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5783",
@@ -4855,10 +4855,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00211378557",
+      "supplierPrice": "0.0021198713249999997",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00211378557,
+      "customerPrice": 0.0021198713249999997,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4871,7 +4871,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6063",
@@ -4880,10 +4880,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0029186339766",
+      "supplierPrice": "0.0029270369534999995",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0029186339766,
+      "customerPrice": 0.0029270369534999995,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4896,7 +4896,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5792",
@@ -4905,10 +4905,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0980540768945808",
+      "supplierPrice": "0.098336382298308",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0980540768945808,
+      "customerPrice": 0.098336382298308,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4921,7 +4921,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1335",
@@ -4930,10 +4930,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00107876475054",
+      "supplierPrice": "0.00108187059915",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00107876475054,
+      "customerPrice": 0.00108187059915,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4946,7 +4946,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1423",
@@ -4955,10 +4955,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0156478195546",
+      "supplierPrice": "0.0156928708585",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0156478195546,
+      "customerPrice": 0.0156928708585,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4971,7 +4971,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1372",
@@ -4980,10 +4980,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.05425490289",
+      "supplierPrice": "0.05516831925",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.05425490289,
+      "customerPrice": 0.05516831925,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4996,7 +4996,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5297",
@@ -5005,10 +5005,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0043632473029",
+      "supplierPrice": "0.00437580943525",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0043632473029,
+      "customerPrice": 0.00437580943525,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5021,7 +5021,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6091",
@@ -5030,10 +5030,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.012416544940000001",
+      "supplierPrice": "0.012452293150000002",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.012416544940000001,
+      "customerPrice": 0.012452293150000002,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5046,7 +5046,7 @@
         "max": "3000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1361",
@@ -5055,10 +5055,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00011625123016",
+      "supplierPrice": "0.00011589598624999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00011625123016,
+      "customerPrice": 0.00011589598624999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5071,7 +5071,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1187",
@@ -5080,10 +5080,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0057630638300600005",
+      "supplierPrice": "0.00577965614435",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0057630638300600005,
+      "customerPrice": 0.00577965614435,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5096,7 +5096,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6541",
@@ -5105,10 +5105,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.005551544676",
+      "supplierPrice": "0.0055675280099999995",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.005551544676,
+      "customerPrice": 0.0055675280099999995,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5121,7 +5121,7 @@
         "max": "1500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5714",
@@ -5130,10 +5130,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.07299172571359999",
+      "supplierPrice": "0.07320187463599999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.07299172571359999,
+      "customerPrice": 0.07320187463599999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5146,7 +5146,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5740",
@@ -5155,10 +5155,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.009886012512000001",
+      "supplierPrice": "0.00991447512",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.009886012512000001,
+      "customerPrice": 0.00991447512,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5171,7 +5171,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6082",
@@ -5180,10 +5180,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.004443940356",
+      "supplierPrice": "0.00445673481",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.004443940356,
+      "customerPrice": 0.00445673481,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5196,7 +5196,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5799",
@@ -5205,10 +5205,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.00031869382440000003",
+      "supplierPrice": "0.000319611369",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.00031869382440000003,
+      "customerPrice": 0.000319611369,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5221,7 +5221,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6536",
@@ -5230,10 +5230,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0014203254525",
+      "supplierPrice": "0.00142441468125",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0014203254525,
+      "customerPrice": 0.00142441468125,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5246,7 +5246,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "943",
@@ -5255,10 +5255,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.10948325260000001",
+      "supplierPrice": "0.1097984635",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.10948325260000001,
+      "customerPrice": 0.1097984635,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5271,7 +5271,7 @@
         "max": "300000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5820",
@@ -5280,10 +5280,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.001218013503272727",
+      "supplierPrice": "0.0012215202599999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.001218013503272727,
+      "customerPrice": 0.0012215202599999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5296,7 +5296,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5715",
@@ -5305,10 +5305,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.07024272048",
+      "supplierPrice": "0.0704449548",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.07024272048,
+      "customerPrice": 0.0704449548,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5321,7 +5321,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1281",
@@ -5330,10 +5330,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0054416857824",
+      "supplierPrice": "0.00543840368225",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0054416857824,
+      "customerPrice": 0.00543840368225,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5346,7 +5346,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5280",
@@ -5355,10 +5355,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0022226248666",
+      "supplierPrice": "0.0022290239785",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0022226248666,
+      "customerPrice": 0.0022290239785,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5371,7 +5371,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6060",
@@ -5380,10 +5380,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0031932919432",
+      "supplierPrice": "0.003202485682",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0031932919432,
+      "customerPrice": 0.003202485682,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5396,7 +5396,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5683",
@@ -5405,10 +5405,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.011382508956795122",
+      "supplierPrice": "0.011415280095826201",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.011382508956795122,
+      "customerPrice": 0.011415280095826201,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5421,7 +5421,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1301",
@@ -5430,10 +5430,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0009660037619000001",
+      "supplierPrice": "0.0009763463214999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0009660037619000001,
+      "customerPrice": 0.0009763463214999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5446,7 +5446,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6059",
@@ -5455,10 +5455,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.011111568106",
+      "supplierPrice": "0.011143559185",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.011111568106,
+      "customerPrice": 0.011143559185,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5471,7 +5471,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1299",
@@ -5480,10 +5480,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.04161600754750664",
+      "supplierPrice": "0.041648699964766396",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.04161600754750664,
+      "customerPrice": 0.041648699964766396,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5496,7 +5496,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6081",
@@ -5505,10 +5505,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.002080031543",
+      "supplierPrice": "0.0020860201175000002",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.002080031543,
+      "customerPrice": 0.0020860201175000002,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5521,7 +5521,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5753",
@@ -5530,10 +5530,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0033495371339999996",
+      "supplierPrice": "0.0033591807149999996",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0033495371339999996,
+      "customerPrice": 0.0033591807149999996,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5546,7 +5546,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6107",
@@ -5555,10 +5555,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0005431124904",
+      "supplierPrice": "0.000544676154",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0005431124904,
+      "customerPrice": 0.000544676154,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5571,7 +5571,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5298",
@@ -5580,10 +5580,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0021661499254",
+      "supplierPrice": "0.00216518566",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0021661499254,
+      "customerPrice": 0.00216518566,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5596,7 +5596,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6100",
@@ -5605,10 +5605,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0008105366846",
+      "supplierPrice": "0.0008128702834999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0008105366846,
+      "customerPrice": 0.0008128702834999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5621,7 +5621,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6414",

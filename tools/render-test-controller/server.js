@@ -140,7 +140,7 @@ async function runOneShotLiveCheck() {
     console.log('[one-shot] target deployment finished with status: ' + finalStatus);
     if (finalStatus !== 'live') throw new Error('Read-only check build did not go live; status=' + finalStatus);
   } catch (error) {
-    console.error('[one-shot] live check orchestration failed:', error.message);
+    console.error('[one-shot] live check orchestration failed:', error.message, JSON.stringify(error.details || {}));
   } finally {
     if (patched) {
       try {
@@ -157,7 +157,7 @@ async function runOneShotLiveCheck() {
       const deployment = await disableAutoRun();
       console.log('[one-shot] auto-run disabled; controller self-deploy queued:', deployment && deployment.id ? deployment.id : 'accepted');
     } catch (disableError) {
-      console.error('[one-shot] could not disable one-shot flag automatically:', disableError.message);
+      console.error('[one-shot] could not disable one-shot flag automatically:', disableError.message, JSON.stringify(disableError.details || {}));
     }
   }
 }

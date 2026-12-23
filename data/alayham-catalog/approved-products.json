@@ -20,7 +20,6 @@
     "LORDS MOBILE",
     "LUDO DIAMONDS",
     "mobile legends",
-    "Monthly Internet Packages - Syriatel",
     "PUBG Global",
     "PUBG GLOBAL",
     "PUBG MANUAL",
@@ -193,9 +192,14 @@
     "1231",
     "1218",
     "5089",
-    "4609"
+    "4609",
+    "6479",
+    "6480",
+    "6481",
+    "6482",
+    "6483"
   ],
-  "updatedAt": "2026-12-23T15:51:18.399Z",
+  "updatedAt": "2026-12-23T15:51:28.598Z",
   "products": [
     {
       "id": "5779",
@@ -7556,30 +7560,6 @@
       "pricePending": false
     },
     {
-      "id": "6479",
-      "providerProductId": "6479",
-      "name": "1.5 غيغا",
-      "nameAr": "",
-      "category": "Monthly Internet Packages - Syriatel",
-      "imageUrl": "",
-      "supplierPrice": "132.4962974394",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1941",
-      "params": [
-        "رقم الهاتف"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 132.4962974394,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "syriatel"
-    },
-    {
       "id": "4944",
       "providerProductId": "4944",
       "name": "100  point FC",
@@ -7599,102 +7579,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "FC MOBILE"
-    },
-    {
-      "id": "6480",
-      "providerProductId": "6480",
-      "name": "10 غيغا",
-      "nameAr": "",
-      "category": "Monthly Internet Packages - Syriatel",
-      "imageUrl": "",
-      "supplierPrice": "386.4480735114",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1941",
-      "params": [
-        "رقم الهاتف"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 386.4480735114,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "syriatel"
-    },
-    {
-      "id": "6481",
-      "providerProductId": "6481",
-      "name": "35 غيغا",
-      "nameAr": "",
-      "category": "Monthly Internet Packages - Syriatel",
-      "imageUrl": "",
-      "supplierPrice": "1048.93150223574",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1941",
-      "params": [
-        "رقم الهاتف"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 1048.93150223574,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "syriatel"
-    },
-    {
-      "id": "6482",
-      "providerProductId": "6482",
-      "name": "1.5 غيغا اسبوع",
-      "nameAr": "",
-      "category": "Monthly Internet Packages - Syriatel",
-      "imageUrl": "",
-      "supplierPrice": "76.15982311656371",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1941",
-      "params": [
-        "رقم الهاتف"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 76.15982311656371,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "syriatel"
-    },
-    {
-      "id": "6483",
-      "providerProductId": "6483",
-      "name": "تفعيل صلاحية 360 يوم",
-      "nameAr": "",
-      "category": "Monthly Internet Packages - Syriatel",
-      "imageUrl": "",
-      "supplierPrice": "13.78225541088",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "1941",
-      "params": [
-        "رقم الهاتف"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 13.78225541088,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "syriatel"
     },
     {
       "id": "1878",

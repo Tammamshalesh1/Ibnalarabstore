@@ -6,8 +6,8 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { SERVICE_ID: YAAHLAN_PHONE_SERVICE_ID, buildYaahlanServiceEntry } = require("./yaahlan-direct-service.cjs");
 const { createYaahlanPhoneOrderHandler, registerYaahlanPhoneAgentRoutes } = require("./yaahlan-phone-queue.cjs");
-const { normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
-const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
+const { extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
+const { planApprovedCatalogPriceUpdate } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance, extractAlayhamAccountName } = require("./alayham-balance.cjs");
 const { parseSupplierJson } = require("./supplier-json.cjs");
@@ -2000,10 +2000,14 @@ app.get("/api/admin/alayhamcell/account/events", requireAlayhamCatalogAdmin, asy
 app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_req, res) => {
   try {
     const data = await alayhamGet("/client/api/products");
-    const products = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products
-      : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : null;
+    const products = extractSupplierProductRows(data);
     if (!products) return res.status(502).json({ ok: false, error: "استجابة المورد لا تحتوي على قائمة منتجات معروفة." });
     if (products.length > 10000) return res.status(502).json({ ok: false, error: "قائمة المورد تجاوزت الحد الآمن للعرض؛ لم يتم تحميلها." });
+    const productsWithAvailability = products.map(product =>
+      product && typeof product === "object" && !Array.isArray(product)
+        ? { ...product, supplierAvailability: normalizeSupplierAvailability(product) }
+        : product
+    );
 
     // Read the currency configured on the supplier account. This is a read-only
     // supplier API request and does not access Firestore.
@@ -2013,7 +2017,7 @@ app.get("/api/admin/alayhamcell/products", requireAlayhamCatalogAdmin, async (_r
     });
     const currencyInfo = resolveAlayhamSupplierCurrency(profile, products);
     return res.status(200).json({
-      ok: true, data: products, count: products.length,
+      ok: true, data: productsWithAvailability, count: products.length,
       supplierCurrency: currencyInfo.currency,
       currencySource: currencyInfo.source,
       currencyDetected: Boolean(currencyInfo.currency)
@@ -2029,10 +2033,7 @@ app.get("/api/admin/alayhamcell/discover", requireAlayhamCatalogAdmin, async (_r
       readCatalogFile("approved"),
       alayhamGet("/client/api/products")
     ]);
-    const supplierProducts = Array.isArray(supplierResponse) ? supplierResponse
-      : Array.isArray(supplierResponse?.products) ? supplierResponse.products
-      : Array.isArray(supplierResponse?.data) ? supplierResponse.data
-      : Array.isArray(supplierResponse?.items) ? supplierResponse.items : null;
+    const supplierProducts = extractSupplierProductRows(supplierResponse);
     if (!supplierProducts) {
       return res.status(502).json({ ok: false, error: "استجابة المورد لا تحتوي على قائمة منتجات معروفة." });
     }
@@ -2489,12 +2490,18 @@ app.get("/api/alayhamcell/profile", requireStoreAdmin, async (_req, res) => {
 app.get("/api/alayhamcell/products", requireStoreAdmin, async (_req, res) => {
   try {
     const data = await alayhamGet("/client/api/products");
+    const products = extractSupplierProductRows(data);
+    if (!products) return res.status(502).json({ ok: false, error: "استجابة المورد لا تحتوي على قائمة منتجات معروفة." });
     // Prefer an explicit server-side override; otherwise detect the supplier account currency.
     // Product-level currency fields remain authoritative in the admin UI when present.
     const profile = await alayhamGet("/client/api/profile").catch(() => null);
     const currency = alayhamCurrency() || extractAlayhamSupplierCurrency(profile);
-    const products = Array.isArray(data) ? data : Array.isArray(data?.products) ? data.products : Array.isArray(data?.data) ? data.data : Array.isArray(data?.items) ? data.items : [];
-    return res.status(200).json({ ok: true, data: products, currency });
+    const productsWithAvailability = products.map(product =>
+      product && typeof product === "object" && !Array.isArray(product)
+        ? { ...product, supplierAvailability: normalizeSupplierAvailability(product) }
+        : product
+    );
+    return res.status(200).json({ ok: true, data: productsWithAvailability, currency });
   } catch (err) { return handleAlayhamError(res, err); }
 });
 
@@ -3457,22 +3464,13 @@ let approvedPriceMonitorTimer = null;
 let approvedPriceMonitorInitialTimer = null;
 let approvedPriceMonitorRunning = false;
 
-function extractAlayhamProductRows(response) {
-  return Array.isArray(response) ? response
-    : Array.isArray(response?.products) ? response.products
-    : Array.isArray(response?.data) ? response.data
-    : Array.isArray(response?.items) ? response.items
-    : Array.isArray(response?.data?.products) ? response.data.products
-    : null;
-}
-
 async function fetchApprovedSupplierProducts(ids) {
   const result = [];
   for (let offset = 0; offset < ids.length; offset += 80) {
     const chunk = ids.slice(offset, offset + 80);
     const query = encodeURIComponent(chunk.join(","));
     const response = await alayhamGet("/client/api/products?products_id=" + query);
-    const rows = extractAlayhamProductRows(response);
+    const rows = extractSupplierProductRows(response);
     if (!rows) throw new Error("AlayhamCell returned an unrecognized filtered-products response.");
     result.push(...rows);
   }
@@ -3573,7 +3571,7 @@ async function discoverAndQueueNewAlayhamProducts() {
     if (!selectedCategories.length) return;
 
     const supplierResponse = await alayhamGet("/client/api/products");
-    const allSupplierProducts = extractAlayhamProductRows(supplierResponse);
+    const allSupplierProducts = extractSupplierProductRows(supplierResponse);
     if (!allSupplierProducts || allSupplierProducts.length > 10000) {
       throw new Error("Supplier catalog response was invalid or exceeded the safety limit.");
     }

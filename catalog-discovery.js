@@ -298,7 +298,7 @@ function classifySupplierDenomination(product) {
     return { type: "country_phone_number", countryCode: "+" + numericCode, source: "phone-service-label-and-calling-code" };
   }
 
-  if (/paycell/i.test(name)) {
+  if (/paycell/i.test(category) || (/paycell/i.test(name) && /lira|₺/i.test(name))) {
     const value = name.match(/\b(\d{2,5})\b/);
     if (value) return { type: "stored_value_card", denomination: Number(value[1]), denominationCurrency: "TRY", source: "user-confirmed-paycell-denomination" };
   }

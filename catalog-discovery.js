@@ -1,20 +1,41 @@
 "use strict";
 
+// One canonical reader for every documented supplier catalog response envelope.
+// The supplier payload itself is never mutated or reordered.
+function extractSupplierProductRows(response) {
+  const candidates = [
+    response,
+    response?.products,
+    response?.data,
+    response?.data?.products,
+    response?.data?.items,
+    response?.items,
+    response?.result?.products,
+    response?.result?.data
+  ];
+  return candidates.find(Array.isArray) || null;
+}
+
 function normalizeSupplierAvailability(product) {
   if (!product || typeof product !== "object" || Array.isArray(product)) return null;
-  const value = product.available;
-  if (typeof value === "boolean") return value;
-  if (typeof value === "number") return value === 1 ? true : value === 0 ? false : null;
-  if (typeof value === "string") {
-    const normalized = value.trim().toLowerCase();
-    if (["true", "1", "yes", "available", "active", "enabled"].includes(normalized)) return true;
-    if (["false", "0", "no", "unavailable", "inactive", "disabled"].includes(normalized)) return false;
-    if (normalized) return null;
+  const fields = [
+    "available", "is_available", "isAvailable", "active", "is_active",
+    "status", "status_name", "availability", "availability_status", "stock_status"
+  ];
+  const availableValues = new Set(["true", "1", "yes", "available", "active", "enabled", "in_stock"]);
+  const unavailableValues = new Set(["false", "0", "no", "unavailable", "not_available", "inactive", "disabled", "out_of_stock", "sold_out"]);
+  let explicitlyAvailable = false;
+  for (const field of fields) {
+    const value = product[field];
+    if (value === undefined || value === null || value === "") continue;
+    if (value === true || value === 1) { explicitlyAvailable = true; continue; }
+    if (value === false || value === 0) return false;
+    if (typeof value !== "string" && typeof value !== "number") continue;
+    const normalized = String(value).trim().toLowerCase().replace(/[\\s-]+/g, "_");
+    if (unavailableValues.has(normalized)) return false;
+    if (availableValues.has(normalized)) explicitlyAvailable = true;
   }
-  const status = String(product.status ?? "").trim().toLowerCase();
-  if (["available", "active", "enabled"].includes(status)) return true;
-  if (["unavailable", "inactive", "disabled"].includes(status)) return false;
-  return null;
+  return explicitlyAvailable ? true : null;
 }
 
 function supplierProductId(product) {
@@ -225,4 +246,4 @@ function filterProductsToCategories(products, selectedCategories) {
   return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
 }
 
-module.exports = { normalizeSupplierAvailability, supplierProductId, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories };
+module.exports = { extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories };

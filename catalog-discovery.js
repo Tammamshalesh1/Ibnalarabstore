@@ -271,15 +271,15 @@ function classifySupplierDenomination(product) {
   const lower = name.toLowerCase();
   if (!name) return null;
 
-  const country = /\\bchile\\b/i.test(name) && /\\+\\s*56\\b/.test(name)
+  const country = /\bchile\b/i.test(name) && /\\+\\s*56\b/.test(name)
     ? { country: "Chile", countryCode: "+56" }
-    : /\\bkenya\\b/i.test(name) && /\\+?\\s*254\\+?\\b/.test(name)
+    : /\bkenya\b/i.test(name) && /\\+?\\s*254\\+?/.test(name)
       ? { country: "Kenya", countryCode: "+254" } : null;
-  if (country && (/number|numbers|رقم|gmail/i.test(category + " " + lower) || /\\b(chile|kenya)\\b/i.test(name))) {
+  if (country && (/number|numbers|رقم|gmail/i.test(category + " " + lower) || /\b(chile|kenya)\b/i.test(name))) {
     return { type: "country_phone_number", ...country, source: "confirmed-product-label" };
   }
 
-  if (/paycell/i.test(name) && /\\b700\\b/.test(name)) {
+  if (/paycell/i.test(name) && /\b700\b/.test(name)) {
     return { type: "stored_value_card", denomination: 700, denominationCurrency: "TRY", source: "user-confirmed-denomination" };
   }
 
@@ -288,7 +288,7 @@ function classifySupplierDenomination(product) {
     return { type: "digital_code", denomination: Number(code[1].replace(",", ".")), denominationCurrency: "USD", source: "product-code-value-not-supplier-price-currency" };
   }
 
-  if (/free\\s*fire/i.test(name) && /\\bTR\\b/i.test(name)) {
+  if (/free\\s*fire/i.test(name) && /\bTR\b/i.test(name)) {
     const diamonds = name.match(/(\\d+)\\s*\\+\\s*(\\d+)/);
     if (diamonds) {
       const components = [Number(diamonds[1]), Number(diamonds[2])];

@@ -226,9 +226,10 @@
     "3213",
     "4523",
     "5414",
-    "3441"
+    "3441",
+    "3442"
   ],
-  "updatedAt": "2026-12-23T20:35:38.333Z",
+  "updatedAt": "2026-12-23T20:35:42.864Z",
   "products": [
     {
       "id": "5779",
@@ -9764,27 +9765,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "برامج الدردشة"
-    },
-    {
-      "id": "3442",
-      "providerProductId": "3442",
-      "name": "TiK TOK 2000",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "57530.04642",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "483",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 57530.04642,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "6514",

@@ -105,18 +105,20 @@ function summarize(path, data) {
   const currencyPairCandidates = [];
   const serviceGroups = new Map();
   function serviceStem(row) {
-    return String(row.name ?? '').normalize('NFKC').toLowerCase().trim()
-      .replace(/^\\s*[\\d,.]+\\s*/, '')
-      .replace(/\\s+/g, ' ')
-      .replace(/[|–—-]+/g, ' ')
-      .trim();
+    const rawName = String(row.name ?? '').normalize('NFKC').toLowerCase().trim();
+    if (!rawName || rawName === 'null' || rawName === 'undefined') return '';
+    return rawName.replace(/^\\s*[\\d,.]+\\s*/, '').replace(/\\s+/g, ' ').replace(/[|–—-]+/g, ' ').trim();
   }
   function quantitySignature(row) {
     const q = row.qty_values;
     if (Array.isArray(q) && q.length) return 'options:' + [...q].map(String).sort((a,b)=>Number(a)-Number(b)).join(',');
-    if (q && typeof q === 'object' && q.min !== undefined && q.max !== undefined) return 'range:' + String(q.min) + ':' + String(q.max);
-    const match = String(row.name ?? '').match(/^\\s*([\\d,.]+)\\s+/);
-    return match ? 'name-qty:' + match[1].replace(/,/g,'') : 'no-quantity';
+    const nameQty = String(row.name ?? '').match(/^\\s*([\\d,.]+)\\s+/);
+    if (q && typeof q === 'object' && q.min !== undefined && q.max !== undefined) {
+      const min = Number(q.min), max = Number(q.max);
+      if (Number.isFinite(min) && Number.isFinite(max) && min === max && nameQty) return 'name-qty:' + nameQty[1].replace(/,/g,'');
+      return 'range:' + String(q.min) + ':' + String(q.max);
+    }
+    return nameQty ? 'name-qty:' + nameQty[1].replace(/,/g,'') : 'no-quantity';
   }
   function numericPrice(row) {
     const n = Number(row.price);
@@ -126,7 +128,7 @@ function summarize(path, data) {
   for (const row of rows) {
     const stem = serviceStem(row);
     const price = numericPrice(row);
-    if (!stem || price === null) continue;
+    if (!stem || price === null || !row.name || String(row.name).trim().toLowerCase() === 'null') continue;
     const key = JSON.stringify([stem, quantitySignature(row)]);
     if (!serviceGroups.has(key)) serviceGroups.set(key, []);
     serviceGroups.get(key).push({ row, price, stem, quantity: quantitySignature(row) });

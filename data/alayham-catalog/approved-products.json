@@ -227,9 +227,10 @@
     "4523",
     "5414",
     "3441",
-    "3442"
+    "3442",
+    "3443"
   ],
-  "updatedAt": "2026-12-23T20:35:42.864Z",
+  "updatedAt": "2026-12-23T20:35:47.801Z",
   "products": [
     {
       "id": "5779",
@@ -9789,27 +9790,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "برامج الدردشة"
-    },
-    {
-      "id": "3443",
-      "providerProductId": "3443",
-      "name": "TiK TOK 3500",
-      "nameAr": "",
-      "category": "TiK TOK",
-      "imageUrl": "",
-      "supplierPrice": "103074.6665025",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "483",
-      "params": [
-        "رقم الهاتف او اسم المستخدم",
-        "كلمة السر"
-      ],
-      "qtyValues": null,
-      "customerPrice": 103074.6665025,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "3444",

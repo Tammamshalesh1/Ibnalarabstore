@@ -259,6 +259,8 @@ test("separates product denomination/content from order quantity", () => {
       { type: "virtual_currency_bundle", denomination: 5048, unit: "diamonds", source: "product-label" }],
     [{ product_type: "package", name: "Fırsat 15GB", category_name: "Aylık paketler", qty_values: null },
       { type: "mobile_data_bundle", denomination: 15, unit: "GB", durationMonths: undefined, source: "product-label-and-data-unit" }],
+    [{ product_type: "package", name: "60GB سته اشهر", category_name: "Turkcell Paket", qty_values: null },
+      { type: "mobile_data_bundle", denomination: 60, unit: "GB", durationMonths: 6, source: "product-label-and-data-unit" }],
     [{ product_type: "package", name: "Cep Magnet 1 Ay 300 GB Paketi", category_name: "Internet Wİ-Fİ", qty_values: null },
       { type: "mobile_data_bundle", denomination: 300, unit: "GB", durationMonths: 1, source: "product-label-and-data-unit" }]
   ];

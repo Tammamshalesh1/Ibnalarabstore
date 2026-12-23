@@ -162,9 +162,10 @@
     "2027",
     "3448",
     "4794",
-    "4802"
+    "4802",
+    "4807"
   ],
-  "updatedAt": "2026-12-23T15:37:07.057Z",
+  "updatedAt": "2026-12-23T15:37:13.189Z",
   "products": [
     {
       "id": "5779",
@@ -9363,27 +9364,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي موبايل العالمية"
-    },
-    {
-      "id": "4807",
-      "providerProductId": "4807",
-      "name": "525000  Tokens Automatic",
-      "nameAr": "",
-      "category": "Jawaker",
-      "imageUrl": "",
-      "supplierPrice": "3558.120278004",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "623",
-      "params": [
-        "Enter the player ID"
-      ],
-      "qtyValues": null,
-      "customerPrice": 3558.120278004,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "JAWAKER"
     },
     {
       "id": "4811",

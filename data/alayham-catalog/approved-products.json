@@ -30,6 +30,7 @@
     "PUBG MANUAL",
     "PUBG MOBILE",
     "PUBG ROBOT",
+    "PUBG TR",
     "syriatel",
     "TiK TOK",
     "TIKTOK",
@@ -39,10 +40,13 @@
     "ببجي موبايل العالمية",
     "برامج الدردشة",
     "رصيد سوري",
+    "فري فاير العالمية",
     "قسم ال MTN",
     "قسم ال SYRIATEL",
+    "قسم الرصيد العالمي",
     "يوتيوب",
-    "Recharge apps"
+    "Recharge apps",
+    "Chat section"
   ],
   "excludedProductIds": [
     "5413",
@@ -212,7 +216,6 @@
     "5596",
     "1796",
     "1904",
-    "5682",
     "3142",
     "3150",
     "3156",
@@ -235,8 +238,28 @@
     "3447",
     "3298"
   ],
-  "updatedAt": "2026-12-23T21:19:52.469Z",
+  "updatedAt": "2026-12-23T22:15:11.573Z",
   "products": [
+    {
+      "id": "5421",
+      "providerProductId": "5421",
+      "name": "اشتراك شهر",
+      "nameAr": "",
+      "category": "شاهد Vip",
+      "imageUrl": "",
+      "supplierPrice": "171.56919708",
+      "basePrice": null,
+      "currency": "TRY",
+      "customerPrice": 171.56919708,
+      "profitPercent": 0,
+      "available": true,
+      "productType": "package",
+      "parentId": "832",
+      "params": [
+        "رقمك لتواصل"
+      ],
+      "qtyValues": null
+    },
     {
       "id": "5779",
       "providerProductId": "5779",
@@ -5387,26 +5410,6 @@
       "storeCategory": "برامج الدردشة"
     },
     {
-      "id": "5421",
-      "providerProductId": "5421",
-      "name": "اشتراك شهر",
-      "nameAr": "",
-      "category": "شاهد Vip",
-      "imageUrl": "",
-      "supplierPrice": "171.56919708",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 171.56919708,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "package",
-      "parentId": "832",
-      "params": [
-        "رقمك لتواصل"
-      ],
-      "qtyValues": null
-    },
-    {
       "id": "6414",
       "providerProductId": "6414",
       "name": "FANCY LIVE",
@@ -9989,29 +9992,6 @@
       "pricePending": false
     },
     {
-      "id": "6400",
-      "providerProductId": "6400",
-      "name": "4FUN CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0040628384192137506",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0040628384192137506,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1910",
       "providerProductId": "1910",
       "name": "Tango",
@@ -10035,29 +10015,6 @@
       "pricePending": false
     },
     {
-      "id": "6402",
-      "providerProductId": "6402",
-      "name": "4Party",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0055124509114125",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "أيدي اللعب"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.0055124509114125,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1911",
       "providerProductId": "1911",
       "name": "MIGO LIVE",
@@ -10077,29 +10034,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.26085081880935,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6403",
-      "providerProductId": "6403",
-      "name": "HIPARTY",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.006523435859631429",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.006523435859631429,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10150,29 +10084,6 @@
       "pricePending": false
     },
     {
-      "id": "6405",
-      "providerProductId": "6405",
-      "name": "SAWALFNA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.00673805925820665",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "500000"
-      },
-      "customerPrice": 0.00673805925820665,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1914",
       "providerProductId": "1914",
       "name": "7STAR",
@@ -10192,29 +10103,6 @@
         "max": "10000000"
       },
       "customerPrice": 0.25409103835499997,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6406",
-      "providerProductId": "6406",
-      "name": "YAHALA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.075406356349137",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.075406356349137,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10265,52 +10153,6 @@
       "pricePending": false
     },
     {
-      "id": "6408",
-      "providerProductId": "6408",
-      "name": "SPARTY CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.06451235272191601",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.06451235272191601,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6409",
-      "providerProductId": "6409",
-      "name": "MAAN CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.017455619527709854",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "500000"
-      },
-      "customerPrice": 0.017455619527709854,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1802",
       "providerProductId": "1802",
       "name": "BOBO CHAT",
@@ -10330,29 +10172,6 @@
         "max": "500000"
       },
       "customerPrice": 0.12225134864250001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6410",
-      "providerProductId": "6410",
-      "name": "Habi Chat",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.006852384269887988",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "Enter player's hands"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.006852384269887988,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10399,52 +10218,6 @@
         "max": "5000000"
       },
       "customerPrice": 0.06981417099043198,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6254",
-      "providerProductId": "6254",
-      "name": "YOYO CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.05138406469553591",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.05138406469553591,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6412",
-      "providerProductId": "6412",
-      "name": "WASLA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0205816708241595",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "2000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0205816708241595,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10587,29 +10360,6 @@
       "pricePending": false
     },
     {
-      "id": "6417",
-      "providerProductId": "6417",
-      "name": "IMU CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.007984205796699",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "Please enter ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "500000"
-      },
-      "customerPrice": 0.007984205796699,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1926",
       "providerProductId": "1926",
       "name": "Hiparty",
@@ -10629,29 +10379,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.25866947121592504,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6418",
-      "providerProductId": "6418",
-      "name": "SODFA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0010448165722995",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "50000",
-        "max": "1750000"
-      },
-      "customerPrice": 0.0010448165722995,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10702,52 +10429,6 @@
       "pricePending": false
     },
     {
-      "id": "6420",
-      "providerProductId": "6420",
-      "name": "JUNKO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0013020891613289998",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "الايدي"
-      ],
-      "qtyValues": {
-        "min": "50000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0013020891613289998,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6272",
-      "providerProductId": "6272",
-      "name": "HIYA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.06907955987021171",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.06907955987021171,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1929",
       "providerProductId": "1929",
       "name": "SOUL CHAT",
@@ -10767,75 +10448,6 @@
         "max": "500000"
       },
       "customerPrice": 0.3722194003374,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6421",
-      "providerProductId": "6421",
-      "name": "ASHA LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.008132056892289",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "500000"
-      },
-      "customerPrice": 0.008132056892289,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6431",
-      "providerProductId": "6431",
-      "name": "HAMI PARTY",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0064092512437415",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "8500",
-        "max": "1000000"
-      },
-      "customerPrice": 0.0064092512437415,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6422",
-      "providerProductId": "6422",
-      "name": "SAADA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0735507731763585",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0735507731763585,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10905,29 +10517,6 @@
         "max": "2000000"
       },
       "customerPrice": 2.8817759085884997,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6425",
-      "providerProductId": "6425",
-      "name": "KARAWAN",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.06903004095256501",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "100000"
-      },
-      "customerPrice": 0.06903004095256501,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -11024,29 +10613,6 @@
       "pricePending": false
     },
     {
-      "id": "6428",
-      "providerProductId": "6428",
-      "name": "GIMME LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.00837091624347",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.00837091624347,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1821",
       "providerProductId": "1821",
       "name": "4FUN CHAT",
@@ -11089,29 +10655,6 @@
         "max": "30000000"
       },
       "customerPrice": 0.7120749534498599,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6429",
-      "providerProductId": "6429",
-      "name": "LIONS CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.007999860618585",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "2000000"
-      },
-      "customerPrice": 0.007999860618585,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -11208,29 +10751,6 @@
       "pricePending": false
     },
     {
-      "id": "6432",
-      "providerProductId": "6432",
-      "name": "Mazyoun Zina",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.008729395222336801",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.008729395222336801,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1825",
       "providerProductId": "1825",
       "name": "MICO CHAT",
@@ -11273,29 +10793,6 @@
         "max": "500000"
       },
       "customerPrice": 1.53523723042305,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6433",
-      "providerProductId": "6433",
-      "name": "SO MATCH",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0082331148685302",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.0082331148685302,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -11415,29 +10912,6 @@
       "pricePending": false
     },
     {
-      "id": "6436",
-      "providerProductId": "6436",
-      "name": "PAWA LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0053228017010025",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0053228017010025,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1829",
       "providerProductId": "1829",
       "name": "ASWAT CHAT",
@@ -11484,29 +10958,6 @@
       "pricePending": false
     },
     {
-      "id": "6437",
-      "providerProductId": "6437",
-      "name": "SAMA VOICE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.08316877901206052",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.08316877901206052,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1946",
       "providerProductId": "1946",
       "name": "MOLI STAR",
@@ -11526,29 +10977,6 @@
         "max": "2000000"
       },
       "customerPrice": 0.31231623950257503,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6438",
-      "providerProductId": "6438",
-      "name": "Opa live",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.005482108335824999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.005482108335824999,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -11599,52 +11027,6 @@
       "pricePending": false
     },
     {
-      "id": "6439",
-      "providerProductId": "6439",
-      "name": "HAYUKI",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.003361308336045",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "50000000"
-      },
-      "customerPrice": 0.003361308336045,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6327",
-      "providerProductId": "6327",
-      "name": "HAYYAKOM LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.05500281429225",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "200000"
-      },
-      "customerPrice": 0.05500281429225,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1948",
       "providerProductId": "1948",
       "name": "YAHLLA CHAT",
@@ -11664,52 +11046,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.42253422010222497,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6440",
-      "providerProductId": "6440",
-      "name": "Majlis Chat",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0682298212366485",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.0682298212366485,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6441",
-      "providerProductId": "6441",
-      "name": "AMO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.00411685469415",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "600000"
-      },
-      "customerPrice": 0.00411685469415,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -11737,52 +11073,6 @@
       "pricePending": false
     },
     {
-      "id": "6442",
-      "providerProductId": "6442",
-      "name": "FOFO CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0005613603647355001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "150000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0005613603647355001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6306",
-      "providerProductId": "6306",
-      "name": "Haya Chat",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "1.0383495472053",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "250000"
-      },
-      "customerPrice": 1.0383495472053,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1951",
       "providerProductId": "1951",
       "name": "NAWA LIVE",
@@ -11802,29 +11092,6 @@
         "max": "300000"
       },
       "customerPrice": 0.28501343830575,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6443",
-      "providerProductId": "6443",
-      "name": "SoulStar",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.007092244411065",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "10000000"
-      },
-      "customerPrice": 0.007092244411065,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -11898,29 +11165,6 @@
       "pricePending": false
     },
     {
-      "id": "6445",
-      "providerProductId": "6445",
-      "name": "SAHRA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.047515220724658504",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "6000000"
-      },
-      "customerPrice": 0.047515220724658504,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1838",
       "providerProductId": "1838",
       "name": "Habby Chat",
@@ -11940,52 +11184,6 @@
         "max": "250000"
       },
       "customerPrice": 1.0808936888211,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6446",
-      "providerProductId": "6446",
-      "name": "POTA LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0016339622987655",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "50000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0016339622987655,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6447",
-      "providerProductId": "6447",
-      "name": "PARTY GO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.07451922381403499",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.07451922381403499,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -12013,29 +11211,6 @@
       "pricePending": false
     },
     {
-      "id": "6448",
-      "providerProductId": "6448",
-      "name": "JOYO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0068986295720595",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0068986295720595,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1841",
       "providerProductId": "1841",
       "name": "SPARTY CHAT",
@@ -12055,29 +11230,6 @@
         "max": "250000"
       },
       "customerPrice": 2.3012018567999997,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6378",
-      "providerProductId": "6378",
-      "name": "DREAM CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.083441849211567",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "250000"
-      },
-      "customerPrice": 0.083441849211567,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -12105,29 +11257,6 @@
       "pricePending": false
     },
     {
-      "id": "6454",
-      "providerProductId": "6454",
-      "name": "MAZA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.004078710669181499",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.004078710669181499,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1847",
       "providerProductId": "1847",
       "name": "SANGO CHAT",
@@ -12147,29 +11276,6 @@
         "max": "250000"
       },
       "customerPrice": 1.1084122276919999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6455",
-      "providerProductId": "6455",
-      "name": "KESSMET CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0097243508840445",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0097243508840445,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -12220,29 +11326,6 @@
       "pricePending": false
     },
     {
-      "id": "6458",
-      "providerProductId": "6458",
-      "name": "YOHOO STAR",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0027821253589964995",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0027821253589964995,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1852",
       "providerProductId": "1852",
       "name": "BEELA Chat",
@@ -12262,29 +11345,6 @@
         "max": "250000"
       },
       "customerPrice": 2.1521031531615,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6460",
-      "providerProductId": "6460",
-      "name": "ROOH CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.005574427650297001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2100",
-        "max": "5000000"
-      },
-      "customerPrice": 0.005574427650297001,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -12331,29 +11391,6 @@
         "max": "250000"
       },
       "customerPrice": 2.3436782077401,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6462",
-      "providerProductId": "6462",
-      "name": "YEEHA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.00032602529559599996",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "200000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.00032602529559599996,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -12450,52 +11487,6 @@
       "pricePending": false
     },
     {
-      "id": "6466",
-      "providerProductId": "6466",
-      "name": "FUN STAR",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0075928157783775",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0075928157783775,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6467",
-      "providerProductId": "6467",
-      "name": "WAAW",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.001955775330927",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "30000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.001955775330927,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1860",
       "providerProductId": "1860",
       "name": "ECHO CHAT",
@@ -12519,29 +11510,6 @@
       "pricePending": false
     },
     {
-      "id": "6469",
-      "providerProductId": "6469",
-      "name": "DOLI LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.005169258532943999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "13000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.005169258532943999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1862",
       "providerProductId": "1862",
       "name": "SALAM CHAT",
@@ -12561,29 +11529,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.22947297265777497,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6470",
-      "providerProductId": "6470",
-      "name": "DAWA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0010348460344134",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "25000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0010348460344134,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -12634,29 +11579,6 @@
       "pricePending": false
     },
     {
-      "id": "6376",
-      "providerProductId": "6376",
-      "name": "SKY CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.06656487381363599",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "250000"
-      },
-      "customerPrice": 0.06656487381363599,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1865",
       "providerProductId": "1865",
       "name": "ALULU CHAT",
@@ -12703,52 +11625,6 @@
       "pricePending": false
     },
     {
-      "id": "6474",
-      "providerProductId": "6474",
-      "name": "WILL CHILL",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.005349217590337499",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "12000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.005349217590337499,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6475",
-      "providerProductId": "6475",
-      "name": "ZAAR",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0026614040956965002",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0026614040956965002,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1869",
       "providerProductId": "1869",
       "name": "NABD CHAT",
@@ -12768,29 +11644,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.40607583265556996,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6478",
-      "providerProductId": "6478",
-      "name": "CLOZ CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.05023394145886051",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.05023394145886051,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -12910,52 +11763,6 @@
       "pricePending": false
     },
     {
-      "id": "6320",
-      "providerProductId": "6320",
-      "name": "LIVEME",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.1378542432462639",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "629",
-        "max": "89999"
-      },
-      "customerPrice": 0.1378542432462639,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6485",
-      "providerProductId": "6485",
-      "name": "OUR TALK",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0016195471414650001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "33000",
-        "max": "50000000"
-      },
-      "customerPrice": 0.0016195471414650001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1738",
       "providerProductId": "1738",
       "name": "Honey Jar",
@@ -12975,52 +11782,6 @@
         "max": "250000"
       },
       "customerPrice": 17.098409213077502,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6486",
-      "providerProductId": "6486",
-      "name": "MATEMET",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.011781486643410001",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.011781486643410001,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6487",
-      "providerProductId": "6487",
-      "name": "CHILLCHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.011754525561273",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "50000000"
-      },
-      "customerPrice": 0.011754525561273,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13064,29 +11825,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 2684.7354996,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6488",
-      "providerProductId": "6488",
-      "name": "HALA ME",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.005569027645401",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "500000"
-      },
-      "customerPrice": 0.005569027645401,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13197,29 +11935,6 @@
       "pricePending": false
     },
     {
-      "id": "6491",
-      "providerProductId": "6491",
-      "name": "YOPARTI",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.013736755723878",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.013736755723878,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1884",
       "providerProductId": "1884",
       "name": "YAHALA",
@@ -13259,29 +11974,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 135842.82210922497,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6492",
-      "providerProductId": "6492",
-      "name": "YOKI CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0038780667372644998",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0038780667372644998,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13329,29 +12021,6 @@
       "pricePending": false
     },
     {
-      "id": "6494",
-      "providerProductId": "6494",
-      "name": "WADI CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0037572675892785005",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0037572675892785005,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1888",
       "providerProductId": "1888",
       "name": "WYAK CHAT",
@@ -13375,29 +12044,6 @@
       "pricePending": false
     },
     {
-      "id": "6496",
-      "providerProductId": "6496",
-      "name": "GAMET",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.009862141874359501",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.009862141874359501,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1890",
       "providerProductId": "1890",
       "name": "DITTO LIVE",
@@ -13417,29 +12063,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.6531577936884,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6498",
-      "providerProductId": "6498",
-      "name": "KARAK CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0009646550573121",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "ادخل الايدي"
-      ],
-      "qtyValues": {
-        "min": "50000",
-        "max": "50000000"
-      },
-      "customerPrice": 0.0009646550573121,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13513,52 +12136,6 @@
       "pricePending": false
     },
     {
-      "id": "6502",
-      "providerProductId": "6502",
-      "name": "ROKA LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0010576387281556801",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "50000",
-        "max": "20000000"
-      },
-      "customerPrice": 0.0010576387281556801,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6503",
-      "providerProductId": "6503",
-      "name": "LAKA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.014768948486655",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.014768948486655,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1896",
       "providerProductId": "1896",
       "name": "TOPTOP CHAT",
@@ -13601,52 +12178,6 @@
         "max": "540000"
       },
       "customerPrice": 0.605024321517,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6249",
-      "providerProductId": "6249",
-      "name": "AYOME CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.061476225930702004",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.061476225930702004,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6505",
-      "providerProductId": "6505",
-      "name": "CRUSH LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0068723434905345",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "9000",
-        "max": "3000000"
-      },
-      "customerPrice": 0.0068723434905345,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13697,75 +12228,6 @@
       "pricePending": false
     },
     {
-      "id": "6507",
-      "providerProductId": "6507",
-      "name": "YUDO CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0029638303314345003",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "20000",
-        "max": "10000000"
-      },
-      "customerPrice": 0.0029638303314345003,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6283",
-      "providerProductId": "6283",
-      "name": "XENA LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.007046506629211501",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.007046506629211501,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6508",
-      "providerProductId": "6508",
-      "name": "YAYYA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.00590136484575825",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.00590136484575825,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1901",
       "providerProductId": "1901",
       "name": "YOBI CHAT",
@@ -13789,29 +12251,6 @@
       "pricePending": false
     },
     {
-      "id": "6509",
-      "providerProductId": "6509",
-      "name": "BAAT LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0065398537660005",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0065398537660005,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1902",
       "providerProductId": "1902",
       "name": "PIKA STAR",
@@ -13831,52 +12270,6 @@
         "max": "300000"
       },
       "customerPrice": 1.8457556559750004,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6510",
-      "providerProductId": "6510",
-      "name": "UME",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.001404728196696",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "40000",
-        "max": "10000000"
-      },
-      "customerPrice": 0.001404728196696,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6396",
-      "providerProductId": "6396",
-      "name": "MiCU",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.11515677027409502",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "200000"
-      },
-      "customerPrice": 0.11515677027409502,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -13973,121 +12366,6 @@
       "pricePending": false
     },
     {
-      "id": "6516",
-      "providerProductId": "6516",
-      "name": "WINKO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.015280274431025998",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "3000000"
-      },
-      "customerPrice": 0.015280274431025998,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6261",
-      "providerProductId": "6261",
-      "name": "COCCO LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0062607410129385",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0062607410129385,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6517",
-      "providerProductId": "6517",
-      "name": "LITME",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.012047787365625",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.012047787365625,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6520",
-      "providerProductId": "6520",
-      "name": "SHABAB CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0014275873520370002",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "39000",
-        "max": "10000000"
-      },
-      "customerPrice": 0.0014275873520370002,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6521",
-      "providerProductId": "6521",
-      "name": "moma live",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.001429534469187",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "47500",
-        "max": "20000000"
-      },
-      "customerPrice": 0.001429534469187,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6522",
       "providerProductId": "6522",
       "name": "ZAFFA LIVE",
@@ -14107,52 +12385,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.00099601532613,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6268",
-      "providerProductId": "6268",
-      "name": "TALK TALK",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0538981693003215",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "500000"
-      },
-      "customerPrice": 0.0538981693003215,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6524",
-      "providerProductId": "6524",
-      "name": "YULA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.001444514290461",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "ايدي الاعب"
-      ],
-      "qtyValues": {
-        "min": "50000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.001444514290461,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -14249,29 +12481,6 @@
       "pricePending": false
     },
     {
-      "id": "6279",
-      "providerProductId": "6279",
-      "name": "OOHLA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.04746770889797071",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "500000"
-      },
-      "customerPrice": 0.04746770889797071,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "1788",
       "providerProductId": "1788",
       "name": "OLAMET",
@@ -14291,52 +12500,6 @@
         "max": "5000000"
       },
       "customerPrice": 0.35333036842950005,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6280",
-      "providerProductId": "6280",
-      "name": "YOHO WAKA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.006474458538439649",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "50000000"
-      },
-      "customerPrice": 0.006474458538439649,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6282",
-      "providerProductId": "6282",
-      "name": "SOUL CHILL CRYSTAL",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.11410446684984828",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "600000"
-      },
-      "customerPrice": 0.11410446684984828,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -14364,121 +12527,6 @@
       "pricePending": false
     },
     {
-      "id": "6289",
-      "providerProductId": "6289",
-      "name": "WAHA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.10030865416758451",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.10030865416758451,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6290",
-      "providerProductId": "6290",
-      "name": "BIGO LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "1.1523515928087278",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "50",
-        "max": "500000"
-      },
-      "customerPrice": 1.1523515928087278,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6291",
-      "providerProductId": "6291",
-      "name": "OLAMET",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.00950529571132223",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "50000000"
-      },
-      "customerPrice": 0.00950529571132223,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6293",
-      "providerProductId": "6293",
-      "name": "HONEY JAR",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.50581923745518",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "200",
-        "max": "500000"
-      },
-      "customerPrice": 0.50581923745518,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6294",
-      "providerProductId": "6294",
-      "name": "YIGO CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.1347342435531675",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "300000"
-      },
-      "customerPrice": 0.1347342435531675,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6295",
       "providerProductId": "6295",
       "name": "WAHO CHAT",
@@ -14498,190 +12546,6 @@
         "max": "5000000"
       },
       "customerPrice": 0.00657596175546915,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6301",
-      "providerProductId": "6301",
-      "name": "LIKEE LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "1.1772045529080835",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "50",
-        "max": "50000"
-      },
-      "customerPrice": 1.1772045529080835,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6302",
-      "providerProductId": "6302",
-      "name": "BINMO CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.02685619453424332",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2500",
-        "max": "500000"
-      },
-      "customerPrice": 0.02685619453424332,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6303",
-      "providerProductId": "6303",
-      "name": "DiMO CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.060184716105888",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2000",
-        "max": "500000"
-      },
-      "customerPrice": 0.060184716105888,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6304",
-      "providerProductId": "6304",
-      "name": "DITTO LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.018233794205355622",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.018233794205355622,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6314",
-      "providerProductId": "6314",
-      "name": "TANGO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.3351694398756943",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "Please enter your profile link."
-      ],
-      "qtyValues": {
-        "min": "200",
-        "max": "500000"
-      },
-      "customerPrice": 0.3351694398756943,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6315",
-      "providerProductId": "6315",
-      "name": "AMAR CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.05610203487079351",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.05610203487079351,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6316",
-      "providerProductId": "6316",
-      "name": "AZAL LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0303932850084765",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1300",
-        "max": "500000"
-      },
-      "customerPrice": 0.0303932850084765,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6317",
-      "providerProductId": "6317",
-      "name": "LAYLA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.014478023222883",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "10000000"
-      },
-      "customerPrice": 0.014478023222883,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -14709,121 +12573,6 @@
       "pricePending": false
     },
     {
-      "id": "6319",
-      "providerProductId": "6319",
-      "name": "POPPO LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.00673405079303385",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.00673405079303385,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6326",
-      "providerProductId": "6326",
-      "name": "LIGHT CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.01885159882287",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "3000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.01885159882287,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6328",
-      "providerProductId": "6328",
-      "name": "HIYOO CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.03174623865167274",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "2500",
-        "max": "1000000"
-      },
-      "customerPrice": 0.03174623865167274,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6331",
-      "providerProductId": "6331",
-      "name": "MIGO LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.007129243419490578",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "8400000"
-      },
-      "customerPrice": 0.007129243419490578,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6332",
-      "providerProductId": "6332",
-      "name": "SALAM CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0006249090761991",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "105000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.0006249090761991,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6338",
       "providerProductId": "6338",
       "name": "YOOY CHAT",
@@ -14843,29 +12592,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.005937629902676999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6339",
-      "providerProductId": "6339",
-      "name": "LAMA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0114107577015135",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "10000000"
-      },
-      "customerPrice": 0.0114107577015135,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -14893,75 +12619,6 @@
       "pricePending": false
     },
     {
-      "id": "6341",
-      "providerProductId": "6341",
-      "name": "LIGO LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.08110845666",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.08110845666,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6342",
-      "providerProductId": "6342",
-      "name": "SUPER LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.42036247247445",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "200",
-        "max": "500000"
-      },
-      "customerPrice": 0.42036247247445,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6349",
-      "providerProductId": "6349",
-      "name": "SOUL CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.009734690076111",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "6000",
-        "max": "500000"
-      },
-      "customerPrice": 0.009734690076111,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6350",
       "providerProductId": "6350",
       "name": "BOBO CHAT",
@@ -14981,167 +12638,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.00306188780014755,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6351",
-      "providerProductId": "6351",
-      "name": "MICO CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.02150551949832",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "10000000"
-      },
-      "customerPrice": 0.02150551949832,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6353",
-      "providerProductId": "6353",
-      "name": "SOYO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.005278349016468",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "250000"
-      },
-      "customerPrice": 0.005278349016468,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6354",
-      "providerProductId": "6354",
-      "name": "TAKA LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.006683427457979073",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.006683427457979073,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6359",
-      "providerProductId": "6359",
-      "name": "GALA STAR",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.017144924679333",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "3300",
-        "max": "4000000"
-      },
-      "customerPrice": 0.017144924679333,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6362",
-      "providerProductId": "6362",
-      "name": "TADA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.08094670715858295",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.08094670715858295,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6370",
-      "providerProductId": "6370",
-      "name": "GOLD CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.06673961674080268",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "500000"
-      },
-      "customerPrice": 0.06673961674080268,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6373",
-      "providerProductId": "6373",
-      "name": "LiT CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.011714872400320833",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.011714872400320833,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -15169,329 +12665,27 @@
       "pricePending": false
     },
     {
-      "id": "6380",
-      "providerProductId": "6380",
-      "name": "UP LIVE",
+      "id": "5682",
+      "providerProductId": "5682",
+      "name": "Chirp",
       "nameAr": "",
-      "category": "Recharge apps",
+      "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.9815473370508301",
+      "supplierPrice": "0.00583688631966",
+      "basePrice": null,
       "currency": "TRY",
+      "customerPrice": 0.00583688631966,
+      "profitPercent": 0,
       "available": true,
       "productType": "amount",
-      "parentId": "1943",
+      "parentId": "837",
       "params": [
         "USER ID"
       ],
       "qtyValues": {
-        "min": "500",
-        "max": "500000"
-      },
-      "customerPrice": 0.9815473370508301,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6381",
-      "providerProductId": "6381",
-      "name": "POCKET CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.014478020338264999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.014478020338264999,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6382",
-      "providerProductId": "6382",
-      "name": "YOLO",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0117101637422055",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "10000000"
-      },
-      "customerPrice": 0.0117101637422055,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6383",
-      "providerProductId": "6383",
-      "name": "PARTY STAR",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.06910150015197",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "2000000"
-      },
-      "customerPrice": 0.06910150015197,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6385",
-      "providerProductId": "6385",
-      "name": "WYAK CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.000141282820404",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500000",
-        "max": "2000000"
-      },
-      "customerPrice": 0.000141282820404,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6390",
-      "providerProductId": "6390",
-      "name": "IFUN CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0056887493885639994",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "8500",
-        "max": "2000000"
-      },
-      "customerPrice": 0.0056887493885639994,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6391",
-      "providerProductId": "6391",
-      "name": "WESTAR",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0665350245077265",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.0665350245077265,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6392",
-      "providerProductId": "6392",
-      "name": "MANGO LIVE",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.016898464452774195",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "500000"
-      },
-      "customerPrice": 0.016898464452774195,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6393",
-      "providerProductId": "6393",
-      "name": "TOPTOP CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0030119377084939763",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.0030119377084939763,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6394",
-      "providerProductId": "6394",
-      "name": "SOUL U",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.005386063537206",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.005386063537206,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6395",
-      "providerProductId": "6395",
-      "name": "SOULFA",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.08627706582943474",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "500000"
-      },
-      "customerPrice": 0.08627706582943474,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6397",
-      "providerProductId": "6397",
-      "name": "PIKA STAR",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.05344880522102343",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.05344880522102343,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6398",
-      "providerProductId": "6398",
-      "name": "Nimo TV",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.78742732931808",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": [
-        "230",
-        "1018",
-        "1753",
-        "2892",
-        "6153"
-      ],
-      "customerPrice": 0.78742732931808,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6399",
-      "providerProductId": "6399",
-      "name": "ARIA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.0070221019308695076",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "15000",
-        "max": "500000"
-      },
-      "customerPrice": 0.0070221019308695076,
-      "profitPercent": 0,
-      "pricePending": false
+        "min": "1500",
+        "max": "300000"
+      }
     }
   ]
 }

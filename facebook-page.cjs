@@ -190,6 +190,119 @@ async function publishFacebookPagePost({ message, link }, env = process.env) {
   return { id: String(result.id) };
 }
 
+
+async function publishFacebookPagePhotos({ photos, message }, env = process.env) {
+  const items = Array.isArray(photos) ? photos : [];
+  const text = String(message || "").trim();
+  if (!items.length || items.length > 10) {
+    const error = new Error("A photo post must contain between 1 and 10 images.");
+    error.code = "FACEBOOK_INVALID_PHOTO_COUNT";
+    throw error;
+  }
+  const config = getFacebookConfig(env);
+  validateFacebookConfig(config);
+  const uploaded = [];
+  for (const [index, photo] of items.entries()) {
+    const buffer = Buffer.isBuffer(photo?.buffer) ? photo.buffer : null;
+    const contentType = String(photo?.contentType || "").toLowerCase();
+    if (!buffer?.length || buffer.length > 10 * 1024 * 1024 ||
+        !["image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff"].includes(contentType)) {
+      const error = new Error("Each image must be a supported image file no larger than 10 MB.");
+      error.code = "FACEBOOK_INVALID_PHOTO";
+      throw error;
+    }
+    const form = new FormData();
+    form.append("access_token", config.pageAccessToken);
+    form.append("published", items.length === 1 ? "true" : "false");
+    if (items.length === 1 && text) form.append("caption", text);
+    form.append("source", new Blob([buffer], { type: contentType }), String(photo.filename || ("photo-" + index)));
+    const result = await facebookRequest(encodeURIComponent(config.pageId) + "/photos", {
+      method: "POST",
+      body: form
+    }, env, "upload_page_photo");
+    if (!result.id) {
+      const error = new Error("Facebook did not return an uploaded photo ID.");
+      error.code = "FACEBOOK_MISSING_PHOTO_ID";
+      throw error;
+    }
+    uploaded.push(String(result.id));
+  }
+  if (items.length === 1) return { id: uploaded[0], photoIds: uploaded };
+  const body = new URLSearchParams({ access_token: config.pageAccessToken });
+  if (text) body.set("message", text);
+  uploaded.forEach((id, index) => body.set("attached_media[" + index + "]", JSON.stringify({ media_fbid: id })));
+  const result = await facebookRequest(encodeURIComponent(config.pageId) + "/feed", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body
+  }, env, "publish_multi_photo_post");
+  if (!result.id) {
+    const error = new Error("Facebook did not return a multi-photo post ID.");
+    error.code = "FACEBOOK_MISSING_POST_ID";
+    throw error;
+  }
+  return { id: String(result.id), photoIds: uploaded };
+}
+
+async function publishFacebookPageReel({ buffer, message, filename }, env = process.env) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 20 * 1024 * 1024) {
+    const error = new Error("The video must be non-empty and no larger than 20 MB.");
+    error.code = "FACEBOOK_INVALID_VIDEO";
+    throw error;
+  }
+  const config = getFacebookConfig(env);
+  validateFacebookConfig(config);
+  const startBody = new URLSearchParams({ access_token: config.pageAccessToken, upload_phase: "start" });
+  const started = await facebookRequest(encodeURIComponent(config.pageId) + "/video_reels", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: startBody
+  }, env, "start_reel_upload");
+  const videoId = String(started.video_id || "");
+  if (!videoId) {
+    const error = new Error("Facebook did not return a Reel upload session.");
+    error.code = "FACEBOOK_MISSING_VIDEO_ID";
+    throw error;
+  }
+  const uploadUrl = started.upload_url || ("https://rupload.facebook.com/video-upload/" + config.graphApiVersion + "/" + encodeURIComponent(videoId));
+  const uploadResponse = await fetch(uploadUrl, {
+    method: "POST",
+    headers: {
+      Authorization: "OAuth " + config.pageAccessToken,
+      offset: "0",
+      file_size: String(buffer.length),
+      "Content-Type": "application/octet-stream"
+    },
+    body: buffer
+  });
+  let uploadResult = {};
+  try { uploadResult = await uploadResponse.json(); } catch {}
+  if (!uploadResponse.ok || uploadResult.error || uploadResult.success === false) {
+    const error = new Error("Facebook rejected the Reel video upload.");
+    error.code = "FACEBOOK_REEL_UPLOAD_FAILED";
+    error.facebookHttpStatus = uploadResponse.status || null;
+    throw error;
+  }
+  const finishBody = new URLSearchParams({
+    access_token: config.pageAccessToken,
+    video_id: videoId,
+    upload_phase: "finish",
+    video_state: "PUBLISHED"
+  });
+  if (message) finishBody.set("description", String(message).slice(0, 5000));
+  const finished = await facebookRequest(encodeURIComponent(config.pageId) + "/video_reels", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: finishBody
+  }, env, "publish_page_reel");
+  if (finished.success !== true && !finished.id) {
+    const error = new Error("Facebook did not confirm Reel publication.");
+    error.code = "FACEBOOK_REEL_PUBLISH_UNCONFIRMED";
+    throw error;
+  }
+  return { id: videoId, success: true, filename: String(filename || "video") };
+}
+
 module.exports = {
   DEFAULT_GRAPH_API_VERSION,
   MAX_POST_LENGTH,
@@ -200,5 +313,7 @@ module.exports = {
   getRecentFacebookPagePosts,
   getFacebookPostCooldownMs,
   extractFacebookPostMessage,
-  publishFacebookPagePost
+  publishFacebookPagePost,
+  publishFacebookPagePhotos,
+  publishFacebookPageReel
 };

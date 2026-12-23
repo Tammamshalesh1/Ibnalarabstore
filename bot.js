@@ -3096,7 +3096,7 @@ if (bot) {
       const link = mode === "reel"
         ? "https://www.facebook.com/reel/" + encodeURIComponent(result.id)
         : "https://www.facebook.com/" + encodeURIComponent(result.id);
-      await ctx.reply("✅ تم إرسال الفيديو للنشر " + (mode === "reel" ? "كـ Reel" : "كفيديو عادي") + " على صفحة ابن العرب ستور. قد يحتاج فيسبوك لحظات لمعالجته.\n" + link);
+      await ctx.reply(mode === "reel" ? "✅ تم نشر الـReel وتأكد فيسبوك من اكتمال المعالجة والنشر على صفحة ابن العرب ستور.\n" + link : "✅ تم إرسال الفيديو العادي للنشر على صفحة ابن العرب ستور.\n" + link);
     } catch (err) {
       console.warn("Telegram Facebook video publishing failed:", mode, err.code || err.name || err.message);
       await ctx.reply("تعذر نشر الفيديو: " + String(err.message || "خطأ غير معروف").slice(0, 250));

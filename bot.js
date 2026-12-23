@@ -20,7 +20,7 @@ const admin = require("firebase-admin");
 const { createSendPushToAll } = require("./push-notification-core.cjs");
 const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
 const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
-const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel } = require("./facebook-page.cjs");
+const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel, publishFacebookPageVideo } = require("./facebook-page.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
 const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
 
@@ -2978,6 +2978,7 @@ if (bot) {
 
 
   const pendingFacebookPhotoAlbums = new Map();
+  const pendingFacebookVideos = new Map();
   const FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
   async function downloadTelegramMedia(ctx, fileId, expectedKind) {
@@ -3048,19 +3049,61 @@ if (bot) {
   async function handleIncomingFacebookVideo(ctx, fileId, caption) {
     if (!(await requireAdminChat(ctx))) return;
     if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الفيديو بعد انتهائه.");
+    try {
+      const video = await downloadTelegramMedia(ctx, fileId, "video");
+      const requestId = crypto.randomUUID();
+      const timer = setTimeout(() => pendingFacebookVideos.delete(requestId), 10 * 60 * 1000);
+      pendingFacebookVideos.set(requestId, {
+        buffer: video.buffer,
+        filename: video.filename,
+        message: String(caption || "").slice(0, 5000),
+        timer
+      });
+      await ctx.reply("وصل الفيديو. اختر طريقة النشر على صفحة ابن العرب ستور:", {
+        reply_markup: {
+          inline_keyboard: [[
+            { text: "🎬 نشر كـ Reel", callback_data: "fbvideo:reel:" + requestId },
+            { text: "📹 فيديو عادي", callback_data: "fbvideo:post:" + requestId }
+          ]]
+        }
+      });
+    } catch (err) {
+      console.warn("Telegram video preparation failed:", err.code || err.name || err.message);
+      await ctx.reply("تعذر تجهيز الفيديو للنشر: " + String(err.message || "خطأ غير معروف").slice(0, 250));
+    }
+  }
+
+  bot.action(/^fbvideo:(reel|post):([a-f0-9-]+)$/, async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const [, mode, requestId] = ctx.match;
+    const pending = pendingFacebookVideos.get(requestId);
+    if (!pending) {
+      await ctx.answerCbQuery("انتهت صلاحية طلب الفيديو. أعد إرسال الفيديو.");
+      return;
+    }
+    if (facebookPostInFlight) {
+      await ctx.answerCbQuery("يوجد نشر آخر قيد التنفيذ.");
+      return;
+    }
+    clearTimeout(pending.timer);
+    pendingFacebookVideos.delete(requestId);
     facebookPostInFlight = true;
     try {
-      await ctx.reply("⏳ وصل الفيديو، جارٍ رفعه ونشره كـ Reel...");
-      const video = await downloadTelegramMedia(ctx, fileId, "video");
-      const result = await publishFacebookPageReel({ buffer: video.buffer, message: String(caption || "").slice(0, 5000), filename: video.filename });
-      await ctx.reply("✅ تم إرسال الفيديو للنشر كـ Reel على صفحة ابن العرب ستور. قد يحتاج فيسبوك لحظات لمعالجته.\nhttps://www.facebook.com/reel/" + encodeURIComponent(result.id));
+      await ctx.answerCbQuery("بدأ النشر...");
+      await ctx.editMessageText(mode === "reel" ? "⏳ جارٍ نشر الفيديو كـ Reel..." : "⏳ جارٍ نشر الفيديو كفيديو عادي على الصفحة...");
+      const publish = mode === "reel" ? publishFacebookPageReel : publishFacebookPageVideo;
+      const result = await publish(pending);
+      const link = mode === "reel"
+        ? "https://www.facebook.com/reel/" + encodeURIComponent(result.id)
+        : "https://www.facebook.com/" + encodeURIComponent(result.id);
+      await ctx.reply("✅ تم إرسال الفيديو للنشر " + (mode === "reel" ? "كـ Reel" : "كفيديو عادي") + " على صفحة ابن العرب ستور. قد يحتاج فيسبوك لحظات لمعالجته.\n" + link);
     } catch (err) {
-      console.warn("Telegram Reel publishing failed:", err.code || err.name || err.message);
-      await ctx.reply("تعذر نشر الفيديو كـ Reel: " + String(err.message || "خطأ غير معروف").slice(0, 250));
+      console.warn("Telegram Facebook video publishing failed:", mode, err.code || err.name || err.message);
+      await ctx.reply("تعذر نشر الفيديو: " + String(err.message || "خطأ غير معروف").slice(0, 250));
     } finally {
       facebookPostInFlight = false;
     }
-  }
+  });
 
   bot.on("video", async (ctx) => handleIncomingFacebookVideo(ctx, ctx.message.video?.file_id, ctx.message.caption));
   bot.on("document", async (ctx) => {

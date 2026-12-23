@@ -76,4 +76,94 @@ const server = http.createServer(async (req, res) => {
     return send(res, error.status || 502, { error: error.message, details: error.details || undefined });
   }
 });
+
+const CONTROLLER_SERVICE_ID = 'srv-dcm3iulckfvc73docho0';
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function disableAutoRun() {
+  // Persist the one-shot guard and redeploy this controller so future restarts do not repeat the live check.
+  await render('/services/' + CONTROLLER_SERVICE_ID + '/env-vars/AUTO_RUN_LIVE_CHECK', {
+    method: 'PUT',
+    body: JSON.stringify({ value: 'false' })
+  });
+  return render('/services/' + CONTROLLER_SERVICE_ID + '/deploys', {
+    method: 'POST',
+    body: JSON.stringify({ clearCache: false })
+  });
+}
+
+async function runOneShotLiveCheck() {
+  let patched = false;
+  try {
+    console.log('[one-shot] verifying target service and read-only supplier token presence');
+    const service = await render('/services/' + TARGET_SERVICE_ID);
+    if (service.id !== TARGET_SERVICE_ID || service.name !== TARGET_SERVICE_NAME) {
+      throw new Error('Target service identity mismatch; refusing to proceed');
+    }
+    const envRows = await render('/services/' + TARGET_SERVICE_ID + '/env-vars?limit=100');
+    const hasSupplierToken = Array.isArray(envRows) && envRows.some(row =>
+      row && row.envVar && row.envVar.key === 'ALAYHAMCELL_API_TOKEN' &&
+      typeof row.envVar.value === 'string' && row.envVar.value.length > 0
+    );
+    if (!hasSupplierToken) throw new Error('Target service is missing ALAYHAMCELL_API_TOKEN');
+    const currentBuild = service.serviceDetails && service.serviceDetails.envSpecificDetails &&
+      service.serviceDetails.envSpecificDetails.buildCommand;
+    if (currentBuild !== ORIGINAL_BUILD_COMMAND) {
+      throw new Error('Target build command differs from the known original; refusing to overwrite it');
+    }
+
+    console.log('[one-shot] setting temporary build command for catalog tests plus supplier GET profile/products');
+    await render('/services/' + TARGET_SERVICE_ID, {
+      method: 'PATCH',
+      body: JSON.stringify({ serviceDetails: { buildCommand: TEMP_BUILD_COMMAND } })
+    });
+    patched = true;
+    const started = await render('/services/' + TARGET_SERVICE_ID + '/deploys', {
+      method: 'POST',
+      body: JSON.stringify({ clearCache: false })
+    });
+    const deployId = started && (started.id || started.deploy && started.deploy.id);
+    if (!deployId) throw new Error('Render did not return a deployment ID');
+    console.log('[one-shot] target deployment started: ' + deployId);
+
+    let finalStatus = null;
+    const deadline = Date.now() + 12 * 60 * 1000;
+    while (Date.now() < deadline) {
+      const state = await render('/services/' + TARGET_SERVICE_ID + '/deploys/' + deployId);
+      finalStatus = state && state.status;
+      if (['live', 'build_failed', 'update_failed', 'canceled', 'deactivated'].includes(finalStatus)) break;
+      await sleep(10000);
+    }
+    if (!['live', 'build_failed', 'update_failed', 'canceled', 'deactivated'].includes(finalStatus)) {
+      throw new Error('Timed out waiting for target deploy; last status=' + String(finalStatus));
+    }
+    console.log('[one-shot] target deployment finished with status: ' + finalStatus);
+    if (finalStatus !== 'live') throw new Error('Read-only check build did not go live; status=' + finalStatus);
+  } catch (error) {
+    console.error('[one-shot] live check orchestration failed:', error.message);
+  } finally {
+    if (patched) {
+      try {
+        await render('/services/' + TARGET_SERVICE_ID, {
+          method: 'PATCH',
+          body: JSON.stringify({ serviceDetails: { buildCommand: ORIGINAL_BUILD_COMMAND } })
+        });
+        console.log('[one-shot] original target build command restored (configuration only; no extra deploy queued)');
+      } catch (restoreError) {
+        console.error('[one-shot] CRITICAL: could not restore original build command:', restoreError.message);
+      }
+    }
+    try {
+      const deployment = await disableAutoRun();
+      console.log('[one-shot] auto-run disabled; controller self-deploy queued:', deployment && deployment.id ? deployment.id : 'accepted');
+    } catch (disableError) {
+      console.error('[one-shot] could not disable one-shot flag automatically:', disableError.message);
+    }
+  }
+}
+
 server.listen(PORT, '0.0.0.0');
+
+if (process.env.AUTO_RUN_LIVE_CHECK === 'true') {
+  setImmediate(() => { runOneShotLiveCheck().catch(error => console.error('[one-shot] unexpected error:', error.message)); });
+}

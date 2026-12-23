@@ -111,14 +111,19 @@ function summarize(path, data) {
   }
   function quantitySignature(row) {
     const q = row.qty_values;
-    if (Array.isArray(q) && q.length) return 'options:' + [...q].map(String).sort((a,b)=>Number(a)-Number(b)).join(',');
     const nameQty = String(row.name ?? '').match(/^\s*([\d,.]+)\s+/);
+    const namedQuantity = nameQty ? nameQty[1].replace(/,/g, '') : null;
+    if (row.product_type === 'package' && namedQuantity) return 'fixed-name-qty:' + namedQuantity;
+    if (Array.isArray(q) && q.length) return 'fixed-options:' + [...q].map(String).sort((a,b)=>Number(a)-Number(b)).join(',');
     if (q && typeof q === 'object' && q.min !== undefined && q.max !== undefined) {
       const min = Number(q.min), max = Number(q.max);
-      if (Number.isFinite(min) && Number.isFinite(max) && min === max && nameQty) return 'name-qty:' + nameQty[1].replace(/,/g,'');
-      return 'range:' + String(q.min) + ':' + String(q.max);
+      if (Number.isFinite(min) && Number.isFinite(max) && min === max && namedQuantity) return 'fixed-name-qty:' + namedQuantity;
+      if (row.product_type === 'amount' && Number.isFinite(min) && Number.isFinite(max) && min < max) {
+        return 'open-unit-range:' + String(min) + ':' + String(max);
+      }
+      return 'unverified-range-product:' + String(row.id);
     }
-    return nameQty ? 'name-qty:' + nameQty[1].replace(/,/g,'') : 'no-quantity';
+    return 'unverified-quantity-product:' + String(row.id);
   }
   function numericPrice(row) {
     const n = Number(row.price);

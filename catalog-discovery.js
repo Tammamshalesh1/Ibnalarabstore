@@ -250,7 +250,7 @@ function supplierQuantityRange(product) {
 }
 
 function supplierNamedQuantity(product) {
-  const match = String(product?.name ?? "").match(/^\\s*([\\d,.]+)\\s+/);
+  const match = String(product?.name ?? "").match(/^\s*([\d,.]+)\s+/);
   if (!match) return null;
   const value = Number(match[1].replace(/,/g, ""));
   return Number.isFinite(value) && value > 0 ? value : null;

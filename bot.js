@@ -216,7 +216,7 @@ app.post("/api/diagnostics/client-error", (req, res) => {
 });
 
 app.get("/", (_req, res) => res.status(200).send("Ibn Al Arab Store Telegram notifier is running."));
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED === "true", telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
+app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibnalarabstore-telegram", firebase: Boolean(db), firestoreBackgroundPollingPaused: FIRESTORE_BACKGROUND_POLLING_PAUSED, alayhamOrderReconciliationEnabled: false, alayhamSupplierEventDriven: true, telegram: Boolean(bot && chatId), alayhamcell: Boolean(process.env.ALAYHAMCELL_API_TOKEN) }));
 
 // One-shot, server-to-server photo gateway. It can only send to TELEGRAM_CHAT_ID.
 // Keep the gateway token separate from the Telegram bot token and never log it.
@@ -330,6 +330,7 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
     try {
       const account = await refreshAlayhamAccountSnapshot(true);
       void monitorApprovedAlayhamPrices().catch(err => console.warn("Webhook-triggered AlayhamCell price refresh failed:", err.code || err.name));
+      void discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Webhook-triggered AlayhamCell product discovery failed:", err.code || err.name));
       return res.status(200).json({ ok: true, received: true, balanceRefreshed: true, updatedAt: account.updatedAt });
     } catch (err) {
       console.warn("AlayhamCell balance webhook refresh failed:", safeAlayhamDiagnostic(err.code || err.name || "Error"));
@@ -343,6 +344,9 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
   );
   void monitorApprovedAlayhamPrices().catch(err =>
     console.warn("Webhook-triggered AlayhamCell price refresh failed:", err.code || err.name || "Error")
+  );
+  void discoverAndQueueNewAlayhamProducts().catch(err =>
+    console.warn("Webhook-triggered AlayhamCell product discovery failed:", err.code || err.name || "Error")
   );
   if (!db || !process.env.ALAYHAMCELL_API_TOKEN) {
     return res.status(503).json({ ok: false, error: "Supplier status verification is unavailable." });
@@ -1759,19 +1763,9 @@ async function reconcileAlayhamOrdersBatch() {
   }
 }
 function startAlayhamOrderReconciliation() {
-  if (process.env.ALAYHAM_ORDER_RECONCILIATION_ENABLED !== "true") {
-    console.log("AlayhamCell order reconciliation is disabled by ALAYHAM_ORDER_RECONCILIATION_ENABLED=false.");
-    return;
-  }
-  if (!db || !process.env.ALAYHAMCELL_API_TOKEN) return;
-  alayhamOrderCheckTimer = setInterval(() => {
-    reconcileAlayhamOrdersBatch().catch(err => console.warn("AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
-  }, 15 * 60 * 1000);
-  const initialCheck = setTimeout(() => {
-    reconcileAlayhamOrdersBatch().catch(err => console.warn("Initial AlayhamCell order reconciliation failed:", err.code || err.name || "Error"));
-  }, 45000);
-  if (typeof initialCheck.unref === "function") initialCheck.unref();
-  if (typeof alayhamOrderCheckTimer.unref === "function") alayhamOrderCheckTimer.unref();
+  // Supplier order outcomes are processed only when AlayhamCell calls our webhook.
+  // Manual administrator checks remain available; no timed /client/api/check requests run.
+  console.log("AlayhamCell order reconciliation is event-driven; scheduled supplier status polling is disabled.");
 }
 
 async function alayhamGet(path) {
@@ -3564,100 +3558,62 @@ async function discoverAndQueueNewAlayhamProducts() {
   if (alayhamCatalogDiscoveryRunning || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamCatalogDiscoveryRunning = true;
   try {
-    const approved = await readCatalogFile("approved");
-    const selectedCategories = Array.isArray(approved.payload.selectedCategories)
-      ? approved.payload.selectedCategories.map(value => String(value).trim()).filter(Boolean) : [];
-    // No category allowlist means no automatic catalog scan or publication.
-    if (!selectedCategories.length) return;
-
-    const supplierResponse = await alayhamGet("/client/api/products");
+    const [approved, draft, supplierResponse] = await Promise.all([
+      readCatalogFile("approved"),
+      readCatalogFile("draft"),
+      alayhamGet("/client/api/products")
+    ]);
     const allSupplierProducts = extractAlayhamProductRows(supplierResponse);
     if (!allSupplierProducts || allSupplierProducts.length > 10000) {
       throw new Error("Supplier catalog response was invalid or exceeded the safety limit.");
     }
-    // Share the full read-only snapshot with the price monitor; only IDs in
-    // selected categories are evaluated or changed by that monitor.
-    alayhamFullProductCatalogCache = { products: allSupplierProducts, fetchedAt: Date.now() };
-    const supplierProducts = filterProductsToCategories(allSupplierProducts, selectedCategories);
+    const selectedCategories = new Set(
+      (Array.isArray(approved.payload.selectedCategories) ? approved.payload.selectedCategories : [])
+        .map(value => String(value).trim()).filter(Boolean)
+    );
+    if (!selectedCategories.size) return;
+    const supplierProducts = filterProductsToCategories(allSupplierProducts, Array.from(selectedCategories));
+    const knownProducts = [...approved.payload.products, ...draft.payload.products];
+    const candidates = findNewSupplierProducts(knownProducts, supplierProducts);
+    if (!candidates.length) return;
 
-    const excludedIds = new Set(approved.payload.excludedProductIds || []);
-    const candidates = findNewSupplierProducts(approved.payload.products, supplierProducts)
-      .filter(item => !excludedIds.has(supplierProductId(item)));
     const additions = [];
-    if (candidates.length) {
-      const { calculateCatalogPrice } = await pricingCorePromise;
-      for (const source of candidates) {
-        const product = normalizeAlayhamDraftProduct(source);
-        if (!product || product.available !== true ||
-            !["package", "amount", "specificpackage"].includes(String(product.productType).toLowerCase())) continue;
-        let customerPrice;
-        try {
-          customerPrice = calculateCatalogPrice(product.supplierPrice, 0);
-        } catch (_) {
-          continue;
-        }
-        const approvedProduct = {
-          ...product,
-          customerPrice,
-          profitPercent: 0,
-          available: true,
-          pricePending: false
-        };
-        const candidatePayload = {
-          ...approved.payload,
-          schemaVersion: 1,
-          provider: "alayhamcell",
-          pricing: approved.payload.pricing || { mode: "per_product" },
-          selectedCategories,
-          updatedAt: new Date().toISOString(),
-          products: [approvedProduct]
-        };
-        if (validateCatalogPayload("approved", candidatePayload)) additions.push(approvedProduct);
-      }
+    for (const source of candidates) {
+      const product = normalizeAlayhamDraftProduct(source);
+      if (!product || product.available !== true ||
+          !selectedCategories.has(String(product.category || "").trim())) continue;
+      const candidatePayload = {
+        schemaVersion: 1,
+        provider: "alayhamcell",
+        updatedAt: new Date().toISOString(),
+        products: [product]
+      };
+      if (validateCatalogPayload("draft", candidatePayload)) additions.push(product);
     }
-
-    // Compare only inside the selected categories. If a newly discovered
-    // equivalent service is cheaper, replace the old source ID with the winner;
-    // otherwise keep the already-approved cheaper row.
-    const selectedSet = new Set(selectedCategories);
-    const outsideSelected = approved.payload.products.filter(item => !selectedSet.has(String(item.category || "").trim()));
-    const currentSelected = approved.payload.products.filter(item => selectedSet.has(String(item.category || "").trim()));
-    const winners = selectCheapestDuplicateProducts([...currentSelected, ...additions]);
-    const nextProducts = [...outsideSelected, ...winners];
-    const nextIds = new Set(nextProducts.map(item => String(item.providerProductId || item.id)));
-    const oldIds = new Set(approved.payload.products.map(item => String(item.providerProductId || item.id)));
-    const publishedCount = [...nextIds].filter(id => !oldIds.has(id)).length;
-    const replacedCount = [...oldIds].filter(id => !nextIds.has(id)).length;
-    if (!publishedCount && !replacedCount && nextProducts.length === approved.payload.products.length) return;
+    if (!additions.length) return;
 
     const payload = {
-      ...approved.payload,
+      ...draft.payload,
       schemaVersion: 1,
       provider: "alayhamcell",
-      pricing: approved.payload.pricing || { mode: "per_product" },
-      selectedCategories,
       updatedAt: new Date().toISOString(),
-      products: nextProducts
+      products: [...draft.payload.products, ...additions]
     };
-    if (!validateCatalogPayload("approved", payload)) {
-      throw new Error("Selected-category supplier products did not pass approved-catalog validation; no products were published.");
+    if (!validateCatalogPayload("draft", payload)) {
+      throw new Error("New supplier products did not pass draft-list validation; no products were queued.");
     }
-
-    await writeCatalogFile("approved", payload, approved.sha);
-    cacheApprovedCatalogPayload(payload);
-    console.info("ALAYHAM_SELECTED_CATEGORY_CATALOG_AUTO_PUBLISHED", JSON.stringify({
-      selectedCategoryCount: selectedCategories.length,
-      selectedSupplierRows: supplierProducts.length,
+    await writeCatalogFile("draft", payload, draft.sha);
+    console.info("ALAYHAM_NEW_PRODUCTS_QUEUED", JSON.stringify({
+      selectedCategoryCount: selectedCategories.size,
       discovered: candidates.length,
-      publishedOrReplaced: publishedCount + replacedCount,
-      published: publishedCount,
-      replacedByCheaperDuplicate: replacedCount,
-      customerPricing: "per-user-user-management-markup",
-      firestoreAccess: false,
-      purchaseApiChanged: false
+      queued: additions.length,
+      reviewOnly: true,
+      approvedChanged: false,
+      published: false,
+      firestoreAccess: false
     }));
   } catch (err) {
-    console.warn("AlayhamCell automatic catalog publication failed:", err.statusCode || err.code || err.name || "Error");
+    console.warn("AlayhamCell automatic new-product discovery failed:", err.statusCode || err.code || err.name || "Error");
   } finally {
     alayhamCatalogDiscoveryRunning = false;
   }
@@ -3759,34 +3715,17 @@ async function monitorApprovedAlayhamPrices() {
 
 function startApprovedAlayhamPriceMonitor() {
   if (!process.env.ALAYHAMCELL_API_TOKEN) {
-    console.log("Approved AlayhamCell price monitor is disabled: supplier token is missing.");
+    console.log("AlayhamCell event-driven catalog updates are disabled: supplier token is missing.");
     return;
   }
   const publicUrl = String(process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, "");
   if (publicUrl !== "https://ibnalarabstore-telegram.onrender.com") {
-    console.log("Approved AlayhamCell price monitor skipped on non-production Render instance.");
+    console.log("AlayhamCell event-driven catalog updates skipped on non-production Render instance.");
     return;
   }
-  if (approvedPriceMonitorTimer) return;
-  console.log("Approved AlayhamCell per-service price monitor enabled; interval=" + ALAYHAM_PRICE_MONITOR_INTERVAL_MS + "ms; filtered IDs only; Firestore access disabled.");
-  approvedPriceMonitorInitialTimer = setTimeout(() => {
-    monitorApprovedAlayhamPrices().catch(err => console.warn("Initial approved price monitor failed:", err.code || err.name));
-  }, 20000);
-  approvedPriceMonitorTimer = setInterval(() => {
-    monitorApprovedAlayhamPrices().catch(err => console.warn("Scheduled approved price monitor failed:", err.code || err.name));
-  }, ALAYHAM_PRICE_MONITOR_INTERVAL_MS);
-  // Newly listed, available supplier products are auto-published to the approved catalog.
-  // Customer-visible sale prices still come exclusively from per-user markup settings.
-  alayhamCatalogDiscoveryInitialTimer = setTimeout(() => {
-    discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Initial new-product discovery failed:", err.code || err.name));
-  }, 30000);
-  alayhamCatalogDiscoveryTimer = setInterval(() => {
-    discoverAndQueueNewAlayhamProducts().catch(err => console.warn("Scheduled new-product discovery failed:", err.code || err.name));
-  }, 5 * 60 * 1000);
-  if (typeof approvedPriceMonitorInitialTimer.unref === "function") approvedPriceMonitorInitialTimer.unref();
-  if (typeof approvedPriceMonitorTimer.unref === "function") approvedPriceMonitorTimer.unref();
-  if (typeof alayhamCatalogDiscoveryInitialTimer.unref === "function") alayhamCatalogDiscoveryInitialTimer.unref();
-  if (typeof alayhamCatalogDiscoveryTimer.unref === "function") alayhamCatalogDiscoveryTimer.unref();
+  // No startup scan, setTimeout, or setInterval: supplier callbacks wake both
+  // approved-price refresh and new-product discovery in the webhook receiver.
+  console.log("AlayhamCell catalog updates are webhook-driven only; scheduled supplier API polling is disabled.");
 }
 
 // The legacy Firestore catalog sync has been removed. Approved JSON price monitoring is separate.

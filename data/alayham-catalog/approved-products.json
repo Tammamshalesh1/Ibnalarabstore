@@ -175,9 +175,10 @@
     "1156",
     "4491",
     "4492",
-    "4493"
+    "4493",
+    "1113"
   ],
-  "updatedAt": "2026-12-23T15:42:25.887Z",
+  "updatedAt": "2026-12-23T15:42:57.115Z",
   "products": [
     {
       "id": "5779",
@@ -11624,29 +11625,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.24384857973965998,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1113",
-      "providerProductId": "1113",
-      "name": "JAWAKER 400.000",
-      "nameAr": "",
-      "category": "JAWAKER مسرعات",
-      "imageUrl": "",
-      "supplierPrice": "103175.14226502",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "33",
-      "params": [
-        "يرجى أدخال معرف الأيدي"
-      ],
-      "qtyValues": {
-        "min": "1",
-        "max": "1"
-      },
-      "customerPrice": 103175.14226502,
       "profitPercent": 0,
       "pricePending": false
     },

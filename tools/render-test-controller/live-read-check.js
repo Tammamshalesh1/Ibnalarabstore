@@ -107,12 +107,12 @@ function summarize(path, data) {
   function serviceStem(row) {
     const rawName = String(row.name ?? '').normalize('NFKC').toLowerCase().trim();
     if (!rawName || rawName === 'null' || rawName === 'undefined') return '';
-    return rawName.replace(/^\\s*[\\d,.]+\\s*/, '').replace(/\\s+/g, ' ').replace(/[|–—-]+/g, ' ').trim();
+    return rawName.replace(/^\s*[\d,.]+\s*/, '').replace(/\s+/g, ' ').replace(/[|–—-]+/g, ' ').trim();
   }
   function quantitySignature(row) {
     const q = row.qty_values;
     if (Array.isArray(q) && q.length) return 'options:' + [...q].map(String).sort((a,b)=>Number(a)-Number(b)).join(',');
-    const nameQty = String(row.name ?? '').match(/^\\s*([\\d,.]+)\\s+/);
+    const nameQty = String(row.name ?? '').match(/^\s*([\d,.]+)\s+/);
     if (q && typeof q === 'object' && q.min !== undefined && q.max !== undefined) {
       const min = Number(q.min), max = Number(q.max);
       if (Number.isFinite(min) && Number.isFinite(max) && min === max && nameQty) return 'name-qty:' + nameQty[1].replace(/,/g,'');

@@ -22,6 +22,7 @@ async function get(path) {
       auditType: 'unknown-package-denomination-audit',
       totalUnknownPackageRows: audit.total,
       denominationTypeCounts: audit.denominationTypeCounts,
+      unknownPackageDenominationTypeCounts: audit.unknownPackageDenominationTypeCounts,
       topCategories: audit.topCategories,
       denominationSamples: audit.denominationSamples.slice(0, 40),
       sampleUnknownPackageRows: audit.samples.slice(0, 35)
@@ -222,6 +223,13 @@ function summarize(path, data) {
     const category = String(row.category_name ?? '(blank)');
     unknownPackageCategories.set(category, (unknownPackageCategories.get(category) || 0) + 1);
   }
+  const unknownPackageDenominationCounts = new Map();
+  for (const row of unknownPackageRows) {
+    const denomination = classifySupplierDenomination(row);
+    if (denomination) {
+      unknownPackageDenominationCounts.set(denomination.type, (unknownPackageDenominationCounts.get(denomination.type) || 0) + 1);
+    }
+  }
   const unknownPackageSamples = unknownPackageRows.slice(0, 50).map(row => ({
     id: row.id, name: row.name, category: row.category_name, price: row.price,
     qty_values: row.qty_values, params: row.params,
@@ -246,6 +254,7 @@ function summarize(path, data) {
     packageQuantityUnknownAudit: {
       total: unknownPackageRows.length,
       denominationTypeCounts: [...denominationCounts.entries()].sort((a,b) => b[1]-a[1]),
+      unknownPackageDenominationTypeCounts: [...unknownPackageDenominationCounts.entries()].sort((a,b) => b[1]-a[1]),
       topCategories: [...unknownPackageCategories.entries()].sort((a,b) => b[1]-a[1]).slice(0,25),
       denominationSamples,
       samples: unknownPackageSamples

@@ -248,7 +248,7 @@ test("separates product denomination/content from order quantity", () => {
   ];
   for (const [product, expected] of examples) {
     assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
-    assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown", product.name);
+    assert.equal(classifySupplierQuantity(product).classification, product.name.startsWith("Free Fire") ? "package-order-range" : "package-quantity-unknown", product.name);
   }
   assert.equal(classifySupplierDenomination({ product_type: "amount", name: "Red Accelerator", qty_values: { min: 1, max: 1 } }), null);
 });

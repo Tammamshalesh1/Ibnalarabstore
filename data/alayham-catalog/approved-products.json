@@ -169,9 +169,10 @@
     "5573",
     "3071",
     "3072",
-    "3073"
+    "3073",
+    "1185"
   ],
-  "updatedAt": "2026-12-23T15:38:07.403Z",
+  "updatedAt": "2026-12-23T15:38:25.974Z",
   "products": [
     {
       "id": "5779",
@@ -8802,30 +8803,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي موبايل العالمية"
-    },
-    {
-      "id": "1185",
-      "providerProductId": "1185",
-      "name": "1000000  JAWAKER",
-      "nameAr": "",
-      "category": "JAWAKER مسرعات",
-      "imageUrl": "",
-      "supplierPrice": "259137.56661911999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "33",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": 5000
-      },
-      "customerPrice": 259137.56661911999,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "JAWAKER"
     },
     {
       "id": "6050",

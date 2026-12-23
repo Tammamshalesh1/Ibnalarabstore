@@ -42,7 +42,6 @@
     "فري فاير العالمية",
     "قسم ال MTN",
     "قسم ال SYRIATEL",
-    "قسم الرصيد العالمي",
     "يوتيوب",
     "Recharge apps"
   ],
@@ -221,9 +220,14 @@
     "3163",
     "3174",
     "3178",
-    "5265"
+    "5265",
+    "3152",
+    "3166",
+    "3204",
+    "3213",
+    "4523"
   ],
-  "updatedAt": "2026-12-23T20:30:25.824Z",
+  "updatedAt": "2026-12-23T20:30:35.968Z",
   "products": [
     {
       "id": "5779",
@@ -9644,42 +9648,6 @@
       "pricePending": false
     },
     {
-      "id": "3152",
-      "providerProductId": "3152",
-      "name": "MtN",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "0.256967540676",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "437",
-      "params": [
-        "يرجى إدخال رقم ' الهاتف '"
-      ],
-      "qtyValues": [
-        "1000",
-        "2000",
-        "5000",
-        "7000",
-        "10000",
-        "15000",
-        "20000",
-        "23000",
-        "30000",
-        "40000",
-        "50000",
-        "60000",
-        "75000",
-        "100000",
-        "150000"
-      ],
-      "customerPrice": 0.256967540676,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "3415",
       "providerProductId": "3415",
       "name": "40 FC POINTS",
@@ -9742,27 +9710,6 @@
         "max": "50000000"
       },
       "customerPrice": 0.00006793881159780002,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3166",
-      "providerProductId": "3166",
-      "name": "E-Lux Mobile",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "11865.572074125",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "437",
-      "params": [],
-      "qtyValues": {
-        "min": "1",
-        "max": "10"
-      },
-      "customerPrice": 11865.572074125,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -10075,29 +10022,6 @@
       "pricePending": false
     },
     {
-      "id": "3204",
-      "providerProductId": "3204",
-      "name": "SYRIA PHONE",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "2421.0561201749997",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "437",
-      "params": [
-        "يرجى إدخال رقم' الهاتف"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
-      },
-      "customerPrice": 2421.0561201749997,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
       "id": "6533",
       "providerProductId": "6533",
       "name": "Bulala_بولالا",
@@ -10140,60 +10064,6 @@
         "max": "5000000"
       },
       "customerPrice": 0.0024963040384615386,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3213",
-      "providerProductId": "3213",
-      "name": "Syriatel Cash",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "0.261761711211",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "437",
-      "params": [
-        "يرجى إدخال رقم ' الهاتف '"
-      ],
-      "qtyValues": [
-        "5000",
-        "10000",
-        "20000",
-        "25000",
-        "50000",
-        "100000",
-        "200000",
-        "300000",
-        "400000",
-        "500000"
-      ],
-      "customerPrice": 0.261761711211,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4523",
-      "providerProductId": "4523",
-      "name": "SYRIATEL FATURA",
-      "nameAr": "",
-      "category": "قسم الرصيد العالمي",
-      "imageUrl": "",
-      "supplierPrice": "0.261761711211",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "437",
-      "params": [
-        "يرجى إدخال رقم' الهاتف"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "500000"
-      },
-      "customerPrice": 0.261761711211,
       "profitPercent": 0,
       "pricePending": false
     },

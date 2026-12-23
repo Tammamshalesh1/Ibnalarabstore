@@ -189,9 +189,10 @@
     "5593",
     "3075",
     "3076",
-    "3074"
+    "3074",
+    "5600"
   ],
-  "updatedAt": "2026-12-23T15:49:30.265Z",
+  "updatedAt": "2026-12-23T15:49:48.953Z",
   "products": [
     {
       "id": "5779",
@@ -11890,29 +11891,6 @@
         "max": "5000000"
       },
       "customerPrice": 0.35231602287420005,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5600",
-      "providerProductId": "5600",
-      "name": "Black Accelerator",
-      "nameAr": "",
-      "category": "JAWAKER",
-      "imageUrl": "",
-      "supplierPrice": "924.2120907599999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "866",
-      "params": [
-        "ادخل ايدي المستخدم"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 924.2120907599999,
       "profitPercent": 0,
       "pricePending": false
     }

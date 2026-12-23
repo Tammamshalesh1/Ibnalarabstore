@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories } = require("../catalog-discovery");
+const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis, filterProductsToCategories } = require("../catalog-discovery");
 
 test("supplier availability is accepted only when explicitly confirmed", () => {
   for (const product of [{ available: true }, { available: 1 }, { available: "true" }, { available: "available" }, { status: "active" }]) {
@@ -233,17 +233,24 @@ test("compares fixed named amount bundles only when their named quantities match
   assert.equal(compareSupplierQuantityBasis(a, c).comparable, false);
 });
 
-test("does not infer package quantities from trailing country codes, currency denominations, or mixed numeric labels", () => {
-  const ambiguousPackages = [
-    { product_type: "package", name: "Chile +56", qty_values: null },
-    { product_type: "package", name: "PAYCELL 700", qty_values: null },
-    { product_type: "package", name: "كود 30$", qty_values: null },
-    { product_type: "package", name: "Kenya 254+", qty_values: null },
-    { product_type: "package", name: "Free Fire TR 530+133", qty_values: { min: 1, max: 1 } }
+test("separates product denomination/content from order quantity", () => {
+  const examples = [
+    [{ product_type: "package", name: "Chile +56", category_name: "Gmail numbers", qty_values: null },
+      { type: "country_phone_number", country: "Chile", countryCode: "+56", source: "confirmed-product-label" }],
+    [{ product_type: "package", name: "PAYCELL 700", category_name: "PAYCELL", qty_values: null },
+      { type: "stored_value_card", denomination: 700, denominationCurrency: "TRY", source: "user-confirmed-denomination" }],
+    [{ product_type: "package", name: "كود 30$", category_name: "أكواد شحن", qty_values: null },
+      { type: "digital_code", denomination: 30, denominationCurrency: "USD", source: "product-code-value-not-supplier-price-currency" }],
+    [{ product_type: "package", name: "Kenya +254", category_name: "Gmail numbers", qty_values: null },
+      { type: "country_phone_number", country: "Kenya", countryCode: "+254", source: "confirmed-product-label" }],
+    [{ product_type: "package", name: "Free Fire TR 530+133", qty_values: { min: 1, max: 1 } },
+      { type: "game_currency_bundle", region: "TR", denominationComponents: [530, 133], totalDenomination: 663, unit: "diamonds", source: "confirmed-product-label" }]
   ];
-  for (const product of ambiguousPackages) {
+  for (const [product, expected] of examples) {
+    assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
     assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown", product.name);
   }
+  assert.equal(classifySupplierDenomination({ product_type: "amount", name: "Red Accelerator", qty_values: { min: 1, max: 1 } }), null);
 });
 
 test("does not treat amount product labels without explicit named quantities as fixed bundles", () => {

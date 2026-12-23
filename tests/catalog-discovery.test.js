@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("../catalog-discovery");
+const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories } = require("../catalog-discovery");
 
 test("supplier availability is accepted only when explicitly confirmed", () => {
   for (const product of [{ available: true }, { available: 1 }, { available: "true" }, { available: "available" }, { status: "active" }]) {
@@ -162,3 +162,49 @@ test("prefers a valid priced duplicate over an invalid-price copy", () => {
   ];
   assert.deepEqual(selectCheapestDuplicateProducts(rows).map(item => item.id), ["valid"]);
 });
+\n
+test("does not mistake package min/max order constraints for open-amount products", () => {
+  assert.equal(classifySupplierQuantity({
+    product_type: "package", name: "60 PAYCELL", qty_values: { min: 1, max: 5000 }
+  }).classification, "fixed-package");
+  assert.equal(classifySupplierQuantity({
+    product_type: "package", name: "PAYCELL", qty_values: { min: 1, max: 5000 }
+  }).classification, "package-order-range");
+  assert.equal(classifySupplierQuantity({
+    product_type: "amount", name: "Instagram comments", qty_values: { min: "1000", max: "10000" }
+  }).classification, "open-amount");
+});
+
+test("keeps specificPackage quantity choices as fixed options, not open ranges", () => {
+  assert.deepEqual(classifySupplierQuantity({
+    product_type: "specificPackage", qty_values: ["1000", "2000", "5000"]
+  }), { classification: "fixed-options", options: [1000, 2000, 5000] });
+});
+
+test("compares fixed packages only at the same named quantity", () => {
+  const a = { product_type: "package", name: "2000 LAMA CHAT", qty_values: { min: 1, max: 10000 } };
+  const b = { product_type: "package", name: "2000 LAMA CHAT", qty_values: { min: 1, max: 5000 } };
+  const c = { product_type: "package", name: "5000 LAMA CHAT", qty_values: { min: 1, max: 5000 } };
+  assert.deepEqual(compareSupplierQuantityBasis(a, b), {
+    comparable: true, basis: "same-fixed-package-quantity", quantity: 2000
+  });
+  assert.equal(compareSupplierQuantityBasis(a, c).comparable, false);
+});
+
+test("compares open amount products only over an overlapping quantity interval", () => {
+  const a = { product_type: "amount", qty_values: { min: 1000, max: 10000 } };
+  const b = { product_type: "amount", qty_values: { min: 5000, max: 20000 } };
+  const c = { product_type: "amount", qty_values: { min: 12000, max: 30000 } };
+  assert.deepEqual(compareSupplierQuantityBasis(a, b), {
+    comparable: true, basis: "overlapping-open-amount-range", min: 5000, max: 10000, linearityVerified: false
+  });
+  assert.equal(compareSupplierQuantityBasis(a, c).comparable, false);
+});
+
+test("does not compare fixed options or unknown quantity schemas as open amounts", () => {
+  const fixed = { product_type: "specificPackage", qty_values: ["1000", "2000"] };
+  const open = { product_type: "amount", qty_values: { min: 1000, max: 5000 } };
+  assert.equal(compareSupplierQuantityBasis(fixed, open).comparable, false);
+  assert.equal(classifySupplierQuantity({ product_type: "package", qty_values: null }).classification, "package-quantity-unknown");
+});
+

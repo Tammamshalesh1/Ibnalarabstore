@@ -20,7 +20,7 @@ const admin = require("firebase-admin");
 const { createSendPushToAll } = require("./push-notification-core.cjs");
 const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
 const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
-const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
+const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel } = require("./facebook-page.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
 const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
 
@@ -2973,6 +2973,100 @@ if (bot) {
         ? "إعدادات الربط غير مكتملة. أضف بيانات الصفحة إلى Render."
         : "تعذر التحقق من الصفحة أو قراءة سجل منشوراتها. راجع صلاحيات pages_show_list وpages_read_engagement ورمز وصول الصفحة.";
       await ctx.reply(message);
+    }
+  });
+
+
+  const pendingFacebookPhotoAlbums = new Map();
+  const FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES = 20 * 1024 * 1024;
+
+  async function downloadTelegramMedia(ctx, fileId, expectedKind) {
+    const fileLink = await ctx.telegram.getFileLink(fileId);
+    const response = await fetch(fileLink);
+    if (!response.ok) throw new Error("تعذر تنزيل الملف من تلغرام.");
+    const declaredLength = Number(response.headers.get("content-length") || 0);
+    if (declaredLength > FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES) throw new Error("حجم الملف يتجاوز حد 20 ميغابايت المدعوم حالياً.");
+    const arrayBuffer = await response.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    if (!buffer.length || buffer.length > FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES) throw new Error("حجم الملف غير صالح أو يتجاوز 20 ميغابايت.");
+    const pathName = String(fileLink.pathname || "").toLowerCase();
+    const contentType = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+    if (expectedKind === "photo") {
+      const type = contentType.startsWith("image/") ? contentType : (pathName.endsWith(".png") ? "image/png" : "image/jpeg");
+      if (!["image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff"].includes(type)) throw new Error("صيغة الصورة غير مدعومة.");
+      return { buffer, contentType: type, filename: pathName.split("/").pop() || (type === "image/png" ? "photo.png" : "photo.jpg") };
+    }
+    const type = contentType.startsWith("video/") ? contentType : "video/mp4";
+    if (!["video/mp4", "video/quicktime", "video/x-m4v"].includes(type)) throw new Error("صيغة الفيديو غير مدعومة حالياً. أرسل MP4 أو MOV.");
+    return { buffer, contentType: type, filename: pathName.split("/").pop() || "telegram-video.mp4" };
+  }
+
+  async function publishIncomingFacebookPhotos(ctx, entries) {
+    if (!(await requireAdminChat(ctx))) return;
+    if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الصور بعد انتهائه.");
+    facebookPostInFlight = true;
+    try {
+      const photos = [];
+      let caption = "";
+      for (const entry of entries) {
+        const sizes = entry.message.photo || [];
+        const largest = sizes[sizes.length - 1];
+        if (!largest?.file_id) continue;
+        const downloaded = await downloadTelegramMedia(entry.ctx, largest.file_id, "photo");
+        photos.push(downloaded);
+        if (!caption && entry.message.caption) caption = String(entry.message.caption).slice(0, 5000);
+      }
+      if (!photos.length) return ctx.reply("لم أتمكن من قراءة الصور المرسلة.");
+      const result = await publishFacebookPagePhotos({ photos, message: caption });
+      const link = "https://www.facebook.com/" + encodeURIComponent(result.id);
+      await ctx.reply("✅ تم نشر " + photos.length + " صورة مباشرة على صفحة ابن العرب ستور.\n" + link);
+    } catch (err) {
+      console.warn("Telegram photo publishing failed:", err.code || err.name || err.message);
+      await ctx.reply("تعذر نشر الصور على فيسبوك: " + String(err.message || "خطأ غير معروف").slice(0, 250));
+    } finally {
+      facebookPostInFlight = false;
+    }
+  }
+
+  bot.on("photo", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const groupId = String(ctx.message.media_group_id || "");
+    if (!groupId) return publishIncomingFacebookPhotos(ctx, [{ ctx, message: ctx.message }]);
+    let album = pendingFacebookPhotoAlbums.get(groupId);
+    if (!album) {
+      album = { ctx, entries: [], timer: null };
+      pendingFacebookPhotoAlbums.set(groupId, album);
+    }
+    album.entries.push({ ctx, message: ctx.message });
+    if (album.timer) clearTimeout(album.timer);
+    album.timer = setTimeout(() => {
+      pendingFacebookPhotoAlbums.delete(groupId);
+      publishIncomingFacebookPhotos(album.ctx, album.entries).catch(err => console.warn("Photo album publish failed:", err.code || err.message));
+    }, 1200);
+  });
+
+  async function handleIncomingFacebookVideo(ctx, fileId, caption) {
+    if (!(await requireAdminChat(ctx))) return;
+    if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الفيديو بعد انتهائه.");
+    facebookPostInFlight = true;
+    try {
+      await ctx.reply("⏳ وصل الفيديو، جارٍ رفعه ونشره كـ Reel...");
+      const video = await downloadTelegramMedia(ctx, fileId, "video");
+      const result = await publishFacebookPageReel({ buffer: video.buffer, message: String(caption || "").slice(0, 5000), filename: video.filename });
+      await ctx.reply("✅ تم إرسال الفيديو للنشر كـ Reel على صفحة ابن العرب ستور. قد يحتاج فيسبوك لحظات لمعالجته.\nhttps://www.facebook.com/reel/" + encodeURIComponent(result.id));
+    } catch (err) {
+      console.warn("Telegram Reel publishing failed:", err.code || err.name || err.message);
+      await ctx.reply("تعذر نشر الفيديو كـ Reel: " + String(err.message || "خطأ غير معروف").slice(0, 250));
+    } finally {
+      facebookPostInFlight = false;
+    }
+  }
+
+  bot.on("video", async (ctx) => handleIncomingFacebookVideo(ctx, ctx.message.video?.file_id, ctx.message.caption));
+  bot.on("document", async (ctx) => {
+    const doc = ctx.message.document;
+    if (String(doc?.mime_type || "").startsWith("video/")) {
+      return handleIncomingFacebookVideo(ctx, doc.file_id, ctx.message.caption);
     }
   });
 

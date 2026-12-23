@@ -1,5 +1,6 @@
 'use strict';
 const { parseSupplierJson } = require('../../supplier-json.cjs');
+const { classifySupplierQuantity, compareSupplierQuantityBasis } = require('../../catalog-discovery');
 const token = process.env.ALAYHAMCELL_API_TOKEN;
 if (!token) { console.error('ALAYHAMCELL_API_TOKEN is missing'); process.exit(2); }
 const base = 'https://api.alayhamcell.net/client/api/';
@@ -43,24 +44,19 @@ function keyCounts(rows, field) {
   return [...counts.entries()].sort((a,b) => b[1]-a[1]).slice(0,40);
 }
 function inspectQuantity(row) {
+  const classification = classifySupplierQuantity(row);
   const params = row && row.params;
-  const qtyValues = row && row.qty_values;
-  const paramText = typeof params === 'string' ? params : '';
-  const paramKeys = params && typeof params === 'object'
-    ? (Array.isArray(params) ? params.flatMap(x => x && typeof x === 'object' ? Object.keys(x) : []) : Object.keys(params))
-    : [];
-  const allKeys = paramKeys.concat(qtyValues && typeof qtyValues === 'object'
-    ? (Array.isArray(qtyValues) ? qtyValues.flatMap(x => x && typeof x === 'object' ? Object.keys(x) : []) : Object.keys(qtyValues))
-    : []);
-  const hasMin = /(^|[^a-z])(min|minimum|from|lower)([^a-z]|$)/i.test(allKeys.join(' ')) || /"(min|minimum|from|lower)"/i.test(paramText);
-  const hasMax = /(^|[^a-z])(max|maximum|to|upper)([^a-z]|$)/i.test(allKeys.join(' ')) || /"(max|maximum|to|upper)"/i.test(paramText);
-  const exactQty = allKeys.some(k => /^(qty|quantity|amount|count|value)$/i.test(k)) || /"(qty|quantity|amount|count)"\s*:\s*\d+/i.test(paramText);
-  const hasQtyValues = Array.isArray(qtyValues) ? qtyValues.length > 0 : Boolean(qtyValues && typeof qtyValues === 'object' && Object.keys(qtyValues).length);
-  let classification = 'unknown';
-  if (hasMin && hasMax) classification = 'open-range-candidate';
-  else if (hasQtyValues) classification = 'fixed-options-candidate';
-  else if (exactQty) classification = 'fixed-quantity-candidate';
-  return { classification, hasMin, hasMax, exactQty, hasQtyValues, paramsShape: shape(params), qtyValuesShape: shape(qtyValues), paramKeys: [...new Set(paramKeys)].slice(0,30) };
+  const paramLabels = Array.isArray(params) ? params.filter(x => typeof x === 'string').slice(0, 8) : [];
+  return {
+    classification: classification.classification,
+    min: classification.min,
+    max: classification.max,
+    quantity: classification.quantity,
+    optionsCount: classification.options ? classification.options.length : 0,
+    paramsShape: shape(params),
+    qtyValuesShape: shape(row && row.qty_values),
+    paramLabels
+  };
 }
 function sample(row) {
   return {
@@ -111,20 +107,11 @@ function summarize(path, data) {
     return rawName.replace(/^\s*[\d,.]+\s*/, '').replace(/\s+/g, ' ').replace(/[|–—-]+/g, ' ').trim();
   }
   function quantitySignature(row) {
-    const q = row.qty_values;
-    const nameQty = String(row.name ?? '').match(/^\s*([\d,.]+)\s+/);
-    const namedQuantity = nameQty ? nameQty[1].replace(/,/g, '') : null;
-    if (row.product_type === 'package' && namedQuantity) return 'fixed-name-qty:' + namedQuantity;
-    if (Array.isArray(q) && q.length) return 'unverified-options-product:' + String(row.id);
-    if (q && typeof q === 'object' && q.min !== undefined && q.max !== undefined) {
-      const min = Number(q.min), max = Number(q.max);
-      if (Number.isFinite(min) && Number.isFinite(max) && min === max && namedQuantity) return 'fixed-name-qty:' + namedQuantity;
-      if (row.product_type === 'amount' && Number.isFinite(min) && Number.isFinite(max) && min < max) {
-        return 'open-unit-range:' + String(min) + ':' + String(max);
-      }
-      return 'unverified-range-product:' + String(row.id);
-    }
-    return 'unverified-quantity-product:' + String(row.id);
+    const classification = classifySupplierQuantity(row);
+    if (classification.classification === 'fixed-package') return 'fixed-name-qty:' + String(classification.quantity);
+    if (classification.classification === 'open-amount') return 'open-amount-range:' + String(classification.min) + ':' + String(classification.max);
+    if (classification.classification === 'fixed-options') return 'unverified-options-product:' + String(row.id);
+    return classification.classification + ':' + String(row.id);
   }
   function comparisonPrice(row) {
     const raw = Number(row.price);
@@ -146,7 +133,9 @@ function summarize(path, data) {
     const price = comparisonPrice(row);
     if (!stem || !price || !Number.isFinite(price.value) || price.value <= 0 || !row.name || String(row.name).trim().toLowerCase() === 'null') continue;
     const quantity = quantitySignature(row);
-    const key = JSON.stringify([stem, quantity, price.basis]);
+    const classification = classifySupplierQuantity(row);
+    const groupingQuantity = classification.classification === 'open-amount' ? 'open-amount-comparison' : quantity;
+    const key = JSON.stringify([stem, groupingQuantity, price.basis]);
     if (!serviceGroups.has(key)) serviceGroups.set(key, []);
     serviceGroups.get(key).push({ row, price: price.value, priceBasis: price.basis, namedQuantity: price.namedQuantity, stem, quantity });
   }
@@ -160,11 +149,18 @@ function summarize(path, data) {
     for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) {
       const a = group[i], b = group[j];
       if (a.row.id === b.row.id) continue;
+      const quantityComparison = compareSupplierQuantityBasis(a.row, b.row);
+      if (!quantityComparison.comparable) continue;
       const ratio = Math.max(a.price,b.price) / Math.min(a.price,b.price);
       const band = fxBands.find(x => withinRatio(ratio,x.min,x.max));
       if (!band) continue;
+      const quantityBasis = quantityComparison.basis === 'overlapping-open-amount-range'
+        ? 'open-overlap:' + quantityComparison.min + ':' + quantityComparison.max
+        : a.quantity;
       currencyPairCandidates.push({
-        service: a.stem, quantityBasis: a.quantity, priceBasis: a.priceBasis, band: band.label, ratio: Number(ratio.toFixed(6)),
+        service: a.stem, quantityBasis, priceBasis: a.priceBasis, band: band.label, ratio: Number(ratio.toFixed(6)),
+        overlapRange: quantityComparison.basis === 'overlapping-open-amount-range' ? { min: quantityComparison.min, max: quantityComparison.max } : undefined,
+        linearityVerified: quantityComparison.linearityVerified,
         interpretation: band.interpretation,
         products: [
           { id:a.row.id, name:a.row.name, rawPrice:a.row.price, comparisonPrice:a.price, namedQuantity:a.namedQuantity, productType:a.row.product_type, available:a.row.available },

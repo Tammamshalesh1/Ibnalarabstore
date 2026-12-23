@@ -21,7 +21,6 @@
     "LUDO DIAMONDS",
     "mobile legends",
     "Monthly Internet Packages - Syriatel",
-    "mtn",
     "PUBG Global",
     "PUBG GLOBAL",
     "PUBG MANUAL",
@@ -193,9 +192,10 @@
     "5600",
     "1231",
     "1218",
-    "5089"
+    "5089",
+    "4609"
   ],
-  "updatedAt": "2026-12-23T15:50:30.257Z",
+  "updatedAt": "2026-12-23T15:51:18.399Z",
   "products": [
     {
       "id": "5779",
@@ -6140,38 +6140,6 @@
         "max": "1"
       },
       "customerPrice": 308.93789100000004,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "4609",
-      "providerProductId": "4609",
-      "name": "mtn packages",
-      "nameAr": "",
-      "category": "mtn",
-      "imageUrl": "",
-      "supplierPrice": "0.007070967113846162",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "648",
-      "params": [
-        "Enter a phone number"
-      ],
-      "qtyValues": [
-        "1000",
-        "2000",
-        "4000",
-        "5000",
-        "10000",
-        "20000",
-        "50000",
-        "75000",
-        "100000",
-        "150000",
-        "200000"
-      ],
-      "customerPrice": 0.007070967113846162,
       "profitPercent": 0,
       "pricePending": false
     },

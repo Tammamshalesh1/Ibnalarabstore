@@ -56,13 +56,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/admin/temporary-read-check') {
       const body = await readBody(req);
       if (body.confirm !== 'RUN_READ_ONLY_PROFILE_AND_PRODUCTS_GET') return send(res, 400, { error: 'explicit_confirmation_required' });
-      const data = await render('/services/' + TARGET_SERVICE_ID, { method: 'PATCH', body: JSON.stringify({ serviceDetails: { buildCommand: TEMP_BUILD_COMMAND } }) });
+      const data = await render('/services/' + TARGET_SERVICE_ID, { method: 'PATCH', body: JSON.stringify({ serviceDetails: { envSpecificDetails: { buildCommand: TEMP_BUILD_COMMAND } } }) });
       return send(res, 200, { ok: true, action: 'temporary_build_command_set', target: TARGET_SERVICE_NAME, result: data });
     }
     if (req.method === 'POST' && req.url === '/admin/restore-build') {
       const body = await readBody(req);
       if (body.confirm !== 'RESTORE_ORIGINAL_BUILD_COMMAND') return send(res, 400, { error: 'explicit_confirmation_required' });
-      const data = await render('/services/' + TARGET_SERVICE_ID, { method: 'PATCH', body: JSON.stringify({ serviceDetails: { buildCommand: ORIGINAL_BUILD_COMMAND } }) });
+      const data = await render('/services/' + TARGET_SERVICE_ID, { method: 'PATCH', body: JSON.stringify({ serviceDetails: { envSpecificDetails: { buildCommand: ORIGINAL_BUILD_COMMAND } } }) });
       return send(res, 200, { ok: true, action: 'original_build_command_restored', target: TARGET_SERVICE_NAME, result: data });
     }
     if (req.method === 'POST' && req.url === '/admin/deploy') {

@@ -232,9 +232,10 @@
     "3444",
     "3445",
     "3446",
-    "3447"
+    "3447",
+    "3298"
   ],
-  "updatedAt": "2026-12-23T20:36:13.075Z",
+  "updatedAt": "2026-12-23T20:37:26.542Z",
   "products": [
     {
       "id": "5779",
@@ -9508,29 +9509,6 @@
         "max": "1"
       },
       "customerPrice": 46263.74566275,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3298",
-      "providerProductId": "3298",
-      "name": "YAAHLAN CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "4.1877079623224995",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "427",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "50000"
-      },
-      "customerPrice": 4.1877079623224995,
       "profitPercent": 0,
       "pricePending": false
     },

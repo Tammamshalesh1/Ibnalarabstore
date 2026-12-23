@@ -407,8 +407,10 @@ function applyApprovedCatalogPriceReadiness(snapshot) {
 async function getApprovedCatalogSnapshot(options = {}) {
   const allowStale = options.allowStale === true;
   if (approvedCatalogCache.snapshot && Date.now() < approvedCatalogCache.expiresAt) return applyApprovedCatalogPriceReadiness(approvedCatalogCache.snapshot);
+  // Capture the generation for both the creator and every waiter of an in-flight read.
+  // Keeping this outside the conditional prevents ReferenceError when pending already exists.
+  const generation = approvedCatalogCache.generation;
   if (!approvedCatalogCache.pending) {
-    const generation = approvedCatalogCache.generation;
     approvedCatalogCache.pending = (async () => {
       const stored = await readCatalogFile("approved");
       const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(stored.payload));

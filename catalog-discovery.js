@@ -240,10 +240,63 @@ function selectBestUnitPriceDuplicateProducts(products) {
   return [...winners.values(), ...ungrouped];
 }
 
+
+function supplierQuantityRange(product) {
+  const raw = product?.qty_values ?? product?.qtyValues;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const min = Number(raw.min), max = Number(raw.max);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) return null;
+  return { min, max };
+}
+
+function supplierNamedQuantity(product) {
+  const match = String(product?.name ?? "").match(/^\\s*([\\d,.]+)\\s+/);
+  if (!match) return null;
+  const value = Number(match[1].replace(/,/g, ""));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function classifySupplierQuantity(product) {
+  const type = String(product?.product_type ?? product?.productType ?? "");
+  const rawOptions = product?.qty_values ?? product?.qtyValues;
+  const range = supplierQuantityRange(product);
+  const namedQuantity = supplierNamedQuantity(product);
+  if (type === "amount" && range && range.min < range.max) {
+    return { classification: "open-amount", min: range.min, max: range.max, namedQuantity };
+  }
+  if (type === "specificPackage" && Array.isArray(rawOptions) && rawOptions.length) {
+    return { classification: "fixed-options", options: rawOptions.map(Number).filter(Number.isFinite) };
+  }
+  if (type === "package" && namedQuantity !== null) {
+    return { classification: "fixed-package", quantity: namedQuantity, range };
+  }
+  if (type === "package" && range) {
+    return { classification: "package-order-range", min: range.min, max: range.max };
+  }
+  if (type === "package") return { classification: "package-quantity-unknown" };
+  return { classification: "unknown" };
+}
+
+function compareSupplierQuantityBasis(left, right) {
+  const a = classifySupplierQuantity(left), b = classifySupplierQuantity(right);
+  if (a.classification === "fixed-package" && b.classification === "fixed-package") {
+    return a.quantity === b.quantity
+      ? { comparable: true, basis: "same-fixed-package-quantity", quantity: a.quantity }
+      : { comparable: false, reason: "different-fixed-package-quantities" };
+  }
+  if (a.classification === "open-amount" && b.classification === "open-amount") {
+    const min = Math.max(a.min, b.min), max = Math.min(a.max, b.max);
+    return min <= max
+      ? { comparable: true, basis: "overlapping-open-amount-range", min, max, linearityVerified: false }
+      : { comparable: false, reason: "non-overlapping-open-amount-ranges" };
+  }
+  return { comparable: false, reason: "incompatible-or-unverified-quantity-types" };
+}
+
 function filterProductsToCategories(products, selectedCategories) {
   if (!Array.isArray(products) || !Array.isArray(selectedCategories)) return [];
   const allowed = new Set(selectedCategories.map(value => String(value ?? "").trim()).filter(Boolean));
   return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
 }
 
-module.exports = { extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories };
+module.exports = { extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };

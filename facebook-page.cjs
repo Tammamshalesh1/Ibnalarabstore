@@ -257,19 +257,36 @@ async function getFacebookPageReelStatus(videoId, env = process.env) {
   return result.status;
 }
 
-function createFacebookReelStatusError(status, accessToken) {
+function createFacebookReelStatusError(status, accessToken, videoId) {
+  const uploading = status?.uploading_phase || {};
   const processing = status?.processing_phase || {};
   const publishing = status?.publishing_phase || {};
-  const details = processing.error || publishing.error || status?.error || null;
+  const candidates = [
+    uploading.error, uploading.errors, uploading.message,
+    processing.error, processing.errors, processing.message,
+    publishing.error, publishing.errors, publishing.message,
+    status?.error, status?.errors, status?.message
+  ].filter(value => value != null && value !== "");
+  const details = candidates.length ? candidates : null;
   const error = new Error("Facebook could not process or publish this Reel.");
   error.code = "FACEBOOK_REEL_PROCESSING_FAILED";
+  error.facebookVideoId = String(videoId || "");
   error.facebookVideoStatus = String(status?.video_status || "unknown");
+  error.facebookUploadingStatus = String(uploading.status || "unknown");
   error.facebookProcessingStatus = String(processing.status || "unknown");
   error.facebookPublishingStatus = String(publishing.publish_status || publishing.status || "unknown");
+  if (status?.processing_progress != null) error.facebookProcessingProgress = Number(status.processing_progress);
   if (details) error.facebookProcessingError = sanitizeFacebookErrorMessage(
-    typeof details === "string" ? details : JSON.stringify(details),
+    JSON.stringify(details),
     accessToken
   );
+  error.facebookStatusSnapshot = sanitizeFacebookErrorMessage(JSON.stringify({
+    video_status: status?.video_status ?? null,
+    processing_progress: status?.processing_progress ?? null,
+    uploading_phase: uploading,
+    processing_phase: processing,
+    publishing_phase: publishing
+  }), accessToken);
   return error;
 }
 
@@ -351,7 +368,7 @@ async function publishFacebookPageReel(
         processingStatus === "error" ||
         publishingStatus === "error" ||
         publishingPhaseStatus === "error") {
-      throw createFacebookReelStatusError(status, config.pageAccessToken);
+      throw createFacebookReelStatusError(status, config.pageAccessToken, videoId);
     }
     if (videoStatus === "ready" &&
         ["complete", "completed"].includes(processingStatus) &&

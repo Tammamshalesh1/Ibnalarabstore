@@ -68,7 +68,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/admin/deploy') {
       const body = await readBody(req);
       if (body.confirm !== 'DEPLOY_TEST_SERVICE') return send(res, 400, { error: 'explicit_confirmation_required' });
-      const data = await render('/services/' + TARGET_SERVICE_ID + '/deploys', { method: 'POST', body: JSON.stringify({ clearCache: false }) });
+      const data = await render('/services/' + TARGET_SERVICE_ID + '/deploys', { method: 'POST', body: JSON.stringify({ clearCache: 'do_not_clear' }) });
       return send(res, 200, { ok: true, action: 'test_service_deploy_triggered', target: TARGET_SERVICE_NAME, result: data });
     }
     return send(res, 404, { error: 'not_found' });

@@ -201,9 +201,10 @@
     "1878",
     "5596",
     "1796",
-    "1904"
+    "1904",
+    "5682"
   ],
-  "updatedAt": "2026-12-23T19:29:05.440Z",
+  "updatedAt": "2026-12-23T19:31:12.140Z",
   "products": [
     {
       "id": "5779",
@@ -850,30 +851,6 @@
       "qtyValues": {
         "min": "1000",
         "max": "50000000"
-      },
-      "storeCategory": "برامج الدردشة"
-    },
-    {
-      "id": "5682",
-      "providerProductId": "5682",
-      "name": "Chirp",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.005820129708216",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 0.005820129708216,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "837",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1500",
-        "max": "300000"
       },
       "storeCategory": "برامج الدردشة"
     },

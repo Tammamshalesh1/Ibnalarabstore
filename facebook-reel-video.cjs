@@ -6,7 +6,10 @@ const crypto = require("node:crypto");
 
 const MAX_INPUT_BYTES = 20 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 20 * 1024 * 1024;
-const PROCESS_TIMEOUT_MS = 120 * 1000;
+// Normalization now runs outside the Telegram webhook request. Allow slower
+// Render CPU instances more time, while using ultrafast encoding to avoid
+// timing out on real phone-recorded videos.
+const PROCESS_TIMEOUT_MS = 240 * 1000;
 
 function buildFacebookReelFfmpegArgs(inputPath, outputPath) {
   return [
@@ -14,7 +17,7 @@ function buildFacebookReelFfmpegArgs(inputPath, outputPath) {
     "-i", inputPath,
     "-map", "0:v:0", "-map", "0:a?",
     "-vf", "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,fps=30",
-    "-c:v", "libx264", "-preset", "veryfast",
+    "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2",
     "-profile:v", "high", "-level:v", "4.0",
     "-pix_fmt", "yuv420p", "-r", "30", "-vsync", "cfr",
     "-b:v", "2500k", "-maxrate", "3000k", "-bufsize", "6000k",
@@ -76,7 +79,7 @@ async function normalizeFacebookReelVideo(buffer, filename, options = {}) {
         const error = new Error("فشل تحويل الفيديو إلى صيغة Reel متوافقة.");
         error.code = "FACEBOOK_REEL_FFMPEG_FAILED";
         error.ffmpegExitCode = code;
-        error.ffmpegDiagnostic = stderr.replace(/\s+/g, " ").slice(0, 500);
+        error.ffmpegDiagnostic = stderr.replace(/\\s+/g, " ").slice(0, 500);
         finish(error);
       });
     });
@@ -90,7 +93,7 @@ async function normalizeFacebookReelVideo(buffer, filename, options = {}) {
     const normalizedBuffer = await fs.readFile(outputPath);
     return {
       buffer: normalizedBuffer,
-      filename: (String(filename || "video").replace(/\.[^.]+$/, "") || "video") + "-reel.mp4"
+      filename: (String(filename || "video").replace(/\\.[^.]+$/, "") || "video") + "-reel.mp4"
     };
   } finally {
     await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});

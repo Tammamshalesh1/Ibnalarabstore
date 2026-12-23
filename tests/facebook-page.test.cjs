@@ -184,3 +184,95 @@ test("recent published Page history fails closed when Meta returns malformed dat
   global.fetch = async () => ({ ok: true, json: async () => ({ data: [{ message: "Missing timestamp" }] }) });
   await assert.rejects(getRecentFacebookPagePosts(env), { code: "FACEBOOK_INVALID_POST_HISTORY" });
 });
+
+
+const { publishFacebookPageReel } = require("../facebook-page.cjs");
+
+test("Reel publishing waits for Meta processing and published status before returning success", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  const calls = [];
+  global.fetch = async (url, options = {}) => {
+    const target = String(url);
+    calls.push({ target, options });
+    if (target.includes("/video_reels") && new URLSearchParams(options.body).get("upload_phase") === "start") {
+      return { ok: true, json: async () => ({ video_id: "reel-123", upload_url: "https://rupload.facebook.com/upload/reel-123" }) };
+    }
+    if (target.includes("rupload.facebook.com")) {
+      assert.equal(options.headers.offset, "0");
+      assert.equal(options.headers.file_size, "4");
+      return { ok: true, json: async () => ({ success: true }) };
+    }
+    if (target.includes("/video_reels") && new URLSearchParams(options.body).get("upload_phase") === "finish") {
+      assert.equal(new URLSearchParams(options.body).get("video_state"), "PUBLISHED");
+      return { ok: true, json: async () => ({ success: true }) };
+    }
+    if (target.includes("/reel-123?")) {
+      return { ok: true, json: async () => ({ id: "reel-123", status: {
+        video_status: "ready",
+        processing_phase: { status: "complete" },
+        publishing_phase: { status: "complete", publish_status: "published" }
+      } }) };
+    }
+    throw new Error("Unexpected Facebook request: " + target);
+  };
+  const result = await publishFacebookPageReel(
+    { buffer: Buffer.from("test"), message: "Caption", filename: "clip.mp4" },
+    env,
+    { pollIntervalMs: 0, maxPollAttempts: 2 }
+  );
+  assert.deepEqual(result, { id: "reel-123", success: true, published: true, filename: "clip.mp4" });
+  assert.equal(calls.filter(call => call.target.includes("/reel-123?")).length, 1);
+});
+
+test("Reel publishing returns Meta processing failure details instead of false success", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.includes("/video_reels") && new URLSearchParams(options.body).get("upload_phase") === "start") {
+      return { ok: true, json: async () => ({ video_id: "reel-bad", upload_url: "https://rupload.facebook.com/upload/reel-bad" }) };
+    }
+    if (target.includes("rupload.facebook.com")) return { ok: true, json: async () => ({ success: true }) };
+    if (target.includes("/video_reels")) return { ok: true, json: async () => ({ success: true }) };
+    if (target.includes("/reel-bad?")) return { ok: true, json: async () => ({ status: {
+      video_status: "error",
+      processing_phase: { status: "error", error: { message: "Unsupported video encoding" } },
+      publishing_phase: { status: "error", publish_status: "error" }
+    } }) };
+    throw new Error("Unexpected Facebook request: " + target);
+  };
+  await assert.rejects(
+    publishFacebookPageReel({ buffer: Buffer.from("test") }, env, { pollIntervalMs: 0, maxPollAttempts: 1 }),
+    error => {
+      assert.equal(error.code, "FACEBOOK_REEL_PROCESSING_FAILED");
+      assert.equal(error.facebookVideoStatus, "error");
+      assert.equal(error.facebookProcessingStatus, "error");
+      assert.match(error.facebookProcessingError, /Unsupported video encoding/);
+      return true;
+    }
+  );
+});
+
+test("Reel publishing times out without claiming success while Meta is still processing", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async (url, options = {}) => {
+    const target = String(url);
+    if (target.includes("/video_reels") && new URLSearchParams(options.body).get("upload_phase") === "start") {
+      return { ok: true, json: async () => ({ video_id: "reel-pending", upload_url: "https://rupload.facebook.com/upload/reel-pending" }) };
+    }
+    if (target.includes("rupload.facebook.com")) return { ok: true, json: async () => ({ success: true }) };
+    if (target.includes("/video_reels")) return { ok: true, json: async () => ({ success: true }) };
+    if (target.includes("/reel-pending?")) return { ok: true, json: async () => ({ status: {
+      video_status: "processing",
+      processing_phase: { status: "in_progress" },
+      publishing_phase: { status: "not_started", publish_status: "not_published" }
+    } }) };
+    throw new Error("Unexpected Facebook request: " + target);
+  };
+  await assert.rejects(
+    publishFacebookPageReel({ buffer: Buffer.from("test") }, env, { pollIntervalMs: 0, maxPollAttempts: 1 }),
+    { code: "FACEBOOK_REEL_PROCESSING_TIMEOUT" }
+  );
+});

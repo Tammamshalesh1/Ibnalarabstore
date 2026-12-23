@@ -3096,10 +3096,21 @@ if (bot) {
       const link = mode === "reel"
         ? "https://www.facebook.com/reel/" + encodeURIComponent(result.id)
         : "https://www.facebook.com/" + encodeURIComponent(result.id);
-      await ctx.reply("✅ تم إرسال الفيديو للنشر " + (mode === "reel" ? "كـ Reel" : "كفيديو عادي") + " على صفحة ابن العرب ستور. قد يحتاج فيسبوك لحظات لمعالجته.\n" + link);
+      await ctx.reply(mode === "reel" ? "✅ تم نشر الـReel وتأكد فيسبوك من اكتمال المعالجة والنشر على صفحة ابن العرب ستور.\n" + link : "✅ تم إرسال الفيديو العادي للنشر على صفحة ابن العرب ستور.\n" + link);
     } catch (err) {
-      console.warn("Telegram Facebook video publishing failed:", mode, err.code || err.name || err.message);
-      await ctx.reply("تعذر نشر الفيديو: " + String(err.message || "خطأ غير معروف").slice(0, 250));
+      console.warn("Telegram Facebook video publishing failed:", mode, JSON.stringify({
+        code: err.code || err.name || "UNKNOWN",
+        facebookCode: err.facebookCode ?? null,
+        facebookHttpStatus: err.facebookHttpStatus ?? null,
+        videoStatus: err.facebookVideoStatus ?? null,
+        processingStatus: err.facebookProcessingStatus ?? null,
+        publishingStatus: err.facebookPublishingStatus ?? null,
+        processingError: err.facebookProcessingError ?? err.facebookMessage ?? null,
+        videoId: err.facebookVideoId ?? null
+      }));
+      const diagnostic = err.facebookProcessingError || err.facebookMessage || (err.facebookCode ? "Meta code: " + err.facebookCode : "");
+      await ctx.reply("تعذر نشر الفيديو: " + String(err.message || "خطأ غير معروف").slice(0, 250) +
+        (diagnostic ? "\nتفاصيل فيسبوك: " + String(diagnostic).slice(0, 250) : ""));
     } finally {
       facebookPostInFlight = false;
     }

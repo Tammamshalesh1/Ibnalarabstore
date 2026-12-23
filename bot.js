@@ -3558,100 +3558,62 @@ async function discoverAndQueueNewAlayhamProducts() {
   if (alayhamCatalogDiscoveryRunning || !process.env.ALAYHAMCELL_API_TOKEN) return;
   alayhamCatalogDiscoveryRunning = true;
   try {
-    const approved = await readCatalogFile("approved");
-    const selectedCategories = Array.isArray(approved.payload.selectedCategories)
-      ? approved.payload.selectedCategories.map(value => String(value).trim()).filter(Boolean) : [];
-    // No category allowlist means no automatic catalog scan or publication.
-    if (!selectedCategories.length) return;
-
-    const supplierResponse = await alayhamGet("/client/api/products");
+    const [approved, draft, supplierResponse] = await Promise.all([
+      readCatalogFile("approved"),
+      readCatalogFile("draft"),
+      alayhamGet("/client/api/products")
+    ]);
     const allSupplierProducts = extractAlayhamProductRows(supplierResponse);
     if (!allSupplierProducts || allSupplierProducts.length > 10000) {
       throw new Error("Supplier catalog response was invalid or exceeded the safety limit.");
     }
-    // Share the full read-only snapshot with the price monitor; only IDs in
-    // selected categories are evaluated or changed by that monitor.
-    alayhamFullProductCatalogCache = { products: allSupplierProducts, fetchedAt: Date.now() };
-    const supplierProducts = filterProductsToCategories(allSupplierProducts, selectedCategories);
+    const selectedCategories = new Set(
+      (Array.isArray(approved.payload.selectedCategories) ? approved.payload.selectedCategories : [])
+        .map(value => String(value).trim()).filter(Boolean)
+    );
+    if (!selectedCategories.size) return;
+    const supplierProducts = filterProductsToCategories(allSupplierProducts, Array.from(selectedCategories));
+    const knownProducts = [...approved.payload.products, ...draft.payload.products];
+    const candidates = findNewSupplierProducts(knownProducts, supplierProducts);
+    if (!candidates.length) return;
 
-    const excludedIds = new Set(approved.payload.excludedProductIds || []);
-    const candidates = findNewSupplierProducts(approved.payload.products, supplierProducts)
-      .filter(item => !excludedIds.has(supplierProductId(item)));
     const additions = [];
-    if (candidates.length) {
-      const { calculateCatalogPrice } = await pricingCorePromise;
-      for (const source of candidates) {
-        const product = normalizeAlayhamDraftProduct(source);
-        if (!product || product.available !== true ||
-            !["package", "amount", "specificpackage"].includes(String(product.productType).toLowerCase())) continue;
-        let customerPrice;
-        try {
-          customerPrice = calculateCatalogPrice(product.supplierPrice, 0);
-        } catch (_) {
-          continue;
-        }
-        const approvedProduct = {
-          ...product,
-          customerPrice,
-          profitPercent: 0,
-          available: true,
-          pricePending: false
-        };
-        const candidatePayload = {
-          ...approved.payload,
-          schemaVersion: 1,
-          provider: "alayhamcell",
-          pricing: approved.payload.pricing || { mode: "per_product" },
-          selectedCategories,
-          updatedAt: new Date().toISOString(),
-          products: [approvedProduct]
-        };
-        if (validateCatalogPayload("approved", candidatePayload)) additions.push(approvedProduct);
-      }
+    for (const source of candidates) {
+      const product = normalizeAlayhamDraftProduct(source);
+      if (!product || product.available !== true ||
+          !selectedCategories.has(String(product.category || "").trim())) continue;
+      const candidatePayload = {
+        schemaVersion: 1,
+        provider: "alayhamcell",
+        updatedAt: new Date().toISOString(),
+        products: [product]
+      };
+      if (validateCatalogPayload("draft", candidatePayload)) additions.push(product);
     }
-
-    // Compare only inside the selected categories. If a newly discovered
-    // equivalent service is cheaper, replace the old source ID with the winner;
-    // otherwise keep the already-approved cheaper row.
-    const selectedSet = new Set(selectedCategories);
-    const outsideSelected = approved.payload.products.filter(item => !selectedSet.has(String(item.category || "").trim()));
-    const currentSelected = approved.payload.products.filter(item => selectedSet.has(String(item.category || "").trim()));
-    const winners = selectCheapestDuplicateProducts([...currentSelected, ...additions]);
-    const nextProducts = [...outsideSelected, ...winners];
-    const nextIds = new Set(nextProducts.map(item => String(item.providerProductId || item.id)));
-    const oldIds = new Set(approved.payload.products.map(item => String(item.providerProductId || item.id)));
-    const publishedCount = [...nextIds].filter(id => !oldIds.has(id)).length;
-    const replacedCount = [...oldIds].filter(id => !nextIds.has(id)).length;
-    if (!publishedCount && !replacedCount && nextProducts.length === approved.payload.products.length) return;
+    if (!additions.length) return;
 
     const payload = {
-      ...approved.payload,
+      ...draft.payload,
       schemaVersion: 1,
       provider: "alayhamcell",
-      pricing: approved.payload.pricing || { mode: "per_product" },
-      selectedCategories,
       updatedAt: new Date().toISOString(),
-      products: nextProducts
+      products: [...draft.payload.products, ...additions]
     };
-    if (!validateCatalogPayload("approved", payload)) {
-      throw new Error("Selected-category supplier products did not pass approved-catalog validation; no products were published.");
+    if (!validateCatalogPayload("draft", payload)) {
+      throw new Error("New supplier products did not pass draft-list validation; no products were queued.");
     }
-
-    await writeCatalogFile("approved", payload, approved.sha);
-    cacheApprovedCatalogPayload(payload);
-    console.info("ALAYHAM_SELECTED_CATEGORY_CATALOG_AUTO_PUBLISHED", JSON.stringify({
-      selectedCategoryCount: selectedCategories.length,
-      selectedSupplierRows: supplierProducts.length,
+    await writeCatalogFile("draft", payload, draft.sha);
+    console.info("ALAYHAM_NEW_PRODUCTS_QUEUED", JSON.stringify({
+      selectedCategoryCount: selectedCategories.size,
       discovered: candidates.length,
-      publishedOrReplaced: publishedCount + replacedCount,
-      published: publishedCount,
-      replacedByCheaperDuplicate: replacedCount,
-      customerPricing: "per-user-user-management-markup",
-      firestoreAccess: false,
-      purchaseApiChanged: false
+      queued: additions.length,
+      reviewOnly: true,
+      approvedChanged: false,
+      published: false,
+      firestoreAccess: false
     }));
   } catch (err) {
-    console.warn("AlayhamCell automatic catalog publication failed:", err.statusCode || err.code || err.name || "Error");
+    console.warn("AlayhamCell automatic new-product discovery failed:", err.statusCode || err.code || err.name || "Error");
   } finally {
     alayhamCatalogDiscoveryRunning = false;
   }

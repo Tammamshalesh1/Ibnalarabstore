@@ -114,7 +114,7 @@ function summarize(path, data) {
     const nameQty = String(row.name ?? '').match(/^\s*([\d,.]+)\s+/);
     const namedQuantity = nameQty ? nameQty[1].replace(/,/g, '') : null;
     if (row.product_type === 'package' && namedQuantity) return 'fixed-name-qty:' + namedQuantity;
-    if (Array.isArray(q) && q.length) return 'fixed-options:' + [...q].map(String).sort((a,b)=>Number(a)-Number(b)).join(',');
+    if (Array.isArray(q) && q.length) return 'unverified-options-product:' + String(row.id);
     if (q && typeof q === 'object' && q.min !== undefined && q.max !== undefined) {
       const min = Number(q.min), max = Number(q.max);
       if (Number.isFinite(min) && Number.isFinite(max) && min === max && namedQuantity) return 'fixed-name-qty:' + namedQuantity;
@@ -125,18 +125,29 @@ function summarize(path, data) {
     }
     return 'unverified-quantity-product:' + String(row.id);
   }
-  function numericPrice(row) {
-    const n = Number(row.price);
-    return Number.isFinite(n) && n > 0 ? n : null;
+  function comparisonPrice(row) {
+    const raw = Number(row.price);
+    if (!Number.isFinite(raw) || raw <= 0) return null;
+    const nameQty = String(row.name ?? '').match(/^\s*([\d,.]+)\s+/);
+    const namedQuantity = nameQty ? Number(nameQty[1].replace(/,/g, '')) : null;
+    if (row.product_type === 'amount' && Number.isFinite(namedQuantity) && namedQuantity > 0) {
+      return { value: raw / namedQuantity, basis: 'unit-price-from-named-quantity', namedQuantity };
+    }
+    if (row.product_type === 'amount') return { value: raw, basis: 'unit-price-assumed-from-amount', namedQuantity: null };
+    if (row.product_type === 'package' && Number.isFinite(namedQuantity) && namedQuantity > 0) {
+      return { value: raw, basis: 'fixed-package-total', namedQuantity };
+    }
+    return null;
   }
   function withinRatio(ratio, min, max) { return ratio >= min && ratio <= max; }
   for (const row of rows) {
     const stem = serviceStem(row);
-    const price = numericPrice(row);
-    if (!stem || price === null || !row.name || String(row.name).trim().toLowerCase() === 'null') continue;
-    const key = JSON.stringify([stem, quantitySignature(row)]);
+    const price = comparisonPrice(row);
+    if (!stem || !price || !Number.isFinite(price.value) || price.value <= 0 || !row.name || String(row.name).trim().toLowerCase() === 'null') continue;
+    const quantity = quantitySignature(row);
+    const key = JSON.stringify([stem, quantity, price.basis]);
     if (!serviceGroups.has(key)) serviceGroups.set(key, []);
-    serviceGroups.get(key).push({ row, price, stem, quantity: quantitySignature(row) });
+    serviceGroups.get(key).push({ row, price: price.value, priceBasis: price.basis, namedQuantity: price.namedQuantity, stem, quantity });
   }
   const fxBands = [
     { label: 'USD↔TRY', min: 51.5, max: 53, interpretation: 'one price may be USD and the other TRY' },
@@ -152,11 +163,11 @@ function summarize(path, data) {
       const band = fxBands.find(x => withinRatio(ratio,x.min,x.max));
       if (!band) continue;
       currencyPairCandidates.push({
-        service: a.stem, quantityBasis: a.quantity, band: band.label, ratio: Number(ratio.toFixed(6)),
+        service: a.stem, quantityBasis: a.quantity, priceBasis: a.priceBasis, band: band.label, ratio: Number(ratio.toFixed(6)),
         interpretation: band.interpretation,
         products: [
-          { id:a.row.id, name:a.row.name, rawPrice:a.row.price, productType:a.row.product_type, available:a.row.available },
-          { id:b.row.id, name:b.row.name, rawPrice:b.row.price, productType:b.row.product_type, available:b.row.available }
+          { id:a.row.id, name:a.row.name, rawPrice:a.row.price, comparisonPrice:a.price, namedQuantity:a.namedQuantity, productType:a.row.product_type, available:a.row.available },
+          { id:b.row.id, name:b.row.name, rawPrice:b.row.price, comparisonPrice:b.price, namedQuantity:b.namedQuantity, productType:b.row.product_type, available:b.row.available }
         ],
         confidence: 'low: inferred only from numeric ratio; supplier currency is undocumented'
       });

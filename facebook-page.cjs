@@ -244,7 +244,40 @@ async function publishFacebookPagePhotos({ photos, message }, env = process.env)
   return { id: String(result.id), photoIds: uploaded };
 }
 
-async function publishFacebookPageReel({ buffer, message, filename }, env = process.env) {
+async function getFacebookPageReelStatus(videoId, env = process.env) {
+  const config = getFacebookConfig(env);
+  validateFacebookConfig(config);
+  const params = new URLSearchParams({ fields: "status", access_token: config.pageAccessToken });
+  const result = await facebookRequest(encodeURIComponent(String(videoId)) + "?" + params.toString(), {}, env, "check_reel_status");
+  if (!result.status || typeof result.status !== "object") {
+    const error = new Error("Facebook returned no Reel processing status.");
+    error.code = "FACEBOOK_REEL_STATUS_MISSING";
+    throw error;
+  }
+  return result.status;
+}
+
+function createFacebookReelStatusError(status, accessToken) {
+  const processing = status?.processing_phase || {};
+  const publishing = status?.publishing_phase || {};
+  const details = processing.error || publishing.error || status?.error || null;
+  const error = new Error("Facebook could not process or publish this Reel.");
+  error.code = "FACEBOOK_REEL_PROCESSING_FAILED";
+  error.facebookVideoStatus = String(status?.video_status || "unknown");
+  error.facebookProcessingStatus = String(processing.status || "unknown");
+  error.facebookPublishingStatus = String(publishing.publish_status || publishing.status || "unknown");
+  if (details) error.facebookProcessingError = sanitizeFacebookErrorMessage(
+    typeof details === "string" ? details : JSON.stringify(details),
+    accessToken
+  );
+  return error;
+}
+
+async function publishFacebookPageReel(
+  { buffer, message, filename },
+  env = process.env,
+  { pollIntervalMs = 3000, maxPollAttempts = 15 } = {}
+) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 20 * 1024 * 1024) {
     const error = new Error("The video must be non-empty and no larger than 20 MB.");
     error.code = "FACEBOOK_INVALID_VIDEO";
@@ -281,6 +314,13 @@ async function publishFacebookPageReel({ buffer, message, filename }, env = proc
     const error = new Error("Facebook rejected the Reel video upload.");
     error.code = "FACEBOOK_REEL_UPLOAD_FAILED";
     error.facebookHttpStatus = uploadResponse.status || null;
+    error.facebookMessage = sanitizeFacebookErrorMessage(uploadResult.error?.message || uploadResult.message, config.pageAccessToken);
+    error.facebookCode = uploadResult.error?.code ?? null;
+    throw error;
+  }
+  if (uploadResult.success !== true) {
+    const error = new Error("Facebook did not confirm receipt of the complete Reel video.");
+    error.code = "FACEBOOK_REEL_UPLOAD_UNCONFIRMED";
     throw error;
   }
   const finishBody = new URLSearchParams({
@@ -295,14 +335,38 @@ async function publishFacebookPageReel({ buffer, message, filename }, env = proc
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: finishBody
   }, env, "publish_page_reel");
-  if (finished.success !== true && !finished.id) {
-    const error = new Error("Facebook did not confirm Reel publication.");
+  if (finished.success !== true) {
+    const error = new Error("Facebook did not confirm the Reel publishing request.");
     error.code = "FACEBOOK_REEL_PUBLISH_UNCONFIRMED";
     throw error;
   }
-  return { id: videoId, success: true, filename: String(filename || "video") };
-}
 
+  for (let attempt = 0; attempt < maxPollAttempts; attempt += 1) {
+    const status = await getFacebookPageReelStatus(videoId, env);
+    const videoStatus = String(status.video_status || "").toLowerCase();
+    const processingStatus = String(status.processing_phase?.status || "").toLowerCase();
+    const publishingStatus = String(status.publishing_phase?.publish_status || "").toLowerCase();
+    const publishingPhaseStatus = String(status.publishing_phase?.status || "").toLowerCase();
+    if (["error", "upload_failed", "expired"].includes(videoStatus) ||
+        processingStatus === "error" ||
+        publishingStatus === "error" ||
+        publishingPhaseStatus === "error") {
+      throw createFacebookReelStatusError(status, config.pageAccessToken);
+    }
+    if (videoStatus === "ready" &&
+        ["complete", "completed"].includes(processingStatus) &&
+        publishingStatus === "published") {
+      return { id: videoId, success: true, published: true, filename: String(filename || "video") };
+    }
+    if (attempt < maxPollAttempts - 1) {
+      await new Promise(resolve => setTimeout(resolve, Math.max(0, pollIntervalMs)));
+    }
+  }
+  const error = new Error("Facebook accepted the Reel but did not confirm that processing and publishing finished in time. Check the Page before retrying to avoid a duplicate.");
+  error.code = "FACEBOOK_REEL_PROCESSING_TIMEOUT";
+  error.facebookVideoId = videoId;
+  throw error;
+}
 
 async function publishFacebookPageVideo({ buffer, message, filename }, env = process.env) {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 20 * 1024 * 1024) {
@@ -340,6 +404,7 @@ module.exports = {
   extractFacebookPostMessage,
   publishFacebookPagePost,
   publishFacebookPagePhotos,
+  getFacebookPageReelStatus,
   publishFacebookPageReel,
   publishFacebookPageVideo
 };

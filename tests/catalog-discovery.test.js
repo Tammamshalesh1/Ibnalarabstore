@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("../catalog-discovery");
+const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("../catalog-discovery");
 
 test("supplier availability is accepted only when explicitly confirmed", () => {
   for (const product of [{ available: true }, { available: 1 }, { available: "true" }, { available: "available" }, { status: "active" }]) {
@@ -14,6 +14,45 @@ test("supplier availability is accepted only when explicitly confirmed", () => {
   for (const product of [{}, { available: null }, { available: "unknown" }, null]) {
     assert.equal(normalizeSupplierAvailability(product), null);
   }
+});
+
+test("extracts supplier product arrays from every supported response envelope without mutation", () => {
+  const rows = [{ id: "1" }];
+  for (const response of [
+    rows,
+    { products: rows },
+    { data: rows },
+    { items: rows },
+    { data: { products: rows } },
+    { data: { items: rows } },
+    { result: { products: rows } },
+    { result: { data: rows } }
+  ]) {
+    assert.equal(extractSupplierProductRows(response), rows);
+  }
+  assert.equal(extractSupplierProductRows({ data: { message: "not a catalog" } }), null);
+  assert.equal(extractSupplierProductRows(null), null);
+  assert.deepEqual(rows, [{ id: "1" }]);
+});
+
+test("normalizes all supplier availability flags through one fail-closed rule", () => {
+  for (const product of [
+    { is_available: true }, { isAvailable: 1 }, { active: "yes" },
+    { is_active: "enabled" }, { status_name: "in stock" },
+    { availability: "available" }, { availability_status: "1" },
+    { stock_status: "in_stock" }
+  ]) assert.equal(normalizeSupplierAvailability(product), true, JSON.stringify(product));
+
+  for (const product of [
+    { is_available: false }, { isAvailable: 0 }, { active: "no" },
+    { is_active: "disabled" }, { status_name: "out-of-stock" },
+    { availability: "not available" }, { availability_status: "sold out" },
+    { stock_status: "0" }
+  ]) assert.equal(normalizeSupplierAvailability(product), false, JSON.stringify(product));
+
+  assert.equal(normalizeSupplierAvailability({ available: "unknown", status: "active" }), true);
+  assert.equal(normalizeSupplierAvailability({ available: true, status: "disabled" }), false);
+  assert.equal(normalizeSupplierAvailability({ available: "unknown" }), null);
 });
 
 test("detects only supplier IDs absent from the approved allowlist", () => {

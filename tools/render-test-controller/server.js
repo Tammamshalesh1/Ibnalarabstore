@@ -1,0 +1,79 @@
+'use strict';
+const http = require('node:http');
+
+const PORT = Number(process.env.PORT || 10000);
+const TARGET_SERVICE_ID = 'srv-dcm34negekts73f70vkg';
+const TARGET_SERVICE_NAME = 'ibnalarab-emulator-jdk-test';
+const RENDER_API_BASE = 'https://api.render.com/v1';
+const ORIGINAL_BUILD_COMMAND = 'mkdir -p .jdk && curl -fL \'https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jre/hotspot/normal/eclipse\' | tar -xz --strip-components=1 -C .jdk && export JAVA_HOME="$PWD/.jdk" && export PATH="$JAVA_HOME/bin:$PATH" && java -version && npm install && npm run test:catalog && npm run check && npx --yes firebase-tools@14 emulators:exec --only auth,firestore --project demo-ibnalarabstore-http --config platform/firebase.json "node --test tests/order-http.integration.test.js"';
+const TEMP_BUILD_COMMAND = ORIGINAL_BUILD_COMMAND + ' && node tools/render-test-controller/live-read-check.js';
+
+function send(res, status, body) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+}
+function authorized(req) {
+  const expected = process.env.CONTROLLER_ACCESS_TOKEN;
+  const supplied = req.headers.authorization || '';
+  return Boolean(expected && supplied === 'Bearer ' + expected);
+}
+async function render(path, options = {}) {
+  const key = process.env.RENDER_API_KEY;
+  if (!key) throw new Error('RENDER_API_KEY is not configured');
+  const response = await fetch(RENDER_API_BASE + path, {
+    ...options,
+    headers: { authorization: 'Bearer ' + key, accept: 'application/json', 'content-type': 'application/json', ...(options.headers || {}) },
+    signal: AbortSignal.timeout(20000)
+  });
+  const text = await response.text();
+  let data;
+  try { data = text ? JSON.parse(text) : null; } catch { data = { responseText: text.slice(0, 1000) }; }
+  if (!response.ok) {
+    const error = new Error('Render API returned HTTP ' + response.status);
+    error.status = response.status;
+    error.details = data;
+    throw error;
+  }
+  return data;
+}
+async function readBody(req) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 4096) throw new Error('Request too large');
+  }
+  return raw ? JSON.parse(raw) : {};
+}
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, service: 'test-controller' });
+  if (!req.url.startsWith('/admin/')) return send(res, 404, { error: 'not_found' });
+  if (!authorized(req)) return send(res, 401, { error: 'unauthorized' });
+  try {
+    if (req.method === 'GET' && req.url === '/admin/status') {
+      const data = await render('/services/' + TARGET_SERVICE_ID);
+      return send(res, 200, { target: TARGET_SERVICE_NAME, id: TARGET_SERVICE_ID, service: data });
+    }
+    if (req.method === 'POST' && req.url === '/admin/temporary-read-check') {
+      const body = await readBody(req);
+      if (body.confirm !== 'RUN_READ_ONLY_PROFILE_AND_PRODUCTS_GET') return send(res, 400, { error: 'explicit_confirmation_required' });
+      const data = await render('/services/' + TARGET_SERVICE_ID, { method: 'PATCH', body: JSON.stringify({ serviceDetails: { buildCommand: TEMP_BUILD_COMMAND } }) });
+      return send(res, 200, { ok: true, action: 'temporary_build_command_set', target: TARGET_SERVICE_NAME, result: data });
+    }
+    if (req.method === 'POST' && req.url === '/admin/restore-build') {
+      const body = await readBody(req);
+      if (body.confirm !== 'RESTORE_ORIGINAL_BUILD_COMMAND') return send(res, 400, { error: 'explicit_confirmation_required' });
+      const data = await render('/services/' + TARGET_SERVICE_ID, { method: 'PATCH', body: JSON.stringify({ serviceDetails: { buildCommand: ORIGINAL_BUILD_COMMAND } }) });
+      return send(res, 200, { ok: true, action: 'original_build_command_restored', target: TARGET_SERVICE_NAME, result: data });
+    }
+    if (req.method === 'POST' && req.url === '/admin/deploy') {
+      const body = await readBody(req);
+      if (body.confirm !== 'DEPLOY_TEST_SERVICE') return send(res, 400, { error: 'explicit_confirmation_required' });
+      const data = await render('/services/' + TARGET_SERVICE_ID + '/deploys', { method: 'POST', body: JSON.stringify({ clearCache: false }) });
+      return send(res, 200, { ok: true, action: 'test_service_deploy_triggered', target: TARGET_SERVICE_NAME, result: data });
+    }
+    return send(res, 404, { error: 'not_found' });
+  } catch (error) {
+    return send(res, error.status || 502, { error: error.message, details: error.details || undefined });
+  }
+});
+server.listen(PORT, '0.0.0.0');

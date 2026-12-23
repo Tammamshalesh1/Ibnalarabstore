@@ -185,9 +185,10 @@
     "5485",
     "5513",
     "5610",
-    "5090"
+    "5090",
+    "5593"
   ],
-  "updatedAt": "2026-12-23T15:48:43.812Z",
+  "updatedAt": "2026-12-23T15:49:02.797Z",
   "products": [
     {
       "id": "5779",
@@ -11955,29 +11956,6 @@
         "max": "5000000"
       },
       "customerPrice": 0.35231602287420005,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5593",
-      "providerProductId": "5593",
-      "name": "Blue Accelerator",
-      "nameAr": "",
-      "category": "JAWAKER",
-      "imageUrl": "",
-      "supplierPrice": "495.11362005000007",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "866",
-      "params": [
-        "ادخل ايدي المستخدم"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 495.11362005000007,
       "profitPercent": 0,
       "pricePending": false
     },

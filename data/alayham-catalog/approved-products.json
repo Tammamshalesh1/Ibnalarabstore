@@ -199,7 +199,7 @@
     "6483",
     "4610"
   ],
-  "updatedAt": "2026-12-23T15:52:38.936Z",
+  "updatedAt": "2026-12-23T15:54:33.819Z",
   "products": [
     {
       "id": "5779",
@@ -7249,7 +7249,8 @@
       },
       "customerPrice": 0.0055500582109,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "1588",
@@ -7296,7 +7297,8 @@
       },
       "customerPrice": 0.0055500582109,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "JAWAKER"
     },
     {
       "id": "1590",

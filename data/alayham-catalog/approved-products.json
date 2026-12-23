@@ -220,9 +220,10 @@
     "3156",
     "3163",
     "3174",
-    "3178"
+    "3178",
+    "5265"
   ],
-  "updatedAt": "2026-12-23T20:28:55.173Z",
+  "updatedAt": "2026-12-23T20:30:25.824Z",
   "products": [
     {
       "id": "5779",
@@ -9570,29 +9571,6 @@
         "max": 5000
       },
       "customerPrice": 1.172203466643,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5265",
-      "providerProductId": "5265",
-      "name": "null",
-      "nameAr": "",
-      "category": "فري فاير العالمية",
-      "imageUrl": "",
-      "supplierPrice": "59.711592599999996",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "773",
-      "params": [
-        "ايدي لاعب"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 59.711592599999996,
       "profitPercent": 0,
       "pricePending": false
     },

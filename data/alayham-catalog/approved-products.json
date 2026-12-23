@@ -217,7 +217,7 @@
     "1904",
     "5682"
   ],
-  "updatedAt": "2026-12-23T19:32:59.465Z",
+  "updatedAt": "2026-12-23T19:33:52.371Z",
   "products": [
     {
       "id": "5779",
@@ -5731,10 +5731,10 @@
       "nameAr": "",
       "category": "Recharge apps",
       "imageUrl": "",
-      "supplierPrice": "0.01163820786191922",
+      "supplierPrice": "0.01167171517822033",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.01163820786191922,
+      "customerPrice": 0.01167171517822033,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5746,7 +5746,8 @@
         "min": "10000",
         "max": "5000000"
       },
-      "storeCategory": "برامج الدردشة"
+      "storeCategory": "برامج الدردشة",
+      "pricePending": false
     },
     {
       "id": "1936",

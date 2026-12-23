@@ -54,14 +54,11 @@ function parseProducts(payload: unknown): CatalogProduct[] {
       basePrice: base == null || base === "" ? null : Number(base),
       currency: "TRY",
       imageUrl: String(item.imageUrl ?? item.image_url ?? item.image ?? item.photo_url ?? ""),
-      available: (() => {
-        const signals = [item.available, item.is_available, item.isAvailable, item.active, item.status, item.status_name, item.availability]
-          .filter(value => value !== undefined && value !== null);
-        return !signals.some(value => {
-          const normalized = String(value).trim().toLowerCase().replace(/[\s-]+/g, "_");
-          return value === false || value === 0 || ["0", "false", "no", "unavailable", "not_available", "inactive", "disabled", "out_of_stock", "sold_out"].includes(normalized);
-        });
-      })(),
+      // Supplier rows carry the server's canonical availability decision.
+      // Stored draft/approved rows already contain the canonical boolean field.
+      // Unknown supplier status is deliberately not treated as available.
+      available: item.supplierAvailability === true ||
+        (item.supplierAvailability === undefined && item.available === true),
       productType: String(item.product_type ?? item.productType ?? ""),
       parentId: String(item.parent_id ?? item.parentId ?? ""),
       params: item.params ?? null,

@@ -227,7 +227,7 @@
     "3213",
     "4523"
   ],
-  "updatedAt": "2026-12-23T20:30:50.967Z",
+  "updatedAt": "2026-12-23T20:32:16.256Z",
   "products": [
     {
       "id": "5779",
@@ -9665,7 +9665,8 @@
       "qtyValues": null,
       "customerPrice": 1078.688370375,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "FC MOBILE"
     },
     {
       "id": "6489",

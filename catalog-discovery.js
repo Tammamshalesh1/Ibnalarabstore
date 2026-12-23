@@ -269,23 +269,51 @@ function classifySupplierDenomination(product) {
   const name = String(product?.name ?? product?.title ?? "").normalize("NFKC").trim();
   const category = String(product?.category_name ?? product?.categoryName ?? product?.category ?? "").normalize("NFKC").toLowerCase();
   const lower = name.toLowerCase();
+  const context = category + " " + lower;
   if (!name) return null;
 
-  const country = /\bchile\b/i.test(name) && /\+\s*56\b/.test(name)
-    ? { country: "Chile", countryCode: "+56" }
-    : /\bkenya\b/i.test(name) && /\+?\s*254\+?/.test(name)
-      ? { country: "Kenya", countryCode: "+254" } : null;
-  if (country && (/number|numbers|رقم|gmail/i.test(category + " " + lower) || /\b(chile|kenya)\b/i.test(name))) {
-    return { type: "country_phone_number", ...country, source: "confirmed-product-label" };
+  const countryCodes = [
+    { pattern: /\bchile\b/i, country: "Chile", code: "56" },
+    { pattern: /\bkenya\b/i, country: "Kenya", code: "254" },
+    { pattern: /\bcolombia\b/i, country: "Colombia", code: "57" },
+    { pattern: /\bsouth\s+africa\b/i, country: "South Africa", code: "27" },
+    { pattern: /\b(?:britain|uk|united kingdom)\b/i, country: "United Kingdom", code: "44" },
+    { pattern: /\bmalaysia\b/i, country: "Malaysia", code: "60" },
+    { pattern: /\bvietnam\b/i, country: "Vietnam", code: "84" },
+    { pattern: /\bindonesia\b/i, country: "Indonesia", code: "62" },
+    { pattern: /\brussia\b/i, country: "Russia", code: "7" },
+    { pattern: /\b(?:thailand|thailanda)\b/i, country: "Thailand", code: "66" },
+    { pattern: /\bphilippines\b/i, country: "Philippines", code: "63" },
+    { pattern: /\bukraine\b/i, country: "Ukraine", code: "380" },
+    { pattern: /\b(?:america|usa|united states)\b/i, country: "United States", code: "1" }
+  ];
+  const suffixCode = name.match(/(?:\+\s*(\d{1,3})|(\d{1,3})\s*\+)\s*$/);
+  const numericCode = suffixCode ? (suffixCode[1] || suffixCode[2]) : null;
+  const countryMatch = countryCodes.find(item => item.pattern.test(name));
+  const phoneContext = /number|numbers|gmail|whatsapp|telegram|رقم|ارقام|تليجرام|واتساب/i.test(context);
+  if (numericCode && countryMatch && numericCode === countryMatch.code) {
+    return { type: "country_phone_number", country: countryMatch.country, countryCode: "+" + numericCode, source: "country-label-and-calling-code" };
+  }
+  if (numericCode && !countryMatch && phoneContext) {
+    return { type: "country_phone_number", countryCode: "+" + numericCode, source: "phone-service-label-and-calling-code" };
   }
 
-  if (/paycell/i.test(name) && /\b700\b/.test(name)) {
-    return { type: "stored_value_card", denomination: 700, denominationCurrency: "TRY", source: "user-confirmed-denomination" };
+  if (/paycell/i.test(name)) {
+    const value = name.match(/\b(\d{2,5})\b/);
+    if (value) return { type: "stored_value_card", denomination: Number(value[1]), denominationCurrency: "TRY", source: "user-confirmed-paycell-denomination" };
+  }
+  if (/turk\s*telekom|vodafone|turkcell/i.test(context)) {
+    const lira = name.match(/(\d+(?:[.,]\d+)?)\s*(?:tl|lira|₺)\b?/i);
+    if (lira) return { type: "stored_value_card", denomination: Number(lira[1].replace(",", ".")), denominationCurrency: "TRY", source: "provider-label-and-lira-denomination" };
   }
 
   const code = /(?:كود|code)/i.test(name) ? name.match(/(\d+(?:[.,]\d+)?)\s*\$/) : null;
   if (code) {
     return { type: "digital_code", denomination: Number(code[1].replace(",", ".")), denominationCurrency: "USD", source: "product-code-value-not-supplier-price-currency" };
+  }
+  if (/بطاقات?\s*(?:آيتونز|ايتونز|itunes|apple)/i.test(context)) {
+    const card = name.match(/(\d+(?:[.,]\d+)?)\s*\$/);
+    if (card) return { type: "gift_card", denomination: Number(card[1].replace(",", ".")), denominationCurrency: "USD", brand: "iTunes", source: "gift-card-label-and-denomination" };
   }
 
   if (/free\s*fire/i.test(name) && /\bTR\b/i.test(name)) {
@@ -294,6 +322,23 @@ function classifySupplierDenomination(product) {
       const components = [Number(diamonds[1]), Number(diamonds[2])];
       return { type: "game_currency_bundle", region: "TR", denominationComponents: components, totalDenomination: components.reduce((sum, value) => sum + value, 0), unit: "diamonds", source: "confirmed-product-label" };
     }
+  }
+  if (/bigo\s*live/i.test(name) || /bigo\s*live/i.test(category)) {
+    const diamonds = name.match(/(\d+)\s*(?:الماسة|ماسة|diamonds?)/i);
+    if (diamonds) return { type: "virtual_currency_bundle", denomination: Number(diamonds[1]), unit: "diamonds", source: "product-label" };
+  }
+
+  const dataAmount = name.match(/(\d+(?:[.,]\d+)?)\s*GB\b/i);
+  if (dataAmount && /package|paket|aylık|internet|wi[\s-]?fi|turkcell|vodafone|telekom|mtn|syriatel|جيجابايت|انترنت/i.test(context)) {
+    const durationMatch = name.match(/(\d+)\s*(?:month|months|ay|أشهر|شهر)/i);
+    const arabicSixMonths = /(?:سته|ستة)\s*اشهر/i.test(name);
+    return {
+      type: "mobile_data_bundle",
+      denomination: Number(dataAmount[1].replace(",", ".")),
+      unit: "GB",
+      durationMonths: durationMatch ? Number(durationMatch[1]) : arabicSixMonths ? 6 : undefined,
+      source: "product-label-and-data-unit"
+    };
   }
   return null;
 }

@@ -155,7 +155,7 @@
     "1746",
     "1784"
   ],
-  "updatedAt": "2026-12-23T15:07:38.900Z",
+  "updatedAt": "2026-12-23T15:17:38.893Z",
   "products": [
     {
       "id": "5779",
@@ -9129,7 +9129,7 @@
       "nameAr": "",
       "category": "FREE FIRE TR",
       "imageUrl": "",
-      "supplierPrice": "45.347381520000006",
+      "supplierPrice": "48.04663042",
       "currency": "TRY",
       "available": true,
       "productType": "package",
@@ -9141,7 +9141,7 @@
         "min": 1,
         "max": "1"
       },
-      "customerPrice": 45.347381520000006,
+      "customerPrice": 48.04663042,
       "profitPercent": 0,
       "pricePending": false
     },
@@ -9152,7 +9152,7 @@
       "nameAr": "",
       "category": "FREE FIRE TR",
       "imageUrl": "",
-      "supplierPrice": "91.23461282",
+      "supplierPrice": "94.47371150000001",
       "currency": "TRY",
       "available": true,
       "productType": "package",
@@ -9164,7 +9164,7 @@
         "min": 1,
         "max": "1"
       },
-      "customerPrice": 91.23461282,
+      "customerPrice": 94.47371150000001,
       "profitPercent": 0,
       "pricePending": false
     },

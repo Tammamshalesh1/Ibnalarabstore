@@ -178,9 +178,10 @@
     "4493",
     "1113",
     "819",
-    "1072"
+    "1072",
+    "4604"
   ],
-  "updatedAt": "2026-12-23T15:46:53.921Z",
+  "updatedAt": "2026-12-23T15:47:25.905Z",
   "products": [
     {
       "id": "5779",
@@ -9461,30 +9462,6 @@
       "customerPrice": 238.83828008166,
       "profitPercent": 0,
       "pricePending": false
-    },
-    {
-      "id": "4604",
-      "providerProductId": "4604",
-      "name": "Jawaker  Automatic A",
-      "nameAr": "",
-      "category": "Jawaker",
-      "imageUrl": "",
-      "supplierPrice": "0.006899234448189576",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "623",
-      "params": [
-        "Enter the player ID"
-      ],
-      "qtyValues": {
-        "min": "10000",
-        "max": "5000000"
-      },
-      "customerPrice": 0.006899234448189576,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "JAWAKER"
     },
     {
       "id": "4605",

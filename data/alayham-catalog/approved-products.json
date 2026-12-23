@@ -187,9 +187,10 @@
     "5610",
     "5090",
     "5593",
-    "3075"
+    "3075",
+    "3076"
   ],
-  "updatedAt": "2026-12-23T15:49:09.924Z",
+  "updatedAt": "2026-12-23T15:49:16.846Z",
   "products": [
     {
       "id": "5779",
@@ -6312,29 +6313,6 @@
         "max": "1"
       },
       "customerPrice": 537.38629197768,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3076",
-      "providerProductId": "3076",
-      "name": "مسرع أسود",
-      "nameAr": "",
-      "category": "JAWAKER",
-      "imageUrl": "",
-      "supplierPrice": "46130.9310819",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "406",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 46130.9310819,
       "profitPercent": 0,
       "pricePending": false
     },

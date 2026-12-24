@@ -301,7 +301,7 @@ test("recognizes explicit game currency units and USDT denomination without conv
     [{ product_type: "package", name: "8Ball Pool 110 Cash", category_name: "8Ball Pool Cash", qty_values: null },
       { type: "game_currency_bundle", denomination: 110, unit: "cash", source: "explicit-game-product-label" }],
     [{ product_type: "package", name: "Ludo 830 Diamonds", category_name: "Yalla Ludo Diamonds", qty_values: null },
-      { type: "game_currency_bundle", denomination: 830, unit: "diamonds", source: "explicit-game-product-label" }],
+      { type: "game_currency_bundle", denomination: 830, unit: "diamonds", source: "yalla-ludo-product-label" }],
     [{ product_type: "package", name: "Ludo 68500 Gold", category_name: "Yalla Ludo Gold", qty_values: null },
       { type: "game_currency_bundle", denomination: 68500, unit: "gold", source: "explicit-game-product-label" }],
     [{ product_type: "package", name: "USDT 50", category_name: "TRC 20 / BEP 20", qty_values: null },
@@ -384,7 +384,7 @@ test("recognizes additional explicit game bundle units and game top-up denominat
 test("recognizes explicit live-catalog units for games, carrier minutes, and Syrian top-ups", () => {
   const examples = [
     [{ product_type: "package", name: "110 Free Fire jewel 2", category_name: "free fire", qty_values: null },
-      { type: "game_currency_bundle", denomination: 110, unit: "jewels", source: "explicit-game-product-label" }],
+      { type: "game_currency_bundle", denomination: 110, unit: "jewels", source: "explicit-free-fire-jewel-product-label" }],
     [{ product_type: "package", name: "2320 Yalla ludo Diamonds", category_name: "Yalla Ludo", qty_values: null },
       { type: "game_currency_bundle", denomination: 2320, unit: "diamonds", source: "explicit-game-product-label" }],
     [{ product_type: "package", name: "100 FC POINTS", category_name: "FC Mobile", qty_values: null },

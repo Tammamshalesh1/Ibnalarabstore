@@ -51,7 +51,7 @@ function classifyTurkcellLineType(product) {
     typeof value === "string" ? value : JSON.stringify(value ?? "")
   ).join(" ").normalize("NFKC").toLocaleLowerCase("tr-TR");
 
-  const explicitlyPostpaid = /\bfatural[ıi]\b|\bpost.?paid\b|مفوتر|فاتورة/.test(searchable);
+  const explicitlyPostpaid = /\bfatural[ıi](?=$|[^a-zA-Z])|\bpost.?paid\b|مفوتر|فاتورة/.test(searchable);
   const explicitlyPrepaid = /\bfaturas[ıi]z\b|\bpre.?paid\b|ön\s*ödemeli|on\s*odemeli|مسبق\s*الدفع|مسبقة\s*الدفع/.test(searchable);
   const likelyFirsat = /f[ıi]rsat/.test(searchable);
 

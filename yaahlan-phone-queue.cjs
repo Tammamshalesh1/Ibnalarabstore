@@ -496,6 +496,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           console.warn("Yaahlan phone customer push failed:", err.code || err.message)
         );
       }
+      let balanceNotificationSent = null;
       if (applied?.status === "completed" && applied.userId) {
         const remaining = Number.isSafeInteger(applied.merchantBalanceAfter)
           ? Number(applied.merchantBalanceAfter).toLocaleString("en-US") + " ماسة"
@@ -505,12 +506,16 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           "</b>\nالرصيد المتبقي في حساب الوكيل: <b>" + escapeHtml(remaining) + "</b>";
         try {
           await sendEventNotification("yaahlan-phone-balance-" + orderId, balanceMessage);
+          balanceNotificationSent = true;
         } catch (err) {
+          balanceNotificationSent = false;
           console.warn("Yaahlan remaining diamond balance Telegram notification failed:", err.code || err.message);
-          throw err;
         }
       }
-      return res.status(200).json({ ok: true, ...applied });
+      return res.status(200).json({
+        ok: true, ...applied,
+        ...(applied?.status === "completed" ? { balanceNotificationSent } : {})
+      });
     } catch (err) {
       console.error("Yaahlan phone execution result failed:", err.code || err.name || "Error", String(err.message || "").slice(0, 180));
       return res.status(409).json({ ok: false, error: String(err.message || "تعذر حفظ نتيجة تنفيذ الهاتف.").slice(0, 180) });

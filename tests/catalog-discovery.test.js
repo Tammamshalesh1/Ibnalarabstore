@@ -221,6 +221,11 @@ test("normalizes Arabic quantity digits and recognizes one-order fixed amount bu
   }), {
     classification: "open-amount", min: 1000, max: 1000000, namedQuantity: null
   });
+  assert.deepEqual(classifySupplierQuantity({
+    product_type: "amount", name: "1000 Instagram comments", qty_values: { min: 1000, max: 10000 }
+  }), {
+    classification: "open-amount", min: 1000, max: 10000, namedQuantity: null
+  });
 });
 
 test("compares fixed named amount bundles only when their named quantities match", () => {

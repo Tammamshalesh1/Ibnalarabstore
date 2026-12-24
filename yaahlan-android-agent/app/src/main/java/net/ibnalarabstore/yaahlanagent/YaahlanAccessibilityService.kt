@@ -125,7 +125,13 @@ class YaahlanAccessibilityService : AccessibilityService() {
             callback(null, "بيانات إثبات الشحن غير صالحة أو توجد لقطة أخرى قيد التنفيذ.")
             return
         }
-        val evidence = collectProofEvidence(targetUserId, diamonds)
+        val evidence = try {
+            collectProofEvidence(targetUserId, diamonds)
+        } catch (_: Exception) {
+            captureInProgress.set(false)
+            callback(null, "تعذر قراءة عناصر إثبات الشحن من واجهة ياهلا.")
+            return
+        }
         if (evidence == null) {
             captureInProgress.set(false)
             callback(null, "لم تظهر رسالة نجاح ومعرّف العميل والكمية معاً؛ لم تُرسل صورة.")
@@ -137,6 +143,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     val hardwareBuffer = result.hardwareBuffer
                     val fullBitmap = try {
                         Bitmap.wrapHardwareBuffer(hardwareBuffer, result.colorSpace)
+                    } catch (_: Exception) {
+                        null
                     } finally {
                         hardwareBuffer.close()
                     }

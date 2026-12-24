@@ -3104,24 +3104,6 @@ if (bot) {
 
   bot.on("photo", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
-    if (consumeFacebookStoryMode(ctx)) {
-      if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الصورة بعد انتهائه.");
-      if (ctx.message.media_group_id) return ctx.reply("قصة الصورة تقبل صورة واحدة فقط حالياً. أرسل صورة منفردة بعد /fbstory.");
-      facebookPostInFlight = true;
-      try {
-        const sizes = ctx.message.photo || [];
-        const largest = sizes[sizes.length - 1];
-        const photo = await downloadTelegramMedia(ctx, largest?.file_id, "photo");
-        const result = await publishFacebookPagePhotoStory(photo);
-        await ctx.reply("✅ تم نشر قصة الصورة على صفحة ابن العرب ستور.\nhttps://www.facebook.com/" + encodeURIComponent(result.id));
-      } catch (err) {
-        console.warn("Facebook photo Story failed:", err.code || err.name || err.message);
-        await ctx.reply("تعذر نشر قصة الصورة: " + String(err.message || "خطأ غير معروف").slice(0, 220));
-      } finally {
-        facebookPostInFlight = false;
-      }
-      return;
-    }
     const groupId = String(ctx.message.media_group_id || "");
     if (!groupId) return publishIncomingFacebookPhotos(ctx, [{ ctx, message: ctx.message }]);
     let album = pendingFacebookPhotoAlbums.get(groupId);
@@ -3142,9 +3124,6 @@ if (bot) {
     if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الفيديو بعد انتهائه.");
     try {
       const durationSeconds = Number(ctx.message.video?.duration || ctx.message.document?.duration || 0);
-      if (isStory && (!durationSeconds || durationSeconds > 60)) {
-        return ctx.reply("فيديو القصة يجب أن يكون مدته من ثانية إلى 60 ثانية. أرسله كفيديو وليس كملف مجهول المدة.");
-      }
       const video = await downloadTelegramMedia(ctx, fileId, "video");
       const requestId = crypto.randomUUID();
       const timer = setTimeout(() => pendingFacebookVideos.delete(requestId), 10 * 60 * 1000);
@@ -3229,14 +3208,19 @@ if (bot) {
           }));
           await ctx.telegram.sendMessage(ctx.chat.id, "⏳ اكتمل تصحيح الفيديو. جارٍ رفعه والتحقق من النشر على Facebook...");
         }
-        const publish = mode === "reel" ? publishFacebookPageReel : publishFacebookPageVideo;
-        const result = await publish(publishPayload);
+        const result = mode === "story"
+          ? await publishFacebookPageVideoStory({ ...publishPayload, durationSeconds: pending.durationSeconds })
+          : mode === "reel"
+            ? await publishFacebookPageReel(publishPayload)
+            : await publishFacebookPageVideo(publishPayload);
         const link = mode === "reel"
           ? "https://www.facebook.com/reel/" + encodeURIComponent(result.id)
           : "https://www.facebook.com/" + encodeURIComponent(result.id);
-        await ctx.telegram.sendMessage(ctx.chat.id, mode === "reel"
-          ? "✅ تم نشر الـReel وتأكد فيسبوك من اكتمال المعالجة والنشر على صفحة ابن العرب ستور.\n" + link
-          : "✅ تم إرسال الفيديو العادي للنشر على صفحة ابن العرب ستور.\n" + link);
+        await ctx.telegram.sendMessage(ctx.chat.id, mode === "story"
+          ? "✅ تم نشر قصة الفيديو على صفحة ابن العرب ستور.\n" + link
+          : mode === "reel"
+            ? "✅ تم نشر الـReel وتأكد فيسبوك من اكتمال المعالجة والنشر على صفحة ابن العرب ستور.\n" + link
+            : "✅ تم إرسال الفيديو العادي للنشر على صفحة ابن العرب ستور.\n" + link);
       } catch (err) {
         console.warn("Telegram Facebook video publishing failed:", mode, JSON.stringify({
           code: err.code || err.name || "UNKNOWN",

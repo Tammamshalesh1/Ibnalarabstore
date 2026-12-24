@@ -59,8 +59,7 @@ class PhoneQueueMonitorService : Service() {
 
     private fun pollQueue() {
         if (!notificationsAllowed()) {
-            lastStatus = "توقفت المراقبة لأن إشعاراتها لم تعد مفعّلة."
-            stopMonitoring()
+            stopMonitoring("توقفت المراقبة لأن إشعاراتها لم تعد مفعّلة.")
             return
         }
         if (pollInFlight) {
@@ -173,9 +172,9 @@ class PhoneQueueMonitorService : Service() {
         getSystemService(NotificationManager::class.java).notify(ALERT_NOTIFICATION_ID, notification)
     }
 
-    private fun stopMonitoring() {
+    private fun stopMonitoring(reason: String = "المراقبة متوقفة بناءً على طلبك.") {
         isMonitoring = false
-        lastStatus = "المراقبة متوقفة بناءً على طلبك."
+        lastStatus = reason
         mainHandler.removeCallbacks(pollRunnable)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

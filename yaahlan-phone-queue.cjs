@@ -332,6 +332,11 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     const outcome = String(req.body?.outcome || "");
     const detail = String(req.body?.detail || "").replace(/[\u0000-\u001F\u007F]/g, " ").slice(0, 300);
     const proof = req.body?.proof && typeof req.body.proof === "object" ? req.body.proof : null;
+    const merchantBalanceAfter = req.body?.merchantBalanceAfter == null ? null : Number(req.body.merchantBalanceAfter);
+    if (req.body?.merchantBalanceAfter != null &&
+        (!Number.isSafeInteger(merchantBalanceAfter) || merchantBalanceAfter < 0)) {
+      return res.status(400).json({ ok: false, error: "رصيد الماس المتبقي المرسل من الهاتف غير صالح." });
+    }
     if (outcome === "completed") {
       const imageBase64 = String(proof?.imageBase64 || "");
       if (proof?.contentType !== "image/png" || !imageBase64 || imageBase64.length > 820000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64)) {
@@ -362,7 +367,15 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         if (queue.claimToken !== claimToken) throw new Error("رمز استلام الطلب غير صالح.");
         if (["completed", "rejected"].includes(order.status)) {
           tx.update(queueRef, { status: order.status, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
-          return { duplicate: true, status: order.status };
+          return {
+            duplicate: true,
+            status: order.status,
+            userId: String(order.userId || ""),
+            displayId: order.displayId || orderId,
+            serviceName: String(order.serviceName || "ياأهلان"),
+            merchantBalanceAfter: Number.isSafeInteger(order.phoneMerchantBalanceAfter)
+              ? order.phoneMerchantBalanceAfter : null
+          };
         }
         if (outcome === "completed" && (String(proof?.targetUserId || "") !== String(queue.targetUserId || "") ||
             Number(proof?.diamonds) !== Number(queue.diamonds) || proofSnap.exists)) {
@@ -403,7 +416,11 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           reservationStatus: settlement.reservationStatus,
           phoneExecutionStatus: outcome,
           phoneExecutionDetail: detail || (outcome === "completed" ? "تم تأكيد نجاح التحويل من الهاتف." : "فشل التحويل وتم تحرير المبلغ المحجوز."),
-          ...(outcome === "completed" ? { phoneCustomerReply: "تم الشحن بنجاح", phoneProofAvailable: true } : { phoneCustomerReply: "تعذر الشحن، تحقق من الآيدي الصحيح.", phoneProofAvailable: false }),
+          ...(outcome === "completed" ? {
+            phoneCustomerReply: "تم الشحن بنجاح",
+            phoneProofAvailable: true,
+            phoneMerchantBalanceAfter: merchantBalanceAfter
+          } : { phoneCustomerReply: "تعذر الشحن، تحقق من الآيدي الصحيح.", phoneProofAvailable: false }),
           phoneExecutionFinishedAt: admin.firestore.FieldValue.serverTimestamp(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp()
         });
@@ -419,6 +436,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         tx.update(queueRef, {
           status: outcome,
           detail: detail || "",
+          ...(outcome === "completed" ? { merchantBalanceAfter } : {}),
           finishedAt: admin.firestore.FieldValue.serverTimestamp(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp()
         });
@@ -464,7 +482,8 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         return {
           status: outcome, userId: String(order.userId || ""),
           displayId: order.displayId || orderId,
-          serviceName: String(order.serviceName || "ياأهلان")
+          serviceName: String(order.serviceName || "ياأهلان"),
+          merchantBalanceAfter: outcome === "completed" ? merchantBalanceAfter : null
         };
       });
       if (applied?.userId && !applied.uncertain && !applied.duplicate) {
@@ -475,6 +494,17 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           orderId
         }, "yaahlan-phone-order:" + orderId + ":" + applied.status).catch(err =>
           console.warn("Yaahlan phone customer push failed:", err.code || err.message)
+        );
+      }
+      if (applied?.status === "completed" && applied.userId) {
+        const remaining = Number.isSafeInteger(applied.merchantBalanceAfter)
+          ? Number(applied.merchantBalanceAfter).toLocaleString("en-US") + " ماسة"
+          : "تعذر على الهاتف قراءة الرصيد";
+        const balanceMessage = "✅ <b>اكتمل شحن ياأهلان</b>\nرقم الطلب: <b>" +
+          escapeHtml(applied.displayId || orderId) +
+          "</b>\nالرصيد المتبقي في حساب الوكيل: <b>" + escapeHtml(remaining) + "</b>";
+        await sendEventNotification("yaahlan-phone-balance-" + orderId, balanceMessage).catch(err =>
+          console.warn("Yaahlan remaining diamond balance Telegram notification failed:", err.code || err.message)
         );
       }
       return res.status(200).json({ ok: true, ...applied });

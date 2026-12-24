@@ -173,6 +173,7 @@ class PhoneQueueMonitorService : Service() {
     }
 
     override fun onDestroy() {
+        if (isMonitoring) lastStatus = "المراقبة متوقفة."
         isMonitoring = false
         mainHandler.removeCallbacks(pollRunnable)
         ioExecutor.shutdownNow()

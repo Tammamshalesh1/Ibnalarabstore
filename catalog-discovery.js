@@ -348,10 +348,10 @@ function classifySupplierDenomination(product) {
   }
 
   if (/trc\s*20|bep\s*20|usdt/i.test(context)) {
-    const asset = name.match(/(\d+(?:[,.]\d+)?)\s*USDT\b/i);
+    const asset = name.match(/(?:USDT\s*(\d+(?:[,.]\d+)?)|(\d+(?:[,.]\d+)?)\s*USDT)\b/i);
     if (asset) return {
       type: "digital_asset_amount",
-      denomination: Number(asset[1].replace(",", ".")),
+      denomination: Number((asset[1] || asset[2]).replace(",", ".")),
       unit: "USDT",
       source: "explicit-digital-asset-product-label"
     };

@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
@@ -24,6 +25,7 @@ class PhoneQueueMonitorService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pollInFlight = false
+    private var cpuWakeLock: PowerManager.WakeLock? = null
     private var previousOrderIds: Set<String>? = null
 
     private val pollRunnable = object : Runnable {
@@ -33,6 +35,7 @@ class PhoneQueueMonitorService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannels()
+        acquireCpuWakeLock()
         isMonitoring = true
         lastStatus = "بدأت المراقبة؛ جارٍ الاتصال بالطابور."
         startAsForeground(buildForegroundNotification(lastStatus))
@@ -55,6 +58,19 @@ class PhoneQueueMonitorService : Service() {
         } else {
             startForeground(FOREGROUND_NOTIFICATION_ID, notification)
         }
+    }
+
+    private fun acquireCpuWakeLock() {
+        val powerManager = getSystemService(PowerManager::class.java)
+        cpuWakeLock = powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "IbnAlArabStore:YaahlanQueueMonitor"
+        ).apply { setReferenceCounted(false); acquire() }
+    }
+
+    private fun releaseCpuWakeLock() {
+        cpuWakeLock?.let { if (it.isHeld) it.release() }
+        cpuWakeLock = null
     }
 
     private fun pollQueue() {
@@ -176,6 +192,7 @@ class PhoneQueueMonitorService : Service() {
         isMonitoring = false
         lastStatus = reason
         mainHandler.removeCallbacks(pollRunnable)
+        releaseCpuWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -183,6 +200,7 @@ class PhoneQueueMonitorService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) {
         isMonitoring = false
         lastStatus = "أوقف Android المراقبة بسبب حدّ مدة خدمة المزامنة؛ أعد تشغيلها من التطبيق."
+        releaseCpuWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf(startId)
     }
@@ -192,6 +210,7 @@ class PhoneQueueMonitorService : Service() {
         isMonitoring = false
         mainHandler.removeCallbacks(pollRunnable)
         ioExecutor.shutdownNow()
+        releaseCpuWakeLock()
         super.onDestroy()
     }
 

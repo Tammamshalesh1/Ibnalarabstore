@@ -81,7 +81,7 @@ function assessTurkcellFirsatPriceLadder(products) {
     const name = String(product?.name ?? product?.title ?? "").normalize("NFKC").trim();
     const category = String(product?.category_name ?? product?.category ?? "").trim();
     if (!/^turkcell$/i.test(category)) return [];
-    const match = name.match(/^(\\d+(?:[.,]\\d+)?)\\s*GB\\s+monthly\\s+package$/i);
+    const match = name.match(/^(\d+(?:[.,]\d+)?)\s*GB\s+monthly\s+package$/i);
     if (!match) return [];
     const gb = Number(match[1].replace(",", "."));
     const retail = TURKCELL_FIRSAT_RETAIL_PRICE_TRY[gb];

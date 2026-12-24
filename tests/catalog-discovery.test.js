@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis, filterProductsToCategories, classifyTurkcellLineType } = require("../catalog-discovery");
+const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis, filterProductsToCategories, classifyTurkcellLineType, assessTurkcellFirsatPriceLadder } = require("../catalog-discovery");
 
 test("supplier availability is accepted only when explicitly confirmed", () => {
   for (const product of [{ available: true }, { available: 1 }, { available: "true" }, { available: "available" }, { status: "active" }]) {
@@ -555,4 +555,26 @@ test("classifies Turkcell Fırsat offers as probably prepaid, but respects expli
   assert.equal(classifyTurkcellLineType({
     name: "Faturalı ve Faturasız 5GB"
   }).status, "conflict");
+});
+
+
+test("matches Turkcell monthly GB prices against the official Fırsat prepaid retail ladder without claiming exact equivalence", () => {
+  const products = [
+    { id: "2", name: "2 GB monthly package", category_name: "turkcell", price: 534.73068 },
+    { id: "5", name: "5 GB monthly package", category_name: "turkcell", price: 653.3740496249999 },
+    { id: "10", name: "10 GB monthly package", category_name: "turkcell", price: 770.346385875 },
+    { id: "15", name: "15 GB monthly package", category_name: "turkcell", price: 887.3187221249999 },
+    { id: "25", name: "25 GB monthly package", category_name: "turkcell", price: 1121.263394625 },
+    { id: "30", name: "30 GB monthly package", category_name: "turkcell", price: 1238.235730875 },
+    { id: "weekly", name: "5 GB package for week", category_name: "turkcell", price: 319.16737462500004 },
+    { id: "wrong-category", name: "5 GB monthly package", category_name: "Turkcell Paket", price: 26090.724 }
+  ];
+  const result = assessTurkcellFirsatPriceLadder(products);
+  assert.deepEqual(result.map(item => item.id), ["2", "5", "10", "15", "25", "30"]);
+  assert.ok(result.every(item => item.currencyCandidate === "TRY"));
+  assert.ok(result.every(item => item.lineTypeCandidate === "faturasiz"));
+  assert.ok(result.every(item => item.confidence === "medium-high"));
+  assert.ok(result.every(item => item.contentEquivalenceConfirmed === false));
+  assert.ok(result.every(item => Math.abs(item.deltaPercent) <= 8));
+  assert.equal(assessTurkcellFirsatPriceLadder(products.slice(0, 1))[0].currencyCandidate, null);
 });

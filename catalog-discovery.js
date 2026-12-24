@@ -356,7 +356,7 @@ function classifySupplierDenomination(product) {
 
   // TikTok coin amounts are explicit virtual-currency content, not order quantity.
   if (/tiktok/i.test(context)) {
-    const coins = name.match(/(\\d+(?:[,.]\\d+)?)\\s*coins?\\b/i);
+    const coins = name.match(/(\d+(?:[,.]\d+)?)\s*coins?\b/i);
     if (coins) return {
       type: "virtual_currency_bundle",
       denomination: Number(coins[1].replace(",", ".")),

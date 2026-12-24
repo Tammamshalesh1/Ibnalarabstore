@@ -97,8 +97,13 @@ function auditCatalog(rows) {
     .sort((a,b) => b.price-a.price)
     .slice(0, 25)
     .map(x => ({ ...pick(x.product), rawPriceMagnitude: x.price }));
+  const focusIds = new Set(['2075','2078','2079','1677','1678','824','1058','1087','863','4891','5078','5079','5080','1803','3220','3223']);
+  const focusProducts = rows
+    .filter(p => focusIds.has(String(p?.id ?? p?.product_id ?? '')))
+    .map(pick);
   return {
     productCount: rows.length,
+    focusProducts,
     pricedProductCount: priced,
     missingCurrencyCount: missingCurrency,
     currencyFieldCounts: Object.fromEntries(currencyFields),

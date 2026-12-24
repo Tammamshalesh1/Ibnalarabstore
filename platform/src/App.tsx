@@ -2102,7 +2102,7 @@ export default function App() {
               SYP: Number(previousShipmentAmounts.SYP || 0)
             };
             const shipmentCurrency = String(order.currency || "");
-            if (Object.prototype.hasOwnProperty.call(shipmentAmounts, shipmentCurrency)) {
+            if (shipmentCurrency === "TRY" || shipmentCurrency === "USD" || shipmentCurrency === "SYP") {
               shipmentAmounts[shipmentCurrency] += Number(settlement.capturedAmount || 0);
             }
             tx.set(statsRef, {

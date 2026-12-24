@@ -93,6 +93,7 @@ data class PendingPhoneOrder(
 object PhoneAgentApi {
     private const val BASE_URL = "https://ibnalarabstore-telegram.onrender.com"
     private const val QUEUE_PATH = "/api/phone-agent/next"
+    private const val MAX_RESPONSE_BYTES = 256 * 1024
 
     fun readPendingOrders(token: String): List<PendingPhoneOrder> {
         require(token.length >= 32) { "أدخل رمز اتصال صالحاً." }
@@ -107,8 +108,30 @@ object PhoneAgentApi {
         }
         try {
             val status = connection.responseCode
+            val contentType = connection.contentType.orEmpty().lowercase()
+            if (status in 200..299 && !contentType.startsWith("application/json")) {
+                throw IllegalStateException("استجابة الخادم ليست JSON؛ تم إيقاف القراءة.")
+            }
+            val declaredLength = connection.contentLengthLong
+            if (declaredLength > MAX_RESPONSE_BYTES) {
+                throw IllegalStateException("استجابة الطابور أكبر من الحد الآمن.")
+            }
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val responseText = stream?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_RESPONSE_BYTES) {
+                        throw IllegalStateException("استجابة الطابور أكبر من الحد الآمن.")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            }.orEmpty()
             val json = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
             if (status !in 200..299 || !json.optBoolean("ok", false)) {
                 throw IllegalStateException(

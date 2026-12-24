@@ -199,10 +199,17 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         val normalizedId = normalizeProofText(targetUserId)
         val normalizedQuantity = normalizeProofText(diamonds.toString())
-        val idBounds = evidence.firstOrNull { normalizeProofText(it.first).contains(normalizedId) }?.second
-            ?: return null
+        val idBounds = evidence.firstOrNull {
+            val text = normalizeProofText(it.first)
+            text == normalizedId || (text.contains(normalizedId) &&
+                (text.contains("userid") || text.contains("معرف") || text.contains("ايدي")))
+        }?.second ?: return null
         val quantityBounds = evidence.firstOrNull {
-            normalizeProofText(it.first).contains(normalizedQuantity)
+            val text = normalizeProofText(it.first)
+            val exactNumber = Regex("(?<![0-9])" + Regex.escape(normalizedQuantity) + "(?![0-9])")
+                .containsMatchIn(text)
+            exactNumber && (text.contains("diamond") || text.contains("ماسة") ||
+                text.contains("ماسات") || text.contains("الماس"))
         }?.second ?: return null
         val successBounds = evidence.firstOrNull {
             val text = it.first.lowercase()

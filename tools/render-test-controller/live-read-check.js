@@ -74,15 +74,18 @@ function auditCatalog(rows) {
       exactGroups.get(signature).push(p);
     }
   }
-  const duplicateCandidates = [...exactGroups.values()]
-    .filter(group => group.length > 1 && new Set(group.map(p => String(p?.id ?? p?.product_id ?? ''))).size > 1)
-    .slice(0, 100)
-    .map(group => group.map(pick));
-  const sameNameVariants = [...nameGroups.values()]
-    .filter(group => group.length > 1)
-    .slice(0, 100)
-    .map(group => group.map(pick));
+  const exactDuplicateGroups = [...exactGroups.values()]
+    .filter(group => group.length > 1 && new Set(group.map(p => String(p?.id ?? p?.product_id ?? ''))).size > 1);
+  const duplicateCandidates = exactDuplicateGroups.slice(0, 25).map(group => group.map(pick));
+  const sameNameGroups = [...nameGroups.values()].filter(group => group.length > 1);
+  const sameNameVariants = sameNameGroups.slice(0, 20).map(group => group.map(pick));
   const prices = rows.map(p => Number(p?.price ?? p?.supplierPrice ?? p?.supplier_price)).filter(n => Number.isFinite(n) && n > 0).sort((a,b) => a-b);
+  const largestPrices = [...rows]
+    .map(p => ({ product: p, price: Number(p?.price ?? p?.supplierPrice ?? p?.supplier_price) }))
+    .filter(x => Number.isFinite(x.price) && x.price > 0)
+    .sort((a,b) => b.price-a.price)
+    .slice(0, 25)
+    .map(x => ({ ...pick(x.product), rawPriceMagnitude: x.price }));
   return {
     productCount: rows.length,
     pricedProductCount: priced,
@@ -90,12 +93,15 @@ function auditCatalog(rows) {
     currencyFieldCounts: Object.fromEntries(currencyFields),
     priceFieldCounts: Object.fromEntries(priceFieldCounts),
     categoryCount: categories.size,
-    categoryCounts: Object.fromEntries([...categories.entries()].sort((a,b)=>b[1]-a[1]).slice(0,100)),
+    categoryCounts: Object.fromEntries([...categories.entries()].sort((a,b)=>b[1]-a[1]).slice(0,60)),
     priceDistribution: prices.length ? { count: prices.length, min: prices[0], median: prices[Math.floor(prices.length/2)], max: prices[prices.length-1] } : null,
+    largestRawPrices: largestPrices,
+    proxyVpnMatchCount: proxyMatches.length,
     proxyVpnMatches: proxyMatches,
-    exactDuplicateCandidatesCount: [...exactGroups.values()].filter(g => g.length > 1).length,
+    exactDuplicateCandidatesCount: exactDuplicateGroups.length,
+    exactDuplicateCandidateRows: exactDuplicateGroups.reduce((sum,g)=>sum+g.length,0),
     exactDuplicateCandidates: duplicateCandidates,
-    sameNameVariantGroupsCount: [...nameGroups.values()].filter(g => g.length > 1).length,
+    sameNameVariantGroupsCount: sameNameGroups.length,
     sameNameVariantGroups: sameNameVariants
   };
 }

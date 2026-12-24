@@ -383,6 +383,42 @@ function classifySupplierDenomination(product) {
       source: "product-label-and-data-unit"
     };
   }
+  const minutes = name.match(/(\d+(?:[.,]\d+)?)\s*(?:\bDK\b|\bminutes?\b|\bdakika\b|دقيقة|دقائق)/i);
+  if (minutes && /yurt\s*dişi|uluslararası|international|alo\b|مكالمات|دقائق/i.test(context)) {
+    return { type: "voice_minutes_bundle", denomination: Number(minutes[1].replace(",", ".")), unit: "minutes", source: "explicit-call-minute-product-label" };
+  }
+
+  if (gameContext && /\b(?:gold\s+)?pass\b/i.test(name)) {
+    return { type: "game_pass", source: "explicit-game-pass-product-label" };
+  }
+
+  const durationMatch = name.match(/\b(\d+)\s*(days?|months?|years?|ay|gün|hafta)\b/i)
+    || name.match(/(\d+)\s*(أيام|يوم|أشهر|شهر|سنوات|سنة)/i)
+    || name.match(/\b(one|a)\s+(day|month|year)\b/i);
+  const implicitArabicDuration = !durationMatch && /اشتراك\s*(?:شهر|سنة)/i.test(name)
+    ? { 1: /سنة/.test(name) ? "year" : "month" } : null;
+  const durationUnitRaw = durationMatch?.[2] || (durationMatch?.[1] && /^(one|a)$/i.test(durationMatch[1]) ? durationMatch[2] : null)
+    || implicitArabicDuration?.[1];
+  const durationValue = durationMatch
+    ? (/^(one|a)$/i.test(durationMatch[1]) ? 1 : Number(durationMatch[1]))
+    : implicitArabicDuration ? 1 : null;
+  const durationUnit = /day|gün|أيام|يوم/i.test(durationUnitRaw || "") ? "days"
+    : /month|ay|أشهر|شهر/i.test(durationUnitRaw || "") ? "months"
+    : /year|سنوات|سنة/i.test(durationUnitRaw || "") ? "years" : null;
+  const numberServiceTerm = /guaranteed|warranty|renew|numbers?|أرقام|ارقام|رقم|ضمان|تكويد/i.test(context);
+  const subscriptionContext = /subscription|اشتراك|trial|iptv|shahid|tv\b|premium/i.test(context);
+  if (durationValue && durationUnit && (numberServiceTerm || subscriptionContext)) {
+    return {
+      type: numberServiceTerm ? "phone_number_service_term" : "subscription_term",
+      duration: durationValue,
+      unit: durationUnit,
+      source: "explicit-service-duration-label"
+    };
+  }
+  if (subscriptionContext && /trial subscription|subscription trial|اشتراك تجريبي/i.test(context)) {
+    return { type: "subscription_plan", plan: "trial", source: "explicit-trial-subscription-label" };
+  }
+
   return null;
 }
 

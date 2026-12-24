@@ -13,7 +13,8 @@ const {
 
 assert.equal(isYaahlanUserNotFoundMessage("user ID not found"), true);
 assert.equal(isYaahlanUserNotFoundMessage("recipient not found"), true);
-assert.equal(isYaahlanUserNotFoundMessage("invalid user ID"), false);\nassert.equal(isYaahlanUserNotFoundMessage("balance not found"), false);
+assert.equal(isYaahlanUserNotFoundMessage("invalid user ID"), false);
+assert.equal(isYaahlanUserNotFoundMessage("balance not found"), false);
 assert.equal(isYaahlanUserNotFoundMessage("network timeout"), false);
 const phoneAgentToken = "emulator-yaahlan-phone-agent-token-with-32-plus-characters";
 

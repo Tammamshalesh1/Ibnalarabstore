@@ -1,5 +1,5 @@
 'use strict';
-const { classifyTurkcellLineType, assessTurkcellFirsatPriceLadder } = require('../../catalog-discovery');
+const { assessTurkcellCatalogLineTypes, assessTurkcellFirsatPriceLadder } = require('../../catalog-discovery');
 const token = process.env.ALAYHAMCELL_API_TOKEN;
 if (!token) { console.error('ALAYHAMCELL_API_TOKEN is missing'); process.exit(2); }
 const base = 'https://api.alayhamcell.net/client/api/';
@@ -102,15 +102,39 @@ function auditCatalog(rows) {
   const focusProducts = rows
     .filter(p => focusIds.has(String(p?.id ?? p?.product_id ?? '')))
     .map(pick);
-  const turkcellProducts = rows
-    .filter(p => /turkcell|تركسل|تركسيل/i.test([p?.name, p?.title, p?.category_name, p?.category, p?.description, p?.product_type, JSON.stringify(p?.params ?? '')].map(x => typeof x === 'string' ? x : String(x ?? '')).join(' ')))
-    .map(p => ({ ...pick(p), lineTypeAssessment: classifyTurkcellLineType(p) }));
+  const turkcellRawProducts = rows
+    .filter(p => /turkcell|تركسل|تركسيل/i.test([p?.name, p?.title, p?.category_name, p?.category, p?.description, p?.product_type, JSON.stringify(p?.params ?? '')].map(x => typeof x === 'string' ? x : String(x ?? '')).join(' ')));
+  const turkcellLineTypeAssessments = assessTurkcellCatalogLineTypes(turkcellRawProducts);
+  const turkcellProducts = turkcellRawProducts
+    .map((p, index) => ({ ...pick(p), lineTypeAssessment: turkcellLineTypeAssessments[index] }));
   const turkcellLineTypeCounts = turkcellProducts.reduce((counts, product) => {
     const key = product.lineTypeAssessment.lineType;
     counts[key] = (counts[key] || 0) + 1;
     return counts;
   }, {});
-  const turkcellFirsatPriceLadderCandidates = assessTurkcellFirsatPriceLadder(turkcellProducts);
+  const turkcellFirsatPriceLadderCandidates = assessTurkcellFirsatPriceLadder(turkcellRawProducts);
+  const turkcellParentGroups = [...turkcellRawProducts.reduce((groups, product) => {
+    const parentId = String(product?.parent_id ?? '(missing)');
+    if (!groups.has(parentId)) groups.set(parentId, []);
+    groups.get(parentId).push(product);
+    return groups;
+  }, new Map()).entries()].map(([parentId, products]) => ({
+    parentId,
+    count: products.length,
+    categories: [...new Set(products.map(p => String(p?.category_name ?? p?.category ?? '(empty)')))],
+    availability: products.reduce((counts, p) => {
+      const key = p?.available === true ? 'available' : p?.available === false ? 'unavailable' : 'unknown';
+      counts[key] = (counts[key] || 0) + 1;
+      return counts;
+    }, {}),
+    quantityModes: products.reduce((counts, p) => {
+      const q = p?.qty_values ?? p?.qtyValues ?? null;
+      const key = q === null ? 'unspecified' : JSON.stringify(q);
+      counts[key] = (counts[key] || 0) + 1;
+      return counts;
+    }, {}),
+    products: products.map(pick)
+  })).sort((a,b) => Number(a.parentId) - Number(b.parentId));
   const turkcellFirsatProducts = turkcellProducts.filter(product =>
     /f[ıi]rsat/i.test([product.name, product.category_name, product.description].filter(Boolean).join(' '))
   );
@@ -121,6 +145,7 @@ function auditCatalog(rows) {
     turkcellLineTypeCounts,
     turkcellFirsatProductCount: turkcellFirsatProducts.length,
     turkcellFirsatPriceLadderCandidates,
+    turkcellParentGroups,
     turkcellFirsatProducts,
     turkcellProducts,
     pricedProductCount: priced,

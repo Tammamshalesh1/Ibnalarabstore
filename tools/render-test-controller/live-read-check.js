@@ -1,5 +1,5 @@
 'use strict';
-const { assessTurkcellCatalogLineTypes, assessTurkcellFirsatPriceLadder, isExcludedCarrierCategory } = require('../../catalog-discovery');
+const { assessTurkcellCatalogLineTypes, assessTurkcellFirsatPriceLadder, isExcludedCarrierProduct } = require('../../catalog-discovery');
 const token = process.env.ALAYHAMCELL_API_TOKEN;
 if (!token) { console.error('ALAYHAMCELL_API_TOKEN is missing'); process.exit(2); }
 const base = 'https://api.alayhamcell.net/client/api/';
@@ -42,12 +42,8 @@ function normalize(value) {
   return String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase('en').replace(/\s+/g, ' ');
 }
 function auditCatalog(sourceRows) {
-  const excludedCarrierRows = sourceRows.filter(p => isExcludedCarrierCategory(
-    p?.category_name ?? p?.categor_name ?? p?.category ?? p?.categoryName
-  ));
-  const rows = sourceRows.filter(p => !isExcludedCarrierCategory(
-    p?.category_name ?? p?.categor_name ?? p?.category ?? p?.categoryName
-  ));
+  const excludedCarrierRows = sourceRows.filter(isExcludedCarrierProduct);
+  const rows = sourceRows.filter(p => !isExcludedCarrierProduct(p));
   const excludedCarrierCategories = [...new Set(excludedCarrierRows.map(p =>
     String(p?.category_name ?? p?.categor_name ?? p?.category ?? p?.categoryName ?? '(empty)')
   ))].sort();

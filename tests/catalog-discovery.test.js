@@ -437,6 +437,25 @@ test("classifies explicit subscription periods, number warranties, game passes, 
   }
 });
 
+test("recognizes explicit mobile game and Turkish carrier minute denominations", () => {
+  const examples = [
+    [{ product_type: "package", name: "2320 Yalla ludo Diamonds", category_name: "Yalla Ludo", qty_values: null },
+      { type: "game_currency_bundle", denomination: 2320, unit: "diamonds", source: "yalla-ludo-product-label" }],
+    [{ product_type: "package", name: "40 FC POINTS", category_name: "FC Mobile", qty_values: null },
+      { type: "game_currency_bundle", denomination: 40, unit: "points", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "52000 jewel BP", category_name: "pool 8", qty_values: null },
+      { type: "game_currency_bundle", denomination: 52000, unit: "jewels", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "223 jewel ML", category_name: "mobile legends", qty_values: null },
+      { type: "game_currency_bundle", denomination: 223, unit: "jewels", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "1000 DK", category_name: "Turkcell Paket", qty_values: null },
+      { type: "voice_minutes_bundle", denomination: 1000, unit: "minutes", source: "explicit-call-minute-product-label" }]
+  ];
+  for (const [product, expected] of examples) {
+    assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
+    assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown", product.name);
+  }
+});
+
 test("uses an explicit one-order schema without inventing product denomination", () => {
   for (const name of ["Red Accelerator", "Blue Accelerator", "Black Accelerator"]) {
     const product = { product_type: "amount", name, qty_values: { min: 1, max: 1 } };

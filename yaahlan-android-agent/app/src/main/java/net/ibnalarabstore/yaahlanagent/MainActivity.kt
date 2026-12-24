@@ -180,7 +180,7 @@ class MainActivity : Activity() {
             learningSummary.text = LocalUiLearningStore.currentSummary(this)
         }
         if (::monitorStatus.isInitialized) {
-            monitorStatus.text = PhoneQueueMonitorService.lastStatus + "\\n" + backgroundPermissionSummary()
+            monitorStatus.text = PhoneQueueMonitorService.lastStatus + "\n" + backgroundPermissionSummary()
         }
     }
 

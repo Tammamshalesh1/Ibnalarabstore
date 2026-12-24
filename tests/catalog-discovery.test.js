@@ -385,6 +385,8 @@ test("recognizes explicit live-catalog units for games, carrier minutes, and Syr
   const examples = [
     [{ product_type: "package", name: "110 Free Fire jewel 2", category_name: "free fire", qty_values: null },
       { type: "game_currency_bundle", denomination: 110, unit: "jewels", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "310 TR free", category_name: "Turkish Free Fire", qty_values: null },
+      { type: "game_currency_bundle", denomination: 310, region: "TR", unit: "diamonds", source: "confirmed-turkish-free-fire-package-pattern" }],
     [{ product_type: "package", name: "2320 Yalla ludo Diamonds", category_name: "Yalla Ludo", qty_values: null },
       { type: "game_currency_bundle", denomination: 2320, unit: "diamonds", source: "explicit-game-product-label" }],
     [{ product_type: "package", name: "100 FC POINTS", category_name: "FC Mobile", qty_values: null },

@@ -221,11 +221,11 @@ test("does not compare fixed options or unknown quantity schemas as open amounts
 
 
 
-test("normalizes Arabic quantity digits and recognizes one-order fixed amount bundles", () => {
+test("normalizes Arabic quantity digits and keeps fixed amount content separate from order quantity", () => {
   assert.deepEqual(classifySupplierQuantity({
     product_type: "amount", name: "2000 ASIACELL", qty_values: { min: 1, max: 1 }
   }), {
-    classification: "fixed-named-amount", quantity: 2000, range: { min: 1, max: 1 }
+    classification: "fixed-package", quantity: 1, range: { min: 1, max: 1 }
   });
   assert.deepEqual(classifySupplierQuantity({
     product_type: "amount", name: "WESTAR", qty_values: { min: "١٠٠٠", max: "1000000" }
@@ -239,14 +239,16 @@ test("normalizes Arabic quantity digits and recognizes one-order fixed amount bu
   });
 });
 
-test("compares fixed named amount bundles only when their named quantities match", () => {
+test("compares fixed amount products only when both order quantity and product content match", () => {
   const a = { product_type: "amount", name: "2000 ASIACELL", qty_values: { min: 1, max: 1 } };
   const b = { product_type: "amount", name: "2000 ASIACELL", qty_values: { min: 1, max: 1 } };
   const c = { product_type: "amount", name: "3000 ASIACELL", qty_values: { min: 1, max: 1 } };
   assert.deepEqual(compareSupplierQuantityBasis(a, b), {
-    comparable: true, basis: "same-fixed-package-quantity", quantity: 2000
+    comparable: true, basis: "same-fixed-package-quantity", quantity: 1
   });
-  assert.equal(compareSupplierQuantityBasis(a, c).comparable, false);
+  assert.deepEqual(compareSupplierQuantityBasis(a, c), {
+    comparable: false, reason: "different-product-content"
+  });
 });
 
 test("separates product denomination/content from order quantity", () => {

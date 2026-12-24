@@ -90,6 +90,11 @@ class MainActivity : Activity() {
             setOnClickListener { openAppSystemSettings() }
         })
 
+        root.addView(Button(this).apply {
+            text = "مسح ذاكرة التخزين المؤقت للوكيل"
+            setOnClickListener { confirmClearAgentCache() }
+        })
+
         root.addView(TextView(this).apply {
             text = "رمز اتصال الوكيل"
             textSize = 15f
@@ -224,6 +229,47 @@ class MainActivity : Activity() {
     private fun openAppSystemSettings() {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             .setData(Uri.parse("package:$packageName")))
+    }
+
+    private fun confirmClearAgentCache() {
+        AlertDialog.Builder(this)
+            .setTitle("مسح ذاكرة التخزين المؤقت")
+            .setMessage(
+                "سيتم حذف الملفات المؤقتة الخاصة بتطبيق الوكيل فقط. " +
+                    "لن تُحذف بيانات التعلّم المحلي أو التصنيفات أو سجل التصحيحات أو رمز الاتصال أو إعدادات التطبيق."
+            )
+            .setPositiveButton("مسح الكاش") { _, _ ->
+                val cleared = clearCacheDirectory(cacheDir) &&
+                    (externalCacheDir?.let { clearCacheDirectory(it) } ?: true)
+                status.text = if (cleared) {
+                    "تم مسح ذاكرة التخزين المؤقت للوكيل. بيانات التعلّم والإعدادات والرمز المحفوظ لم تتغير."
+                } else {
+                    "اكتمل جزء من مسح الكاش وتعذر حذف بعض الملفات المؤقتة؛ بيانات التعلّم والإعدادات لم تُمس."
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun clearCacheDirectory(directory: java.io.File): Boolean {
+        val entries = directory.listFiles() ?: return true
+        var success = true
+        for (entry in entries) {
+            if (!deleteCacheEntry(entry)) success = false
+        }
+        return success
+    }
+
+    private fun deleteCacheEntry(entry: java.io.File): Boolean {
+        if (entry.isDirectory) {
+            val children = entry.listFiles() ?: return false
+            var success = true
+            for (child in children) {
+                if (!deleteCacheEntry(child)) success = false
+            }
+            return entry.delete() && success
+        }
+        return entry.delete()
     }
 
     private fun showUiLearningChoices() {

@@ -194,7 +194,7 @@ class MainActivity : Activity() {
             ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> "توفير البيانات مفعّل؛ راجع السماح غير المقيّد للتطبيق"
             else -> "حالة بيانات الخلفية غير معروفة"
         }
-        return "استثناء تحسين البطارية: ${if (batteryAllowed) "مسموح" else "غير ممنوح"}\\n$dataText"
+        return "استثناء تحسين البطارية: ${if (batteryAllowed) "مسموح" else "غير ممنوح"}\n$dataText"
     }
 
     private fun requestBatteryExemption() {

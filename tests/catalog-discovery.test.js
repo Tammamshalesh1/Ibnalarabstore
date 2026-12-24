@@ -163,10 +163,18 @@ test("prefers a valid priced duplicate over an invalid-price copy", () => {
   assert.deepEqual(selectCheapestDuplicateProducts(rows).map(item => item.id), ["valid"]);
 });
 
-test("does not mistake package min/max order constraints for open-amount products", () => {
+test("does not mistake package min/max order constraints or content numbers for fixed order quantities", () => {
   assert.equal(classifySupplierQuantity({
     product_type: "package", name: "60 PAYCELL", qty_values: { min: 1, max: 5000 }
-  }).classification, "fixed-package");
+  }).classification, "package-order-range");
+  assert.equal(classifySupplierQuantity({
+    product_type: "package", name: "1500 LAMI CHAT", qty_values: null
+  }).classification, "package-quantity-unknown");
+  assert.deepEqual(classifySupplierQuantity({
+    product_type: "package", name: "1500 LAMI CHAT", qty_values: { min: 1, max: 1 }
+  }), {
+    classification: "fixed-package", quantity: 1, range: { min: 1, max: 1 }
+  });
   assert.equal(classifySupplierQuantity({
     product_type: "package", name: "PAYCELL", qty_values: { min: 1, max: 5000 }
   }).classification, "package-order-range");
@@ -181,14 +189,17 @@ test("keeps specificPackage quantity choices as fixed options, not open ranges",
   }), { classification: "fixed-options", options: [1000, 2000, 5000] });
 });
 
-test("compares fixed packages only at the same named quantity", () => {
-  const a = { product_type: "package", name: "2000 LAMA CHAT", qty_values: { min: 1, max: 10000 } };
-  const b = { product_type: "package", name: "2000 LAMA CHAT", qty_values: { min: 1, max: 5000 } };
-  const c = { product_type: "package", name: "5000 LAMA CHAT", qty_values: { min: 1, max: 5000 } };
+test("compares fixed packages only when supplier schema confirms the same order quantity", () => {
+  const a = { product_type: "package", name: "2000 LAMA CHAT", qty_values: { min: 1, max: 1 } };
+  const b = { product_type: "package", name: "2000 LAMA CHAT", qty_values: { min: 1, max: 1 } };
+  const c = { product_type: "package", name: "5000 LAMA CHAT", qty_values: { min: 2, max: 2 } };
   assert.deepEqual(compareSupplierQuantityBasis(a, b), {
-    comparable: true, basis: "same-fixed-package-quantity", quantity: 2000
+    comparable: true, basis: "same-fixed-package-quantity", quantity: 1
   });
   assert.equal(compareSupplierQuantityBasis(a, c).comparable, false);
+  assert.equal(compareSupplierQuantityBasis(
+    { product_type: "package", name: "2000 LAMA CHAT", qty_values: null }, b
+  ).comparable, false);
 });
 
 test("compares open amount products only over an overlapping quantity interval", () => {

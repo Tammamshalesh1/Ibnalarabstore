@@ -467,3 +467,25 @@ test("uses an explicit one-order schema without inventing product denomination",
     assert.equal(classifySupplierDenomination(product), null, name);
   }
 });
+
+
+test("uses the user-confirmed WhatsApp interpretation for the supplier's TikTok numbers category", () => {
+  const examples = [
+    [{ product_type: "package", name: "America 1+", category_name: "TikTok numbers", qty_values: null },
+      { type: "country_phone_number", country: "United States", countryCode: "+1", platform: "WhatsApp", source: "user-confirmed-whatsapp-number-category" }],
+    [{ product_type: "package", name: "britain 44+", category_name: "TikTok numbers", qty_values: null },
+      { type: "country_phone_number", country: "United Kingdom", countryCode: "+44", platform: "WhatsApp", source: "user-confirmed-whatsapp-number-category" }],
+    [{ product_type: "package", name: "Philippines 63+", category_name: "TikTok numbers", qty_values: null },
+      { type: "country_phone_number", country: "Philippines", countryCode: "+63", platform: "WhatsApp", source: "user-confirmed-whatsapp-number-category" }]
+  ];
+  for (const [product, expected] of examples) {
+    assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
+    assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown");
+  }
+  assert.equal(classifySupplierDenomination({
+    product_type: "package", name: "America 1+", category_name: "TikTok numbers", qty_values: null
+  }).platform, "WhatsApp");
+  assert.equal(classifySupplierDenomination({
+    product_type: "package", name: "America 1+", category_name: "Other phone numbers", qty_values: null
+  }).platform, undefined);
+});

@@ -17,6 +17,7 @@ class MainActivity : Activity() {
     private lateinit var screenSummary: TextView
     private lateinit var ocrSummary: TextView
     private lateinit var tokenInput: EditText
+    private lateinit var queueSummary: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +42,12 @@ class MainActivity : Activity() {
             setPadding(0, 8, 0, 12)
         }
         root.addView(status)
+        queueSummary = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, 8, 0, 16)
+            text = "لم تتم قراءة تفاصيل الطابور بعد."
+        }
+        root.addView(queueSummary)
 
         root.addView(TextView(this).apply {
             text = "رمز اتصال الوكيل"
@@ -62,7 +69,7 @@ class MainActivity : Activity() {
             setOnClickListener { testAndSaveCredential() }
         })
         root.addView(Button(this).apply {
-            text = "قراءة عدد الطلبات المنتظرة"
+            text = "قراءة الطلبات المنتظرة (عرض فقط)"
             setOnClickListener { refreshQueueCount() }
         })
         root.addView(Button(this).apply {
@@ -71,6 +78,7 @@ class MainActivity : Activity() {
                 AgentCredentialStore.clear(this@MainActivity)
                 tokenInput.text.clear()
                 status.text = "تم مسح بيانات الاتصال المحفوظة من التطبيق."
+                queueSummary.text = "تم إخفاء بيانات الطابور من الشاشة."
             }
         })
 
@@ -122,10 +130,11 @@ class MainActivity : Activity() {
             status.text = "أدخل رمز الاتصال الكامل أولاً."
             return
         }
-        runQueueRead(token) { count ->
+        runQueueRead(token) { orders ->
             AgentCredentialStore.save(this, token)
             tokenInput.text.clear()
-            status.text = "نجح الاتصال وتم حفظ الرمز مشفّراً. عدد الطلبات المنتظرة: $count. لم يتم استلام أو تنفيذ أي طلب."
+            status.text = "نجح الاتصال وتم حفظ الرمز مشفّراً. عدد الطلبات المنتظرة: ${orders.size}. لم يتم استلام أو تنفيذ أي طلب."
+            renderOrders(orders)
         }
     }
 
@@ -135,17 +144,31 @@ class MainActivity : Activity() {
             status.text = "لا يوجد رمز محفوظ. أدخله واختبر الاتصال أولاً."
             return
         }
-        runQueueRead(token) { count ->
-            status.text = "الاتصال سليم. عدد الطلبات المنتظرة: $count. القراءة فقط؛ لم يتم استلام أو تنفيذ أي طلب."
+        runQueueRead(token) { orders ->
+            status.text = "الاتصال سليم. عدد الطلبات المنتظرة: ${orders.size}. القراءة فقط؛ لم يتم استلام أو تنفيذ أي طلب."
+            renderOrders(orders)
         }
     }
 
-    private fun runQueueRead(token: String, onSuccess: (Int) -> Unit) {
+    private fun renderOrders(orders: List<PendingPhoneOrder>) {
+        queueSummary.text = if (orders.isEmpty()) {
+            "لا توجد طلبات منتظرة حالياً."
+        } else {
+            orders.take(40).mapIndexed { index, order ->
+                (index + 1).toString() + ") رقم الطلب: " + order.orderId + "\n" +
+                    "User ID: " + order.targetUserId + "\n" +
+                    "الكمية: " + String.format(java.util.Locale.US, "%,d", order.diamonds) + " ماسة"
+            }.joinToString("\n\n") +
+                "\n\nملاحظة: هذه بيانات عرض فقط. لا يتم حجز الطلب أو بدء الشحن."
+        }
+    }
+
+    private fun runQueueRead(token: String, onSuccess: (List<PendingPhoneOrder>) -> Unit) {
         status.text = "جارٍ الاتصال بالخادم عبر HTTPS..."
         Thread {
             try {
-                val count = PhoneAgentApi.readPendingCount(token)
-                runOnUiThread { onSuccess(count) }
+                val orders = PhoneAgentApi.readPendingOrders(token)
+                runOnUiThread { onSuccess(orders) }
             } catch (error: Exception) {
                 val message = error.message?.take(180) ?: "تعذر الاتصال بالخادم."
                 runOnUiThread { status.text = "فشل الاتصال: $message" }

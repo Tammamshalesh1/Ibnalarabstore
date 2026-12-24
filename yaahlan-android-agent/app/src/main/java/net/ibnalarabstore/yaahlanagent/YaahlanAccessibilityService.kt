@@ -228,6 +228,13 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }?.second
         val idBounds = combinedIdBounds ?: run {
             if (separateIdLabel == null || separateIdValue == null) return null
+            val verticalTolerance = maxOf(
+                (48 * resources.displayMetrics.density).toInt(),
+                maxOf(separateIdLabel.height(), separateIdValue.height()) * 2
+            )
+            if (kotlin.math.abs(separateIdLabel.centerY() - separateIdValue.centerY()) >
+                verticalTolerance
+            ) return null
             Rect(separateIdLabel).apply { union(separateIdValue) }
         }
         val quantityBounds = evidence.firstOrNull {

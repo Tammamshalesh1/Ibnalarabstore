@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis, filterProductsToCategories } = require("../catalog-discovery");
+const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis, filterProductsToCategories, classifyTurkcellLineType } = require("../catalog-discovery");
 
 test("supplier availability is accepted only when explicitly confirmed", () => {
   for (const product of [{ available: true }, { available: 1 }, { available: "true" }, { available: "available" }, { status: "active" }]) {
@@ -512,4 +512,47 @@ test("classifies the user's confirmed IPTV day and month product labels", () => 
   }), {
     type: "subscription_term", duration: 6, unit: "months", source: "explicit-service-duration-label"
   });
+});
+
+
+test("classifies Turkcell Fırsat offers as probably prepaid, but respects explicit line eligibility", () => {
+  assert.deepEqual(classifyTurkcellLineType({
+    name: "Fırsat 5 GB",
+    category_name: "Turkcell Paket",
+    description: "4 hafta"
+  }), {
+    lineType: "faturasiz",
+    confidence: 0.9,
+    status: "probable",
+    source: "user-informed-firsat-prepaid-prior"
+  });
+
+  assert.deepEqual(classifyTurkcellLineType({
+    name: "Fırsat 5 GB Faturalı",
+    category_name: "Turkcell Paket"
+  }), {
+    lineType: "faturali",
+    confidence: 1,
+    status: "confirmed",
+    source: "explicit-supplier-line-type-label"
+  });
+
+  assert.deepEqual(classifyTurkcellLineType({
+    name: "5GB",
+    category_name: "Turkcell Paket"
+  }), {
+    lineType: "unknown",
+    confidence: 0,
+    status: "unknown",
+    source: "line-type-not-stated"
+  });
+
+  assert.equal(classifyTurkcellLineType({
+    name: "5GB",
+    description: "Faturasız hatlara özel"
+  }).lineType, "faturasiz");
+
+  assert.equal(classifyTurkcellLineType({
+    name: "Faturalı ve Faturasız 5GB"
+  }).status, "conflict");
 });

@@ -444,8 +444,10 @@ function classifySupplierQuantity(product) {
   const range = supplierQuantityRange(product);
   const productDenomination = classifySupplierDenomination(product);
   const namedQuantity = productDenomination ? null : supplierNamedQuantity(product);
-  if (type === "amount" && range && range.min === 1 && range.max === 1 && namedQuantity !== null) {
-    return { classification: "fixed-named-amount", quantity: namedQuantity, range };
+  if (type === "amount" && range && range.min === range.max) {
+    // qty_values is the order-quantity authority. A number in the product name
+    // remains product content, not the requested order quantity.
+    return { classification: "fixed-package", quantity: range.min, range };
   }
   if (type === "amount" && range && range.min < range.max) {
     // A leading number in an open-amount product name may be its denomination/content,
@@ -467,13 +469,22 @@ function classifySupplierQuantity(product) {
   return { classification: "unknown" };
 }
 
+function supplierProductContentSignature(product) {
+  const denomination = classifySupplierDenomination(product);
+  if (denomination) return JSON.stringify(denomination);
+  return String(product?.name ?? product?.title ?? "").normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim();
+}
+
 function compareSupplierQuantityBasis(left, right) {
   const a = classifySupplierQuantity(left), b = classifySupplierQuantity(right);
   if (["fixed-package", "fixed-named-amount"].includes(a.classification) &&
       ["fixed-package", "fixed-named-amount"].includes(b.classification)) {
-    return a.quantity === b.quantity
+    if (a.quantity !== b.quantity) return { comparable: false, reason: "different-fixed-package-quantities" };
+    const leftContent = supplierProductContentSignature(left);
+    const rightContent = supplierProductContentSignature(right);
+    return leftContent && leftContent === rightContent
       ? { comparable: true, basis: "same-fixed-package-quantity", quantity: a.quantity }
-      : { comparable: false, reason: "different-fixed-package-quantities" };
+      : { comparable: false, reason: "different-product-content" };
   }
   if (a.classification === "open-amount" && b.classification === "open-amount") {
     const min = Math.max(a.min, b.min), max = Math.min(a.max, b.max);

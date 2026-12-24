@@ -45,13 +45,24 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
 
         val joined = labels.joinToString(" | ")
+        val safeMarkers = labels.map { it.trim().replace(WHITESPACE, " ") }
+            .filter { it in SAFE_UI_MARKERS }
+            .distinct()
+            .sorted()
+        latestSafeUiMarkers = safeMarkers
+        latestSnapshotAt = now
+        LocalUiLearningStore.observe(this, safeMarkers)
+
         val isKnownTransferScreen = joined.contains("معرّف التحويل") &&
             joined.contains("عدد الماسات") && joined.contains("تحويل")
+        val learnedCategory = LocalUiLearningStore.categoryForCurrentScreen(this, safeMarkers)
 
-        latestUiSummary = if (isKnownTransferScreen) {
-            "تم التعرف على شاشة تحويل ياهلا شات من شجرة الوصول. وضع الفحص فقط؛ لا يتم الضغط أو إرسال أي شيء."
-        } else {
-            describeNavigationEvidence(labels)
+        latestUiSummary = when {
+            isKnownTransferScreen ->
+                "تم التعرف على شاشة تحويل ياهلا شات من شجرة الوصول. وضع الفحص فقط؛ لا يتم الضغط أو إرسال أي شيء."
+            learnedCategory != null ->
+                "واجهة تعلّمها المستخدم: «$learnedCategory». التعرف محلي فقط ولا ينفذ أي إجراء."
+            else -> describeNavigationEvidence(labels)
         }
 
         // Screenshots and OCR remain on-device, rate-limited, and are not persisted.
@@ -155,7 +166,16 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
         // Observed navigation labels; persistent tabs may appear on multiple screens.
         private val NAVIGATION_MARKERS = listOf("أنا", "محفظتي", "المساعد")
+        private val SAFE_UI_MARKERS = setOf(
+            "أنا", "محفظتي", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
+            "تخطي", "شراء", "عرض", "إلغاء", "إغلاق", "موافق", "تم", "التالي",
+            "رجوع", "رصيد", "مهمة", "مكافأة", "يومية", "السبت", "الأحد",
+            "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "إكمال",
+            "استلام", "هدية", "تأكيد", "إعلان"
+        )
 
+        @Volatile var latestSafeUiMarkers: List<String> = emptyList()
+        @Volatile var latestSnapshotAt: Long = 0L
         @Volatile var isRunning = false
             private set
         @Volatile var latestUiSummary = "لم يتم فحص واجهة ياهلا شات بعد."

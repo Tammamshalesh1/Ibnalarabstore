@@ -238,9 +238,10 @@
     "3447",
     "3298",
     "5266",
-    "3216"
+    "3216",
+    "1918"
   ],
-  "updatedAt": "2026-12-24T20:09:36.292Z",
+  "updatedAt": "2026-12-24T20:11:20.165Z",
   "products": [
     {
       "id": "5421",
@@ -6199,30 +6200,6 @@
       ],
       "qtyValues": {
         "min": "500",
-        "max": "500000"
-      },
-      "pricePending": false
-    },
-    {
-      "id": "1918",
-      "providerProductId": "1918",
-      "name": "SUGO TR",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "1.41509531681595",
-      "basePrice": null,
-      "currency": "TRY",
-      "customerPrice": 1.41509531681595,
-      "profitPercent": 0,
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
         "max": "500000"
       },
       "pricePending": false

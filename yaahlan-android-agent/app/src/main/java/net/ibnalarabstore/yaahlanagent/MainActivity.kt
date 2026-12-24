@@ -235,21 +235,53 @@ class MainActivity : Activity() {
             "إعلان البداية — تخطي بعد التحقق فقط",
             "المهمة اليومية",
             "عرض أو شراء — تجاهل",
-            "نافذة غير معروفة — توقف دون تفاعل"
+            "نافذة غير معروفة — توقف دون تفاعل",
+            "تصنيف جديد..."
         )
         AlertDialog.Builder(this)
             .setTitle("ما التصنيف الصحيح لهذه الواجهة؟")
             .setItems(categories) { _, which ->
-                val saved = LocalUiLearningStore.teachCurrentScreen(this, categories[which])
-                if (saved) {
-                    status.text = "تم حفظ التصنيف محلياً. لن ينفذ الوكيل أي ضغط أو إجراء بناءً على هذا التعلم وحده."
-                    refreshStatus()
+                if (which == categories.lastIndex) {
+                    showCustomUiLearningCategory()
                 } else {
-                    status.text = "لم تُحفظ الواجهة: افتح الشاشة المطلوبة في ياهلا شات ثم ارجع مباشرةً وعلّمها خلال دقيقتين."
+                    saveUiLearningCategory(categories[which])
                 }
             }
             .setNegativeButton("إلغاء", null)
             .show()
+    }
+
+    private fun showCustomUiLearningCategory() {
+        val categoryInput = EditText(this).apply {
+            hint = "اكتب اسماً مختصراً للتصنيف"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters = arrayOf(android.text.InputFilter.LengthFilter(40))
+            singleLine = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("إضافة تصنيف تعلّم جديد")
+            .setMessage("سيُحفظ اسم التصنيف محلياً فقط، ولن تُحفظ نصوص الشاشة الحرة أو بيانات العملاء.")
+            .setView(categoryInput)
+            .setPositiveButton("حفظ التصنيف") { _, _ ->
+                val category = categoryInput.text.toString().trim()
+                if (category.isBlank()) {
+                    status.text = "اكتب اسماً للتصنيف أولاً."
+                } else {
+                    saveUiLearningCategory(category)
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun saveUiLearningCategory(category: String) {
+        val saved = LocalUiLearningStore.teachCurrentScreen(this, category)
+        if (saved) {
+            status.text = "تم حفظ التصنيف محلياً. لن ينفذ الوكيل أي ضغط أو إجراء بناءً على هذا التعلم وحده."
+            refreshStatus()
+        } else {
+            status.text = "لم تُحفظ الواجهة: افتح الشاشة المطلوبة في ياهلا شات ثم ارجع مباشرةً وعلّمها خلال دقيقتين."
+        }
     }
 
     private fun requestAndStartQueueMonitoring() {

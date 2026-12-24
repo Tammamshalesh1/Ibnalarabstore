@@ -439,12 +439,14 @@ function classifySupplierQuantity(product) {
   if (type === "specificPackage" && Array.isArray(rawOptions) && rawOptions.length) {
     return { classification: "fixed-options", options: rawOptions.map(Number).filter(Number.isFinite) };
   }
-  if (type === "package" && namedQuantity !== null) {
-    return { classification: "fixed-package", quantity: namedQuantity, range };
+  if (type === "package" && range && range.min === range.max) {
+    return { classification: "fixed-package", quantity: range.min, range };
   }
   if (type === "package" && range) {
     return { classification: "package-order-range", min: range.min, max: range.max };
   }
+  // A number in a package name describes its content/denomination unless the
+  // supplier's qty_values explicitly identifies it as the order quantity.
   if (type === "package") return { classification: "package-quantity-unknown" };
   return { classification: "unknown" };
 }

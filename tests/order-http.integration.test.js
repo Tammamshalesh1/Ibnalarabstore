@@ -6,7 +6,15 @@ const { spawn } = require("node:child_process");
 const { generateKeyPairSync, randomUUID, createHash } = require("node:crypto");
 const admin = require("firebase-admin");
 const { stableServiceId } = require("../approved-catalog");
-const { SERVICE_ID: yaahlanServiceId } = require("../yaahlan-direct-service.cjs");
+const {
+  SERVICE_ID: yaahlanServiceId,
+  isYaahlanUserNotFoundMessage
+} = require("../yaahlan-direct-service.cjs");
+
+assert.equal(isYaahlanUserNotFoundMessage("user ID not found"), true);
+assert.equal(isYaahlanUserNotFoundMessage("recipient not found"), true);
+assert.equal(isYaahlanUserNotFoundMessage("invalid user ID"), false);
+assert.equal(isYaahlanUserNotFoundMessage("network timeout"), false);
 const phoneAgentToken = "emulator-yaahlan-phone-agent-token-with-32-plus-characters";
 
 const serviceIds = {

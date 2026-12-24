@@ -144,12 +144,11 @@ function summarize(path, data) {
     if (classification.classification === 'fixed-named-amount') {
       return { value: raw, basis: 'fixed-package-total', namedQuantity: classification.quantity };
     }
-    const nameQty = String(row.name ?? '').match(/^\s*([\d,.]+)\s+/);
-    const namedQuantity = nameQty ? Number(nameQty[1].replace(/,/g, '')) : null;
-    if (row.product_type === 'amount' && Number.isFinite(namedQuantity) && namedQuantity > 0) {
-      return { value: raw / namedQuantity, basis: 'unit-price-from-named-quantity', namedQuantity };
+    if (classification.classification === 'open-amount') {
+      // For amount products, price is compared as the supplier's unit rate.
+      // Never divide by a leading name number: it may be product denomination, not order quantity.
+      return { value: raw, basis: 'unit-price-from-amount-schema', namedQuantity: null };
     }
-    if (row.product_type === 'amount') return { value: raw, basis: 'unit-price-assumed-from-amount', namedQuantity: null };
     if (row.product_type === 'package' && Number.isFinite(namedQuantity) && namedQuantity > 0) {
       return { value: raw, basis: 'fixed-package-total', namedQuantity };
     }

@@ -367,6 +367,14 @@ function classifySupplierDenomination(product) {
 
   // Explicit in-game units are product content, never order quantity.
   const gameContext = /farlight|delta\s*force|pubg|8\s*ball|pool\s*8|yalla\s*ludo|ludo|mobile\s*legends?|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon|honor\s*of\s*kings|un\s*dawn|undawn|jawaker|fc\s*mobile|free\s*fire|meyo/i.test(context);
+  const turkishFreeFireBundle = /turkish\s*free\s*fire/i.test(context) ? name.match(/(\d+(?:[,.]\d+)?)\s*TR\s*free/i) : null;
+  if (turkishFreeFireBundle) return {
+    type: "game_currency_bundle",
+    denomination: Number(turkishFreeFireBundle[1].replace(",", ".")),
+    region: "TR",
+    unit: "diamonds",
+    source: "confirmed-turkish-free-fire-package-pattern"
+  };
   const freeFireJewel = /free\s*fire/i.test(context) ? name.match(/(\d+(?:[,.]\d+)?)\s*free\s*fire\s*jewels?/i) : null;
   if (freeFireJewel) return {
     type: "game_currency_bundle",

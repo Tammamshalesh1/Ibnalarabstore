@@ -54,7 +54,13 @@ object AgentCredentialStore {
     @Synchronized
     fun clear(context: android.content.Context) {
         context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-            .edit().remove(VALUE).apply()
+            .edit().remove(VALUE).commit()
+        try {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                .deleteEntry(KEY_ALIAS)
+        } catch (_: Exception) {
+            // Removing the stored ciphertext is still sufficient to revoke this app's saved token.
+        }
     }
 
     private fun getOrCreateKey(): SecretKey {
@@ -138,16 +144,27 @@ object PhoneAgentApi {
                     json.optString("error").ifBlank { "فشل الاتصال بالخادم (HTTP $status)." }
                 )
             }
-            val items = json.optJSONArray("items") ?: return emptyList()
+            val items = json.optJSONArray("items")
+                ?: throw IllegalStateException("استجابة الطابور لا تحتوي على قائمة طلبات صالحة.")
+            if (items.length() > 40) {
+                throw IllegalStateException("استجابة الطابور تجاوزت عدد الطلبات المتوقع.")
+            }
             return buildList {
                 for (index in 0 until items.length()) {
-                    val item = items.optJSONObject(index) ?: continue
+                    val item = items.optJSONObject(index)
+                        ?: throw IllegalStateException("يوجد سجل غير صالح في استجابة الطابور.")
                     val orderId = item.optString("orderId").trim()
                     val target = item.optString("targetUserId").trim()
-                    val diamonds = item.optLong("diamonds", -1L)
-                    // Reject malformed queue rows instead of displaying misleading data.
-                    if (orderId.isBlank() || target.isBlank() || diamonds < 1000L || diamonds > 1_000_000_000L) {
-                        continue
+                    val rawDiamonds = item.opt("diamonds")
+                    val diamonds = (rawDiamonds as? Number)?.toLong() ?: -1L
+                    val validIntegerQuantity = rawDiamonds is Number &&
+                        rawDiamonds.toDouble().isFinite() &&
+                        rawDiamonds.toDouble() == diamonds.toDouble()
+                    // Reject malformed rows rather than silently presenting a partial queue.
+                    if (!orderId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")) ||
+                        target.isBlank() || target.length > 100 ||
+                        !validIntegerQuantity || diamonds !in 1000L..1_000_000_000L) {
+                        throw IllegalStateException("يوجد طلب ببيانات ناقصة أو غير صالحة في استجابة الطابور.")
                     }
                     add(PendingPhoneOrder(
                         orderId = orderId,
@@ -200,6 +217,12 @@ object PhoneAgentApi {
         merchantBalanceAfter: Long?,
         proofPng: ByteArray
     ): JSONObject {
+        require(orderId.isNotBlank() && claimToken.isNotBlank()) {
+            "بيانات استلام الطلب غير مكتملة."
+        }
+        require(merchantBalanceAfter == null || merchantBalanceAfter >= 0L) {
+            "رصيد الماس المتبقي لا يمكن أن يكون سالباً."
+        }
         val pngSignature = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
         require(proofPng.size in 100..(600 * 1024) &&
             proofPng.copyOfRange(0, 8).contentEquals(pngSignature)) {

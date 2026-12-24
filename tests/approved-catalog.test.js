@@ -179,3 +179,9 @@ test("never publishes Turkcell or Türk Telekom sections even if manually approv
   const snapshot = buildApprovedCatalogSnapshot(payload);
   assert.deepEqual(snapshot.services.map(item => item.privateService.supplierProductId), ["keep"]);
 });
+
+test("does not publish a Turkcell-named product under an unrelated supplier category", () => {
+  const payload = approvedPayload({ name: "خط جديد تروكسل", category: "خدمات فودافون" });
+  const snapshot = buildApprovedCatalogSnapshot(payload);
+  assert.deepEqual(snapshot.services, []);
+});

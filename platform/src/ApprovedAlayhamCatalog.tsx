@@ -52,9 +52,11 @@ function parseProducts(payload: unknown): CatalogProduct[] {
     : Array.isArray(data?.products) ? data.products
     : Array.isArray(data?.data) ? data.data
     : Array.isArray(data?.items) ? data.items : [];
-  return rows.filter((item: RawProduct) => !isExcludedCarrierCategory(
-    item.category_name ?? item.categor_name ?? item.category ?? item.categoryName
-  )).map((item: RawProduct, index: number) => {
+  return rows.filter((item: RawProduct) => ![
+    item.category_name, item.categor_name, item.category, item.categoryName,
+    item.parent_category_name, item.parentCategoryName, item.parent_category, item.parentCategory,
+    item.name, item.title, item.product_name, item.nameAr, item.name_ar
+  ].some(isExcludedCarrierCategory)).map((item: RawProduct, index: number) => {
     const id = String(item.id ?? item.serviceId ?? item.service_id ?? item.providerProductId ?? item.provider_product_id ?? item.productId ?? item.product_id ?? item.productCode ?? item.product_code ?? "").trim();
     const price = supplierPriceValue(item);
     const base = item.base_price ?? item.basePrice;

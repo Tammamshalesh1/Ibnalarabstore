@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.app.NotificationManager
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -15,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
@@ -205,6 +207,25 @@ class MainActivity : Activity() {
     }
 
     private fun startQueueMonitoringService() {
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            status.text = "إشعارات التطبيق معطّلة؛ فعّلها أولاً حتى تظهر مراقبة الطابور بوضوح."
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            val channel = getSystemService(NotificationManager::class.java)
+                .getNotificationChannel("yaahlan_queue_monitor")
+            if (channel?.importance == NotificationManager.IMPORTANCE_NONE) {
+                status.text = "قناة إشعار المراقبة معطّلة؛ فعّلها ثم أعد تشغيل المراقبة."
+                startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, "yaahlan_queue_monitor"))
+                return
+            }
+        }
         val intent = Intent(this, PhoneQueueMonitorService::class.java)
         ContextCompat.startForegroundService(this, intent)
         monitorStatus.text = "تم تشغيل خدمة المراقبة؛ انتظر أول فحص للطابور."

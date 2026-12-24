@@ -318,7 +318,8 @@ function classifySupplierDenomination(product) {
     if (card) return { type: "gift_card", denomination: Number(card[1].replace(",", ".")), denominationCurrency: "USD", brand: "iTunes", source: "gift-card-label-and-denomination" };
   }
   if (/turkish\s+itunes\s+codes|turkish\s+google\s+codes/i.test(category)) {
-    const card = name.match(/\b(\d+(?:[.,]\d+)?)\s*(?:code|kod)\b/i);
+    const card = name.match(/\b(\d+(?:[.,]\d+)?)\s*(?:code|kod)\b/i)
+      || name.match(/\b(?:code|kod)\s*(\d+(?:[.,]\d+)?)/i);
     if (card) {
       const isGoogle = /google/i.test(category);
       return { type: "gift_card", denomination: Number(card[1].replace(",", ".")), denominationCurrency: "TRY", brand: isGoogle ? "Google Play" : "iTunes", source: "turkish-gift-card-label-and-denomination" };

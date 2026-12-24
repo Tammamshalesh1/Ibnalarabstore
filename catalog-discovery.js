@@ -324,14 +324,14 @@ function classifySupplierDenomination(product) {
       return { type: "game_currency_bundle", region: "TR", denominationComponents: components, totalDenomination: components.reduce((sum, value) => sum + value, 0), unit: "diamonds", source: "confirmed-product-label" };
     }
   }
-  if (/bigo\\s*live|بيغو\\s*لايف/i.test(name) || /bigo\\s*live|بيغو\\s*لايف/i.test(category)) {
+  if (/bigo\s*live|بيغو\s*لايف/i.test(name) || /bigo\s*live|بيغو\s*لايف/i.test(category)) {
     const diamonds = name.match(/(\d+)\s*(?:الماسة|ماسة|diamonds?)/i);
     if (diamonds) return { type: "virtual_currency_bundle", denomination: Number(diamonds[1]), unit: "diamonds", source: "product-label" };
   }
 
   // Explicit in-game units are product content, never order quantity.
   const gameUnit = name.match(/(\d+(?:[,.]\d+)?)\s*(diamonds?|gems?|coins?|cash|gold|UC|CP|RC)\b/i);
-  const gameContext = /farlight|delta\\s*force|pubg|8\\s*ball|yalla\\s*ludo|ludo|arena\\s*breakout|age\\s*of\\s*legends|brawl\\s*star|clash\\s*(?:royale|of\\s*clans)|blood\\s*strike|king\\s*of\\s*avalon/i.test(context);
+  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|yalla\s*ludo|ludo|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon/i.test(context);
   if (gameUnit && gameContext) {
     const rawUnit = gameUnit[2].toLowerCase();
     const unit = /diamond/.test(rawUnit) ? "diamonds"

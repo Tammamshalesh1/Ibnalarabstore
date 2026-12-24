@@ -38,13 +38,13 @@ function isInvalidYaahlanUserIdMessage(value) {
   const message = String(value || "").normalize("NFKC").toLowerCase()
     .replace(/[ًٌٍَُِّْـ]/g, "").replace(/[إأآ]/g, "ا")
     .replace(/[يى]/g, "ي").replace(/[\s،,:;.!؟?_-]+/g, " ").trim();
-  return /\b(?:user(?: id)?|id|recipient) not found\b|^not found$/.test(message);
+  return /(?:المعرف|معرف|الايدي|ايدي|اي دي|id|user id) (?:(?:التحويل|المستخدم|العميل) )?(?:غير صحيح|خاطئ|غير صالح|invalid|incorrect)|(?:user )?id is (?:invalid|incorrect)|(?:invalid|incorrect) (?:user )?id|user (?:not found|does not exist)|recipient (?:not found|does not exist)|لا يوجد مستخدم|مستخدم غير موجود|المستخدم غير موجود/.test(message);
 }
 
 function isYaahlanUserNotFoundMessage(value) {
   const message = String(value || "").normalize("NFKC").toLowerCase()
     .replace(/[\s،,:;.!؟?_-]+/g, " ").trim();
-  return /\b(?:user(?: id)?|id|recipient) not found\b|\bnot found\b/.test(message);
+  return /\b(?:user(?: id)?|id|recipient) not found\b|^not found$/.test(message);
 }
 
 function validateYaahlanOrder({ quantity, target } = {}) {

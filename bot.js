@@ -3679,9 +3679,7 @@ async function monitorApprovedAlayhamPrices() {
       Date.now() - alayhamFullProductCatalogCache.fetchedAt <= 5 * 60 * 1000
       ? alayhamFullProductCatalogCache.products : null;
     const allLiveProducts = cachedFullCatalog || await fetchApprovedSupplierProducts(ids);
-    const selectedLiveProducts = cachedFullCatalog
-      ? filterProductsToCategories(allLiveProducts, Array.from(selectedCategories))
-      : allLiveProducts;
+    const selectedLiveProducts = filterProductsToCategories(allLiveProducts, Array.from(selectedCategories));
     const returnedIds = new Set(selectedLiveProducts.map(supplierProductId).filter(Boolean));
     const matchedCount = ids.filter(id => returnedIds.has(id)).length;
     if (matchedCount < Math.ceil(ids.length * 0.8)) {

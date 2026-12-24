@@ -605,9 +605,15 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
       method: "POST", headers: agentHeaders, body: JSON.stringify({ claimToken: rejectedClaim.claimToken })
     });
     assert.equal(rejectedStartResponse.status, 200);
+    const rejectedForOtherReason = await fetch(baseUrl + "/api/phone-agent/orders/" + rejectedRequestId + "/result", {
+      method: "POST", headers: agentHeaders,
+      body: JSON.stringify({ claimToken: rejectedClaim.claimToken, outcome: "rejected", detail: "network timeout" })
+    });
+    assert.equal(rejectedForOtherReason.status, 400, "A network error must never reject a customer order.");
+
     const rejectedResultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + rejectedRequestId + "/result", {
       method: "POST", headers: agentHeaders,
-      body: JSON.stringify({ claimToken: rejectedClaim.claimToken, outcome: "rejected", detail: "explicit invalid user ID" })
+      body: JSON.stringify({ claimToken: rejectedClaim.claimToken, outcome: "rejected", detail: "user ID not found" })
     });
     assert.equal(rejectedResultResponse.status, 200);
     const [rejectedOrder, rejectedQueue, rejectedWallet] = await Promise.all([

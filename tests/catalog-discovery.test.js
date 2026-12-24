@@ -271,6 +271,32 @@ test("separates product denomination/content from order quantity", () => {
   assert.equal(classifySupplierDenomination({ product_type: "amount", name: "Red Accelerator", qty_values: { min: 1, max: 1 } }), null);
 });
 
+test("recognizes explicit game currency units and USDT denomination without converting them into order quantity", () => {
+  const examples = [
+    [{ product_type: "package", name: "FARLIGHT 80 DIAMOND", category_name: "FARLIGHT", qty_values: null },
+      { type: "game_currency_bundle", denomination: 80, unit: "diamonds", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "DELTA 336 COINS", category_name: "DELTA FORCE", qty_values: null },
+      { type: "game_currency_bundle", denomination: 336, unit: "coins", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "Global 325 UC", category_name: "PUBG Global", qty_values: null },
+      { type: "game_currency_bundle", denomination: 325, unit: "UC", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "8Ball Pool 110 Cash", category_name: "8Ball Pool Cash", qty_values: null },
+      { type: "game_currency_bundle", denomination: 110, unit: "cash", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "Ludo 830 Diamonds", category_name: "Yalla Ludo Diamonds", qty_values: null },
+      { type: "game_currency_bundle", denomination: 830, unit: "diamonds", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "Ludo 68500 Gold", category_name: "Yalla Ludo Gold", qty_values: null },
+      { type: "game_currency_bundle", denomination: 68500, unit: "gold", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "USDT 50", category_name: "TRC 20 / BEP 20", qty_values: null },
+      { type: "digital_asset_amount", denomination: 50, unit: "USDT", source: "explicit-digital-asset-product-label" }]
+  ];
+  for (const [product, expected] of examples) {
+    assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
+    assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown", product.name);
+  }
+  assert.equal(classifySupplierDenomination({
+    product_type: "package", name: "100 coins", category_name: "General service", qty_values: null
+  }), null);
+});
+
 test("does not treat amount product labels without explicit named quantities as fixed bundles", () => {
   for (const name of ["Red Accelerator", "Blue Accelerator", "Black Accelerator"]) {
     assert.equal(classifySupplierQuantity({

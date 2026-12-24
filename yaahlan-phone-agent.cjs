@@ -141,6 +141,19 @@ async function request(path, body) {
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+async function submitResult(orderId, payload) {
+  let lastError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await request("/api/phone-agent/orders/" + encodeURIComponent(orderId) + "/result", payload);
+    } catch (err) {
+      lastError = err;
+      if (attempt < 2) await wait(1000 * (attempt + 1));
+    }
+  }
+  throw lastError;
+}
+
 async function processOrder(item) {
   const target = safeUserId(item.targetUserId);
   const quantity = Number(item.diamonds);
@@ -211,7 +224,7 @@ async function processOrder(item) {
       afterNodes = readUiNodes();
     }
   } catch (screenError) {
-    await request("/api/phone-agent/orders/" + encodeURIComponent(item.orderId) + "/result", {
+    await submitResult(item.orderId, {
       claimToken: claimed.claimToken,
       outcome: "uncertain",
       detail: "بدأ التحويل لكن تعذرت قراءة شاشة النتيجة: " + String(screenError.message || screenError).slice(0, 180)
@@ -245,7 +258,7 @@ async function processOrder(item) {
     outcome = "rejected";
     detail = "رفض تطبيق ياأهلان المعرّف المدخل باعتباره غير صحيح: " + visibleText.slice(-220);
   }
-  await request("/api/phone-agent/orders/" + encodeURIComponent(item.orderId) + "/result", {
+  await submitResult(item.orderId, {
     claimToken: claimed.claimToken, outcome, detail,
     ...(outcome === "completed" ? {
       merchantBalanceAfter: Number.isSafeInteger(afterBalance) ? afterBalance : null,

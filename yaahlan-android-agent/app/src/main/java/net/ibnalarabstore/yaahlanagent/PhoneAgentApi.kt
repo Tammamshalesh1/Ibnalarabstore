@@ -79,11 +79,22 @@ object AgentCredentialStore {
  * Read-only bridge for the existing queue endpoint. It deliberately exposes only a count:
  * no order is claimed, started, modified, or executed by this milestone.
  */
+data class PendingPhoneOrder(
+    val orderId: String,
+    val targetUserId: String,
+    val diamonds: Long,
+    val createdAt: String?
+)
+
+/**
+ * Read-only bridge for the existing queue endpoint. It deliberately exposes only
+ * queued order metadata; no order is claimed, started, modified, or executed here.
+ */
 object PhoneAgentApi {
     private const val BASE_URL = "https://ibnalarabstore-telegram.onrender.com"
     private const val QUEUE_PATH = "/api/phone-agent/next"
 
-    fun readPendingCount(token: String): Int {
+    fun readPendingOrders(token: String): List<PendingPhoneOrder> {
         require(token.length >= 32) { "أدخل رمز اتصال صالحاً." }
         val connection = (URL(BASE_URL + QUEUE_PATH).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -92,6 +103,7 @@ object PhoneAgentApi {
             setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Cache-Control", "no-store")
+            instanceFollowRedirects = false
         }
         try {
             val status = connection.responseCode
@@ -103,7 +115,25 @@ object PhoneAgentApi {
                     json.optString("error").ifBlank { "فشل الاتصال بالخادم (HTTP $status)." }
                 )
             }
-            return json.optJSONArray("items")?.length() ?: 0
+            val items = json.optJSONArray("items") ?: return emptyList()
+            return buildList {
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: continue
+                    val orderId = item.optString("orderId").trim()
+                    val target = item.optString("targetUserId").trim()
+                    val diamonds = item.optLong("diamonds", -1L)
+                    // Reject malformed queue rows instead of displaying misleading data.
+                    if (orderId.isBlank() || target.isBlank() || diamonds < 1000L || diamonds > 1_000_000_000L) {
+                        continue
+                    }
+                    add(PendingPhoneOrder(
+                        orderId = orderId,
+                        targetUserId = target,
+                        diamonds = diamonds,
+                        createdAt = item.optString("createdAt").takeIf { it.isNotBlank() && it != "null" }
+                    ))
+                }
+            }
         } finally {
             connection.disconnect()
         }

@@ -93,7 +93,9 @@ object LocalUiLearningStore {
             .getString(signature(markers), null))
         val category = record.optString("category")
         return if (category.isNotBlank() && record.optBoolean("userConfirmed", false)) {
-            "التعلّم المحلي: هذه الواجهة عُلّمت منك باسم «$category» — ثقة 100٪."
+            val corrections = record.optInt("correctionCount", 0)
+            val correctionNote = if (corrections > 0) " — تم تصحيحها $corrections مرة مع الاحتفاظ بالتعلم السابق." else ""
+            "التعلّم المحلي: هذه الواجهة عُلّمت منك باسم «$category» — ثقة 100٪$correctionNote"
         } else {
             val confidence = (record.optDouble("confidence", 0.0) * 100).toInt()
             "التعلّم المحلي: رصد ${markers.joinToString("، ")} — ثقة ملاحظة $confidence٪؛ لم يعتمد المستخدم تصنيفها بعد."

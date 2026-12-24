@@ -741,3 +741,45 @@ test("supplier cost and profit audit records are visible only to administrators 
   await assertFails(setDoc(doc(adminDb, "orderFinancials", "forged"), { grossProfitExact: "999999" }));
   await assertFails(updateDoc(doc(adminDb, "orderFinancials", "order-private-1"), { grossProfitExact: "0" }));
 });
+
+test("public daily stats accept the five-field schema and reject invalid values or non-admin writes", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), {
+      uid: "admin-1", role: "admin"
+    });
+  });
+
+  const adminDb = customerDb("admin-1");
+  const validStats = {
+    dateKey: "2026-12-24",
+    deposits: 3,
+    depositAmountTry: 1250.75,
+    shipments: 2,
+    shipmentAmounts: { TRY: 99.5, USD: 1.25, SYP: 0 }
+  };
+
+  await assertSucceeds(setDoc(doc(adminDb, "publicStats", "daily"), validStats));
+  await assertSucceeds(updateDoc(doc(adminDb, "publicStats", "daily"), {
+    ...validStats, shipments: 3, shipmentAmounts: { TRY: 100.125, USD: 1.25, SYP: 0 }
+  }));
+
+  await assertFails(setDoc(doc(adminDb, "publicStats", "extra-field"), {
+    ...validStats, unexpected: true
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "negative-total"), {
+    ...validStats, depositAmountTry: -0.01
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "wrong-counter-type"), {
+    ...validStats, deposits: 1.5
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "negative-currency"), {
+    ...validStats, shipmentAmounts: { TRY: 10, USD: -0.01, SYP: 0 }
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "extra-currency"), {
+    ...validStats, shipmentAmounts: { TRY: 10, USD: 0, SYP: 0, EUR: 1 }
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "missing-currency"), {
+    ...validStats, shipmentAmounts: { TRY: 10, USD: 0 }
+  }));
+  await assertFails(setDoc(doc(customerDb(), "publicStats", "customer-write"), validStats));
+});

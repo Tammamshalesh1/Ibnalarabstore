@@ -200,7 +200,9 @@ function summarize(path, data) {
     const classification = classifySupplierQuantity(row);
     // For open-amount products, a leading number may be a content denomination,
     // so only compare products with the same full normalized name.
-    const stem = serviceStem(row, classification.classification === 'open-amount');
+    // Preserve leading numeric content on fixed packages: it is often the bundle denomination,
+    // not a service prefix. Compare only matching product content across supplier copies.
+    const stem = serviceStem(row, ['open-amount', 'fixed-package'].includes(classification.classification));
     const price = comparisonPrice(row);
     if (!stem || !price || !Number.isFinite(price.value) || price.value <= 0 || !row.name || String(row.name).trim().toLowerCase() === 'null') continue;
     const quantity = quantitySignature(row);

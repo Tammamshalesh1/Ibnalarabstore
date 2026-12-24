@@ -167,3 +167,15 @@ test("hides price-pending approved products until supplier availability and pric
   assert.equal(item.publicService.supplierPriceReady, false);
   assert.equal(item.privateService.supplierOrderable, false);
 });
+
+test("never publishes Turkcell or Türk Telekom sections even if manually approved", () => {
+  const payload = approvedPayload();
+  payload.products = [
+    { ...payload.products[0], id: "keep", providerProductId: "keep", category: "Games" },
+    { ...payload.products[0], id: "tc", providerProductId: "tc", category: "Turkcell Paket" },
+    { ...payload.products[0], id: "tt", providerProductId: "tt", category: "ترك تيليكوم" },
+    { ...payload.products[0], id: "override", providerProductId: "override", category: "Games", storeCategory: "Türk Telekom" }
+  ];
+  const snapshot = buildApprovedCatalogSnapshot(payload);
+  assert.deepEqual(snapshot.services.map(item => item.privateService.supplierProductId), ["keep"]);
+});

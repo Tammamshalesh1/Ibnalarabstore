@@ -143,13 +143,21 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function submitResult(orderId, payload) {
   let lastError;
+  let lastResult;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return await request("/api/phone-agent/orders/" + encodeURIComponent(orderId) + "/result", payload);
+      lastResult = await request("/api/phone-agent/orders/" + encodeURIComponent(orderId) + "/result", payload);
+      if (payload.outcome !== "completed" || lastResult.balanceNotificationSent !== false) return lastResult;
     } catch (err) {
       lastError = err;
-      if (attempt < 2) await wait(1000 * (attempt + 1));
     }
+    if (attempt < 2) await wait(1000 * (attempt + 1));
+  }
+  if (lastResult) {
+    if (lastResult.balanceNotificationSent === false) {
+      console.error("PHONE_AGENT_BALANCE_NOTIFICATION_PENDING", JSON.stringify({ orderId }));
+    }
+    return lastResult;
   }
   throw lastError;
 }

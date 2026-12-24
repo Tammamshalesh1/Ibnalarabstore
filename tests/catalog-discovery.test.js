@@ -393,6 +393,8 @@ test("recognizes explicit live-catalog units for games, carrier minutes, and Syr
       { type: "game_currency_bundle", denomination: 100, unit: "points", source: "explicit-game-product-label" }],
     [{ product_type: "package", name: "9800 Coins", category_name: "MEYO", qty_values: null },
       { type: "game_currency_bundle", denomination: 9800, unit: "coins", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "1000 coins", category_name: "TIKTOK", qty_values: null },
+      { type: "virtual_currency_bundle", denomination: 1000, unit: "coins", source: "explicit-tiktok-coin-label" }],
     [{ product_type: "package", name: "52000 jewel BP", category_name: "pool 8", qty_values: null },
       { type: "game_currency_bundle", denomination: 52000, unit: "jewels", source: "explicit-game-product-label" }],
     [{ product_type: "package", name: "1000 DK", category_name: "Turkcell Paket", qty_values: null },

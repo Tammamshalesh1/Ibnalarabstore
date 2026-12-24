@@ -2,7 +2,7 @@
 
 const crypto = require("crypto");
 const { validateCatalogPayload } = require("./catalog-validation");
-const { isExcludedCarrierCategory } = require("./catalog-discovery");
+const { isExcludedCarrierCategory, isExcludedCarrierProduct } = require("./catalog-discovery");
 
 function stableServiceId(providerProductId) {
   const id = String(providerProductId || "").trim();
@@ -84,7 +84,12 @@ function buildApprovedCatalogSnapshot(payload) {
     throw new Error("Approved supplier catalog failed server-side validation.");
   }
   const visibleProducts = payload.products.filter(product =>
-    !isExcludedCarrierCategory(product.category) &&
+    !isExcludedCarrierProduct({
+      category: product.category,
+      storeCategory: product.storeCategory,
+      name: product.name,
+      nameAr: product.nameAr
+    }) &&
     !isExcludedCarrierCategory(product.storeCategory)
   );
   const services = visibleProducts.map(product => {

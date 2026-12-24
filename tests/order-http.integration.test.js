@@ -639,6 +639,40 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(rejectedWallet.get("reservedBalances.TRY"), 0, "Wrong-ID rejection must release the reservation.");
     assert.equal((await testDb.collection("phoneTopupProofs").doc(rejectedRequestId).get()).exists, false);
 
+    // More than one queue page may contain unexpired claims. They must not
+    // hide queued work that follows those claims in creation order.
+    const queueBatch = testDb.batch();
+    const queueBaseTime = Date.now() + 60000;
+    for (let index = 0; index < 45; index += 1) {
+      const id = randomUUID();
+      queueBatch.set(testDb.collection("phoneTopupQueue").doc(id), {
+        orderId: id,
+        targetUserId: "ACTIVE-CLAIM-" + index,
+        diamonds: 1000,
+        status: "claimed",
+        attempts: 1,
+        createdAt: admin.firestore.Timestamp.fromMillis(queueBaseTime + index),
+        leaseUntil: admin.firestore.Timestamp.fromMillis(queueBaseTime + 10 * 60 * 1000)
+      });
+    }
+    const visibleQueuedId = randomUUID();
+    queueBatch.set(testDb.collection("phoneTopupQueue").doc(visibleQueuedId), {
+      orderId: visibleQueuedId,
+      targetUserId: "QUEUED-BEHIND-CLAIMS",
+      diamonds: 1000,
+      status: "queued",
+      attempts: 0,
+      createdAt: admin.firestore.Timestamp.fromMillis(queueBaseTime + 45)
+    });
+    await queueBatch.commit();
+    const pagedQueueResponse = await fetch(baseUrl + "/api/phone-agent/next", { headers: agentHeaders });
+    const pagedQueueBody = await pagedQueueResponse.json();
+    assert.equal(pagedQueueResponse.status, 200);
+    assert.ok(
+      pagedQueueBody.items.some(item => item.orderId === visibleQueuedId),
+      "Queued work beyond the first 40 unexpired claims must remain visible."
+    );
+
     // No ALAYHAMCELL_API_TOKEN is present in the child process. The route must
     // preserve the reservation as unknown without making any supplier request.
     assert.equal(process.env.ALAYHAMCELL_API_TOKEN, undefined);

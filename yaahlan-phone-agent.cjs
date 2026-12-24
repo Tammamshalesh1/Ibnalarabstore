@@ -1,7 +1,7 @@
 "use strict";
 
 const { execFileSync } = require("child_process");
-const { isInvalidYaahlanUserIdMessage } = require("./yaahlan-direct-service.cjs");
+const { isYaahlanUserNotFoundMessage } = require("./yaahlan-direct-service.cjs");
 
 const ADB = process.env.ADB_PATH || "C:\\USB_ADB78780\\adb.exe";
 const API_RAW = String(process.env.YAAHLAN_PHONE_AGENT_API || "https://ibnalarabstore-telegram.onrender.com");
@@ -246,7 +246,7 @@ async function processOrder(item) {
   const proofHasTargetAndQuantity = visibleText.includes(target) && normalizedVisibleText.includes(String(quantity));
   const changedByExactAmount = Number.isSafeInteger(afterBalance) && screen.balance - afterBalance === quantity;
   const successText = /تم التحويل|تم الإرسال|اكتمل التحويل|successful|success/i.test(visibleText);
-  const invalidUserId = isInvalidYaahlanUserIdMessage(visibleText);
+  const invalidUserId = isYaahlanUserNotFoundMessage(visibleText);
   let outcome = "uncertain";
   let detail = "لم يظهر تأكيد قاطع لنجاح التحويل أو فشله؛ تم إيقاف إعادة الإرسال للمراجعة.";
   let proofImageBase64 = "";

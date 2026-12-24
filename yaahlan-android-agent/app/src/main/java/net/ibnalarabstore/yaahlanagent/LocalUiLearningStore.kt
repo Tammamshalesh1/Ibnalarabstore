@@ -53,7 +53,7 @@ object LocalUiLearningStore {
     fun teachCurrentScreen(context: Context, category: String): Boolean {
         val safeCategory = category.trim()
         if (safeCategory.length !in 1..40 ||
-            !safeCategory.matches(Regex("[\\p{L}\\p{M}][\\p{L}\\p{M} _-]{0,39}"))
+            !safeCategory.matches(Regex("[\\p{L}\\p{M}][\\p{L}\\p{M} _—-]{0,39}"))
         ) return false
         val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
         if (age < 0 || age > MAX_SNAPSHOT_AGE_MS) return false

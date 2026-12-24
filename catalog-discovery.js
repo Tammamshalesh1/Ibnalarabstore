@@ -272,6 +272,18 @@ function classifySupplierDenomination(product) {
   const context = category + " " + lower;
   if (!name) return null;
 
+  // Syriatel and MTN top-up amounts are product denominations, not order quantities.
+  // Their currency is deliberately left unspecified until the live comparisons resolve it.
+  const rechargeOperator = /syriatel|سيريتل/i.test(context) ? "Syriatel"
+    : /\\bmtn\\b/i.test(context) ? "MTN" : null;
+  if (rechargeOperator && /باقة|recharge|top.?up|تحويل مباشر/i.test(context)) {
+    const rechargeAmount = name.match(/[0-9٠-٩۰-۹]{2,7}/);
+    const amount = rechargeAmount ? supplierQuantityNumber(rechargeAmount[0]) : null;
+    if (amount !== null && amount > 0) {
+      return { type: "mobile_recharge_bundle", operator: rechargeOperator, denomination: amount, source: "operator-and-recharge-package-label" };
+    }
+  }
+
   const countryCodes = [
     { pattern: /\bchile\b/i, country: "Chile", code: "56" },
     { pattern: /\bkenya\b/i, country: "Kenya", code: "254" },
@@ -410,8 +422,8 @@ function classifySupplierDenomination(product) {
   if (durationValue && durationUnit && (numberServiceTerm || subscriptionContext)) {
     return {
       type: numberServiceTerm ? "phone_number_service_term" : "subscription_term",
-      duration: durationValue,
-      unit: durationUnit,
+      duration: resolvedDurationValue,
+      unit: resolvedDurationUnit,
       source: "explicit-service-duration-label"
     };
   }

@@ -101,9 +101,14 @@ function auditCatalog(rows) {
   const focusProducts = rows
     .filter(p => focusIds.has(String(p?.id ?? p?.product_id ?? '')))
     .map(pick);
+  const turkcellProducts = rows
+    .filter(p => /turkcell|تركسل|تركسيل/i.test([p?.name, p?.title, p?.category_name, p?.category, p?.description, p?.product_type, JSON.stringify(p?.params ?? '')].map(x => typeof x === 'string' ? x : String(x ?? '')).join(' ')))
+    .map(pick);
   return {
     productCount: rows.length,
     focusProducts,
+    turkcellProductCount: turkcellProducts.length,
+    turkcellProducts,
     pricedProductCount: priced,
     missingCurrencyCount: missingCurrency,
     currencyFieldCounts: Object.fromEntries(currencyFields),

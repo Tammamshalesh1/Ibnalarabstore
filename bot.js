@@ -895,10 +895,22 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
       });
       const previousStats = statsSnap?.exists ? statsSnap.data() : {};
       const sameDay = previousStats.dateKey === istanbulDayKey();
+      const previousShipmentAmounts = sameDay ? (previousStats.shipmentAmounts || {}) : {};
+      const shipmentAmounts = {
+        TRY: Number(previousShipmentAmounts.TRY || 0),
+        USD: Number(previousShipmentAmounts.USD || 0),
+        SYP: Number(previousShipmentAmounts.SYP || 0)
+      };
+      const shipmentCurrency = String(order.currency || "");
+      if (Object.prototype.hasOwnProperty.call(shipmentAmounts, shipmentCurrency)) {
+        shipmentAmounts[shipmentCurrency] += Number(plan.capturedAmount || 0);
+      }
       tx.set(statsRef, {
         dateKey: istanbulDayKey(),
         deposits: sameDay ? Number(previousStats.deposits || 0) : 0,
-        shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1
+        depositAmountTry: sameDay ? Number(previousStats.depositAmountTry || 0) : 0,
+        shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1,
+        shipmentAmounts
       });
     }
 

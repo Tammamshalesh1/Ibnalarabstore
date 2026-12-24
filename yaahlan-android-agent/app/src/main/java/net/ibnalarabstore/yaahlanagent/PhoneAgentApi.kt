@@ -1,0 +1,111 @@
+package net.ibnalarabstore.yaahlanagent
+
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Stores the shared agent credential encrypted with an AES key held by Android Keystore.
+ * The credential is never written to source code, logs, or plaintext preferences.
+ */
+object AgentCredentialStore {
+    private const val PREFS = "yaahlan_agent_secure"
+    private const val VALUE = "encrypted_bearer"
+    private const val KEY_ALIAS = "ibnalarab_yaahlan_agent_v1"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+
+    @Synchronized
+    fun save(context: android.content.Context, token: String) {
+        require(token.length >= 32) { "رمز الاتصال أقصر من الحد المقبول." }
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        val packed = cipher.iv + encrypted
+        val encoded = Base64.encodeToString(packed, Base64.NO_WRAP)
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().putString(VALUE, encoded).apply()
+    }
+
+    @Synchronized
+    fun load(context: android.content.Context): String? {
+        val encoded = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(VALUE, null) ?: return null
+        return try {
+            val packed = Base64.decode(encoded, Base64.NO_WRAP)
+            if (packed.size <= 12) return null
+            val iv = packed.copyOfRange(0, 12)
+            val encrypted = packed.copyOfRange(12, packed.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Synchronized
+    fun clear(context: android.content.Context) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().remove(VALUE).apply()
+    }
+
+    private fun getOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+}
+
+/**
+ * Read-only bridge for the existing queue endpoint. It deliberately exposes only a count:
+ * no order is claimed, started, modified, or executed by this milestone.
+ */
+object PhoneAgentApi {
+    private const val BASE_URL = "https://ibnalarabstore-telegram.onrender.com"
+    private const val QUEUE_PATH = "/api/phone-agent/next"
+
+    fun readPendingCount(token: String): Int {
+        require(token.length >= 32) { "أدخل رمز اتصال صالحاً." }
+        val connection = (URL(BASE_URL + QUEUE_PATH).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12000
+            readTimeout = 12000
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Cache-Control", "no-store")
+        }
+        try {
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val responseText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val json = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
+            if (status !in 200..299 || !json.optBoolean("ok", false)) {
+                throw IllegalStateException(
+                    json.optString("error").ifBlank { "فشل الاتصال بالخادم (HTTP $status)." }
+                )
+            }
+            return json.optJSONArray("items")?.length() ?: 0
+        } finally {
+            connection.disconnect()
+        }
+    }
+}

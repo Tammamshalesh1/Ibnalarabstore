@@ -355,6 +355,16 @@ test("recognizes additional live-audit product denominations without confusing t
 
 test("classifies explicit subscription periods, number warranties, game passes, and call minutes", () => {
   const examples = [
+    [{ product_type: "package", name: "باقة سيريتل 1000", category_name: "باقات سيريتل تحويل مباشر", qty_values: null },
+      { type: "mobile_recharge_bundle", operator: "Syriatel", denomination: 1000, source: "operator-and-recharge-package-label" }],
+    [{ product_type: "package", name: "باقة Mtn 2000", category_name: "باقات MTN تحويل مباشر", qty_values: null },
+      { type: "mobile_recharge_bundle", operator: "MTN", denomination: 2000, source: "operator-and-recharge-package-label" }],
+    [{ product_type: "package", name: "VIP 7 days meyo", category_name: "meyo", qty_values: null },
+      { type: "subscription_term", duration: 7, unit: "days", source: "explicit-service-duration-label" }],
+    [{ product_type: "package", name: "Weekly membership", category_name: "free fire", qty_values: null },
+      { type: "subscription_term", duration: 7, unit: "days", source: "explicit-service-duration-label" }],
+    [{ product_type: "package", name: "Monthly membership", category_name: "free fire", qty_values: null },
+      { type: "subscription_term", duration: 1, unit: "months", source: "explicit-service-duration-label" }],
     [{ product_type: "package", name: "Look trial subscription for 3 days", category_name: "LOOK TV", qty_values: null },
       { type: "subscription_term", duration: 3, unit: "days", source: "explicit-service-duration-label" }],
     [{ product_type: "package", name: "اشتراك سنة", category_name: "شاهد Vip", qty_values: null },

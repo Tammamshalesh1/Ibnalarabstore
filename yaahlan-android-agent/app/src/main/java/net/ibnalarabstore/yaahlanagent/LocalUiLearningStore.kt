@@ -51,6 +51,10 @@ object LocalUiLearningStore {
 
     @Synchronized
     fun teachCurrentScreen(context: Context, category: String): Boolean {
+        val safeCategory = category.trim()
+        if (safeCategory.length !in 1..40 ||
+            !safeCategory.matches(Regex("[\\p{L}\\p{M}][\\p{L}\\p{M} _-]{0,39}"))
+        ) return false
         val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
         if (age < 0 || age > MAX_SNAPSHOT_AGE_MS) return false
         val markers = sanitize(YaahlanAccessibilityService.latestSafeUiMarkers)
@@ -65,13 +69,13 @@ object LocalUiLearningStore {
         addObservedVariant(record, markers)
         val previousCategory = record.optString("category")
         if (record.optBoolean("userConfirmed", false) &&
-            previousCategory.isNotBlank() && previousCategory != category
+            previousCategory.isNotBlank() && previousCategory != safeCategory
         ) {
             record.put("previousCategory", previousCategory)
             record.put("correctionCount", record.optInt("correctionCount", 0) + 1)
             record.put("lastCorrectedAt", System.currentTimeMillis())
         }
-        record.put("category", category)
+        record.put("category", safeCategory)
         record.put("userConfirmed", true)
         record.put("confidence", 1.0)
         record.put("observations", maxOf(1, record.optInt("observations", 0)))

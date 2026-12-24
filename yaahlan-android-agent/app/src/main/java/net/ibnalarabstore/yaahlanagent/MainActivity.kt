@@ -2,6 +2,7 @@ package net.ibnalarabstore.yaahlanagent
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -12,6 +13,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
@@ -19,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var ocrSummary: TextView
     private lateinit var tokenInput: EditText
     private lateinit var queueSummary: TextView
+    private lateinit var monitorStatus: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +52,24 @@ class MainActivity : Activity() {
             text = "لم تتم قراءة تفاصيل الطابور بعد."
         }
         root.addView(queueSummary)
+        monitorStatus = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, 4, 0, 12)
+            text = PhoneQueueMonitorService.lastStatus
+        }
+        root.addView(monitorStatus)
+        root.addView(Button(this).apply {
+            text = "بدء مراقبة الطلبات باستمرار"
+            setOnClickListener { requestAndStartQueueMonitoring() }
+        })
+        root.addView(Button(this).apply {
+            text = "إيقاف مراقبة الطلبات"
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, PhoneQueueMonitorService::class.java))
+                monitorStatus.text = "تم طلب إيقاف المراقبة."
+                status.text = "المراقبة متوقفة."
+            }
+        })
 
         root.addView(TextView(this).apply {
             text = "رمز اتصال الوكيل"
@@ -124,6 +145,46 @@ class MainActivity : Activity() {
         }
         screenSummary.text = "قراءة الشاشة: " + YaahlanAccessibilityService.latestUiSummary
         ocrSummary.text = YaahlanAccessibilityService.latestOcrSummary
+        if (::monitorStatus.isInitialized) {
+            monitorStatus.text = PhoneQueueMonitorService.lastStatus
+        }
+    }
+
+    private fun requestAndStartQueueMonitoring() {
+        if (AgentCredentialStore.load(this).isNullOrBlank()) {
+            status.text = "احفظ رمز الوكيل واختبر الاتصال أولاً قبل تشغيل المراقبة."
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+            return
+        }
+        startQueueMonitoringService()
+    }
+
+    private fun startQueueMonitoringService() {
+        val intent = Intent(this, PhoneQueueMonitorService::class.java)
+        ContextCompat.startForegroundService(this, intent)
+        monitorStatus.text = "تم تشغيل خدمة المراقبة؛ انتظر أول فحص للطابور."
+        status.text = "المراقبة تعمل بإشعار دائم، والطلبات للقراءة والتنبيه فقط."
+    }
+
+    @Deprecated("Use the platform permission result for this legacy Activity.")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_NOTIFICATIONS) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                startQueueMonitoringService()
+            } else {
+                status.text = "لم تُمنح صلاحية الإشعارات؛ لم تبدأ المراقبة حتى لا تعمل دون إشعار واضح."
+            }
+        }
     }
 
     private fun testAndSaveCredential() {
@@ -180,5 +241,9 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    companion object {
+        private const val REQUEST_NOTIFICATIONS = 8801
     }
 }

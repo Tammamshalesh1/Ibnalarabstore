@@ -682,7 +682,11 @@ export default function App() {
       const data = snap.exists() ? snap.data() : {};
       setWalletDepositRates({ usdFrom: Number(data.usdFrom) > 0 ? Number(data.usdFrom) : 164, usdToTry: Number(data.usdToTry) > 0 ? Number(data.usdToTry) : 8190, sypFrom: Number(data.sypFrom) > 0 ? Number(data.sypFrom) : 30000, sypToTry: Number(data.sypToTry) > 0 ? Number(data.sypToTry) : 9080 });
     }).catch(e => console.warn("Wallet deposit rates load failed:", e.message));
-    getDoc(doc(db, "publicStats", "daily")).then(snap => {
+  }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
+  // Keep the public daily achievements synchronized across all open customer/admin pages.
+  useEffect(() => {
+    if (!maintenanceChecked || (maintenanceStatus.active && profile?.role !== "admin")) return;
+    const stop = onSnapshot(doc(db, "publicStats", "daily"), snap => {
       const data = snap.exists() ? snap.data() : {};
       setDailyCounters({
         dateKey: String(data.dateKey || ""),
@@ -695,7 +699,8 @@ export default function App() {
           SYP: Number(data.shipmentAmounts?.SYP || 0)
         }
       });
-    }).catch(e => console.warn("تعذر تحميل العدادات العامة:", e.message));
+    }, error => console.warn("تعذر متابعة تحديثات إنجازات اليوم:", error.message));
+    return stop;
   }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
   useEffect(() => {
     if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return;

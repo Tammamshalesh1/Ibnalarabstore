@@ -239,20 +239,27 @@ class MainActivity : Activity() {
                     "لن تُحذف بيانات التعلّم المحلي أو التصنيفات أو سجل التصحيحات أو رمز الاتصال أو إعدادات التطبيق."
             )
             .setPositiveButton("مسح الكاش") { _, _ ->
-                val cleared = clearCacheDirectory(cacheDir) &&
-                    (externalCacheDir?.let { clearCacheDirectory(it) } ?: true)
-                status.text = if (cleared) {
-                    "تم مسح ذاكرة التخزين المؤقت للوكيل. بيانات التعلّم والإعدادات والرمز المحفوظ لم تتغير."
-                } else {
-                    "اكتمل جزء من مسح الكاش وتعذر حذف بعض الملفات المؤقتة؛ بيانات التعلّم والإعدادات لم تُمس."
-                }
+                status.text = "جارٍ مسح الملفات المؤقتة للوكيل فقط..."
+                Thread {
+                    val internalCleared = clearCacheDirectory(cacheDir)
+                    val externalCleared = externalCacheDir?.let { clearCacheDirectory(it) } ?: true
+                    val cleared = internalCleared && externalCleared
+                    runOnUiThread {
+                        status.text = if (cleared) {
+                            "تم مسح ذاكرة التخزين المؤقت للوكيل. بيانات التعلّم والإعدادات والرمز المحفوظ لم تتغير."
+                        } else {
+                            "اكتمل جزء من مسح الكاش وتعذر حذف بعض الملفات المؤقتة؛ بيانات التعلّم والإعدادات لم تُمس."
+                        }
+                    }
+                }.start()
             }
             .setNegativeButton("إلغاء", null)
             .show()
     }
 
     private fun clearCacheDirectory(directory: java.io.File): Boolean {
-        val entries = directory.listFiles() ?: return true
+        if (!directory.exists()) return true
+        val entries = directory.listFiles() ?: return false
         var success = true
         for (entry in entries) {
             if (!deleteCacheEntry(entry)) success = false

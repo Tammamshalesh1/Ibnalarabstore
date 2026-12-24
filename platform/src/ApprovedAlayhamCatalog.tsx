@@ -35,13 +35,27 @@ function hasPrice(item: RawProduct): boolean {
   return supplierPriceValue(item) !== undefined;
 }
 
+function isExcludedCarrierCategory(value: unknown): boolean {
+  const normalized = String(value ?? "").normalize("NFKC").toLocaleLowerCase("tr-TR")
+    .replace(/[\\u064B-\\u065F\\u0670]/g, "")
+    .replace(/ـ/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ı/g, "i");
+  const latin = normalized.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+  const arabic = normalized.replace(/[\\s\\p{P}\\p{S}_-]+/gu, "");
+  return /turkcell|turktelekom|turktelecom/.test(latin) ||
+    /(?:تركسل|تركسيل|توركسل|توركسيل|تروكسل|تروكسيل|تركتليكوم|تركتيلكوم|تركتليكم|توركتليكوم|توركتيلكوم|توركتليكم|توركتيليكوم|توركتيليكم|ترکسل|ترکسیل|ترکتيليکوم|تورکتيليکوم)/.test(arabic);
+}
+
 function parseProducts(payload: unknown): CatalogProduct[] {
   const data = payload as any;
   const rows = Array.isArray(data) ? data
     : Array.isArray(data?.products) ? data.products
     : Array.isArray(data?.data) ? data.data
     : Array.isArray(data?.items) ? data.items : [];
-  return rows.map((item: RawProduct, index: number) => {
+  return rows.filter((item: RawProduct) => !isExcludedCarrierCategory(
+    item.category_name ?? item.categor_name ?? item.category ?? item.categoryName
+  )).map((item: RawProduct, index: number) => {
     const id = String(item.id ?? item.serviceId ?? item.service_id ?? item.providerProductId ?? item.provider_product_id ?? item.productId ?? item.product_id ?? item.productCode ?? item.product_code ?? "").trim();
     const price = supplierPriceValue(item);
     const base = item.base_price ?? item.basePrice;

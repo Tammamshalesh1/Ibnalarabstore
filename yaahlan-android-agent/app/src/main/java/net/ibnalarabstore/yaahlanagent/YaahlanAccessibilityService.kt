@@ -27,14 +27,11 @@ class YaahlanAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         isRunning = true
-        latestUiSummary = "خدمة المراقبة متصلة؛ بانتظار ظهور تطبيق ياأهلان."
+        latestUiSummary = "خدمة المراقبة متصلة؛ بانتظار ظهور تطبيق ياهلا شات."
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.packageName?.toString() != TARGET_PACKAGE) return
-
-        // Yaahlan emits many content-change events for one screen. Throttle inspection
-        // to avoid repeatedly walking the same accessibility tree on a low-memory phone.
         val now = SystemClock.elapsedRealtime()
         if (now - lastEventAt < EVENT_THROTTLE_MS) return
         lastEventAt = now
@@ -52,19 +49,34 @@ class YaahlanAccessibilityService : AccessibilityService() {
             joined.contains("عدد الماسات") && joined.contains("تحويل")
 
         latestUiSummary = if (isKnownTransferScreen) {
-            "تم التعرف على شاشة تحويل ياأهلان من شجرة الوصول. وضع الفحص فقط؛ لا يتم الضغط أو إرسال أي شيء."
+            "تم التعرف على شاشة تحويل ياهلا شات من شجرة الوصول. وضع الفحص فقط؛ لا يتم الضغط أو إرسال أي شيء."
         } else {
-            "تطبيق ياأهلان ظاهر؛ لم يتم تأكيد شاشة التحويل المعروفة."
+            describeNavigationEvidence(labels)
         }
 
-        // Capture locally and at most once per interval. No screenshot or recognized
-        // customer text is persisted or uploaded by this service.
+        // Screenshots and OCR remain on-device, rate-limited, and are not persisted.
         if (Build.VERSION.SDK_INT >= 30 &&
             isKnownTransferScreen &&
             now - lastCaptureAt >= SCREENSHOT_COOLDOWN_MS
         ) {
             lastCaptureAt = now
             captureForLocalOcr()
+        }
+    }
+
+    private fun describeNavigationEvidence(labels: List<String>): String {
+        val normalized = labels.map { it.trim().replace(WHITESPACE, " ") }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val matches = NAVIGATION_MARKERS.filter { it in normalized }
+
+        return when {
+            matches.isEmpty() ->
+                "تطبيق ياهلا شات ظاهر؛ لم تُطابق الواجهة أياً من علامات التنقل المعروفة."
+            matches.size > 1 ->
+                "ظهرت عدة علامات تنقل (${matches.joinToString("، ")})؛ لا يمكن تأكيد الشاشة الحالية."
+            else ->
+                "ظهرت علامة «${matches.single()}» ضمن الواجهة. هذا دليل مبدئي فقط، وليس تأكيداً للشاشة أو إذناً بالتنفيذ."
         }
     }
 
@@ -139,10 +151,14 @@ class YaahlanAccessibilityService : AccessibilityService() {
         private const val SCREENSHOT_COOLDOWN_MS = 10_000L
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_TREE_NODES = 500
+        private val WHITESPACE = Regex("\\s+")
+
+        // Observed navigation labels; persistent tabs may appear on multiple screens.
+        private val NAVIGATION_MARKERS = listOf("أنا", "محفظتي", "المساعد")
 
         @Volatile var isRunning = false
             private set
-        @Volatile var latestUiSummary = "لم يتم فحص واجهة ياأهلان بعد."
+        @Volatile var latestUiSummary = "لم يتم فحص واجهة ياهلا شات بعد."
         @Volatile var latestOcrSummary = "لم يبدأ فحص OCR المحلي."
     }
 }

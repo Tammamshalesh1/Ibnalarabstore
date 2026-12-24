@@ -110,7 +110,8 @@ function auditCatalog(rows) {
     counts[key] = (counts[key] || 0) + 1;
     return counts;
   }, {});
-  const turkcellFirsatPriceLadderCandidates = assessTurkcellFirsatPriceLadder(turkcellProducts);\n  const turkcellFirsatProducts = turkcellProducts.filter(product =>
+  const turkcellFirsatPriceLadderCandidates = assessTurkcellFirsatPriceLadder(turkcellProducts);
+  const turkcellFirsatProducts = turkcellProducts.filter(product =>
     /f[ıi]rsat/i.test([product.name, product.category_name, product.description].filter(Boolean).join(' '))
   );
   return {

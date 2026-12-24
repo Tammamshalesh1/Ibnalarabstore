@@ -239,9 +239,10 @@
     "3298",
     "5266",
     "3216",
-    "1918"
+    "1918",
+    "1948"
   ],
-  "updatedAt": "2026-12-24T20:12:06.888Z",
+  "updatedAt": "2026-12-24T20:13:44.046Z",
   "products": [
     {
       "id": "5421",
@@ -11445,29 +11446,6 @@
         "max": "1000000"
       },
       "customerPrice": 1.7545705323993002,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1948",
-      "providerProductId": "1948",
-      "name": "YAHLLA CHAT",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "0.42253422010222497",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.42253422010222497,
       "profitPercent": 0,
       "pricePending": false
     },

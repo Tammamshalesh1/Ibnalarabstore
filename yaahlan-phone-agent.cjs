@@ -247,7 +247,10 @@ async function processOrder(item) {
   }
   await request("/api/phone-agent/orders/" + encodeURIComponent(item.orderId) + "/result", {
     claimToken: claimed.claimToken, outcome, detail,
-    ...(outcome === "completed" ? { proof: { contentType: "image/png", imageBase64: proofImageBase64, targetUserId: target, diamonds: quantity } } : {})
+    ...(outcome === "completed" ? {
+      merchantBalanceAfter: Number.isSafeInteger(afterBalance) ? afterBalance : null,
+      proof: { contentType: "image/png", imageBase64: proofImageBase64, targetUserId: target, diamonds: quantity }
+    } : {})
   });
   console.log("PHONE_ORDER_RESULT", JSON.stringify({ orderId: item.orderId, outcome, balanceBefore: screen.balance, balanceAfter: afterBalance }));
   return true;

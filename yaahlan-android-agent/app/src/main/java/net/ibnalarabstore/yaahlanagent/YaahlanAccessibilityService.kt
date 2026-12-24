@@ -3,6 +3,7 @@ package net.ibnalarabstore.yaahlanagent
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityService.ScreenshotResult
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
@@ -11,6 +12,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
+import java.io.ByteArrayOutputStream
 
 class YaahlanAccessibilityService : AccessibilityService() {
     // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin
@@ -103,6 +105,145 @@ class YaahlanAccessibilityService : AccessibilityService() {
                 child.recycle()
             }
         }
+    }
+
+    /**
+     * Captures a proof image only when the visible Yaahlan result screen contains an explicit
+     * success message plus the exact requested user ID and diamond quantity. The crop is limited
+     * to those three visible pieces of evidence and is returned in memory only.
+     */
+    fun captureSuccessfulTransferProof(
+        targetUserId: String,
+        diamonds: Long,
+        callback: (ByteArray?, String?) -> Unit
+    ) {
+        if (Build.VERSION.SDK_INT < 30) {
+            callback(null, "يلزم Android 11 أو أحدث لالتقاط إثبات الشاشة.")
+            return
+        }
+        if (targetUserId.isBlank() || diamonds <= 0L || !captureInProgress.compareAndSet(false, true)) {
+            callback(null, "بيانات إثبات الشحن غير صالحة أو توجد لقطة أخرى قيد التنفيذ.")
+            return
+        }
+        val evidence = collectProofEvidence(targetUserId, diamonds)
+        if (evidence == null) {
+            captureInProgress.set(false)
+            callback(null, "لم تظهر رسالة نجاح ومعرّف العميل والكمية معاً؛ لم تُرسل صورة.")
+            return
+        }
+        try {
+            takeScreenshot(0, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(result: ScreenshotResult) {
+                    val hardwareBuffer = result.hardwareBuffer
+                    val fullBitmap = try {
+                        Bitmap.wrapHardwareBuffer(hardwareBuffer, result.colorSpace)
+                    } finally {
+                        hardwareBuffer.close()
+                    }
+                    if (fullBitmap == null) {
+                        captureInProgress.set(false)
+                        callback(null, "تعذر تجهيز لقطة الشاشة.")
+                        return
+                    }
+                    try {
+                        val crop = Rect(evidence)
+                        val padding = (16 * resources.displayMetrics.density).toInt()
+                        crop.inset(-padding, -padding)
+                        crop.left = crop.left.coerceIn(0, fullBitmap.width)
+                        crop.top = crop.top.coerceIn(0, fullBitmap.height)
+                        crop.right = crop.right.coerceIn(0, fullBitmap.width)
+                        crop.bottom = crop.bottom.coerceIn(0, fullBitmap.height)
+                        if (crop.width() < 2 || crop.height() < 2) {
+                            callback(null, "حدود قص دليل الشحن غير صالحة.")
+                            return
+                        }
+                        val cropped = Bitmap.createBitmap(
+                            fullBitmap, crop.left, crop.top, crop.width(), crop.height()
+                        )
+                        try {
+                            val output = ByteArrayOutputStream()
+                            cropped.compress(Bitmap.CompressFormat.PNG, 100, output)
+                            val bytes = output.toByteArray()
+                            if (bytes.size !in 100..(600 * 1024)) {
+                                callback(null, "حجم صورة إثبات الشحن خارج الحد المسموح.")
+                            } else {
+                                callback(bytes, null)
+                            }
+                        } finally {
+                            cropped.recycle()
+                        }
+                    } finally {
+                        fullBitmap.recycle()
+                        captureInProgress.set(false)
+                    }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    captureInProgress.set(false)
+                    callback(null, "تعذر التقاط إثبات الشاشة (رمز $errorCode).")
+                }
+            })
+        } catch (_: Exception) {
+            captureInProgress.set(false)
+            callback(null, "تعذر بدء التقاط إثبات الشاشة.")
+        }
+    }
+
+    private fun collectProofEvidence(targetUserId: String, diamonds: Long): Rect? {
+        val root = rootInActiveWindow ?: return null
+        val evidence = mutableListOf<Pair<String, Rect>>()
+        try {
+            collectProofNodes(root, evidence, 0)
+        } finally {
+            root.recycle()
+        }
+        val normalizedId = normalizeProofText(targetUserId)
+        val normalizedQuantity = normalizeProofText(diamonds.toString())
+        val idBounds = evidence.firstOrNull { normalizeProofText(it.first).contains(normalizedId) }?.second
+            ?: return null
+        val quantityBounds = evidence.firstOrNull {
+            normalizeProofText(it.first).contains(normalizedQuantity)
+        }?.second ?: return null
+        val successBounds = evidence.firstOrNull {
+            val text = it.first.lowercase()
+            listOf("تم الشحن بنجاح", "تم التحويل", "تم الإرسال", "اكتمل التحويل", "success", "successful")
+                .any(text::contains)
+        }?.second ?: return null
+        val combined = Rect(idBounds)
+        combined.union(quantityBounds)
+        combined.union(successBounds)
+        return combined
+    }
+
+    private fun collectProofNodes(
+        node: AccessibilityNodeInfo,
+        output: MutableList<Pair<String, Rect>>,
+        depth: Int
+    ) {
+        if (depth > MAX_TREE_DEPTH || output.size >= MAX_TREE_NODES) return
+        val text = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        if (text.isNotBlank()) {
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (!bounds.isEmpty) output.add(text to bounds)
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            try {
+                collectProofNodes(child, output, depth + 1)
+            } finally {
+                child.recycle()
+            }
+        }
+    }
+
+    private fun normalizeProofText(value: String): String {
+        val latinDigits = value.map { char ->
+            if (char in '٠'..'٩') ('0'.code + (char.code - '٠'.code)).toChar() else char
+        }.joinToString("")
+        return latinDigits.lowercase().filter { it.isLetterOrDigit() }
     }
 
     private fun captureForLocalOcr() {

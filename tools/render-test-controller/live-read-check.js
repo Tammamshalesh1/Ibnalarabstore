@@ -103,10 +103,29 @@ function auditCatalog(sourceRows) {
     .sort((a,b) => b.price-a.price)
     .slice(0, 25)
     .map(x => ({ ...pick(x.product), rawPriceMagnitude: x.price }));
-  const focusIds = new Set(['2075','2078','2079','1677','1678','824','1058','1087','863','4891','5078','5079','5080','1803','3220','3223']);
+  const focusIds = new Set([
+    '4891','5078','5079','5080',
+    '2858','569','4278','2857','568','4277',
+    '3448','2028','3584','2164','1241','2163','1219','3583',
+    '5639','6371','1333','3350','6431','1930','1389',
+    '6427','1895','3315','1366','1877','6320','5828','3297','906',
+    '6221','1614','538','4145','78','2725','548','4147','2727',
+    '6151','3111','809','5450','4531','3441','2021'
+  ]);
   const focusProducts = rows
     .filter(p => focusIds.has(String(p?.id ?? p?.product_id ?? '')))
     .map(pick);
+  const anomalyParentGroups = [...focusProducts.reduce((groups, product) => {
+    const parentId = String(product?.parent_id ?? '(missing)');
+    if (!groups.has(parentId)) groups.set(parentId, []);
+    groups.get(parentId).push(product);
+    return groups;
+  }, new Map()).entries()].map(([parentId, products]) => ({
+    parentId,
+    count: products.length,
+    categories: [...new Set(products.map(p => String(p?.category_name ?? p?.category ?? '(empty)')))],
+    products
+  }));
   const turkcellRawProducts = rows
     .filter(p => /turkcell|تركسل|تركسيل/i.test([p?.name, p?.title, p?.category_name, p?.category, p?.description, p?.product_type, JSON.stringify(p?.params ?? '')].map(x => typeof x === 'string' ? x : String(x ?? '')).join(' ')));
   const turkcellLineTypeAssessments = assessTurkcellCatalogLineTypes(turkcellRawProducts);
@@ -149,6 +168,7 @@ function auditCatalog(sourceRows) {
     excludedCarrierProductCount: excludedCarrierRows.length,
     excludedCarrierCategories,
     focusProducts,
+    anomalyParentGroups,
     turkcellProductCount: turkcellProducts.length,
     turkcellLineTypeCounts,
     turkcellFirsatProductCount: turkcellFirsatProducts.length,

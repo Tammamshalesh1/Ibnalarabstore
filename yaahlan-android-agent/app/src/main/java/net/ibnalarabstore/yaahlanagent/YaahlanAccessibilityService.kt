@@ -212,11 +212,24 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         val normalizedId = normalizeProofText(targetUserId)
         val normalizedQuantity = normalizeProofText(diamonds.toString())
-        val idBounds = evidence.firstOrNull {
+        // Require an explicit user-ID label as well as the exact requested value.
+        // The label and value may be exposed as one Accessibility node or as separate nodes.
+        val combinedIdBounds = evidence.firstOrNull {
             val text = normalizeProofText(it.first)
-            text == normalizedId || (text.contains(normalizedId) &&
-                (text.contains("userid") || text.contains("معرف") || text.contains("ايدي")))
-        }?.second ?: return null
+            text.contains(normalizedId) &&
+                (text.contains("userid") || text.contains("معرف") || text.contains("ايدي"))
+        }?.second
+        val separateIdLabel = evidence.firstOrNull {
+            val text = normalizeProofText(it.first)
+            text == "userid" || text.contains("معرف") || text.contains("ايدي")
+        }?.second
+        val separateIdValue = evidence.firstOrNull {
+            normalizeProofText(it.first) == normalizedId
+        }?.second
+        val idBounds = combinedIdBounds ?: run {
+            if (separateIdLabel == null || separateIdValue == null) return null
+            Rect(separateIdLabel).apply { union(separateIdValue) }
+        }
         val quantityBounds = evidence.firstOrNull {
             val text = normalizeProofText(it.first)
             val exactNumber = Regex("(?<![0-9])" + Regex.escape(normalizedQuantity) + "(?![0-9])")

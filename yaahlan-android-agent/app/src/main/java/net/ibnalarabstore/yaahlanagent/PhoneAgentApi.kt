@@ -228,8 +228,15 @@ object PhoneAgentApi {
         claimToken: String,
         detail: String
     ): JSONObject {
-        require(detail.contains("not found", ignoreCase = true)) {
-            "لا يمكن رفض الطلب إلا عند ظهور رسالة not found الصريحة."
+        val normalizedDetail = detail.trim().lowercase().replace(Regex("\\s+"), " ")
+        require(normalizedDetail in setOf(
+            "not found",
+            "user not found",
+            "user id not found",
+            "id not found",
+            "recipient not found"
+        )) {
+            "لا يمكن رفض الطلب إلا عند ظهور رسالة not found الصريحة الخاصة بمعرّف المستخدم."
         }
         return postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/result",
             JSONObject().put("claimToken", claimToken).put("outcome", "rejected").put("detail", detail))

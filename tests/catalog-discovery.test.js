@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis, filterProductsToCategories, classifyTurkcellLineType, assessTurkcellFirsatPriceLadder, assessTurkcellCatalogLineTypes } = require("../catalog-discovery");
+const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis, filterProductsToCategories, isExcludedCarrierCategory, classifyTurkcellLineType, assessTurkcellFirsatPriceLadder, assessTurkcellCatalogLineTypes } = require("../catalog-discovery");
 
 test("supplier availability is accepted only when explicitly confirmed", () => {
   for (const product of [{ available: true }, { available: 1 }, { available: "true" }, { available: "available" }, { status: "active" }]) {
@@ -629,4 +629,28 @@ test("matches Turkcell monthly GB prices against the official Fırsat prepaid re
   assert.ok(result.every(item => item.contentEquivalenceConfirmed === false));
   assert.ok(result.every(item => Math.abs(item.deltaPercent) <= 8));
   assert.equal(assessTurkcellFirsatPriceLadder(products.slice(0, 1))[0].currencyCandidate, null);
+});
+
+test("excludes Turkcell and Türk Telekom category labels across Arabic, English, and Turkish spellings", () => {
+  const excluded = [
+    "Turkcell", "TURKCELL Paket", "Türkcell Fırsat", "Turk Cell",
+    "ترك سل", "تركسل", "ترك سيل", "توركسل", "تروكسل",
+    "Türk Telekom", "Turk Telekom", "Turk Telecom", "TurkTelekom Paket",
+    "ترك تيليكوم", "تركتليكوم", "تورك تيليكوم", "توركتليكوم"
+  ];
+  for (const category of excluded) assert.equal(isExcludedCarrierCategory(category), true, category);
+  for (const category of ["Games", "Chat Services", "Syriatel", "MTN", "Telecom Gift Cards"]) {
+    assert.equal(isExcludedCarrierCategory(category), false, category);
+  }
+});
+
+test("category allowlist filtering always skips Turkcell and Türk Telekom sections", () => {
+  const products = [
+    { id: "1", category_name: "Games" },
+    { id: "2", category_name: "Turkcell Paket" },
+    { id: "3", category_name: "تركسل" },
+    { id: "4", category_name: "Türk Telekom" },
+    { id: "5", category_name: "تطبيقات الدردشة" }
+  ];
+  assert.deepEqual(filterProductsToCategories(products, ["Games", "Turkcell Paket", "تركسل", "Türk Telekom", "تطبيقات الدردشة"]).map(p => p.id), ["1", "5"]);
 });

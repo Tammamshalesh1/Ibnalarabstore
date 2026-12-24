@@ -108,9 +108,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Captures a proof image only when the visible Yaahlan result screen contains an explicit
-     * success message plus the exact requested user ID and diamond quantity. The crop is limited
-     * to those three visible pieces of evidence and is returned in memory only.
+     * Captures a proof image when the visible Yaahlan result screen contains the exact requested
+     * user ID and diamond quantity. These are the two fields shown by the normal result screen;
+     * no extra success text or ID label is assumed. The crop is returned in memory only.
      */
     fun captureSuccessfulTransferProof(
         targetUserId: String,
@@ -134,7 +134,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         if (evidence == null) {
             captureInProgress.set(false)
-            callback(null, "لم تظهر رسالة نجاح ومعرّف العميل والكمية معاً؛ لم تُرسل صورة.")
+            callback(null, "لم يظهر معرّف العميل والكمية المطلوبان معاً؛ لم تُرسل صورة.")
             return
         }
         try {
@@ -212,47 +212,19 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         val normalizedId = normalizeProofText(targetUserId)
         val normalizedQuantity = normalizeProofText(diamonds.toString())
-        // Require an explicit user-ID label as well as the exact requested value.
-        // The label and value may be exposed as one Accessibility node or as separate nodes.
-        val combinedIdBounds = evidence.firstOrNull {
-            val text = normalizeProofText(it.first)
-            text.contains(normalizedId) &&
-                (text.contains("userid") || text.contains("معرف") || text.contains("ايدي"))
-        }?.second
-        val separateIdLabel = evidence.firstOrNull {
-            val text = normalizeProofText(it.first)
-            text == "userid" || text.contains("معرف") || text.contains("ايدي")
-        }?.second
-        val separateIdValue = evidence.firstOrNull {
+        if (normalizedId.isBlank() || normalizedQuantity.isBlank()) return null
+
+        // The normal Yaahlan result screen exposes only the target ID and quantity.
+        // Match their exact values; do not require labels or an additional success banner.
+        val idBounds = evidence.firstOrNull {
             normalizeProofText(it.first) == normalizedId
-        }?.second
-        val idBounds = combinedIdBounds ?: run {
-            if (separateIdLabel == null || separateIdValue == null) return null
-            val verticalTolerance = maxOf(
-                (48 * resources.displayMetrics.density).toInt(),
-                maxOf(separateIdLabel.height(), separateIdValue.height()) * 2
-            )
-            if (kotlin.math.abs(separateIdLabel.centerY() - separateIdValue.centerY()) >
-                verticalTolerance
-            ) return null
-            Rect(separateIdLabel).apply { union(separateIdValue) }
-        }
+        }?.second ?: return null
+
         val quantityBounds = evidence.firstOrNull {
-            val text = normalizeProofText(it.first)
-            val exactNumber = Regex("(?<![0-9])" + Regex.escape(normalizedQuantity) + "(?![0-9])")
-                .containsMatchIn(text)
-            exactNumber && (text.contains("diamond") || text.contains("ماسة") ||
-                text.contains("ماسات") || text.contains("الماس"))
+            normalizeProofText(it.first) == normalizedQuantity
         }?.second ?: return null
-        val successBounds = evidence.firstOrNull {
-            val text = it.first.lowercase()
-            listOf("تم الشحن بنجاح", "تم التحويل", "تم الإرسال", "اكتمل التحويل", "success", "successful")
-                .any { phrase -> text.contains(phrase) }
-        }?.second ?: return null
-        val combined = Rect(idBounds)
-        combined.union(quantityBounds)
-        combined.union(successBounds)
-        return combined
+
+        return Rect(idBounds).apply { union(quantityBounds) }
     }
 
     private fun collectProofNodes(

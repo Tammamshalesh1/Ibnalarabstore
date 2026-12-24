@@ -207,7 +207,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val successBounds = evidence.firstOrNull {
             val text = it.first.lowercase()
             listOf("تم الشحن بنجاح", "تم التحويل", "تم الإرسال", "اكتمل التحويل", "success", "successful")
-                .any(text::contains)
+                .any { phrase -> text.contains(phrase) }
         }?.second ?: return null
         val combined = Rect(idBounds)
         combined.union(quantityBounds)

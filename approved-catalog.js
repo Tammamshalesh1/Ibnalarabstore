@@ -2,6 +2,7 @@
 
 const crypto = require("crypto");
 const { validateCatalogPayload } = require("./catalog-validation");
+const { isExcludedCarrierCategory } = require("./catalog-discovery");
 
 function stableServiceId(providerProductId) {
   const id = String(providerProductId || "").trim();
@@ -82,7 +83,11 @@ function buildApprovedCatalogSnapshot(payload) {
   if (!validateCatalogPayload("approved", payload)) {
     throw new Error("Approved supplier catalog failed server-side validation.");
   }
-  const services = payload.products.map(product => {
+  const visibleProducts = payload.products.filter(product =>
+    !isExcludedCarrierCategory(product.category) &&
+    !isExcludedCarrierCategory(product.storeCategory)
+  );
+  const services = visibleProducts.map(product => {
     const privateService = buildPrivateService(product);
     const publicService = { id: privateService.id };
     for (const field of PUBLIC_FIELDS) {
@@ -96,7 +101,7 @@ function buildApprovedCatalogSnapshot(payload) {
     ids.add(item.id);
   }
   const revision = crypto.createHash("sha256")
-    .update(JSON.stringify(payload))
+    .update(JSON.stringify({ ...payload, products: visibleProducts }))
     .digest("hex");
   return { revision, updatedAt: payload.updatedAt || null, services };
 }

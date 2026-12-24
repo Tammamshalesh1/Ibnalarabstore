@@ -288,7 +288,8 @@ function classifySupplierDenomination(product) {
     { pattern: /\b(?:america|usa|united states)\b/i, country: "United States", code: "1" }
   ];
   const suffixCode = name.match(/(?:\+\s*(\d{1,3})|(\d{1,3})\s*\+)\s*$/);
-  const numericCode = suffixCode ? (suffixCode[1] || suffixCode[2]) : null;
+  const prefixCode = name.match(/^\s*\+\s*(\d{1,3})\b/);
+  const numericCode = suffixCode ? (suffixCode[1] || suffixCode[2]) : prefixCode?.[1] || null;
   const countryMatch = countryCodes.find(item => item.pattern.test(name));
   const phoneContext = /number|numbers|gmail|whatsapp|telegram|رقم|ارقام|تلجرام|تليجرام|واتساب/i.test(context);
   if (numericCode && countryMatch && numericCode === countryMatch.code) {
@@ -302,9 +303,9 @@ function classifySupplierDenomination(product) {
     const value = name.match(/\b(\d{2,5})\b/);
     if (value) return { type: "stored_value_card", denomination: Number(value[1]), denominationCurrency: "TRY", source: "user-confirmed-paycell-denomination" };
   }
-  if (/turk\s*telekom|vodafone|turkcell/i.test(context)) {
+  if (/t[uü]rk\s*telekom|vodafone|turkcell/i.test(context)) {
     const lira = name.match(/(\d+(?:[.,]\d+)?)\s*(?:tl|lira|₺)(?:\s|$)/i)
-      || name.match(/₺\s*(?:turk\s*telekom|vodafone|turkcell)?\s*(\d+(?:[.,]\d+)?)/i);
+      || name.match(/₺\s*(?:t[uü]rk\s*telekom|vodafone|turkcell)?\s*(\d+(?:[.,]\d+)?)/i);
     if (lira) return { type: "stored_value_card", denomination: Number(lira[1].replace(",", ".")), denominationCurrency: "TRY", source: "provider-label-and-lira-denomination" };
   }
 
@@ -316,6 +317,13 @@ function classifySupplierDenomination(product) {
     const card = name.match(/(\d+(?:[.,]\d+)?)\s*\$/);
     if (card) return { type: "gift_card", denomination: Number(card[1].replace(",", ".")), denominationCurrency: "USD", brand: "iTunes", source: "gift-card-label-and-denomination" };
   }
+  if (/turkish\s+itunes\s+codes|turkish\s+google\s+codes/i.test(category)) {
+    const card = name.match(/\b(\d+(?:[.,]\d+)?)\s*(?:code|kod)\b/i);
+    if (card) {
+      const isGoogle = /google/i.test(category);
+      return { type: "gift_card", denomination: Number(card[1].replace(",", ".")), denominationCurrency: "TRY", brand: isGoogle ? "Google Play" : "iTunes", source: "turkish-gift-card-label-and-denomination" };
+    }
+  }
 
   if (/free\s*fire/i.test(name) && /\bTR\b/i.test(name)) {
     const diamonds = name.match(/(\d+)\s*\+\s*(\d+)/);
@@ -324,6 +332,10 @@ function classifySupplierDenomination(product) {
       return { type: "game_currency_bundle", region: "TR", denominationComponents: components, totalDenomination: components.reduce((sum, value) => sum + value, 0), unit: "diamonds", source: "confirmed-product-label" };
     }
   }
+  if (/free\s*fire/i.test(context)) {
+    const diamonds = name.match(/\bfree\s*fire\s*(?:tr\s*)?(\d+)\b/i);
+    if (diamonds) return { type: "game_currency_bundle", denomination: Number(diamonds[1]), unit: "diamonds", source: "free-fire-category-denomination" };
+  }
   if (/bigo\s*live|بيغو\s*لايف/i.test(name) || /bigo\s*live|بيغو\s*لايف/i.test(category)) {
     const diamonds = name.match(/(\d+)\s*(?:الماسة|ماسة|diamonds?)/i);
     if (diamonds) return { type: "virtual_currency_bundle", denomination: Number(diamonds[1]), unit: "diamonds", source: "product-label" };
@@ -331,7 +343,7 @@ function classifySupplierDenomination(product) {
 
   // Explicit in-game units are product content, never order quantity.
   const gameUnit = name.match(/(\d+(?:[,.]\d+)?)\s*(diamonds?|gems?|coins?|cash|gold|UC|CP|RC)\b/i);
-  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|yalla\s*ludo|ludo|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon/i.test(context);
+  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|yalla\s*ludo|ludo|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon|honor\s*of\s*kings|un\s*dawn|undawn/i.test(context);
   if (gameUnit && gameContext) {
     const rawUnit = gameUnit[2].toLowerCase();
     const unit = /diamond/.test(rawUnit) ? "diamonds"

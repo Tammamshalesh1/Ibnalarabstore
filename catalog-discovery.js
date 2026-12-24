@@ -366,7 +366,14 @@ function classifySupplierDenomination(product) {
   }
 
   // Explicit in-game units are product content, never order quantity.
-  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|pool\s*8|yalla\s*ludo|ludo|mobile\s*legends?|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon|honor\s*of\s*kings|un\s*dawn|undawn|jawaker|fc\s*mobile/i.test(context);
+  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|pool\s*8|yalla\s*ludo|ludo|mobile\s*legends?|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon|honor\s*of\s*kings|un\s*dawn|undawn|jawaker|fc\s*mobile|free\s*fire|meyo/i.test(context);
+  const freeFireJewel = /free\s*fire/i.test(context) ? name.match(/(\d+(?:[,.]\d+)?)\s*free\s*fire\s*jewels?/i) : null;
+  if (freeFireJewel) return {
+    type: "game_currency_bundle",
+    denomination: Number(freeFireJewel[1].replace(",", ".")),
+    unit: "jewels",
+    source: "explicit-free-fire-jewel-product-label"
+  };
   const gameBundleParts = name.match(/(\d+(?:[,.]\d+)?)\s*\+\s*(\d+(?:[,.]\d+)?)\s*(?:[a-z\s]{0,20})?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\b/i);
   const gameUnit = name.match(/(\d+(?:[,.]\d+)?)\s*(?:TR\s*)?(?:FC\s*)?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\b/i);
   if (/yalla\s*ludo/i.test(context)) {

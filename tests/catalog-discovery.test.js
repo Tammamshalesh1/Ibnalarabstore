@@ -381,6 +381,31 @@ test("recognizes additional explicit game bundle units and game top-up denominat
   }
 });
 
+test("recognizes explicit live-catalog units for games, carrier minutes, and Syrian top-ups", () => {
+  const examples = [
+    [{ product_type: "package", name: "110 Free Fire jewel 2", category_name: "free fire", qty_values: null },
+      { type: "game_currency_bundle", denomination: 110, unit: "jewels", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "2320 Yalla ludo Diamonds", category_name: "Yalla Ludo", qty_values: null },
+      { type: "game_currency_bundle", denomination: 2320, unit: "diamonds", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "100 FC POINTS", category_name: "FC Mobile", qty_values: null },
+      { type: "game_currency_bundle", denomination: 100, unit: "points", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "9800 Coins", category_name: "MEYO", qty_values: null },
+      { type: "game_currency_bundle", denomination: 9800, unit: "coins", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "52000 jewel BP", category_name: "pool 8", qty_values: null },
+      { type: "game_currency_bundle", denomination: 52000, unit: "jewels", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "1000 DK", category_name: "Turkcell Paket", qty_values: null },
+      { type: "voice_minutes_bundle", denomination: 1000, unit: "minutes", source: "explicit-call-minute-product-label" }],
+    [{ product_type: "package", name: "5273 syriatel", category_name: "syriatel", qty_values: null },
+      { type: "mobile_recharge_bundle", operator: "Syriatel", denomination: 5273, source: "operator-and-recharge-package-label" }],
+    [{ product_type: "package", name: "5000 mtn", category_name: "mtn", qty_values: null },
+      { type: "mobile_recharge_bundle", operator: "MTN", denomination: 5000, source: "operator-and-recharge-package-label" }]
+  ];
+  for (const [product, expected] of examples) {
+    assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
+    assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown", product.name);
+  }
+});
+
 test("classifies explicit subscription periods, number warranties, game passes, and call minutes", () => {
   const examples = [
     [{ product_type: "package", name: "باقة سيريتل 1000", category_name: "باقات سيريتل تحويل مباشر", qty_values: null },

@@ -50,18 +50,18 @@ function classifyTurkcellLineType(product) {
   const searchable = fields.map(value =>
     typeof value === "string" ? value : JSON.stringify(value ?? "")
   ).join(" ").normalize("NFKC").toLocaleLowerCase("tr-TR")
-    .replace(/[\\u064B-\\u065F\\u0670]/g, "")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
     .replace(/ـ/g, "")
     .replace(/[أإآ]/g, "ا");
 
   // Negative Arabic invoice phrases mean prepaid; remove them before detecting
   // a positive invoice marker so "بدون فاتورة" is not misread as postpaid.
-  const arabicNoInvoicePattern = /(?:بدون|بلا|من\\s*دون)\\s*(?:ال)?(?:فاتورة|مفوتر(?:ة)?|فوترة)|غير\\s*مفوتر(?:ة)?/g;
+  const arabicNoInvoicePattern = /(?:بدون|بلا|من\s*دون)\s*(?:ال)?(?:فاتورة|مفوتر(?:ة)?|فوترة)|غير\s*مفوتر(?:ة)?/g;
   const hasArabicNoInvoice = arabicNoInvoicePattern.test(searchable);
   const withoutNegatedInvoice = searchable.replace(arabicNoInvoicePattern, " ");
-  const arabicPostpaid = /مفوتر(?:ة)?|(?:على|بنظام)\\s*(?:ال)?فاتورة|(?:ال)?فاتورة/.test(withoutNegatedInvoice);
-  const explicitlyPostpaid = /\\bfatural[ıi](?=$|[^a-zA-Z])|\\bpost.?paid\\b/.test(searchable) || arabicPostpaid;
-  const explicitlyPrepaid = /\\bfaturas[ıi]z\\b|\\bpre.?paid\\b|ön\\s*ödemeli|on\\s*odemeli|مسبق\\s*الدفع|مسبقة\\s*الدفع|دفع\\s*مسبق|مدفوع(?:ة)?\\s*مسبق(?:ا)?/.test(searchable) || hasArabicNoInvoice;
+  const arabicPostpaid = /مفوتر(?:ة)?|(?:على|بنظام)\s*(?:ال)?فاتورة|(?:ال)?فاتورة/.test(withoutNegatedInvoice);
+  const explicitlyPostpaid = /\bfatural[ıi](?=$|[^a-zA-Z])|\bpost.?paid\b/.test(searchable) || arabicPostpaid;
+  const explicitlyPrepaid = /\bfaturas[ıi]z\b|\bpre.?paid\b|ön\s*ödemeli|on\s*odemeli|مسبق\s*الدفع|مسبقة\s*الدفع|دفع\s*مسبق|مدفوع(?:ة)?\s*مسبق(?:ا)?/.test(searchable) || hasArabicNoInvoice;
   const likelyFirsat = /f[ıi]rsat/.test(searchable);
 
   if (explicitlyPostpaid && explicitlyPrepaid) {

@@ -1,4 +1,5 @@
 'use strict';
+const { classifyTurkcellLineType } = require('../../catalog-discovery');
 const token = process.env.ALAYHAMCELL_API_TOKEN;
 if (!token) { console.error('ALAYHAMCELL_API_TOKEN is missing'); process.exit(2); }
 const base = 'https://api.alayhamcell.net/client/api/';
@@ -103,11 +104,22 @@ function auditCatalog(rows) {
     .map(pick);
   const turkcellProducts = rows
     .filter(p => /turkcell|تركسل|تركسيل/i.test([p?.name, p?.title, p?.category_name, p?.category, p?.description, p?.product_type, JSON.stringify(p?.params ?? '')].map(x => typeof x === 'string' ? x : String(x ?? '')).join(' ')))
-    .map(pick);
+    .map(p => ({ ...pick(p), lineTypeAssessment: classifyTurkcellLineType(p) }));
+  const turkcellLineTypeCounts = turkcellProducts.reduce((counts, product) => {
+    const key = product.lineTypeAssessment.lineType;
+    counts[key] = (counts[key] || 0) + 1;
+    return counts;
+  }, {});
+  const turkcellFirsatProducts = turkcellProducts.filter(product =>
+    /f[ıi]rsat/i.test([product.name, product.category_name, product.description].filter(Boolean).join(' '))
+  );
   return {
     productCount: rows.length,
     focusProducts,
     turkcellProductCount: turkcellProducts.length,
+    turkcellLineTypeCounts,
+    turkcellFirsatProductCount: turkcellFirsatProducts.length,
+    turkcellFirsatProducts,
     turkcellProducts,
     pricedProductCount: priced,
     missingCurrencyCount: missingCurrency,

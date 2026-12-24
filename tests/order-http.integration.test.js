@@ -436,10 +436,22 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(missingProofResponse.status, 400, "A completed phone order must include a real PNG proof image.");
     const proofPng = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(128, 1)]).toString("base64");
     const proofPayload = { contentType: "image/png", imageBase64: proofPng, targetUserId: "YA-USER-001", diamonds: 1001 };
+    const invalidMerchantBalanceResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
+      method: "POST",
+      headers: agentHeaders,
+      body: JSON.stringify({
+        claimToken: claimBody.claimToken, outcome: "completed", detail: "invalid balance must be rejected",
+        merchantBalanceAfter: -1, proof: proofPayload
+      })
+    });
+    assert.equal(invalidMerchantBalanceResponse.status, 400, "A negative merchant diamond balance must be rejected.");
     const resultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
       method: "POST",
       headers: agentHeaders,
-      body: JSON.stringify({ claimToken: claimBody.claimToken, outcome: "completed", detail: "emulator confirmed transfer", proof: proofPayload })
+      body: JSON.stringify({
+        claimToken: claimBody.claimToken, outcome: "completed", detail: "emulator confirmed transfer",
+        merchantBalanceAfter: 76543, proof: proofPayload
+      })
     });
     const resultBody = await resultResponse.json();
     assert.equal(resultResponse.status, 200, "Phone agent settlement failed: " + JSON.stringify(resultBody));
@@ -452,6 +464,9 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(completedOrder.get("phoneExecutionStatus"), "completed");
     assert.equal(completedOrder.get("phoneCustomerReply"), "تم الشحن بنجاح");
     assert.equal(completedOrder.get("phoneProofAvailable"), true);
+    assert.equal(completedOrder.get("phoneMerchantBalanceAfter"), 76543);
+    assert.equal(completedQueue.get("merchantBalanceAfter"), 76543);
+    assert.equal(resultBody.merchantBalanceAfter, 76543);
     const savedPhoneProof = await testDb.collection("phoneTopupProofs").doc(yaahlanRequestId).get();
     assert.equal(savedPhoneProof.exists, true);
     assert.equal(savedPhoneProof.get("targetUserId"), "YA-USER-001");

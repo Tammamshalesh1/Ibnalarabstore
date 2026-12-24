@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityService.ScreenshotResult
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.google.mlkit.vision.common.InputImage
@@ -14,30 +15,70 @@ import java.util.concurrent.atomic.AtomicBoolean
 class YaahlanAccessibilityService : AccessibilityService() {
     // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin
     // recognizer is supplementary for Latin IDs and digits, not Arabic-language OCR.
-    private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private val recognizerDelegate = lazy {
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    }
+    private val recognizer by recognizerDelegate
     private val captureInProgress = AtomicBoolean(false)
 
-    override fun onServiceConnected() { super.onServiceConnected(); isRunning = true }
+    private var lastEventAt = 0L
+    private var lastCaptureAt = 0L
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        isRunning = true
+        latestUiSummary = "خدمة المراقبة متصلة؛ بانتظار ظهور تطبيق ياأهلان."
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.packageName?.toString() != TARGET_PACKAGE) return
+
+        // Yaahlan emits many content-change events for one screen. Throttle inspection
+        // to avoid repeatedly walking the same accessibility tree on a low-memory phone.
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastEventAt < EVENT_THROTTLE_MS) return
+        lastEventAt = now
+
         val root = rootInActiveWindow ?: return
         val labels = mutableListOf<String>()
-        collectVisibleText(root, labels, 0)
+        try {
+            collectVisibleText(root, labels, 0)
+        } finally {
+            root.recycle()
+        }
+
         val joined = labels.joinToString(" | ")
-        latestUiSummary = if (joined.contains("معرّف التحويل") && joined.contains("عدد الماسات") && joined.contains("تحويل"))
-            "تم التعرف على شاشة تحويل ياأهلان من شجرة الوصول. لا يتم الضغط أو إرسال أي شيء."
-        else "تطبيق ياأهلان ظاهر؛ الشاشة الحالية ليست شاشة التحويل المعروفة."
-        if (Build.VERSION.SDK_INT >= 30 && latestUiSummary.startsWith("تم التعرف")) captureForLocalOcr()
+        val isKnownTransferScreen = joined.contains("معرّف التحويل") &&
+            joined.contains("عدد الماسات") && joined.contains("تحويل")
+
+        latestUiSummary = if (isKnownTransferScreen) {
+            "تم التعرف على شاشة تحويل ياأهلان من شجرة الوصول. وضع الفحص فقط؛ لا يتم الضغط أو إرسال أي شيء."
+        } else {
+            "تطبيق ياأهلان ظاهر؛ لم يتم تأكيد شاشة التحويل المعروفة."
+        }
+
+        // Capture locally and at most once per interval. No screenshot or recognized
+        // customer text is persisted or uploaded by this service.
+        if (Build.VERSION.SDK_INT >= 30 &&
+            isKnownTransferScreen &&
+            now - lastCaptureAt >= SCREENSHOT_COOLDOWN_MS
+        ) {
+            lastCaptureAt = now
+            captureForLocalOcr()
+        }
     }
 
     private fun collectVisibleText(node: AccessibilityNodeInfo, out: MutableList<String>, depth: Int) {
-        if (depth > 24 || out.size > 500) return
+        if (depth > MAX_TREE_DEPTH || out.size > MAX_TREE_NODES) return
         node.text?.toString()?.takeIf { it.isNotBlank() }?.let(out::add)
         node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(out::add)
-        for (i in 0 until node.childCount) node.getChild(i)?.let { child ->
-            collectVisibleText(child, out, depth + 1)
-            child.recycle()
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            try {
+                collectVisibleText(child, out, depth + 1)
+            } finally {
+                child.recycle()
+            }
         }
     }
 
@@ -47,30 +88,58 @@ class YaahlanAccessibilityService : AccessibilityService() {
             takeScreenshot(0, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(result: ScreenshotResult) {
                     val buffer = result.hardwareBuffer
-                    val bitmap = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
-                    buffer.close()
-                    if (bitmap == null) { captureInProgress.set(false); return }
+                    val bitmap = try {
+                        Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                    } finally {
+                        buffer.close()
+                    }
+                    if (bitmap == null) {
+                        latestOcrSummary = "تعذر تجهيز لقطة الشاشة للفحص المحلي."
+                        captureInProgress.set(false)
+                        return
+                    }
                     recognizer.process(InputImage.fromBitmap(bitmap, 0))
                         .addOnSuccessListener { recognized ->
                             latestOcrSummary = "OCR محلي مساعد: تمت قراءة " + recognized.text.length +
                                 " محرفاً لاتينياً/رقمياً. تسميات الشاشة العربية تؤخذ من Accessibility."
                         }
-                        .addOnFailureListener { latestOcrSummary = "تعذر إكمال OCR المحلي المساعد." }
-                        .addOnCompleteListener { bitmap.recycle(); captureInProgress.set(false) }
+                        .addOnFailureListener {
+                            latestOcrSummary = "تعذر إكمال OCR المحلي المساعد."
+                        }
+                        .addOnCompleteListener {
+                            bitmap.recycle()
+                            captureInProgress.set(false)
+                        }
                 }
+
                 override fun onFailure(errorCode: Int) {
                     latestOcrSummary = "تعذر التقاط الشاشة للفحص المحلي (رمز " + errorCode + ")."
                     captureInProgress.set(false)
                 }
             })
-        } catch (_: Exception) { captureInProgress.set(false) }
+        } catch (_: Exception) {
+            latestOcrSummary = "تعذر بدء الفحص المحلي للشاشة."
+            captureInProgress.set(false)
+        }
     }
 
-    override fun onInterrupt() { latestUiSummary = "تم إيقاف خدمة مراقبة الشاشة." }
-    override fun onDestroy() { isRunning = false; recognizer.close(); super.onDestroy() }
+    override fun onInterrupt() {
+        latestUiSummary = "تم إيقاف خدمة مراقبة الشاشة."
+    }
+
+    override fun onDestroy() {
+        isRunning = false
+        if (recognizerDelegate.isInitialized()) recognizer.close()
+        super.onDestroy()
+    }
 
     companion object {
         private const val TARGET_PACKAGE = "com.immomo.biz.yaahlan"
+        private const val EVENT_THROTTLE_MS = 400L
+        private const val SCREENSHOT_COOLDOWN_MS = 10_000L
+        private const val MAX_TREE_DEPTH = 24
+        private const val MAX_TREE_NODES = 500
+
         @Volatile var isRunning = false
             private set
         @Volatile var latestUiSummary = "لم يتم فحص واجهة ياأهلان بعد."

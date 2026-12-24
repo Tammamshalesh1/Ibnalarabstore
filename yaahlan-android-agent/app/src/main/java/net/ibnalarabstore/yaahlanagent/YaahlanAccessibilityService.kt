@@ -161,8 +161,13 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         crop.top = crop.top.coerceIn(0, fullBitmap.height)
                         crop.right = crop.right.coerceIn(0, fullBitmap.width)
                         crop.bottom = crop.bottom.coerceIn(0, fullBitmap.height)
-                        if (crop.width() < 2 || crop.height() < 2) {
-                            callback(null, "حدود قص دليل الشحن غير صالحة.")
+                        val cropArea = crop.width().toLong() * crop.height().toLong()
+                        val screenArea = fullBitmap.width.toLong() * fullBitmap.height.toLong()
+                        val cropIsOverbroad = crop.width() > fullBitmap.width * 0.90f ||
+                            crop.height() > fullBitmap.height * 0.55f ||
+                            cropArea > screenArea * 0.45
+                        if (crop.width() < 2 || crop.height() < 2 || cropIsOverbroad) {
+                            callback(null, "منطقة إثبات الشحن واسعة أو غير صالحة؛ لم تُرسل لقطة قد تكشف بيانات إضافية.")
                             return
                         }
                         val cropped = Bitmap.createBitmap(

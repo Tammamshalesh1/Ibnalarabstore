@@ -29,16 +29,19 @@ object LocalUiLearningStore {
     fun observe(context: Context, visibleLabels: List<String>) {
         val markers = sanitize(visibleLabels)
         if (markers.isEmpty()) return
-        val key = signature(markers)
         val now = SystemClock.elapsedRealtime()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val exactKey = signature(markers)
+        val matched = findConfidentMatch(prefs, markers)
+        val key = if (prefs.contains(exactKey)) exactKey else matched?.key ?: exactKey
         if (key == lastObservedKey && now - lastObservedAt < 10_000L) return
         lastObservedKey = key
         lastObservedAt = now
 
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val record = readRecord(prefs.getString(key, null))
         val observations = record.optInt("observations", 0) + 1
-        record.put("markers", JSONArray(markers))
+        if (!record.has("markers")) record.put("markers", JSONArray(markers))
+        addObservedVariant(record, markers)
         record.put("observations", observations)
         if (!record.optBoolean("userConfirmed", false)) {
             record.put("confidence", min(0.90, 0.35 + observations * 0.05))
@@ -53,10 +56,13 @@ object LocalUiLearningStore {
         val markers = sanitize(YaahlanAccessibilityService.latestSafeUiMarkers)
         if (markers.isEmpty() || markers.none { it !in navigationOnlyLabels }) return false
 
-        val key = signature(markers)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val exactKey = signature(markers)
+        val matched = findConfidentMatch(prefs, markers)
+        val key = if (prefs.contains(exactKey)) exactKey else matched?.key ?: exactKey
         val record = readRecord(prefs.getString(key, null))
-        record.put("markers", JSONArray(markers))
+        if (!record.has("markers")) record.put("markers", JSONArray(markers))
+        addObservedVariant(record, markers)
         val previousCategory = record.optString("category")
         if (record.optBoolean("userConfirmed", false) &&
             previousCategory.isNotBlank() && previousCategory != category
@@ -76,11 +82,12 @@ object LocalUiLearningStore {
     fun categoryForCurrentScreen(context: Context, visibleLabels: List<String>): String? {
         val markers = sanitize(visibleLabels)
         if (markers.isEmpty()) return null
-        val record = readRecord(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(signature(markers), null))
-        return record.optString("category").takeIf {
-            it.isNotBlank() && record.optBoolean("userConfirmed", false)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val exact = readRecord(prefs.getString(signature(markers), null))
+        if (exact.optBoolean("userConfirmed", false) && exact.optString("category").isNotBlank()) {
+            return exact.optString("category")
         }
+        return findConfidentMatch(prefs, markers)?.category
     }
 
     fun currentSummary(context: Context): String {
@@ -89,8 +96,10 @@ object LocalUiLearningStore {
         if (age < 0 || age > MAX_SNAPSHOT_AGE_MS || markers.isEmpty()) {
             return "التعلّم المحلي: بانتظار قراءة واجهة حديثة من ياهلا شات."
         }
-        val record = readRecord(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(signature(markers), null))
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val exact = readRecord(prefs.getString(signature(markers), null))
+        val record = if (exact.optBoolean("userConfirmed", false)) exact
+            else findConfidentMatch(prefs, markers)?.record ?: exact
         val category = record.optString("category")
         return if (category.isNotBlank() && record.optBoolean("userConfirmed", false)) {
             val corrections = record.optInt("correctionCount", 0)
@@ -99,6 +108,79 @@ object LocalUiLearningStore {
         } else {
             val confidence = (record.optDouble("confidence", 0.0) * 100).toInt()
             "التعلّم المحلي: رصد ${markers.joinToString("، ")} — ثقة ملاحظة $confidence٪؛ لم يعتمد المستخدم تصنيفها بعد."
+        }
+    }
+
+    private data class LearnedMatch(
+        val key: String,
+        val category: String,
+        val score: Double,
+        val record: JSONObject
+    )
+
+    /**
+     * Conservative fuzzy matching for UI layouts whose safe labels vary slightly.
+     * Requires at least two shared non-navigation markers and a clear category margin.
+     * Ambiguous screens remain unclassified.
+     */
+    private fun findConfidentMatch(
+        prefs: android.content.SharedPreferences,
+        currentMarkers: List<String>
+    ): LearnedMatch? {
+        val current = currentMarkers.filter { it !in navigationOnlyLabels }.toSet()
+        if (current.size < 2) return null
+
+        val bestByCategory = mutableMapOf<String, LearnedMatch>()
+        for ((key, raw) in prefs.all) {
+            if (raw !is String) continue
+            val record = readRecord(raw)
+            if (!record.optBoolean("userConfirmed", false)) continue
+            val category = record.optString("category")
+            if (category.isBlank()) continue
+
+            val variants = mutableListOf<Set<String>>()
+            val primary = record.optJSONArray("markers") ?: JSONArray()
+            variants.add((0 until primary.length()).mapNotNull { primary.optString(it).takeIf(String::isNotBlank) }
+                .filter { it !in navigationOnlyLabels }.toSet())
+            val savedVariants = record.optJSONArray("observedVariants") ?: JSONArray()
+            for (index in 0 until savedVariants.length()) {
+                val array = savedVariants.optJSONArray(index) ?: continue
+                variants.add((0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+                    .filter { it !in navigationOnlyLabels }.toSet())
+            }
+
+            val score = variants.filter { it.isNotEmpty() }.maxOfOrNull { saved ->
+                val shared = current.intersect(saved).size
+                if (shared < 2) 0.0 else (2.0 * shared) / (current.size + saved.size)
+            } ?: 0.0
+            if (score < 0.82) continue
+            val previous = bestByCategory[category]
+            if (previous == null || score > previous.score) {
+                bestByCategory[category] = LearnedMatch(key, category, score, record)
+            }
+        }
+
+        val ranked = bestByCategory.values.sortedByDescending { it.score }
+        val best = ranked.firstOrNull() ?: return null
+        val runnerUp = ranked.getOrNull(1)
+        if (runnerUp != null && best.score - runnerUp.score < 0.12) return null
+        return best
+    }
+
+    private fun addObservedVariant(record: JSONObject, markers: List<String>) {
+        val variants = record.optJSONArray("observedVariants") ?: JSONArray()
+        val candidate = JSONArray(markers)
+        val candidateKey = markers.joinToString("|")
+        val alreadyStored = (0 until variants.length()).any { index ->
+            val existing = variants.optJSONArray(index) ?: return@any false
+            (0 until existing.length()).map { existing.optString(it) }.joinToString("|") == candidateKey
+        }
+        if (!alreadyStored && markers.joinToString("|") !=
+            (0 until (record.optJSONArray("markers") ?: JSONArray()).length())
+                .map { (record.optJSONArray("markers") ?: JSONArray()).optString(it) }.joinToString("|")
+        ) {
+            if (variants.length() < 20) variants.put(candidate)
+            record.put("observedVariants", variants)
         }
     }
 

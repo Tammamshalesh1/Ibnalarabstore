@@ -275,7 +275,7 @@ function classifySupplierDenomination(product) {
   // Syriatel and MTN top-up amounts are product denominations, not order quantities.
   // Their currency is deliberately left unspecified until the live comparisons resolve it.
   const rechargeOperator = /syriatel|سيريتل/i.test(context) ? "Syriatel"
-    : /\\bmtn\\b/i.test(context) ? "MTN" : null;
+    : /\bmtn\b/i.test(context) ? "MTN" : null;
   if (rechargeOperator && /باقة|recharge|top.?up|تحويل مباشر/i.test(context)) {
     const rechargeAmount = name.match(/[0-9٠-٩۰-۹]{2,7}/);
     const amount = rechargeAmount ? supplierQuantityNumber(rechargeAmount[0]) : null;
@@ -418,8 +418,12 @@ function classifySupplierDenomination(product) {
     : /month|ay|أشهر|شهر/i.test(durationUnitRaw || "") ? "months"
     : /year|سنوات|سنة/i.test(durationUnitRaw || "") ? "years" : null;
   const numberServiceTerm = /guaranteed|warranty|renew|numbers?|أرقام|ارقام|رقم|ضمان|تكويد/i.test(context);
-  const subscriptionContext = /subscription|اشتراك|trial|iptv|shahid|tv\b|premium/i.test(context);
-  if (durationValue && durationUnit && (numberServiceTerm || subscriptionContext)) {
+  const weeklyMembership = /\bweekly membership\b/i.test(name);
+  const monthlyMembership = /\bmonthly membership\b/i.test(name);
+  const resolvedDurationValue = durationValue ?? (weeklyMembership ? 7 : monthlyMembership ? 1 : null);
+  const resolvedDurationUnit = durationUnit ?? (weeklyMembership ? "days" : monthlyMembership ? "months" : null);
+  const subscriptionContext = /subscription|اشتراك|trial|iptv|shahid|tv\b|premium|\bvip\b|membership/i.test(context);
+  if (resolvedDurationValue && resolvedDurationUnit && (numberServiceTerm || subscriptionContext)) {
     return {
       type: numberServiceTerm ? "phone_number_service_term" : "subscription_term",
       duration: resolvedDurationValue,

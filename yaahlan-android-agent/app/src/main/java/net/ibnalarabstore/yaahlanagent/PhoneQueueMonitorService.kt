@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -57,6 +58,11 @@ class PhoneQueueMonitorService : Service() {
     }
 
     private fun pollQueue() {
+        if (!notificationsAllowed()) {
+            lastStatus = "توقفت المراقبة لأن إشعاراتها لم تعد مفعّلة."
+            stopMonitoring()
+            return
+        }
         if (pollInFlight) {
             scheduleNextPoll()
             return
@@ -88,6 +94,16 @@ class PhoneQueueMonitorService : Service() {
                 }
             }
         }
+    }
+
+    private fun notificationsAllowed(): Boolean {
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = getSystemService(NotificationManager::class.java)
+                .getNotificationChannel(MONITOR_CHANNEL_ID)
+            if (channel?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
     }
 
     private fun scheduleNextPoll() {

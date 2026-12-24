@@ -168,6 +168,29 @@ object PhoneAgentApi {
         postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/start",
             JSONObject().put("claimToken", claimToken))
 
+    /**
+     * Reports an ambiguous post-start outcome without rejecting the customer or releasing
+     * the reservation. The backend keeps the order in its uncertain/processing state.
+     */
+    fun submitUncertainResult(
+        token: String,
+        orderId: String,
+        claimToken: String,
+        detail: String
+    ): JSONObject {
+        require(orderId.isNotBlank() && claimToken.isNotBlank()) {
+            "بيانات متابعة الطلب غير مكتملة."
+        }
+        val safeDetail = detail.trim().take(280).ifBlank {
+            "تعذر تأكيد نتيجة التنفيذ؛ يلزم فحص يدوي قبل أي إعادة محاولة."
+        }
+        return postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/result",
+            JSONObject()
+                .put("claimToken", claimToken)
+                .put("outcome", "uncertain")
+                .put("detail", safeDetail))
+    }
+
     fun submitCompletedResult(
         token: String,
         orderId: String,

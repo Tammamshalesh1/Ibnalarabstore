@@ -11,10 +11,15 @@ async function get(path) {
     signal: AbortSignal.timeout(20000)
   });
   const raw = await response.text();
+  const diagnosticHeaders = {};
+  for (const name of ['content-type', 'server', 'via', 'cf-ray', 'cf-mitigated', 'x-request-id', 'x-correlation-id', 'retry-after', 'x-cache']) {
+    const value = response.headers.get(name);
+    if (value) diagnosticHeaders[name] = value;
+  }
   let data;
   try { data = raw ? parseSupplierJson(raw) : null; } catch { data = { nonJson: raw.slice(0, 500) }; }
   const responseBodyPreview = response.ok ? undefined : raw.slice(0, 240).replace(/[\\r\\n\\t]+/g, ' ').replace(/(api-token|authorization|token)\\s*[:=]\\s*[^,\\s\"]+/gi, '$1=[REDACTED]');
-  console.log(JSON.stringify({ endpoint: path, status: response.status, topLevelKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [], responseBodyPreview, dataSummary: summarize(path, data) }));
+  console.log(JSON.stringify({ endpoint: path, status: response.status, responseHeaders: diagnosticHeaders, topLevelKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [], responseBodyPreview, dataSummary: summarize(path, data) }));
   if (path === 'products' && response.ok) {
     const summary = summarize(path, data);
     const audit = summary.packageQuantityUnknownAudit;

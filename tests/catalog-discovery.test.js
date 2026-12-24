@@ -387,10 +387,10 @@ test("classifies explicit subscription periods, number warranties, game passes, 
   }
 });
 
-test("does not treat amount product labels without explicit named quantities as fixed bundles", () => {
+test("uses an explicit one-order schema without inventing product denomination", () => {
   for (const name of ["Red Accelerator", "Blue Accelerator", "Black Accelerator"]) {
-    assert.equal(classifySupplierQuantity({
-      product_type: "amount", name, qty_values: { min: 1, max: 1 }
-    }).classification, "unknown", name);
+    const product = { product_type: "amount", name, qty_values: { min: 1, max: 1 } };
+    assert.equal(classifySupplierQuantity(product).classification, "fixed-package", name);
+    assert.equal(classifySupplierDenomination(product), null, name);
   }
 });

@@ -432,7 +432,9 @@ function classifySupplierQuantity(product) {
     return { classification: "fixed-named-amount", quantity: namedQuantity, range };
   }
   if (type === "amount" && range && range.min < range.max) {
-    return { classification: "open-amount", min: range.min, max: range.max, namedQuantity };
+    // A leading number in an open-amount product name may be its denomination/content,
+    // not the quantity ordered. The actual order range comes only from qty_values.
+    return { classification: "open-amount", min: range.min, max: range.max, namedQuantity: null };
   }
   if (type === "specificPackage" && Array.isArray(rawOptions) && rawOptions.length) {
     return { classification: "fixed-options", options: rawOptions.map(Number).filter(Number.isFinite) };

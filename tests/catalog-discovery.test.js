@@ -489,3 +489,27 @@ test("uses the user-confirmed WhatsApp interpretation for the supplier's TikTok 
     product_type: "package", name: "America 1+", category_name: "Other phone numbers", qty_values: null
   }).platform, undefined);
 });
+
+
+test("classifies the user's confirmed IPTV day and month product labels", () => {
+  assert.deepEqual(classifySupplierDenomination({
+    product_type: "package", name: "iptv day", category_name: "IPTVSMARTERS", qty_values: null
+  }), {
+    type: "subscription_term", duration: 1, unit: "days", source: "user-confirmed-iptv-product-label"
+  });
+  assert.deepEqual(classifySupplierDenomination({
+    product_type: "package", name: "iptv day month", category_name: "IPTVSMARTERS", qty_values: null
+  }), {
+    type: "subscription_term", duration: 1, unit: "months", source: "user-confirmed-iptv-product-label"
+  });
+  assert.deepEqual(classifySupplierDenomination({
+    product_type: "package", name: "iptv 3 months", category_name: "IPTVSMARTERS", qty_values: null
+  }), {
+    type: "subscription_term", duration: 3, unit: "months", source: "explicit-service-duration-label"
+  });
+  assert.deepEqual(classifySupplierDenomination({
+    product_type: "package", name: "iptv 6 months", category_name: "IPTVSMARTERS", qty_values: null
+  }), {
+    type: "subscription_term", duration: 6, unit: "months", source: "explicit-service-duration-label"
+  });
+});

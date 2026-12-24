@@ -32,6 +32,9 @@ object LocalUiLearningStore {
         val now = SystemClock.elapsedRealtime()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val exactKey = signature(markers)
+        // Avoid a full learned-record scan for repeated accessibility events on
+        // the same exact UI snapshot during the observation throttle window.
+        if (exactKey == lastObservedKey && now - lastObservedAt < 10_000L) return
         val matched = findConfidentMatch(prefs, markers)
         val key = if (prefs.contains(exactKey)) exactKey else matched?.key ?: exactKey
         if (key == lastObservedKey && now - lastObservedAt < 10_000L) return

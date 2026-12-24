@@ -472,7 +472,7 @@ function classifySupplierQuantity(product) {
 function supplierProductContentSignature(product) {
   const denomination = classifySupplierDenomination(product);
   if (denomination) return JSON.stringify(denomination);
-  return String(product?.name ?? product?.title ?? "").normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim();
+  return String(product?.name ?? product?.title ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 function compareSupplierQuantityBasis(left, right) {

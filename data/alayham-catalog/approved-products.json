@@ -238,7 +238,7 @@
     "3447",
     "3298"
   ],
-  "updatedAt": "2026-12-24T07:57:25.318Z",
+  "updatedAt": "2026-12-24T08:02:25.333Z",
   "products": [
     {
       "id": "5421",
@@ -692,10 +692,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.004601312469800001",
+      "supplierPrice": "0.0046145600105",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.004601312469800001,
+      "customerPrice": 0.0046145600105,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -708,7 +708,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1073",

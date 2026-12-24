@@ -161,4 +161,102 @@ object PhoneAgentApi {
             connection.disconnect()
         }
     }
+    fun claimOrder(token: String, orderId: String): JSONObject =
+        postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/claim", JSONObject())
+
+    fun startOrder(token: String, orderId: String, claimToken: String): JSONObject =
+        postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/start",
+            JSONObject().put("claimToken", claimToken))
+
+    fun submitCompletedResult(
+        token: String,
+        orderId: String,
+        claimToken: String,
+        targetUserId: String,
+        diamonds: Long,
+        merchantBalanceAfter: Long?,
+        proofPng: ByteArray
+    ): JSONObject {
+        val pngSignature = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+        require(proofPng.size in 100..(600 * 1024) &&
+            proofPng.copyOfRange(0, 8).contentEquals(pngSignature)) {
+            "صورة إثبات الشحن ليست PNG صالحة أو تجاوزت الحجم المسموح."
+        }
+        require(targetUserId.isNotBlank() && diamonds in 1000L..1_000_000_000L) {
+            "بيانات العميل أو كمية الماسات غير صالحة."
+        }
+        val proof = JSONObject()
+            .put("contentType", "image/png")
+            .put("imageBase64", Base64.encodeToString(proofPng, Base64.NO_WRAP))
+            .put("targetUserId", targetUserId)
+            .put("diamonds", diamonds)
+        val payload = JSONObject()
+            .put("claimToken", claimToken)
+            .put("outcome", "completed")
+            .put("detail", "تم التحقق من نجاح الشحن وإرفاق لقطة مقصوصة تتضمن المعرّف والكمية.")
+            .put("proof", proof)
+        if (merchantBalanceAfter != null) payload.put("merchantBalanceAfter", merchantBalanceAfter)
+        return postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/result", payload)
+    }
+
+    fun submitNotFoundRejection(
+        token: String,
+        orderId: String,
+        claimToken: String,
+        detail: String
+    ): JSONObject {
+        require(detail.contains("not found", ignoreCase = true)) {
+            "لا يمكن رفض الطلب إلا عند ظهور رسالة not found الصريحة."
+        }
+        return postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/result",
+            JSONObject().put("claimToken", claimToken).put("outcome", "rejected").put("detail", detail))
+    }
+
+    private fun postAgentJson(token: String, path: String, payload: JSONObject): JSONObject {
+        require(token.length >= 32) { "أدخل رمز اتصال صالحاً." }
+        val body = payload.toString().toByteArray(Charsets.UTF_8)
+        val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 12000
+            readTimeout = 20000
+            doOutput = true
+            setFixedLengthStreamingMode(body.size)
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Cache-Control", "no-store")
+            instanceFollowRedirects = false
+        }
+        try {
+            connection.outputStream.use { it.write(body) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 64 * 1024) throw IllegalStateException("استجابة تنفيذ الطلب أكبر من الحد الآمن.")
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            }.orEmpty()
+            val json = try { JSONObject(response) } catch (_: Exception) { JSONObject() }
+            if (status !in 200..299 || !json.optBoolean("ok", false)) {
+                throw IllegalStateException(json.optString("error").ifBlank {
+                    "فشل إرسال نتيجة الوكيل (HTTP $status)."
+                })
+            }
+            return json
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun encodeURIComponent(value: String): String =
+        java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
+
 }

@@ -11,6 +11,8 @@ const {
   publishFacebookPagePost
 } = require("../facebook-page.cjs");
 
+const { publishFacebookPagePhotoStory, publishFacebookPageVideoStory } = require("../facebook-page.cjs");
+
 const env = {
   FACEBOOK_PAGE_ID: "123456789",
   FACEBOOK_PAGE_ACCESS_TOKEN: "test-page-token",
@@ -310,4 +312,71 @@ test("Reel processing failure preserves the video ID and all Meta phase diagnost
       return true;
     }
   );
+});
+
+test("photo Story stages an unpublished photo then publishes it through photo_stories", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  const calls = [];
+  global.fetch = async (url, options = {}) => {
+    const target = String(url); calls.push({target,options});
+    if (target.endsWith("/123456789/photos")) {
+      assert.equal(options.method,"POST");
+      assert.ok(options.body instanceof FormData);
+      assert.equal(options.body.get("published"),"false");
+      return {ok:true,json:async()=>({id:"staged-photo-1"})};
+    }
+    if (target.endsWith("/123456789/photo_stories")) {
+      const body = new URLSearchParams(options.body);
+      assert.equal(body.get("photo_id"),"staged-photo-1");
+      return {ok:true,json:async()=>({success:true,post_id:"story-post-1"})};
+    }
+    throw new Error("Unexpected request "+target);
+  };
+  const png=Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1]);
+  assert.deepEqual(await publishFacebookPagePhotoStory({buffer:png,filename:"story.png"},env),{
+    id:"story-post-1",photoId:"staged-photo-1",success:true
+  });
+  assert.equal(calls.length,2);
+});
+
+test("photo Story refuses invalid media before contacting Meta", async () => {
+  await assert.rejects(publishFacebookPagePhotoStory({buffer:Buffer.from("not-image")},env),{
+    code:"FACEBOOK_INVALID_STORY_PHOTO_TYPE"
+  });
+});
+
+test("video Story uses start, upload and finish and requires Meta post ID", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  const calls=[];
+  global.fetch=async(url,options={})=>{
+    const target=String(url); calls.push({target,options});
+    if(target.endsWith("/123456789/video_stories")){
+      const body=new URLSearchParams(options.body);
+      if(body.get("upload_phase")==="start") return {ok:true,json:async()=>({video_id:"story-video-1",upload_url:"https://rupload.facebook.com/story-video-1"})};
+      assert.equal(body.get("upload_phase"),"finish");
+      assert.equal(body.get("video_id"),"story-video-1");
+      return {ok:true,json:async()=>({success:true,post_id:"video-story-post-1"})};
+    }
+    if(target==="https://rupload.facebook.com/story-video-1"){
+      assert.equal(options.headers.offset,"0");
+      assert.equal(options.headers.file_size,"4");
+      return {ok:true,json:async()=>({success:true})};
+    }
+    throw new Error("Unexpected request "+target);
+  };
+  assert.deepEqual(await publishFacebookPageVideoStory({buffer:Buffer.from("clip"),filename:"clip.mp4",durationSeconds:30},env),{
+    id:"video-story-post-1",videoId:"story-video-1",success:true,filename:"clip.mp4"
+  });
+  assert.equal(calls.length,3);
+});
+
+test("video Story rejects missing or over-60-second duration before contacting Meta", async () => {
+  await assert.rejects(publishFacebookPageVideoStory({buffer:Buffer.from("clip")},env),{
+    code:"FACEBOOK_INVALID_STORY_VIDEO_DURATION"
+  });
+  await assert.rejects(publishFacebookPageVideoStory({buffer:Buffer.from("clip"),durationSeconds:61},env),{
+    code:"FACEBOOK_INVALID_STORY_VIDEO_DURATION"
+  });
 });

@@ -174,7 +174,7 @@ function summarize(path, data) {
     const classification = classifySupplierQuantity(row);
     const denomination = classifySupplierDenomination(row);
     const content = denomination ? JSON.stringify(denomination)
-      : String(row.name ?? '').normalize('NFKC').toLowerCase().replace(/\\s+/g, ' ').trim();
+      : String(row.name ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
     if (classification.classification === 'fixed-package') return 'fixed-order-qty:' + String(classification.quantity) + ':content:' + content;
     if (classification.classification === 'fixed-named-amount') return 'fixed-content-denomination:' + String(classification.quantity);
     if (classification.classification === 'open-amount') return 'open-amount-range:' + String(classification.min) + ':' + String(classification.max);

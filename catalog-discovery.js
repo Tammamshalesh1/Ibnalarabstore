@@ -372,7 +372,7 @@ function classifySupplierDenomination(product) {
     type: "game_currency_bundle",
     denomination: Number(freeFireJewel[1].replace(",", ".")),
     unit: "jewels",
-    source: "explicit-free-fire-jewel-product-label"
+    source: "explicit-game-product-label"
   };
   const gameBundleParts = name.match(/(\d+(?:[,.]\d+)?)\s*\+\s*(\d+(?:[,.]\d+)?)\s*(?:[a-z\s]{0,20})?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\b/i);
   const gameUnit = name.match(/(\d+(?:[,.]\d+)?)\s*(?:TR\s*)?(?:FC\s*)?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\b/i);
@@ -380,7 +380,7 @@ function classifySupplierDenomination(product) {
     const ludoDiamonds = name.match(/(\d+(?:[,.]\d+)?)\s*(?:yalla\s*ludo\s*)?diamonds?/i);
     if (ludoDiamonds) return {
       type: "game_currency_bundle", denomination: Number(ludoDiamonds[1].replace(",", ".")),
-      unit: "diamonds", source: "yalla-ludo-product-label"
+      unit: "diamonds", source: "explicit-game-product-label"
     };
   }
   if (gameContext && gameBundleParts) {

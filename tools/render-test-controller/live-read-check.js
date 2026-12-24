@@ -19,7 +19,41 @@ async function get(path) {
   let data;
   try { data = raw ? parseSupplierJson(raw) : null; } catch { data = { nonJson: raw.slice(0, 500) }; }
   const responseBodyPreview = response.ok ? undefined : raw.slice(0, 240).replace(/[\\r\\n\\t]+/g, ' ').replace(/(api-token|authorization|token)\\s*[:=]\\s*[^,\\s\"]+/gi, '$1=[REDACTED]');
-  console.log(JSON.stringify({ endpoint: path, status: response.status, responseHeaders: diagnosticHeaders, topLevelKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [], responseBodyPreview, dataSummary: summarize(path, data) }));
+  const fullSummary = summarize(path, data);
+  if (path === 'products' && fullSummary && fullSummary.currencyPairCandidates) {
+    const bandCounts = {};
+    for (const candidate of fullSummary.currencyPairCandidates) bandCounts[candidate.band] = (bandCounts[candidate.band] || 0) + 1;
+    const compactPairs = fullSummary.currencyPairCandidates.map(candidate => ({
+      service: candidate.service, quantityBasis: candidate.quantityBasis, priceBasis: candidate.priceBasis,
+      band: candidate.band, ratio: candidate.ratio, confidence: candidate.confidence,
+      linearityVerified: candidate.linearityVerified,
+      products: candidate.products.map(product => ({
+        id: product.id, name: product.name, rawPrice: product.rawPrice, productType: product.productType
+      }))
+    }));
+    console.log(JSON.stringify({
+      endpoint: path, status: response.status, responseHeaders: diagnosticHeaders,
+      topLevelKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [],
+      dataSummary: {
+        productCount: fullSummary.productCount, availabilityCounts: fullSummary.availabilityCounts,
+        productTypes: fullSummary.productTypes, quantityClassificationCounts: fullSummary.quantityClassificationCounts,
+        exactServiceQuantityGroups: fullSummary.exactServiceQuantityGroups,
+        currencyPairRawPairCount: fullSummary.currencyPairRawPairCount,
+        currencyPairDuplicatePairCount: fullSummary.currencyPairDuplicatePairCount,
+        currencyPairCandidateCount: fullSummary.currencyPairCandidateCount,
+        currencyPairBandCounts: bandCounts, currencyPairCandidates: compactPairs,
+        packageQuantityUnknownAudit: {
+          total: fullSummary.packageQuantityUnknownAudit.total,
+          denominationTypeCounts: fullSummary.packageQuantityUnknownAudit.denominationTypeCounts,
+          unknownPackageDenominationTypeCounts: fullSummary.packageQuantityUnknownAudit.unknownPackageDenominationTypeCounts,
+          categoryCount: fullSummary.packageQuantityUnknownAudit.categoryCount,
+          topCategories: fullSummary.packageQuantityUnknownAudit.topCategories
+        }
+      }
+    }));
+  } else {
+    console.log(JSON.stringify({ endpoint: path, status: response.status, responseHeaders: diagnosticHeaders, topLevelKeys: data && typeof data === 'object' && !Array.isArray(data) ? Object.keys(data) : [], responseBodyPreview, dataSummary: fullSummary }));
+  }
   if (path === 'products' && response.ok) {
     const summary = summarize(path, data);
     const audit = summary.packageQuantityUnknownAudit;

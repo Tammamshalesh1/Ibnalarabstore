@@ -426,25 +426,7 @@ service cloud.firestore {
           'dateKey','deposits','depositAmountTry','shipments','shipmentAmounts'
         ])
         && request.resource.data.dateKey is string
-        && request.resource.data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}
-
-    match /settings/{settingId} {
-      allow get: if settingId in ['exchangeRates','walletDepositRates'] && customerAccessAllowed();
-      allow list: if false;
-      allow write: if isAdmin() && !(settingId in ['categoryImages','storeCategories','apiPricing','maintenance']);
-    }
-
-    match /adminSettings/{settingId} {
-      allow read: if isAdmin() && settingId != "apiPricing" && settingId != "catalogControl";
-      allow write: if isAdmin() && settingId != "apiPricing" && settingId != "catalogControl";
-    }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-}
-)
+        && request.resource.data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.deposits is int
         && request.resource.data.deposits >= 0
         && request.resource.data.depositAmountTry is number

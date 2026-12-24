@@ -75,6 +75,25 @@ const TURKCELL_FIRSAT_RETAIL_PRICE_TRY = Object.freeze({
   2: 550, 5: 700, 10: 800, 15: 900, 25: 1150, 30: 1250
 });
 
+function assessTurkcellCatalogLineTypes(products) {
+  if (!Array.isArray(products)) return [];
+  const ladderCandidates = assessTurkcellFirsatPriceLadder(products);
+  const probablePrepaidIds = new Set(ladderCandidates
+    .filter(candidate => candidate.lineTypeCandidate === "faturasiz" && candidate.confidence === "medium-high")
+    .map(candidate => String(candidate.id)));
+  return products.map(product => {
+    const explicit = classifyTurkcellLineType(product);
+    const id = String(product?.id ?? product?.product_id ?? "");
+    if (explicit.lineType !== "unknown" || !probablePrepaidIds.has(id)) return explicit;
+    return {
+      lineType: "faturasiz",
+      confidence: 0.9,
+      status: "probable",
+      source: "user-informed-firsat-prepaid-prior+official-retail-price-ladder"
+    };
+  });
+}
+
 function assessTurkcellFirsatPriceLadder(products) {
   if (!Array.isArray(products)) return [];
   const candidates = products.flatMap(product => {
@@ -656,4 +675,4 @@ function filterProductsToCategories(products, selectedCategories) {
   return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
 }
 
-module.exports = { assessTurkcellFirsatPriceLadder, classifyTurkcellLineType, classifySupplierDenomination, extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };
+module.exports = { assessTurkcellCatalogLineTypes, assessTurkcellFirsatPriceLadder, classifyTurkcellLineType, classifySupplierDenomination, extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };

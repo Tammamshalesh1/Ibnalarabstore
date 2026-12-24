@@ -183,7 +183,7 @@ object LocalUiLearningStore {
         }
         val primary = record.optJSONArray("markers") ?: JSONArray()
         val primaryKey = (0 until primary.length()).map { primary.optString(it) }.joinToString("|")
-        if (!alreadyStored && candidateKey != primaryKey && variants.length() < 20) {
+        if (!alreadyStored && candidateKey != primaryKey) {
             variants.put(candidate)
             record.put("observedVariants", variants)
         }

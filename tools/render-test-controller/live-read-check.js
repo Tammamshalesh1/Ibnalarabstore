@@ -172,7 +172,8 @@ function summarize(path, data) {
   }
   function quantitySignature(row) {
     const classification = classifySupplierQuantity(row);
-    if (['fixed-package', 'fixed-named-amount'].includes(classification.classification)) return 'fixed-name-qty:' + String(classification.quantity);
+    if (classification.classification === 'fixed-package') return 'fixed-order-qty:' + String(classification.quantity);
+    if (classification.classification === 'fixed-named-amount') return 'fixed-content-denomination:' + String(classification.quantity);
     if (classification.classification === 'open-amount') return 'open-amount-range:' + String(classification.min) + ':' + String(classification.max);
     if (classification.classification === 'fixed-options') return 'unverified-options-product:' + String(row.id);
     return classification.classification + ':' + String(row.id);
@@ -232,8 +233,8 @@ function summarize(path, data) {
         linearityVerified: quantityComparison.linearityVerified,
         interpretation: band.interpretation,
         products: [
-          { id:a.row.id, name:a.row.name, rawPrice:a.row.price, comparisonPrice:a.price, namedQuantity:a.namedQuantity, productType:a.row.product_type, available:a.row.available },
-          { id:b.row.id, name:b.row.name, rawPrice:b.row.price, comparisonPrice:b.price, namedQuantity:b.namedQuantity, productType:b.row.product_type, available:b.row.available }
+          { id:a.row.id, name:a.row.name, rawPrice:a.row.price, comparisonPrice:a.price, namedQuantity:a.namedQuantity, productType:a.row.product_type, orderQuantitySchema:a.row.qty_values ?? null, productDenomination:classifySupplierDenomination(a.row), available:a.row.available },
+          { id:b.row.id, name:b.row.name, rawPrice:b.row.price, comparisonPrice:b.price, namedQuantity:b.namedQuantity, productType:b.row.product_type, orderQuantitySchema:b.row.qty_values ?? null, productDenomination:classifySupplierDenomination(b.row), available:b.row.available }
         ],
         confidence: quantityComparison.basis === 'overlapping-open-amount-range'
           ? 'very low: assumed unit price; range overlap only; price linearity is unverified'

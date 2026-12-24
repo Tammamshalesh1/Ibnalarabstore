@@ -43,8 +43,8 @@ function isInvalidYaahlanUserIdMessage(value) {
 
 function isYaahlanUserNotFoundMessage(value) {
   const message = String(value || "").normalize("NFKC").toLowerCase()
-    .replace(/[\\s،,:;.!؟?_-]+/g, " ").trim();
-  return /\\b(?:user(?: id)?|id|recipient) not found\\b|\\bnot found\\b/.test(message);
+    .replace(/[\s،,:;.!؟?_-]+/g, " ").trim();
+  return /\b(?:user(?: id)?|id|recipient) not found\b|\bnot found\b/.test(message);
 }
 
 function validateYaahlanOrder({ quantity, target } = {}) {

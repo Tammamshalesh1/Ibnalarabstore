@@ -48,6 +48,7 @@ function auditCatalog(rows) {
   const priceFieldCounts = new Map();
   const exactGroups = new Map();
   const nameGroups = new Map();
+  const comparableGroups = new Map();
   let priced = 0;
   let missingCurrency = 0;
   for (const p of rows) {
@@ -72,6 +73,9 @@ function auditCatalog(rows) {
       const signature = [normalizedName, String(p?.[priceKey] ?? ''), JSON.stringify(qty), String(type)].join('|');
       if (!exactGroups.has(signature)) exactGroups.set(signature, []);
       exactGroups.get(signature).push(p);
+      const comparableKey = [normalizedName, JSON.stringify(qty), String(type)].join('|');
+      if (!comparableGroups.has(comparableKey)) comparableGroups.set(comparableKey, []);
+      comparableGroups.get(comparableKey).push(p);
     }
   }
   const exactDuplicateGroups = [...exactGroups.values()]
@@ -79,6 +83,13 @@ function auditCatalog(rows) {
   const duplicateCandidates = exactDuplicateGroups.slice(0, 25).map(group => group.map(pick));
   const sameNameGroups = [...nameGroups.values()].filter(group => group.length > 1);
   const sameNameVariants = sameNameGroups.slice(0, 20).map(group => group.map(pick));
+  const priceVariantGroups = [...comparableGroups.values()]
+    .filter(group => group.length > 1 && new Set(group.map(p => String(p?.price ?? p?.supplierPrice ?? p?.supplier_price ?? ''))).size > 1)
+    .map(group => {
+      const values = group.map(p => Number(p?.price ?? p?.supplierPrice ?? p?.supplier_price)).filter(n => Number.isFinite(n) && n > 0);
+      return { group, min: Math.min(...values), max: Math.max(...values), ratio: Math.max(...values) / Math.min(...values) };
+    })
+    .sort((a,b) => b.ratio-a.ratio);
   const prices = rows.map(p => Number(p?.price ?? p?.supplierPrice ?? p?.supplier_price)).filter(n => Number.isFinite(n) && n > 0).sort((a,b) => a-b);
   const largestPrices = [...rows]
     .map(p => ({ product: p, price: Number(p?.price ?? p?.supplierPrice ?? p?.supplier_price) }))
@@ -94,8 +105,15 @@ function auditCatalog(rows) {
     priceFieldCounts: Object.fromEntries(priceFieldCounts),
     categoryCount: categories.size,
     categoryCounts: Object.fromEntries([...categories.entries()].sort((a,b)=>b[1]-a[1]).slice(0,60)),
-    priceDistribution: prices.length ? { count: prices.length, min: prices[0], median: prices[Math.floor(prices.length/2)], max: prices[prices.length-1] } : null,
+    priceDistribution: prices.length ? {
+      count: prices.length, min: prices[0], median: prices[Math.floor(prices.length/2)], max: prices[prices.length-1],
+      over1e6: prices.filter(n => n > 1e6).length, over1e9: prices.filter(n => n > 1e9).length, over1e12: prices.filter(n => n > 1e12).length
+    } : null,
     largestRawPrices: largestPrices,
+    sameNameSameQuantityDifferentPriceGroupCount: priceVariantGroups.length,
+    largestSameNameSameQuantityPriceDisagreements: priceVariantGroups.slice(0, 25).map(x => ({
+      minPrice: x.min, maxPrice: x.max, ratio: x.ratio, products: x.group.map(pick)
+    })),
     proxyVpnMatchCount: proxyMatches.length,
     proxyVpnMatches: proxyMatches,
     exactDuplicateCandidatesCount: exactDuplicateGroups.length,

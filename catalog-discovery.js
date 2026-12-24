@@ -70,6 +70,52 @@ function classifyTurkcellLineType(product) {
   return { lineType: "unknown", confidence: 0, status: "unknown", source: "line-type-not-stated" };
 }
 
+// Official Turkcell Faturasız Fırsat 4-week retail prices observed on 2026-12-24.
+const TURKCELL_FIRSAT_RETAIL_PRICE_TRY = Object.freeze({
+  2: 550, 5: 700, 10: 800, 15: 900, 25: 1150, 30: 1250
+});
+
+function assessTurkcellFirsatPriceLadder(products) {
+  if (!Array.isArray(products)) return [];
+  const candidates = products.flatMap(product => {
+    const name = String(product?.name ?? product?.title ?? "").normalize("NFKC").trim();
+    const category = String(product?.category_name ?? product?.category ?? "").trim();
+    if (!/^turkcell$/i.test(category)) return [];
+    const match = name.match(/^(\\d+(?:[.,]\\d+)?)\\s*GB\\s+monthly\\s+package$/i);
+    if (!match) return [];
+    const gb = Number(match[1].replace(",", "."));
+    const retail = TURKCELL_FIRSAT_RETAIL_PRICE_TRY[gb];
+    const rawPrice = product?.price ?? product?.supplierPrice ?? product?.supplier_price;
+    const price = Number(rawPrice);
+    if (!retail || !Number.isFinite(price) || price <= 0) return [];
+    const deltaPercent = (price / retail - 1) * 100;
+    if (Math.abs(deltaPercent) > 8) return [];
+    return [{ product, gb, retail, rawPrice, deltaPercent }];
+  });
+  const matchedDenominations = new Set(candidates.map(item => item.gb)).size;
+  const ladderSupported = matchedDenominations >= 3;
+  return candidates
+    .sort((a, b) => a.gb - b.gb)
+    .map(({ product, gb, retail, rawPrice, deltaPercent }) => ({
+      id: String(product?.id ?? product?.product_id ?? ""),
+      name: String(product?.name ?? product?.title ?? ""),
+      category: String(product?.category_name ?? product?.category ?? ""),
+      denominationGB: gb,
+      supplierRawPrice: rawPrice,
+      officialRetailPriceTRY: retail,
+      deltaPercent: Number(deltaPercent.toFixed(2)),
+      matchedDenominationCount: matchedDenominations,
+      familyCandidate: ladderSupported ? "Fırsat-like 4-week prepaid package family" : "unconfirmed monthly package",
+      currencyCandidate: ladderSupported ? "TRY" : null,
+      lineTypeCandidate: ladderSupported ? "faturasiz" : null,
+      confidence: ladderSupported ? "medium-high" : "low",
+      contentEquivalenceConfirmed: false,
+      missingEvidence: ["minutes", "SMS", "bonus data", "exact eligibility"],
+      source: "official-turkcell-faturasiz-firsat-price-ladder",
+      referenceDate: "2026-12-24"
+    }));
+}
+
 function supplierProductId(product) {
   if (!product || typeof product !== "object" || Array.isArray(product)) return "";
   for (const key of ["providerProductId", "provider_product_id", "product_id", "product_code", "sku", "id"]) {
@@ -610,4 +656,4 @@ function filterProductsToCategories(products, selectedCategories) {
   return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
 }
 
-module.exports = { classifyTurkcellLineType, classifySupplierDenomination, extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };
+module.exports = { assessTurkcellFirsatPriceLadder, classifyTurkcellLineType, classifySupplierDenomination, extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };

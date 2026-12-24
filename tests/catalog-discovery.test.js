@@ -356,6 +356,31 @@ test("recognizes additional live-audit product denominations without confusing t
   }
 });
 
+test("recognizes additional explicit game bundle units and game top-up denominations", () => {
+  const examples = [
+    [{ product_type: "package", name: "33 jewel BS", category_name: "brawl star", qty_values: null },
+      { type: "game_currency_bundle", denomination: 33, unit: "jewels", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "550 jewel C R", category_name: "clash royale", qty_values: null },
+      { type: "game_currency_bundle", denomination: 550, unit: "jewels", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "300 + 20 delta jewel", category_name: "delta force", qty_values: null },
+      { type: "game_currency_bundle", denominationComponents: [300, 20], totalDenomination: 320, unit: "jewels", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "60 + 6 breakout jewel", category_name: "arena breakout", qty_values: null },
+      { type: "game_currency_bundle", denominationComponents: [60, 6], totalDenomination: 66, unit: "jewels", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "100 point FC", category_name: "FC MOBILE FIFA", qty_values: null },
+      { type: "game_currency_bundle", denomination: 100, unit: "points", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "230000 Tokens Automatic", category_name: "Jawaker", qty_values: null },
+      { type: "game_currency_bundle", denomination: 230000, unit: "tokens", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "60 TR UC", category_name: "Turkish pubg", qty_values: null },
+      { type: "game_currency_bundle", denomination: 60, unit: "UC", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "AGE OF LEGENDS 1$", category_name: "AGE OF LEGENDS", qty_values: null },
+      { type: "game_topup_value", denomination: 1, denominationCurrency: "USD", source: "explicit-game-topup-dollar-denomination" }]
+  ];
+  for (const [product, expected] of examples) {
+    assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
+    assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown", product.name);
+  }
+});
+
 test("classifies explicit subscription periods, number warranties, game passes, and call minutes", () => {
   const examples = [
     [{ product_type: "package", name: "باقة سيريتل 1000", category_name: "باقات سيريتل تحويل مباشر", qty_values: null },

@@ -327,7 +327,8 @@ test("admin unknown-result completion transaction settles wallet, ledger, order,
       userId: "customer-1", serviceId: "service-1", activeOrderId: "unknown-api-atomic"
     });
     await setDoc(doc(db, "publicStats", "daily"), {
-      dateKey: "2026-12-10", deposits: 0, shipments: 0
+      dateKey: "2026-12-24", deposits: 0, depositAmountTry: 0, shipments: 0,
+      shipmentAmounts: { TRY: 0, USD: 0, SYP: 0 }
     });
   });
 
@@ -357,8 +358,14 @@ test("admin unknown-result completion transaction settles wallet, ledger, order,
       relatedOrderId: "unknown-api-atomic", createdAt: serverTimestamp(), createdBy: "admin-1"
     });
     tx.set(statsRef, {
-      dateKey: "2026-12-10", deposits: statsSnap.data().deposits,
-      shipments: statsSnap.data().shipments + 1
+      dateKey: "2026-12-24",
+      deposits: statsSnap.data().deposits,
+      depositAmountTry: statsSnap.data().depositAmountTry,
+      shipments: statsSnap.data().shipments + 1,
+      shipmentAmounts: {
+        ...statsSnap.data().shipmentAmounts,
+        TRY: statsSnap.data().shipmentAmounts.TRY + order.amount
+      }
     });
   }));
 

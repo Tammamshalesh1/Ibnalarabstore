@@ -297,6 +297,23 @@ test("recognizes explicit game currency units and USDT denomination without conv
   }), null);
 });
 
+test("recognizes more explicit game content and provider lira denominations without treating them as order quantities", () => {
+  const examples = [
+    [{ product_type: "package", name: "₺ Turkcell 20", category_name: "Turkcell TL", qty_values: null },
+      { type: "stored_value_card", denomination: 20, denominationCurrency: "TRY", source: "provider-label-and-lira-denomination" }],
+    [{ product_type: "package", name: "BLOOD 300 GOLD", category_name: "BLOOD STRIKE", qty_values: null },
+      { type: "game_currency_bundle", denomination: 300, unit: "gold", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "AVALON 500 DIAMOND", category_name: "KING OF AVALON", qty_values: null },
+      { type: "game_currency_bundle", denomination: 500, unit: "diamonds", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "بيغو لايف 252 الماسة", category_name: "بيغو لايف", qty_values: null },
+      { type: "virtual_currency_bundle", denomination: 252, unit: "diamonds", source: "product-label" }]
+  ];
+  for (const [product, expected] of examples) {
+    assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
+    assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown", product.name);
+  }
+});
+
 test("does not treat amount product labels without explicit named quantities as fixed bundles", () => {
   for (const name of ["Red Accelerator", "Blue Accelerator", "Black Accelerator"]) {
     assert.equal(classifySupplierQuantity({

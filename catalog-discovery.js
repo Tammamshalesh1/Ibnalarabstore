@@ -453,7 +453,15 @@ function classifySupplierDenomination(product) {
 
   const dataAmount = name.match(/(\d+(?:[.,]\d+)?)\s*GB\b/i);
   if (dataAmount && /package|paket|aylık|internet|wi[\s-]?fi|turkcell|vodafone|telekom|mtn|syriatel|جيجابايت|انترنت/i.test(context)) {
-    const durationMatch = name.match(/(\d+)\s*(?:month|months|ay|أشهر|شهر)/i);
+    // The supplier's IPTV labels are abbreviated; their meanings were confirmed by the user.
+  if (/^iptv\\s+day$/i.test(name) && /iptv/i.test(context)) {
+    return { type: "subscription_term", duration: 1, unit: "days", source: "user-confirmed-iptv-product-label" };
+  }
+  if (/^iptv\\s+day\\s+month$/i.test(name) && /iptv/i.test(context)) {
+    return { type: "subscription_term", duration: 1, unit: "months", source: "user-confirmed-iptv-product-label" };
+  }
+
+  const durationMatch = name.match(/(\d+)\s*(?:month|months|ay|أشهر|شهر)/i);
     const arabicSixMonths = /(?:سته|ستة)\s*اشهر/i.test(name);
     return {
       type: "mobile_data_bundle",

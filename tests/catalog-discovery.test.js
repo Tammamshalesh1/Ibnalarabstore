@@ -337,6 +337,27 @@ test("recognizes additional live-audit product denominations without confusing t
   }
 });
 
+test("classifies explicit subscription periods, number warranties, game passes, and call minutes", () => {
+  const examples = [
+    [{ product_type: "package", name: "Look trial subscription for 3 days", category_name: "LOOK TV", qty_values: null },
+      { type: "subscription_term", duration: 3, unit: "days", source: "explicit-service-duration-label" }],
+    [{ product_type: "package", name: "اشتراك سنة", category_name: "شاهد Vip", qty_values: null },
+      { type: "subscription_term", duration: 1, unit: "years", source: "explicit-service-duration-label" }],
+    [{ product_type: "package", name: "Renew 6 months warranty", category_name: "Moroccan numbers guaranteed", qty_values: null },
+      { type: "phone_number_service_term", duration: 6, unit: "months", source: "explicit-service-duration-label" }],
+    [{ product_type: "package", name: "ALO AVRUPA 60 DK", category_name: "YURT DIŞI PAKETLER", qty_values: null },
+      { type: "voice_minutes_bundle", denomination: 60, unit: "minutes", source: "explicit-call-minute-product-label" }],
+    [{ product_type: "package", name: "gold pass C O C", category_name: "clash of clans", qty_values: null },
+      { type: "game_pass", source: "explicit-game-pass-product-label" }],
+    [{ product_type: "package", name: "Trial subscription barakat", category_name: "BARAKAT TV", qty_values: null },
+      { type: "subscription_plan", plan: "trial", source: "explicit-trial-subscription-label" }]
+  ];
+  for (const [product, expected] of examples) {
+    assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
+    assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown", product.name);
+  }
+});
+
 test("does not treat amount product labels without explicit named quantities as fixed bundles", () => {
   for (const name of ["Red Accelerator", "Blue Accelerator", "Black Accelerator"]) {
     assert.equal(classifySupplierQuantity({

@@ -1,0 +1,199 @@
+package net.ibnalarabstore.yaahlanagent
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/** User-started foreground monitor for the existing read-only phone queue endpoint. */
+class PhoneQueueMonitorService : Service() {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private var pollInFlight = false
+    private var previousOrderIds: Set<String>? = null
+
+    private val pollRunnable = object : Runnable {
+        override fun run() = pollQueue()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannels()
+        isMonitoring = true
+        lastStatus = "بدأت المراقبة؛ جارٍ الاتصال بالطابور."
+        startAsForeground(buildForegroundNotification(lastStatus))
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopMonitoring()
+            return START_NOT_STICKY
+        }
+        mainHandler.removeCallbacks(pollRunnable)
+        mainHandler.post(pollRunnable)
+        return START_STICKY
+    }
+
+    private fun startAsForeground(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceCompat.startForeground(this, FOREGROUND_NOTIFICATION_ID, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(FOREGROUND_NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun pollQueue() {
+        if (pollInFlight) {
+            scheduleNextPoll()
+            return
+        }
+        pollInFlight = true
+        ioExecutor.execute {
+            try {
+                val token = AgentCredentialStore.load(this)
+                    ?: throw IllegalStateException("رمز الوكيل غير موجود؛ افتح التطبيق وأعد حفظه.")
+                val orders = PhoneAgentApi.readPendingOrders(token)
+                val ids = orders.map { it.orderId }.toSet()
+                mainHandler.post {
+                    pollInFlight = false
+                    val previous = previousOrderIds
+                    val newCount = if (previous == null) ids.size else (ids - previous).size
+                    previousOrderIds = ids
+                    val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                    lastStatus = "المراقبة نشطة — آخر فحص $time — الطلبات المنتظرة: ${orders.size}"
+                    updateForegroundNotification(lastStatus)
+                    if (newCount > 0) showQueueAlert(newCount, previous == null)
+                    scheduleNextPoll()
+                }
+            } catch (error: Exception) {
+                mainHandler.post {
+                    pollInFlight = false
+                    lastStatus = "المراقبة مستمرة؛ تعذر الاتصال وسيُعاد الفحص بعد دقيقة."
+                    updateForegroundNotification(lastStatus)
+                    scheduleNextPoll()
+                }
+            }
+        }
+    }
+
+    private fun scheduleNextPoll() {
+        mainHandler.removeCallbacks(pollRunnable)
+        if (isMonitoring) mainHandler.postDelayed(pollRunnable, POLL_INTERVAL_MS)
+    }
+
+    private fun createNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(
+            MONITOR_CHANNEL_ID, "مراقبة طابور ياهلا", NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "إشعار دائم يوضح حالة مراقبة طلبات ياهلا شات."
+            setShowBadge(false)
+        })
+        manager.createNotificationChannel(NotificationChannel(
+            ALERT_CHANNEL_ID, "تنبيهات طلبات ياهلا", NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "تنبيه عند اكتشاف طلبات تنتظر المراجعة."
+        })
+    }
+
+    private fun buildForegroundNotification(message: String): Notification {
+        val stopPendingIntent = PendingIntent.getService(this, STOP_REQUEST_CODE,
+            Intent(this, PhoneQueueMonitorService::class.java).apply { action = ACTION_STOP },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val openPendingIntent = PendingIntent.getActivity(this, OPEN_REQUEST_CODE,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Builder(this, MONITOR_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_popup_sync)
+            .setContentTitle("وكيل ابن العرب ستور")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentIntent(openPendingIntent)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .addAction(android.R.drawable.ic_media_pause, "إيقاف المراقبة", stopPendingIntent)
+            .build()
+    }
+
+    private fun updateForegroundNotification(message: String) {
+        if (isMonitoring) getSystemService(NotificationManager::class.java)
+            .notify(FOREGROUND_NOTIFICATION_ID, buildForegroundNotification(message))
+    }
+
+    private fun showQueueAlert(newCount: Int, initialSnapshot: Boolean) {
+        val message = if (initialSnapshot) {
+            "يوجد $newCount طلب منتظر حالياً ويحتاج إلى مراجعتك."
+        } else {
+            "تم اكتشاف $newCount طلب جديد ينتظر مراجعتك."
+        }
+        val openPendingIntent = PendingIntent.getActivity(this, OPEN_REQUEST_CODE,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("ابن العرب ستور — طلبات ياهلا")
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openPendingIntent)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(ALERT_NOTIFICATION_ID, notification)
+    }
+
+    private fun stopMonitoring() {
+        isMonitoring = false
+        lastStatus = "المراقبة متوقفة بناءً على طلبك."
+        mainHandler.removeCallbacks(pollRunnable)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        isMonitoring = false
+        lastStatus = "أوقف Android المراقبة بسبب حدّ مدة خدمة المزامنة؛ أعد تشغيلها من التطبيق."
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(startId)
+    }
+
+    override fun onDestroy() {
+        isMonitoring = false
+        mainHandler.removeCallbacks(pollRunnable)
+        ioExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_STOP = "net.ibnalarabstore.yaahlanagent.STOP_QUEUE_MONITOR"
+        private const val MONITOR_CHANNEL_ID = "yaahlan_queue_monitor"
+        private const val ALERT_CHANNEL_ID = "yaahlan_queue_alerts"
+        private const val FOREGROUND_NOTIFICATION_ID = 7401
+        private const val ALERT_NOTIFICATION_ID = 7402
+        private const val STOP_REQUEST_CODE = 7403
+        private const val OPEN_REQUEST_CODE = 7404
+        private const val POLL_INTERVAL_MS = 60_000L
+
+        @Volatile var isMonitoring: Boolean = false
+            private set
+        @Volatile var lastStatus: String = "المراقبة غير مفعّلة."
+            private set
+    }
+}

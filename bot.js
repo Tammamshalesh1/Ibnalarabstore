@@ -20,7 +20,7 @@ const admin = require("firebase-admin");
 const { createSendPushToAll } = require("./push-notification-core.cjs");
 const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
 const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
-const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel, publishFacebookPageVideo } = require("./facebook-page.cjs");
+const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel, publishFacebookPageVideo, publishFacebookPagePhotoStory, publishFacebookPageVideoStory } = require("./facebook-page.cjs");
 const { normalizeFacebookReelVideo } = require("./facebook-reel-video.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
 const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
@@ -2982,6 +2982,7 @@ if (bot) {
 
   const pendingFacebookPhotoAlbums = new Map();
   const pendingFacebookVideos = new Map();
+  const pendingFacebookStoryModes = new Map();
   const FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
   async function downloadTelegramMedia(ctx, fileId, expectedKind) {
@@ -3031,6 +3032,20 @@ if (bot) {
     }
   }
 
+  function consumeFacebookStoryMode(ctx) {
+    const key = String(ctx.from?.id || "");
+    const expiresAt = pendingFacebookStoryModes.get(key) || 0;
+    pendingFacebookStoryModes.delete(key);
+    return expiresAt > Date.now();
+  }
+
+  bot.command("fbstory", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const key = String(ctx.from?.id || "");
+    pendingFacebookStoryModes.set(key, Date.now() + 3 * 60 * 1000);
+    await ctx.reply("📲 وضع القصة جاهز لمدة 3 دقائق. أرسل صورة واحدة أو فيديو لا يتجاوز 60 ثانية. لن يُنشر كمنشور عادي أو Reel.");
+  });
+
   async function publishIncomingFacebookPhotos(ctx, entries) {
     if (!(await requireAdminChat(ctx))) return;
     if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الصور بعد انتهائه.");
@@ -3060,6 +3075,24 @@ if (bot) {
 
   bot.on("photo", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+    if (consumeFacebookStoryMode(ctx)) {
+      if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الصورة بعد انتهائه.");
+      if (ctx.message.media_group_id) return ctx.reply("قصة الصورة تقبل صورة واحدة فقط حالياً. أرسل صورة منفردة بعد /fbstory.");
+      facebookPostInFlight = true;
+      try {
+        const sizes = ctx.message.photo || [];
+        const largest = sizes[sizes.length - 1];
+        const photo = await downloadTelegramMedia(ctx, largest?.file_id, "photo");
+        const result = await publishFacebookPagePhotoStory(photo);
+        await ctx.reply("✅ تم نشر قصة الصورة على صفحة ابن العرب ستور.\nhttps://www.facebook.com/" + encodeURIComponent(result.id));
+      } catch (err) {
+        console.warn("Facebook photo Story failed:", err.code || err.name || err.message);
+        await ctx.reply("تعذر نشر قصة الصورة: " + String(err.message || "خطأ غير معروف").slice(0, 220));
+      } finally {
+        facebookPostInFlight = false;
+      }
+      return;
+    }
     const groupId = String(ctx.message.media_group_id || "");
     if (!groupId) return publishIncomingFacebookPhotos(ctx, [{ ctx, message: ctx.message }]);
     let album = pendingFacebookPhotoAlbums.get(groupId);
@@ -3077,9 +3110,35 @@ if (bot) {
 
   async function handleIncomingFacebookVideo(ctx, fileId, caption) {
     if (!(await requireAdminChat(ctx))) return;
+    const isStory = consumeFacebookStoryMode(ctx);
     if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الفيديو بعد انتهائه.");
     try {
+      const durationSeconds = Number(ctx.message.video?.duration || ctx.message.document?.duration || 0);
+      if (isStory && (!durationSeconds || durationSeconds > 60)) {
+        return ctx.reply("فيديو القصة يجب أن يكون مدته من ثانية إلى 60 ثانية. أرسله كفيديو وليس كملف مجهول المدة.");
+      }
       const video = await downloadTelegramMedia(ctx, fileId, "video");
+      if (isStory) {
+        facebookPostInFlight = true;
+        await ctx.reply("⏳ وصل فيديو القصة. جارٍ تجهيزه ورفعه إلى Facebook...");
+        setImmediate(async () => {
+          try {
+            const normalized = await normalizeFacebookReelVideo(video.buffer, video.filename);
+            const result = await publishFacebookPageVideoStory({
+              buffer: normalized.buffer, filename: normalized.filename, durationSeconds
+            });
+            await ctx.telegram.sendMessage(ctx.chat.id,
+              "✅ تم نشر قصة الفيديو على صفحة ابن العرب ستور.\\nhttps://www.facebook.com/" + encodeURIComponent(result.id));
+          } catch (err) {
+            console.warn("Facebook video Story failed:", err.code || err.name || err.message);
+            await ctx.telegram.sendMessage(ctx.chat.id,
+              "تعذر نشر قصة الفيديو: " + String(err.message || "خطأ غير معروف").slice(0, 220));
+          } finally {
+            facebookPostInFlight = false;
+          }
+        });
+        return;
+      }
       const requestId = crypto.randomUUID();
       const timer = setTimeout(() => pendingFacebookVideos.delete(requestId), 10 * 60 * 1000);
       pendingFacebookVideos.set(requestId, {

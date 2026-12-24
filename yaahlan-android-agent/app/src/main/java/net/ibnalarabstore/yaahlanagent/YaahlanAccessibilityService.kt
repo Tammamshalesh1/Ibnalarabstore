@@ -63,7 +63,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             isKnownTransferScreen ->
                 "تم التعرف على شاشة تحويل ياهلا شات من شجرة الوصول. وضع الفحص فقط؛ لا يتم الضغط أو إرسال أي شيء."
             learnedCategory != null ->
-                "واجهة تعلّمها المستخدم: «$learnedCategory». التعرف محلي فقط ولا ينفذ أي إجراء."
+                "واجهة مطابقة محلياً لتصنيف سبق أن علّمه المستخدم: «$learnedCategory». هذا ترجيح للتعرّف فقط ولا ينفذ أي إجراء."
             else -> describeNavigationEvidence(labels)
         }
 

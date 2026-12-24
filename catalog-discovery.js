@@ -679,17 +679,14 @@ function compareSupplierQuantityBasis(left, right) {
 }
 
 function isExcludedCarrierCategory(value) {
-  const original = String(value ?? "");
-  const normalized = original.normalize("NFKC").toLocaleLowerCase("tr-TR")
-    .replace(/[\\u064B-\\u065F\\u0670]/g, "")
-    .replace(/ـ/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ı/g, "i");
-  const latin = normalized.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/[^a-z0-9]/g, "");
-  const arabic = normalized.replace(/[\\s\\p{P}\\p{S}_-]+/gu, "");
+  const normalized = String(value ?? "").normalize("NFKC").toLocaleLowerCase("tr-TR")
+    .replace(/[ü]/g, "u").replace(/[ö]/g, "o").replace(/[ş]/g, "s")
+    .replace(/[ç]/g, "c").replace(/[ğ]/g, "g").replace(/ı/g, "i")
+    .replace(/[أإآ]/g, "ا").replace(/ـ/g, "");
+  const latin = normalized.replace(/[^a-z0-9]/g, "");
+  const arabic = normalized.replace(/\s+/g, "").replace(/[.,:;_\-]/g, "");
   return /turkcell|turktelekom|turktelecom/.test(latin) ||
-    /(?:تركسل|تركسيل|توركسل|توركسيل|تروكسل|تروكسيل|تركتليكوم|تركتيلكوم|تركتليكم|تركتليكوم|توركتليكوم|توركتيلكوم|توركتليكم|توركتيليكوم|توركتيليكم|ترکسل|ترکسیل|ترکتيليکوم|تورکتيليکوم)/.test(arabic);
+    /(?:تركسل|تركسيل|توركسل|توركسيل|تروكسل|تروكسيل|تركتليكوم|تركتيلكوم|تركتليكم|توركتليكوم|توركتيلكوم|توركتليكم|توركتيليكوم|توركتيليكم|ترکسل|ترکسیل|ترکتيليکوم|تورکتيليکوم)/.test(arabic);
 }
 
 function filterProductsToCategories(products, selectedCategories) {

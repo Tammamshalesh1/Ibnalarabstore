@@ -239,7 +239,7 @@
     "3298",
     "5266"
   ],
-  "updatedAt": "2026-12-24T20:04:56.692Z",
+  "updatedAt": "2026-12-24T20:05:24.186Z",
   "products": [
     {
       "id": "5421",
@@ -1391,7 +1391,8 @@
       },
       "customerPrice": 0.017144924679333,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "برامج الدردشة"
     },
     {
       "id": "6065",

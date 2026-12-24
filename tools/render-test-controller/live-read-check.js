@@ -24,8 +24,10 @@ async function get(path) {
     const bandCounts = {};
     for (const candidate of fullSummary.currencyPairCandidates) bandCounts[candidate.band] = (bandCounts[candidate.band] || 0) + 1;
     const compactPairs = fullSummary.currencyPairCandidates.map(candidate => ({
-      service: candidate.service, quantityBasis: candidate.quantityBasis, priceBasis: candidate.priceBasis,
+      service: candidate.service, serviceFamily: candidate.serviceFamily,
+      quantityBasis: candidate.quantityBasis, priceBasis: candidate.priceBasis,
       band: candidate.band, ratio: candidate.ratio, confidence: candidate.confidence,
+      conflictingEvidence: candidate.conflictingEvidence,
       linearityVerified: candidate.linearityVerified,
       products: candidate.products.map(product => ({
         id: product.id, name: product.name, rawPrice: product.rawPrice, productType: product.productType
@@ -212,7 +214,10 @@ function summarize(path, data) {
     const groupingQuantity = classification.classification === 'open-amount' ? 'open-amount-comparison' : quantity;
     const key = JSON.stringify([stem, groupingQuantity, price.basis]);
     if (!serviceGroups.has(key)) serviceGroups.set(key, []);
-    serviceGroups.get(key).push({ row, price: price.value, priceBasis: price.basis, namedQuantity: price.namedQuantity, stem, quantity });
+    serviceGroups.get(key).push({
+      row, price: price.value, priceBasis: price.basis, namedQuantity: price.namedQuantity,
+      stem, serviceFamily: serviceStem(row, false), quantity
+    });
   }
   const fxBands = [
     { label: 'USD↔TRY', min: 51.5, max: 53, interpretation: 'one price may be USD and the other TRY' },
@@ -233,7 +238,7 @@ function summarize(path, data) {
         ? 'open-overlap:' + quantityComparison.min + ':' + quantityComparison.max
         : a.quantity;
       currencyPairCandidates.push({
-        service: a.stem, quantityBasis, priceBasis: a.priceBasis, band: band.label, ratio: Number(ratio.toFixed(6)),
+        service: a.stem, serviceFamily: a.serviceFamily, quantityBasis, priceBasis: a.priceBasis, band: band.label, ratio: Number(ratio.toFixed(6)),
         overlapRange: quantityComparison.basis === 'overlapping-open-amount-range' ? { min: quantityComparison.min, max: quantityComparison.max } : undefined,
         linearityVerified: quantityComparison.linearityVerified,
         interpretation: band.interpretation,
@@ -245,6 +250,42 @@ function summarize(path, data) {
           ? 'very low: assumed unit price; range overlap only; price linearity is unverified'
           : 'low: inferred only from numeric ratio; supplier currency is undocumented'
       });
+    }
+  }
+  // Elevate only repeated, same-ratio fixed-package evidence; flag any product ID
+  // that appears in more than one exchange-rate band as conflicting evidence.
+  const bandsByProductId = new Map();
+  for (const candidate of currencyPairCandidates) {
+    for (const product of candidate.products) {
+      const id = String(product.id);
+      if (!bandsByProductId.has(id)) bandsByProductId.set(id, new Set());
+      bandsByProductId.get(id).add(candidate.band);
+    }
+  }
+  const repeatedFixedGroups = new Map();
+  for (const candidate of currencyPairCandidates) {
+    if (candidate.priceBasis !== 'fixed-package-total') continue;
+    const key = JSON.stringify([candidate.serviceFamily, candidate.band]);
+    if (!repeatedFixedGroups.has(key)) repeatedFixedGroups.set(key, []);
+    repeatedFixedGroups.get(key).push(candidate);
+  }
+  for (const candidate of currencyPairCandidates) {
+    candidate.conflictingEvidence = candidate.products.some(product =>
+      (bandsByProductId.get(String(product.id))?.size || 0) > 1
+    );
+    if (candidate.conflictingEvidence) {
+      candidate.confidence = 'very low: the same supplier product ID appears in multiple exchange-rate bands; currency evidence conflicts';
+      continue;
+    }
+    if (candidate.priceBasis === 'fixed-package-total') {
+      const group = repeatedFixedGroups.get(JSON.stringify([candidate.serviceFamily, candidate.band])) || [];
+      const distinctDenominations = new Set(group.map(item => item.quantityBasis));
+      const ratios = group.map(item => item.ratio);
+      const stableRatio = ratios.length >= 3 && Math.max(...ratios) - Math.min(...ratios) <= 0.00001;
+      if (distinctDenominations.size >= 3 && stableRatio) {
+        candidate.confidence = 'medium: same ratio repeats across ' + distinctDenominations.size +
+          ' fixed product denominations for this service; supplier currency remains undocumented';
+      }
     }
   }
   currencyPairCandidates.sort((a,b) => (a.band.localeCompare(b.band)) || (b.ratio-a.ratio));

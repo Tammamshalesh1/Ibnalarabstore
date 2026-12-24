@@ -45,12 +45,17 @@ test("Render deposit settlement converts USD, SYP and TRY using the configured r
     await db.collection("settings").doc("walletDepositRates").set({
       usdFrom: 164, usdToTry: 8190, sypFrom: 30000, sypToTry: 9080, targetCurrency: "TRY"
     });
+    await db.collection("publicStats").doc("daily").set({ dateKey: "2000-01-01", deposits: 0, shipments: 0 });
+    let expectedDailyDepositTry = 0;
     for (const item of cases) {
       const uid = prefix + "-" + item.suffix + "-user";
       const requestId = prefix + "-" + item.suffix + "-request";
       await seedDeposit({ id: requestId, uid, amount: item.amount, currency: item.currency });
       const result = await reviewWalletDeposit({ db, admin, requestId, decision: "approved", adminUid: prefix + "-admin" });
       assert.equal(result.creditedAmount, item.expected);
+      expectedDailyDepositTry += item.expected;
+      const dailyStats = (await db.collection("publicStats").doc("daily").get()).data();
+      assert.equal(Number(dailyStats.depositAmountTry), expectedDailyDepositTry);
       assert.equal((await readWallet(uid)).balances.TRY, item.expected);
       assert.equal((await db.collection("depositRequests").doc(requestId).get()).get("status"), "approved");
       assert.equal((await db.collection("depositLocks").doc(uid).get()).exists, false);
@@ -89,6 +94,7 @@ test("Postpaid deposits pay debt before adding the remainder to TRY balance", as
     const result = await reviewWalletDeposit({ db, admin, requestId, decision: "approved", adminUid: prefix + "-admin" });
     const wallet = await readWallet(uid);
     assert.equal(result.creditedAmount, 8190);
+    assert.equal(Number((await db.collection("publicStats").doc("daily").get()).get("depositAmountTry")), 17370 + 8190);
     assert.equal(result.amountAppliedToDebt, 1000);
     assert.equal(result.amountAddedToBalance, 7190);
     assert.equal(wallet.debts.TRY, 0);

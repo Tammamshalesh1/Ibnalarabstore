@@ -38,6 +38,38 @@ function normalizeSupplierAvailability(product) {
   return explicitlyAvailable ? true : null;
 }
 
+/**
+ * Classify Turkcell line eligibility without treating a likely offer family as certainty.
+ * The user's catalog knowledge says roughly 90% of Fırsat offers are prepaid.
+ */
+function classifyTurkcellLineType(product) {
+  const fields = [
+    product?.name, product?.title, product?.category_name, product?.category,
+    product?.description, product?.params
+  ];
+  const searchable = fields.map(value =>
+    typeof value === "string" ? value : JSON.stringify(value ?? "")
+  ).join(" ").normalize("NFKC").toLocaleLowerCase("tr-TR");
+
+  const explicitlyPostpaid = /\\bfatural[ıi]\\b|\\bpost.?paid\\b|مفوتر|فاتورة/.test(searchable);
+  const explicitlyPrepaid = /\\bfaturas[ıi]z\\b|\\bpre.?paid\\b|ön\\s*ödemeli|on\\s*odemeli|مسبق\\s*الدفع|مسبقة\\s*الدفع/.test(searchable);
+  const likelyFirsat = /f[ıi]rsat/.test(searchable);
+
+  if (explicitlyPostpaid && explicitlyPrepaid) {
+    return { lineType: "unknown", confidence: 0, status: "conflict", source: "conflicting-explicit-line-type-markers" };
+  }
+  if (explicitlyPostpaid) {
+    return { lineType: "faturali", confidence: 1, status: "confirmed", source: "explicit-supplier-line-type-label" };
+  }
+  if (explicitlyPrepaid) {
+    return { lineType: "faturasiz", confidence: 1, status: "confirmed", source: "explicit-supplier-line-type-label" };
+  }
+  if (likelyFirsat) {
+    return { lineType: "faturasiz", confidence: 0.9, status: "probable", source: "user-informed-firsat-prepaid-prior" };
+  }
+  return { lineType: "unknown", confidence: 0, status: "unknown", source: "line-type-not-stated" };
+}
+
 function supplierProductId(product) {
   if (!product || typeof product !== "object" || Array.isArray(product)) return "";
   for (const key of ["providerProductId", "provider_product_id", "product_id", "product_code", "sku", "id"]) {
@@ -578,4 +610,4 @@ function filterProductsToCategories(products, selectedCategories) {
   return products.filter(product => allowed.has(String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim()));
 }
 
-module.exports = { classifySupplierDenomination, extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };
+module.exports = { classifyTurkcellLineType, classifySupplierDenomination, extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories };

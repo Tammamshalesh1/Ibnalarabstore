@@ -354,9 +354,35 @@ function classifySupplierDenomination(product) {
     if (diamonds) return { type: "virtual_currency_bundle", denomination: Number(diamonds[1]), unit: "diamonds", source: "product-label" };
   }
 
+  // Explicit game top-up dollar values describe the product, not supplier price currency.
+  if (/age\\s*of\\s*legends/i.test(context)) {
+    const topupValue = name.match(/(\\d+(?:[,.]\\d+)?)\\s*\\$/);
+    if (topupValue) return {
+      type: "game_topup_value",
+      denomination: Number(topupValue[1].replace(",", ".")),
+      denominationCurrency: "USD",
+      source: "explicit-game-topup-dollar-denomination"
+    };
+  }
+
   // Explicit in-game units are product content, never order quantity.
-  const gameUnit = name.match(/(\d+(?:[,.]\d+)?)\s*(diamonds?|gems?|coins?|cash|gold|UC|CP|RC)\b/i);
-  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|yalla\s*ludo|ludo|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon|honor\s*of\s*kings|un\s*dawn|undawn/i.test(context);
+  const gameContext = /farlight|delta\\s*force|pubg|8\\s*ball|yalla\\s*ludo|ludo|arena\\s*breakout|age\\s*of\\s*legends|brawl\\s*star|clash\\s*(?:royale|of\\s*clans)|blood\\s*strike|king\\s*of\\s*avalon|honor\\s*of\\s*kings|un\\s*dawn|undawn|jawaker|fc\\s*mobile/i.test(context);
+  const gameBundleParts = name.match(/(\\d+(?:[,.]\\d+)?)\\s*\\+\\s*(\\d+(?:[,.]\\d+)?)\\s*(?:[a-z\\s]{0,20})?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\\b/i);
+  const gameUnit = name.match(/(\\d+(?:[,.]\\d+)?)\\s*(?:TR\\s*)?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\\b/i);
+  if (gameContext && gameBundleParts) {
+    const components = [Number(gameBundleParts[1].replace(",", ".")), Number(gameBundleParts[2].replace(",", "."))];
+    const rawUnit = gameBundleParts[3].toLowerCase();
+    const unit = /diamond/.test(rawUnit) ? "diamonds"
+      : /gem/.test(rawUnit) ? "gems"
+      : /coin/.test(rawUnit) ? "coins"
+      : /cash/.test(rawUnit) ? "cash"
+      : /gold/.test(rawUnit) ? "gold"
+      : /jewel/.test(rawUnit) ? "jewels"
+      : /point/.test(rawUnit) ? "points"
+      : /token/.test(rawUnit) ? "tokens"
+      : rawUnit.toUpperCase();
+    return { type: "game_currency_bundle", denominationComponents: components, totalDenomination: components.reduce((sum, value) => sum + value, 0), unit, source: "explicit-game-product-label" };
+  }
   if (gameUnit && gameContext) {
     const rawUnit = gameUnit[2].toLowerCase();
     const unit = /diamond/.test(rawUnit) ? "diamonds"
@@ -364,6 +390,9 @@ function classifySupplierDenomination(product) {
       : /coin/.test(rawUnit) ? "coins"
       : /cash/.test(rawUnit) ? "cash"
       : /gold/.test(rawUnit) ? "gold"
+      : /jewel/.test(rawUnit) ? "jewels"
+      : /point/.test(rawUnit) ? "points"
+      : /token/.test(rawUnit) ? "tokens"
       : rawUnit.toUpperCase();
     return {
       type: "game_currency_bundle",

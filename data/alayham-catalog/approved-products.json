@@ -237,9 +237,10 @@
     "3446",
     "3447",
     "3298",
-    "5266"
+    "5266",
+    "3216"
   ],
-  "updatedAt": "2026-12-24T20:07:06.588Z",
+  "updatedAt": "2026-12-24T20:09:27.590Z",
   "products": [
     {
       "id": "5421",
@@ -13197,29 +13198,6 @@
         "max": "5000000"
       },
       "customerPrice": 0.0067118387489999995,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "3216",
-      "providerProductId": "3216",
-      "name": "YOHO WAKA",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "0.2252133521374275",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "427",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.2252133521374275,
       "profitPercent": 0,
       "pricePending": false
     },

@@ -366,9 +366,16 @@ function classifySupplierDenomination(product) {
   }
 
   // Explicit in-game units are product content, never order quantity.
-  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|yalla\s*ludo|ludo|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon|honor\s*of\s*kings|un\s*dawn|undawn|jawaker|fc\s*mobile/i.test(context);
+  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|pool\s*8|yalla\s*ludo|ludo|mobile\s*legends?|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon|honor\s*of\s*kings|un\s*dawn|undawn|jawaker|fc\s*mobile/i.test(context);
   const gameBundleParts = name.match(/(\d+(?:[,.]\d+)?)\s*\+\s*(\d+(?:[,.]\d+)?)\s*(?:[a-z\s]{0,20})?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\b/i);
-  const gameUnit = name.match(/(\d+(?:[,.]\d+)?)\s*(?:TR\s*)?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\b/i);
+  const gameUnit = name.match(/(\d+(?:[,.]\d+)?)\s*(?:TR\s*)?(?:FC\s*)?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\b/i);
+  if (/yalla\s*ludo/i.test(context)) {
+    const ludoDiamonds = name.match(/(\d+(?:[,.]\d+)?)\s*(?:yalla\s*ludo\s*)?diamonds?/i);
+    if (ludoDiamonds) return {
+      type: "game_currency_bundle", denomination: Number(ludoDiamonds[1].replace(",", ".")),
+      unit: "diamonds", source: "yalla-ludo-product-label"
+    };
+  }
   if (gameContext && gameBundleParts) {
     const components = [Number(gameBundleParts[1].replace(",", ".")), Number(gameBundleParts[2].replace(",", "."))];
     const rawUnit = gameBundleParts[3].toLowerCase();
@@ -425,7 +432,8 @@ function classifySupplierDenomination(product) {
     };
   }
   const minutes = name.match(/(\d+(?:[.,]\d+)?)\s*(?:\bDK\b|\bminutes?\b|\bdakika\b|دقيقة|دقائق)/i);
-  if (minutes && /yurt\s*dişi|uluslararası|international|alo\b|مكالمات|دقائق/i.test(context)) {
+  if (minutes && (/yurt\s*dişi|uluslararası|international|alo\b|مكالمات|دقائق/i.test(context) ||
+      (/\bDK\b/i.test(name) && /turkcell|vodafone|telekom/i.test(context)))) {
     return { type: "voice_minutes_bundle", denomination: Number(minutes[1].replace(",", ".")), unit: "minutes", source: "explicit-call-minute-product-label" };
   }
 

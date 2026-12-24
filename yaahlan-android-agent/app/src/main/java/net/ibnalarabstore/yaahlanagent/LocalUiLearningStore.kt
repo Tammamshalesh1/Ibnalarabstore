@@ -12,6 +12,8 @@ object LocalUiLearningStore {
     private const val PREFS = "yaahlan_local_ui_learning"
     private const val MAX_SNAPSHOT_AGE_MS = 120_000L
 
+    private val navigationOnlyLabels = setOf("أنا", "محفظتي", "المساعد")
+
     private val safeLabels = setOf(
         "أنا", "محفظتي", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
         "تخطي", "شراء", "عرض", "إلغاء", "إغلاق", "موافق", "تم", "التالي",
@@ -49,7 +51,7 @@ object LocalUiLearningStore {
         val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
         if (age < 0 || age > MAX_SNAPSHOT_AGE_MS) return false
         val markers = sanitize(YaahlanAccessibilityService.latestSafeUiMarkers)
-        if (markers.isEmpty()) return false
+        if (markers.isEmpty() || markers.none { it !in navigationOnlyLabels }) return false
 
         val key = signature(markers)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

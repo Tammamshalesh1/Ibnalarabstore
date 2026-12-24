@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
-const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder } = require("./yaahlan-direct-service.cjs");
+const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isYaahlanUserNotFoundMessage } = require("./yaahlan-direct-service.cjs");
 
 function createYaahlanPhoneOrderHandler(deps) {
   const { db, admin, pricingCorePromise, decimalMathPromise, planWalletReservation, convertWalletCurrencyAmount, sendEventNotification, escapeHtml } = deps;
@@ -336,6 +336,12 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     if (req.body?.merchantBalanceAfter != null &&
         (!Number.isSafeInteger(merchantBalanceAfter) || merchantBalanceAfter < 0)) {
       return res.status(400).json({ ok: false, error: "رصيد الماس المتبقي المرسل من الهاتف غير صالح." });
+    }
+    if (outcome === "rejected" && !isYaahlanUserNotFoundMessage(detail)) {
+      return res.status(400).json({
+        ok: false,
+        error: "لا يُرفض طلب ياأهلان إلا عند ظهور رسالة not found الصريحة الخاصة بمعرّف المستخدم."
+      });
     }
     if (outcome === "completed") {
       const imageBase64 = String(proof?.imageBase64 || "");

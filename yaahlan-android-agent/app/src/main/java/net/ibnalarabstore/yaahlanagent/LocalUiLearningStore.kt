@@ -98,13 +98,15 @@ object LocalUiLearningStore {
         }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val exact = readRecord(prefs.getString(signature(markers), null))
-        val record = if (exact.optBoolean("userConfirmed", false)) exact
-            else findConfidentMatch(prefs, markers)?.record ?: exact
+        val exactConfirmed = exact.optBoolean("userConfirmed", false)
+        val fuzzyMatch = if (exactConfirmed) null else findConfidentMatch(prefs, markers)
+        val record = if (exactConfirmed) exact else fuzzyMatch?.record ?: exact
         val category = record.optString("category")
         return if (category.isNotBlank() && record.optBoolean("userConfirmed", false)) {
             val corrections = record.optInt("correctionCount", 0)
             val correctionNote = if (corrections > 0) " — تم تصحيحها $corrections مرة مع الاحتفاظ بالتعلم السابق." else ""
-            "التعلّم المحلي: هذه الواجهة عُلّمت منك باسم «$category» — ثقة 100٪$correctionNote"
+            val matchNote = if (exactConfirmed) "تطابق دقيق" else "تشابه واجهة ${((fuzzyMatch?.score ?: 0.0) * 100).toInt()}٪"
+            "التعلّم المحلي: «$category» — $matchNote$correctionNote"
         } else {
             val confidence = (record.optDouble("confidence", 0.0) * 100).toInt()
             "التعلّم المحلي: رصد ${markers.joinToString("، ")} — ثقة ملاحظة $confidence٪؛ لم يعتمد المستخدم تصنيفها بعد."
@@ -140,12 +142,12 @@ object LocalUiLearningStore {
 
             val variants = mutableListOf<Set<String>>()
             val primary = record.optJSONArray("markers") ?: JSONArray()
-            variants.add((0 until primary.length()).mapNotNull { primary.optString(it).takeIf(String::isNotBlank) }
+            variants.add((0 until primary.length()).mapNotNull { primary.optString(it).takeIf { value -> value.isNotBlank() } }
                 .filter { it !in navigationOnlyLabels }.toSet())
             val savedVariants = record.optJSONArray("observedVariants") ?: JSONArray()
             for (index in 0 until savedVariants.length()) {
                 val array = savedVariants.optJSONArray(index) ?: continue
-                variants.add((0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+                variants.add((0 until array.length()).mapNotNull { array.optString(it).takeIf { value -> value.isNotBlank() } }
                     .filter { it !in navigationOnlyLabels }.toSet())
             }
 
@@ -175,11 +177,10 @@ object LocalUiLearningStore {
             val existing = variants.optJSONArray(index) ?: return@any false
             (0 until existing.length()).map { existing.optString(it) }.joinToString("|") == candidateKey
         }
-        if (!alreadyStored && markers.joinToString("|") !=
-            (0 until (record.optJSONArray("markers") ?: JSONArray()).length())
-                .map { (record.optJSONArray("markers") ?: JSONArray()).optString(it) }.joinToString("|")
-        ) {
-            if (variants.length() < 20) variants.put(candidate)
+        val primary = record.optJSONArray("markers") ?: JSONArray()
+        val primaryKey = (0 until primary.length()).map { primary.optString(it) }.joinToString("|")
+        if (!alreadyStored && candidateKey != primaryKey && variants.length() < 20) {
+            variants.put(candidate)
             record.put("observedVariants", variants)
         }
     }

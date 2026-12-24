@@ -314,6 +314,29 @@ test("recognizes more explicit game content and provider lira denominations with
   }
 });
 
+test("recognizes additional live-audit product denominations without confusing them with order quantity", () => {
+  const examples = [
+    [{ product_type: "package", name: "₺ Türk Telekom 1000", category_name: "Türk Telekom TL", qty_values: null },
+      { type: "stored_value_card", denomination: 1000, denominationCurrency: "TRY", source: "provider-label-and-lira-denomination" }],
+    [{ product_type: "package", name: "+84 فيتنام", category_name: "ارقام واتساب التكويد المباشر", qty_values: null },
+      { type: "country_phone_number", countryCode: "+84", source: "phone-service-label-and-calling-code" }],
+    [{ product_type: "package", name: "Free Fire 1080", category_name: "Free Fire", qty_values: null },
+      { type: "game_currency_bundle", denomination: 1080, unit: "diamonds", source: "free-fire-category-denomination" }],
+    [{ product_type: "package", name: "HONOR 1353 COIN", category_name: "HONOR OF KINGS", qty_values: null },
+      { type: "game_currency_bundle", denomination: 1353, unit: "coins", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "UN DAWN 50 RC", category_name: "UN DAWN", qty_values: null },
+      { type: "game_currency_bundle", denomination: 50, unit: "RC", source: "explicit-game-product-label" }],
+    [{ product_type: "package", name: "Turkish iTunes 25 code", category_name: "Turkish iTunes codes", qty_values: null },
+      { type: "gift_card", denomination: 25, denominationCurrency: "TRY", brand: "iTunes", source: "turkish-gift-card-label-and-denomination" }],
+    [{ product_type: "package", name: "google code 25 Turkish", category_name: "Turkish Google codes", qty_values: null },
+      { type: "gift_card", denomination: 25, denominationCurrency: "TRY", brand: "Google Play", source: "turkish-gift-card-label-and-denomination" }]
+  ];
+  for (const [product, expected] of examples) {
+    assert.deepEqual(classifySupplierDenomination(product), expected, product.name);
+    assert.equal(classifySupplierQuantity(product).classification, "package-quantity-unknown", product.name);
+  }
+});
+
 test("does not treat amount product labels without explicit named quantities as fixed bundles", () => {
   for (const name of ["Red Accelerator", "Blue Accelerator", "Black Accelerator"]) {
     assert.equal(classifySupplierQuantity({

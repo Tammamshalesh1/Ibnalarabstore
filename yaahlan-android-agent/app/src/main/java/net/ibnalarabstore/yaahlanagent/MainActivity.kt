@@ -138,12 +138,8 @@ class MainActivity : Activity() {
         }
         root.addView(learningSummary)
         root.addView(Button(this).apply {
-            text = "تعليم الواجهة الحالية"
+            text = "تعليم أو تصحيح الواجهة الحالية"
             setOnClickListener { showUiLearningChoices() }
-        })
-        root.addView(Button(this).apply {
-            text = "مسح التعلم المحلي"
-            setOnClickListener { confirmClearUiLearning() }
         })
         root.addView(ocrSummary)
 
@@ -242,7 +238,7 @@ class MainActivity : Activity() {
             "نافذة غير معروفة — توقف دون تفاعل"
         )
         AlertDialog.Builder(this)
-            .setTitle("ما نوع الواجهة التي كنت تعرضها في ياهلا شات؟")
+            .setTitle("ما التصنيف الصحيح لهذه الواجهة؟")
             .setItems(categories) { _, which ->
                 val saved = LocalUiLearningStore.teachCurrentScreen(this, categories[which])
                 if (saved) {
@@ -251,19 +247,6 @@ class MainActivity : Activity() {
                 } else {
                     status.text = "لم تُحفظ الواجهة: افتح الشاشة المطلوبة في ياهلا شات ثم ارجع مباشرةً وعلّمها خلال دقيقتين."
                 }
-            }
-            .setNegativeButton("إلغاء", null)
-            .show()
-    }
-
-    private fun confirmClearUiLearning() {
-        AlertDialog.Builder(this)
-            .setTitle("مسح التعلم المحلي؟")
-            .setMessage("سيتم حذف بصمات الواجهات والتصنيفات التي تعلمها الوكيل من هذا الهاتف فقط. لن يتأثر رمز الاتصال أو طلبات المتجر.")
-            .setPositiveButton("مسح التعلم") { _, _ ->
-                LocalUiLearningStore.clearAll(this)
-                learningSummary.text = LocalUiLearningStore.currentSummary(this)
-                status.text = "تم مسح بيانات التعلم المحلي من هذا الهاتف."
             }
             .setNegativeButton("إلغاء", null)
             .show()

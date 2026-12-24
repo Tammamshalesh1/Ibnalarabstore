@@ -5,6 +5,9 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.app.NotificationManager
+import android.net.ConnectivityManager
+import android.net.Uri
+import android.os.PowerManager
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
@@ -73,6 +76,18 @@ class MainActivity : Activity() {
                 monitorStatus.text = "تم طلب إيقاف المراقبة."
                 status.text = "المراقبة متوقفة."
             }
+        })
+        root.addView(Button(this).apply {
+            text = "السماح بالعمل دون تحسين البطارية"
+            setOnClickListener { requestBatteryExemption() }
+        })
+        root.addView(Button(this).apply {
+            text = "السماح باستخدام بيانات الخلفية"
+            setOnClickListener { openBackgroundDataSettings() }
+        })
+        root.addView(Button(this).apply {
+            text = "إعدادات الخلفية والتشغيل التلقائي للهاتف"
+            setOnClickListener { openAppSystemSettings() }
         })
 
         root.addView(TextView(this).apply {
@@ -164,6 +179,52 @@ class MainActivity : Activity() {
         if (::learningSummary.isInitialized) {
             learningSummary.text = LocalUiLearningStore.currentSummary(this)
         }
+        if (::monitorStatus.isInitialized) {
+            monitorStatus.text = PhoneQueueMonitorService.lastStatus + "\\n" + backgroundPermissionSummary()
+        }
+    }
+
+    private fun backgroundPermissionSummary(): String {
+        val batteryAllowed = android.os.Build.VERSION.SDK_INT < 23 ||
+            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val dataStatus = getSystemService(ConnectivityManager::class.java).restrictBackgroundStatus
+        val dataText = when (dataStatus) {
+            ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED -> "توفير البيانات غير مفعّل"
+            ConnectivityManager.RESTRICT_BACKGROUND_STATUS_WHITELISTED -> "التطبيق مسموح له ببيانات الخلفية أثناء توفير البيانات"
+            ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> "توفير البيانات مفعّل؛ راجع السماح غير المقيّد للتطبيق"
+            else -> "حالة بيانات الخلفية غير معروفة"
+        }
+        return "استثناء تحسين البطارية: " + if (batteryAllowed) "مسموح" else "غير ممنوح" +
+            "\\n$dataText"
+    }
+
+    private fun requestBatteryExemption() {
+        if (android.os.Build.VERSION.SDK_INT < 23 ||
+            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        ) {
+            status.text = "استثناء تحسين البطارية ممنوح بالفعل أو غير مطلوب على هذا الإصدار."
+            return
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                .setData(Uri.parse("package:$packageName")))
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    private fun openBackgroundDataSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS)
+                .setData(Uri.parse("package:$packageName")))
+        } catch (_: Exception) {
+            openAppSystemSettings()
+        }
+    }
+
+    private fun openAppSystemSettings() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData(Uri.parse("package:$packageName")))
     }
 
     private fun showUiLearningChoices() {

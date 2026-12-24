@@ -240,9 +240,10 @@
     "5266",
     "3216",
     "1918",
-    "1948"
+    "1948",
+    "1884"
   ],
-  "updatedAt": "2026-12-24T20:13:44.046Z",
+  "updatedAt": "2026-12-24T20:13:49.538Z",
   "products": [
     {
       "id": "5421",
@@ -12515,29 +12516,6 @@
       ],
       "qtyValues": null,
       "customerPrice": 54341.923014224994,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1884",
-      "providerProductId": "1884",
-      "name": "YAHALA",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "2.660764646925",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ 'ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "100000"
-      },
-      "customerPrice": 2.660764646925,
       "profitPercent": 0,
       "pricePending": false
     },

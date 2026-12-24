@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">وسيط ياأهلان</string>
-    <string name="accessibility_description">يراقب شاشة تطبيق ياأهلان المحدد لاكتشاف حالة شاشة التحويل وقراءة النص محلياً.</string>
+    <string name="accessibility_description">يراقب شاشة تطبيق ياأهلان المحدد ويقرأ النص محلياً، ويمكنه التقاط دليل مقصوص فقط بعد ظهور نجاح واضح ومعرّف العميل والكمية معاً.</string>
 </resources>

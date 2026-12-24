@@ -355,8 +355,8 @@ function classifySupplierDenomination(product) {
   }
 
   // Explicit game top-up dollar values describe the product, not supplier price currency.
-  if (/age\\s*of\\s*legends/i.test(context)) {
-    const topupValue = name.match(/(\\d+(?:[,.]\\d+)?)\\s*\\$/);
+  if (/age\s*of\s*legends/i.test(context)) {
+    const topupValue = name.match(/(\d+(?:[,.]\d+)?)\s*\$/);
     if (topupValue) return {
       type: "game_topup_value",
       denomination: Number(topupValue[1].replace(",", ".")),
@@ -366,9 +366,9 @@ function classifySupplierDenomination(product) {
   }
 
   // Explicit in-game units are product content, never order quantity.
-  const gameContext = /farlight|delta\\s*force|pubg|8\\s*ball|yalla\\s*ludo|ludo|arena\\s*breakout|age\\s*of\\s*legends|brawl\\s*star|clash\\s*(?:royale|of\\s*clans)|blood\\s*strike|king\\s*of\\s*avalon|honor\\s*of\\s*kings|un\\s*dawn|undawn|jawaker|fc\\s*mobile/i.test(context);
-  const gameBundleParts = name.match(/(\\d+(?:[,.]\\d+)?)\\s*\\+\\s*(\\d+(?:[,.]\\d+)?)\\s*(?:[a-z\\s]{0,20})?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\\b/i);
-  const gameUnit = name.match(/(\\d+(?:[,.]\\d+)?)\\s*(?:TR\\s*)?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\\b/i);
+  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|yalla\s*ludo|ludo|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)|blood\s*strike|king\s*of\s*avalon|honor\s*of\s*kings|un\s*dawn|undawn|jawaker|fc\s*mobile/i.test(context);
+  const gameBundleParts = name.match(/(\d+(?:[,.]\d+)?)\s*\+\s*(\d+(?:[,.]\d+)?)\s*(?:[a-z\s]{0,20})?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\b/i);
+  const gameUnit = name.match(/(\d+(?:[,.]\d+)?)\s*(?:TR\s*)?(diamonds?|gems?|coins?|cash|gold|UC|CP|RC|jewels?|points?|tokens?)\b/i);
   if (gameContext && gameBundleParts) {
     const components = [Number(gameBundleParts[1].replace(",", ".")), Number(gameBundleParts[2].replace(",", "."))];
     const rawUnit = gameBundleParts[3].toLowerCase();

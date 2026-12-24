@@ -683,24 +683,39 @@ export default function App() {
       setWalletDepositRates({ usdFrom: Number(data.usdFrom) > 0 ? Number(data.usdFrom) : 164, usdToTry: Number(data.usdToTry) > 0 ? Number(data.usdToTry) : 8190, sypFrom: Number(data.sypFrom) > 0 ? Number(data.sypFrom) : 30000, sypToTry: Number(data.sypToTry) > 0 ? Number(data.sypToTry) : 9080 });
     }).catch(e => console.warn("Wallet deposit rates load failed:", e.message));
   }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
-  // Keep the public daily achievements synchronized across all open customer/admin pages.
+  // Render streams the public daily achievements so each browser avoids its own Firestore listener.
   useEffect(() => {
     if (!maintenanceChecked || (maintenanceStatus.active && profile?.role !== "admin")) return;
-    const stop = onSnapshot(doc(db, "publicStats", "daily"), snap => {
-      const data = snap.exists() ? snap.data() : {};
-      setDailyCounters({
-        dateKey: String(data.dateKey || ""),
-        deposits: Number(data.deposits || 0),
-        shipments: Number(data.shipments || 0),
-        depositAmountTry: Number(data.depositAmountTry || 0),
-        shipmentAmounts: {
-          TRY: Number(data.shipmentAmounts?.TRY || 0),
-          USD: Number(data.shipmentAmounts?.USD || 0),
-          SYP: Number(data.shipmentAmounts?.SYP || 0)
-        }
-      });
-    }, error => console.warn("تعذر متابعة تحديثات إنجازات اليوم:", error.message));
-    return stop;
+    const stream = new EventSource("https://ibnalarabstore-telegram.onrender.com/api/public-stats/daily/stream");
+    const handleDailyStats = (event: MessageEvent<string>) => {
+      try {
+        const data = JSON.parse(event.data) as {
+          dateKey?: string;
+          deposits?: number;
+          shipments?: number;
+          depositAmountTry?: number;
+          shipmentAmounts?: { TRY?: number; USD?: number; SYP?: number };
+        };
+        setDailyCounters({
+          dateKey: String(data.dateKey || ""),
+          deposits: Number(data.deposits || 0),
+          shipments: Number(data.shipments || 0),
+          depositAmountTry: Number(data.depositAmountTry || 0),
+          shipmentAmounts: {
+            TRY: Number(data.shipmentAmounts?.TRY || 0),
+            USD: Number(data.shipmentAmounts?.USD || 0),
+            SYP: Number(data.shipmentAmounts?.SYP || 0)
+          }
+        });
+      } catch (error) {
+        console.warn("Daily achievements stream payload failed:", error);
+      }
+    };
+    stream.addEventListener("daily-stats", handleDailyStats as EventListener);
+    return () => {
+      stream.removeEventListener("daily-stats", handleDailyStats as EventListener);
+      stream.close();
+    };
   }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
   useEffect(() => {
     if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return;

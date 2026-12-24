@@ -19,6 +19,7 @@ const { Input } = require("telegraf");
 const admin = require("firebase-admin");
 const { createSendPushToAll } = require("./push-notification-core.cjs");
 const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
+const { createPublicStatsStream } = require("./public-stats-stream.cjs");
 const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel, publishFacebookPageVideo, publishFacebookPagePhotoStory, publishFacebookPageVideoStory } = require("./facebook-page.cjs");
 const { normalizeFacebookReelVideo } = require("./facebook-reel-video.cjs");
@@ -57,6 +58,10 @@ const sendPushToAll = createSendPushToAll({ db, admin });
 const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+
+// One server-side Firestore listener feeds all public daily-stats SSE clients.
+const publicStatsStream = createPublicStatsStream({ db, logger: console });
+publicStatsStream.start();
 
 // Supplier account data is cached in Render memory. Webhook payloads are signals only;
 // every displayed balance is re-read from the supplier's authenticated profile API.
@@ -381,6 +386,10 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
 });
 
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
+
+app.get("/api/public-stats/daily/stream", (req, res) =>
+  publicStatsStream.handle(req, res, STORE_ORIGIN)
+);
 const storeAdminReadLimits = new Map();
 
 const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null, generation: 0 };

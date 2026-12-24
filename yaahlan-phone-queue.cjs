@@ -503,9 +503,12 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         const balanceMessage = "✅ <b>اكتمل شحن ياأهلان</b>\nرقم الطلب: <b>" +
           escapeHtml(applied.displayId || orderId) +
           "</b>\nالرصيد المتبقي في حساب الوكيل: <b>" + escapeHtml(remaining) + "</b>";
-        await sendEventNotification("yaahlan-phone-balance-" + orderId, balanceMessage).catch(err =>
-          console.warn("Yaahlan remaining diamond balance Telegram notification failed:", err.code || err.message)
-        );
+        try {
+          await sendEventNotification("yaahlan-phone-balance-" + orderId, balanceMessage);
+        } catch (err) {
+          console.warn("Yaahlan remaining diamond balance Telegram notification failed:", err.code || err.message);
+          throw err;
+        }
       }
       return res.status(200).json({ ok: true, ...applied });
     } catch (err) {

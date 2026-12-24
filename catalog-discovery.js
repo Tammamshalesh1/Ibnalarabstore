@@ -305,7 +305,13 @@ function classifySupplierDenomination(product) {
   const countryMatch = countryCodes.find(item => item.pattern.test(name));
   const phoneContext = /number|numbers|gmail|whatsapp|telegram|رقم|ارقام|تلجرام|تليجرام|واتساب/i.test(context);
   if (numericCode && countryMatch && numericCode === countryMatch.code) {
-    return { type: "country_phone_number", country: countryMatch.country, countryCode: "+" + numericCode, source: "country-label-and-calling-code" };
+    const whatsappOnlyCategory = /^tiktok numbers$/i.test(category.trim());
+    return {
+      type: "country_phone_number",
+      country: countryMatch.country,
+      countryCode: "+" + numericCode,
+      ...(whatsappOnlyCategory ? { platform: "WhatsApp", source: "user-confirmed-whatsapp-number-category" } : { source: "country-label-and-calling-code" })
+    };
   }
   if (numericCode && !countryMatch && phoneContext) {
     return { type: "country_phone_number", countryCode: "+" + numericCode, source: "phone-service-label-and-calling-code" };

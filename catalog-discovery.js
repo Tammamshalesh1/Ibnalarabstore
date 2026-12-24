@@ -354,6 +354,17 @@ function classifySupplierDenomination(product) {
     if (diamonds) return { type: "virtual_currency_bundle", denomination: Number(diamonds[1]), unit: "diamonds", source: "product-label" };
   }
 
+  // TikTok coin amounts are explicit virtual-currency content, not order quantity.
+  if (/tiktok/i.test(context)) {
+    const coins = name.match(/(\\d+(?:[,.]\\d+)?)\\s*coins?\\b/i);
+    if (coins) return {
+      type: "virtual_currency_bundle",
+      denomination: Number(coins[1].replace(",", ".")),
+      unit: "coins",
+      source: "explicit-tiktok-coin-label"
+    };
+  }
+
   // Explicit game top-up dollar values describe the product, not supplier price currency.
   if (/age\s*of\s*legends/i.test(context)) {
     const topupValue = name.match(/(\d+(?:[,.]\d+)?)\s*\$/);

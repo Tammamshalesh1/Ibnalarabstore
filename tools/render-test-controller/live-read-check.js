@@ -149,8 +149,8 @@ function summarize(path, data) {
       // Never divide by a leading name number: it may be product denomination, not order quantity.
       return { value: raw, basis: 'unit-price-from-amount-schema', namedQuantity: null };
     }
-    if (row.product_type === 'package' && Number.isFinite(namedQuantity) && namedQuantity > 0) {
-      return { value: raw, basis: 'fixed-package-total', namedQuantity };
+    if (classification.classification === 'fixed-package') {
+      return { value: raw, basis: 'fixed-package-total', namedQuantity: classification.quantity };
     }
     return null;
   }

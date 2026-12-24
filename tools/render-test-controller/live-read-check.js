@@ -164,10 +164,11 @@ function summarize(path, data) {
   }
   const currencyPairCandidates = [];
   const serviceGroups = new Map();
-  function serviceStem(row) {
+  function serviceStem(row, preserveLeadingNumber = false) {
     const rawName = String(row.name ?? '').normalize('NFKC').toLowerCase().trim();
     if (!rawName || rawName === 'null' || rawName === 'undefined') return '';
-    return rawName.replace(/^\s*[\d,.]+\s*/, '').replace(/\s+/g, ' ').replace(/[|–—-]+/g, ' ').trim();
+    const withoutLeadingNumber = preserveLeadingNumber ? rawName : rawName.replace(/^\s*[\d,.]+\s*/, '');
+    return withoutLeadingNumber.replace(/\s+/g, ' ').replace(/[|–—-]+/g, ' ').trim();
   }
   function quantitySignature(row) {
     const classification = classifySupplierQuantity(row);
@@ -195,11 +196,13 @@ function summarize(path, data) {
   }
   function withinRatio(ratio, min, max) { return ratio >= min && ratio <= max; }
   for (const row of rows) {
-    const stem = serviceStem(row);
+    const classification = classifySupplierQuantity(row);
+    // For open-amount products, a leading number may be a content denomination,
+    // so only compare products with the same full normalized name.
+    const stem = serviceStem(row, classification.classification === 'open-amount');
     const price = comparisonPrice(row);
     if (!stem || !price || !Number.isFinite(price.value) || price.value <= 0 || !row.name || String(row.name).trim().toLowerCase() === 'null') continue;
     const quantity = quantitySignature(row);
-    const classification = classifySupplierQuantity(row);
     const groupingQuantity = classification.classification === 'open-amount' ? 'open-amount-comparison' : quantity;
     const key = JSON.stringify([stem, groupingQuantity, price.basis]);
     if (!serviceGroups.has(key)) serviceGroups.set(key, []);

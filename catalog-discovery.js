@@ -276,7 +276,7 @@ function classifySupplierDenomination(product) {
   // Their currency is deliberately left unspecified until the live comparisons resolve it.
   const rechargeOperator = /syriatel|سيريتل/i.test(context) ? "Syriatel"
     : /\bmtn\b/i.test(context) ? "MTN" : null;
-  if (rechargeOperator && /باقة|recharge|top.?up|تحويل مباشر/i.test(context)) {
+  if (rechargeOperator && (/باقة|recharge|top.?up|تحويل مباشر/i.test(context) || /^(?:syriatel|mtn)$/.test(category))) {
     const rechargeAmount = name.match(/[0-9٠-٩۰-۹]{2,7}/);
     const amount = rechargeAmount ? supplierQuantityNumber(rechargeAmount[0]) : null;
     if (amount !== null && amount > 0) {

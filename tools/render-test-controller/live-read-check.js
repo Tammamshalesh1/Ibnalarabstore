@@ -1,5 +1,5 @@
 'use strict';
-const { classifyTurkcellLineType } = require('../../catalog-discovery');
+const { classifyTurkcellLineType, assessTurkcellFirsatPriceLadder } = require('../../catalog-discovery');
 const token = process.env.ALAYHAMCELL_API_TOKEN;
 if (!token) { console.error('ALAYHAMCELL_API_TOKEN is missing'); process.exit(2); }
 const base = 'https://api.alayhamcell.net/client/api/';
@@ -110,7 +110,7 @@ function auditCatalog(rows) {
     counts[key] = (counts[key] || 0) + 1;
     return counts;
   }, {});
-  const turkcellFirsatProducts = turkcellProducts.filter(product =>
+  const turkcellFirsatPriceLadderCandidates = assessTurkcellFirsatPriceLadder(turkcellProducts);\n  const turkcellFirsatProducts = turkcellProducts.filter(product =>
     /f[ıi]rsat/i.test([product.name, product.category_name, product.description].filter(Boolean).join(' '))
   );
   return {
@@ -118,7 +118,7 @@ function auditCatalog(rows) {
     focusProducts,
     turkcellProductCount: turkcellProducts.length,
     turkcellLineTypeCounts,
-    turkcellFirsatProductCount: turkcellFirsatProducts.length,
+    turkcellFirsatProductCount: turkcellFirsatProducts.length,\n    turkcellFirsatPriceLadderCandidates,
     turkcellFirsatProducts,
     turkcellProducts,
     pricedProductCount: priced,

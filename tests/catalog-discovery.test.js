@@ -515,6 +515,37 @@ test("classifies the user's confirmed IPTV day and month product labels", () => 
 });
 
 
+test("recognizes Arabic Turkcell invoice and prepaid labels without false positives", () => {
+  const prepaidLabels = [
+    "بدون فاتورة",
+    "بلا فاتورة",
+    "من دون فاتورة",
+    "بدون الفاتورة",
+    "مسبق الدفع",
+    "مسبقة الدفع",
+    "دفع مسبق",
+    "مدفوع مسبقاً",
+    "غير مفوتر"
+  ];
+  for (const label of prepaidLabels) {
+    const result = classifyTurkcellLineType({ name: `باقة تركسل ${label} 10GB` });
+    assert.equal(result.lineType, "faturasiz", label);
+    assert.equal(result.status, "confirmed", label);
+  }
+
+  for (const label of ["فاتورة", "على الفاتورة", "مفوتر", "مفوتره"]) {
+    const result = classifyTurkcellLineType({ name: `باقة تركسل ${label} 10GB` });
+    assert.equal(result.lineType, "faturali", label);
+    assert.equal(result.status, "confirmed", label);
+  }
+
+  for (const name of ["اسم الخدمة", "Turkcell 5GB", "باقة إنترنت 10GB"]) {
+    const result = classifyTurkcellLineType({ name });
+    assert.equal(result.lineType, "unknown", name);
+    assert.equal(result.status, "unknown", name);
+  }
+});
+
 test("classifies Turkcell Fırsat offers as probably prepaid, but respects explicit line eligibility", () => {
   assert.deepEqual(classifyTurkcellLineType({
     name: "Fırsat 5 GB",

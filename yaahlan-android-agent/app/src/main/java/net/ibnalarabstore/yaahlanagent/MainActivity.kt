@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -105,7 +106,8 @@ class MainActivity : Activity() {
             textSize = 13f
         })
 
-        setContentView(root)
+        val scroll = ScrollView(this).apply { addView(root) }
+        setContentView(scroll)
         refreshStatus()
     }
 
@@ -165,13 +167,17 @@ class MainActivity : Activity() {
 
     private fun runQueueRead(token: String, onSuccess: (List<PendingPhoneOrder>) -> Unit) {
         status.text = "جارٍ الاتصال بالخادم عبر HTTPS..."
+        queueSummary.text = "جارٍ تحديث قائمة الطلبات..."
         Thread {
             try {
                 val orders = PhoneAgentApi.readPendingOrders(token)
                 runOnUiThread { onSuccess(orders) }
             } catch (error: Exception) {
                 val message = error.message?.take(180) ?: "تعذر الاتصال بالخادم."
-                runOnUiThread { status.text = "فشل الاتصال: $message" }
+                runOnUiThread {
+                    status.text = "فشل الاتصال: $message"
+                    queueSummary.text = "تعذر تحديث الطلبات؛ البيانات السابقة غير معروضة."
+                }
             }
         }.start()
     }

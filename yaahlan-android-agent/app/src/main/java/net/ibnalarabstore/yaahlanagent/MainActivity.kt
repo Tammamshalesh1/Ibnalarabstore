@@ -1,6 +1,7 @@
 package net.ibnalarabstore.yaahlanagent
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -22,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var tokenInput: EditText
     private lateinit var queueSummary: TextView
     private lateinit var monitorStatus: TextView
+    private lateinit var learningSummary: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,6 +115,15 @@ class MainActivity : Activity() {
             setPadding(0, 12, 0, 0)
         }
         root.addView(screenSummary)
+        learningSummary = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, 12, 0, 0)
+        }
+        root.addView(learningSummary)
+        root.addView(Button(this).apply {
+            text = "تعليم الواجهة الحالية"
+            setOnClickListener { showUiLearningChoices() }
+        })
         root.addView(ocrSummary)
 
         root.addView(Button(this).apply {
@@ -148,6 +159,35 @@ class MainActivity : Activity() {
         if (::monitorStatus.isInitialized) {
             monitorStatus.text = PhoneQueueMonitorService.lastStatus
         }
+        if (::learningSummary.isInitialized) {
+            learningSummary.text = LocalUiLearningStore.currentSummary(this)
+        }
+    }
+
+    private fun showUiLearningChoices() {
+        val categories = arrayOf(
+            "شاشة أنا",
+            "شاشة محفظتي",
+            "شاشة المساعد",
+            "شاشة تحويل",
+            "إعلان البداية — تخطي بعد التحقق فقط",
+            "المهمة اليومية",
+            "عرض أو شراء — تجاهل",
+            "نافذة غير معروفة — توقف دون تفاعل"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("ما نوع الواجهة التي كنت تعرضها في ياهلا شات؟")
+            .setItems(categories) { _, which ->
+                val saved = LocalUiLearningStore.teachCurrentScreen(this, categories[which])
+                if (saved) {
+                    status.text = "تم حفظ التصنيف محلياً. لن ينفذ الوكيل أي ضغط أو إجراء بناءً على هذا التعلم وحده."
+                    refreshStatus()
+                } else {
+                    status.text = "لم تُحفظ الواجهة: افتح الشاشة المطلوبة في ياهلا شات ثم ارجع مباشرةً وعلّمها خلال دقيقتين."
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun requestAndStartQueueMonitoring() {

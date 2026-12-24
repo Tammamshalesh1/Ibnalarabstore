@@ -635,7 +635,10 @@ export default function App() {
   const [directMessageUsers, setDirectMessageUsers] = useState<Profile[]>([]);
   const [directMessageUserId, setDirectMessageUserId] = useState("");
   const [directMessageUsersLoading, setDirectMessageUsersLoading] = useState(false);
-  const [dailyCounters, setDailyCounters] = useState({ dateKey: "", deposits: 0, shipments: 0 });
+  const [dailyCounters, setDailyCounters] = useState({
+    dateKey: "", deposits: 0, shipments: 0, depositAmountTry: 0,
+    shipmentAmounts: { TRY: 0, USD: 0, SYP: 0 }
+  });
   const [storeGreeting, setStoreGreeting] = useState("");
   const [istanbulToday, setIstanbulToday] = useState(() => istanbulDayKey());
 
@@ -681,7 +684,17 @@ export default function App() {
     }).catch(e => console.warn("Wallet deposit rates load failed:", e.message));
     getDoc(doc(db, "publicStats", "daily")).then(snap => {
       const data = snap.exists() ? snap.data() : {};
-      setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
+      setDailyCounters({
+        dateKey: String(data.dateKey || ""),
+        deposits: Number(data.deposits || 0),
+        shipments: Number(data.shipments || 0),
+        depositAmountTry: Number(data.depositAmountTry || 0),
+        shipmentAmounts: {
+          TRY: Number(data.shipmentAmounts?.TRY || 0),
+          USD: Number(data.shipmentAmounts?.USD || 0),
+          SYP: Number(data.shipmentAmounts?.SYP || 0)
+        }
+      });
     }).catch(e => console.warn("تعذر تحميل العدادات العامة:", e.message));
   }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
   useEffect(() => {
@@ -2082,10 +2095,22 @@ export default function App() {
             });
             const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
             const sameDay = previousStats.dateKey === istanbulDayKey();
+            const previousShipmentAmounts = sameDay ? (previousStats.shipmentAmounts || {}) : {};
+            const shipmentAmounts = {
+              TRY: Number(previousShipmentAmounts.TRY || 0),
+              USD: Number(previousShipmentAmounts.USD || 0),
+              SYP: Number(previousShipmentAmounts.SYP || 0)
+            };
+            const shipmentCurrency = String(order.currency || "");
+            if (Object.prototype.hasOwnProperty.call(shipmentAmounts, shipmentCurrency)) {
+              shipmentAmounts[shipmentCurrency] += Number(settlement.capturedAmount || 0);
+            }
             tx.set(statsRef, {
               dateKey: istanbulDayKey(),
               deposits: sameDay ? Number(previousStats.deposits || 0) : 0,
-              shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1
+              depositAmountTry: sameDay ? Number(previousStats.depositAmountTry || 0) : 0,
+              shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1,
+              shipmentAmounts
             });
           }
           tx.update(orderRef, {
@@ -2126,7 +2151,7 @@ export default function App() {
   return <main className={"shell " + (desktopLayout ? "layout-desktop" : "layout-mobile")}>
     <header><div className="mark">I</div><div className="brand-copy"><h1 className="store-brand-title">متجر ابن العرب ستور | İbnalarabStore</h1></div>{user && isAdminStorefront && <button type="button" className="secondary small admin-store-return" onClick={() => {setAdminTab("home");setCustomerPage("home");setActiveCategory("");setSelected("");setOrderModalOpen(false);setMenuOpen(false);}}>↩ الإدارة</button>}{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
     <div className="shipping-agent-logo"><img src="/ibn-alarab-shipping-logo.webp" alt="وكيل شحن IBN-ALARAB" /></div>
-    <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.deposits.toLocaleString("ar") : "٠"}</strong><small>عملية إيداع معتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.shipments.toLocaleString("ar") : "٠"}</strong><small>عملية شحن مكتملة</small></div></article></div></section>
+    <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{money(dailyCounters.dateKey === istanbulToday ? dailyCounters.depositAmountTry : 0, "TRY")}</strong><small>إجمالي مبالغ الإيداعات المعتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{(dailyCounters.dateKey === istanbulToday ? (["TRY", "USD", "SYP"] as const).filter(currency => Number(dailyCounters.shipmentAmounts[currency] || 0) > 0).map(currency => money(dailyCounters.shipmentAmounts[currency], currency)).join(" · ") : "") || money(0, "TRY")}</strong><small>قيمة طلبات الشحن المكتملة</small></div></article></div></section>
     <div className="shipping-marquee" role="region" aria-label="إعلان التواصل والطلب"><div className="shipping-marquee-track"><span>وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">+905366303897</a></span><span aria-hidden="true">وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" tabIndex={-1} aria-hidden="true">+905366303897</a></span></div></div>
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{isAdminDashboard && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="side-menu-greeting">مرحبا بك يا {[profile?.customerName, profile?.surname].map(value => String(value || "").trim()).filter(Boolean).join(" ") || profile?.displayName || user?.email?.split("@")[0] || "عميلنا"} في متجر ابن العرب ستور | İbnalarabStore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) && !isAdminStorefront ? <>

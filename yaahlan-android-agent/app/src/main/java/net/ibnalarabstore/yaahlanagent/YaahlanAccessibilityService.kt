@@ -115,8 +115,13 @@ class YaahlanAccessibilityService : AccessibilityService() {
     fun captureSuccessfulTransferProof(
         targetUserId: String,
         diamonds: Long,
+        verifiedTransferSuccess: Boolean,
         callback: (ByteArray?, String?) -> Unit
     ) {
+        if (!verifiedTransferSuccess) {
+            callback(null, "لم يتم إثبات نجاح التحويل؛ لن تُلتقط صورة إثبات.")
+            return
+        }
         if (Build.VERSION.SDK_INT < 30) {
             callback(null, "يلزم Android 11 أو أحدث لالتقاط إثبات الشاشة.")
             return

@@ -46,14 +46,6 @@ object LocalUiLearningStore {
         prefs.edit().putString(key, record.toString()).apply()
     }
 
-    /** Removes all locally learned screen fingerprints and user-confirmed labels. */
-    @Synchronized
-    fun clearAll(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit()
-        lastObservedKey = null
-        lastObservedAt = 0L
-    }
-
     @Synchronized
     fun teachCurrentScreen(context: Context, category: String): Boolean {
         val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
@@ -65,6 +57,14 @@ object LocalUiLearningStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val record = readRecord(prefs.getString(key, null))
         record.put("markers", JSONArray(markers))
+        val previousCategory = record.optString("category")
+        if (record.optBoolean("userConfirmed", false) &&
+            previousCategory.isNotBlank() && previousCategory != category
+        ) {
+            record.put("previousCategory", previousCategory)
+            record.put("correctionCount", record.optInt("correctionCount", 0) + 1)
+            record.put("lastCorrectedAt", System.currentTimeMillis())
+        }
         record.put("category", category)
         record.put("userConfirmed", true)
         record.put("confidence", 1.0)

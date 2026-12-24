@@ -689,13 +689,22 @@ function isExcludedCarrierCategory(value) {
     /(?:تركسل|تركسيل|توركسل|توركسيل|تروكسل|تروكسيل|تركتليكوم|تركتيليكوم|تركتيلكوم|تركتليكم|توركتليكوم|توركتيلكوم|توركتليكم|توركتيليكوم|توركتيليكم|ترکسل|ترکسیل|ترکتيليکوم|تورکتيليکوم)/.test(arabic);
 }
 
+function isExcludedCarrierProduct(product) {
+  if (!product || typeof product !== "object") return false;
+  return [
+    product.category_name, product.categor_name, product.category, product.categoryName,
+    product.parent_category_name, product.parentCategoryName, product.parent_category, product.parentCategory,
+    product.name, product.title, product.product_name, product.nameAr, product.name_ar
+  ].some(value => isExcludedCarrierCategory(value));
+}
+
 function filterProductsToCategories(products, selectedCategories) {
   if (!Array.isArray(products) || !Array.isArray(selectedCategories)) return [];
   const allowed = new Set(selectedCategories.map(value => String(value ?? "").trim()).filter(Boolean));
   return products.filter(product => {
     const category = String(product?.category_name ?? product?.categor_name ?? product?.category ?? product?.categoryName ?? "").trim();
-    return category && !isExcludedCarrierCategory(category) && allowed.has(category);
+    return category && !isExcludedCarrierProduct(product) && allowed.has(category);
   });
 }
 
-module.exports = { assessTurkcellCatalogLineTypes, assessTurkcellFirsatPriceLadder, classifyTurkcellLineType, classifySupplierDenomination, extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories, isExcludedCarrierCategory };
+module.exports = { assessTurkcellCatalogLineTypes, assessTurkcellFirsatPriceLadder, classifyTurkcellLineType, classifySupplierDenomination, extractSupplierProductRows, normalizeSupplierAvailability, supplierProductId, canonicalDecimal, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, supplierQuantityRange, supplierNamedQuantity, supplierQuantityNumber, classifySupplierQuantity, compareSupplierQuantityBasis, filterProductsToCategories, isExcludedCarrierCategory, isExcludedCarrierProduct };

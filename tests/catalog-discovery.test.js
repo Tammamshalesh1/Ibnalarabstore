@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis, filterProductsToCategories, isExcludedCarrierCategory, classifyTurkcellLineType, assessTurkcellFirsatPriceLadder, assessTurkcellCatalogLineTypes } = require("../catalog-discovery");
+const { extractSupplierProductRows, normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, supplierProductId, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, classifySupplierQuantity, classifySupplierDenomination, compareSupplierQuantityBasis, filterProductsToCategories, isExcludedCarrierCategory, isExcludedCarrierProduct, classifyTurkcellLineType, assessTurkcellFirsatPriceLadder, assessTurkcellCatalogLineTypes } = require("../catalog-discovery");
 
 test("supplier availability is accepted only when explicitly confirmed", () => {
   for (const product of [{ available: true }, { available: 1 }, { available: "true" }, { available: "available" }, { status: "active" }]) {
@@ -653,4 +653,18 @@ test("category allowlist filtering always skips Turkcell and Türk Telekom secti
     { id: "5", category_name: "تطبيقات الدردشة" }
   ];
   assert.deepEqual(filterProductsToCategories(products, ["Games", "Turkcell Paket", "تركسل", "Türk Telekom", "تطبيقات الدردشة"]).map(p => p.id), ["1", "5"]);
+});
+
+test("excludes carrier products by product name even when supplier category is unrelated", () => {
+  const products = [
+    { id: "keep", name: "Game top-up", category_name: "Games" },
+    { id: "tc-name", name: "خط جديد تروكسل", category_name: "خدمات فودافون" },
+    { id: "tt-name", name: "Türk Telekom Wi-Fi", category_name: "Internet" },
+    { id: "tt-parent", name: "Other service", category_name: "Games", parent_category_name: "ترك تيليكوم" }
+  ];
+  assert.equal(isExcludedCarrierProduct(products[0]), false);
+  assert.equal(isExcludedCarrierProduct(products[1]), true);
+  assert.equal(isExcludedCarrierProduct(products[2]), true);
+  assert.equal(isExcludedCarrierProduct(products[3]), true);
+  assert.deepEqual(filterProductsToCategories(products, ["Games", "خدمات فودافون", "Internet"]).map(p => p.id), ["keep"]);
 });

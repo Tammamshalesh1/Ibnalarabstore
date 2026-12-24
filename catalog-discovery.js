@@ -328,6 +328,35 @@ function classifySupplierDenomination(product) {
     if (diamonds) return { type: "virtual_currency_bundle", denomination: Number(diamonds[1]), unit: "diamonds", source: "product-label" };
   }
 
+  // Explicit in-game units are product content, never order quantity.
+  const gameUnit = name.match(/(\d+(?:[,.]\d+)?)\s*(diamonds?|gems?|coins?|cash|gold|UC|CP|RC)\b/i);
+  const gameContext = /farlight|delta\s*force|pubg|8\s*ball|yalla\s*ludo|ludo|arena\s*breakout|age\s*of\s*legends|brawl\s*star|clash\s*(?:royale|of\s*clans)/i.test(context);
+  if (gameUnit && gameContext) {
+    const rawUnit = gameUnit[2].toLowerCase();
+    const unit = /diamond/.test(rawUnit) ? "diamonds"
+      : /gem/.test(rawUnit) ? "gems"
+      : /coin/.test(rawUnit) ? "coins"
+      : /cash/.test(rawUnit) ? "cash"
+      : /gold/.test(rawUnit) ? "gold"
+      : rawUnit.toUpperCase();
+    return {
+      type: "game_currency_bundle",
+      denomination: Number(gameUnit[1].replace(",", ".")),
+      unit,
+      source: "explicit-game-product-label"
+    };
+  }
+
+  if (/trc\s*20|bep\s*20|usdt/i.test(context)) {
+    const asset = name.match(/(\d+(?:[,.]\d+)?)\s*USDT\b/i);
+    if (asset) return {
+      type: "digital_asset_amount",
+      denomination: Number(asset[1].replace(",", ".")),
+      unit: "USDT",
+      source: "explicit-digital-asset-product-label"
+    };
+  }
+
   const dataAmount = name.match(/(\d+(?:[.,]\d+)?)\s*GB\b/i);
   if (dataAmount && /package|paket|aylık|internet|wi[\s-]?fi|turkcell|vodafone|telekom|mtn|syriatel|جيجابايت|انترنت/i.test(context)) {
     const durationMatch = name.match(/(\d+)\s*(?:month|months|ay|أشهر|شهر)/i);

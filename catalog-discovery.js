@@ -115,7 +115,7 @@ function findSupplierPriceChanges(approvedProducts, supplierProducts) {
       name: String(live.name ?? live.title ?? approved.name ?? ""),
       oldSupplierPrice: oldExact,
       newSupplierPrice: newExact,
-      currency: "TRY"
+      currency: null
     });
   }
   return changes;

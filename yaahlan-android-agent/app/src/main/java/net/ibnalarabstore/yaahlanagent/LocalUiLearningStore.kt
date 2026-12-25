@@ -25,6 +25,19 @@ object LocalUiLearningStore {
     private var lastObservedKey: String? = null
     private var lastObservedAt = 0L
 
+    // Process-local inverted index. The complete learning records remain in SharedPreferences;
+    // this index only accelerates lookup and is rebuilt from those records after process restart.
+    private data class IndexedRecord(
+        val key: String,
+        val category: String,
+        val variants: List<Set<String>>,
+        val record: JSONObject
+    )
+
+    private var indexReady = false
+    private val indexedRecords = mutableMapOf<String, IndexedRecord>()
+    private val keysByMarker = mutableMapOf<String, MutableSet<String>>()
+
     @Synchronized
     fun observe(context: Context, visibleLabels: List<String>) {
         val markers = sanitize(visibleLabels)
@@ -32,8 +45,7 @@ object LocalUiLearningStore {
         val now = SystemClock.elapsedRealtime()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val exactKey = signature(markers)
-        // Avoid a full learned-record scan for repeated accessibility events on
-        // the same exact UI snapshot during the observation throttle window.
+        // Avoid even an index lookup for repeated accessibility events on the same snapshot.
         if (exactKey == lastObservedKey && now - lastObservedAt < 10_000L) return
         val matched = findConfidentMatch(prefs, markers)
         val key = if (prefs.contains(exactKey)) exactKey else matched?.key ?: exactKey
@@ -50,6 +62,7 @@ object LocalUiLearningStore {
             record.put("confidence", min(0.90, 0.35 + observations * 0.05))
         }
         prefs.edit().putString(key, record.toString()).apply()
+        if (record.optBoolean("userConfirmed", false)) refreshIndexedRecord(key, record)
     }
 
     @Synchronized
@@ -83,9 +96,11 @@ object LocalUiLearningStore {
         record.put("confidence", 1.0)
         record.put("observations", maxOf(1, record.optInt("observations", 0)))
         prefs.edit().putString(key, record.toString()).apply()
+        refreshIndexedRecord(key, record)
         return true
     }
 
+    @Synchronized
     fun categoryForCurrentScreen(context: Context, visibleLabels: List<String>): String? {
         val markers = sanitize(visibleLabels)
         if (markers.isEmpty()) return null
@@ -97,6 +112,7 @@ object LocalUiLearningStore {
         return findConfidentMatch(prefs, markers)?.category
     }
 
+    @Synchronized
     fun currentSummary(context: Context): String {
         val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
         val markers = sanitize(YaahlanAccessibilityService.latestSafeUiMarkers)
@@ -128,9 +144,8 @@ object LocalUiLearningStore {
     )
 
     /**
-     * Conservative fuzzy matching for UI layouts whose safe labels vary slightly.
-     * Requires at least two shared non-navigation markers and a clear category margin.
-     * Ambiguous screens remain unclassified.
+     * Candidate records are selected through marker postings instead of reparsing every
+     * saved JSON record on each lookup. All stored records and variants remain untouched.
      */
     private fun findConfidentMatch(
         prefs: android.content.SharedPreferences,
@@ -138,34 +153,24 @@ object LocalUiLearningStore {
     ): LearnedMatch? {
         val current = currentMarkers.filter { it !in navigationOnlyLabels }.toSet()
         if (current.size < 2) return null
+        ensureIndex(prefs)
+
+        val candidateKeys = linkedSetOf<String>()
+        for (marker in current) keysByMarker[marker]?.let(candidateKeys::addAll)
+        if (candidateKeys.isEmpty()) return null
 
         val bestByCategory = mutableMapOf<String, LearnedMatch>()
-        for ((key, raw) in prefs.all) {
-            if (raw !is String) continue
-            val record = readRecord(raw)
-            if (!record.optBoolean("userConfirmed", false)) continue
-            val category = record.optString("category")
-            if (category.isBlank()) continue
-
-            val variants = mutableListOf<Set<String>>()
-            val primary = record.optJSONArray("markers") ?: JSONArray()
-            variants.add((0 until primary.length()).mapNotNull { primary.optString(it).takeIf { value -> value.isNotBlank() } }
-                .filter { it !in navigationOnlyLabels }.toSet())
-            val savedVariants = record.optJSONArray("observedVariants") ?: JSONArray()
-            for (index in 0 until savedVariants.length()) {
-                val array = savedVariants.optJSONArray(index) ?: continue
-                variants.add((0 until array.length()).mapNotNull { array.optString(it).takeIf { value -> value.isNotBlank() } }
-                    .filter { it !in navigationOnlyLabels }.toSet())
-            }
-
-            val score = variants.filter { it.isNotEmpty() }.maxOfOrNull { saved ->
+        for (key in candidateKeys) {
+            val indexed = indexedRecords[key] ?: continue
+            val score = indexed.variants.maxOfOrNull { saved ->
                 val shared = current.intersect(saved).size
                 if (shared < 2) 0.0 else (2.0 * shared) / (current.size + saved.size)
             } ?: 0.0
             if (score < 0.82) continue
-            val previous = bestByCategory[category]
+            val previous = bestByCategory[indexed.category]
             if (previous == null || score > previous.score) {
-                bestByCategory[category] = LearnedMatch(key, category, score, record)
+                bestByCategory[indexed.category] =
+                    LearnedMatch(key, indexed.category, score, indexed.record)
             }
         }
 
@@ -174,6 +179,63 @@ object LocalUiLearningStore {
         val runnerUp = ranked.getOrNull(1)
         if (runnerUp != null && best.score - runnerUp.score < 0.12) return null
         return best
+    }
+
+    @Synchronized
+    private fun ensureIndex(prefs: android.content.SharedPreferences) {
+        if (indexReady) return
+        indexedRecords.clear()
+        keysByMarker.clear()
+        for ((key, raw) in prefs.all) {
+            if (raw !is String || !key.matches(Regex("^[0-9a-f]{64}$"))) continue
+            val record = readRecord(raw)
+            if (!record.optBoolean("userConfirmed", false)) continue
+            addToIndex(key, record)
+        }
+        indexReady = true
+    }
+
+    @Synchronized
+    private fun refreshIndexedRecord(key: String, record: JSONObject) {
+        if (!indexReady) return
+        removeFromIndex(key)
+        if (record.optBoolean("userConfirmed", false)) addToIndex(key, record)
+    }
+
+    private fun addToIndex(key: String, record: JSONObject) {
+        val category = record.optString("category")
+        if (category.isBlank()) return
+        val variants = mutableListOf<Set<String>>()
+        val primary = record.optJSONArray("markers") ?: JSONArray()
+        val primaryMarkers = (0 until primary.length())
+            .mapNotNull { primary.optString(it).takeIf(String::isNotBlank) }
+            .filter { it !in navigationOnlyLabels }.toSet()
+        if (primaryMarkers.isNotEmpty()) variants.add(primaryMarkers)
+
+        val savedVariants = record.optJSONArray("observedVariants") ?: JSONArray()
+        for (index in 0 until savedVariants.length()) {
+            val array = savedVariants.optJSONArray(index) ?: continue
+            val markers = (0 until array.length())
+                .mapNotNull { array.optString(it).takeIf(String::isNotBlank) }
+                .filter { it !in navigationOnlyLabels }.toSet()
+            if (markers.isNotEmpty() && markers !in variants) variants.add(markers)
+        }
+        if (variants.isEmpty()) return
+
+        val indexed = IndexedRecord(key, category, variants.toList(), record)
+        indexedRecords[key] = indexed
+        for (marker in variants.flatten().toSet()) {
+            keysByMarker.getOrPut(marker) { linkedSetOf() }.add(key)
+        }
+    }
+
+    private fun removeFromIndex(key: String) {
+        val previous = indexedRecords.remove(key) ?: return
+        for (marker in previous.variants.flatten().toSet()) {
+            val keys = keysByMarker[marker] ?: continue
+            keys.remove(key)
+            if (keys.isEmpty()) keysByMarker.remove(marker)
+        }
     }
 
     private fun addObservedVariant(record: JSONObject, markers: List<String>) {

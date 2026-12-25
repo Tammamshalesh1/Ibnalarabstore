@@ -131,9 +131,19 @@ class YaahlanAccessibilityService : AccessibilityService() {
             callback(null, "لم يظهر معرّف العميل والكمية المطلوبان معاً.")
             return
         }
-        ScreenCaptureProvider.captureCrop(evidence) { bytes, reason ->
+        val currentEvidence = try { collectProofEvidence(targetUserId, diamonds) }
+        catch (_: Exception) { null }
+        if (currentEvidence == null) {
             captureInProgress.set(false)
-            callback(bytes, reason)
+            callback(null, "اختفت بيانات الإثبات من شاشة ياهلا قبل التقاط الصورة.")
+            return
+        }
+        ScreenCaptureProvider.captureCrop(currentEvidence) { bytes, reason ->
+            val stillVisible = try { collectProofEvidence(targetUserId, diamonds) != null }
+            catch (_: Exception) { false }
+            captureInProgress.set(false)
+            if (!stillVisible) callback(null, "تغيرت شاشة ياهلا أثناء التقاط الإثبات.")
+            else callback(bytes, reason)
         }
     }
 
@@ -180,8 +190,16 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         callback(null, "تعذر تجهيز لقطة الشاشة.")
                         return
                     }
+                    val currentEvidence = try { collectProofEvidence(targetUserId, diamonds) }
+                    catch (_: Exception) { null }
+                    if (currentEvidence == null) {
+                        fullBitmap.recycle()
+                        captureInProgress.set(false)
+                        callback(null, "اختفت بيانات الإثبات من شاشة ياهلا قبل التقاط الصورة.")
+                        return
+                    }
                     try {
-                        val crop = Rect(evidence)
+                        val crop = Rect(currentEvidence)
                         val padding = (16 * resources.displayMetrics.density).toInt()
                         crop.inset(-padding, -padding)
                         crop.left = crop.left.coerceIn(0, fullBitmap.width)
@@ -231,6 +249,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
     private fun collectProofEvidence(targetUserId: String, diamonds: Long): Rect? {
         val root = rootInActiveWindow ?: return null
+        if (root.packageName?.toString() != TARGET_PACKAGE) {
+            root.recycle()
+            return null
+        }
         val evidence = mutableListOf<Pair<String, Rect>>()
         try {
             collectProofNodes(root, evidence, 0)

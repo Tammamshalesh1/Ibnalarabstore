@@ -42,14 +42,18 @@ object YaahlanUiBridge {
 
     fun clickLabel(service: YaahlanAccessibilityService, label: String): Boolean {
         val root = service.rootInActiveWindow ?: return false
-        return try { clickNode(root, label, 0) } finally { root.recycle() }
+        return try {
+            if (root.packageName?.toString() != PACKAGE) false else clickNode(root, label, 0)
+        } finally { root.recycle() }
     }
 
     fun setField(service: YaahlanAccessibilityService, index: Int, value: String): Boolean {
         if (index !in 0..1) return false
         val root = service.rootInActiveWindow ?: return false
-        return try { setFieldNode(root, index, value, intArrayOf(0), 0) }
-        finally { root.recycle() }
+        return try {
+            if (root.packageName?.toString() != PACKAGE) false
+            else setFieldNode(root, index, value, intArrayOf(0), 0)
+        } finally { root.recycle() }
     }
 
     fun clearFields(service: YaahlanAccessibilityService): Boolean =

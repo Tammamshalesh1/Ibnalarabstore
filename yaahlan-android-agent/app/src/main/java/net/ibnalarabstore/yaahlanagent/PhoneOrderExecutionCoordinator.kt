@@ -12,7 +12,11 @@ object PhoneOrderExecutionCoordinator {
     private const val WAIT_AFTER_LAUNCH_MS = 6_000L
     private const val WAIT_BETWEEN_NAV_MS = 3_000L
 
-    fun execute(token: String, order: PendingPhoneOrder): PhoneExecutionReport {
+    fun execute(
+        token: String,
+        order: PendingPhoneOrder,
+        onProgress: (String) -> Unit = {}
+    ): PhoneExecutionReport {
         if (!order.targetUserId.matches(Regex("^[A-Za-z0-9._-]{1,100}$")) ||
             order.diamonds !in 1_000L..1_000_000_000L) {
             return PhoneExecutionReport("blocked", "بيانات طلب ياهلا غير صالحة؛ لم يتم استلام الطلب.")
@@ -27,6 +31,7 @@ object PhoneOrderExecutionCoordinator {
                 ?: return PhoneExecutionReport("waiting", "لم أتمكن من تأكيد شاشة تحويل ياهلا؛ لم ألمس زر التحويل.")
             val balanceBefore = screen.merchantBalance
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
+            onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
             if (balanceBefore < order.diamonds) {
                 return PhoneExecutionReport("waiting",
                     "رصيد التاجر غير كافٍ: المتاح $balanceBefore ماسة، والمطلوب ${order.diamonds}.")
@@ -34,6 +39,7 @@ object PhoneOrderExecutionCoordinator {
             if (screen.fields.any { it.isNotBlank() }) {
                 return PhoneExecutionReport("waiting", "حقول التحويل ليست فارغة؛ أوقفت التنفيذ دون تغييرها.")
             }
+            onProgress("الرصيد كافٍ؛ يتحقق الوكيل من بيانات الطلب قبل التحويل.")
 
             val claimed = PhoneAgentApi.claimOrder(token, order.orderId)
             if (claimed.optBoolean("alreadyTerminal", false)) {
@@ -41,6 +47,7 @@ object PhoneOrderExecutionCoordinator {
             }
             claimToken = claimed.optString("claimToken").takeIf { it.isNotBlank() }
                 ?: return PhoneExecutionReport("waiting", "لم يصل رمز استلام صالح؛ لم يتم تنفيذ التحويل.")
+            onProgress("تم استلام الطلب؛ جارٍ إدخال بيانات التحويل والتحقق منها.")
 
             onMain { service ->
                 if (!YaahlanUiBridge.setField(service, 0, order.targetUserId) ||
@@ -57,6 +64,7 @@ object PhoneOrderExecutionCoordinator {
                 return PhoneExecutionReport("waiting", "لم تتطابق الحقول مع الطلب؛ أزلت المدخلات ولم أبدأ التحويل.")
             }
 
+            onProgress("تم التحقق من معرّف العميل والكمية؛ جارٍ بدء التحويل.")
             // From this point a network timeout may hide a committed /start;
             // treat every ambiguous response as non-retryable to prevent duplicate transfers.
             started = true
@@ -70,6 +78,7 @@ object PhoneOrderExecutionCoordinator {
                     "بدأ تسجيل التنفيذ لكن زر التحويل لم يعد قابلاً للتحديد؛ يلزم فحص يدوي.")
             }
 
+            onProgress("بدأ التحويل؛ جارٍ التحقق من نتيجة تطبيق ياهلا.")
             Thread.sleep(1_500)
             var resultScreen = inspect()
             val confirmation = listOf("تأكيد التحويل", "تأكيد", "Confirm")
@@ -142,6 +151,8 @@ object PhoneOrderExecutionCoordinator {
             Thread.sleep(WAIT_AFTER_LAUNCH_MS)
             snapshot = inspect()
         }
+        if (snapshot.packageName != PACKAGE) return null
+        snapshot = dismissKnownStartupAd(snapshot) ?: return null
         if (snapshot.isTransferScreen) return snapshot
         if (hasUnrelatedPopup(snapshot)) return null
 
@@ -150,15 +161,25 @@ object PhoneOrderExecutionCoordinator {
             if (!onMain { YaahlanUiBridge.clickLabel(it, label) }) return null
             Thread.sleep(WAIT_BETWEEN_NAV_MS)
             snapshot = inspect()
+            if (snapshot.packageName != PACKAGE) return null
+            snapshot = dismissKnownStartupAd(snapshot) ?: return null
             if (snapshot.isTransferScreen) return snapshot
-            if (snapshot.packageName != PACKAGE || hasUnrelatedPopup(snapshot)) return null
+            if (hasUnrelatedPopup(snapshot)) return null
         }
         return snapshot.takeIf { it.isTransferScreen }
     }
 
+    private fun dismissKnownStartupAd(snapshot: AgentUiSnapshot): AgentUiSnapshot? {
+        if ("إعلان" !in snapshot.texts || "تخطي" !in snapshot.texts) return snapshot
+        if (!onMain { YaahlanUiBridge.clickLabel(it, "تخطي") }) return null
+        Thread.sleep(WAIT_BETWEEN_NAV_MS)
+        val after = inspect()
+        return after.takeIf { it.packageName == PACKAGE && "إعلان" !in it.texts }
+    }
+
     private fun hasUnrelatedPopup(snapshot: AgentUiSnapshot): Boolean {
         val joined = snapshot.texts.joinToString(" ")
-        return listOf("مهمة يومية", "مكافأة يومية", "إعلان", "شراء", "كلمة المرور", "رمز التحقق")
+        return listOf("مهمة يومية", "مكافأة يومية", "شراء", "كلمة المرور", "رمز التحقق")
             .any { joined.contains(it) }
     }
 

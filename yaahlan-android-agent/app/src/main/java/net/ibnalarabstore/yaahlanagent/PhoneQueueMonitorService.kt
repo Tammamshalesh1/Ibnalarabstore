@@ -89,7 +89,12 @@ class PhoneQueueMonitorService : Service() {
                     ?: throw IllegalStateException("رمز الوكيل غير موجود؛ افتح التطبيق وأعد حفظه.")
                 val orders = PhoneAgentApi.readPendingOrders(token)
                 val execution = orders.firstOrNull()?.let { order ->
-                    PhoneOrderExecutionCoordinator.execute(token, order)
+                    PhoneOrderExecutionCoordinator.execute(token, order) { progress ->
+                        mainHandler.post {
+                            lastStatus = "وكيل ياهلا — $progress"
+                            updateForegroundNotification(lastStatus)
+                        }
+                    }
                 }
                 val ids = orders.map { it.orderId }.toSet()
                 mainHandler.post {
@@ -200,6 +205,9 @@ class PhoneQueueMonitorService : Service() {
         lastStatus = reason
         mainHandler.removeCallbacks(pollRunnable)
         releaseCpuWakeLock()
+        stopService(Intent(this, YaahlanScreenCaptureService::class.java).apply {
+            action = YaahlanScreenCaptureService.ACTION_STOP
+        })
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -218,6 +226,9 @@ class PhoneQueueMonitorService : Service() {
         mainHandler.removeCallbacks(pollRunnable)
         ioExecutor.shutdownNow()
         releaseCpuWakeLock()
+        stopService(Intent(this, YaahlanScreenCaptureService::class.java).apply {
+            action = YaahlanScreenCaptureService.ACTION_STOP
+        })
         super.onDestroy()
     }
 

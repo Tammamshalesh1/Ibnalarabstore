@@ -124,19 +124,18 @@ test("unknown supplier availability does not change price readiness", () => {
   assert.equal(result.finalChanged, false);
 });
 
-test("unavailable service is hidden from customers and automatically visible again after recovery", () => {
-  const suspended = plan([product("recover-101", 10)], [
+test("price monitor leaves supplier availability changes to the dedicated availability monitor", () => {
+  const result = plan([product("recover-101", 10)], [
     { id: "recover-101", price: 10, available: false }
   ]);
-  const suspendedSnapshot = buildApprovedCatalogSnapshot(suspended.finalPayload);
-  assert.equal(suspendedSnapshot.services[0].publicService.catalogVisible, false);
-  assert.equal(suspendedSnapshot.services[0].publicService.enabled, false);
+  assert.equal(result.pendingChanged, false);
+  assert.equal(result.finalChanged, false);
+  assert.equal(result.finalPayload.products[0].supplierAvailable, undefined);
+  assert.equal(result.finalPayload.products[0].pricePending, undefined);
 
-  const recovered = plan(suspended.finalPayload.products, [
-    { id: "recover-101", price: 10, available: true }
-  ]);
-  const recoveredSnapshot = buildApprovedCatalogSnapshot(recovered.finalPayload);
-  assert.equal(recovered.finalPayload.products[0].pricePending, false);
-  assert.equal(recoveredSnapshot.services[0].publicService.catalogVisible, true);
-  assert.equal(recoveredSnapshot.services[0].publicService.enabled, true);
+  // The price planner must not claim to synchronize availability. The dedicated
+  // availability-monitor tests cover hiding on false and restoring on true.
+  const snapshot = buildApprovedCatalogSnapshot(result.finalPayload);
+  assert.equal(snapshot.services[0].publicService.catalogVisible, true);
+  assert.equal(snapshot.services[0].publicService.enabled, true);
 });

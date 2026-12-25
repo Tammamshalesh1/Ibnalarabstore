@@ -245,7 +245,7 @@
     "1852",
     "6377"
   ],
-  "updatedAt": "2026-12-25T13:49:37.937Z",
+  "updatedAt": "2026-12-25T13:54:37.926Z",
   "products": [
     {
       "id": "5421",
@@ -5436,10 +5436,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0009772806242",
+      "supplierPrice": "0.0009697120297",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0009772806242,
+      "customerPrice": 0.0009697120297,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -7366,7 +7366,7 @@
       "nameAr": "",
       "category": "FREE FIRE",
       "imageUrl": "",
-      "supplierPrice": "223.27192168000002",
+      "supplierPrice": "225.80538074999998",
       "currency": "TRY",
       "available": true,
       "productType": "package",
@@ -7378,7 +7378,7 @@
         "min": 1,
         "max": "1"
       },
-      "customerPrice": 223.27192168000002,
+      "customerPrice": 225.80538074999998,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "FREE FIRE TR"

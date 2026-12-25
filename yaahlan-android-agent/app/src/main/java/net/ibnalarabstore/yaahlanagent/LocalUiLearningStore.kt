@@ -87,9 +87,18 @@ object LocalUiLearningStore {
         if (record.optBoolean("userConfirmed", false) &&
             previousCategory.isNotBlank() && previousCategory != safeCategory
         ) {
+            val correctedAt = System.currentTimeMillis()
             record.put("previousCategory", previousCategory)
             record.put("correctionCount", record.optInt("correctionCount", 0) + 1)
-            record.put("lastCorrectedAt", System.currentTimeMillis())
+            record.put("lastCorrectedAt", correctedAt)
+            val correctionHistory = record.optJSONArray("correctionHistory") ?: JSONArray()
+            correctionHistory.put(
+                JSONObject()
+                    .put("fromCategory", previousCategory)
+                    .put("toCategory", safeCategory)
+                    .put("correctedAt", correctedAt)
+            )
+            record.put("correctionHistory", correctionHistory)
         }
         record.put("category", safeCategory)
         record.put("userConfirmed", true)

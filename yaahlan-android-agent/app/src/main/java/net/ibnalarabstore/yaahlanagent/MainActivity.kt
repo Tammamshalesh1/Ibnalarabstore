@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var queueSummary: TextView
     private lateinit var monitorStatus: TextView
     private lateinit var learningSummary: TextView
+    private lateinit var permissionsSummary: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,9 +80,27 @@ class MainActivity : Activity() {
             }
         })
         root.addView(TextView(this).apply {
-            text = "الأذونات والإعدادات المتقدمة"
-            textSize = 18f
-            setPadding(0, 18, 0, 8)
+            text = "الأذونات والصلاحيات"
+            textSize = 19f
+            setPadding(0, 20, 0, 8)
+        })
+        root.addView(TextView(this).apply {
+            text = "هذه قائمة واضحة بكل فئات الأذونات المهمة. الوكيل يطلب الصلاحيات التشغيلية عند الحاجة فقط، ولن يطلب الموقع أو الرسائل أو جهات الاتصال أو الميكروفون أو الكاميرا أو ملفاتك لأنها غير لازمة لمهمته الحالية."
+            textSize = 13f
+            setPadding(0, 0, 0, 10)
+        })
+        permissionsSummary = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, 8, 0, 12)
+        }
+        root.addView(permissionsSummary)
+        root.addView(Button(this).apply {
+            text = "طلب إذن الإشعارات"
+            setOnClickListener { requestNotificationPermissionFromSettings() }
+        })
+        root.addView(Button(this).apply {
+            text = "إذن إمكانية الوصول — ضروري للتحكم بواجهة ياهلا"
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         })
         root.addView(Button(this).apply {
             text = "السماح بالظهور فوق التطبيقات الأخرى"
@@ -197,9 +216,44 @@ class MainActivity : Activity() {
         if (::monitorStatus.isInitialized) {
             monitorStatus.text = PhoneQueueMonitorService.lastStatus + "\n" + backgroundPermissionSummary()
         }
+        if (::permissionsSummary.isInitialized) {
+            permissionsSummary.text = permissionsOverview()
+        }
     }
 
-    private fun backgroundPermissionSummary(): String {
+    private fun permissionsOverview(): String {
+        val notifications = NotificationManagerCompat.from(this).areNotificationsEnabled() &&
+            (android.os.Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+        val accessibility = YaahlanAccessibilityService.isRunning
+        val overlay = android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+        val battery = android.os.Build.VERSION.SDK_INT < 23 ||
+            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        fun state(ok: Boolean) = if (ok) "ممنوح" else "غير ممنوح"
+        return "الصلاحيات التشغيلية\n" +
+            "• الإنترنت وحالة الشبكة: مضمّنة في التطبيق\n" +
+            "• الإشعارات: ${state(notifications)}\n" +
+            "• إمكانية الوصول والتحكم بواجهة ياهلا: ${state(accessibility)}\n" +
+            "• الظهور فوق التطبيقات الأخرى: ${state(overlay)}\n" +
+            "• استثناء تحسين البطارية: ${state(battery)}\n" +
+            "• التقاط الشاشة: موافقة مؤقتة يطلبها Android عند بدء المراقبة\n" +
+            "• بيانات الخلفية والتشغيل التلقائي: حسب إعدادات الشركة المصنّعة\n\n" +
+            "صلاحيات لا يحتاجها الوكيل حاليًا ولن يطلبها: الموقع، SMS والرسائل، جهات الاتصال، الهاتف وسجل المكالمات، الميكروفون، الكاميرا، الصور والاستوديو، الفيديو والوسائط، وقراءة كل الملفات."
+    }
+
+    private fun requestNotificationPermissionFromSettings() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_PERMISSION_DASHBOARD)
+        } else if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        } else {
+            status.text = "إذن الإشعارات ممنوح بالفعل."
+            refreshStatus()
+        }
+    }
+
         val batteryAllowed = android.os.Build.VERSION.SDK_INT < 23 ||
             getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         val dataStatus = getSystemService(ConnectivityManager::class.java).restrictBackgroundStatus
@@ -456,6 +510,13 @@ class MainActivity : Activity() {
             } else {
                 status.text = "لم تُمنح صلاحية الإشعارات؛ لم تبدأ المراقبة حتى لا تعمل دون إشعار واضح."
             }
+        } else if (requestCode == REQUEST_PERMISSION_DASHBOARD) {
+            status.text = if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                "تم منح إذن الإشعارات."
+            } else {
+                "لم يتم منح إذن الإشعارات؛ يمكنك تغييره لاحقًا من إعدادات Android."
+            }
+            refreshStatus()
         }
     }
 
@@ -518,6 +579,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_NOTIFICATIONS = 8801
         private const val REQUEST_SCREEN_CAPTURE = 8802
+        private const val REQUEST_PERMISSION_DASHBOARD = 8803
     }
 }
 

@@ -157,7 +157,7 @@ object PhoneOrderExecutionCoordinator {
         if (hasUnrelatedPopup(snapshot)) return null
 
         for (label in listOf("أنا", "محفظتي", "المساعد")) {
-            if (label !in snapshot.texts) return null
+            if (!snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }) return null
             if (!onMain { YaahlanUiBridge.clickLabel(it, label) }) return null
             Thread.sleep(WAIT_BETWEEN_NAV_MS)
             snapshot = inspect()

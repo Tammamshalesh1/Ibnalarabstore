@@ -58,16 +58,20 @@ class YaahlanAccessibilityService : AccessibilityService() {
             .sorted()
         latestSafeUiMarkers = safeMarkers
         latestSnapshotAt = now
-        latestSuggestedAction = "none"
-        latestSuggestedTargetLabel = ""
-        latestUnderstandingConfidence = 0.0
-        latestTargetBounds = null
         LocalUiLearningStore.observe(this, safeMarkers)
 
         val isKnownTransferScreen = joined.contains("معرّف التحويل") &&
             joined.contains("عدد الماسات") && joined.contains("تحويل")
         val learnedCategory = LocalUiLearningStore.categoryForCurrentScreen(this, safeMarkers)
         val snapshot = YaahlanUiBridge.inspect(this)
+        val snapshotFingerprint = snapshot.texts.take(100).joinToString("|")
+        if (snapshotFingerprint != latestUiFingerprint) {
+            latestUiFingerprint = snapshotFingerprint
+            latestSuggestedAction = "none"
+            latestSuggestedTargetLabel = ""
+            latestUnderstandingConfidence = 0.0
+            latestTargetBounds = null
+        }
         val localUnderstanding = HybridUiUnderstanding.local(snapshot)
         latestScreenKind = localUnderstanding.screen
         latestUiSummary = when {
@@ -87,7 +91,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     try {
                         val cloud = HybridUiUnderstanding.remote(this, snapshot, jpeg)
                         if (cloud != null && cloud.confidence >= 0.65 &&
-                            latestSnapshotAt == now) {
+                            latestUiFingerprint == snapshotFingerprint) {
                             latestScreenKind = cloud.screen
                             latestSuggestedAction = cloud.suggestedAction
                             latestSuggestedTargetLabel = cloud.targetLabel

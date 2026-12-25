@@ -1,9 +1,11 @@
 package net.ibnalarabstore.yaahlanagent
 
+import android.graphics.RectF
+
 data class UiUnderstandingResult(
     val screen: String, val confidence: Double, val reason: String,
     val suggestedAction: String = "none", val targetLabel: String = "",
-    val source: String = "local"
+    val source: String = "local", val targetBounds: RectF? = null
 )
 
 /** Local deterministic perception with a cloud reasoning fallback for ambiguous screens. */
@@ -62,9 +64,18 @@ object HybridUiUnderstanding {
             val raw = connection.inputStream.bufferedReader().use { it.readText().take(24000) }
             val json = org.json.JSONObject(raw)
             if (!json.optBoolean("ok")) return null
+            val rawBounds = json.optJSONObject("targetBounds")
+            val bounds = rawBounds?.let {
+                val left = it.optDouble("left", -1.0).toFloat()
+                val top = it.optDouble("top", -1.0).toFloat()
+                val right = it.optDouble("right", -1.0).toFloat()
+                val bottom = it.optDouble("bottom", -1.0).toFloat()
+                if (left >= 0f && top >= 0f && right <= 1f && bottom <= 1f &&
+                    right > left && bottom > top) RectF(left, top, right, bottom) else null
+            }
             return UiUnderstandingResult(json.optString("screen", "unknown"),
                 json.optDouble("confidence", 0.0).coerceIn(0.0, 1.0), json.optString("reason").take(180),
-                json.optString("suggestedAction", "none"), json.optString("targetLabel").take(48), "gemini-cloud")
+                json.optString("suggestedAction", "none"), json.optString("targetLabel").take(48), "gemini-cloud", bounds)
         } finally { connection.disconnect() }
     }
 }

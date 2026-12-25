@@ -241,9 +241,10 @@
     "3216",
     "1918",
     "1948",
-    "1884"
+    "1884",
+    "1852"
   ],
-  "updatedAt": "2026-12-25T10:42:57.355Z",
+  "updatedAt": "2026-12-25T10:43:47.752Z",
   "products": [
     {
       "id": "5421",
@@ -11839,29 +11840,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.41423715849709564,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "1852",
-      "providerProductId": "1852",
-      "name": "BEELA Chat",
-      "nameAr": "",
-      "category": "برامج الدردشة",
-      "imageUrl": "",
-      "supplierPrice": "2.1541625820162",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "236",
-      "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
-      ],
-      "qtyValues": {
-        "min": "500",
-        "max": "250000"
-      },
-      "customerPrice": 2.1541625820162,
       "profitPercent": 0,
       "pricePending": false
     },

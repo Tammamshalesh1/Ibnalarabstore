@@ -222,12 +222,12 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     const prompt = [
       "You are a visual UI understanding component for an Android automation agent operating only the Yaahlan chat app.",
       "Understand the current screen using the screenshot and accessibility evidence. Arabic text may have hamza, tashkeel, tatweel, OCR errors, or alternate spellings.",
-      "Return ONLY JSON with keys: screen, confidence, reason, suggestedAction, targetLabel, visibleControls.",
+      "Return ONLY JSON with keys: screen, confidence, reason, suggestedAction, targetLabel, targetBounds, visibleControls.",
       "screen must be one of: home, profile, wallet, assistant, transfer, daily_task, popup, advertisement, other, unknown.",
       "suggestedAction must be one of: open_profile, open_wallet, open_assistant, dismiss_known_ad, none.",
       "Never suggest purchase, recharge, transfer, confirmation, payment, typing customer data, or any irreversible action.",
       "Only suggest a navigation action when the visible evidence clearly supports it; otherwise use none. confidence is 0..1.",
-      "visibleControls is an array of short visible button/tab labels. Do not infer hidden controls.",
+      "targetBounds is null unless suggesting a safe navigation action; otherwise give the normalized visible button rectangle as {left,top,right,bottom}, each 0..1 relative to the screenshot. visibleControls is an array of short visible button/tab labels. Do not infer hidden controls.",
       "Do not repeat or extract personal identifiers, account balances, or private message content in reason.",
       "Accessibility evidence: " + JSON.stringify({ packageName: String(body.packageName || "").slice(0, 120), texts, elements })
     ].join("\n");
@@ -254,6 +254,11 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       const allowedScreens = new Set(["home", "profile", "wallet", "assistant", "transfer", "daily_task", "popup", "advertisement", "other", "unknown"]);
       const allowedActions = new Set(["open_profile", "open_wallet", "open_assistant", "dismiss_known_ad", "none"]);
       const confidence = Number(parsed.confidence);
+      const rawBounds = parsed.targetBounds && typeof parsed.targetBounds === "object" ? parsed.targetBounds : null;
+      const boundValues = rawBounds ? ["left", "top", "right", "bottom"].map(key => Number(rawBounds[key])) : [];
+      const validBounds = boundValues.length === 4 && boundValues.every(value => Number.isFinite(value) && value >= 0 && value <= 1) &&
+        boundValues[2] > boundValues[0] && boundValues[3] > boundValues[1] &&
+        boundValues[2] - boundValues[0] <= 0.55 && boundValues[3] - boundValues[1] <= 0.55;
       return res.status(200).json({
         ok: true,
         screen: allowedScreens.has(parsed.screen) ? parsed.screen : "unknown",
@@ -261,6 +266,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         reason: String(parsed.reason || "").slice(0, 220),
         suggestedAction: allowedActions.has(parsed.suggestedAction) ? parsed.suggestedAction : "none",
         targetLabel: String(parsed.targetLabel || "").slice(0, 48),
+        targetBounds: validBounds ? { left: boundValues[0], top: boundValues[1], right: boundValues[2], bottom: boundValues[3] } : null,
         visibleControls: Array.isArray(parsed.visibleControls)
           ? parsed.visibleControls.slice(0, 24).map(value => String(value).slice(0, 48))
           : []

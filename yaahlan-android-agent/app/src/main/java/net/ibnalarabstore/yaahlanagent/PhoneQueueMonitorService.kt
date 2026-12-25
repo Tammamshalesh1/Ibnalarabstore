@@ -89,11 +89,9 @@ class PhoneQueueMonitorService : Service() {
                     ?: throw IllegalStateException("رمز الوكيل غير موجود؛ افتح التطبيق وأعد حفظه.")
                 val orders = PhoneAgentApi.readPendingOrders(token)
                 val execution = orders.firstOrNull()?.let { order ->
+                    mainHandler.post { recordStage("بدأ فحص طلب من الطابور") }
                     PhoneOrderExecutionCoordinator.execute(token, order) { progress ->
-                        mainHandler.post {
-                            lastStatus = "وكيل ياهلا — $progress"
-                            updateForegroundNotification(lastStatus)
-                        }
+                        mainHandler.post { recordStage(progress) }
                     }
                 }
                 val ids = orders.map { it.orderId }.toSet()
@@ -103,10 +101,11 @@ class PhoneQueueMonitorService : Service() {
                     val newCount = if (previous == null) ids.size else (ids - previous).size
                     previousOrderIds = ids
                     val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                    if (execution != null) recordStage("انتهى الفحص: ${execution.message}")
                     lastStatus = if (execution == null) {
                         "المراقبة والتنفيذ نشطان — آخر فحص $time — لا توجد طلبات منتظرة."
                     } else {
-                        "المراقبة والتنفيذ نشطان — آخر فحص $time — المتبقية بالطابور: ${orders.size} — ${execution.message}"
+                        "المراقبة والتنفيذ نشطان — آخر فحص $time — المتبقية بالطابور: ${orders.size}\nآخر المراحل:\n${recentStageHistory()}"
                     }
                     updateForegroundNotification(lastStatus)
                     if (newCount > 0) showQueueAlert(newCount, previous == null)
@@ -122,6 +121,23 @@ class PhoneQueueMonitorService : Service() {
             }
         }
     }
+
+    private fun recordStage(stage: String) {
+        val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
+        val line = "$time — ${stage.replace('\n', ' ').take(260)}"
+        try {
+            openFileOutput("yaahlan_execution_stages.log", MODE_APPEND).bufferedWriter().use { it.appendLine(line) }
+        } catch (_: Exception) { }
+        val prefs = getSharedPreferences("yaahlan_stage_diagnostics", MODE_PRIVATE)
+        val history = (prefs.getString("recent", "") ?: "").lines().filter { it.isNotBlank() }.takeLast(9) + line
+        prefs.edit().putString("recent", history.takeLast(10).joinToString("\n")).apply()
+        lastStatus = "وكيل ياهلا — آخر مرحلة: $line"
+        updateForegroundNotification("وكيل ياهلا — آخر المراحل:\n" + recentStageHistory())
+    }
+
+    private fun recentStageHistory(): String =
+        getSharedPreferences("yaahlan_stage_diagnostics", MODE_PRIVATE)
+            .getString("recent", "لا يوجد سجل مراحل بعد.") ?: "لا يوجد سجل مراحل بعد."
 
     private fun notificationsAllowed(): Boolean {
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return false

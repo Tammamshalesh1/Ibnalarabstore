@@ -242,9 +242,10 @@
     "1918",
     "1948",
     "1884",
-    "1852"
+    "1852",
+    "6377"
   ],
-  "updatedAt": "2026-12-25T10:43:47.752Z",
+  "updatedAt": "2026-12-25T10:44:20.953Z",
   "products": [
     {
       "id": "5421",
@@ -11474,29 +11475,6 @@
       "customerPrice": 0.42293855906882993,
       "profitPercent": 0,
       "pricePending": false
-    },
-    {
-      "id": "6377",
-      "providerProductId": "6377",
-      "name": "BEELA CHAT",
-      "nameAr": "",
-      "category": "Recharge apps",
-      "imageUrl": "",
-      "supplierPrice": "0.005988151102328999",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1943",
-      "params": [
-        "USER ID"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "500000"
-      },
-      "customerPrice": 0.005988151102328999,
-      "profitPercent": 0,
-      "pricePending": true
     },
     {
       "id": "1834",

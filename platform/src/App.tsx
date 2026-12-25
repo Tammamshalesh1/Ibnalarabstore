@@ -1807,10 +1807,10 @@ export default function App() {
         tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
 
         const rateData = ratesSnap.exists() ? ratesSnap.data() : {};
-        const usdFrom = Number(rateData.usdFrom || 164);
-        const usdToTry = Number(rateData.usdToTry || 8190);
-        const sypFrom = Number(rateData.sypFrom || 30000);
-        const sypToTry = Number(rateData.sypToTry || 9080);
+        const usdFrom = Number(rateData.usdFrom ?? 164);
+        const usdToTry = Number(rateData.usdToTry ?? 8190);
+        const sypFrom = Number(rateData.sypFrom ?? 30000);
+        const sypToTry = Number(rateData.sypToTry ?? 9080);
         const amountTry = walletAddCurrency === "TRY" ? amount
           : walletAddCurrency === "USD" && usdFrom > 0 && usdToTry > 0 ? amount * usdToTry / usdFrom
           : walletAddCurrency === "SYP" && sypFrom > 0 && sypToTry > 0 ? amount * sypToTry / sypFrom

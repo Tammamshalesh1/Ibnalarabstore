@@ -206,22 +206,55 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
 
   app.get("/api/phone-agent/next", requireAgent, async (_req, res) => {
     try {
-      const snapshot = await db.collection("phoneTopupQueue").where("status", "in", ["queued", "claimed"]).limit(40).get();
       const now = Date.now();
-      const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-        .filter(item => item.status === "queued" ||
-          (item.status === "claimed" && !item.startedAt && (item.leaseUntil?.toMillis?.() || 0) < now))
-        .sort((a, b) => {
-          const aTime = a.createdAt?.toMillis?.() || 0;
-          const bTime = b.createdAt?.toMillis?.() || 0;
-          return aTime - bTime;
-        })
-        .map(item => ({
-          orderId: item.orderId || item.id,
-          targetUserId: item.targetUserId,
-          diamonds: item.diamonds,
-          createdAt: item.createdAt?.toDate?.().toISOString?.() || null
-        }));
+      const queue = db.collection("phoneTopupQueue");
+      const items = [];
+      let cursor = null;
+
+      // Scan in creation order until 40 actionable rows are found. A page of
+      // unexpired claims must not hide queued work on later pages.
+      while (items.length < 40) {
+        let query = queue
+          .where("status", "in", ["queued", "claimed"])
+          .orderBy("createdAt", "asc")
+          .limit(40);
+        if (cursor) query = query.startAfter(cursor);
+        const snapshot = await query.get();
+        if (snapshot.empty) break;
+
+        // The queue is only a delivery index. The order document is the
+        // authoritative source for whether the phone agent may see a request.
+        // This prevents stale queued rows from resurfacing after admin rejection.
+        const orderRefs = snapshot.docs.map(doc => db.collection("orders").doc(doc.id));
+        const orderSnapshots = await db.getAll(...orderRefs);
+
+        for (let index = 0; index < snapshot.docs.length; index++) {
+          const doc = snapshot.docs[index];
+          const item = doc.data();
+          const orderSnapshot = orderSnapshots[index];
+          const order = orderSnapshot?.exists ? orderSnapshot.data() : null;
+          const isAvailable = item.status === "queued" ||
+            (item.status === "claimed" && !item.startedAt &&
+              (item.leaseUntil?.toMillis?.() || 0) < now);
+
+          // Require a matching, still-processing Yaahlan phone order. Missing,
+          // rejected, completed, or differently-routed orders stay invisible.
+          if (!isAvailable || item.serviceId !== SERVICE_ID ||
+              !order || order.status !== "processing" ||
+              order.executionChannel !== PROVIDER || order.serviceId !== SERVICE_ID) continue;
+
+          items.push({
+            orderId: item.orderId || doc.id,
+            targetUserId: item.targetUserId,
+            diamonds: item.diamonds,
+            createdAt: item.createdAt?.toDate?.().toISOString?.() || null
+          });
+          if (items.length === 40) break;
+        }
+
+        cursor = snapshot.docs[snapshot.docs.length - 1];
+        if (snapshot.size < 40) break;
+      }
       return res.status(200).json({ ok: true, items });
     } catch (err) {
       console.error("Yaahlan phone queue read failed:", err.code || err.name || "Error");

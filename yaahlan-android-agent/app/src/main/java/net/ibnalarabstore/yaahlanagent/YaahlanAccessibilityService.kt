@@ -428,6 +428,40 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Returns to the existing Yaahlan task through Android Recents.
+     * This deliberately never launches a new activity or force-stops the app.
+     */
+    fun switchToYaahlanFromRecents(): Boolean {
+        if (!performGlobalAction(GLOBAL_ACTION_RECENTS)) return false
+        SystemClock.sleep(900L)
+        val root = rootInActiveWindow ?: return false
+        try {
+            val appLabel = try {
+                packageManager.getApplicationLabel(
+                    packageManager.getApplicationInfo(TARGET_PACKAGE, 0)
+                ).toString()
+            } catch (_: Exception) { "Yaahlan" }
+            val queries = listOf(appLabel, "Yaahlan", "ياهلان", "ياهلا", "يا أهلان")
+                .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            for (query in queries) {
+                val matches = try { root.findAccessibilityNodeInfosByText(query) } catch (_: Exception) { emptyList() }
+                for (match in matches) {
+                    var candidate: AccessibilityNodeInfo? = match
+                    repeat(10) {
+                        val current = candidate ?: return@repeat
+                        if (current.isClickable && current.isEnabled &&
+                            current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                        candidate = current.parent
+                    }
+                }
+            }
+        } finally {
+            root.recycle()
+        }
+        return false
+    }
+
     override fun onInterrupt() {
         latestUiSummary = "تم إيقاف خدمة مراقبة الشاشة."
     }

@@ -1786,9 +1786,8 @@ export default function App() {
         const userRef = doc(db, "users", walletTarget);
         const walletRef = doc(db, "wallets", walletTarget);
         const statsRef = doc(db, "publicStats", "daily");
-        const ratesRef = doc(db, "settings", "walletDepositRates");
-        const [userSnap, walletSnap, statsSnap, ratesSnap] = await Promise.all([
-          tx.get(userRef), tx.get(walletRef), tx.get(statsRef), tx.get(ratesRef)
+        const [userSnap, walletSnap, statsSnap] = await Promise.all([
+          tx.get(userRef), tx.get(walletRef), tx.get(statsRef)
         ]);
         if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
         const wallet = walletSnap.exists() ? walletSnap.data() : {};
@@ -1806,11 +1805,10 @@ export default function App() {
         tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
         tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
 
-        const rateData = ratesSnap.exists() ? ratesSnap.data() : {};
-        const usdFrom = Number(rateData.usdFrom ?? 164);
-        const usdToTry = Number(rateData.usdToTry ?? 8190);
-        const sypFrom = Number(rateData.sypFrom ?? 30000);
-        const sypToTry = Number(rateData.sypToTry ?? 9080);
+        const usdFrom = Number(walletDepositRates.usdFrom);
+        const usdToTry = Number(walletDepositRates.usdToTry);
+        const sypFrom = Number(walletDepositRates.sypFrom);
+        const sypToTry = Number(walletDepositRates.sypToTry);
         const amountTry = walletAddCurrency === "TRY" ? amount
           : walletAddCurrency === "USD" && usdFrom > 0 && usdToTry > 0 ? amount * usdToTry / usdFrom
           : walletAddCurrency === "SYP" && sypFrom > 0 && sypToTry > 0 ? amount * sypToTry / sypFrom

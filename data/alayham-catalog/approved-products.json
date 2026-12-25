@@ -245,7 +245,7 @@
     "1852",
     "6377"
   ],
-  "updatedAt": "2026-12-25T14:18:13.753Z",
+  "updatedAt": "2026-12-25T14:23:14.152Z",
   "products": [
     {
       "id": "5421",
@@ -8684,7 +8684,7 @@
       },
       "customerPrice": 91.58484166,
       "profitPercent": 0,
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1705",

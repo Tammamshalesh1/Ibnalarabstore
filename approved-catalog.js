@@ -37,6 +37,7 @@ function buildPrivateService(product) {
   // supplier's quantity constraints and let the checkout validator enforce them.
   const orderable = ["package", "amount", "specificpackage"].includes(productType);
   const pricePending = product.pricePending === true;
+  const supplierAvailable = product.supplierAvailable !== false;
   return {
     id: stableServiceId(product.providerProductId),
     provider: "alayhamcell",
@@ -46,10 +47,10 @@ function buildPrivateService(product) {
     supplierProductType: productType,
     supplierParams: normalizeSupplierParams(product.params),
     supplierQtyValues: qtyValues,
-    supplierAvailable: true,
-    supplierUnavailable: false,
-    supplierOrderable: orderable && !pricePending,
-    supplierStatus: pricePending ? "price_pending" : orderable ? "available" : "unsupported_product_type",
+    supplierAvailable,
+    supplierUnavailable: !supplierAvailable,
+    supplierOrderable: orderable && supplierAvailable && !pricePending,
+    supplierStatus: !supplierAvailable ? "supplier_unavailable" : pricePending ? "price_pending" : orderable ? "available" : "unsupported_product_type",
     pricePending,
     supplierPriceReady: !pricePending,
     supplierAutoDisabled: false,
@@ -63,8 +64,8 @@ function buildPrivateService(product) {
     allowCustomAmount: false,
     minimumOrderAmount: 0,
     serviceFee: 0,
-    catalogVisible: !pricePending,
-    enabled: orderable && !pricePending,
+    catalogVisible: supplierAvailable && !pricePending,
+    enabled: orderable && supplierAvailable && !pricePending,
     fulfillment: "api",
     estimatedTime: "حسب تنفيذ المورد",
     refundPolicy: "تخضع الطلبات لنتيجة المورد وسياسة الاسترداد المعروضة في شروط المتجر."

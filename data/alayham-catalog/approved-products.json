@@ -245,7 +245,7 @@
     "1852",
     "6377"
   ],
-  "updatedAt": "2026-12-25T12:42:57.760Z",
+  "updatedAt": "2026-12-25T12:49:59.100Z",
   "products": [
     {
       "id": "5421",
@@ -8661,7 +8661,7 @@
       },
       "customerPrice": 47.14722618,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1703",
@@ -9360,7 +9360,7 @@
       },
       "customerPrice": 4898.43422346,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {

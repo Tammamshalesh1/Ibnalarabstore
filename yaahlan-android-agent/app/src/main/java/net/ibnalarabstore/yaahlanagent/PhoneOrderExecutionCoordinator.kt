@@ -12,6 +12,7 @@ object PhoneOrderExecutionCoordinator {
     private const val PACKAGE = "com.immomo.biz.yaahlan"
     private const val WAIT_AFTER_LAUNCH_MS = 6_000L
     private const val WAIT_BETWEEN_NAV_MS = 3_000L
+    private const val NAVIGATION_DIAGNOSTIC_ONLY = true
 
     fun execute(
         token: String,
@@ -30,6 +31,9 @@ object PhoneOrderExecutionCoordinator {
         try {
             val screen = openAndReachTransferScreen(onProgress)
                 ?: return PhoneExecutionReport("waiting", "لم أتمكن من تأكيد شاشة تحويل ياهلا؛ لم ألمس زر التحويل.")
+            if (NAVIGATION_DIAGNOSTIC_ONLY) {
+                return PhoneExecutionReport("waiting", "اكتمل فحص التنقل التشخيصي. لم يتم استلام الطلب أو إدخال بيانات أو بدء أي تحويل.")
+            }
             val balanceBefore = screen.merchantBalance
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
             onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
@@ -228,6 +232,10 @@ object PhoneOrderExecutionCoordinator {
             snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("تعذر التحقق من الشاشة بعد «$label»."); return null }
             if (snapshot.isTransferScreen) return snapshot
             if (hasUnrelatedPopup(snapshot)) { onProgress("ظهرت نافذة غير متوقعة بعد «$label»؛ أوقفت التنقل."); return null }
+        }
+        if (NAVIGATION_DIAGNOSTIC_ONLY && snapshot.packageName == PACKAGE) {
+            onProgress("وضع التشخيص: وصلت عملية التنقل إلى نهاية المسار؛ سأوقف التنفيذ قبل إدخال أي بيانات أو لمس زر التحويل.")
+            return snapshot
         }
         if (!snapshot.isTransferScreen) onProgress("اكتمل التنقل المتاح لكن لم أتعرف على نموذج التحويل.")
         return snapshot.takeIf { it.isTransferScreen }

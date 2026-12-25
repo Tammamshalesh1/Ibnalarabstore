@@ -87,7 +87,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     try {
                         val cloud = HybridUiUnderstanding.remote(this, snapshot, jpeg)
                         if (cloud != null && cloud.confidence >= 0.65 &&
-                            SystemClock.elapsedRealtime() - latestSnapshotAt < CLOUD_RESULT_MAX_AGE_MS) {
+                            latestSnapshotAt == now) {
                             latestScreenKind = cloud.screen
                             latestSuggestedAction = cloud.suggestedAction
                             latestSuggestedTargetLabel = cloud.targetLabel

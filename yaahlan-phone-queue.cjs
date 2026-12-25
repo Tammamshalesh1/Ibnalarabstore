@@ -204,6 +204,73 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     next();
   }
 
+  app.post("/api/phone-agent/ui-understanding", requireAgent, async (req, res) => {
+    const apiKey = String(process.env.GEMINI_API_KEY || "");
+    if (apiKey.length < 20) return res.status(503).json({ ok: false, error: "Cloud UI reasoning is not configured." });
+    const body = req.body || {};
+    const elements = Array.isArray(body.elements) ? body.elements.slice(0, 120) : [];
+    const texts = Array.isArray(body.texts) ? body.texts.slice(0, 160) : [];
+    const screenshot = typeof body.screenshotBase64 === "string" ? body.screenshotBase64 : "";
+    if (JSON.stringify({ elements, texts }).length > 48000 ||
+        (screenshot && (screenshot.length > 900000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(screenshot)))) {
+      return res.status(413).json({ ok: false, error: "UI evidence exceeds the allowed size." });
+    }
+    if (!elements.length && !texts.length && !screenshot) {
+      return res.status(400).json({ ok: false, error: "No screen evidence was supplied." });
+    }
+    const model = String(process.env.YAAHLAN_UI_GEMINI_MODEL || "gemini-2.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
+    const prompt = [
+      "You are a visual UI understanding component for an Android automation agent operating only the Yaahlan chat app.",
+      "Understand the current screen using the screenshot and accessibility evidence. Arabic text may have hamza, tashkeel, tatweel, OCR errors, or alternate spellings.",
+      "Return ONLY JSON with keys: screen, confidence, reason, suggestedAction, targetLabel, visibleControls.",
+      "screen must be one of: home, profile, wallet, assistant, transfer, daily_task, popup, advertisement, other, unknown.",
+      "suggestedAction must be one of: open_profile, open_wallet, open_assistant, dismiss_known_ad, none.",
+      "Never suggest purchase, recharge, transfer, confirmation, payment, typing customer data, or any irreversible action.",
+      "Only suggest a navigation action when the visible evidence clearly supports it; otherwise use none. confidence is 0..1.",
+      "visibleControls is an array of short visible button/tab labels. Do not infer hidden controls.",
+      "Do not repeat or extract personal identifiers, account balances, or private message content in reason.",
+      "Accessibility evidence: " + JSON.stringify({ packageName: String(body.packageName || "").slice(0, 120), texts, elements })
+    ].join("\n");
+    const parts = [{ text: prompt }];
+    if (screenshot) parts.push({ inline_data: { mime_type: "image/jpeg", data: screenshot } });
+    try {
+      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" +
+        model + ":generateContent?key=" + encodeURIComponent(apiKey), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts }],
+          generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
+        }),
+        signal: AbortSignal.timeout(18000)
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        console.warn("Yaahlan UI reasoning provider rejected request:", response.status);
+        return res.status(502).json({ ok: false, error: "Cloud UI reasoning is temporarily unavailable." });
+      }
+      const raw = result.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim() || "";
+      const parsed = JSON.parse(raw.replace(/^`{3}(?:json)?s*/i, "").replace(/s*`{3}$/, ""));
+      const allowedScreens = new Set(["home", "profile", "wallet", "assistant", "transfer", "daily_task", "popup", "advertisement", "other", "unknown"]);
+      const allowedActions = new Set(["open_profile", "open_wallet", "open_assistant", "dismiss_known_ad", "none"]);
+      const confidence = Number(parsed.confidence);
+      return res.status(200).json({
+        ok: true,
+        screen: allowedScreens.has(parsed.screen) ? parsed.screen : "unknown",
+        confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : 0,
+        reason: String(parsed.reason || "").slice(0, 220),
+        suggestedAction: allowedActions.has(parsed.suggestedAction) ? parsed.suggestedAction : "none",
+        targetLabel: String(parsed.targetLabel || "").slice(0, 48),
+        visibleControls: Array.isArray(parsed.visibleControls)
+          ? parsed.visibleControls.slice(0, 24).map(value => String(value).slice(0, 48))
+          : []
+      });
+    } catch (err) {
+      console.warn("Yaahlan UI reasoning failed:", err.name || "Error");
+      return res.status(502).json({ ok: false, error: "Cloud UI reasoning failed safely." });
+    }
+  });
+
   app.get("/api/phone-agent/next", requireAgent, async (_req, res) => {
     try {
       const now = Date.now();

@@ -116,3 +116,88 @@ test("read route scans past stale rows so they do not hide later valid work", as
   assert.deepEqual(response.body.items.map(item => item.orderId), ["valid-after-stale"]);
   assert.equal(reads.length, 41);
 });
+
+
+function makePostRoute(path, db, admin = {}) {
+  const routes = new Map();
+  const app = {
+    get() {},
+    post(route, ...handlers) { routes.set(route, handlers); }
+  };
+  registerYaahlanPhoneAgentRoutes(app, {
+    db, admin, planOrderSettlement() {}, istanbulDayKey() {},
+    sendPushToUser() {}, requireStoreCustomer() {}
+  });
+  return routes.get(path);
+}
+
+async function callAgentPost(handlers, params = {}, body = {}) {
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
+  const [middleware, handler] = handlers;
+  const response = {
+    headers: {},
+    setHeader(key, value) { this.headers[key] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; return this; }
+  };
+  const request = {
+    headers: { authorization: "Bearer test-token-that-is-long-enough-for-validation" },
+    params, body
+  };
+  await new Promise((resolve, reject) =>
+    middleware(request, response, () => handler(request, response).then(resolve, reject))
+  );
+  return response;
+}
+
+test("acknowledge route records receipt idempotently without claiming or starting the order", async () => {
+  const orderId = "11111111-1111-4111-8111-111111111111";
+  const records = {
+    phoneTopupQueue: { [orderId]: { serviceId: SERVICE_ID, status: "queued" } },
+    orders: { [orderId]: { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing" } }
+  };
+  const db = {
+    collection(name) {
+      return { doc(id) { return { name, id }; } };
+    },
+    async runTransaction(fn) {
+      return fn({
+        async get(ref) {
+          const value = records[ref.name][ref.id];
+          return value ? { exists: true, data: () => ({ ...value }) } : { exists: false };
+        },
+        update(ref, patch) { Object.assign(records[ref.name][ref.id], patch); }
+      });
+    }
+  };
+  const admin = { firestore: { FieldValue: { serverTimestamp: () => "server-time" } } };
+  const route = makePostRoute("/api/phone-agent/orders/:orderId/acknowledge", db, admin);
+  const first = await callAgentPost(route, { orderId });
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.acknowledged, true);
+  assert.equal(first.body.alreadyReceived, false);
+  assert.equal(records.orders[orderId].phoneExecutionStatus, "received");
+  assert.equal(records.phoneTopupQueue[orderId].status, "queued");
+  const second = await callAgentPost(route, { orderId });
+  assert.equal(second.statusCode, 200);
+  assert.equal(second.body.alreadyReceived, true);
+  assert.equal(records.orders[orderId].status, "processing");
+});
+
+test("cloud reasoning returns a safe local-fallback result instead of 503 when Gemini is not configured", async () => {
+  const previousKey = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  const db = {};
+  const route = makePostRoute("/api/phone-agent/ui-understanding", db);
+  const response = await callAgentPost(route, {}, {
+    packageName: "com.immomo.biz.yaahlan",
+    texts: ["أنا", "الألعاب"]
+  });
+  if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = previousKey;
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.cloudAvailable, false);
+  assert.equal(response.body.screen, "unknown");
+  assert.equal(response.body.suggestedAction, "none");
+  assert.equal(response.body.targetBounds, null);
+});

@@ -206,7 +206,6 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
 
   app.post("/api/phone-agent/ui-understanding", requireAgent, async (req, res) => {
     const apiKey = String(process.env.GEMINI_API_KEY || "");
-    if (apiKey.length < 20) return res.status(503).json({ ok: false, error: "Cloud UI reasoning is not configured." });
     const body = req.body || {};
     if (String(body.packageName || "") !== "com.immomo.biz.yaahlan") {
       return res.status(403).json({ ok: false, error: "Unsupported screen source." });
@@ -220,6 +219,13 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     }
     if (!elements.length && !texts.length && !screenshot) {
       return res.status(400).json({ ok: false, error: "No screen evidence was supplied." });
+    }
+    if (apiKey.length < 20) {
+      return res.status(200).json({
+        ok: true, cloudAvailable: false, screen: "unknown", confidence: 0,
+        reason: "Cloud UI reasoning is not configured; use local screen understanding.",
+        suggestedAction: "none", targetLabel: "", targetBounds: null, visibleControls: []
+      });
     }
     const model = String(process.env.YAAHLAN_UI_GEMINI_MODEL || "gemini-2.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
     const prompt = [
@@ -350,6 +356,48 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     } catch (err) {
       console.error("Yaahlan phone queue read failed:", err.code || err.name || "Error");
       return res.status(503).json({ ok: false, error: "تعذر قراءة طابور شحن الهاتف." });
+    }
+  });
+
+
+  app.post("/api/phone-agent/orders/:orderId/acknowledge", requireAgent, async (req, res) => {
+    const orderId = String(req.params.orderId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(orderId)) {
+      return res.status(400).json({ ok: false, error: "Invalid order ID." });
+    }
+    const queueRef = db.collection("phoneTopupQueue").doc(orderId);
+    const orderRef = db.collection("orders").doc(orderId);
+    try {
+      const result = await db.runTransaction(async tx => {
+        const [queueSnap, orderSnap] = await Promise.all([tx.get(queueRef), tx.get(orderRef)]);
+        if (!queueSnap.exists || !orderSnap.exists) throw new Error("الطلب غير موجود في طابور الهاتف.");
+        const queue = queueSnap.data();
+        const order = orderSnap.data();
+        if (queue.serviceId !== SERVICE_ID || order.serviceId !== SERVICE_ID ||
+            order.executionChannel !== PROVIDER) {
+          throw new Error("الطلب لا يخص مسار وكيل ياهلا.");
+        }
+        if (order.status !== "processing" || !["queued", "claimed"].includes(queue.status)) {
+          throw new Error("حالة الطلب لا تسمح بتأكيد الاستلام.");
+        }
+        if (order.phoneExecutionStatus === "received" || order.phoneReceivedAt) {
+          return { acknowledged: true, alreadyReceived: true };
+        }
+        const receivedAt = admin.firestore.FieldValue.serverTimestamp();
+        tx.update(orderRef, {
+          phoneExecutionStatus: "received",
+          phoneReceivedAt: receivedAt,
+          updatedAt: receivedAt
+        });
+        tx.update(queueRef, {
+          receivedAt,
+          updatedAt: receivedAt
+        });
+        return { acknowledged: true, alreadyReceived: false };
+      });
+      return res.status(200).json({ ok: true, ...result });
+    } catch (err) {
+      return res.status(409).json({ ok: false, error: String(err.message || "تعذر تأكيد استلام الطلب.").slice(0, 180) });
     }
   });
 

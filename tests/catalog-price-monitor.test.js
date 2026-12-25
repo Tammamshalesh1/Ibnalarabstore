@@ -43,15 +43,15 @@ test("only changed products are marked pending and updated", () => {
   assert.equal(result.changes.length, 1);
 });
 
-test("unavailable and invalid-price products remain pending without exposing a stale price as ready", () => {
+test("supplier unavailability does not alter price readiness; invalid prices remain pending", () => {
   const result = plan([product("101", 10), product("102", 5)], [
     { id: "101", price: 11, available: false }, { id: "102", price: 0, available: true }
   ]);
-  assert.equal(result.pendingPayload.products[0].pricePending, true);
+  assert.equal(result.pendingPayload.products[0].pricePending, undefined);
+  assert.equal(result.finalPayload.products[0].pricePending, undefined);
   assert.equal(result.pendingPayload.products[1].pricePending, true);
-  assert.equal(result.finalPayload.products[0].pricePending, true);
   assert.equal(result.finalPayload.products[1].pricePending, true);
-  assert.equal(result.remainingPending.length, 2);
+  assert.equal(result.remainingPending.length, 1);
 });
 
 test("previously pending service becomes ready when supplier price is valid again", () => {
@@ -73,12 +73,11 @@ test("previously pending service is recovered when its price did not change", ()
   assert.equal(result.recovered.length, 1);
 });
 
-test("missing approved products are suspended safely until the supplier confirms their price", () => {
+test("missing supplier rows do not change price readiness or service data", () => {
   const result = plan([product("101", 10)], []);
-  assert.equal(result.pendingChanged, true);
-  assert.equal(result.pendingPayload.products[0].pricePending, true);
-  assert.equal(result.finalPayload.products[0].pricePending, true);
-  assert.equal(result.newlyPending[0].reason, "missing_from_supplier_feed");
+  assert.equal(result.pendingChanged, false);
+  assert.equal(result.finalChanged, false);
+  assert.equal(result.pendingPayload.products[0].pricePending, undefined);
   assert.equal(result.finalPayload.products[0].supplierPrice, 10);
 });
 
@@ -108,35 +107,35 @@ test("supplier price monitor preserves all supplier decimal places", async () =>
 });
 
 
-test("explicit unavailable supplier status suspends an approved service", () => {
+test("explicit supplier unavailability is handled by the availability monitor, not price readiness", () => {
   const result = plan([product("status-101", 10)], [
     { id: "status-101", price: 10, status: "unavailable" }
   ]);
-  assert.equal(result.pendingPayload.products[0].pricePending, true);
-  assert.equal(result.newlyPending[0].reason, "supplier_unavailable");
+  assert.equal(result.pendingChanged, false);
+  assert.equal(result.finalChanged, false);
+  assert.equal(result.finalPayload.products[0].pricePending, undefined);
 });
 
-test("unknown supplier availability is treated as unavailable until confirmed", () => {
+test("unknown supplier availability does not change price readiness", () => {
   const result = plan([product("unknown-101", 10)], [
     { id: "unknown-101", price: 10 }
   ]);
-  assert.equal(result.pendingPayload.products[0].pricePending, true);
-  assert.equal(result.newlyPending[0].reason, "supplier_unavailable");
+  assert.equal(result.pendingChanged, false);
+  assert.equal(result.finalChanged, false);
 });
 
-test("unavailable service is hidden from customers and automatically visible again after recovery", () => {
-  const suspended = plan([product("recover-101", 10)], [
+test("price monitor leaves supplier availability changes to the dedicated availability monitor", () => {
+  const result = plan([product("recover-101", 10)], [
     { id: "recover-101", price: 10, available: false }
   ]);
-  const suspendedSnapshot = buildApprovedCatalogSnapshot(suspended.finalPayload);
-  assert.equal(suspendedSnapshot.services[0].publicService.catalogVisible, false);
-  assert.equal(suspendedSnapshot.services[0].publicService.enabled, false);
+  assert.equal(result.pendingChanged, false);
+  assert.equal(result.finalChanged, false);
+  assert.equal(result.finalPayload.products[0].supplierAvailable, undefined);
+  assert.equal(result.finalPayload.products[0].pricePending, undefined);
 
-  const recovered = plan(suspended.finalPayload.products, [
-    { id: "recover-101", price: 10, available: true }
-  ]);
-  const recoveredSnapshot = buildApprovedCatalogSnapshot(recovered.finalPayload);
-  assert.equal(recovered.finalPayload.products[0].pricePending, false);
-  assert.equal(recoveredSnapshot.services[0].publicService.catalogVisible, true);
-  assert.equal(recoveredSnapshot.services[0].publicService.enabled, true);
+  // The price planner must not claim to synchronize availability. The dedicated
+  // availability-monitor tests cover hiding on false and restoring on true.
+  const snapshot = buildApprovedCatalogSnapshot(result.finalPayload);
+  assert.equal(snapshot.services[0].publicService.catalogVisible, true);
+  assert.equal(snapshot.services[0].publicService.enabled, true);
 });

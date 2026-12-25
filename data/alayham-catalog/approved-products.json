@@ -4336,10 +4336,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.007610477647500001",
+      "supplierPrice": "0.0076007812275",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.007610477647500001,
+      "customerPrice": 0.0076007812275,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -4352,7 +4352,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1309",
@@ -8647,7 +8647,7 @@
       "nameAr": "",
       "category": "FREE FIRE TR",
       "imageUrl": "",
-      "supplierPrice": "46.063381899999996",
+      "supplierPrice": "45.74770956",
       "currency": "TRY",
       "available": true,
       "productType": "package",
@@ -8659,9 +8659,9 @@
         "min": 1,
         "max": "1"
       },
-      "customerPrice": 46.063381899999996,
+      "customerPrice": 45.74770956,
       "profitPercent": 0,
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "1703",

@@ -1785,7 +1785,11 @@ export default function App() {
       await runTransaction(db, async tx => {
         const userRef = doc(db, "users", walletTarget);
         const walletRef = doc(db, "wallets", walletTarget);
-        const [userSnap, walletSnap] = await Promise.all([tx.get(userRef), tx.get(walletRef)]);
+        const statsRef = doc(db, "publicStats", "daily");
+        const ratesRef = doc(db, "settings", "walletDepositRates");
+        const [userSnap, walletSnap, statsSnap, ratesSnap] = await Promise.all([
+          tx.get(userRef), tx.get(walletRef), tx.get(statsRef), tx.get(ratesRef)
+        ]);
         if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
         const wallet = walletSnap.exists() ? walletSnap.data() : {};
         const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
@@ -1801,6 +1805,28 @@ export default function App() {
         balances[walletAddCurrency] = Number(balances[walletAddCurrency] || 0) + amount - appliedToDebt;
         tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
         tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
+
+        const rateData = ratesSnap.exists() ? ratesSnap.data() : {};
+        const usdFrom = Number(rateData.usdFrom || 164);
+        const usdToTry = Number(rateData.usdToTry || 8190);
+        const sypFrom = Number(rateData.sypFrom || 30000);
+        const sypToTry = Number(rateData.sypToTry || 9080);
+        const amountTry = walletAddCurrency === "TRY" ? amount
+          : walletAddCurrency === "USD" && usdFrom > 0 && usdToTry > 0 ? amount * usdToTry / usdFrom
+          : walletAddCurrency === "SYP" && sypFrom > 0 && sypToTry > 0 ? amount * sypToTry / sypFrom
+          : NaN;
+        if (!Number.isFinite(amountTry) || amountTry <= 0) throw new Error("تعذر تحويل مبلغ إضافة الإدارة إلى الليرة التركية لتسجيل إحصائية اليوم.");
+        const previousStats = statsSnap.exists() ? statsSnap.data() : {};
+        const sameDay = previousStats.dateKey === istanbulDayKey();
+        tx.set(statsRef, {
+          dateKey: istanbulDayKey(),
+          deposits: (sameDay ? Number(previousStats.deposits || 0) : 0) + 1,
+          depositAmountTry: (sameDay ? Number(previousStats.depositAmountTry || 0) : 0) + Math.round((amountTry + Number.EPSILON) * 100) / 100,
+          shipments: sameDay ? Number(previousStats.shipments || 0) : 0,
+          shipmentAmounts: sameDay
+            ? { TRY: Number(previousStats.shipmentAmounts?.TRY || 0), USD: Number(previousStats.shipmentAmounts?.USD || 0), SYP: Number(previousStats.shipmentAmounts?.SYP || 0) }
+            : { TRY: 0, USD: 0, SYP: 0 }
+        }, { merge: true });
       });
       try {
         await sendNotificationEvent(user!, "admin-credit", { transactionId: ledgerRef.id });

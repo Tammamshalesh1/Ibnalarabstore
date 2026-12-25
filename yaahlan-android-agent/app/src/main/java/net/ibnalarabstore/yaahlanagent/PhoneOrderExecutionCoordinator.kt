@@ -204,7 +204,7 @@ object PhoneOrderExecutionCoordinator {
                         SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt < 5000L &&
                         YaahlanAccessibilityService.latestTargetBounds != null
                     if (!visible && cloudReady) {
-                        val bounds = YaahlanAccessibilityService.latestTargetBounds ?: return null
+                        val bounds = YaahlanAccessibilityService.latestTargetBounds ?: run { onProgress("سبب التوقف عند «$label»: لم تصل إحداثيات صالحة للعنصر."); return null }
                         val clicked = onMain { YaahlanUiBridge.clickNormalizedBounds(it, bounds) }
                         if (!clicked) { onProgress("سبب التوقف عند «$label»: فشل الضغط على الموضع الذي حدده الفهم البصري."); return null }
                         onProgress("تم الضغط بصرياً على موضع «$label».")
@@ -241,7 +241,7 @@ object PhoneOrderExecutionCoordinator {
             snapshot = inspect()
             onProgress("بعد الضغط على «$label»، قرأت الشاشة مجدداً؛ عناصر النص ${snapshot.texts.size}.")
             if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف بعد الضغط على «$label»: انتقلت الواجهة إلى تطبيق آخر."); return null }
-            snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("تعذر التحقق من الشاشة بعد «$label»."); return null }
+            snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("سبب التوقف بعد «$label»: تعذر التحقق من الشاشة بعد معالجة شاشة البداية."); return null }
             if (snapshot.isTransferScreen) { onProgress("تم تأكيد شاشة التحويل بعد «$label»."); return snapshot }
             val afterUnderstanding = HybridUiUnderstanding.local(snapshot)
             onProgress("تصنيف الشاشة بعد «$label»: ${afterUnderstanding.screen}؛ الثقة ${(afterUnderstanding.confidence * 100).toInt()}%.")

@@ -3,6 +3,7 @@ package net.ibnalarabstore.yaahlanagent
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -263,6 +264,15 @@ object PhoneAgentApi {
         }
         return postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/result",
             JSONObject().put("claimToken", claimToken).put("outcome", "rejected").put("detail", detail))
+    }
+
+    fun submitDiagnostics(token: String, entries: List<String>): JSONObject {
+        val safeEntries = entries.take(40).map {
+            it.replace(Regex("[\\u0000-\\u001F\\u007F]"), " ").take(260)
+        }
+        require(safeEntries.isNotEmpty()) { "لا توجد مراحل تشخيص لإرسالها." }
+        return postAgentJson(token, "/api/phone-agent/diagnostics",
+            JSONObject().put("entries", JSONArray(safeEntries)))
     }
 
     private fun postAgentJson(token: String, path: String, payload: JSONObject): JSONObject {

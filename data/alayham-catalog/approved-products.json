@@ -243,7 +243,7 @@
     "1948",
     "1884"
   ],
-  "updatedAt": "2026-12-25T00:28:17.890Z",
+  "updatedAt": "2026-12-25T01:48:18.089Z",
   "products": [
     {
       "id": "5421",
@@ -8645,7 +8645,7 @@
       "nameAr": "",
       "category": "FREE FIRE TR",
       "imageUrl": "",
-      "supplierPrice": "45.4779402",
+      "supplierPrice": "46.01934425",
       "currency": "TRY",
       "available": true,
       "productType": "package",
@@ -8657,7 +8657,7 @@
         "min": 1,
         "max": "1"
       },
-      "customerPrice": 45.4779402,
+      "customerPrice": 46.01934425,
       "profitPercent": 0,
       "pricePending": false
     },

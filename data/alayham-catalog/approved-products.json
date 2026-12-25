@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-25T15:52:16.053Z",
+  "updatedAt": "2026-12-25T15:52:37.541Z",
   "products": [
     {
       "id": "5421",
@@ -10177,7 +10177,8 @@
         "5500",
         "6000",
         "7200"
-      ]
+      ],
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "814",
@@ -10228,7 +10229,8 @@
         "1923.07",
         "2115.38",
         "2403.84"
-      ]
+      ],
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "1908",
@@ -12915,7 +12917,8 @@
       },
       "customerPrice": 0.3983035343665,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "1901",
@@ -13108,7 +13111,8 @@
       ],
       "customerPrice": 0.047285080183139996,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "6522",
@@ -13160,7 +13164,8 @@
       ],
       "customerPrice": 0.03638466684466666,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "6386",
@@ -13185,7 +13190,8 @@
       ],
       "customerPrice": 11.01906281457818,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "6526",
@@ -13231,7 +13237,8 @@
       },
       "customerPrice": 65.2913956023696,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "6527",
@@ -13344,7 +13351,8 @@
       },
       "customerPrice": 292.347063,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "1788",
@@ -13390,7 +13398,8 @@
       },
       "customerPrice": 0.404104067483,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "5770",
@@ -13457,7 +13466,8 @@
       },
       "customerPrice": 408.05767499999996,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "5789",
@@ -13710,7 +13720,8 @@
       },
       "customerPrice": 0.0478787672,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "5615",
@@ -13779,7 +13790,8 @@
       },
       "customerPrice": 0.3983035343665,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "5621",
@@ -13871,7 +13883,8 @@
       },
       "customerPrice": 0.4848209999999999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "1344",
@@ -13984,7 +13997,8 @@
       },
       "customerPrice": 53.869,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     },
     {
       "id": "4567",
@@ -14007,7 +14021,8 @@
       },
       "customerPrice": 289.27653,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "رصيد سوري"
     }
   ]
 }

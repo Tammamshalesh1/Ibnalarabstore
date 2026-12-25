@@ -1,0 +1,127 @@
+package net.ibnalarabstore.yaahlanagent
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.accessibility.AccessibilityNodeInfo
+
+data class AgentUiSnapshot(
+    val packageName: String?,
+    val texts: List<String>,
+    val fields: List<String>,
+    val merchantBalance: Long?,
+    val isTransferScreen: Boolean
+)
+
+object YaahlanUiBridge {
+    private const val PACKAGE = "com.immomo.biz.yaahlan"
+    private const val MAX_DEPTH = 24
+    private const val MAX_NODES = 500
+
+    fun launch(service: YaahlanAccessibilityService): Boolean {
+        val intent = service.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try { service.startActivity(intent); true } catch (_: Exception) { false }
+    }
+
+    fun inspect(service: YaahlanAccessibilityService): AgentUiSnapshot {
+        val root = service.rootInActiveWindow
+            ?: return AgentUiSnapshot(null, emptyList(), emptyList(), null, false)
+        val texts = mutableListOf<String>()
+        val fields = mutableListOf<String>()
+        val packageName = root.packageName?.toString()
+        try { collect(root, texts, fields, 0) } finally { root.recycle() }
+        val balance = parseBalance(texts)
+        val ready = packageName == PACKAGE &&
+            texts.any { it.trim() == "معرّف التحويل" } &&
+            texts.any { it.trim() == "عدد الماسات" } &&
+            texts.any { it.trim() == "تحويل" } &&
+            texts.any { it.trim() == "رصيد حساب التاجر" } &&
+            fields.size == 2 && balance != null
+        return AgentUiSnapshot(packageName, texts, fields, balance, ready)
+    }
+
+    fun clickLabel(service: YaahlanAccessibilityService, label: String): Boolean {
+        val root = service.rootInActiveWindow ?: return false
+        return try { clickNode(root, label, 0) } finally { root.recycle() }
+    }
+
+    fun setField(service: YaahlanAccessibilityService, index: Int, value: String): Boolean {
+        if (index !in 0..1) return false
+        val root = service.rootInActiveWindow ?: return false
+        return try { setFieldNode(root, index, value, intArrayOf(0), 0) }
+        finally { root.recycle() }
+    }
+
+    fun clearFields(service: YaahlanAccessibilityService): Boolean =
+        setField(service, 1, "") && setField(service, 0, "")
+
+    fun back(service: YaahlanAccessibilityService): Boolean =
+        service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+
+    private fun collect(node: AccessibilityNodeInfo, texts: MutableList<String>,
+                        fields: MutableList<String>, depth: Int) {
+        if (depth > MAX_DEPTH || texts.size > MAX_NODES) return
+        val text = node.text?.toString()?.trim().orEmpty()
+        val description = node.contentDescription?.toString()?.trim().orEmpty()
+        if (text.isNotEmpty()) texts.add(text)
+        if (description.isNotEmpty() && description != text) texts.add(description)
+        if (node.className?.toString() == "android.widget.EditText") fields.add(text)
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            try { collect(child, texts, fields, depth + 1) } finally { child.recycle() }
+        }
+    }
+
+    private fun clickNode(node: AccessibilityNodeInfo, label: String, depth: Int): Boolean {
+        if (depth > MAX_DEPTH) return false
+        val text = node.text?.toString()?.trim().orEmpty()
+        val description = node.contentDescription?.toString()?.trim().orEmpty()
+        if (node.isVisibleToUser && (text == label || description == label)) {
+            if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            val parent = node.parent
+            if (parent != null) {
+                try {
+                    if (parent.isClickable && parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                } finally { parent.recycle() }
+            }
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            try { if (clickNode(child, label, depth + 1)) return true }
+            finally { child.recycle() }
+        }
+        return false
+    }
+
+    private fun setFieldNode(node: AccessibilityNodeInfo, wanted: Int, value: String,
+                             index: IntArray, depth: Int): Boolean {
+        if (depth > MAX_DEPTH) return false
+        if (node.className?.toString() == "android.widget.EditText" && index[0]++ == wanted) {
+            node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+            }
+            return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            try { if (setFieldNode(child, wanted, value, index, depth + 1)) return true }
+            finally { child.recycle() }
+        }
+        return false
+    }
+
+    private fun parseBalance(texts: List<String>): Long? {
+        val label = texts.indexOfFirst { it.trim() == "رصيد حساب التاجر" }
+        if (label < 0) return null
+        for (raw in texts.drop(label + 1).take(7)) {
+            val normalized = raw.map { c ->
+                if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
+            }.joinToString("").replace(",", "").replace("٬", "").replace(" ", "")
+            if (normalized.isNotEmpty() && normalized.all { it in '0'..'9' }) {
+                return normalized.toLongOrNull()
+            }
+        }
+        return null
+    }
+}

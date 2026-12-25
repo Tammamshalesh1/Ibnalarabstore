@@ -1,0 +1,85 @@
+package net.ibnalarabstore.yaahlanagent
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.media.ImageReader
+import android.os.Handler
+import android.os.Looper
+import java.io.ByteArrayOutputStream
+
+object ScreenCaptureProvider {
+    private val handler = Handler(Looper.getMainLooper())
+    @Volatile private var reader: ImageReader? = null
+    @Volatile private var density: Float = 1f
+
+    val isReady: Boolean get() = reader != null
+
+    fun attach(imageReader: ImageReader?, screenDensity: Float) {
+        reader = imageReader
+        density = screenDensity.coerceAtLeast(1f)
+    }
+
+    fun detach() { reader = null }
+
+    fun captureCrop(bounds: Rect, callback: (ByteArray?, String?) -> Unit) {
+        acquireCrop(Rect(bounds), 0, callback)
+    }
+
+    private fun acquireCrop(bounds: Rect, attempt: Int, callback: (ByteArray?, String?) -> Unit) {
+        val source = reader
+        if (source == null) {
+            callback(null, "إذن تصوير الشاشة غير نشط.")
+            return
+        }
+        val image = try { source.acquireLatestImage() } catch (_: Exception) { null }
+        if (image == null) {
+            if (attempt < 20) handler.postDelayed({ acquireCrop(bounds, attempt + 1, callback) }, 100)
+            else callback(null, "لم تصل لقطة شاشة حديثة من Android.")
+            return
+        }
+        var padded: Bitmap? = null
+        var screen: Bitmap? = null
+        var cropped: Bitmap? = null
+        try {
+            val plane = image.planes.firstOrNull()
+                ?: throw IllegalStateException("بيانات لقطة الشاشة غير متاحة.")
+            val pixelStride = plane.pixelStride
+            val rowStride = plane.rowStride
+            val paddedWidth = rowStride / pixelStride
+            padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+            plane.buffer.rewind()
+            padded.copyPixelsFromBuffer(plane.buffer)
+            screen = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+            val crop = Rect(bounds)
+            val padding = (16 * density).toInt()
+            crop.inset(-padding, -padding)
+            crop.left = crop.left.coerceIn(0, screen.width)
+            crop.top = crop.top.coerceIn(0, screen.height)
+            crop.right = crop.right.coerceIn(0, screen.width)
+            crop.bottom = crop.bottom.coerceIn(0, screen.height)
+            val area = crop.width().toLong() * crop.height().toLong()
+            val screenArea = screen.width.toLong() * screen.height.toLong()
+            val tooWide = crop.width() > screen.width * 0.90f
+            val tooTall = crop.height() > screen.height * 0.55f
+            if (crop.width() < 2 || crop.height() < 2 || tooWide || tooTall || area > screenArea * 0.45) {
+                throw IllegalStateException("منطقة الإثبات واسعة أو غير صالحة.")
+            }
+            cropped = Bitmap.createBitmap(screen, crop.left, crop.top, crop.width(), crop.height())
+            val output = ByteArrayOutputStream()
+            cropped.compress(Bitmap.CompressFormat.PNG, 100, output)
+            val bytes = output.toByteArray()
+            if (bytes.size !in 100..(600 * 1024)) {
+                throw IllegalStateException("حجم صورة الإثبات خارج الحد الآمن.")
+            }
+            callback(bytes, null)
+        } catch (error: Exception) {
+            callback(null, error.message ?: "تعذر تجهيز إثبات الشاشة.")
+        } finally {
+            image.close()
+            cropped?.recycle()
+            screen?.recycle()
+            padded?.recycle()
+        }
+    }
+}
+

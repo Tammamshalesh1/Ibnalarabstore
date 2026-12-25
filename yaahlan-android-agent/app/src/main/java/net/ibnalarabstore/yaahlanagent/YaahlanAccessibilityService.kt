@@ -29,6 +29,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         isRunning = true
+        activeInstance = this
         latestUiSummary = "خدمة المراقبة متصلة؛ بانتظار ظهور تطبيق ياهلا شات."
     }
 
@@ -112,6 +113,31 @@ class YaahlanAccessibilityService : AccessibilityService() {
      * user ID and diamond quantity. These are the two fields shown by the normal result screen;
      * no extra success text or ID label is assumed. The crop is returned in memory only.
      */
+    fun captureSuccessfulTransferProofLegacy(
+        targetUserId: String,
+        diamonds: Long,
+        verifiedTransferSuccess: Boolean,
+        callback: (ByteArray?, String?) -> Unit
+    ) {
+        if (!verifiedTransferSuccess || targetUserId.isBlank() || diamonds <= 0L ||
+            !captureInProgress.compareAndSet(false, true)) {
+            callback(null, "لا تتوفر شروط التقاط إثبات الشحن.")
+            return
+        }
+        val evidence = try { collectProofEvidence(targetUserId, diamonds) }
+        catch (_: Exception) { null }
+        if (evidence == null) {
+            captureInProgress.set(false)
+            callback(null, "لم يظهر معرّف العميل والكمية المطلوبان معاً.")
+            return
+        }
+        ScreenCaptureProvider.captureCrop(evidence) { bytes, reason ->
+            captureInProgress.set(false)
+            callback(bytes, reason)
+        }
+    }
+
+    @android.annotation.TargetApi(30)
     fun captureSuccessfulTransferProof(
         targetUserId: String,
         diamonds: Long,
@@ -120,10 +146,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
     ) {
         if (!verifiedTransferSuccess) {
             callback(null, "لم يتم إثبات نجاح التحويل؛ لن تُلتقط صورة إثبات.")
-            return
-        }
-        if (Build.VERSION.SDK_INT < 30) {
-            callback(null, "يلزم Android 11 أو أحدث لالتقاط إثبات الشاشة.")
             return
         }
         if (targetUserId.isBlank() || diamonds <= 0L || !captureInProgress.compareAndSet(false, true)) {
@@ -263,6 +285,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         return latinDigits.lowercase().filter { it.isLetterOrDigit() }
     }
 
+    @android.annotation.TargetApi(30)
     private fun captureForLocalOcr() {
         if (!captureInProgress.compareAndSet(false, true)) return
         try {
@@ -310,6 +333,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         isRunning = false
+        if (activeInstance === this) activeInstance = null
         if (recognizerDelegate.isInitialized()) recognizer.close()
         super.onDestroy()
     }
@@ -334,9 +358,12 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
         @Volatile var latestSafeUiMarkers: List<String> = emptyList()
         @Volatile var latestSnapshotAt: Long = 0L
+        @Volatile var activeInstance: YaahlanAccessibilityService? = null
+            private set
         @Volatile var isRunning = false
             private set
         @Volatile var latestUiSummary = "لم يتم فحص واجهة ياهلا شات بعد."
         @Volatile var latestOcrSummary = "لم يبدأ فحص OCR المحلي."
     }
 }
+

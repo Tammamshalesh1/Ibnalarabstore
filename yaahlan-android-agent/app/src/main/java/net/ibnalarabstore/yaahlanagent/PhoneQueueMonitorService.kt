@@ -88,6 +88,9 @@ class PhoneQueueMonitorService : Service() {
                 val token = AgentCredentialStore.load(this)
                     ?: throw IllegalStateException("رمز الوكيل غير موجود؛ افتح التطبيق وأعد حفظه.")
                 val orders = PhoneAgentApi.readPendingOrders(token)
+                val execution = orders.firstOrNull()?.let { order ->
+                    PhoneOrderExecutionCoordinator.execute(token, order)
+                }
                 val ids = orders.map { it.orderId }.toSet()
                 mainHandler.post {
                     pollInFlight = false
@@ -95,7 +98,11 @@ class PhoneQueueMonitorService : Service() {
                     val newCount = if (previous == null) ids.size else (ids - previous).size
                     previousOrderIds = ids
                     val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-                    lastStatus = "المراقبة نشطة — آخر فحص $time — الطلبات المنتظرة: ${orders.size}"
+                    lastStatus = if (execution == null) {
+                        "المراقبة والتنفيذ نشطان — آخر فحص $time — لا توجد طلبات منتظرة."
+                    } else {
+                        "المراقبة والتنفيذ نشطان — آخر فحص $time — المتبقية بالطابور: ${orders.size} — ${execution.message}"
+                    }
                     updateForegroundNotification(lastStatus)
                     if (newCount > 0) showQueueAlert(newCount, previous == null)
                     scheduleNextPoll()
@@ -169,9 +176,9 @@ class PhoneQueueMonitorService : Service() {
 
     private fun showQueueAlert(newCount: Int, initialSnapshot: Boolean) {
         val message = if (initialSnapshot) {
-            "يوجد $newCount طلب منتظر حالياً ويحتاج إلى مراجعتك."
+            "يوجد $newCount طلب في الطابور؛ سيفحص الوكيل رصيد التاجر وشاشة التحويل قبل التنفيذ."
         } else {
-            "تم اكتشاف $newCount طلب جديد ينتظر مراجعتك."
+            "تم اكتشاف $newCount طلب جديد؛ سيحاول الوكيل تنفيذها تلقائياً بعد التحقق من الرصيد والبيانات."
         }
         val openPendingIntent = PendingIntent.getActivity(this, OPEN_REQUEST_CODE,
             Intent(this, MainActivity::class.java),
@@ -232,3 +239,4 @@ class PhoneQueueMonitorService : Service() {
             private set
     }
 }
+

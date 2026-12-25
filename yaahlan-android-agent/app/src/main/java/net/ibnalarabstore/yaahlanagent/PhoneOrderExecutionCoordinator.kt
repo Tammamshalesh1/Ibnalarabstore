@@ -1,0 +1,276 @@
+package net.ibnalarabstore.yaahlanagent
+
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+
+data class PhoneExecutionReport(val state: String, val message: String)
+
+object PhoneOrderExecutionCoordinator {
+    private const val PACKAGE = "com.immomo.biz.yaahlan"
+    private const val WAIT_AFTER_LAUNCH_MS = 6_000L
+    private const val WAIT_BETWEEN_NAV_MS = 3_000L
+
+    fun execute(token: String, order: PendingPhoneOrder): PhoneExecutionReport {
+        if (!order.targetUserId.matches(Regex("^[A-Za-z0-9._-]{1,100}$")) ||
+            order.diamonds !in 1_000L..1_000_000_000L) {
+            return PhoneExecutionReport("blocked", "بيانات طلب ياهلا غير صالحة؛ لم يتم استلام الطلب.")
+        }
+        if (android.os.Build.VERSION.SDK_INT < 30 && !ScreenCaptureProvider.isReady) {
+            return PhoneExecutionReport("waiting", "يلزم تفعيل إذن التقاط الشاشة أولاً؛ لم يتم استلام الطلب.")
+        }
+        var claimToken: String? = null
+        var started = false
+        try {
+            val screen = openAndReachTransferScreen()
+                ?: return PhoneExecutionReport("waiting", "لم أتمكن من تأكيد شاشة تحويل ياهلا؛ لم ألمس زر التحويل.")
+            val balanceBefore = screen.merchantBalance
+                ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
+            if (balanceBefore < order.diamonds) {
+                return PhoneExecutionReport("waiting",
+                    "رصيد التاجر غير كافٍ: المتاح $balanceBefore ماسة، والمطلوب ${order.diamonds}.")
+            }
+            if (screen.fields.any { it.isNotBlank() }) {
+                return PhoneExecutionReport("waiting", "حقول التحويل ليست فارغة؛ أوقفت التنفيذ دون تغييرها.")
+            }
+
+            val claimed = PhoneAgentApi.claimOrder(token, order.orderId)
+            if (claimed.optBoolean("alreadyTerminal", false)) {
+                return PhoneExecutionReport("finished", "الطلب مسجل مسبقاً بحالة نهائية.")
+            }
+            claimToken = claimed.optString("claimToken").takeIf { it.isNotBlank() }
+                ?: return PhoneExecutionReport("waiting", "لم يصل رمز استلام صالح؛ لم يتم تنفيذ التحويل.")
+
+            onMain { service ->
+                if (!YaahlanUiBridge.setField(service, 0, order.targetUserId) ||
+                    !YaahlanUiBridge.setField(service, 1, order.diamonds.toString())) {
+                    throw IllegalStateException("تعذر إدخال بيانات الطلب في حقول ياهلا.")
+                }
+            }
+            Thread.sleep(700)
+            val filled = inspect()
+            if (!filled.isTransferScreen ||
+                filled.fields.getOrNull(0)?.trim() != order.targetUserId ||
+                normalizeDigits(filled.fields.getOrNull(1).orEmpty()) != order.diamonds.toString()) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                return PhoneExecutionReport("waiting", "لم تتطابق الحقول مع الطلب؛ أزلت المدخلات ولم أبدأ التحويل.")
+            }
+
+            // From this point a network timeout may hide a committed /start;
+            // treat every ambiguous response as non-retryable to prevent duplicate transfers.
+            started = true
+            val start = PhoneAgentApi.startOrder(token, order.orderId, claimToken)
+            if (start.optBoolean("alreadyStarted", false)) {
+                return markUncertain(token, order.orderId, claimToken,
+                    "الخادم أفاد أن الطلب بدأ سابقاً؛ لم أكرر الضغط على زر التحويل.")
+            }
+            if (!onMain { YaahlanUiBridge.clickLabel(it, "تحويل") }) {
+                return markUncertain(token, order.orderId, claimToken,
+                    "بدأ تسجيل التنفيذ لكن زر التحويل لم يعد قابلاً للتحديد؛ يلزم فحص يدوي.")
+            }
+
+            Thread.sleep(1_500)
+            var resultScreen = inspect()
+            val confirmation = listOf("تأكيد التحويل", "تأكيد", "Confirm")
+                .firstOrNull { it in resultScreen.texts }
+            if (confirmation != null) {
+                if (!showsOrderData(resultScreen, order)) {
+                    return markUncertain(token, order.orderId, claimToken,
+                        "ظهرت نافذة تأكيد لا تعرض معرّف العميل والكمية معاً؛ لم أؤكدها.")
+                }
+                if (!onMain { YaahlanUiBridge.clickLabel(it, confirmation) }) {
+                    return markUncertain(token, order.orderId, claimToken,
+                        "تعذر تحديد زر التأكيد؛ لم أكرر أي إجراء.")
+                }
+            }
+
+            Thread.sleep(5_000)
+            resultScreen = inspect()
+            val balanceAfter = resultScreen.merchantBalance
+            val text = resultScreen.texts.joinToString(" | ")
+            val balanceChangedExactly = balanceAfter != null &&
+                balanceBefore - balanceAfter == order.diamonds
+            val successText = Regex("تم الشحن بنجاح|تم التحويل|تم الإرسال|اكتمل التحويل|successful|success",
+                RegexOption.IGNORE_CASE).containsMatchIn(text)
+            val invalidId = isExactInvalidIdMessage(text)
+            if ((balanceChangedExactly || successText) && showsOrderData(resultScreen, order)) {
+                val proof = captureProof(order)
+                    ?: return markUncertain(token, order.orderId, claimToken,
+                        "ظهرت علامة نجاح لكن تعذر التقاط إثبات مقصوص صالح؛ بقيت المحفظة محجوزة للمراجعة.")
+                val result = submitCompletedWithRetry(token, order, claimToken, balanceAfter, proof)
+                val remaining = balanceAfter?.toString() ?: "غير متاح"
+                return PhoneExecutionReport("completed",
+                    if (result.optBoolean("balanceNotificationSent", true))
+                        "تم تأكيد الشحن وإرسال إثباته. رصيد التاجر المتبقي: $remaining."
+                    else "تم تأكيد الشحن وحفظ الإثبات؛ تعذر إرسال إشعار رصيد التاجر حتى الآن.")
+            }
+            if (invalidId && balanceAfter == balanceBefore) {
+                PhoneAgentApi.submitNotFoundRejection(token, order.orderId, claimToken, "user not found")
+                return PhoneExecutionReport("rejected", "ظهر رفض صريح لمعرّف المستخدم ولم يتغير رصيد التاجر.")
+            }
+            return markUncertain(token, order.orderId, claimToken,
+                "لم تتطابق دلائل نجاح التحويل أو فشله بشكل قاطع؛ لا توجد إعادة محاولة تلقائية.")
+        } catch (error: Exception) {
+            val detail = (error.message ?: "حدث خطأ غير متوقع أثناء التنفيذ.").take(240)
+            if (!started && claimToken != null) {
+                try {
+                    val current = inspect()
+                    if (current.isTransferScreen &&
+                        (current.fields.getOrNull(0) == order.targetUserId ||
+                         normalizeDigits(current.fields.getOrNull(1).orEmpty()) == order.diamonds.toString())) {
+                        onMain { YaahlanUiBridge.clearFields(it) }
+                    }
+                } catch (_: Exception) { }
+            }
+            return if (started && claimToken != null) {
+                markUncertain(token, order.orderId, claimToken, "توقف التنفيذ بعد بدئه: $detail")
+            } else {
+                PhoneExecutionReport("waiting",
+                    if (claimToken != null) "استُلم الطلب دون بدء التحويل؛ سيُترك القفل المؤقت ينتهي تلقائياً. $detail"
+                    else "تعذر تجهيز التنفيذ؛ لم يتم استلام الطلب. $detail")
+            }
+        }
+    }
+
+    private fun openAndReachTransferScreen(): AgentUiSnapshot? {
+        if (!YaahlanAccessibilityService.isRunning) return null
+        var snapshot = inspect()
+        if (snapshot.packageName != PACKAGE) {
+            val launched = onMain { YaahlanUiBridge.launch(it) }
+            if (!launched) return null
+            Thread.sleep(WAIT_AFTER_LAUNCH_MS)
+            snapshot = inspect()
+        }
+        if (snapshot.isTransferScreen) return snapshot
+        if (hasUnrelatedPopup(snapshot)) return null
+
+        for (label in listOf("أنا", "محفظتي", "المساعد")) {
+            if (label !in snapshot.texts) return null
+            if (!onMain { YaahlanUiBridge.clickLabel(it, label) }) return null
+            Thread.sleep(WAIT_BETWEEN_NAV_MS)
+            snapshot = inspect()
+            if (snapshot.isTransferScreen) return snapshot
+            if (snapshot.packageName != PACKAGE || hasUnrelatedPopup(snapshot)) return null
+        }
+        return snapshot.takeIf { it.isTransferScreen }
+    }
+
+    private fun hasUnrelatedPopup(snapshot: AgentUiSnapshot): Boolean {
+        val joined = snapshot.texts.joinToString(" ")
+        return listOf("مهمة يومية", "مكافأة يومية", "إعلان", "شراء", "كلمة المرور", "رمز التحقق")
+            .any { joined.contains(it) }
+    }
+
+    private fun inspect(): AgentUiSnapshot = onMain { YaahlanUiBridge.inspect(it) }
+
+    private fun <T> onMain(block: (YaahlanAccessibilityService) -> T): T {
+        val future = CompletableFuture<T>()
+        val accepted = Handler(Looper.getMainLooper()).post {
+            try {
+                val service = YaahlanAccessibilityService.activeInstance
+                    ?: throw IllegalStateException("خدمة إمكانية الوصول غير متصلة.")
+                future.complete(block(service))
+            } catch (error: Throwable) {
+                future.completeExceptionally(error)
+            }
+        }
+        if (!accepted) throw IllegalStateException("تعذر جدولة إجراء الهاتف.")
+        return future.get(12, TimeUnit.SECONDS)
+    }
+
+    private fun showsOrderData(snapshot: AgentUiSnapshot, order: PendingPhoneOrder): Boolean {
+        val values = snapshot.texts.map(::normalizeProofText)
+        return normalizeProofText(order.targetUserId) in values &&
+            normalizeProofText(order.diamonds.toString()) in values
+    }
+
+    private fun normalizeDigits(value: String): String = value.map { c ->
+        if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
+    }.joinToString("").replace(",", "").replace("٬", "").replace(" ", "")
+
+    private fun normalizeProofText(value: String): String =
+        normalizeDigits(value).lowercase().filter { it.isLetterOrDigit() }
+
+    private fun isExactInvalidIdMessage(value: String): Boolean {
+        val compact = value.lowercase()
+            .replace(Regex("[\\s،,:;.!؟?_-]+"), "")
+            .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+        return compact.contains("usernotfound") ||
+            (compact.contains("تعذرالشحن") && compact.contains("تحققمن") &&
+                compact.contains("الايديالصحيح"))
+    }
+
+    private fun captureProof(order: PendingPhoneOrder): ByteArray? {
+        val service = YaahlanAccessibilityService.activeInstance ?: return null
+        val result = java.util.concurrent.atomic.AtomicReference<ByteArray?>(null)
+        val error = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val latch = java.util.concurrent.CountDownLatch(1)
+        onMain { service ->
+            val callback: (ByteArray?, String?) -> Unit = { bytes, reason ->
+                result.set(bytes)
+                error.set(reason)
+                latch.countDown()
+            }
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                service.captureSuccessfulTransferProof(order.targetUserId, order.diamonds, true, callback)
+            } else {
+                service.captureSuccessfulTransferProofLegacy(order.targetUserId, order.diamonds, true, callback)
+            }
+        }
+        if (!latch.await(20, TimeUnit.SECONDS)) return null
+        return result.get()
+    }
+
+    private fun markUncertain(
+        token: String,
+        orderId: String,
+        claimToken: String,
+        detail: String
+    ): PhoneExecutionReport {
+        var lastError: Exception? = null
+        repeat(3) { attempt ->
+            try {
+                val result = PhoneAgentApi.submitUncertainResult(token, orderId, claimToken, detail)
+                when (result.optString("status")) {
+                    "completed" -> return PhoneExecutionReport("completed",
+                        "أكد الخادم أن الطلب اكتمل مسبقاً؛ لم تُكرر عملية الشحن.")
+                    "rejected" -> return PhoneExecutionReport("rejected",
+                        "أكد الخادم أن الطلب رُفض مسبقاً؛ لم تُكرر عملية الشحن.")
+                }
+                return PhoneExecutionReport("uncertain",
+                    "الطلب معلّق للمراجعة اليدوية، ولن يعاد شحنه تلقائياً.")
+            } catch (error: Exception) {
+                lastError = error
+                if (attempt < 2) Thread.sleep(1_000L * (attempt + 1))
+            }
+        }
+        return PhoneExecutionReport("uncertain",
+            "النتيجة غير مؤكدة وتعذر تحديث الخادم؛ لا تعاود الشحن قبل مراجعة سجل ياهلا. " +
+                (lastError?.message ?: "خطأ اتصال"))
+    }
+
+    private fun submitCompletedWithRetry(
+        token: String,
+        order: PendingPhoneOrder,
+        claimToken: String,
+        balanceAfter: Long?,
+        proof: ByteArray
+    ): org.json.JSONObject {
+        var lastError: Exception? = null
+        repeat(3) { attempt ->
+            try {
+                val result = PhoneAgentApi.submitCompletedResult(
+                    token, order.orderId, claimToken, order.targetUserId,
+                    order.diamonds, balanceAfter, proof
+                )
+                if (result.optBoolean("balanceNotificationSent", true)) return result
+                lastError = IllegalStateException("إشعار رصيد التاجر لم يؤكد الإرسال بعد.")
+            } catch (error: Exception) {
+                lastError = error
+            }
+            if (attempt < 2) Thread.sleep(1_000L * (attempt + 1))
+        }
+        throw lastError ?: IllegalStateException("تعذر إرسال نتيجة الشحن.")
+    }
+}

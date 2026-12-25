@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.app.NotificationManager
 import android.net.ConnectivityManager
 import android.net.Uri
+import android.media.projection.MediaProjectionManager
 import android.os.PowerManager
 import android.os.Bundle
 import android.provider.Settings
@@ -43,7 +44,7 @@ class MainActivity : Activity() {
             textSize = 24f
         })
         root.addView(TextView(this).apply {
-            text = "إصدار تجريبي آمن — اتصال قراءة فقط. لا يستلم الطلبات للتنفيذ ولا ينفذ تحويلات."
+            text = "وكيل ياهلا — يراقب الطابور وينفذ طلبات الشحن على الهاتف بعد التحقق من الرصيد والبيانات."
             textSize = 16f
             setPadding(0, 16, 0, 20)
         })
@@ -66,7 +67,7 @@ class MainActivity : Activity() {
         }
         root.addView(monitorStatus)
         root.addView(Button(this).apply {
-            text = "بدء مراقبة الطلبات باستمرار"
+            text = "بدء مراقبة وتنفيذ طلبات ياهلا تلقائياً"
             setOnClickListener { requestAndStartQueueMonitoring() }
         })
         root.addView(Button(this).apply {
@@ -102,7 +103,7 @@ class MainActivity : Activity() {
         tokenInput = EditText(this).apply {
             hint = "أدخل الرمز يدوياً"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            singleLine = true
+            isSingleLine = true
             textSize = 14f
         }
         root.addView(tokenInput, LinearLayout.LayoutParams(
@@ -115,7 +116,7 @@ class MainActivity : Activity() {
             setOnClickListener { testAndSaveCredential() }
         })
         root.addView(Button(this).apply {
-            text = "قراءة الطلبات المنتظرة (عرض فقط)"
+            text = "عرض الطلبات المنتظرة"
             setOnClickListener { refreshQueueCount() }
         })
         root.addView(Button(this).apply {
@@ -155,7 +156,7 @@ class MainActivity : Activity() {
             }
         })
         root.addView(TextView(this).apply {
-            text = "الأمان: الاتصال يستخدم HTTPS. يُشفّر الرمز محلياً بمفتاح Android Keystore ولا يظهر في السجلات. قراءة الطابور لا تنفذ claim أو start أو result، ولا تضغط داخل ياهلا شات."
+            text = "الأمان: الرمز مشفّر محلياً. لا يبدأ الوكيل التحويل إلا بعد التحقق من شاشة ياهلا والرصيد والحقول. أي نتيجة غير مؤكدة تبقى للمراجعة ولا يعاد الشحن تلقائياً."
             setPadding(0, 20, 0, 0)
             textSize = 13f
         })
@@ -172,7 +173,7 @@ class MainActivity : Activity() {
 
     private fun refreshStatus() {
         status.text = if (YaahlanAccessibilityService.isRunning) {
-            "حالة الشاشة: خدمة المراقبة تعمل. التنفيذ الحقيقي معطّل."
+            "حالة الشاشة: خدمة إمكانية الوصول متصلة؛ يمكن للوكيل تنفيذ الطلبات بعد التحقق."
         } else {
             "حالة الشاشة: خدمة المراقبة غير مفعّلة."
         }
@@ -309,7 +310,7 @@ class MainActivity : Activity() {
             hint = "اكتب اسماً مختصراً للتصنيف"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             filters = arrayOf(android.text.InputFilter.LengthFilter(40))
-            singleLine = true
+            isSingleLine = true
         }
         AlertDialog.Builder(this)
             .setTitle("إضافة تصنيف تعلّم جديد")
@@ -338,6 +339,11 @@ class MainActivity : Activity() {
     }
 
     private fun requestAndStartQueueMonitoring() {
+        if (!YaahlanAccessibilityService.isRunning) {
+            status.text = "فعّل خدمة إمكانية الوصول الخاصة بوسيط ياهلا أولاً."
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            return
+        }
         if (AgentCredentialStore.load(this).isNullOrBlank()) {
             status.text = "احفظ رمز الوكيل واختبر الاتصال أولاً قبل تشغيل المراقبة."
             return
@@ -352,6 +358,12 @@ class MainActivity : Activity() {
     }
 
     private fun startQueueMonitoringService() {
+        if (android.os.Build.VERSION.SDK_INT < 30 && !ScreenCaptureProvider.isReady) {
+            val manager = getSystemService(MediaProjectionManager::class.java)
+            startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_SCREEN_CAPTURE)
+            status.text = "يلزم السماح بالتقاط الشاشة كي يرسل الوكيل إثباتاً مقصوصاً بعد نجاح الشحن."
+            return
+        }
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
             status.text = "إشعارات التطبيق معطّلة؛ فعّلها أولاً حتى تظهر مراقبة الطابور بوضوح."
             if (android.os.Build.VERSION.SDK_INT >= 26) {
@@ -374,7 +386,37 @@ class MainActivity : Activity() {
         val intent = Intent(this, PhoneQueueMonitorService::class.java)
         ContextCompat.startForegroundService(this, intent)
         monitorStatus.text = "تم تشغيل خدمة المراقبة؛ انتظر أول فحص للطابور."
-        status.text = "المراقبة تعمل بإشعار دائم، والطلبات للقراءة والتنبيه فقط."
+        status.text = "المراقبة والتنفيذ التلقائي يعملان بإشعار دائم. لن ينفذ الوكيل إلا خدمة ياهلا المحددة."
+    }
+
+    @Deprecated("Use Activity Result APIs for new code.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_SCREEN_CAPTURE) return
+        if (resultCode != RESULT_OK || data == null) {
+            status.text = "لم يُمنح إذن التقاط الشاشة؛ لم يبدأ التنفيذ التلقائي."
+            return
+        }
+        val captureIntent = Intent(this, YaahlanScreenCaptureService::class.java).apply {
+            action = YaahlanScreenCaptureService.ACTION_START
+            putExtra(YaahlanScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+            putExtra(YaahlanScreenCaptureService.EXTRA_RESULT_DATA, data)
+        }
+        ContextCompat.startForegroundService(this, captureIntent)
+        status.text = "جارٍ تهيئة التقاط الإثبات الآمن..."
+        awaitScreenCaptureReady(0)
+    }
+
+    private fun awaitScreenCaptureReady(attempt: Int) {
+        android.os.Handler(mainLooper).postDelayed({
+            if (ScreenCaptureProvider.isReady) {
+                startQueueMonitoringService()
+            } else if (attempt < 12) {
+                awaitScreenCaptureReady(attempt + 1)
+            } else {
+                status.text = "تعذر تهيئة التقاط الإثبات؛ لم يبدأ التنفيذ. أعد المحاولة."
+            }
+        }, 250)
     }
 
     @Deprecated("Use the platform permission result for this legacy Activity.")
@@ -414,7 +456,7 @@ class MainActivity : Activity() {
             return
         }
         runQueueRead(token) { orders ->
-            status.text = "الاتصال سليم. عدد الطلبات المنتظرة: ${orders.size}. القراءة فقط؛ لم يتم استلام أو تنفيذ أي طلب."
+            status.text = "الاتصال سليم. عدد الطلبات المنتظرة: ${orders.size}. هذا العرض اليدوي لا يستلم الطلبات للتنفيذ."
             renderOrders(orders)
         }
     }
@@ -428,7 +470,7 @@ class MainActivity : Activity() {
                     "User ID: " + order.targetUserId + "\n" +
                     "الكمية: " + String.format(java.util.Locale.US, "%,d", order.diamonds) + " ماسة"
             }.joinToString("\n\n") +
-                "\n\nملاحظة: هذه بيانات عرض فقط. لا يتم حجز الطلب أو بدء الشحن."
+                "\n\nملاحظة: يتولى الوكيل فحص الرصيد والتحقق من شاشة التحويل قبل استلام الطلب وبدء الشحن."
         }
     }
 
@@ -451,5 +493,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_NOTIFICATIONS = 8801
+        private const val REQUEST_SCREEN_CAPTURE = 8802
     }
 }
+

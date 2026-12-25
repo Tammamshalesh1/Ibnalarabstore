@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-25T22:18:47.420Z",
+  "updatedAt": "2026-12-25T23:17:48.808Z",
   "products": [
     {
       "id": "5421",
@@ -747,20 +747,17 @@
       "pricePending": false
     },
     {
-      "id": "5641",
-      "providerProductId": "5641",
+      "id": "1302",
+      "providerProductId": "1302",
       "name": "BINMO CHAT",
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.026715350134199997",
-      "basePrice": null,
+      "supplierPrice": "0.006375090053828934",
       "currency": "TRY",
-      "customerPrice": 0.026715350134199997,
-      "profitPercent": 0,
       "available": true,
       "productType": "amount",
-      "parentId": "837",
+      "parentId": "3",
       "params": [
         "USER ID"
       ],
@@ -768,7 +765,8 @@
         "min": "2500",
         "max": "500000"
       },
-      "storeCategory": "برامج الدردشة",
+      "customerPrice": 0.006375090053828934,
+      "profitPercent": 0,
       "pricePending": false
     },
     {

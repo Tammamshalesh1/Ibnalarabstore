@@ -58,6 +58,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
             .sorted()
         latestSafeUiMarkers = safeMarkers
         latestSnapshotAt = now
+        latestSuggestedAction = "none"
+        latestSuggestedTargetLabel = ""
+        latestUnderstandingConfidence = 0.0
+        latestTargetBounds = null
         LocalUiLearningStore.observe(this, safeMarkers)
 
         val isKnownTransferScreen = joined.contains("معرّف التحويل") &&
@@ -85,6 +89,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         if (cloud != null && cloud.confidence >= 0.65 &&
                             SystemClock.elapsedRealtime() - latestSnapshotAt < CLOUD_RESULT_MAX_AGE_MS) {
                             latestScreenKind = cloud.screen
+                            latestSuggestedAction = cloud.suggestedAction
+                            latestSuggestedTargetLabel = cloud.targetLabel
+                            latestUnderstandingConfidence = cloud.confidence
+                            latestTargetBounds = cloud.targetBounds
                             latestUiSummary = "فهم اصطناعي سحابي: ${cloud.screen} (${(cloud.confidence * 100).toInt()}%) — ${cloud.reason}"
                         }
                     } catch (_: Exception) {
@@ -449,6 +457,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
             private set
         @Volatile var latestUiSummary = "لم يتم فحص واجهة ياهلا شات بعد."
         @Volatile var latestScreenKind = "unknown"
+        @Volatile var latestSuggestedAction = "none"
+        @Volatile var latestSuggestedTargetLabel = ""
+        @Volatile var latestUnderstandingConfidence = 0.0
+        @Volatile var latestTargetBounds: android.graphics.RectF? = null
         @Volatile var latestOcrSummary = "لم يبدأ فحص OCR المحلي."
     }
 }

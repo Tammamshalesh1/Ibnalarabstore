@@ -3854,7 +3854,14 @@ async function monitorApprovedAlayhamAvailability() {
 
     // Only explicit supplier availability values are actionable. Missing rows,
     // unknown values, duplicate IDs and partial responses never disable a service.
-    const liveProducts = await fetchApprovedSupplierProducts(ids);
+    const cachedFullCatalog = alayhamFullProductCatalogCache.products &&
+      Date.now() - alayhamFullProductCatalogCache.fetchedAt <= 5 * 60 * 1000
+      ? alayhamFullProductCatalogCache.products : null;
+    const liveProducts = cachedFullCatalog || extractAlayhamProductRows(await alayhamGet("/client/api/products"));
+    if (!Array.isArray(liveProducts) || liveProducts.length > 10000) {
+      throw new Error("AlayhamCell full product feed was invalid or exceeded the safety limit.");
+    }
+    if (!cachedFullCatalog) alayhamFullProductCatalogCache = { products: liveProducts, fetchedAt: Date.now() };
     const plan = planApprovedCatalogAvailabilityUpdate(stored.payload, liveProducts);
     if (!plan.changed) {
       console.log("ALAYHAM_APPROVED_AVAILABILITY_MONITOR", JSON.stringify({

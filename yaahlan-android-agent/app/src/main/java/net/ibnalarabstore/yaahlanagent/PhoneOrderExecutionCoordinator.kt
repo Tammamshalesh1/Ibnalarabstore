@@ -248,6 +248,7 @@ object PhoneOrderExecutionCoordinator {
             if (hasUnrelatedPopup(snapshot)) { onProgress("سبب التوقف بعد «$label»: ظهرت نافذة غير متوقعة؛ أوقفت التنقل."); return null }
         }
         if (NAVIGATION_DIAGNOSTIC_ONLY && snapshot.packageName == PACKAGE) {
+            onProgress("انتهت مراحل التبويبات؛ شاشة التحويل: ${if (snapshot.isTransferScreen) "تم التعرف عليها" else "لم يتم التعرف عليها"}؛ تصنيف الشاشة ${HybridUiUnderstanding.local(snapshot).screen}.")
             onProgress("وضع التشخيص: وصلت عملية التنقل إلى نهاية المسار؛ سأوقف التنفيذ قبل إدخال أي بيانات أو لمس زر التحويل.")
             return snapshot
         }

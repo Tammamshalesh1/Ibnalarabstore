@@ -40,6 +40,9 @@ object YaahlanUiBridge {
         return AgentUiSnapshot(packageName, texts, fields, balance, ready)
     }
 
+    fun matchesLabel(candidate: String, label: String): Boolean =
+        normalizeArabicLabel(candidate) == normalizeArabicLabel(label)
+
     fun clickLabel(service: YaahlanAccessibilityService, label: String): Boolean {
         val root = service.rootInActiveWindow ?: return false
         return try {
@@ -80,13 +83,23 @@ object YaahlanUiBridge {
         if (depth > MAX_DEPTH) return false
         val text = node.text?.toString()?.trim().orEmpty()
         val description = node.contentDescription?.toString()?.trim().orEmpty()
-        if (node.isVisibleToUser && (text == label || description == label)) {
+        val wanted = normalizeArabicLabel(label)
+        val matches = normalizeArabicLabel(text) == wanted ||
+            normalizeArabicLabel(description) == wanted
+        if (node.isVisibleToUser && matches) {
             if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-            val parent = node.parent
-            if (parent != null) {
-                try {
-                    if (parent.isClickable && parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-                } finally { parent.recycle() }
+            var parent = node.parent
+            var parentDepth = 0
+            while (parent != null && parentDepth++ < 5) {
+                val next = parent.parent
+                val clicked = parent.isVisibleToUser && parent.isClickable &&
+                    parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                parent.recycle()
+                if (clicked) {
+                    next?.recycle()
+                    return true
+                }
+                parent = next
             }
         }
         for (i in 0 until node.childCount) {
@@ -114,6 +127,15 @@ object YaahlanUiBridge {
         }
         return false
     }
+
+    // Normalize Arabic spelling variants without fuzzy-matching unrelated labels.
+    private fun normalizeArabicLabel(value: String): String = value
+        .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+        .replace("ـ", "")
+        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا')
+        .replace('ى', 'ي')
+        .replace(Regex("\\s+"), "")
+        .trim()
 
     private fun parseBalance(texts: List<String>): Long? {
         val label = texts.indexOfFirst { it.trim() == "رصيد حساب التاجر" }

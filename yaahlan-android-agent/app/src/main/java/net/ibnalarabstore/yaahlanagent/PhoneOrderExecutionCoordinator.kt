@@ -28,7 +28,7 @@ object PhoneOrderExecutionCoordinator {
         var claimToken: String? = null
         var started = false
         try {
-            val screen = openAndReachTransferScreen()
+            val screen = openAndReachTransferScreen(onProgress)
                 ?: return PhoneExecutionReport("waiting", "لم أتمكن من تأكيد شاشة تحويل ياهلا؛ لم ألمس زر التحويل.")
             val balanceBefore = screen.merchantBalance
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
@@ -143,21 +143,31 @@ object PhoneOrderExecutionCoordinator {
         }
     }
 
-    private fun openAndReachTransferScreen(): AgentUiSnapshot? {
-        if (!YaahlanAccessibilityService.isRunning) return null
+    private fun openAndReachTransferScreen(onProgress: (String) -> Unit): AgentUiSnapshot? {
+        if (!YaahlanAccessibilityService.isRunning) { onProgress("خدمة إمكانية الوصول غير متصلة فعلياً."); return null }
+        onProgress("تم استلام الطلب؛ أفحص تطبيق ياهلا وحالته الحالية.")
         var snapshot = inspect()
         if (snapshot.packageName != PACKAGE) {
+            onProgress("ياهلا ليس في الواجهة؛ أحاول فتح التطبيق.")
             val launched = onMain { YaahlanUiBridge.launch(it) }
-            if (!launched) return null
+            if (!launched) { onProgress("تعذر إرسال أمر فتح ياهلا."); return null }
             Thread.sleep(WAIT_AFTER_LAUNCH_MS)
             snapshot = inspect()
         }
-        if (snapshot.packageName != PACKAGE) return null
-        snapshot = dismissKnownStartupAd(snapshot) ?: return null
-        if (snapshot.isTransferScreen) return snapshot
-        if (hasUnrelatedPopup(snapshot)) return null
+        if (snapshot.packageName != PACKAGE) { onProgress("لم تصبح واجهة ياهلا نشطة بعد فتح التطبيق."); return null }
+        snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("تعذر تجاوز شاشة البداية بأمان."); return null }
+        if (snapshot.isTransferScreen) { onProgress("تم التعرف على شاشة التحويل الحالية."); return snapshot }
+        if (hasUnrelatedPopup(snapshot)) { onProgress("ظهرت نافذة غير متوقعة؛ أوقفت التنقل بأمان."); return null }
 
-        for (label in listOf("أنا", "محفظتي", "المساعد")) {
+        val initialScreen = HybridUiUnderstanding.local(snapshot).screen
+        val alreadyReached = when (initialScreen) {
+            "profile" -> setOf("أنا")
+            "wallet" -> setOf("أنا", "محفظتي")
+            "assistant" -> setOf("أنا", "محفظتي", "المساعد")
+            else -> emptySet()
+        }
+        if (alreadyReached.isNotEmpty()) onProgress("تعرّف الوكيل على الشاشة الحالية ($initialScreen) وسيتجاوز التبويبات التي وصل إليها.")
+        for (label in listOf("أنا", "محفظتي", "المساعد").filterNot { it in alreadyReached }) {
             var visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
             var clickedByVision = false
             if (!visible) {
@@ -210,14 +220,16 @@ object PhoneOrderExecutionCoordinator {
                     } else Thread.sleep(250)
                 }
             }
-            if (!clicked) return null
+            if (!clicked) { onProgress("تعذر تحديد تبويب «$label» محلياً أو بصرياً؛ أوقفت التنقل بأمان."); return null }
+            onProgress("تم الضغط على «$label»؛ أنتظر تحديث الواجهة.")
             Thread.sleep(WAIT_BETWEEN_NAV_MS)
             snapshot = inspect()
-            if (snapshot.packageName != PACKAGE) return null
-            snapshot = dismissKnownStartupAd(snapshot) ?: return null
+            if (snapshot.packageName != PACKAGE) { onProgress("تغيّرت الواجهة النشطة بعد الضغط على «$label»."); return null }
+            snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("تعذر التحقق من الشاشة بعد «$label»."); return null }
             if (snapshot.isTransferScreen) return snapshot
-            if (hasUnrelatedPopup(snapshot)) return null
+            if (hasUnrelatedPopup(snapshot)) { onProgress("ظهرت نافذة غير متوقعة بعد «$label»؛ أوقفت التنقل."); return null }
         }
+        if (!snapshot.isTransferScreen) onProgress("اكتمل التنقل المتاح لكن لم أتعرف على نموذج التحويل.")
         return snapshot.takeIf { it.isTransferScreen }
     }
 

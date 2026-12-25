@@ -5489,10 +5489,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.041688555180043683",
+      "supplierPrice": "0.04158473886720065",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.041688555180043683,
+      "customerPrice": 0.04158473886720065,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -5505,7 +5505,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "6081",

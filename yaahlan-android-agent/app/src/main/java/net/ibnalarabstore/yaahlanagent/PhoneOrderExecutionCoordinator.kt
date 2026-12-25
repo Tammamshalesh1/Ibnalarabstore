@@ -157,8 +157,38 @@ object PhoneOrderExecutionCoordinator {
         if (hasUnrelatedPopup(snapshot)) return null
 
         for (label in listOf("أنا", "محفظتي", "المساعد")) {
-            if (!snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }) return null
-            if (!onMain { YaahlanUiBridge.clickLabel(it, label) }) return null
+            var visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
+            if (!visible) {
+                val deadline = SystemClock.elapsedRealtime() + 6000L
+                while (!visible && SystemClock.elapsedRealtime() < deadline) {
+                    Thread.sleep(300)
+                    snapshot = inspect()
+                    if (snapshot.packageName != PACKAGE) return null
+                    visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
+                    val expectedAction = when (label) {
+                        "أنا" -> "open_profile"
+                        "محفظتي" -> "open_wallet"
+                        else -> "open_assistant"
+                    }
+                    val service = YaahlanAccessibilityService.activeInstance
+                    val cloudReady = service != null &&
+                        service.latestSuggestedAction == expectedAction &&
+                        (service.latestSuggestedTargetLabel.isBlank() ||
+                            YaahlanUiBridge.matchesLabel(service.latestSuggestedTargetLabel, label)) &&
+                        service.latestUnderstandingConfidence >= 0.92 &&
+                        SystemClock.elapsedRealtime() - service.latestSnapshotAt < 5000L &&
+                        service.latestTargetBounds != null
+                    if (!visible && cloudReady) {
+                        val bounds = service?.latestTargetBounds ?: return null
+                        val clicked = onMain { YaahlanUiBridge.clickNormalizedBounds(it, bounds) }
+                        if (!clicked) return null
+                        visible = true
+                        break
+                    }
+                }
+            }
+            val clicked = if (visible) onMain { YaahlanUiBridge.clickLabel(it, label) } else false
+            if (!clicked) return null
             Thread.sleep(WAIT_BETWEEN_NAV_MS)
             snapshot = inspect()
             if (snapshot.packageName != PACKAGE) return null

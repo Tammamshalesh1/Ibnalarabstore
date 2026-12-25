@@ -25,6 +25,40 @@ object ScreenCaptureProvider {
         acquireCrop(Rect(bounds), 0, callback)
     }
 
+    fun captureFullFrame(callback: (ByteArray?) -> Unit) {
+        val source = reader ?: run { callback(null); return }
+        val image = try { source.acquireLatestImage() } catch (_: Exception) { null }
+        if (image == null) { callback(null); return }
+        var padded: Bitmap? = null
+        var screen: Bitmap? = null
+        var scaled: Bitmap? = null
+        try {
+            val plane = image.planes.firstOrNull() ?: throw IllegalStateException()
+            padded = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
+            plane.buffer.rewind()
+            padded.copyPixelsFromBuffer(plane.buffer)
+            screen = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+            val width = minOf(480, screen.width)
+            val height = (screen.height * width.toFloat() / screen.width).toInt().coerceAtLeast(1)
+            scaled = Bitmap.createScaledBitmap(screen, width, height, true)
+            var quality = 48
+            var bytes: ByteArray
+            do {
+                val output = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, quality, output)
+                bytes = output.toByteArray()
+                quality -= 8
+            } while (bytes.size > 64 * 1024 && quality >= 16)
+            callback(bytes.takeIf { it.size in 100..(64 * 1024) })
+        } catch (_: Exception) { callback(null) }
+        finally {
+            image.close()
+            scaled?.recycle()
+            screen?.recycle()
+            padded?.recycle()
+        }
+    }
+
     private fun acquireCrop(bounds: Rect, attempt: Int, callback: (ByteArray?, String?) -> Unit) {
         val source = reader
         if (source == null) {

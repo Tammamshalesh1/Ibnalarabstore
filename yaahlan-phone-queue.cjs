@@ -284,7 +284,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
   app.post("/api/phone-agent/diagnostics", requireAgent, (req, res) => {
     const entries = Array.isArray(req.body?.entries) ? req.body.entries.slice(0, 40) : [];
     const safeEntries = entries.map(value =>
-      String(value || "").replace(/[\\u0000-\\u001F\\u007F]/g, " ").slice(0, 260)
+      String(value || "").replace(/[\u0000-\u001F\u007F]/g, " ").slice(0, 260)
     ).filter(Boolean);
     if (!safeEntries.length) return res.status(400).json({ ok: false, error: "No diagnostic entries supplied." });
     console.info("YAAHLAN_PHONE_DIAGNOSTICS", JSON.stringify({

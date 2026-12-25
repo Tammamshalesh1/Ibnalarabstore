@@ -29,8 +29,9 @@ object PhoneOrderExecutionCoordinator {
         var claimToken: String? = null
         var started = false
         try {
+            onProgress("بدأ مسار التنقل التشخيصي؛ لن يتم إدخال بيانات أو تنفيذ تحويل.")
             val screen = openAndReachTransferScreen(onProgress)
-                ?: return PhoneExecutionReport("waiting", "لم أتمكن من تأكيد شاشة تحويل ياهلا؛ لم ألمس زر التحويل.")
+                ?: return PhoneExecutionReport("waiting", "توقف التنقل عند آخر مرحلة مسجلة؛ لم يتم تأكيد شاشة التحويل ولم ألمس زر التحويل.")
             if (NAVIGATION_DIAGNOSTIC_ONLY) {
                 return PhoneExecutionReport("waiting", "اكتمل فحص التنقل التشخيصي. لم يتم استلام الطلب أو إدخال بيانات أو بدء أي تحويل.")
             }
@@ -151,19 +152,25 @@ object PhoneOrderExecutionCoordinator {
         if (!YaahlanAccessibilityService.isRunning) { onProgress("خدمة إمكانية الوصول غير متصلة فعلياً."); return null }
         onProgress("تم استلام الطلب؛ أفحص تطبيق ياهلا وحالته الحالية.")
         var snapshot = inspect()
+        onProgress("قرأت أول لقطة شاشة؛ التطبيق النشط: ${if (snapshot.packageName == PACKAGE) "ياهلا" else "تطبيق آخر"}؛ عناصر النص: ${snapshot.texts.size}.")
         if (snapshot.packageName != PACKAGE) {
             onProgress("ياهلا ليس في الواجهة؛ أحاول فتح التطبيق.")
             val launched = onMain { YaahlanUiBridge.launch(it) }
             if (!launched) { onProgress("تعذر إرسال أمر فتح ياهلا."); return null }
             Thread.sleep(WAIT_AFTER_LAUNCH_MS)
             snapshot = inspect()
+            onProgress("بعد الانتظار، ${if (snapshot.packageName == PACKAGE) "أصبحت واجهة ياهلا نشطة" else "ما زال ياهلا غير نشط"}؛ عناصر النص: ${snapshot.texts.size}.")
         }
-        if (snapshot.packageName != PACKAGE) { onProgress("لم تصبح واجهة ياهلا نشطة بعد فتح التطبيق."); return null }
-        snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("تعذر تجاوز شاشة البداية بأمان."); return null }
+        if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف: لم تصبح واجهة ياهلا نشطة بعد أمر الفتح."); return null }
+        onProgress("تم تأكيد أن التطبيق الظاهر هو ياهلا.")
+        snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("سبب التوقف: تعذر تجاوز شاشة البداية بأمان."); return null }
+        onProgress("اكتمل فحص شاشة البداية.")
         if (snapshot.isTransferScreen) { onProgress("تم التعرف على شاشة التحويل الحالية."); return snapshot }
         if (hasUnrelatedPopup(snapshot)) { onProgress("ظهرت نافذة غير متوقعة؛ أوقفت التنقل بأمان."); return null }
 
-        val initialScreen = HybridUiUnderstanding.local(snapshot).screen
+        val initialUnderstanding = HybridUiUnderstanding.local(snapshot)
+        val initialScreen = initialUnderstanding.screen
+        onProgress("فهم الشاشة الأولية: $initialScreen؛ الثقة ${(initialUnderstanding.confidence * 100).toInt()}%؛ عناصر النص ${snapshot.texts.size}.")
         val alreadyReached = when (initialScreen) {
             "profile" -> setOf("أنا")
             "wallet" -> setOf("أنا", "محفظتي")
@@ -172,14 +179,16 @@ object PhoneOrderExecutionCoordinator {
         }
         if (alreadyReached.isNotEmpty()) onProgress("تعرّف الوكيل على الشاشة الحالية ($initialScreen) وسيتجاوز التبويبات التي وصل إليها.")
         for (label in listOf("أنا", "محفظتي", "المساعد").filterNot { it in alreadyReached }) {
+            onProgress("بدأت مرحلة التبويب «$label»: أبحث عن العنصر.")
             var visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
+            if (visible) onProgress("وجدت نص التبويب «$label» في شجرة إمكانية الوصول.")
             var clickedByVision = false
             if (!visible) {
                 val deadline = SystemClock.elapsedRealtime() + 6000L
                 while (!visible && SystemClock.elapsedRealtime() < deadline) {
                     Thread.sleep(300)
                     snapshot = inspect()
-                    if (snapshot.packageName != PACKAGE) return null
+                    if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف أثناء البحث عن «$label»: انتقلت الواجهة إلى تطبيق آخر."); return null }
                     visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
                     val expectedAction = when (label) {
                         "أنا" -> "open_profile"
@@ -197,7 +206,8 @@ object PhoneOrderExecutionCoordinator {
                     if (!visible && cloudReady) {
                         val bounds = YaahlanAccessibilityService.latestTargetBounds ?: return null
                         val clicked = onMain { YaahlanUiBridge.clickNormalizedBounds(it, bounds) }
-                        if (!clicked) return null
+                        if (!clicked) { onProgress("سبب التوقف عند «$label»: فشل الضغط على الموضع الذي حدده الفهم البصري."); return null }
+                        onProgress("تم الضغط بصرياً على موضع «$label».")
                         clickedByVision = true
                         break
                     }
@@ -224,20 +234,24 @@ object PhoneOrderExecutionCoordinator {
                     } else Thread.sleep(250)
                 }
             }
-            if (!clicked) { onProgress("تعذر تحديد تبويب «$label» محلياً أو بصرياً؛ أوقفت التنقل بأمان."); return null }
+            if (!clicked) { onProgress("سبب التوقف عند «$label»: لم يظهر التبويب محلياً ولم يصل اقتراح بصري موثوق."); return null }
+            if (!clickedByVision) onProgress("تم الضغط عبر إمكانية الوصول على «$label».")
             onProgress("تم الضغط على «$label»؛ أنتظر تحديث الواجهة.")
             Thread.sleep(WAIT_BETWEEN_NAV_MS)
             snapshot = inspect()
-            if (snapshot.packageName != PACKAGE) { onProgress("تغيّرت الواجهة النشطة بعد الضغط على «$label»."); return null }
+            onProgress("بعد الضغط على «$label»، قرأت الشاشة مجدداً؛ عناصر النص ${snapshot.texts.size}.")
+            if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف بعد الضغط على «$label»: انتقلت الواجهة إلى تطبيق آخر."); return null }
             snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("تعذر التحقق من الشاشة بعد «$label»."); return null }
-            if (snapshot.isTransferScreen) return snapshot
-            if (hasUnrelatedPopup(snapshot)) { onProgress("ظهرت نافذة غير متوقعة بعد «$label»؛ أوقفت التنقل."); return null }
+            if (snapshot.isTransferScreen) { onProgress("تم تأكيد شاشة التحويل بعد «$label»."); return snapshot }
+            val afterUnderstanding = HybridUiUnderstanding.local(snapshot)
+            onProgress("تصنيف الشاشة بعد «$label»: ${afterUnderstanding.screen}؛ الثقة ${(afterUnderstanding.confidence * 100).toInt()}%.")
+            if (hasUnrelatedPopup(snapshot)) { onProgress("سبب التوقف بعد «$label»: ظهرت نافذة غير متوقعة؛ أوقفت التنقل."); return null }
         }
         if (NAVIGATION_DIAGNOSTIC_ONLY && snapshot.packageName == PACKAGE) {
             onProgress("وضع التشخيص: وصلت عملية التنقل إلى نهاية المسار؛ سأوقف التنفيذ قبل إدخال أي بيانات أو لمس زر التحويل.")
             return snapshot
         }
-        if (!snapshot.isTransferScreen) onProgress("اكتمل التنقل المتاح لكن لم أتعرف على نموذج التحويل.")
+        if (!snapshot.isTransferScreen) onProgress("سبب التوقف النهائي: انتهى مسار التنقل لكن نموذج التحويل غير مؤكد؛ لم ألمس زر التحويل.")
         return snapshot.takeIf { it.isTransferScreen }
     }
 

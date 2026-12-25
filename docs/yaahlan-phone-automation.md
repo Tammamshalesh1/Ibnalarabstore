@@ -34,13 +34,13 @@ No route, request payload, queue schema, wallet reservation, or settlement contr
 
 ## Screen navigation and preflight
 When a queued request is available:
-1. If Yaahlan is not in the foreground, the agent launches the installed app and waits 6 seconds.
+1. If Yaahlan is not in the foreground, the agent launches the installed app and waits 6 seconds. It taps «تخطي» only when both «إعلان» and «تخطي» are visible together; an unknown popup is not dismissed speculatively.
 2. It follows the previously observed navigation labels `أنا`, `محفظتي`, and `المساعد`, waiting 3 seconds between taps.
 3. It proceeds only when the visible Accessibility tree confirms the transfer screen: `معرّف التحويل`, `عدد الماسات`, `تحويل`, `رصيد حساب التاجر`, and exactly two editable fields.
 4. It requires both fields to be empty and reads the merchant diamond balance before claiming the order. If the balance is missing or insufficient, the order remains queued and no transfer is started.
-5. It claims the order, enters the exact User ID and quantity, then reads both fields again. It does not call `start` unless both values match the order exactly.
+5. It displays the merchant balance and requested quantity in the foreground-service notification without exposing the User ID. It then claims the order, enters the exact User ID and quantity, then reads both fields again. It does not call `start` unless both values match the order exactly.
 6. It records `start` before pressing `تحويل`. If a confirmation dialog appears, the agent confirms it only when the same User ID and quantity are both visible.
-7. It waits for the result screen and evaluates success, invalid ID, or uncertain outcome. An unknown popup, task window, unexpected screen, non-empty field, or mismatch stops the process rather than causing speculative taps.
+7. It waits for the result screen and evaluates success, invalid ID, or uncertain outcome. A daily-task window, unknown popup, unexpected screen, non-empty field, or mismatch stops the shipping process rather than causing speculative taps; the daily task remains a separate one-time workflow.
 
 The navigation labels and timing are known observations, not a guarantee that every future Yaahlan UI version will behave identically. Any changed screen must be reviewed before automation continues.
 

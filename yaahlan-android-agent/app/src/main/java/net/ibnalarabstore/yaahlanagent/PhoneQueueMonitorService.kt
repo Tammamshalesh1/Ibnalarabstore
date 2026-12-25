@@ -19,6 +19,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import org.json.JSONArray
 
 /** User-started foreground monitor for the existing read-only phone queue endpoint. */
 class PhoneQueueMonitorService : Service() {
@@ -27,6 +28,8 @@ class PhoneQueueMonitorService : Service() {
     private var pollInFlight = false
     private var cpuWakeLock: PowerManager.WakeLock? = null
     private var previousOrderIds: Set<String>? = null
+    private val diagnosticsLock = Any()
+    @Volatile private var diagnosticsUploadInFlight = false
 
     private val pollRunnable = object : Runnable {
         override fun run() = pollQueue()
@@ -88,6 +91,7 @@ class PhoneQueueMonitorService : Service() {
                 val token = AgentCredentialStore.load(this)
                     ?: throw IllegalStateException("رمز الوكيل غير موجود؛ افتح التطبيق وأعد حفظه.")
                 val orders = PhoneAgentApi.readPendingOrders(token)
+                mainHandler.post { flushDiagnostics() }
                 val execution = orders.firstOrNull()?.let { order ->
                     mainHandler.post { recordStage("بدأ فحص طلب من الطابور") }
                     PhoneOrderExecutionCoordinator.execute(token, order) { progress ->
@@ -103,9 +107,9 @@ class PhoneQueueMonitorService : Service() {
                     val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
                     if (execution != null) recordStage("انتهى الفحص: ${execution.message}")
                     lastStatus = if (execution == null) {
-                        "المراقبة والتنفيذ نشطان — آخر فحص $time — لا توجد طلبات منتظرة."
+                        "المراقبة نشطة — آخر فحص $time — لا توجد طلبات منتظرة."
                     } else {
-                        "المراقبة والتنفيذ نشطان — آخر فحص $time — المتبقية بالطابور: ${orders.size}\nآخر المراحل:\n${recentStageHistory()}"
+                        "المراقبة نشطة — آخر فحص $time — المتبقية بالطابور: ${orders.size} — سجل المراحل يُرسل إلى الخادم."
                     }
                     updateForegroundNotification(lastStatus)
                     if (newCount > 0) showQueueAlert(newCount, previous == null)
@@ -123,21 +127,51 @@ class PhoneQueueMonitorService : Service() {
     }
 
     private fun recordStage(stage: String) {
-        val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
+        val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).format(Date())
         val line = "$time — ${stage.replace('\n', ' ').take(260)}"
-        try {
-            openFileOutput("yaahlan_execution_stages.log", MODE_APPEND).bufferedWriter().use { it.appendLine(line) }
-        } catch (_: Exception) { }
         val prefs = getSharedPreferences("yaahlan_stage_diagnostics", MODE_PRIVATE)
-        val history = (prefs.getString("recent", "") ?: "").lines().filter { it.isNotBlank() }.takeLast(9) + line
-        prefs.edit().putString("recent", history.takeLast(10).joinToString("\n")).apply()
-        lastStatus = "وكيل ياهلا — آخر مرحلة: $line"
-        updateForegroundNotification("وكيل ياهلا — آخر المراحل:\n" + recentStageHistory())
+        synchronized(diagnosticsLock) {
+            val existing = try { JSONArray(prefs.getString("pending_upload", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+            val updated = JSONArray()
+            val first = (existing.length() - 199).coerceAtLeast(0)
+            for (index in first until existing.length()) updated.put(existing.optString(index))
+            updated.put(line)
+            prefs.edit().putString("pending_upload", updated.toString()).apply()
+        }
+        lastStatus = "المراقبة نشطة — جارٍ إرسال سجل التشخيص إلى الخادم."
+        updateForegroundNotification(lastStatus)
+        flushDiagnostics()
     }
 
-    private fun recentStageHistory(): String =
-        getSharedPreferences("yaahlan_stage_diagnostics", MODE_PRIVATE)
-            .getString("recent", "لا يوجد سجل مراحل بعد.") ?: "لا يوجد سجل مراحل بعد."
+    /** Upload only technical stage/error strings; failed batches stay queued for retry. */
+    private fun flushDiagnostics() {
+        synchronized(diagnosticsLock) {
+            if (diagnosticsUploadInFlight) return
+            diagnosticsUploadInFlight = true
+        }
+        ioExecutor.execute {
+            try {
+                val token = AgentCredentialStore.load(this) ?: return@execute
+                val prefs = getSharedPreferences("yaahlan_stage_diagnostics", MODE_PRIVATE)
+                val batch = synchronized(diagnosticsLock) {
+                    val stored = try { JSONArray(prefs.getString("pending_upload", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                    (0 until minOf(stored.length(), 40)).map { stored.optString(it) }.filter { it.isNotBlank() }
+                }
+                if (batch.isEmpty()) return@execute
+                PhoneAgentApi.submitDiagnostics(token, batch)
+                synchronized(diagnosticsLock) {
+                    val stored = try { JSONArray(prefs.getString("pending_upload", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                    val remaining = JSONArray()
+                    for (index in batch.size until stored.length()) remaining.put(stored.optString(index))
+                    prefs.edit().putString("pending_upload", remaining.toString()).apply()
+                }
+            } catch (_: Exception) {
+                // Retain all unsent records; the next poll retries them.
+            } finally {
+                synchronized(diagnosticsLock) { diagnosticsUploadInFlight = false }
+            }
+        }
+    }
 
     private fun notificationsAllowed(): Boolean {
         if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return false

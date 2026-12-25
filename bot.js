@@ -3529,12 +3529,16 @@ if (bot) {
  */
 // Approved supplier price monitor: filtered supplier requests only, GitHub catalog writes only.
 // It never scans Firestore and never calls the supplier purchase endpoint.
+const { planApprovedCatalogAvailabilityUpdate } = require("./catalog-availability-monitor");
 const requestedAlayhamPriceMonitorInterval = Number(process.env.ALAYHAMCELL_PRICE_MONITOR_INTERVAL_MS || 60000);
 const ALAYHAM_PRICE_MONITOR_INTERVAL_MS = Number.isFinite(requestedAlayhamPriceMonitorInterval) && requestedAlayhamPriceMonitorInterval > 0
   ? Math.max(30000, Math.min(5 * 60 * 1000, requestedAlayhamPriceMonitorInterval)) : 60000;
 let approvedPriceMonitorTimer = null;
 let approvedPriceMonitorInitialTimer = null;
 let approvedPriceMonitorRunning = false;
+let approvedAvailabilityMonitorTimer = null;
+let approvedAvailabilityMonitorInitialTimer = null;
+let approvedAvailabilityMonitorRunning = false;
 
 function extractAlayhamProductRows(response) {
   return Array.isArray(response) ? response
@@ -3838,6 +3842,59 @@ async function monitorApprovedAlayhamPrices() {
   }
 }
 
+async function monitorApprovedAlayhamAvailability() {
+  if (approvedAvailabilityMonitorRunning || !process.env.ALAYHAMCELL_API_TOKEN) return;
+  approvedAvailabilityMonitorRunning = true;
+  try {
+    const stored = await readCatalogFile("approved");
+    const ids = stored.payload.products
+      .map(item => String(item.providerProductId || item.id || "").trim())
+      .filter(Boolean);
+    if (!ids.length) return;
+
+    // Only explicit supplier availability values are actionable. Missing rows,
+    // unknown values, duplicate IDs and partial responses never disable a service.
+    const liveProducts = await fetchApprovedSupplierProducts(ids);
+    const plan = planApprovedCatalogAvailabilityUpdate(stored.payload, liveProducts);
+    if (!plan.changed) {
+      console.log("ALAYHAM_APPROVED_AVAILABILITY_MONITOR", JSON.stringify({
+        checked: ids.length, supplierRows: liveProducts.length, changed: 0
+      }));
+      return;
+    }
+    await writeCatalogFile("approved", plan.payload, stored.sha);
+    cacheApprovedCatalogPayload(plan.payload);
+
+    const lines = [];
+    if (plan.unavailable.length) {
+      lines.push("<b>خدمات توقفت لدى المورد</b>");
+      for (const item of plan.unavailable.slice(0, 25)) {
+        lines.push("• " + escapeTelegramHtml(item.name) + " — معرّف المورد: <code>" + escapeTelegramHtml(item.id) + "</code>");
+      }
+      if (plan.unavailable.length > 25) lines.push("ويوجد " + (plan.unavailable.length - 25) + " خدمات إضافية.");
+    }
+    if (plan.recovered.length) {
+      lines.push("<b>خدمات عادت متاحة لدى المورد</b>");
+      for (const item of plan.recovered.slice(0, 25)) {
+        lines.push("• " + escapeTelegramHtml(item.name) + " — معرّف المورد: <code>" + escapeTelegramHtml(item.id) + "</code>");
+      }
+      if (plan.recovered.length > 25) lines.push("ويوجد " + (plan.recovered.length - 25) + " خدمات إضافية.");
+    }
+    if (lines.length) {
+      try { await sendAdminMessage(lines.join("\\n")); }
+      catch (notifyError) { console.warn("Telegram availability notification failed:", notifyError.code || notifyError.name || "Error"); }
+    }
+    console.log("ALAYHAM_APPROVED_AVAILABILITY_MONITOR", JSON.stringify({
+      checked: ids.length, supplierRows: liveProducts.length,
+      unavailable: plan.unavailable.length, recovered: plan.recovered.length
+    }));
+  } catch (err) {
+    console.warn("AlayhamCell approved availability monitor failed:", err.statusCode || err.code || err.name || "Error");
+  } finally {
+    approvedAvailabilityMonitorRunning = false;
+  }
+}
+
 function startApprovedAlayhamPriceMonitor() {
   if (!process.env.ALAYHAMCELL_API_TOKEN) {
     console.log("Approved AlayhamCell price monitor is disabled: supplier token is missing.");
@@ -3866,6 +3923,14 @@ function startApprovedAlayhamPriceMonitor() {
   }, 5 * 60 * 1000);
   if (typeof approvedPriceMonitorInitialTimer.unref === "function") approvedPriceMonitorInitialTimer.unref();
   if (typeof approvedPriceMonitorTimer.unref === "function") approvedPriceMonitorTimer.unref();
+  approvedAvailabilityMonitorInitialTimer = setTimeout(() => {
+    monitorApprovedAlayhamAvailability().catch(err => console.warn("Initial approved availability monitor failed:", err.code || err.name));
+  }, 25000);
+  approvedAvailabilityMonitorTimer = setInterval(() => {
+    monitorApprovedAlayhamAvailability().catch(err => console.warn("Scheduled approved availability monitor failed:", err.code || err.name));
+  }, ALAYHAM_PRICE_MONITOR_INTERVAL_MS);
+  if (typeof approvedAvailabilityMonitorInitialTimer.unref === "function") approvedAvailabilityMonitorInitialTimer.unref();
+  if (typeof approvedAvailabilityMonitorTimer.unref === "function") approvedAvailabilityMonitorTimer.unref();
   if (typeof alayhamCatalogDiscoveryInitialTimer.unref === "function") alayhamCatalogDiscoveryInitialTimer.unref();
   if (typeof alayhamCatalogDiscoveryTimer.unref === "function") alayhamCatalogDiscoveryTimer.unref();
 }

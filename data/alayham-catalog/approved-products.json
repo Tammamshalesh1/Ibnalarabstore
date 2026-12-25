@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-25T17:50:07.042Z",
+  "updatedAt": "2026-12-25T18:13:13.510Z",
   "products": [
     {
       "id": "5421",
@@ -718,7 +718,8 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": true,
+      "supplierAvailable": false
     },
     {
       "id": "1073",
@@ -3954,7 +3955,8 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": true,
+      "supplierAvailable": false
     },
     {
       "id": "5826",
@@ -7324,7 +7326,8 @@
       "customerPrice": 225.80538074999998,
       "profitPercent": 0,
       "pricePending": true,
-      "storeCategory": "FREE FIRE TR"
+      "storeCategory": "FREE FIRE TR",
+      "supplierAvailable": false
     },
     {
       "id": "1586",
@@ -7348,7 +7351,8 @@
       "customerPrice": 451.0656072199999,
       "profitPercent": 0,
       "pricePending": true,
-      "storeCategory": "FREE FIRE TR"
+      "storeCategory": "FREE FIRE TR",
+      "supplierAvailable": false
     },
     {
       "id": "6450",
@@ -7417,7 +7421,8 @@
       "customerPrice": 902.1306757499998,
       "profitPercent": 0,
       "pricePending": true,
-      "storeCategory": "FREE FIRE TR"
+      "storeCategory": "FREE FIRE TR",
+      "supplierAvailable": false
     },
     {
       "id": "4587",
@@ -8650,7 +8655,8 @@
       },
       "customerPrice": 451.0656072199999,
       "profitPercent": 0,
-      "pricePending": true
+      "pricePending": true,
+      "supplierAvailable": false
     },
     {
       "id": "4777",

@@ -81,7 +81,14 @@ class YaahlanAccessibilityService : AccessibilityService() {
                 "واجهة مطابقة محلياً لتصنيف سبق أن علّمه المستخدم: «$learnedCategory»."
             else -> describeNavigationEvidence(labels)
         }
-        if (localUnderstanding.screen == "unknown" &&
+        val clickableProfileTab = snapshot.elements.any { element ->
+            element.clickable &&
+                (YaahlanUiBridge.matchesLabel(element.text, "أنا") ||
+                    YaahlanUiBridge.matchesLabel(element.description, "أنا"))
+        }
+        val needsCloudReasoning = localUnderstanding.screen == "unknown" ||
+            (localUnderstanding.screen == "home" && !clickableProfileTab)
+        if (needsCloudReasoning &&
             now - lastCloudReasoningAt >= CLOUD_REASONING_COOLDOWN_MS &&
             AgentCredentialStore.load(this) != null &&
             cloudReasoningInProgress.compareAndSet(false, true)) {

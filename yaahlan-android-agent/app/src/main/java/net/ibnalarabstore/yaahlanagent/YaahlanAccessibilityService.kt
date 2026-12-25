@@ -494,6 +494,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             "استلام", "هدية", "تأكيد", "إعلان"
         )
 
+        @Volatile private var latestUiFingerprint: String = ""
         @Volatile var latestSafeUiMarkers: List<String> = emptyList()
         @Volatile var latestSnapshotAt: Long = 0L
         @Volatile var activeInstance: YaahlanAccessibilityService? = null

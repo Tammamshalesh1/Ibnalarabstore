@@ -245,7 +245,7 @@
     "1852",
     "6377"
   ],
-  "updatedAt": "2026-12-25T14:38:13.744Z",
+  "updatedAt": "2026-12-25T14:43:13.773Z",
   "products": [
     {
       "id": "5421",
@@ -7380,7 +7380,7 @@
       },
       "customerPrice": 225.80538074999998,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -7404,7 +7404,7 @@
       },
       "customerPrice": 451.0656072199999,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -7473,7 +7473,7 @@
       },
       "customerPrice": 902.1306757499998,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -8707,7 +8707,7 @@
       },
       "customerPrice": 451.0656072199999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4777",

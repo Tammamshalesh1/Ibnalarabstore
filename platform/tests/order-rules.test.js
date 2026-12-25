@@ -327,7 +327,8 @@ test("admin unknown-result completion transaction settles wallet, ledger, order,
       userId: "customer-1", serviceId: "service-1", activeOrderId: "unknown-api-atomic"
     });
     await setDoc(doc(db, "publicStats", "daily"), {
-      dateKey: "2026-12-10", deposits: 0, shipments: 0
+      dateKey: "2026-12-24", deposits: 0, depositAmountTry: 0, shipments: 0,
+      shipmentAmounts: { TRY: 0, USD: 0, SYP: 0 }
     });
   });
 
@@ -357,8 +358,14 @@ test("admin unknown-result completion transaction settles wallet, ledger, order,
       relatedOrderId: "unknown-api-atomic", createdAt: serverTimestamp(), createdBy: "admin-1"
     });
     tx.set(statsRef, {
-      dateKey: "2026-12-10", deposits: statsSnap.data().deposits,
-      shipments: statsSnap.data().shipments + 1
+      dateKey: "2026-12-24",
+      deposits: statsSnap.data().deposits,
+      depositAmountTry: statsSnap.data().depositAmountTry,
+      shipments: statsSnap.data().shipments + 1,
+      shipmentAmounts: {
+        ...statsSnap.data().shipmentAmounts,
+        TRY: statsSnap.data().shipmentAmounts.TRY + order.amount
+      }
     });
   }));
 
@@ -740,4 +747,46 @@ test("supplier cost and profit audit records are visible only to administrators 
   await assertSucceeds(getDocs(collection(adminDb, "orderFinancials")));
   await assertFails(setDoc(doc(adminDb, "orderFinancials", "forged"), { grossProfitExact: "999999" }));
   await assertFails(updateDoc(doc(adminDb, "orderFinancials", "order-private-1"), { grossProfitExact: "0" }));
+});
+
+test("public daily stats accept the five-field schema and reject invalid values or non-admin writes", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "users", "admin-1"), {
+      uid: "admin-1", role: "admin"
+    });
+  });
+
+  const adminDb = customerDb("admin-1");
+  const validStats = {
+    dateKey: "2026-12-24",
+    deposits: 3,
+    depositAmountTry: 1250.75,
+    shipments: 2,
+    shipmentAmounts: { TRY: 99.5, USD: 1.25, SYP: 0 }
+  };
+
+  await assertSucceeds(setDoc(doc(adminDb, "publicStats", "daily"), validStats));
+  await assertSucceeds(updateDoc(doc(adminDb, "publicStats", "daily"), {
+    ...validStats, shipments: 3, shipmentAmounts: { TRY: 100.125, USD: 1.25, SYP: 0 }
+  }));
+
+  await assertFails(setDoc(doc(adminDb, "publicStats", "extra-field"), {
+    ...validStats, unexpected: true
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "negative-total"), {
+    ...validStats, depositAmountTry: -0.01
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "wrong-counter-type"), {
+    ...validStats, deposits: 1.5
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "negative-currency"), {
+    ...validStats, shipmentAmounts: { TRY: 10, USD: -0.01, SYP: 0 }
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "extra-currency"), {
+    ...validStats, shipmentAmounts: { TRY: 10, USD: 0, SYP: 0, EUR: 1 }
+  }));
+  await assertFails(setDoc(doc(adminDb, "publicStats", "missing-currency"), {
+    ...validStats, shipmentAmounts: { TRY: 10, USD: 0 }
+  }));
+  await assertFails(setDoc(doc(customerDb(), "publicStats", "customer-write"), validStats));
 });

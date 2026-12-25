@@ -1,5 +1,7 @@
 "use strict";
 
+const { normalizeSupplierAvailability } = require("./catalog-discovery");
+
 function supplierProductId(product) {
   if (!product || typeof product !== "object" || Array.isArray(product)) return "";
   return String(product.providerProductId ?? product.provider_product_id ?? product.product_id ?? product.product_code ?? product.sku ?? product.id ?? "").trim();
@@ -31,9 +33,7 @@ function sameDecimal(a, b) {
 }
 
 function supplierAvailable(product) {
-  const value = product?.available;
-  const status = String(product?.status || "").trim().toLowerCase();
-  return !(value === false || value === 0 || value === "0" || value === "false" || status === "unavailable");
+  return normalizeSupplierAvailability(product) === true;
 }
 
 function planApprovedCatalogPriceUpdate(payload, supplierProducts, calculateCatalogPrice) {

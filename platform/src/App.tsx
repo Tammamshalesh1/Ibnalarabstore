@@ -1,4 +1,4 @@
-import { planOrderSettlement } from "../../shared/order-lifecycle.mjs";
+﻿import { planOrderSettlement } from "../../shared/order-lifecycle.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calculateOrderPricing } from "../../shared/pricing-core.mjs";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
@@ -16,7 +16,6 @@ import {
 
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number>; customMarkupPercent?: number; customServiceMarkupPercents?: Record<string, number> };
 
-// Artwork is generated locally; no remote image catalog is fetched.
 
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; minQuantity?: number; maxQuantity?: number; pricingMode?: string; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean; pricePending?: boolean; supplierPriceReady?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; supplierProductId?: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; executionChannel?: string; phoneExecutionStatus?: string; phoneExecutionDetail?: string; phoneCustomerReply?: string; phoneProofAvailable?: boolean; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; supplierReply?: string[]; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
@@ -54,20 +53,9 @@ function PhoneOrderProof({ orderId, user }: { orderId: string; user: User }) {
 type Announcement = { id: string; title: string; message: string; createdAt?: any; createdBy?: string };
 
 
-// All artwork is generated locally as SVG data URLs. No remote image hosts or image API calls.
-const escapeSvgText = (value: string) => value.replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char] || char));
-const makeLocalServiceArtwork = (name: string, category = "") => {
-  const source = (name + "|" + category).trim();
-  let hash = 2166136261;
-  for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 16777619);
-  const hue = Math.abs(hash) % 360;
-  const initials = escapeSvgText((name.trim() || "خدمة").slice(0, 2));
-  const title = escapeSvgText(name.trim().slice(0, 28));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl(${hue} 68% 19%)"/><stop offset="1" stop-color="hsl(${(hue + 48) % 360} 76% 42%)"/></linearGradient><radialGradient id="r"><stop stop-color="white" stop-opacity=".24"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs><rect width="240" height="240" rx="34" fill="url(#g)"/><circle cx="188" cy="42" r="105" fill="url(#r)"/><circle cx="120" cy="104" r="65" fill="white" fill-opacity=".10" stroke="white" stroke-opacity=".35" stroke-width="2"/><text x="120" y="126" text-anchor="middle" font-family="Arial,sans-serif" font-size="52" font-weight="800" fill="white">${initials}</text><path d="M42 176h156" stroke="white" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"/><text x="120" y="202" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="white">${title}</text></svg>`;
-  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
-};
 type ServiceArtworkProps = { name: string; imageUrl?: string; category?: string; serviceId?: string; className?: string };
 const catalogArtworkByName: Record<string, string> = {
+  "nimo tv": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/nimo-tv.png",
   "recharge num store": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/recharge-num-store.svg",
   "1star chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-1star-chat.jpg",
   "4fun chat": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-4fun-chat.jpg",
@@ -344,8 +332,8 @@ const catalogArtworkByName: Record<string, string> = {
   "LAMA LUDO": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-lama-ludo.jpg",
   "Telegram followers 500": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-telegram.svg",
   "Telegram followers 1000": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-telegram.svg",
-  "MTN 1 second": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-mtn-balance.png",
-  "Syriatel 1 second": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-syriatel-balance.jpg",
+  "MTN 1 second": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/mtn.png",
+  "Syriatel 1 second": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/syriatel.png",
   "YouTube social services": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-youtube.svg",
   "Facebook social services": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-facebook.svg",
   "WhatsApp social services": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-whatsapp.svg",
@@ -361,7 +349,7 @@ const catalogArtworkByName: Record<string, string> = {
   "اعضاء قنوات واتساب": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-whatsapp.svg",
   "تعليقات يوتيوب": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-youtube.svg",
   "تفاعل على منشور واتساب": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-whatsapp.svg",
-  "رصيد سيريتل": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-syriatel-balance.jpg",
+  "رصيد سيريتل": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/syriatel.png",
   "لايكات يوتيوب": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-youtube.svg",
   "متابعين حساب فيسبوك": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-facebook.svg",
   "متابعين لصفحة فيسبوك": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-facebook.svg",
@@ -393,8 +381,22 @@ const catalogArtworkByName: Record<string, string> = {
   "yoho chat f": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/yoho.png",
   "i mo": "https://ibnalarabstore-telegram.onrender.com/store-assets/products/catalog-be4-imo.webp",
 };
-const getVerifiedServiceArtwork = (name: string, category = "") => {
-  const normalized = String(name || "").normalize("NFKC").toLocaleLowerCase("en").replace(/[\u064B-\u065F\u0670]/g, "").replace(/[^a-z0-9\u0600-\u06FF]+/g, " ").trim();
+const normalizeServiceArtworkName = (value: string): string =>
+  String(value || "")
+    .normalize("NFKC")
+    .toLocaleLowerCase("en")
+    .replace(/\u0307/g, "")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ")
+    .trim();
+
+const catalogArtworkByNormalizedName: Record<string, string> = Object.fromEntries(
+  Object.entries(catalogArtworkByName).map(([name, image]) => [normalizeServiceArtworkName(name), image])
+);
+const getVerifiedServiceArtwork = (name: string, category = "", imageUrl = ""): string | undefined => {
+  const suppliedImage = String(imageUrl || "").trim();
+  if (/^(https?:\/\/|\/)/i.test(suppliedImage)) return suppliedImage;
+  const normalized = normalizeServiceArtworkName(name);
   if (/\bmtn\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/mtn.png";
   if (/\bsyriatel\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/syriatel.png";
   if (/\bhaya\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/haya.jpg";
@@ -420,20 +422,19 @@ const getVerifiedServiceArtwork = (name: string, category = "") => {
   if (/\byaahlan\b/.test(normalized)) return "/yaahlan-official-icon.png";
   if (/\bahlan chat\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/ahlan-chat.png";
   if (/\byalla ludo\b/.test(normalized)) return "https://ibnalarabstore-telegram.onrender.com/store-assets/products/yalla-ludo.png";
-  if (catalogArtworkByName[normalized]) return catalogArtworkByName[normalized];
-  if (/\b8 ?ball pool\b/.test(normalized) || category === "8Ball Pool Coins") return getCategoryArtwork("8Ball Pool Coins");
-  if (/\bfree ?fire\b/.test(normalized) || category === "FREE FIRE") return getCategoryArtwork("FREE FIRE");
-  if (/\bpubg\b/.test(normalized) || category === "PUBG GLOBAL") return getCategoryArtwork("PUBG GLOBAL");
-  if (/\bjawaker\b/.test(normalized) || category === "Jawaker") return getCategoryArtwork("Jawaker");
-  if (category.toLocaleLowerCase("en") === "chat section") return getCategoryArtwork("chat section");
-  return makeLocalServiceArtwork(name, category);
+  if (catalogArtworkByNormalizedName[normalized]) return catalogArtworkByNormalizedName[normalized];
+  return getCategoryArtwork(category);
 };
-function ServiceArtwork({ name, category = "", className = "" }: ServiceArtworkProps) {
-  return <img className={["service-artwork", className].filter(Boolean).join(" ")} src={getVerifiedServiceArtwork(name, category)} alt={name} loading="lazy" decoding="async" />;
+function ServiceArtwork({ name, imageUrl, category = "", className = "" }: ServiceArtworkProps) {
+  const image = getVerifiedServiceArtwork(name, category, imageUrl);
+  if (!image) return null;
+  return <img className={["service-artwork", className].filter(Boolean).join(" ")} src={image} alt={name} loading="lazy" decoding="async" />;
 }
 type CategoryArtworkProps = { name: string; imageUrl?: string; displayName?: string };
 function CategoryArtwork({ name, displayName }: CategoryArtworkProps) {
-  return <img src={getCategoryArtwork(name, displayName)} alt={displayName || name} loading="eager" decoding="sync" fetchPriority="high" />;
+  const image = getCategoryArtwork(name, displayName);
+  if (!image) return null;
+  return <img src={image} alt={displayName || name} loading="eager" decoding="sync" fetchPriority="high" />;
 }
 
 const istanbulDayKey = (date = new Date()) => {
@@ -634,7 +635,10 @@ export default function App() {
   const [directMessageUsers, setDirectMessageUsers] = useState<Profile[]>([]);
   const [directMessageUserId, setDirectMessageUserId] = useState("");
   const [directMessageUsersLoading, setDirectMessageUsersLoading] = useState(false);
-  const [dailyCounters, setDailyCounters] = useState({ dateKey: "", deposits: 0, shipments: 0 });
+  const [dailyCounters, setDailyCounters] = useState({
+    dateKey: "", deposits: 0, shipments: 0, depositAmountTry: 0,
+    shipmentAmounts: { TRY: 0, USD: 0, SYP: 0 }
+  });
   const [storeGreeting, setStoreGreeting] = useState("");
   const [istanbulToday, setIstanbulToday] = useState(() => istanbulDayKey());
 
@@ -678,10 +682,40 @@ export default function App() {
       const data = snap.exists() ? snap.data() : {};
       setWalletDepositRates({ usdFrom: Number(data.usdFrom) > 0 ? Number(data.usdFrom) : 164, usdToTry: Number(data.usdToTry) > 0 ? Number(data.usdToTry) : 8190, sypFrom: Number(data.sypFrom) > 0 ? Number(data.sypFrom) : 30000, sypToTry: Number(data.sypToTry) > 0 ? Number(data.sypToTry) : 9080 });
     }).catch(e => console.warn("Wallet deposit rates load failed:", e.message));
-    getDoc(doc(db, "publicStats", "daily")).then(snap => {
-      const data = snap.exists() ? snap.data() : {};
-      setDailyCounters({ dateKey: String(data.dateKey || ""), deposits: Number(data.deposits || 0), shipments: Number(data.shipments || 0) });
-    }).catch(e => console.warn("تعذر تحميل العدادات العامة:", e.message));
+  }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
+  // Render streams the public daily achievements so each browser avoids its own Firestore listener.
+  useEffect(() => {
+    if (!maintenanceChecked || (maintenanceStatus.active && profile?.role !== "admin")) return;
+    const stream = new EventSource("https://ibnalarabstore-telegram.onrender.com/api/public-stats/daily/stream");
+    const handleDailyStats = (event: MessageEvent<string>) => {
+      try {
+        const data = JSON.parse(event.data) as {
+          dateKey?: string;
+          deposits?: number;
+          shipments?: number;
+          depositAmountTry?: number;
+          shipmentAmounts?: { TRY?: number; USD?: number; SYP?: number };
+        };
+        setDailyCounters({
+          dateKey: String(data.dateKey || ""),
+          deposits: Number(data.deposits || 0),
+          shipments: Number(data.shipments || 0),
+          depositAmountTry: Number(data.depositAmountTry || 0),
+          shipmentAmounts: {
+            TRY: Number(data.shipmentAmounts?.TRY || 0),
+            USD: Number(data.shipmentAmounts?.USD || 0),
+            SYP: Number(data.shipmentAmounts?.SYP || 0)
+          }
+        });
+      } catch (error) {
+        console.warn("Daily achievements stream payload failed:", error);
+      }
+    };
+    stream.addEventListener("daily-stats", handleDailyStats as EventListener);
+    return () => {
+      stream.removeEventListener("daily-stats", handleDailyStats as EventListener);
+      stream.close();
+    };
   }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
   useEffect(() => {
     if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return;
@@ -2081,10 +2115,22 @@ export default function App() {
             });
             const previousStats = statsSnap?.exists() ? statsSnap.data() : {};
             const sameDay = previousStats.dateKey === istanbulDayKey();
+            const previousShipmentAmounts = sameDay ? (previousStats.shipmentAmounts || {}) : {};
+            const shipmentAmounts = {
+              TRY: Number(previousShipmentAmounts.TRY || 0),
+              USD: Number(previousShipmentAmounts.USD || 0),
+              SYP: Number(previousShipmentAmounts.SYP || 0)
+            };
+            const shipmentCurrency = String(order.currency || "");
+            if (shipmentCurrency === "TRY" || shipmentCurrency === "USD" || shipmentCurrency === "SYP") {
+              shipmentAmounts[shipmentCurrency] += Number(settlement.capturedAmount || 0);
+            }
             tx.set(statsRef, {
               dateKey: istanbulDayKey(),
               deposits: sameDay ? Number(previousStats.deposits || 0) : 0,
-              shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1
+              depositAmountTry: sameDay ? Number(previousStats.depositAmountTry || 0) : 0,
+              shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1,
+              shipmentAmounts
             });
           }
           tx.update(orderRef, {
@@ -2125,7 +2171,7 @@ export default function App() {
   return <main className={"shell " + (desktopLayout ? "layout-desktop" : "layout-mobile")}>
     <header><div className="mark">I</div><div className="brand-copy"><h1 className="store-brand-title">متجر ابن العرب ستور | İbnalarabStore</h1></div>{user && isAdminStorefront && <button type="button" className="secondary small admin-store-return" onClick={() => {setAdminTab("home");setCustomerPage("home");setActiveCategory("");setSelected("");setOrderModalOpen(false);setMenuOpen(false);}}>↩ الإدارة</button>}{user && <button type="button" className="notification-trigger" onClick={() => setNotificationOpen(v => !v)} aria-label="الإشعارات">🔔{(notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)) > 0 && <i>{notifications.filter(n => !n.read).length + (isAdminDashboard ? adminInbox.filter(n => !n.read).length : 0)}</i>}</button>}{user && <button type="button" className="menu-trigger" onClick={() => setMenuOpen(v => !v)} aria-label="فتح القائمة">☰</button>}<button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="تبديل المظهر">{theme === "dark" ? "☀️" : "🌙"}</button></header>
     <div className="shipping-agent-logo"><img src="/ibn-alarab-shipping-logo.webp" alt="وكيل شحن IBN-ALARAB" /></div>
-    <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.deposits.toLocaleString("ar") : "٠"}</strong><small>عملية إيداع معتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{dailyCounters.dateKey === istanbulToday ? dailyCounters.shipments.toLocaleString("ar") : "٠"}</strong><small>عملية شحن مكتملة</small></div></article></div></section>
+    <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{money(dailyCounters.dateKey === istanbulToday ? dailyCounters.depositAmountTry : 0, "TRY")}</strong><small>إجمالي مبالغ الإيداعات المعتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{(dailyCounters.dateKey === istanbulToday ? (["TRY", "USD", "SYP"] as const).filter(currency => Number(dailyCounters.shipmentAmounts[currency] || 0) > 0).map(currency => money(dailyCounters.shipmentAmounts[currency], currency)).join(" · ") : "") || money(0, "TRY")}</strong><small>قيمة طلبات الشحن المكتملة</small></div></article></div></section>
     <div className="shipping-marquee" role="region" aria-label="إعلان التواصل والطلب"><div className="shipping-marquee-track"><span>وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">+905366303897</a></span><span aria-hidden="true">وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" tabIndex={-1} aria-hidden="true">+905366303897</a></span></div></div>
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{isAdminDashboard && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="side-menu-greeting">مرحبا بك يا {[profile?.customerName, profile?.surname].map(value => String(value || "").trim()).filter(Boolean).join(" ") || profile?.displayName || user?.email?.split("@")[0] || "عميلنا"} في متجر ابن العرب ستور | İbnalarabStore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) && !isAdminStorefront ? <>
@@ -2257,7 +2303,7 @@ export default function App() {
         {selectedPricingUser && <section className="panel user-pricing-panel"><div className="section-heading"><h3>تحديد نسب الربح للمستخدم</h3><button type="button" className="secondary small" onClick={() => setSelectedPricingUser("")}>إغلاق</button></div>
           <label>المستخدم<select value={selectedPricingUser} onChange={e => { const nextUser = walletUsers.find(x => x.uid === e.target.value); setSelectedPricingUser(e.target.value); setPricingGeneralPercent(nextUser?.customMarkupPercent !== undefined ? String(nextUser.customMarkupPercent) : ""); setPricingAppPercent(""); }}><option value="">اختر مستخدماً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
           <div className="service-actions pricing-mode-actions"><button type="button" className={pricingMode === "general" ? "" : "secondary"} aria-pressed={pricingMode === "general"} onClick={() => setPricingMode("general")}>نسبة ربح عامة %</button><button type="button" className={pricingMode === "app" ? "" : "secondary"} aria-pressed={pricingMode === "app"} onClick={() => setPricingMode("app")}>نسبة ربح لكل تطبيق %</button></div>
-          {pricingMode === "general" ? <form onSubmit={saveUserGeneralMarkup}><p className="muted">تُضاف هذه النسبة إلى السعر الأساسي لجميع تطبيقات وخدمات المستخدم، ما لم تحدد نسبة خاصة لتطبيق معين.</p><label>نسبة الربح العامة %<input type="number" min="0" max="1000" step="0.01" value={pricingGeneralPercent} onChange={e => setPricingGeneralPercent(e.target.value)} placeholder="مثال: 20" required /></label><p className="muted">النسبة المحفوظة حالياً: {walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent !== undefined ? Number(walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent) + "%" : "لم يتم تحديد نسبة عامة"}</p><button disabled={busy}>حفظ النسبة العامة</button></form> : <form onSubmit={saveUserAppMarkup}><p className="muted">حدد التطبيق ثم نسبة الربح. تُطبّق على جميع خدمات هذا التطبيق، وتكون لها الأولوية على النسبة العامة.</p><label>التطبيق<select value={pricingAppName} onChange={e => { setPricingAppName(e.target.value); const group = customerSearchAppGroups.find(item => item.appName === e.target.value); const u = walletUsers.find(item => item.uid === selectedPricingUser); const values = group?.services.map(service => u?.customServiceMarkupPercents?.[service.id]).filter(value => value !== undefined) ?? []; setPricingAppPercent(values.length && values.every(value => value === values[0]) ? String(values[0]) : ""); }} required><option value="">اختر التطبيق</option>{customerSearchAppGroups.map(group => <option key={group.appName} value={group.appName}>{group.appName} ({group.services.length} خدمة)</option>)}</select></label><label>نسبة ربح التطبيق %<input type="number" min="0" max="1000" step="0.01" value={pricingAppPercent} onChange={e => setPricingAppPercent(e.target.value)} placeholder="مثال: 30" required /></label><div className="service-actions"><button disabled={busy || !pricingAppName}>حفظ نسبة التطبيق</button><button type="button" className="secondary" disabled={busy || !pricingAppName} onClick={resetUserAppMarkup}>إلغاء نسبة التطبيق</button></div></form>}
+          {pricingMode === "general" ? <form onSubmit={saveUserGeneralMarkup}><p className="muted">تُضاف هذه النسبة إلى السعر الأساسي لجميع تطبيقات وخدمات المستخدم، ما لم تحدد نسبة خاصة لتطبيق معين.</p><label>نسبة الربح العامة %<input type="number" min="0" max="1000" step="0.000000000001" value={pricingGeneralPercent} onChange={e => setPricingGeneralPercent(e.target.value)} placeholder="مثال: 20" required /></label><p className="muted">النسبة المحفوظة حالياً: {walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent !== undefined ? Number(walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent) + "%" : "لم يتم تحديد نسبة عامة"}</p><button disabled={busy}>حفظ النسبة العامة</button></form> : <form onSubmit={saveUserAppMarkup}><p className="muted">حدد التطبيق ثم نسبة الربح. تُطبّق على جميع خدمات هذا التطبيق، وتكون لها الأولوية على النسبة العامة.</p><label>التطبيق<select value={pricingAppName} onChange={e => { setPricingAppName(e.target.value); const group = customerSearchAppGroups.find(item => item.appName === e.target.value); const u = walletUsers.find(item => item.uid === selectedPricingUser); const values = group?.services.map(service => u?.customServiceMarkupPercents?.[service.id]).filter(value => value !== undefined) ?? []; setPricingAppPercent(values.length && values.every(value => value === values[0]) ? String(values[0]) : ""); }} required><option value="">اختر التطبيق</option>{customerSearchAppGroups.map(group => <option key={group.appName} value={group.appName}>{group.appName} ({group.services.length} خدمة)</option>)}</select></label><label>نسبة ربح التطبيق %<input type="number" min="0" max="1000" step="0.000000000001" value={pricingAppPercent} onChange={e => setPricingAppPercent(e.target.value)} placeholder="مثال: 30" required /></label><div className="service-actions"><button disabled={busy || !pricingAppName}>حفظ نسبة التطبيق</button><button type="button" className="secondary" disabled={busy || !pricingAppName} onClick={resetUserAppMarkup}>إلغاء نسبة التطبيق</button></div></form>}
         </section>}
         {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + (u.accountNumber || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button type="button" className="secondary small" aria-expanded={selectedPricingUser === u.uid} onClick={() => { setSelectedPricingUser(u.uid); setPricingMode("general"); setPricingGeneralPercent(u.customMarkupPercent !== undefined ? String(u.customMarkupPercent) : ""); setPricingAppName(customerSearchAppGroups[0]?.appName || ""); setPricingAppPercent(""); }}>تحديد نسب الربح</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}      </> : profile?.role === "admin" && adminTab === "wallets" ? <>
         <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته (مسبقة أو آجلة)، وتعيين الحد الائتماني أو إضافة رصيد مباشر.</p>

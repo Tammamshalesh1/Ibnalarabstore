@@ -6,7 +6,7 @@ const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-v
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
 const { SERVICE_ID: YAAHLAN_PHONE_SERVICE_ID, buildYaahlanServiceEntry } = require("./yaahlan-direct-service.cjs");
 const { createYaahlanPhoneOrderHandler, registerYaahlanPhoneAgentRoutes } = require("./yaahlan-phone-queue.cjs");
-const { findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
+const { normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
 const { checkPrivateCatalogRead } = require("./github-catalog-read-check.cjs");
 const { extractAlayhamBalance, extractAlayhamAccountName } = require("./alayham-balance.cjs");
@@ -19,8 +19,10 @@ const { Input } = require("telegraf");
 const admin = require("firebase-admin");
 const { createSendPushToAll } = require("./push-notification-core.cjs");
 const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
+const { createPublicStatsStream } = require("./public-stats-stream.cjs");
 const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
-const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost } = require("./facebook-page.cjs");
+const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel, publishFacebookPageVideo, publishFacebookPagePhotoStory, publishFacebookPageVideoStory } = require("./facebook-page.cjs");
+const { normalizeFacebookReelVideo } = require("./facebook-reel-video.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
 const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
 
@@ -56,6 +58,10 @@ const sendPushToAll = createSendPushToAll({ db, admin });
 const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+
+// One server-side Firestore listener feeds all public daily-stats SSE clients.
+const publicStatsStream = createPublicStatsStream({ db, logger: console });
+publicStatsStream.start();
 
 // Supplier account data is cached in Render memory. Webhook payloads are signals only;
 // every displayed balance is re-read from the supplier's authenticated profile API.
@@ -380,6 +386,10 @@ app.post("/api/webhooks/alayhamcell", async (req, res) => {
 });
 
 const STORE_ORIGIN = "https://ibnalarabstore-d92cf.web.app";
+
+app.get("/api/public-stats/daily/stream", (req, res) =>
+  publicStatsStream.handle(req, res, STORE_ORIGIN)
+);
 const storeAdminReadLimits = new Map();
 
 const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null, generation: 0 };
@@ -406,8 +416,10 @@ function applyApprovedCatalogPriceReadiness(snapshot) {
 async function getApprovedCatalogSnapshot(options = {}) {
   const allowStale = options.allowStale === true;
   if (approvedCatalogCache.snapshot && Date.now() < approvedCatalogCache.expiresAt) return applyApprovedCatalogPriceReadiness(approvedCatalogCache.snapshot);
+  // Capture the generation for both the creator and every waiter of an in-flight read.
+  // Keeping this outside the conditional prevents ReferenceError when pending already exists.
+  const generation = approvedCatalogCache.generation;
   if (!approvedCatalogCache.pending) {
-    const generation = approvedCatalogCache.generation;
     approvedCatalogCache.pending = (async () => {
       const stored = await readCatalogFile("approved");
       const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(stored.payload));
@@ -892,10 +904,22 @@ async function applyAlayhamOrderStatus(orderId, supplierStatus, detail, supplier
       });
       const previousStats = statsSnap?.exists ? statsSnap.data() : {};
       const sameDay = previousStats.dateKey === istanbulDayKey();
+      const previousShipmentAmounts = sameDay ? (previousStats.shipmentAmounts || {}) : {};
+      const shipmentAmounts = {
+        TRY: Number(previousShipmentAmounts.TRY || 0),
+        USD: Number(previousShipmentAmounts.USD || 0),
+        SYP: Number(previousShipmentAmounts.SYP || 0)
+      };
+      const shipmentCurrency = String(order.currency || "");
+      if (Object.prototype.hasOwnProperty.call(shipmentAmounts, shipmentCurrency)) {
+        shipmentAmounts[shipmentCurrency] += Number(plan.capturedAmount || 0);
+      }
       tx.set(statsRef, {
         dateKey: istanbulDayKey(),
         deposits: sameDay ? Number(previousStats.deposits || 0) : 0,
-        shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1
+        depositAmountTry: sameDay ? Number(previousStats.depositAmountTry || 0) : 0,
+        shipments: (sameDay ? Number(previousStats.shipments || 0) : 0) + 1,
+        shipmentAmounts
       });
     }
 
@@ -956,11 +980,13 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
         const liveProduct = liveProducts.find(item => supplierProductId(item) === String(productId));
         const livePriceRaw = liveProduct?.price ?? liveProduct?.supplierPrice ?? liveProduct?.supplier_price;
         const livePrice = Number(livePriceRaw);
-        const liveAvailable = liveProduct && !(
-          liveProduct.available === false || liveProduct.available === 0 ||
-          liveProduct.available === "0" || liveProduct.available === "false"
-        );
-        if (!liveAvailable || !Number.isFinite(livePrice) || decimalCompare(livePriceRaw, "0") <= 0 ||
+        const liveAvailability = normalizeSupplierAvailability(liveProduct);
+        if (liveAvailability === false) {
+          const error = new Error("Supplier explicitly reports that this product is unavailable.");
+          error.code = "ALAYHAM_LIVE_PRODUCT_UNAVAILABLE";
+          throw error;
+        }
+        if (liveAvailability !== true || !Number.isFinite(livePrice) || decimalCompare(livePriceRaw, "0") <= 0 ||
             customerSaleCurrency !== "TRY" || !Number.isFinite(customerSaleTotal) || decimalCompare(customerSaleTotal, "0") <= 0) {
           const error = new Error("Live supplier price or availability could not be verified.");
           error.code = "ALAYHAM_LIVE_PRICE_UNVERIFIED";
@@ -975,7 +1001,7 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
 
       } catch (preflightError) {
         const preflightCode = String(preflightError.code || "");
-        if (preflightCode === "ALAYHAM_LIVE_PRICE_UNVERIFIED" ||
+        if (preflightCode === "ALAYHAM_LIVE_PRODUCT_UNAVAILABLE" ||
             preflightCode === "ALAYHAM_LIVE_PRICE_EXCEEDS_SALE") {
           console.warn("ALAYHAMCELL_ORDER_BLOCKED_BEFORE_DISPATCH", {
             orderId,
@@ -986,14 +1012,16 @@ async function dispatchAlayhamOrder(orderId, orderUuid, productId, supplierQty, 
           const applied = await applyAlayhamOrderStatus(orderId, "reject", genericCustomerDetail, "");
           return { ...applied, status: applied.status || "rejected", supplierStatus: "reject", blocked: true };
         }
-        // A failed optional product-read/preflight must not reject a funded customer
-        // order. Continue through the existing supplier purchase request unchanged;
-        // the purchase endpoint remains authoritative for the actual supplier result.
-        console.warn("ALAYHAMCELL_LIVE_PRODUCT_PREFLIGHT_SKIPPED", {
+        // Never dispatch a purchase when live product availability/price
+        // cannot be verified. Keep the reservation and reconcile later.
+        console.warn("ALAYHAMCELL_LIVE_PRODUCT_PREFLIGHT_UNVERIFIED", {
           orderId,
           reason: safeAlayhamDiagnostic(preflightError.code || preflightError.name || "PRODUCT_LOOKUP_FAILED"),
-          supplierHttpStatus: Number(preflightError.statusCode) || null
+          supplierHttpStatus: Number(preflightError.statusCode) || Number(preflightError.supplierHttpStatus) || null
         });
+        const pendingDetail = { customerMessage: "تعذر التحقق من توفر الخدمة وسعرها لدى المورد؛ بقي الطلب قيد المراجعة ولم يُرسل طلب شراء.", code: safeAlayhamDiagnostic(preflightError.code || preflightError.name || "PRODUCT_LOOKUP_FAILED") };
+        const pending = await applyAlayhamOrderStatus(orderId, "unknown", pendingDetail, "");
+        return { ...pending, status: pending.status || "processing", supplierStatus: "unknown", blocked: true };
       }
     }
 
@@ -1436,8 +1464,9 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       }
       if (Array.isArray(qtyOptions) && !qtyOptions.map(Number).includes(supplierQty)) throw new Error("الكمية أو المبلغ غير موجود ضمن خيارات المنتج.");
       if (qtyOptions && typeof qtyOptions === "object" && !Array.isArray(qtyOptions)) {
-        const min = Number(qtyOptions.min ?? 1), max = Number(qtyOptions.max ?? min);
-        if (!Number.isFinite(min) || !Number.isFinite(max) || supplierQty < min || supplierQty > max ||
+        if (qtyOptions.min === undefined || qtyOptions.max === undefined) throw new Error("خيارات كمية المنتج غير مكتملة لدى المورد.");
+        const min = Number(qtyOptions.min), max = Number(qtyOptions.max);
+        if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min || supplierQty < min || supplierQty > max ||
             (!isCustomAmount && (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)))) throw new Error("الكمية أو المبلغ خارج حدود المنتج.");
       }
       if (!isCustomAmount && !qtyOptions && customerQty !== 1) throw new Error("هذا المنتج يقبل كمية واحدة فقط.");
@@ -2281,6 +2310,78 @@ app.post("/api/admin/alayhamcell/approved/merge", requireAlayhamCatalogAdmin, as
   }
 });
 
+// Remove selected services and/or complete categories from the approved catalog.
+// Removed supplier IDs are deny-listed so the recurring discovery job cannot re-add them.
+// Removing a category also removes it from the future synchronization scope.
+app.post("/api/admin/alayhamcell/approved/remove", requireAlayhamCatalogAdmin, async (req, res) => {
+  const now = Date.now(), uid = req.alayhamAdminUid;
+  const rateKey = uid + ":approved";
+  const last = catalogWriteLimits.get(rateKey) || 0;
+  if (now - last < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل تحديث القائمة." });
+  const productIds = req.body?.productIds;
+  const categories = req.body?.categories;
+  if (!Array.isArray(productIds) || !Array.isArray(categories) ||
+      productIds.length > 500 || categories.length > 200 ||
+      productIds.some(id => typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(id.trim())) ||
+      categories.some(category => typeof category !== "string" || !category.trim() || category.length > 120)) {
+    return res.status(400).json({ ok: false, error: "قائمة الخدمات أو الأقسام المحددة غير صالحة." });
+  }
+  const ids = Array.from(new Set(productIds.map(id => id.trim())));
+  const categoryNames = Array.from(new Set(categories.map(category => category.trim())));
+  if (!ids.length && !categoryNames.length) {
+    return res.status(400).json({ ok: false, error: "حدد خدمة واحدة أو قسماً واحداً على الأقل للإزالة." });
+  }
+  catalogWriteLimits.set(rateKey, now);
+  try {
+    const stored = await readCatalogFile("approved");
+    const categorySet = new Set(categoryNames);
+    const idSet = new Set(ids);
+    const removedProducts = stored.payload.products.filter(item =>
+      categorySet.has(String(item.category || "").trim()) ||
+      idSet.has(String(item.id || "")) ||
+      idSet.has(String(item.providerProductId || item.id || ""))
+    );
+    const removedSupplierIds = removedProducts.map(item => String(item.providerProductId || item.id || "").trim()).filter(Boolean);
+    const nextProducts = stored.payload.products.filter(item => !removedProducts.includes(item));
+    const previousScope = Array.isArray(stored.payload.selectedCategories) ? stored.payload.selectedCategories : [];
+    const nextScope = previousScope.filter(category => !categorySet.has(String(category).trim()));
+    const removedScopeCategories = previousScope.filter(category => categorySet.has(String(category).trim()));
+    if (!removedProducts.length && !removedScopeCategories.length) {
+      return res.status(404).json({ ok: false, error: "لم يتم العثور على الخدمات أو الأقسام المحددة في القائمة المعتمدة." });
+    }
+    const nextPayload = {
+      ...stored.payload,
+      selectedCategories: nextScope,
+      excludedProductIds: Array.from(new Set([...(stored.payload.excludedProductIds || []), ...ids, ...removedSupplierIds])),
+      updatedAt: new Date().toISOString(),
+      products: nextProducts
+    };
+    const snapshot = buildApprovedCatalogSnapshot(nextPayload);
+    await writeCatalogFile("approved", nextPayload, stored.sha);
+    approvedCatalogCache.generation++;
+    approvedCatalogCache.snapshot = snapshot;
+    approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
+    approvedCatalogCache.pending = null;
+    return res.status(200).json({
+      ok: true, removed: true, published: true,
+      removedProducts: removedProducts.length,
+      removedCategories: categoryNames.length,
+      removedScopeCategories: removedScopeCategories.length,
+      remainingProducts: nextProducts.length,
+      revision: snapshot.revision,
+      firestoreAccess: false,
+      historicalOrdersChanged: false,
+      otherProvidersChanged: false
+    });
+  } catch (err) {
+    console.warn("Approved AlayhamCell selective removal failed:", err.statusCode || err.name || "Error");
+    return res.status(err.statusCode || 503).json({
+      ok: false,
+      error: err.statusCode === 409 ? err.message : "تعذرت إزالة العناصر المحددة ونشر القائمة الجديدة."
+    });
+  }
+});
+
 // Explicit full reset of the AlayhamCell approved catalog and selected category scope.
 // GitHub catalog and live cache only; draft review, orders, accounts, other providers and Firestore stay untouched.
 app.delete("/api/admin/alayhamcell/approved", requireAlayhamCatalogAdmin, async (req, res) => {
@@ -2378,13 +2479,19 @@ app.post("/api/admin/alayhamcell/publish", requireAlayhamCatalogAdmin, async (_r
     // An empty approved file is an intentional reset; read failures still leave
     // the last-known-good snapshot untouched.
     const stored = await readCatalogFile("approved");
-    const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(stored.payload));
+    const deduplicatedProducts = selectBestUnitPriceDuplicateProducts(stored.payload.products);
+    const payload = deduplicatedProducts.length === stored.payload.products.length ? stored.payload : { ...stored.payload, products: deduplicatedProducts, updatedAt: new Date().toISOString() };
+    if (deduplicatedProducts.length !== stored.payload.products.length) {
+      if (!validateCatalogPayload("approved", payload)) throw new Error("Deduplicated approved catalog failed validation.");
+      await writeCatalogFile("approved", payload, stored.sha);
+    }
+    const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(payload));
     approvedCatalogCache.generation++;
     approvedCatalogCache.snapshot = snapshot;
     approvedCatalogCache.expiresAt = Date.now() + APPROVED_CATALOG_CACHE_MS;
     approvedCatalogCache.pending = null;
     return res.status(200).json({
-      ok: true, published: true, count: snapshot.services.length,
+      ok: true, published: true, count: snapshot.services.length, removedDuplicates: stored.payload.products.length - deduplicatedProducts.length,
       revision: snapshot.revision, source: "approved-private-catalog", firestoreAccess: false
     });
   } catch (err) {
@@ -2893,6 +3000,281 @@ if (bot) {
     }
   });
 
+
+  const pendingFacebookPhotoAlbums = new Map();
+  const pendingFacebookVideos = new Map();
+  const pendingFacebookPhotos = new Map();
+  const FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES = 20 * 1024 * 1024;
+
+  async function downloadTelegramMedia(ctx, fileId, expectedKind) {
+    let stage = "validate_file_id";
+    try {
+      if (typeof fileId !== "string" || !fileId.trim()) {
+        throw new Error("لم يصل معرف الملف من رسالة تلغرام. أعد إرسال الفيديو كفيديو أو ملف MP4.");
+      }
+
+      stage = "telegram_get_file";
+      const telegramFile = await ctx.telegram.getFile(fileId);
+      if (!telegramFile || typeof telegramFile.file_path !== "string" || !telegramFile.file_path.trim()) {
+        throw new Error("تلغرام لم يُرجع مسار الملف للتنزيل.");
+      }
+
+      stage = "telegram_file_link";
+      const fileLink = await ctx.telegram.getFileLink(telegramFile);
+      const fileUrl = fileLink instanceof URL ? fileLink : new URL(String(fileLink || ""));
+      if (!["https:", "http:"].includes(fileUrl.protocol)) {
+        throw new Error("رابط تنزيل الملف من تلغرام غير صالح.");
+      }
+
+      stage = "download_file";
+      const response = await fetch(fileUrl);
+      if (!response.ok) throw new Error("تعذر تنزيل الملف من تلغرام (HTTP " + response.status + ").");
+      const declaredLength = Number(response.headers.get("content-length") || 0);
+      if (declaredLength > FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES) throw new Error("حجم الملف يتجاوز حد 20 ميغابايت المدعوم حالياً.");
+
+      stage = "read_file";
+      const arrayBuffer = await response.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      if (!buffer.length || buffer.length > FACEBOOK_TELEGRAM_MAX_MEDIA_BYTES) throw new Error("حجم الملف غير صالح أو يتجاوز 20 ميغابايت.");
+
+      const pathName = fileUrl.pathname.toLowerCase();
+      const contentType = String(response.headers.get("content-type") || "").split(";")[0].toLowerCase();
+      if (expectedKind === "photo") {
+        const type = contentType.startsWith("image/") ? contentType : (pathName.endsWith(".png") ? "image/png" : "image/jpeg");
+        if (!["image/jpeg", "image/png", "image/gif", "image/bmp", "image/tiff"].includes(type)) throw new Error("صيغة الصورة غير مدعومة.");
+        return { buffer, contentType: type, filename: pathName.split("/").pop() || (type === "image/png" ? "photo.png" : "photo.jpg") };
+      }
+      const type = contentType.startsWith("video/") ? contentType : "video/mp4";
+      if (!["video/mp4", "video/quicktime", "video/x-m4v"].includes(type)) throw new Error("صيغة الفيديو غير مدعومة حالياً. أرسل MP4 أو MOV.");
+      return { buffer, contentType: type, filename: pathName.split("/").pop() || "telegram-video.mp4" };
+    } catch (err) {
+      if (err && typeof err === "object") err.telegramMediaStage = stage;
+      throw err;
+    }
+  }
+
+  async function publishIncomingFacebookPhotos(ctx, entries) {
+    if (!(await requireAdminChat(ctx))) return;
+    if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الصور بعد انتهائه.");
+    facebookPostInFlight = true;
+    try {
+      const photos = [];
+      let caption = "";
+      for (const entry of entries) {
+        const sizes = entry.message.photo || [];
+        const largest = sizes[sizes.length - 1];
+        if (!largest?.file_id) continue;
+        photos.push(await downloadTelegramMedia(entry.ctx, largest.file_id, "photo"));
+        if (!caption && entry.message.caption) caption = String(entry.message.caption).slice(0, 5000);
+      }
+      if (!photos.length) return ctx.reply("لم أتمكن من قراءة الصور المرسلة.");
+      const requestId = crypto.randomUUID();
+      const timer = setTimeout(() => pendingFacebookPhotos.delete(requestId), 10 * 60 * 1000);
+      pendingFacebookPhotos.set(requestId, { photos, message: caption, timer });
+      const keyboard = photos.length === 1
+        ? [[
+            { text: "📖 نشر كقصة", callback_data: "fbphoto:story:" + requestId },
+            { text: "🖼️ نشر كمنشور", callback_data: "fbphoto:post:" + requestId }
+          ]]
+        : [[{ text: "🖼️ نشر ألبوم كمنشور", callback_data: "fbphoto:post:" + requestId }]];
+      await ctx.reply(photos.length === 1
+        ? "وصلت الصورة. اختر طريقة النشر على صفحة ابن العرب ستور:"
+        : "وصل الألبوم (" + photos.length + " صور). اختر طريقة النشر:", {
+        reply_markup: { inline_keyboard: keyboard }
+      });
+    } catch (err) {
+      console.warn("Telegram photo preparation failed:", err.code || err.name || err.message);
+      await ctx.reply("تعذر تجهيز الصور للنشر: " + String(err.message || "خطأ غير معروف").slice(0, 250));
+    } finally {
+      facebookPostInFlight = false;
+    }
+  }
+
+  bot.action(/^fbphoto:(story|post):([a-f0-9-]+)$/, async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const [, mode, requestId] = ctx.match;
+    const pending = pendingFacebookPhotos.get(requestId);
+    if (!pending) return ctx.answerCbQuery("انتهت صلاحية طلب الصورة. أعد إرسالها.");
+    if (facebookPostInFlight) return ctx.answerCbQuery("يوجد نشر آخر قيد التنفيذ.");
+    if (mode === "story" && pending.photos.length !== 1) return ctx.answerCbQuery("القصة متاحة للصورة المفردة فقط.");
+    clearTimeout(pending.timer);
+    pendingFacebookPhotos.delete(requestId);
+    facebookPostInFlight = true;
+    try {
+      await ctx.answerCbQuery("بدأ النشر...");
+      await ctx.editMessageText(mode === "story"
+        ? "⏳ جارٍ رفع الصورة ونشرها كقصة على Facebook..."
+        : "⏳ جارٍ نشر الصورة على صفحة ابن العرب ستور...");
+      if (mode === "story") {
+        const result = await publishFacebookPagePhotoStory(pending.photos[0]);
+        await ctx.telegram.sendMessage(ctx.chat.id,
+          "✅ تم نشر قصة الصورة على صفحة ابن العرب ستور.\\nhttps://www.facebook.com/" + encodeURIComponent(result.id));
+      } else {
+        const result = await publishFacebookPagePhotos({ photos: pending.photos, message: pending.message });
+        await ctx.telegram.sendMessage(ctx.chat.id,
+          "✅ تم نشر " + pending.photos.length + " صورة على صفحة ابن العرب ستور.\\nhttps://www.facebook.com/" + encodeURIComponent(result.id));
+      }
+    } catch (err) {
+      console.warn("Telegram Facebook photo publishing failed:", mode, err.code || err.name || err.message);
+      await ctx.telegram.sendMessage(ctx.chat.id,
+        "تعذر نشر الصورة: " + String(err.message || "خطأ غير معروف").slice(0, 250));
+    } finally {
+      facebookPostInFlight = false;
+    }
+  });
+
+  bot.on("photo", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const groupId = String(ctx.message.media_group_id || "");
+    if (!groupId) return publishIncomingFacebookPhotos(ctx, [{ ctx, message: ctx.message }]);
+    let album = pendingFacebookPhotoAlbums.get(groupId);
+    if (!album) {
+      album = { ctx, entries: [], timer: null };
+      pendingFacebookPhotoAlbums.set(groupId, album);
+    }
+    album.entries.push({ ctx, message: ctx.message });
+    if (album.timer) clearTimeout(album.timer);
+    album.timer = setTimeout(() => {
+      pendingFacebookPhotoAlbums.delete(groupId);
+      publishIncomingFacebookPhotos(album.ctx, album.entries).catch(err => console.warn("Photo album publish failed:", err.code || err.message));
+    }, 1200);
+  });
+
+  async function handleIncomingFacebookVideo(ctx, fileId, caption) {
+    if (!(await requireAdminChat(ctx))) return;
+    if (facebookPostInFlight) return ctx.reply("يوجد نشر آخر قيد التنفيذ. أعد إرسال الفيديو بعد انتهائه.");
+    try {
+      const durationSeconds = Number(ctx.message.video?.duration || ctx.message.document?.duration || 0);
+      const video = await downloadTelegramMedia(ctx, fileId, "video");
+      const requestId = crypto.randomUUID();
+      const timer = setTimeout(() => pendingFacebookVideos.delete(requestId), 10 * 60 * 1000);
+      pendingFacebookVideos.set(requestId, {
+        buffer: video.buffer,
+        filename: video.filename,
+        durationSeconds,
+        message: String(caption || "").slice(0, 5000),
+        timer
+      });
+      await ctx.reply("وصل الفيديو. اختر طريقة النشر على صفحة ابن العرب ستور:", {
+        reply_markup: {
+          inline_keyboard: [[
+            { text: "📖 نشر كقصة", callback_data: "fbvideo:story:" + requestId },
+            { text: "🎬 نشر كـ Reel", callback_data: "fbvideo:reel:" + requestId },
+            { text: "📹 فيديو عادي", callback_data: "fbvideo:post:" + requestId }
+          ]]
+        }
+      });
+    } catch (err) {
+      console.warn("Telegram video preparation failed:", JSON.stringify({
+        stage: err.telegramMediaStage || "queue_or_reply",
+        code: err.code || null,
+        name: err.name || "Error",
+        message: String(err.message || "Unknown error").slice(0, 300),
+        stack: String(err.stack || "").split("\\n").slice(0, 4).join(" | ")
+      }));
+      await ctx.reply("تعذر تجهيز الفيديو للنشر: " + String(err.message || "خطأ غير معروف").slice(0, 250));
+    }
+  }
+
+  bot.action(/^fbvideo:(story|reel|post):([a-f0-9-]+)$/, async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    const [, mode, requestId] = ctx.match;
+    const pending = pendingFacebookVideos.get(requestId);
+    if (mode === "story" && (!Number.isFinite(Number(pending?.durationSeconds)) || Number(pending.durationSeconds) <= 0 || Number(pending.durationSeconds) > 60)) {
+      await ctx.answerCbQuery("قصة الفيديو يجب ألا تتجاوز 60 ثانية.");
+      return;
+    }
+    if (!pending) {
+      await ctx.answerCbQuery("انتهت صلاحية طلب الفيديو. أعد إرسال الفيديو.");
+      return;
+    }
+    if (facebookPostInFlight) {
+      await ctx.answerCbQuery("يوجد نشر آخر قيد التنفيذ.");
+      return;
+    }
+    clearTimeout(pending.timer);
+    pendingFacebookVideos.delete(requestId);
+    facebookPostInFlight = true;
+
+    // A Reel can take longer than the Telegram webhook's 90-second request window:
+    // FFmpeg normalization may take up to 120s, followed by Meta upload/processing.
+    // Acknowledge the callback now and continue the work outside the webhook request.
+    try {
+      await ctx.answerCbQuery("بدأ النشر...");
+      await ctx.editMessageText(mode === "story"
+        ? "⏳ بدأ تجهيز الفيديو ورفعه كقصة. سأرسل النتيجة عند الانتهاء..."
+        : mode === "reel"
+          ? "⏳ بدأ تجهيز الفيديو تلقائياً بصيغة Reel. سأرسل النتيجة عند الانتهاء..."
+          : "⏳ بدأ رفع الفيديو العادي إلى صفحة ابن العرب ستور. سأرسل النتيجة عند الانتهاء...");
+    } catch (err) {
+      facebookPostInFlight = false;
+      console.warn("Telegram Facebook video acknowledgement failed:", err.code || err.message || "UNKNOWN");
+      return;
+    }
+
+    setImmediate(async () => {
+      try {
+        let publishPayload = pending;
+        if (mode === "reel" || mode === "story") {
+          await ctx.telegram.sendMessage(ctx.chat.id, "⏳ جارٍ تصحيح الفيديو تلقائياً بصيغة Reel متوافقة...");
+          const normalized = await normalizeFacebookReelVideo(pending.buffer, pending.filename);
+          publishPayload = { ...pending, buffer: normalized.buffer, filename: normalized.filename };
+          console.log("FACEBOOK_REEL_VIDEO_NORMALIZED", JSON.stringify({
+            originalBytes: pending.buffer.length,
+            normalizedBytes: normalized.buffer.length,
+            output: normalized.filename,
+            width: 720,
+            height: 1280,
+            fps: 30
+          }));
+          await ctx.telegram.sendMessage(ctx.chat.id, "⏳ اكتمل تصحيح الفيديو. جارٍ رفعه والتحقق من النشر على Facebook...");
+        }
+        const result = mode === "story"
+          ? await publishFacebookPageVideoStory({ ...publishPayload, durationSeconds: pending.durationSeconds })
+          : mode === "reel"
+            ? await publishFacebookPageReel(publishPayload)
+            : await publishFacebookPageVideo(publishPayload);
+        const link = mode === "reel"
+          ? "https://www.facebook.com/reel/" + encodeURIComponent(result.id)
+          : "https://www.facebook.com/" + encodeURIComponent(result.id);
+        await ctx.telegram.sendMessage(ctx.chat.id, mode === "story"
+          ? "✅ تم نشر قصة الفيديو على صفحة ابن العرب ستور.\n" + link
+          : mode === "reel"
+            ? "✅ تم نشر الـReel وتأكد فيسبوك من اكتمال المعالجة والنشر على صفحة ابن العرب ستور.\n" + link
+            : "✅ تم إرسال الفيديو العادي للنشر على صفحة ابن العرب ستور.\n" + link);
+      } catch (err) {
+        console.warn("Telegram Facebook video publishing failed:", mode, JSON.stringify({
+          code: err.code || err.name || "UNKNOWN",
+          facebookCode: err.facebookCode ?? null,
+          facebookHttpStatus: err.facebookHttpStatus ?? null,
+          videoStatus: err.facebookVideoStatus ?? null,
+          uploadingStatus: err.facebookUploadingStatus ?? null,
+          processingStatus: err.facebookProcessingStatus ?? null,
+          processingProgress: err.facebookProcessingProgress ?? null,
+          publishingStatus: err.facebookPublishingStatus ?? null,
+          processingError: err.facebookProcessingError ?? err.facebookMessage ?? null,
+          statusSnapshot: err.facebookStatusSnapshot ?? null,
+          videoId: err.facebookVideoId ?? null
+        }));
+        const diagnostic = err.facebookProcessingError || err.facebookMessage || (err.facebookCode ? "Meta code: " + err.facebookCode : "");
+        await ctx.telegram.sendMessage(ctx.chat.id,
+          "تعذر نشر الفيديو: " + String(err.message || "خطأ غير معروف").slice(0, 250) +
+          (diagnostic ? "\nتفاصيل فيسبوك: " + String(diagnostic).slice(0, 250) : "")
+        ).catch(sendErr => console.warn("Could not send Facebook publishing error to Telegram:", sendErr.code || sendErr.message));
+      } finally {
+        facebookPostInFlight = false;
+      }
+    });
+  });
+
+  bot.on("video", async (ctx) => handleIncomingFacebookVideo(ctx, ctx.message.video?.file_id, ctx.message.caption));
+  bot.on("document", async (ctx) => {
+    const doc = ctx.message.document;
+    if (String(doc?.mime_type || "").startsWith("video/")) {
+      return handleIncomingFacebookVideo(ctx, doc.file_id, ctx.message.caption);
+    }
+  });
+
   bot.command("fbpost", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
     const message = extractFacebookPostMessage(ctx.message?.text);
@@ -3192,18 +3574,20 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
   const lines = [];
   if (plan.changes.length) {
     lines.push("<b>تحديث أسعار خدمات AlayhamCell</b>");
-    lines.push("تم تحديث الأسعار وإعادة إتاحة الخدمات بعد التحقق:");
+    lines.push("تم رصد تغييرات في أسعار المورد:");
     for (const item of plan.changes.slice(0, 25)) {
       lines.push(
         "• <b>" + escapeTelegramHtml(item.name) + "</b>",
-        "سعر المورد: " + item.oldSupplierPrice + " ← " + item.newSupplierPrice + " TRY"
+        "معرّف الخدمة لدى المورد: <code>" + escapeTelegramHtml(item.id) + "</code>",
+        "السعر السابق: " + item.oldSupplierPrice + " TRY",
+        "السعر الحالي: " + item.newSupplierPrice + " TRY"
       );
     }
     if (plan.changes.length > 25) lines.push("ويوجد " + (plan.changes.length - 25) + " تغييرات إضافية.");
   }
   if (plan.recovered.length) {
     lines.push("<b>تمت إعادة إتاحة خدمات بعد التحقق من السعر:</b>");
-    for (const item of plan.recovered.slice(0, 25)) lines.push("• " + escapeTelegramHtml(item.name));
+    for (const item of plan.recovered.slice(0, 25)) lines.push("• " + escapeTelegramHtml(item.name) + " — معرّف المورد: <code>" + escapeTelegramHtml(item.id) + "</code>");
   }
   const pendingIds = new Set(finalPayload.products.filter(item => item.pricePending === true).map(item => String(item.providerProductId || item.id)));
   const pendingAlerts = plan.newlyPending.filter(item => pendingIds.has(String(item.id)));
@@ -3214,7 +3598,7 @@ async function notifyApprovedPriceChanges(plan, finalPayload) {
         : item.reason === "invalid_supplier_price" ? "السعر الوارد غير صالح"
         : item.reason === "missing_from_supplier_feed" ? "لم تظهر في رد المزود؛ أوقفناها احتياطياً"
         : "بانتظار التحقق من السعر";
-      lines.push("• " + escapeTelegramHtml(item.name) + " — " + reason);
+      lines.push("• " + escapeTelegramHtml(item.name) + " — معرّف المورد: <code>" + escapeTelegramHtml(item.id) + "</code> — " + reason);
     }
   }
   if (!lines.length) return;
@@ -3249,10 +3633,7 @@ function normalizeAlayhamDraftProduct(item) {
     supplierPrice,
     ...(Number.isFinite(basePrice) && basePrice >= 0 && basePrice <= 100000000 ? { basePrice } : {}),
     currency: "TRY",
-    available: !(
-      item?.available === false || item?.available === 0 || item?.available === "0" ||
-      item?.available === "false" || String(item?.status || "").toLowerCase() === "unavailable"
-    ),
+    available: normalizeSupplierAvailability(item) === true,
     productType: String(item?.product_type ?? item?.productType ?? "").slice(0, 40),
     parentId: String(item?.parent_id ?? item?.parentId ?? "").slice(0, 120),
     params: item?.params ?? null,

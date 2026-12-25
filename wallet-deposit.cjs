@@ -169,7 +169,11 @@ async function reviewWalletDeposit({ db, admin, requestId, decision, adminUid })
       tx.set(statsRef, {
         dateKey,
         deposits: (sameDay ? Number(previous?.deposits || 0) : 0) + 1,
-        shipments: sameDay ? Number(previous?.shipments || 0) : 0
+        depositAmountTry: (sameDay ? Number(previous?.depositAmountTry || 0) : 0) + Number(creditedAmount || 0),
+        shipments: sameDay ? Number(previous?.shipments || 0) : 0,
+        shipmentAmounts: sameDay
+          ? { TRY: Number(previous?.shipmentAmounts?.TRY || 0), USD: Number(previous?.shipmentAmounts?.USD || 0), SYP: Number(previous?.shipmentAmounts?.SYP || 0) }
+          : { TRY: 0, USD: 0, SYP: 0 }
       }, { merge: true });
     }
 

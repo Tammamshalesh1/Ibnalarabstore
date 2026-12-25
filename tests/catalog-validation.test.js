@@ -116,6 +116,15 @@ test("accepts structured supplier parameter and quantity option definitions", ()
   assert.equal(validateCatalogPayload("draft", structured), true);
 });
 
+test("requires both documented min and max values for quantity range objects", () => {
+  const missingMax = draft(); missingMax.products[0].qtyValues = { min: 1 };
+  const missingMin = draft(); missingMin.products[0].qtyValues = { max: 10 };
+  const validRange = draft(); validRange.products[0].qtyValues = { min: 1, max: 10 };
+  assert.equal(validateCatalogPayload("draft", missingMax), false);
+  assert.equal(validateCatalogPayload("draft", missingMin), false);
+  assert.equal(validateCatalogPayload("draft", validRange), true);
+});
+
 test("still rejects invalid quantity ranges and secret keys in structured options", () => {
   const badRange = draft(); badRange.products[0].qtyValues = { min: 10, max: 1 };
   const badSecret = draft(); badSecret.products[0].params = [{ name: "ID", api_token: "secret" }];

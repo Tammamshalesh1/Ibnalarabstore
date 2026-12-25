@@ -63,7 +63,7 @@ function buildPrivateService(product) {
     allowCustomAmount: false,
     minimumOrderAmount: 0,
     serviceFee: 0,
-    catalogVisible: true,
+    catalogVisible: !pricePending,
     enabled: orderable && !pricePending,
     fulfillment: "api",
     estimatedTime: "حسب تنفيذ المورد",

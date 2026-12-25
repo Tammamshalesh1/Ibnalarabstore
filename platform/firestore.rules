@@ -406,17 +406,34 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    function validPublicStatsCurrencyAmounts(value) {
+      return value is map
+        && value.keys().hasOnly(['TRY','USD','SYP'])
+        && value.keys().hasAll(['TRY','USD','SYP'])
+        && value.TRY is number && value.TRY >= 0
+        && value.USD is number && value.USD >= 0
+        && value.SYP is number && value.SYP >= 0;
+    }
+
     match /publicStats/{statsId} {
       allow read: if customerAccessAllowed();
       allow create, update: if isAdmin()
         && statsId == 'daily'
-        && request.resource.data.keys().hasOnly(['dateKey','deposits','shipments'])
+        && request.resource.data.keys().hasOnly([
+          'dateKey','deposits','depositAmountTry','shipments','shipmentAmounts'
+        ])
+        && request.resource.data.keys().hasAll([
+          'dateKey','deposits','depositAmountTry','shipments','shipmentAmounts'
+        ])
         && request.resource.data.dateKey is string
         && request.resource.data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.deposits is int
         && request.resource.data.deposits >= 0
+        && request.resource.data.depositAmountTry is number
+        && request.resource.data.depositAmountTry >= 0
         && request.resource.data.shipments is int
-        && request.resource.data.shipments >= 0;
+        && request.resource.data.shipments >= 0
+        && validPublicStatsCurrencyAmounts(request.resource.data.shipmentAmounts);
       allow delete: if false;
     }
 

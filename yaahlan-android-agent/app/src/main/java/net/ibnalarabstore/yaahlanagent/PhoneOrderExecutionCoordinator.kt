@@ -189,7 +189,27 @@ object PhoneOrderExecutionCoordinator {
                     }
                 }
             }
-            val clicked = clickedByVision || (visible && onMain { YaahlanUiBridge.clickLabel(it, label) })
+            var clicked = clickedByVision || (visible && onMain { YaahlanUiBridge.clickLabel(it, label) })
+            if (!clicked) {
+                val expectedAction = when (label) {
+                    "أنا" -> "open_profile"
+                    "محفظتي" -> "open_wallet"
+                    else -> "open_assistant"
+                }
+                val deadline = SystemClock.elapsedRealtime() + 5000L
+                while (!clicked && SystemClock.elapsedRealtime() < deadline) {
+                    val cloudReady = YaahlanAccessibilityService.activeInstance != null &&
+                        YaahlanAccessibilityService.latestSuggestedAction == expectedAction &&
+                        (YaahlanAccessibilityService.latestSuggestedTargetLabel.isBlank() ||
+                            YaahlanUiBridge.matchesLabel(YaahlanAccessibilityService.latestSuggestedTargetLabel, label)) &&
+                        YaahlanAccessibilityService.latestUnderstandingConfidence >= 0.92 &&
+                        YaahlanAccessibilityService.latestTargetBounds != null
+                    if (cloudReady) {
+                        val bounds = YaahlanAccessibilityService.latestTargetBounds ?: return null
+                        clicked = onMain { YaahlanUiBridge.clickNormalizedBounds(it, bounds) }
+                    } else Thread.sleep(250)
+                }
+            }
             if (!clicked) return null
             Thread.sleep(WAIT_BETWEEN_NAV_MS)
             snapshot = inspect()

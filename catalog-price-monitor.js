@@ -58,29 +58,27 @@ function planApprovedCatalogPriceUpdate(payload, supplierProducts, calculateCata
     const id = supplierProductId(approved);
     const live = liveById.get(id);
     if (!id) continue;
-    if (!live) {
-      pendingPayload.products[index].pricePending = true;
-      if (approved.pricePending !== true) newlyPending.push({ id, name: approved.name || id, reason: "missing_from_supplier_feed" });
-      remainingPending.push({ id, name: approved.name || id, reason: "missing_from_supplier_feed" });
-      continue;
-    }
+    // An absent row is not proof that the supplier disabled a service.
+    // Availability is synchronized by the dedicated availability monitor.
+    if (!live) continue;
 
     const nextPrice = supplierPrice(live);
     const available = supplierAvailable(live);
+    if (!available) continue;
     const oldPrice = approved.supplierPrice;
     const oldPending = approved.pricePending === true;
     const validOldPrice = Number.isFinite(Number(oldPrice)) && Number(oldPrice) > 0;
     const changed = nextPrice !== null && validOldPrice && !sameDecimal(oldPrice, nextPrice);
 
-    if (!available || nextPrice === null) {
+    if (nextPrice === null) {
       pendingPayload.products[index].pricePending = true;
       if (!oldPending) newlyPending.push({
         id, name: String(live.name ?? approved.name ?? id),
-        reason: !available ? "supplier_unavailable" : "invalid_supplier_price"
+        reason: "invalid_supplier_price"
       });
       remainingPending.push({
         id, name: String(live.name ?? approved.name ?? id),
-        reason: !available ? "supplier_unavailable" : "invalid_supplier_price"
+        reason: "invalid_supplier_price"
       });
       continue;
     }

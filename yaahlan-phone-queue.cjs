@@ -222,12 +222,27 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         const snapshot = await query.get();
         if (snapshot.empty) break;
 
-        for (const doc of snapshot.docs) {
+        // The queue is only a delivery index. The order document is the
+        // authoritative source for whether the phone agent may see a request.
+        // This prevents stale queued rows from resurfacing after admin rejection.
+        const orderRefs = snapshot.docs.map(doc => db.collection("orders").doc(doc.id));
+        const orderSnapshots = await db.getAll(...orderRefs);
+
+        for (let index = 0; index < snapshot.docs.length; index++) {
+          const doc = snapshot.docs[index];
           const item = doc.data();
+          const orderSnapshot = orderSnapshots[index];
+          const order = orderSnapshot?.exists ? orderSnapshot.data() : null;
           const isAvailable = item.status === "queued" ||
             (item.status === "claimed" && !item.startedAt &&
               (item.leaseUntil?.toMillis?.() || 0) < now);
-          if (!isAvailable) continue;
+
+          // Require a matching, still-processing Yaahlan phone order. Missing,
+          // rejected, completed, or differently-routed orders stay invisible.
+          if (!isAvailable || item.serviceId !== SERVICE_ID ||
+              !order || order.status !== "processing" ||
+              order.executionChannel !== PROVIDER || order.serviceId !== SERVICE_ID) continue;
+
           items.push({
             orderId: item.orderId || doc.id,
             targetUserId: item.targetUserId,

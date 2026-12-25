@@ -2,6 +2,7 @@ package net.ibnalarabstore.yaahlanagent
 
 import android.content.Intent
 import android.os.Bundle
+import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 
 data class AgentUiSnapshot(
@@ -9,7 +10,14 @@ data class AgentUiSnapshot(
     val texts: List<String>,
     val fields: List<String>,
     val merchantBalance: Long?,
-    val isTransferScreen: Boolean
+    val isTransferScreen: Boolean,
+    val elements: List<AgentUiElement> = emptyList()
+)
+
+data class AgentUiElement(
+    val text: String, val description: String, val className: String,
+    val clickable: Boolean, val enabled: Boolean,
+    val left: Int, val top: Int, val right: Int, val bottom: Int
 )
 
 object YaahlanUiBridge {
@@ -28,8 +36,9 @@ object YaahlanUiBridge {
             ?: return AgentUiSnapshot(null, emptyList(), emptyList(), null, false)
         val texts = mutableListOf<String>()
         val fields = mutableListOf<String>()
+        val elements = mutableListOf<AgentUiElement>()
         val packageName = root.packageName?.toString()
-        try { collect(root, texts, fields, 0) } finally { root.recycle() }
+        try { collect(root, texts, fields, elements, 0) } finally { root.recycle() }
         val balance = parseBalance(texts)
         val ready = packageName == PACKAGE &&
             texts.any { it.trim() == "معرّف التحويل" } &&
@@ -37,7 +46,7 @@ object YaahlanUiBridge {
             texts.any { it.trim() == "تحويل" } &&
             texts.any { it.trim() == "رصيد حساب التاجر" } &&
             fields.size == 2 && balance != null
-        return AgentUiSnapshot(packageName, texts, fields, balance, ready)
+        return AgentUiSnapshot(packageName, texts, fields, balance, ready, elements)
     }
 
     fun matchesLabel(candidate: String, label: String): Boolean =
@@ -66,16 +75,24 @@ object YaahlanUiBridge {
         service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
 
     private fun collect(node: AccessibilityNodeInfo, texts: MutableList<String>,
-                        fields: MutableList<String>, depth: Int) {
+                        fields: MutableList<String>, elements: MutableList<AgentUiElement>, depth: Int) {
         if (depth > MAX_DEPTH || texts.size > MAX_NODES) return
         val text = node.text?.toString()?.trim().orEmpty()
         val description = node.contentDescription?.toString()?.trim().orEmpty()
         if (text.isNotEmpty()) texts.add(text)
         if (description.isNotEmpty() && description != text) texts.add(description)
         if (node.className?.toString() == "android.widget.EditText") fields.add(text)
+        if (elements.size < 160 && node.isVisibleToUser &&
+            (text.isNotEmpty() || description.isNotEmpty() || node.isClickable)) {
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            elements.add(AgentUiElement(text.take(100), description.take(100),
+                node.className?.toString()?.take(100).orEmpty(), node.isClickable, node.isEnabled,
+                bounds.left, bounds.top, bounds.right, bounds.bottom))
+        }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            try { collect(child, texts, fields, depth + 1) } finally { child.recycle() }
+            try { collect(child, texts, fields, elements, depth + 1) } finally { child.recycle() }
         }
     }
 

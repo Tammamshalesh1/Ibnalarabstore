@@ -3888,7 +3888,7 @@ async function monitorApprovedAlayhamAvailability() {
       if (plan.recovered.length > 25) lines.push("ويوجد " + (plan.recovered.length - 25) + " خدمات إضافية.");
     }
     if (lines.length) {
-      try { await sendAdminMessage(lines.join("\\n")); }
+      try { await sendAdminMessage(lines.join("\n")); }
       catch (notifyError) { console.warn("Telegram availability notification failed:", notifyError.code || notifyError.name || "Error"); }
     }
     console.log("ALAYHAM_APPROVED_AVAILABILITY_MONITOR", JSON.stringify({

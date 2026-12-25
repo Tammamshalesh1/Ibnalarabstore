@@ -250,7 +250,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         return res.status(502).json({ ok: false, error: "Cloud UI reasoning is temporarily unavailable." });
       }
       const raw = result.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim() || "";
-      const parsed = JSON.parse(raw.replace(/^`{3}(?:json)?s*/i, "").replace(/s*`{3}$/, ""));
+      const parsed = JSON.parse(raw.replace(/^`{3}(?:json)?\s*/i, "").replace(/\s*`{3}$/, ""));
       const allowedScreens = new Set(["home", "profile", "wallet", "assistant", "transfer", "daily_task", "popup", "advertisement", "other", "unknown"]);
       const allowedActions = new Set(["open_profile", "open_wallet", "open_assistant", "dismiss_known_ad", "none"]);
       const confidence = Number(parsed.confidence);

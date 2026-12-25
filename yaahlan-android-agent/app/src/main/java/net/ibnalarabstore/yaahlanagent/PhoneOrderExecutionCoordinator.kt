@@ -154,12 +154,18 @@ object PhoneOrderExecutionCoordinator {
         var snapshot = inspect()
         onProgress("قرأت أول لقطة شاشة؛ التطبيق النشط: ${if (snapshot.packageName == PACKAGE) "ياهلا" else "تطبيق آخر"}؛ عناصر النص: ${snapshot.texts.size}.")
         if (snapshot.packageName != PACKAGE) {
-            onProgress("ياهلا ليس في الواجهة؛ أحاول فتح التطبيق.")
-            val launched = onMain { YaahlanUiBridge.launch(it) }
-            if (!launched) { onProgress("تعذر إرسال أمر فتح ياهلا."); return null }
+            onProgress("ياهلا ليس في الواجهة؛ أفتح قائمة التطبيقات الأخيرة لاختيار جلسة ياهلا المفتوحة دون إعادة تشغيله.")
+            val service = YaahlanAccessibilityService.activeInstance
+                ?: run { onProgress("تعذر الوصول إلى خدمة إمكانية الوصول لفتح التطبيقات الأخيرة."); return null }
+            val selected = onMain { service.switchToYaahlanFromRecents() }
+            if (!selected) {
+                onProgress("لم أتمكن من تحديد بطاقة ياهلا في قائمة التطبيقات الأخيرة؛ لم أحاول تشغيل التطبيق من الأيقونة.")
+                return null
+            }
+            onProgress("تم اختيار ياهلا من التطبيقات الأخيرة؛ أنتظر استعادة جلسته المفتوحة.")
             Thread.sleep(WAIT_AFTER_LAUNCH_MS)
             snapshot = inspect()
-            onProgress("بعد الانتظار، ${if (snapshot.packageName == PACKAGE) "أصبحت واجهة ياهلا نشطة" else "ما زال ياهلا غير نشط"}؛ عناصر النص: ${snapshot.texts.size}.")
+            onProgress("بعد اختيار الجلسة، ${if (snapshot.packageName == PACKAGE) "أصبحت واجهة ياهلا نشطة" else "لم تصبح واجهة ياهلا نشطة"}؛ عناصر النص: ${snapshot.texts.size}.")
         }
         if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف: لم تصبح واجهة ياهلا نشطة بعد أمر الفتح."); return null }
         onProgress("تم تأكيد أن التطبيق الظاهر هو ياهلا.")

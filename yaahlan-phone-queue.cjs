@@ -208,6 +208,9 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     const apiKey = String(process.env.GEMINI_API_KEY || "");
     if (apiKey.length < 20) return res.status(503).json({ ok: false, error: "Cloud UI reasoning is not configured." });
     const body = req.body || {};
+    if (String(body.packageName || "") !== "com.immomo.biz.yaahlan") {
+      return res.status(403).json({ ok: false, error: "Unsupported screen source." });
+    }
     const elements = Array.isArray(body.elements) ? body.elements.slice(0, 120) : [];
     const texts = Array.isArray(body.texts) ? body.texts.slice(0, 160) : [];
     const screenshot = typeof body.screenshotBase64 === "string" ? body.screenshotBase64 : "";

@@ -243,7 +243,7 @@
     "1948",
     "1884"
   ],
-  "updatedAt": "2026-12-25T09:18:18.292Z",
+  "updatedAt": "2026-12-25T10:42:57.355Z",
   "products": [
     {
       "id": "5421",
@@ -288,7 +288,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1311",
@@ -313,7 +313,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4583",
@@ -338,7 +338,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5759",
@@ -363,7 +363,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5744",
@@ -388,7 +388,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1273",
@@ -413,7 +413,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5688",
@@ -438,7 +438,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5720",
@@ -463,7 +463,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1131",
@@ -488,7 +488,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6103",
@@ -513,7 +513,7 @@
         "max": "7000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4585",
@@ -538,7 +538,7 @@
         "max": "600000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5702",
@@ -563,7 +563,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5769",
@@ -588,7 +588,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4573",
@@ -613,7 +613,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1315",
@@ -638,7 +638,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1303",
@@ -663,7 +663,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6083",
@@ -688,7 +688,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1340",
@@ -713,7 +713,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1073",
@@ -738,7 +738,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5641",
@@ -763,7 +763,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5772",
@@ -788,7 +788,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5665",
@@ -813,7 +813,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5778",
@@ -838,7 +838,7 @@
         "max": "6000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6111",
@@ -863,7 +863,7 @@
         "max": "100000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5654",
@@ -888,7 +888,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1387",
@@ -913,7 +913,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6053",
@@ -938,7 +938,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5301",
@@ -963,7 +963,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1278",
@@ -988,7 +988,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6079",
@@ -1013,7 +1013,7 @@
         "max": "3000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1428",
@@ -1038,7 +1038,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5293",
@@ -1063,7 +1063,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5793",
@@ -1088,7 +1088,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6085",
@@ -1113,7 +1113,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1295",
@@ -1138,7 +1138,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1298",
@@ -1163,7 +1163,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6540",
@@ -1188,7 +1188,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5292",
@@ -1213,7 +1213,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5674",
@@ -1238,7 +1238,7 @@
         "max": "250000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5800",
@@ -1263,7 +1263,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5822",
@@ -1288,7 +1288,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5658",
@@ -1322,7 +1322,7 @@
         "9129000"
       ],
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4586",
@@ -1347,7 +1347,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5784",
@@ -1372,7 +1372,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6359",
@@ -1395,7 +1395,7 @@
       },
       "customerPrice": 0.017144924679333,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -1421,7 +1421,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5741",
@@ -1446,7 +1446,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5775",
@@ -1471,7 +1471,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1375",
@@ -1496,7 +1496,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1331",
@@ -1521,7 +1521,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5660",
@@ -1546,7 +1546,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1409",
@@ -1571,7 +1571,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5743",
@@ -1596,7 +1596,7 @@
         "max": "50000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6054",
@@ -1621,7 +1621,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5278",
@@ -1646,7 +1646,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1389",
@@ -1671,7 +1671,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5728",
@@ -1696,7 +1696,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6062",
@@ -1721,7 +1721,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5805",
@@ -1746,7 +1746,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5832",
@@ -1771,7 +1771,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5711",
@@ -1796,7 +1796,7 @@
         "max": "400000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "861",
@@ -1821,7 +1821,7 @@
         "max": "250000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4581",
@@ -1846,7 +1846,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1024",
@@ -1871,7 +1871,7 @@
         "max": "200000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5717",
@@ -1896,7 +1896,7 @@
         "max": "5000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1403",
@@ -1921,7 +1921,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1416",
@@ -1946,7 +1946,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1364",
@@ -1971,7 +1971,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1285",
@@ -1996,7 +1996,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1289",
@@ -2021,7 +2021,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5788",
@@ -2046,7 +2046,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1221",
@@ -2071,7 +2071,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1371",
@@ -2096,7 +2096,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1433",
@@ -2121,7 +2121,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5786",
@@ -2146,7 +2146,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5735",
@@ -2171,7 +2171,7 @@
         "max": "50000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5764",
@@ -2196,7 +2196,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4572",
@@ -2221,7 +2221,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5780",
@@ -2246,7 +2246,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6070",
@@ -2271,7 +2271,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5681",
@@ -2296,7 +2296,7 @@
         "max": "100000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5155",
@@ -2321,7 +2321,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5760",
@@ -2346,7 +2346,7 @@
         "max": "1300000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5645",
@@ -2371,7 +2371,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6538",
@@ -2396,7 +2396,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5626",
@@ -2421,7 +2421,7 @@
         "max": "30000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5782",
@@ -2446,7 +2446,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6077",
@@ -2471,7 +2471,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5771",
@@ -2496,7 +2496,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1305",
@@ -2521,7 +2521,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5663",
@@ -2546,7 +2546,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5725",
@@ -2571,7 +2571,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1164",
@@ -2596,7 +2596,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5773",
@@ -2621,7 +2621,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1276",
@@ -2646,7 +2646,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5657",
@@ -2671,7 +2671,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1245",
@@ -2696,7 +2696,7 @@
         "max": "50000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5705",
@@ -2721,7 +2721,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1336",
@@ -2746,7 +2746,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6092",
@@ -2771,7 +2771,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5828",
@@ -2796,7 +2796,7 @@
         "max": "89999"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5754",
@@ -2821,7 +2821,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5833",
@@ -2846,7 +2846,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1407",
@@ -2871,7 +2871,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5644",
@@ -2896,7 +2896,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4584",
@@ -2921,7 +2921,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1374",
@@ -2946,7 +2946,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5787",
@@ -2971,7 +2971,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6052",
@@ -2996,7 +2996,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5154",
@@ -3021,7 +3021,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1390",
@@ -3046,7 +3046,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1319",
@@ -3071,7 +3071,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1380",
@@ -3096,7 +3096,7 @@
         "max": "200000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1297",
@@ -3121,7 +3121,7 @@
         "max": "8400000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6095",
@@ -3146,7 +3146,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5723",
@@ -3171,7 +3171,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6094",
@@ -3196,7 +3196,7 @@
         "max": "20000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5668",
@@ -3221,7 +3221,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5680",
@@ -3246,7 +3246,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5698",
@@ -3271,7 +3271,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1382",
@@ -3299,7 +3299,7 @@
         "6153"
       ],
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1300",
@@ -3324,7 +3324,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1099",
@@ -3349,7 +3349,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4578",
@@ -3374,7 +3374,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6051",
@@ -3399,7 +3399,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5151",
@@ -3424,7 +3424,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1261",
@@ -3449,7 +3449,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5795",
@@ -3474,7 +3474,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4576",
@@ -3499,7 +3499,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1383",
@@ -3524,7 +3524,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1354",
@@ -3549,7 +3549,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1304",
@@ -3574,7 +3574,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5150",
@@ -3599,7 +3599,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4607",
@@ -3624,7 +3624,7 @@
         "max": "1000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6104",
@@ -3649,7 +3649,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6076",
@@ -3674,7 +3674,7 @@
         "max": "20000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5283",
@@ -3699,7 +3699,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5734",
@@ -3724,7 +3724,7 @@
         "max": "2500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4574",
@@ -3749,7 +3749,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5684",
@@ -3774,7 +3774,7 @@
         "max": "2500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5149",
@@ -3799,7 +3799,7 @@
         "max": "6000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5758",
@@ -3824,7 +3824,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1347",
@@ -3849,7 +3849,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4577",
@@ -3874,7 +3874,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5712",
@@ -3899,7 +3899,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5279",
@@ -3924,7 +3924,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6093",
@@ -3949,7 +3949,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5826",
@@ -3974,7 +3974,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5818",
@@ -3999,7 +3999,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5671",
@@ -4024,7 +4024,7 @@
         "max": "250000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1391",
@@ -4049,7 +4049,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4568",
@@ -4074,7 +4074,7 @@
         "max": "1750000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6545",
@@ -4099,7 +4099,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1345",
@@ -4124,7 +4124,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1040",
@@ -4149,7 +4149,7 @@
         "max": "600000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1427",
@@ -4174,7 +4174,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1377",
@@ -4199,7 +4199,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5694",
@@ -4224,7 +4224,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4588",
@@ -4247,7 +4247,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1350",
@@ -4272,7 +4272,7 @@
         "max": "250000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5785",
@@ -4297,7 +4297,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5652",
@@ -4325,7 +4325,7 @@
         "7189"
       ],
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1292",
@@ -4350,7 +4350,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1309",
@@ -4375,7 +4375,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5721",
@@ -4400,7 +4400,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1328",
@@ -4425,7 +4425,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1320",
@@ -4450,7 +4450,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6544",
@@ -4475,7 +4475,7 @@
         "max": "7000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1294",
@@ -4500,7 +4500,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5576",
@@ -4525,7 +4525,7 @@
         "max": "100000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1339",
@@ -4550,7 +4550,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6102",
@@ -4575,7 +4575,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6539",
@@ -4600,7 +4600,7 @@
         "max": "100000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1367",
@@ -4625,7 +4625,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6543",
@@ -4650,7 +4650,7 @@
         "max": "3000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6084",
@@ -4675,7 +4675,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5147",
@@ -4700,7 +4700,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1348",
@@ -4725,7 +4725,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5797",
@@ -4750,7 +4750,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5295",
@@ -4775,7 +4775,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5768",
@@ -4800,7 +4800,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5835",
@@ -4825,7 +4825,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5290",
@@ -4850,7 +4850,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5783",
@@ -4875,7 +4875,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6063",
@@ -4900,7 +4900,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5792",
@@ -4925,7 +4925,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1335",
@@ -4950,7 +4950,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1423",
@@ -4975,7 +4975,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1372",
@@ -5000,7 +5000,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5297",
@@ -5025,7 +5025,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6091",
@@ -5050,7 +5050,7 @@
         "max": "3000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1361",
@@ -5075,7 +5075,7 @@
         "max": "2000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1187",
@@ -5100,7 +5100,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6541",
@@ -5125,7 +5125,7 @@
         "max": "1500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5714",
@@ -5150,7 +5150,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5740",
@@ -5175,7 +5175,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6082",
@@ -5200,7 +5200,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5799",
@@ -5225,7 +5225,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6536",
@@ -5250,7 +5250,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "943",
@@ -5275,7 +5275,7 @@
         "max": "300000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5820",
@@ -5300,7 +5300,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5715",
@@ -5325,7 +5325,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1281",
@@ -5350,7 +5350,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5280",
@@ -5375,7 +5375,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6060",
@@ -5400,7 +5400,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5683",
@@ -5425,7 +5425,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1301",
@@ -5450,7 +5450,7 @@
         "max": "1000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6059",
@@ -5475,7 +5475,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1299",
@@ -5500,7 +5500,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6081",
@@ -5525,7 +5525,7 @@
         "max": "10000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5753",
@@ -5550,7 +5550,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6107",
@@ -5575,7 +5575,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5298",
@@ -5600,7 +5600,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6100",
@@ -5625,7 +5625,7 @@
         "max": "50000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6414",
@@ -5648,7 +5648,7 @@
       },
       "customerPrice": 0.0038670149003211,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5672,7 +5672,7 @@
       },
       "customerPrice": 0.006680597883992999,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5696,7 +5696,7 @@
       },
       "customerPrice": 0.03861648938638965,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5720,7 +5720,7 @@
       },
       "customerPrice": 0.0080765056399995,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5744,7 +5744,7 @@
       },
       "customerPrice": 0.01147755059,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5768,7 +5768,7 @@
       },
       "customerPrice": 0.004872581566531864,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5792,7 +5792,7 @@
       },
       "customerPrice": 0.0028410710855175,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5816,7 +5816,7 @@
       },
       "customerPrice": 0.006847550198824501,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5840,7 +5840,7 @@
       },
       "customerPrice": 0.058219231150772995,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5864,7 +5864,7 @@
       },
       "customerPrice": 0.0055652567285205,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5888,7 +5888,7 @@
       },
       "customerPrice": 0.002085115832811,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5912,7 +5912,7 @@
       },
       "customerPrice": 0.0053003189883105,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5936,7 +5936,7 @@
       },
       "customerPrice": 0.001596843755496,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5960,7 +5960,7 @@
       },
       "customerPrice": 0.007283470786366501,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -5986,7 +5986,7 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1936",
@@ -6009,7 +6009,7 @@
       },
       "customerPrice": 2.1052641070345497,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6361",
@@ -6032,7 +6032,7 @@
       },
       "customerPrice": 0.005762597051673,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -6056,7 +6056,7 @@
       },
       "customerPrice": 0.04611655147174691,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -6081,7 +6081,7 @@
         "min": "1000",
         "max": "500000"
       },
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1928",
@@ -6105,7 +6105,7 @@
         "min": "1000",
         "max": "500000"
       },
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1915",
@@ -6132,7 +6132,7 @@
         "2892",
         "6153"
       ],
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1955",
@@ -6156,7 +6156,7 @@
         "min": "1000",
         "max": "500000"
       },
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6369",
@@ -6179,7 +6179,7 @@
       },
       "customerPrice": 0.037288141500191996,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -6204,7 +6204,7 @@
         "min": "500",
         "max": "500000"
       },
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6384",
@@ -6227,7 +6227,7 @@
       },
       "customerPrice": 0.0054160828913466,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -6252,7 +6252,7 @@
         "min": "1000",
         "max": "500000"
       },
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1410",
@@ -6275,7 +6275,7 @@
       },
       "customerPrice": 0.0960420888150862,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5830",
@@ -6299,7 +6299,7 @@
         "min": 1,
         "max": "1"
       },
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4864",
@@ -6319,7 +6319,7 @@
       "qtyValues": null,
       "customerPrice": 145.11334554750002,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -6343,7 +6343,7 @@
       },
       "customerPrice": 309.8273475,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5889",
@@ -6366,7 +6366,7 @@
       },
       "customerPrice": 619.654695,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1706",
@@ -6389,7 +6389,7 @@
       },
       "customerPrice": 984.3758925,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4867",
@@ -6409,7 +6409,7 @@
       "qtyValues": null,
       "customerPrice": 220.12417704749998,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -6434,7 +6434,7 @@
       },
       "customerPrice": 538.9334694018,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6148",
@@ -6458,7 +6458,7 @@
       },
       "customerPrice": 653.37398181495,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1268",
@@ -6481,7 +6481,7 @@
       },
       "customerPrice": 49.041196875000004,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -6506,7 +6506,7 @@
       },
       "customerPrice": 884.91606674625,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1275",
@@ -6529,7 +6529,7 @@
       },
       "customerPrice": 242.5490144,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -6554,7 +6554,7 @@
       },
       "customerPrice": 974.7385279928999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1277",
@@ -6577,7 +6577,7 @@
       },
       "customerPrice": 483.3285094000001,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -6598,7 +6598,7 @@
       "qtyValues": null,
       "customerPrice": 440.2646607975,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -6622,7 +6622,7 @@
       },
       "customerPrice": 0.20560279756401004,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4873",
@@ -6642,7 +6642,7 @@
       "qtyValues": null,
       "customerPrice": 880.5456282974999,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -6666,7 +6666,7 @@
       },
       "customerPrice": 4.194899218125,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "2059",
@@ -6689,7 +6689,7 @@
       },
       "customerPrice": 1.19854263375,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4875",
@@ -6709,7 +6709,7 @@
       "qtyValues": null,
       "customerPrice": 2201.3885307975,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -6733,7 +6733,7 @@
       },
       "customerPrice": 14.382511605,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1920",
@@ -6756,7 +6756,7 @@
       },
       "customerPrice": 1.1173613460240002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1037",
@@ -6780,7 +6780,7 @@
       },
       "customerPrice": 170212.68123535276,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5365",
@@ -6840,7 +6840,7 @@
       ],
       "customerPrice": 0.00588203748,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5399",
@@ -6902,7 +6902,7 @@
       ],
       "customerPrice": 0.0061397099548672705,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1932",
@@ -6925,7 +6925,7 @@
       },
       "customerPrice": 0.302632015021875,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4888",
@@ -6945,7 +6945,7 @@
       "qtyValues": null,
       "customerPrice": 49.404465,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي تركي"
     },
     {
@@ -6969,7 +6969,7 @@
       },
       "customerPrice": 0.005772284070796375,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1933",
@@ -6992,7 +6992,7 @@
       },
       "customerPrice": 18.271542742991997,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4889",
@@ -7012,7 +7012,7 @@
       "qtyValues": null,
       "customerPrice": 247.6810512,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي تركي"
     },
     {
@@ -7036,7 +7036,7 @@
       },
       "customerPrice": 43.485616349999994,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4890",
@@ -7056,7 +7056,7 @@
       "qtyValues": null,
       "customerPrice": 494.70337620000004,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي تركي"
     },
     {
@@ -7077,7 +7077,7 @@
       "qtyValues": null,
       "customerPrice": 1237.0878036,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي تركي"
     },
     {
@@ -7101,7 +7101,7 @@
       },
       "customerPrice": 1396.7320356,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1939",
@@ -7129,7 +7129,7 @@
       ],
       "customerPrice": 0.23546568582652497,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4895",
@@ -7149,7 +7149,7 @@
       "qtyValues": null,
       "customerPrice": 2474.1756072,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي تركي"
     },
     {
@@ -7170,7 +7170,7 @@
       "qtyValues": null,
       "customerPrice": 4949.0099406,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي تركي"
     },
     {
@@ -7194,7 +7194,7 @@
       },
       "customerPrice": 44.112121926642,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "808",
@@ -7218,7 +7218,7 @@
       },
       "customerPrice": 166.694862675,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1949",
@@ -7241,7 +7241,7 @@
       },
       "customerPrice": 2.601340903143675,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1950",
@@ -7264,7 +7264,7 @@
       },
       "customerPrice": 4.6982871243,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1953",
@@ -7287,7 +7287,7 @@
       },
       "customerPrice": 0.31140534710092505,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4653",
@@ -7307,7 +7307,7 @@
       "qtyValues": null,
       "customerPrice": 109.0385604,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -7332,7 +7332,7 @@
       },
       "customerPrice": 865.3853999999998,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1954",
@@ -7355,7 +7355,7 @@
       },
       "customerPrice": 2.690061823064385,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1584",
@@ -7378,7 +7378,7 @@
       },
       "customerPrice": 223.05846860000003,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -7402,7 +7402,7 @@
       },
       "customerPrice": 450.6343781499999,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -7423,7 +7423,7 @@
       "qtyValues": null,
       "customerPrice": 51.155959842899996,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -7447,7 +7447,7 @@
       },
       "customerPrice": 0.00556603726525,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "JAWAKER"
     },
     {
@@ -7471,7 +7471,7 @@
       },
       "customerPrice": 901.2682181249999,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -7495,7 +7495,7 @@
       },
       "customerPrice": 0.00556603726525,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "JAWAKER"
     },
     {
@@ -7519,7 +7519,7 @@
       },
       "customerPrice": 104.07658690000001,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -7543,7 +7543,7 @@
       },
       "customerPrice": 496.950795,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -7567,7 +7567,7 @@
       },
       "customerPrice": 3.0852884477992504,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1721",
@@ -7587,7 +7587,7 @@
       "qtyValues": null,
       "customerPrice": 2013.5516247,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -7611,7 +7611,7 @@
       },
       "customerPrice": 4.13569121201775,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "841",
@@ -7635,7 +7635,7 @@
       },
       "customerPrice": 270.43293750000004,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1867",
@@ -7658,7 +7658,7 @@
       },
       "customerPrice": 0.484211224035,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1868",
@@ -7681,7 +7681,7 @@
       },
       "customerPrice": 2.2892164304625,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1729",
@@ -7701,7 +7701,7 @@
       "qtyValues": null,
       "customerPrice": 4027.1032494,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -7725,7 +7725,7 @@
       },
       "customerPrice": 42.260613266025004,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4944",
@@ -7745,7 +7745,7 @@
       "qtyValues": null,
       "customerPrice": 71.0391,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FC MOBILE"
     },
     {
@@ -7767,7 +7767,7 @@
       "qtyValues": null,
       "customerPrice": 211.9871325,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1879",
@@ -7790,7 +7790,7 @@
       },
       "customerPrice": 2.2010036926185,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1739",
@@ -7810,7 +7810,7 @@
       "qtyValues": null,
       "customerPrice": 10091.728976174998,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -7831,7 +7831,7 @@
       "qtyValues": null,
       "customerPrice": 163.5578406,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -7853,7 +7853,7 @@
       "qtyValues": null,
       "customerPrice": 317.00229659999997,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4952",
@@ -7874,7 +7874,7 @@
       "qtyValues": null,
       "customerPrice": 521.81448,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4953",
@@ -7895,7 +7895,7 @@
       "qtyValues": null,
       "customerPrice": 1050.151641,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1882",
@@ -7918,7 +7918,7 @@
       },
       "customerPrice": 2.996356584375,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4954",
@@ -7939,7 +7939,7 @@
       "qtyValues": null,
       "customerPrice": 2153.7892662,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4955",
@@ -7960,7 +7960,7 @@
       "qtyValues": null,
       "customerPrice": 5228.5810896,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1747",
@@ -7980,7 +7980,7 @@
       "qtyValues": null,
       "customerPrice": 20135.516247,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8004,7 +8004,7 @@
       },
       "customerPrice": 59.79207344220001,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8028,7 +8028,7 @@
       },
       "customerPrice": 293.53894402635,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8049,7 +8049,7 @@
       "qtyValues": null,
       "customerPrice": 50386.732322849995,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8070,7 +8070,7 @@
       "qtyValues": null,
       "customerPrice": 355.1955,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FC MOBILE"
     },
     {
@@ -8094,7 +8094,7 @@
       },
       "customerPrice": 108.4422625,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4713",
@@ -8114,7 +8114,7 @@
       "qtyValues": null,
       "customerPrice": 271.94736195,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8135,7 +8135,7 @@
       "qtyValues": null,
       "customerPrice": 710.391,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FC MOBILE"
     },
     {
@@ -8159,7 +8159,7 @@
       },
       "customerPrice": 217.96894762500003,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4970",
@@ -8179,7 +8179,7 @@
       "qtyValues": null,
       "customerPrice": 1420.782,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FC MOBILE"
     },
     {
@@ -8203,7 +8203,7 @@
       },
       "customerPrice": 435.39702937499993,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4971",
@@ -8223,7 +8223,7 @@
       "qtyValues": null,
       "customerPrice": 3551.9550000000004,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FC MOBILE"
     },
     {
@@ -8244,7 +8244,7 @@
       "qtyValues": null,
       "customerPrice": 100701.552087675,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8265,7 +8265,7 @@
       "qtyValues": null,
       "customerPrice": 7103.910000000001,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FC MOBILE"
     },
     {
@@ -8289,7 +8289,7 @@
       },
       "customerPrice": 1483.73117697915,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8314,7 +8314,7 @@
       },
       "customerPrice": 476.7735379,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1907",
@@ -8337,7 +8337,7 @@
       },
       "customerPrice": 0.2421056120175,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1767",
@@ -8357,7 +8357,7 @@
       "qtyValues": null,
       "customerPrice": 201355.16247,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8381,7 +8381,7 @@
       },
       "customerPrice": 5760.66226626495,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8405,7 +8405,7 @@
       },
       "customerPrice": 2.24247326774625,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4737",
@@ -8425,7 +8425,7 @@
       "qtyValues": null,
       "customerPrice": 326.46664215000004,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8446,7 +8446,7 @@
       "qtyValues": null,
       "customerPrice": 327.76472025,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8470,7 +8470,7 @@
       },
       "customerPrice": 10687.595453568,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8494,7 +8494,7 @@
       },
       "customerPrice": 16031.393180351997,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8518,7 +8518,7 @@
       },
       "customerPrice": 26718.98863392,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8543,7 +8543,7 @@
       },
       "customerPrice": 531.1302892499999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6038",
@@ -8566,7 +8566,7 @@
       },
       "customerPrice": 53437.97726784,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8587,7 +8587,7 @@
       "qtyValues": null,
       "customerPrice": 543.8947239,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8611,7 +8611,7 @@
       },
       "customerPrice": 48.9201075,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -8636,7 +8636,7 @@
       },
       "customerPrice": 719.3516137500001,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1702",
@@ -8659,7 +8659,7 @@
       },
       "customerPrice": 46.01934425,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1703",
@@ -8682,7 +8682,7 @@
       },
       "customerPrice": 91.49728445,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1705",
@@ -8705,7 +8705,7 @@
       },
       "customerPrice": 450.6343781499999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4777",
@@ -8725,7 +8725,7 @@
       "qtyValues": null,
       "customerPrice": 584.135145,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8746,7 +8746,7 @@
       "qtyValues": null,
       "customerPrice": 598.4140041,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8770,7 +8770,7 @@
       },
       "customerPrice": 93.02354874999999,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "JAWAKER"
     },
     {
@@ -8791,7 +8791,7 @@
       "qtyValues": null,
       "customerPrice": 815.84208585,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8815,7 +8815,7 @@
       },
       "customerPrice": 119.83730440439999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5840",
@@ -8838,7 +8838,7 @@
       },
       "customerPrice": 295.5002786835,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5841",
@@ -8861,7 +8861,7 @@
       },
       "customerPrice": 590.4311273157001,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5842",
@@ -8884,7 +8884,7 @@
       },
       "customerPrice": 1476.363185583,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5843",
@@ -8907,7 +8907,7 @@
       },
       "customerPrice": 2952.1569411147,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5844",
@@ -8930,7 +8930,7 @@
       },
       "customerPrice": 5904.3132299613,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4798",
@@ -8950,7 +8950,7 @@
       "qtyValues": null,
       "customerPrice": 973.558575,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8971,7 +8971,7 @@
       "qtyValues": null,
       "customerPrice": 1360.3858488,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -8992,7 +8992,7 @@
       "qtyValues": null,
       "customerPrice": 2720.7716976,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9013,7 +9013,7 @@
       "qtyValues": null,
       "customerPrice": 5440.89435615,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9034,7 +9034,7 @@
       "qtyValues": null,
       "customerPrice": 48126.600753,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "JAWAKER"
     },
     {
@@ -9055,7 +9055,7 @@
       "qtyValues": null,
       "customerPrice": 156.72969146999998,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "JAWAKER"
     },
     {
@@ -9079,7 +9079,7 @@
       },
       "customerPrice": 1724.6457765075,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5367",
@@ -9125,7 +9125,7 @@
       ],
       "customerPrice": 0.00588203748,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5623",
@@ -9148,7 +9148,7 @@
       },
       "customerPrice": 277.21394250000003,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9172,7 +9172,7 @@
       },
       "customerPrice": 554.4278850000001,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9197,7 +9197,7 @@
       },
       "customerPrice": 239.52591428534998,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4605",
@@ -9217,7 +9217,7 @@
       "qtyValues": null,
       "customerPrice": 54.79052040000001,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9242,7 +9242,7 @@
       },
       "customerPrice": 328.0178454795,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4863",
@@ -9262,7 +9262,7 @@
       "qtyValues": null,
       "customerPrice": 45.6424602975,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -9286,7 +9286,7 @@
       },
       "customerPrice": 2687.344572,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9310,7 +9310,7 @@
       },
       "customerPrice": 1224.11455705,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9334,7 +9334,7 @@
       },
       "customerPrice": 2355.0672543749997,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9358,7 +9358,7 @@
       },
       "customerPrice": 4893.75120795,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9382,7 +9382,7 @@
       },
       "customerPrice": 60.660933299999996,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FREE FIRE TR"
     },
     {
@@ -9406,7 +9406,7 @@
       },
       "customerPrice": 461.10834,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5834",
@@ -9429,7 +9429,7 @@
       },
       "customerPrice": 945.2720969999999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5836",
@@ -9452,7 +9452,7 @@
       },
       "customerPrice": 1831.2588360000002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5837",
@@ -9475,7 +9475,7 @@
       },
       "customerPrice": 4602.5199594000005,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5838",
@@ -9498,7 +9498,7 @@
       },
       "customerPrice": 9156.29418,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5408",
@@ -9521,7 +9521,7 @@
       },
       "customerPrice": 270.077742,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5409",
@@ -9544,7 +9544,7 @@
       },
       "customerPrice": 536.2031268,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5411",
@@ -9567,7 +9567,7 @@
       },
       "customerPrice": 2677.0632768000005,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6250",
@@ -9590,7 +9590,7 @@
       },
       "customerPrice": 589.9511839270499,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9614,7 +9614,7 @@
       },
       "customerPrice": 2970.7893281286,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "ببجي موبايل العالمية"
     },
     {
@@ -9638,7 +9638,7 @@
       },
       "customerPrice": 5354.126553600001,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4494",
@@ -9661,7 +9661,7 @@
       },
       "customerPrice": 3763.423869975,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4495",
@@ -9684,7 +9684,7 @@
       },
       "customerPrice": 5824.917200024999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "4496",
@@ -9707,7 +9707,7 @@
       },
       "customerPrice": 46263.74566275,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5682",
@@ -9731,7 +9731,8 @@
         "min": "1500",
         "max": "300000"
       },
-      "storeCategory": "برامج الدردشة"
+      "storeCategory": "برامج الدردشة",
+      "pricePending": true
     },
     {
       "id": "6404",
@@ -9754,7 +9755,7 @@
       },
       "customerPrice": 0.0488741848651491,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -9778,7 +9779,7 @@
       },
       "customerPrice": 1.172203466643,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -9802,7 +9803,7 @@
       },
       "customerPrice": 0.001142542382058,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -9826,7 +9827,7 @@
       },
       "customerPrice": 0.008123463615267,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -9850,7 +9851,7 @@
       },
       "customerPrice": 0.0071192444355450005,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -9871,7 +9872,7 @@
       "qtyValues": null,
       "customerPrice": 1078.688370375,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "FC MOBILE"
     },
     {
@@ -9895,7 +9896,7 @@
       },
       "customerPrice": 0.006189534938763,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -9919,7 +9920,7 @@
       },
       "customerPrice": 0.00006793881159780002,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -9943,7 +9944,7 @@
       },
       "customerPrice": 0.0073300990497966005,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -9967,7 +9968,7 @@
       },
       "customerPrice": 0.00025381905224445,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -9991,7 +9992,7 @@
       },
       "customerPrice": 0.0071394295500000005,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -10015,7 +10016,7 @@
       },
       "customerPrice": 0.00064903905,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -10039,7 +10040,7 @@
       },
       "customerPrice": 0.006686205581385001,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -10063,7 +10064,7 @@
       },
       "customerPrice": 0.01492789815,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -10087,7 +10088,7 @@
       },
       "customerPrice": 0.0064903905,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -10111,7 +10112,7 @@
       },
       "customerPrice": 0.0004807696666666667,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -10135,7 +10136,7 @@
       },
       "customerPrice": 0.0024963040384615386,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -10159,7 +10160,7 @@
       },
       "customerPrice": 0.000559225026261,
       "profitPercent": 0,
-      "pricePending": false,
+      "pricePending": true,
       "storeCategory": "برامج الدردشة"
     },
     {
@@ -10183,7 +10184,7 @@
       },
       "customerPrice": 291.56384069999996,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "3338",
@@ -10206,7 +10207,7 @@
       },
       "customerPrice": 1.41509531681595,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1908",
@@ -10229,7 +10230,7 @@
       },
       "customerPrice": 0.27511347615097503,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5632",
@@ -10252,7 +10253,7 @@
       },
       "customerPrice": 0.47493271031250006,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5633",
@@ -10275,7 +10276,7 @@
       },
       "customerPrice": 0.0684881505,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1910",
@@ -10298,7 +10299,7 @@
       },
       "customerPrice": 12.59069036754375,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5634",
@@ -10321,7 +10322,7 @@
       },
       "customerPrice": 0.02224150803875,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1911",
@@ -10344,7 +10345,7 @@
       },
       "customerPrice": 0.26085081880935,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5635",
@@ -10367,7 +10368,7 @@
       },
       "customerPrice": 0.054333932730000006,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1912",
@@ -10390,7 +10391,7 @@
       },
       "customerPrice": 2.9227660666627497,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1913",
@@ -10413,7 +10414,7 @@
       },
       "customerPrice": 0.20604386125323,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1914",
@@ -10436,7 +10437,7 @@
       },
       "customerPrice": 0.25409103835499997,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6407",
@@ -10459,7 +10460,7 @@
       },
       "customerPrice": 1.658664322604289,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1916",
@@ -10482,7 +10483,7 @@
       },
       "customerPrice": 0.20073192030045,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1802",
@@ -10505,7 +10506,7 @@
       },
       "customerPrice": 0.12225134864250001,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1919",
@@ -10528,7 +10529,7 @@
       },
       "customerPrice": 1.35190814916465,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1921",
@@ -10551,7 +10552,7 @@
       },
       "customerPrice": 0.6813475164342,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1922",
@@ -10574,7 +10575,7 @@
       },
       "customerPrice": 0.407504495475,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5646",
@@ -10597,7 +10598,7 @@
       },
       "customerPrice": 0.0515291799,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1923",
@@ -10620,7 +10621,7 @@
       },
       "customerPrice": 0.296639301853125,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6415",
@@ -10643,7 +10644,7 @@
       },
       "customerPrice": 0.05036947379328151,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5648",
@@ -10666,7 +10667,7 @@
       },
       "customerPrice": 0.011114648424,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1431",
@@ -10689,7 +10690,7 @@
       },
       "customerPrice": 0.055709185125,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1925",
@@ -10712,7 +10713,7 @@
       },
       "customerPrice": 0.41742842848244993,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5649",
@@ -10735,7 +10736,7 @@
       },
       "customerPrice": 0.05075485371,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1926",
@@ -10758,7 +10759,7 @@
       },
       "customerPrice": 0.25866947121592504,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1811",
@@ -10781,7 +10782,7 @@
       },
       "customerPrice": 1.7139159662625,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1927",
@@ -10804,7 +10805,7 @@
       },
       "customerPrice": 0.25575701261591244,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1929",
@@ -10827,7 +10828,7 @@
       },
       "customerPrice": 0.3722194003374,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1815",
@@ -10850,7 +10851,7 @@
       },
       "customerPrice": 0.7868432390568749,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1931",
@@ -10873,7 +10874,7 @@
       },
       "customerPrice": 0.43602981015825004,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5655",
@@ -10896,7 +10897,7 @@
       },
       "customerPrice": 0.059062553549999994,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6424",
@@ -10919,7 +10920,7 @@
       },
       "customerPrice": 0.049901263513002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1817",
@@ -10942,7 +10943,7 @@
       },
       "customerPrice": 2.8817759085884997,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1419",
@@ -10965,7 +10966,7 @@
       },
       "customerPrice": 1.8919775085081167,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1819",
@@ -10988,7 +10989,7 @@
       },
       "customerPrice": 2.3208579559934996,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1935",
@@ -11011,7 +11012,7 @@
       },
       "customerPrice": 0.756592022981025,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1366",
@@ -11034,7 +11035,7 @@
       },
       "customerPrice": 0.004699580897,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1821",
@@ -11057,7 +11058,7 @@
       },
       "customerPrice": 1.4853299151537,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1937",
@@ -11080,7 +11081,7 @@
       },
       "customerPrice": 0.7120749534498599,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1938",
@@ -11103,7 +11104,7 @@
       },
       "customerPrice": 2.384740278372375,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5662",
@@ -11126,7 +11127,7 @@
       },
       "customerPrice": 0.006671253178333334,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1823",
@@ -11149,7 +11150,7 @@
       },
       "customerPrice": 0.9781546142560499,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1940",
@@ -11172,7 +11173,7 @@
       },
       "customerPrice": 0.27065489755342503,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1825",
@@ -11195,7 +11196,7 @@
       },
       "customerPrice": 3.5613495819247505,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1941",
@@ -11218,7 +11219,7 @@
       },
       "customerPrice": 1.53523723042305,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1942",
@@ -11241,7 +11242,7 @@
       },
       "customerPrice": 0.11691303975177751,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5410",
@@ -11264,7 +11265,7 @@
       },
       "customerPrice": 1417.5787824,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6434",
@@ -11287,7 +11288,7 @@
       },
       "customerPrice": 0.06511523211468,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1827",
@@ -11310,7 +11311,7 @@
       },
       "customerPrice": 2.52053515877625,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1944",
@@ -11333,7 +11334,7 @@
       },
       "customerPrice": 2.5514144111921846,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1829",
@@ -11356,7 +11357,7 @@
       },
       "customerPrice": 1.6662139694392502,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1945",
@@ -11379,7 +11380,7 @@
       },
       "customerPrice": 0.246157644953682,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1946",
@@ -11402,7 +11403,7 @@
       },
       "customerPrice": 0.31231623950257503,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1831",
@@ -11425,7 +11426,7 @@
       },
       "customerPrice": 0.21959698135567504,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1947",
@@ -11448,7 +11449,7 @@
       },
       "customerPrice": 1.7545705323993002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "3368",
@@ -11471,7 +11472,7 @@
       },
       "customerPrice": 0.42253422010222497,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6377",
@@ -11494,7 +11495,7 @@
       },
       "customerPrice": 0.005988151102328999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1834",
@@ -11517,7 +11518,7 @@
       },
       "customerPrice": 35.01062887447125,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1951",
@@ -11540,7 +11541,7 @@
       },
       "customerPrice": 0.28501343830575,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1836",
@@ -11563,7 +11564,7 @@
       },
       "customerPrice": 2.0063603688975,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1952",
@@ -11586,7 +11587,7 @@
       },
       "customerPrice": 0.29630850408621,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5676",
@@ -11609,7 +11610,7 @@
       },
       "customerPrice": 0.0006336318685714286,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5750",
@@ -11632,7 +11633,7 @@
       },
       "customerPrice": 0.0026657913652173913,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1838",
@@ -11655,7 +11656,7 @@
       },
       "customerPrice": 1.0808936888211,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5678",
@@ -11678,7 +11679,7 @@
       },
       "customerPrice": 0.005459483997,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1840",
@@ -11701,7 +11702,7 @@
       },
       "customerPrice": 0.890756885403,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1841",
@@ -11724,7 +11725,7 @@
       },
       "customerPrice": 2.3012018567999997,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1846",
@@ -11747,7 +11748,7 @@
       },
       "customerPrice": 0.8179334349763501,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1847",
@@ -11770,7 +11771,7 @@
       },
       "customerPrice": 1.1084122276919999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5689",
@@ -11793,7 +11794,7 @@
       },
       "customerPrice": 0.004572601113402062,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5757",
@@ -11816,7 +11817,7 @@
       },
       "customerPrice": 0.01117157364,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1850",
@@ -11839,7 +11840,7 @@
       },
       "customerPrice": 0.41384113826908697,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1852",
@@ -11862,7 +11863,7 @@
       },
       "customerPrice": 2.1521031531615,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6461",
@@ -11885,7 +11886,7 @@
       },
       "customerPrice": 0.0020754970740899997,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1854",
@@ -11908,7 +11909,7 @@
       },
       "customerPrice": 2.3436782077401,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1856",
@@ -11931,7 +11932,7 @@
       },
       "customerPrice": 15.817598612946899,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5287",
@@ -11954,7 +11955,7 @@
       },
       "customerPrice": 0.00150344029825,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6465",
@@ -11977,7 +11978,7 @@
       },
       "customerPrice": 0.005793134338975499,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1858",
@@ -12000,7 +12001,7 @@
       },
       "customerPrice": 2.2470277297545,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5699",
@@ -12023,7 +12024,7 @@
       },
       "customerPrice": 0.0111394346118,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1860",
@@ -12046,7 +12047,7 @@
       },
       "customerPrice": 2.86945489031355,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1862",
@@ -12069,7 +12070,7 @@
       },
       "customerPrice": 0.22947297265777497,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1863",
@@ -12092,7 +12093,7 @@
       },
       "customerPrice": 0.321904580572575,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6471",
@@ -12115,7 +12116,7 @@
       },
       "customerPrice": 0.005448007824137999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1865",
@@ -12138,7 +12139,7 @@
       },
       "customerPrice": 0.7143314097150001,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1866",
@@ -12161,7 +12162,7 @@
       },
       "customerPrice": 1.5940617028875004,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5707",
@@ -12184,7 +12185,7 @@
       },
       "customerPrice": 0.006386164838625,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1869",
@@ -12207,7 +12208,7 @@
       },
       "customerPrice": 0.40607583265556996,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6363",
@@ -12230,7 +12231,7 @@
       },
       "customerPrice": 0.6881288546721599,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1872",
@@ -12253,7 +12254,7 @@
       },
       "customerPrice": 2.2642867436805,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1873",
@@ -12276,7 +12277,7 @@
       },
       "customerPrice": 2.6315202066615,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1874",
@@ -12299,7 +12300,7 @@
       },
       "customerPrice": 0.254091038355,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1876",
@@ -12322,7 +12323,7 @@
       },
       "customerPrice": 1.913832877572,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5461",
@@ -12345,7 +12346,7 @@
       },
       "customerPrice": 0.0065812559669999994,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1738",
@@ -12368,7 +12369,7 @@
       },
       "customerPrice": 17.098409213077502,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5718",
@@ -12391,7 +12392,7 @@
       },
       "customerPrice": 0.0082620626,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1880",
@@ -12414,7 +12415,7 @@
       },
       "customerPrice": 0.24455063899034998,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "3416",
@@ -12434,7 +12435,7 @@
       "qtyValues": null,
       "customerPrice": 2684.7354996,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1881",
@@ -12457,7 +12458,7 @@
       },
       "customerPrice": 0.23975646845535,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "3417",
@@ -12477,7 +12478,7 @@
       "qtyValues": null,
       "customerPrice": 13591.473466725001,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "3418",
@@ -12497,7 +12498,7 @@
       "qtyValues": null,
       "customerPrice": 27158.976080775,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1883",
@@ -12520,7 +12521,7 @@
       },
       "customerPrice": 0.03449405699932499,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "3419",
@@ -12540,7 +12541,7 @@
       "qtyValues": null,
       "customerPrice": 54341.923014224994,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "3420",
@@ -12560,7 +12561,7 @@
       "qtyValues": null,
       "customerPrice": 135842.82210922497,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "3421",
@@ -12580,7 +12581,7 @@
       "qtyValues": null,
       "customerPrice": 271661.673365775,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1886",
@@ -12603,7 +12604,7 @@
       },
       "customerPrice": 0.17158336344765,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5726",
@@ -12626,7 +12627,7 @@
       },
       "customerPrice": 0.0054005607059184,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1888",
@@ -12649,7 +12650,7 @@
       },
       "customerPrice": 0.0628395902875125,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1890",
@@ -12672,7 +12673,7 @@
       },
       "customerPrice": 0.6531577936884,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1892",
@@ -12695,7 +12696,7 @@
       },
       "customerPrice": 2.98173436424325,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1753",
@@ -12718,7 +12719,7 @@
       },
       "customerPrice": 42.416423808412496,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1894",
@@ -12741,7 +12742,7 @@
       },
       "customerPrice": 2.421056120175,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1896",
@@ -12764,7 +12765,7 @@
       },
       "customerPrice": 0.444899025648,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1897",
@@ -12787,7 +12788,7 @@
       },
       "customerPrice": 0.605024321517,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1898",
@@ -12810,7 +12811,7 @@
       },
       "customerPrice": 0.24455063899034998,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1899",
@@ -12833,7 +12834,7 @@
       },
       "customerPrice": 2.5409103835499995,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1901",
@@ -12856,7 +12857,7 @@
       },
       "customerPrice": 2.56224444243075,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1902",
@@ -12879,7 +12880,7 @@
       },
       "customerPrice": 1.8457556559750004,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6511",
@@ -12902,7 +12903,7 @@
       },
       "customerPrice": 0.0009046630798425,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1905",
@@ -12925,7 +12926,7 @@
       },
       "customerPrice": 1.32774552966825,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1906",
@@ -12948,7 +12949,7 @@
       },
       "customerPrice": 2.0724240388697996,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1766",
@@ -12971,7 +12972,7 @@
       },
       "customerPrice": 0.8966776860137251,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5747",
@@ -12994,7 +12995,7 @@
       },
       "customerPrice": 0.0069714584117706,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6522",
@@ -13017,7 +13018,7 @@
       },
       "customerPrice": 0.00099601532613,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6526",
@@ -13040,7 +13041,7 @@
       },
       "customerPrice": 0.0012980781,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6527",
@@ -13063,7 +13064,7 @@
       },
       "customerPrice": 0.0006339590440768821,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6528",
@@ -13086,7 +13087,7 @@
       },
       "customerPrice": 0.00759284823033,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6532",
@@ -13109,7 +13110,7 @@
       },
       "customerPrice": 0.0025961562,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5765",
@@ -13132,7 +13133,7 @@
       },
       "customerPrice": 0.0016647331396666665,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1788",
@@ -13155,7 +13156,7 @@
       },
       "customerPrice": 0.35333036842950005,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5770",
@@ -13178,7 +13179,7 @@
       },
       "customerPrice": 0.0067118387489999995,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5566",
@@ -13201,7 +13202,7 @@
       },
       "customerPrice": 0.00646767413325,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5789",
@@ -13224,7 +13225,7 @@
       },
       "customerPrice": 0.00706623775,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6318",
@@ -13247,7 +13248,7 @@
       },
       "customerPrice": 0.017919500862384,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5552",
@@ -13270,7 +13271,7 @@
       },
       "customerPrice": 0.006926207305874999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5825",
@@ -13293,7 +13294,7 @@
       },
       "customerPrice": 0.0085610188125,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6338",
@@ -13316,7 +13317,7 @@
       },
       "customerPrice": 0.005937629902676999,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "6340",
@@ -13339,7 +13340,7 @@
       },
       "customerPrice": 0.030727079301501002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1317",
@@ -13362,7 +13363,7 @@
       },
       "customerPrice": 0.0024550693183500003,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "3304",
@@ -13385,7 +13386,7 @@
       },
       "customerPrice": 2.660764646925,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5608",
@@ -13408,7 +13409,7 @@
       },
       "customerPrice": 0.00392871449953125,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5615",
@@ -13431,7 +13432,7 @@
       },
       "customerPrice": 0.02415867575,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5619",
@@ -13454,7 +13455,7 @@
       },
       "customerPrice": 0.005756207859600001,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5621",
@@ -13477,7 +13478,7 @@
       },
       "customerPrice": 0.06946073005452127,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5624",
@@ -13500,7 +13501,7 @@
       },
       "customerPrice": 0.006970136916600001,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "5628",
@@ -13523,7 +13524,7 @@
       },
       "customerPrice": 0.015855672886144142,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1344",
@@ -13546,7 +13547,7 @@
       },
       "customerPrice": 0.21205239341709894,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1408",
@@ -13569,7 +13570,7 @@
       },
       "customerPrice": 0.7562737559365791,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1412",
@@ -13592,7 +13593,7 @@
       },
       "customerPrice": 0.2882829615090645,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     },
     {
       "id": "1417",
@@ -13615,7 +13616,7 @@
       },
       "customerPrice": 0.30375486944370317,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": true
     }
   ]
 }

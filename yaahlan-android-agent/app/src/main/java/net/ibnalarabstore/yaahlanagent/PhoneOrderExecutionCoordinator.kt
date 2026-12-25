@@ -158,6 +158,7 @@ object PhoneOrderExecutionCoordinator {
 
         for (label in listOf("أنا", "محفظتي", "المساعد")) {
             var visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
+            var clickedByVision = false
             if (!visible) {
                 val deadline = SystemClock.elapsedRealtime() + 6000L
                 while (!visible && SystemClock.elapsedRealtime() < deadline) {
@@ -172,22 +173,22 @@ object PhoneOrderExecutionCoordinator {
                     }
                     val service = YaahlanAccessibilityService.activeInstance
                     val cloudReady = service != null &&
-                        service.latestSuggestedAction == expectedAction &&
-                        (service.latestSuggestedTargetLabel.isBlank() ||
-                            YaahlanUiBridge.matchesLabel(service.latestSuggestedTargetLabel, label)) &&
-                        service.latestUnderstandingConfidence >= 0.92 &&
-                        SystemClock.elapsedRealtime() - service.latestSnapshotAt < 5000L &&
-                        service.latestTargetBounds != null
+                        YaahlanAccessibilityService.latestSuggestedAction == expectedAction &&
+                        (YaahlanAccessibilityService.latestSuggestedTargetLabel.isBlank() ||
+                            YaahlanUiBridge.matchesLabel(YaahlanAccessibilityService.latestSuggestedTargetLabel, label)) &&
+                        YaahlanAccessibilityService.latestUnderstandingConfidence >= 0.92 &&
+                        SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt < 5000L &&
+                        YaahlanAccessibilityService.latestTargetBounds != null
                     if (!visible && cloudReady) {
-                        val bounds = service?.latestTargetBounds ?: return null
+                        val bounds = YaahlanAccessibilityService.latestTargetBounds ?: return null
                         val clicked = onMain { YaahlanUiBridge.clickNormalizedBounds(it, bounds) }
                         if (!clicked) return null
-                        visible = true
+                        clickedByVision = true
                         break
                     }
                 }
             }
-            val clicked = if (visible) onMain { YaahlanUiBridge.clickLabel(it, label) } else false
+            val clicked = clickedByVision || (visible && onMain { YaahlanUiBridge.clickLabel(it, label) })
             if (!clicked) return null
             Thread.sleep(WAIT_BETWEEN_NAV_MS)
             snapshot = inspect()

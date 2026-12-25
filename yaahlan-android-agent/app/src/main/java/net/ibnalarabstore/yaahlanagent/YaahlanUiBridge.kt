@@ -3,6 +3,9 @@ package net.ibnalarabstore.yaahlanagent
 import android.content.Intent
 import android.os.Bundle
 import android.graphics.Rect
+import android.graphics.Path
+import android.graphics.RectF
+import android.accessibilityservice.GestureDescription
 import android.view.accessibility.AccessibilityNodeInfo
 
 data class AgentUiSnapshot(
@@ -57,6 +60,23 @@ object YaahlanUiBridge {
         return try {
             if (root.packageName?.toString() != PACKAGE) false else clickNode(root, label, 0)
         } finally { root.recycle() }
+    }
+
+    fun clickNormalizedBounds(service: YaahlanAccessibilityService, bounds: RectF): Boolean {
+        val root = service.rootInActiveWindow ?: return false
+        val isTarget = try { root.packageName?.toString() == PACKAGE } finally { root.recycle() }
+        if (!isTarget) return false
+        val width = service.resources.displayMetrics.widthPixels
+        val height = service.resources.displayMetrics.heightPixels
+        if (bounds.left < 0f || bounds.top < 0f || bounds.right > 1f || bounds.bottom > 1f ||
+            bounds.width() !in 0.005f..0.55f || bounds.height() !in 0.005f..0.55f) return false
+        val x = ((bounds.left + bounds.right) / 2f * width).coerceIn(1f, (width - 2).toFloat())
+        val y = ((bounds.top + bounds.bottom) / 2f * height).coerceIn(1f, (height - 2).toFloat())
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 80))
+            .build()
+        return service.dispatchGesture(gesture, null, null)
     }
 
     fun setField(service: YaahlanAccessibilityService, index: Int, value: String): Boolean {

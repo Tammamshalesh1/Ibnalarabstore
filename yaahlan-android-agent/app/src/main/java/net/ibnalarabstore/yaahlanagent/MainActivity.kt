@@ -78,6 +78,15 @@ class MainActivity : Activity() {
                 status.text = "المراقبة متوقفة."
             }
         })
+        root.addView(TextView(this).apply {
+            text = "الأذونات والإعدادات المتقدمة"
+            textSize = 18f
+            setPadding(0, 18, 0, 8)
+        })
+        root.addView(Button(this).apply {
+            text = "السماح بالظهور فوق التطبيقات الأخرى"
+            setOnClickListener { openOverlayPermissionSettings() }
+        })
         root.addView(Button(this).apply {
             text = "السماح بالعمل دون تحسين البطارية"
             setOnClickListener { requestBatteryExemption() }
@@ -200,7 +209,22 @@ class MainActivity : Activity() {
             ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> "توفير البيانات مفعّل؛ راجع السماح غير المقيّد للتطبيق"
             else -> "حالة بيانات الخلفية غير معروفة"
         }
-        return "استثناء تحسين البطارية: ${if (batteryAllowed) "مسموح" else "غير ممنوح"}\n$dataText"
+        val overlayAllowed = android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+        return "الظهور فوق التطبيقات الأخرى: ${if (overlayAllowed) "مسموح" else "غير ممنوح"}\nاستثناء تحسين البطارية: ${if (batteryAllowed) "مسموح" else "غير ممنوح"}\n$dataText"
+    }
+
+    private fun openOverlayPermissionSettings() {
+        if (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
+            status.text = "إذن الظهور فوق التطبيقات الأخرى مسموح بالفعل أو غير مطلوب على هذا الإصدار."
+            refreshStatus()
+            return
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                .setData(Uri.parse("package:$packageName")))
+        } catch (_: Exception) {
+            openAppSystemSettings()
+        }
     }
 
     private fun requestBatteryExemption() {

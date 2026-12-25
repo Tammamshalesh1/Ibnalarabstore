@@ -6,7 +6,7 @@ const TOP_LEVEL_KEYS = new Set(["schemaVersion", "provider", "updatedAt", "prici
 const PRODUCT_KEYS = new Set([
   "id", "providerProductId", "name", "nameAr", "category", "storeCategory", "imageUrl",
   "supplierPrice", "basePrice", "currency", "customerPrice", "profitPercent",
-  "available", "pricePending", "productType", "parentId", "params", "qtyValues", "raw"
+  "available", "supplierAvailable", "pricePending", "productType", "parentId", "params", "qtyValues", "raw"
 ]);
 const SECRET_KEY = /(?:token|secret|password|authorization|api[_-]?key|credential|private[_-]?key)/i;
 
@@ -137,6 +137,7 @@ function validateCatalogPayload(kind, body) {
       if (!(kind === "draft" && item.currency === "")) return false;
     }
     if (item.available !== undefined && typeof item.available !== "boolean") return false;
+    if (item.supplierAvailable !== undefined && typeof item.supplierAvailable !== "boolean") return false;
     if (item.pricePending !== undefined && typeof item.pricePending !== "boolean") return false;
     if (!boundedText(item.productType ?? "", 40) || !boundedText(item.parentId ?? "", 120)) return false;
     if (!validateParams(item.params) || !validateQtyValues(item.qtyValues)) return false;

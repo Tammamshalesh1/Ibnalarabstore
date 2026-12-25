@@ -81,3 +81,38 @@ test("read route keeps the existing lease rules for claimed queue entries", asyn
   const response = await callReadRoute(makeApp(fakeDb(docs, orders)));
   assert.deepEqual(response.body.items.map(item => item.orderId), ["expired"]);
 });
+
+test("read route scans past stale rows so they do not hide later valid work", async () => {
+  const staleDocs = Array.from({ length: 40 }, (_, index) => queueDoc("stale-" + index));
+  const validDoc = queueDoc("valid-after-stale");
+  const pages = [staleDocs, [validDoc]];
+  let pageIndex = 0;
+  const orderData = Object.fromEntries(staleDocs.map(doc => [doc.id, {
+    status: "rejected", executionChannel: PROVIDER, serviceId: SERVICE_ID
+  }]));
+  orderData["valid-after-stale"] = {
+    status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID
+  };
+  const reads = [];
+  const db = {
+    collection(name) {
+      if (name === "phoneTopupQueue") return {
+        where() { return this; }, orderBy() { return this; }, limit() { return this; },
+        startAfter() { return this; },
+        async get() {
+          const docs = pages[pageIndex++] || [];
+          return { docs, size: docs.length, empty: !docs.length };
+        }
+      };
+      if (name === "orders") return { doc(id) { return { id }; } };
+      throw new Error("Unexpected collection: " + name);
+    },
+    async getAll(...refs) {
+      reads.push(...refs.map(ref => ref.id));
+      return refs.map(ref => orderSnapshot(orderData[ref.id]));
+    }
+  };
+  const response = await callReadRoute(makeApp(db));
+  assert.deepEqual(response.body.items.map(item => item.orderId), ["valid-after-stale"]);
+  assert.equal(reads.length, 41);
+});

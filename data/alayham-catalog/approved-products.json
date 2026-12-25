@@ -243,7 +243,7 @@
     "1948",
     "1884"
   ],
-  "updatedAt": "2026-12-24T23:48:17.888Z",
+  "updatedAt": "2026-12-25T00:23:17.892Z",
   "products": [
     {
       "id": "5421",
@@ -4375,7 +4375,7 @@
         "max": "500000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": true
+      "pricePending": false
     },
     {
       "id": "5721",

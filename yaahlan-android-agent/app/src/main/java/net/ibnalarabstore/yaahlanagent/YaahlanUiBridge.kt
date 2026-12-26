@@ -44,13 +44,15 @@ object YaahlanUiBridge {
         try { collect(root, texts, fields, elements, 0) } finally { root.recycle() }
         val balance = parseBalance(texts)
         val normalizedTexts = texts.map(::normalizeArabicLabel)
+        // Detect the transfer form from its essential structure only.
+        // Optional controls (alias lookup / merchant balance labels) may be omitted
+        // from Accessibility on some Yaahlan builds even while the form is visible.
+        // Balance remains a separate mandatory preflight in PhoneOrderExecutionCoordinator.
         val ready = packageName == PACKAGE &&
             normalizedTexts.any { it.contains("معرفالتحويل") } &&
             normalizedTexts.any { it.contains("عددالماسات") } &&
-            normalizedTexts.any { it.contains("الحصولعلىالاسمالمستعار") } &&
             normalizedTexts.any { it == "تحويل" || it.startsWith("تحويل") } &&
-            normalizedTexts.any { it.contains("رصيدحسابالتاجر") } &&
-            fields.size == 2 && balance != null
+            fields.size == 2
         return AgentUiSnapshot(packageName, texts, fields, balance, ready, elements)
     }
 

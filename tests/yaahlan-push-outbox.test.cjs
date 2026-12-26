@@ -173,7 +173,7 @@ test("no registered devices leaves the event pending for a later retry", async (
   assert.equal(h.records.get(id).pendingTokenIds, null);
 });
 
-test("expired processing lease can be reclaimed without creating a second event", async () => {
+test("expired processing lease is reclaimed and the event is retried", async () => {
   const h = harness();
   const id = eventDocumentId("order-4", "completed");
   h.records.set(id, {
@@ -181,9 +181,13 @@ test("expired processing lease can be reclaimed without creating a second event"
     pendingTokenIds: null, attemptCount: 1, nextAttemptAt: h.timestamp(0),
     leaseUntil: h.timestamp(900_000)
   });
-  const result = await h.worker.enqueueInTransaction({ create() { throw new Error("should not enqueue twice"); } }, {
-    orderId: "order-4", userId: "user-1", outcome: "completed"
-  }).catch(() => null);
-  assert.equal(result, null);
-  assert.equal(h.records.get(id).status, "processing");
+  const ref = {
+    id,
+    async get() { return { exists: true, data: () => ({ ...h.records.get(id) }) }; },
+    async update(patch) { Object.assign(h.records.get(id), patch); }
+  };
+  const result = await h.worker.processOne(ref);
+  assert.equal(result.noTokens, true);
+  assert.equal(h.records.get(id).attemptCount, 2);
+  assert.equal(h.records.get(id).status, "pending");
 });

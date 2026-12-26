@@ -1,0 +1,184 @@
+package net.ibnalarabstore.yaahlanagent
+
+import android.content.Context
+import android.net.Uri
+import android.media.MediaMetadataRetriever
+import android.graphics.Bitmap
+import android.view.accessibility.AccessibilityEvent
+import android.graphics.Rect
+import android.os.SystemClock
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
+
+/** Append-only private archive. Original videos and previous learning records are never overwritten. */
+object VideoLearningArchive {
+    private const val PREFS = "yaahlan_video_learning_archive"
+    private const val KEY_RECORDS = "records"
+    private val lock = Any()
+    private val safeActionLabels = setOf("أنا", "محفظتي", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي")
+
+    fun beginRecordingSession(context: Context): String {
+        val id = UUID.randomUUID().toString()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("active_session", id).putLong("session_started", SystemClock.elapsedRealtime())
+            .putString("actions_$id", "[]").apply()
+        return id
+    }
+
+    fun recordClick(context: Context, event: AccessibilityEvent) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = prefs.getString("active_session", null) ?: return
+        val source = try { event.source } catch (_: Exception) { null }
+        val label = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
+            .trim().replace(Regex("\\s+"), " ")
+        if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }
+        val rect = Rect()
+        try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
+        try { source?.recycle() } catch (_: Exception) { }
+        val metrics = context.resources.displayMetrics
+        val action = JSONObject().apply {
+            put("label", label)
+            put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
+            put("x", if (metrics.widthPixels > 0) rect.centerX().toDouble() / metrics.widthPixels else -1.0)
+            put("y", if (metrics.heightPixels > 0) rect.centerY().toDouble() / metrics.heightPixels else -1.0)
+        }
+        synchronized(lock) {
+            val key = "actions_$session"
+            val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
+            if (actions.length() == 0 || actions.getJSONObject(actions.length() - 1).optString("label") != label) actions.put(action)
+            prefs.edit().putString(key, actions.toString()).apply()
+        }
+    }
+
+    fun registerRecordedFile(context: Context, file: File): String = register(context, file)
+
+    fun importUri(context: Context, uri: Uri): String {
+        val dir = File(context.filesDir, "learning-videos").apply { mkdirs() }
+        val target = File(dir, "import_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.mp4")
+        context.contentResolver.openInputStream(uri).use { input ->
+            requireNotNull(input) { "تعذر قراءة ملف الفيديو المختار" }
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        return register(context, target)
+    }
+
+    private fun register(context: Context, file: File): String = synchronized(lock) {
+        require(file.exists() && file.length() > 0L) { "ملف الفيديو فارغ أو غير موجود" }
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { stream ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) { val count = stream.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
+        }
+        val hash = digest.digest().joinToString("") { "%02x".format(it) }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val records = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
+        var duplicateOf = ""
+        for (i in 0 until records.length()) {
+            val existing = records.getJSONObject(i)
+            if (existing.optString("sha256") == hash) { duplicateOf = existing.optString("id"); break }
+        }
+        val id = UUID.randomUUID().toString()
+        val session = prefs.getString("active_session", "") ?: ""
+        val actions = if (session.isNotEmpty()) JSONArray(prefs.getString("actions_$session", "[]") ?: "[]") else JSONArray()
+        val item = JSONObject().apply {
+            put("id", id); put("sha256", hash); put("file", file.absolutePath)
+            put("createdAt", System.currentTimeMillis()); put("status", if (duplicateOf.isEmpty()) "pending" else "duplicate")
+            put("duplicateOf", duplicateOf); put("sampledFrames", 0); put("learnedSnapshots", 0)
+            put("recordedActions", actions); put("recordingSession", session)
+        }
+        records.put(item)
+        val editor = prefs.edit().putString(KEY_RECORDS, records.toString())
+        if (session.isNotEmpty()) editor.remove("active_session").remove("session_started")
+        editor.commit()
+        id
+    }
+
+    fun processPending(context: Context, callback: (String) -> Unit) {
+        Thread {
+            var completed = 0
+            var duplicates = 0
+            var errors = 0
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val snapshot = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            try {
+                for (i in 0 until snapshot.length()) {
+                    val item = snapshot.getJSONObject(i)
+                    if (item.optString("status") != "pending") continue
+                    val id = item.optString("id")
+                    try {
+                        val file = File(item.optString("file"))
+                        val retriever = MediaMetadataRetriever()
+                        retriever.setDataSource(file.absolutePath)
+                        val durationMs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
+                        val stepUs = 1_500_000L
+                        val maxFrames = 80
+                        var sampled = 0
+                        var learned = 0
+                        var lastSignature = ""
+                        var timeUs = 0L
+                        while (timeUs <= durationMs * 1000L && sampled < maxFrames) {
+                            val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                            if (bitmap != null) {
+                                sampled++
+                                val labels = try {
+                                    val result = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
+                                    result.textBlocks.flatMap { block -> block.lines.map { it.text.trim() } }.filter { it.isNotBlank() }
+                                } finally { bitmap.recycle() }
+                                val signature = labels.distinct().sorted().joinToString("|")
+                                if (signature.isNotBlank() && signature != lastSignature) {
+                                    // LocalUiLearningStore only accepts its allowlisted UI labels; no OCR text is archived here.
+                                    LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true)
+                                    lastSignature = signature
+                                    learned++
+                                }
+                            }
+                            timeUs += stepUs
+                        }
+                        retriever.release()
+                        updateRecord(context, id, "analyzed", sampled, learned, "")
+                        completed++
+                    } catch (e: Exception) {
+                        updateRecord(context, id, "error", 0, 0, e.javaClass.simpleName)
+                        errors++
+                    }
+                }
+                for (i in 0 until snapshot.length()) if (snapshot.getJSONObject(i).optString("status") == "duplicate") duplicates++
+            } finally { recognizer.close() }
+            val message = "اكتمل تحليل الفيديوهات: $completed جديد، $duplicates مكرر، $errors تعذر تحليله. لم تُحذف أي ذاكرة سابقة."
+            android.os.Handler(android.os.Looper.getMainLooper()).post { callback(message) }
+        }.start()
+    }
+
+    private fun updateRecord(context: Context, id: String, status: String, frames: Int, learned: Int, error: String) = synchronized(lock) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val records = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
+        for (i in 0 until records.length()) {
+            val item = records.getJSONObject(i)
+            if (item.optString("id") == id) {
+                item.put("status", status); item.put("sampledFrames", frames); item.put("learnedSnapshots", learned)
+                if (error.isNotEmpty()) item.put("error", error)
+                break
+            }
+        }
+        prefs.edit().putString(KEY_RECORDS, records.toString()).commit()
+    }
+
+    fun summary(context: Context): String {
+        val records = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RECORDS, "[]") ?: "[]")
+        var pending = 0; var analyzed = 0; var duplicates = 0; var errors = 0
+        for (i in 0 until records.length()) when (records.getJSONObject(i).optString("status")) {
+            "pending" -> pending++; "analyzed" -> analyzed++; "duplicate" -> duplicates++; "error" -> errors++
+        }
+        var actions = 0
+        for (i in 0 until records.length()) actions += records.getJSONObject(i).optJSONArray("recordedActions")?.length() ?: 0
+        return "أرشيف الفيديوهات: ${records.length()} تسجيل | نقرات موثقة: $actions | جديد بانتظار التحليل: $pending | تم تحليله: $analyzed | مكرر: $duplicates | أخطاء: $errors"
+    }
+}

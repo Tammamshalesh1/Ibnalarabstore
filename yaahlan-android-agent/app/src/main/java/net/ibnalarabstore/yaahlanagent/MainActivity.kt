@@ -910,6 +910,11 @@ class MainActivity : Activity() {
             }
             if (resultCode == RESULT_OK && data.data != null) {
                 val uri = data.data!!
+                try {
+                    if ((data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0) {
+                        contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                } catch (_: Exception) { /* Providers without persistable grants are copied immediately below. */ }
                 Thread {
                     val result = try {
                         val id = VideoLearningArchive.importUri(this, uri)
@@ -997,12 +1002,13 @@ class MainActivity : Activity() {
 
     private fun chooseTrainingVideo() {
         trainingImportStatus.text = "افتح المعرض واختر ملف فيديو؛ سأتحقق من نسخه إلى أرشيف التعليم بعد الاختيار."
-        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "video/*"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
-        startActivityForResult(Intent.createChooser(intent, "اختر فيديو للتعليم المحلي"), REQUEST_TRAINING_IMPORT)
+        try { startActivityForResult(intent, REQUEST_TRAINING_IMPORT) }
+        catch (e: Exception) { trainingImportStatus.text = "تعذر فتح منتقي ملفات الفيديو: " + (e.message ?: e.javaClass.simpleName) }
     }
 
     private fun analyzeTrainingVideos() {

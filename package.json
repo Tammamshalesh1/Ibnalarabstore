@@ -6,7 +6,7 @@
   "main": "bot.js",
   "scripts": {
     "start": "node bot.js",
-    "check": "node --check bot.js && node --check catalog-validation.js && node --check catalog-discovery.js && node --check approved-catalog.js && node --check push-notification-core.cjs && node --check admin-message-notification-routes.cjs && node --check supplier-json.cjs && node --check catalog-price-monitor.js && node --check catalog-availability-monitor.js && node --check facebook-page.cjs && node --check facebook-reel-video.cjs && node --check facebook-token-exchange.cjs && node --check facebook-auto-publisher.cjs && node --check github-catalog-read-check.cjs && node --check alayham-balance.cjs && node --check order-lifecycle.cjs && node --check yaahlan-direct-service.cjs && node --check yaahlan-phone-queue.cjs && node --check yaahlan-phone-agent.cjs && node --check shared/order-lifecycle.mjs && node --check shared/decimal-math.mjs && node --check shared/pricing-core.mjs && node --check public-stats-stream.cjs",
+    "check": "node --check bot.js && node --check store-origin-policy.cjs && node --check catalog-validation.js && node --check catalog-discovery.js && node --check approved-catalog.js && node --check push-notification-core.cjs && node --check admin-message-notification-routes.cjs && node --check supplier-json.cjs && node --check catalog-price-monitor.js && node --check catalog-availability-monitor.js && node --check facebook-page.cjs && node --check facebook-reel-video.cjs && node --check facebook-token-exchange.cjs && node --check facebook-auto-publisher.cjs && node --check github-catalog-read-check.cjs && node --check alayham-balance.cjs && node --check order-lifecycle.cjs && node --check yaahlan-direct-service.cjs && node --check yaahlan-phone-queue.cjs && node --check yaahlan-phone-agent.cjs && node --check shared/order-lifecycle.mjs && node --check shared/decimal-math.mjs && node --check shared/pricing-core.mjs && node --check public-stats-stream.cjs",
     "test:catalog": "node --test tests/catalog-validation.test.js tests/approved-catalog.test.js tests/catalog-discovery.test.js tests/catalog-price-monitor.test.js tests/catalog-availability-monitor.test.js tests/supplier-json.test.cjs tests/order-lifecycle.test.js tests/alayham-balance.test.js tests/pricing-core.test.cjs tests/yaahlan-direct-service.test.cjs tests/yaahlan-phone-queue.test.cjs tests/legacy-catalog-removal.test.js",
     "test:integration": "firebase emulators:exec --only auth,firestore --project demo-ibnalarabstore-http --config platform/firebase.json \"node --test tests/order-http.integration.test.js\"",
     "test:github-read": "node --test tests/github-catalog-read-check.test.js",
@@ -15,7 +15,8 @@
     "test:exact-decimals": "node --test tests/supplier-json.test.cjs tests/alayham-balance.test.js tests/pricing-core.test.cjs tests/order-lifecycle.test.js",
     "agent:yaahlan": "node yaahlan-phone-agent.cjs",
     "agent:yaahlan:dry-run": "node yaahlan-phone-agent.cjs --dry-run",
-    "test:public-stats-stream": "node --test tests/public-stats-stream.test.cjs"
+    "test:public-stats-stream": "node --test tests/public-stats-stream.test.cjs",
+    "test:maintenance-origin": "node --test tests/store-origin-policy.test.cjs"
   },
   "engines": {
     "node": "24.x"

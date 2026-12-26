@@ -20,6 +20,7 @@ const admin = require("firebase-admin");
 const { createSendPushToAll } = require("./push-notification-core.cjs");
 const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
 const { createPublicStatsStream } = require("./public-stats-stream.cjs");
+const { isAllowedStoreMaintenanceOrigin } = require("./store-origin-policy.cjs");
 const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel, publishFacebookPageVideo, publishFacebookPagePhotoStory, publishFacebookPageVideoStory } = require("./facebook-page.cjs");
 const { normalizeFacebookReelVideo } = require("./facebook-reel-video.cjs");
@@ -528,14 +529,14 @@ async function getMaintenanceStatus(force = false) {
 }
 app.get("/api/store/maintenance", async (req, res) => {
   const origin = String(req.headers.origin || "");
-  if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
-  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN); res.setHeader("Vary", "Origin"); res.setHeader("Cache-Control", "no-store");
+  if (!isAllowedStoreMaintenanceOrigin(origin)) return res.sendStatus(403);
+  res.setHeader("Access-Control-Allow-Origin", origin || STORE_ORIGIN); res.setHeader("Vary", "Origin"); res.setHeader("Cache-Control", "no-store");
   try { return res.status(200).json({ ok: true, ...(await getMaintenanceStatus()) }); }
   catch (err) { console.error("Maintenance status read failed:", err.code || err.name || "Error"); return res.status(503).json({ ok: false, error: "تعذر جلب حالة الصيانة حالياً." }); }
 });
 app.use("/api/admin/maintenance", (req, res, next) => {
-  const origin = String(req.headers.origin || ""); if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
-  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN); res.setHeader("Vary", "Origin");
+  const origin = String(req.headers.origin || ""); if (!isAllowedStoreMaintenanceOrigin(origin)) return res.sendStatus(403);
+  res.setHeader("Access-Control-Allow-Origin", origin || STORE_ORIGIN); res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type"); res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS"); res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.sendStatus(204); next();
 });

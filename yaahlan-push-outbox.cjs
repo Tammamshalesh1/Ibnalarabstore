@@ -185,15 +185,16 @@ function createYaahlanPushOutbox({ db, admin, logger = console, now = () => Date
   function start({ intervalMs = 60_000 } = {}) {
     if (!db) return null;
     let running = false;
-    const timer = setInterval(async () => {
+    const runGuarded = async () => {
       if (running) return;
       running = true;
       try { await runOnce(); }
       catch (err) { logger.warn("Yaahlan push outbox worker failed:", err.code || err.message); }
       finally { running = false; }
-    }, intervalMs);
+    };
+    const timer = setInterval(runGuarded, intervalMs);
     if (typeof timer.unref === "function") timer.unref();
-    const initial = setTimeout(() => runOnce().catch(err => logger.warn("Initial Yaahlan push outbox pass failed:", err.code || err.message)), 15_000);
+    const initial = setTimeout(runGuarded, 15_000);
     if (typeof initial.unref === "function") initial.unref();
     return timer;
   }

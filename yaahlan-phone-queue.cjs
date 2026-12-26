@@ -188,7 +188,7 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer } = deps;
 
   function requireAgent(req, res, next) {
     const expected = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
@@ -654,16 +654,6 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           serviceName: String(order.serviceName || "ياأهلان")
         };
       });
-      if (applied?.userId && !applied.uncertain && !applied.duplicate) {
-        await sendPushToUser(applied.userId, {
-          title: applied.status === "completed" ? "ابن العرب ستور" : "تعذر شحن الماسات",
-          body: applied.status === "completed" ? "تم الشحن بنجاح" : "تعذر الشحن، تحقق من الآيدي الصحيح.",
-          kind: "order",
-          orderId
-        }, "yaahlan-phone-order:" + orderId + ":" + applied.status).catch(err =>
-          console.warn("Yaahlan phone customer push failed:", err.code || err.message)
-        );
-      }
       return res.status(200).json({ ok: true, ...applied });
     } catch (err) {
       console.error("Yaahlan phone execution result failed:", err.code || err.name || "Error", String(err.message || "").slice(0, 180));

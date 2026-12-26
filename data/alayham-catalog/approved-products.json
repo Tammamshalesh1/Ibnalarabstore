@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-26T01:57:49.104Z",
+  "updatedAt": "2026-12-26T02:02:49.809Z",
   "products": [
     {
       "id": "5421",
@@ -1753,28 +1753,26 @@
       "pricePending": false
     },
     {
-      "id": "5832",
-      "providerProductId": "5832",
+      "id": "5153",
+      "providerProductId": "5153",
       "name": "HATI",
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.034103192534895785",
-      "basePrice": null,
+      "supplierPrice": "0.000942007203",
       "currency": "TRY",
-      "customerPrice": 0.034103192534895785,
-      "profitPercent": 0,
       "available": true,
       "productType": "amount",
-      "parentId": "837",
+      "parentId": "3",
       "params": [
-        "يرجى إدخال معرف الـ ' ايدي' المستخدم"
+        "ادخل الايدي"
       ],
       "qtyValues": {
         "min": "2000",
         "max": "5000000"
       },
-      "storeCategory": "برامج الدردشة",
+      "customerPrice": 0.000942007203,
+      "profitPercent": 0,
       "pricePending": false
     },
     {

@@ -226,6 +226,24 @@ app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibn
 // One-shot, server-to-server photo gateway. It can only send to TELEGRAM_CHAT_ID.
 // Keep the gateway token separate from the Telegram bot token and never log it.
 const photoGatewayRateLimits = new Map();
+
+// Temporary, one-time screenshot links for visual troubleshooting.
+// Images remain in process memory for at most 10 minutes and are deleted on first read.
+const pendingTelegramScreenshots = new Map();
+app.get("/api/telegram/screenshot/:token", (req, res) => {
+  const key = String(req.params.token || "");
+  const entry = pendingTelegramScreenshots.get(key);
+  if (!entry) return res.status(404).type("text").send("Screenshot link expired or already used.");
+  pendingTelegramScreenshots.delete(key);
+  clearTimeout(entry.timer);
+  res.set({
+    "Cache-Control": "no-store, private, max-age=0",
+    "Pragma": "no-cache",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": "inline; filename=yaahlan-agent-screen"
+  });
+  return res.status(200).type(entry.contentType).send(entry.buffer);
+});
 function verifyPhotoGatewayToken(req, res, next) {
   const configuredSecret = String(process.env.TELEGRAM_PHOTO_GATEWAY_TOKEN || "");
   const suppliedSecret = String(req.get("x-photo-gateway-token") || "");
@@ -3125,6 +3143,33 @@ if (bot) {
 
   bot.on("photo", async (ctx) => {
     if (!(await requireAdminChat(ctx))) return;
+
+    // Send a photo with caption /screen to create a short-lived, one-time review link.
+    // Normal photo messages keep their existing Facebook publishing behavior.
+    const screenshotCommand = String(ctx.message.caption || "").trim();
+    if (/^\/(?:screen|screenshot)(?:@\w+)?(?:\s|$)/i.test(screenshotCommand)) {
+      try {
+        const sizes = Array.isArray(ctx.message.photo) ? ctx.message.photo : [];
+        const largest = sizes[sizes.length - 1];
+        if (!largest?.file_id) return ctx.reply("لم أتمكن من قراءة لقطة الشاشة. أعد إرسالها مع كتابة /screen في الوصف.");
+        const media = await downloadTelegramMedia(ctx, largest.file_id, "photo");
+        if (!["image/jpeg", "image/png", "image/webp"].includes(media.contentType) || media.buffer.length > 10 * 1024 * 1024) {
+          return ctx.reply("الصورة يجب أن تكون JPEG أو PNG أو WEBP وبحجم لا يتجاوز 10 ميغابايت.");
+        }
+        const screenshotToken = crypto.randomBytes(32).toString("base64url");
+        const timer = setTimeout(() => pendingTelegramScreenshots.delete(screenshotToken), 10 * 60 * 1000);
+        pendingTelegramScreenshots.set(screenshotToken, { buffer: media.buffer, contentType: media.contentType, timer });
+        const baseUrl = String(process.env.RENDER_EXTERNAL_URL || "https://ibnalarabstore-telegram.onrender.com").replace(/\/+$/, "");
+        return ctx.reply(
+          "وصلت لقطة الشاشة. هذا رابط مؤقت خاص، صالح لمدة 10 دقائق ولفتح واحد فقط:\n" +
+          baseUrl + "/api/telegram/screenshot/" + screenshotToken
+        );
+      } catch (err) {
+        console.warn("Telegram screenshot intake failed:", err.code || err.name || "Error");
+        return ctx.reply("تعذر تجهيز رابط لقطة الشاشة. أعد المحاولة بصورة أصغر.");
+      }
+    }
+
     const groupId = String(ctx.message.media_group_id || "");
     if (!groupId) return publishIncomingFacebookPhotos(ctx, [{ ctx, message: ctx.message }]);
     let album = pendingFacebookPhotoAlbums.get(groupId);

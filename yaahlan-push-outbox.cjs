@@ -102,8 +102,12 @@ function createYaahlanPushOutbox({ db, admin, logger = console, now = () => Date
       for (let offset = 0; offset < tokenDocs.length; offset += 500) {
         const chunk = tokenDocs.slice(offset, offset + 500);
         const tokens = chunk.map(doc => String(doc.get("token") || "").trim());
-        const valid = chunk.map((doc, index) => ({ doc, token: tokens[index] }))
-          .filter(item => item.token.length >= 80 && item.token.length <= 4096);
+        const classified = chunk.map((doc, index) => ({ doc, token: tokens[index] }));
+        const valid = classified.filter(item => item.token.length >= 80 && item.token.length <= 4096);
+        const malformed = classified.filter(item => item.token.length < 80 || item.token.length > 4096);
+        // Never mark an event delivered while silently retaining registrations
+        // that were skipped locally and therefore never reached FCM.
+        await Promise.all(malformed.map(item => item.doc.ref.delete()));
         if (!valid.length) continue;
         const response = await admin.messaging().sendEachForMulticast({
           tokens: valid.map(item => item.token),

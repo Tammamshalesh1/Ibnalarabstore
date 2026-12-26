@@ -6,7 +6,16 @@ const { spawn } = require("node:child_process");
 const { generateKeyPairSync, randomUUID, createHash } = require("node:crypto");
 const admin = require("firebase-admin");
 const { stableServiceId } = require("../approved-catalog");
-const { SERVICE_ID: yaahlanServiceId } = require("../yaahlan-direct-service.cjs");
+const {
+  SERVICE_ID: yaahlanServiceId,
+  isYaahlanUserNotFoundMessage
+} = require("../yaahlan-direct-service.cjs");
+
+assert.equal(isYaahlanUserNotFoundMessage("user ID not found"), true);
+assert.equal(isYaahlanUserNotFoundMessage("recipient not found"), true);
+assert.equal(isYaahlanUserNotFoundMessage("invalid user ID"), false);
+assert.equal(isYaahlanUserNotFoundMessage("balance not found"), false);
+assert.equal(isYaahlanUserNotFoundMessage("network timeout"), false);
 const phoneAgentToken = "emulator-yaahlan-phone-agent-token-with-32-plus-characters";
 
 const serviceIds = {
@@ -436,10 +445,22 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(missingProofResponse.status, 400, "A completed phone order must include a real PNG proof image.");
     const proofPng = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(128, 1)]).toString("base64");
     const proofPayload = { contentType: "image/png", imageBase64: proofPng, targetUserId: "YA-USER-001", diamonds: 1001 };
+    const invalidMerchantBalanceResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
+      method: "POST",
+      headers: agentHeaders,
+      body: JSON.stringify({
+        claimToken: claimBody.claimToken, outcome: "completed", detail: "invalid balance must be rejected",
+        merchantBalanceAfter: -1, proof: proofPayload
+      })
+    });
+    assert.equal(invalidMerchantBalanceResponse.status, 400, "A negative merchant diamond balance must be rejected.");
     const resultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
       method: "POST",
       headers: agentHeaders,
-      body: JSON.stringify({ claimToken: claimBody.claimToken, outcome: "completed", detail: "emulator confirmed transfer", proof: proofPayload })
+      body: JSON.stringify({
+        claimToken: claimBody.claimToken, outcome: "completed", detail: "emulator confirmed transfer",
+        merchantBalanceAfter: 76543, proof: proofPayload
+      })
     });
     const resultBody = await resultResponse.json();
     assert.equal(resultResponse.status, 200, "Phone agent settlement failed: " + JSON.stringify(resultBody));
@@ -452,6 +473,9 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(completedOrder.get("phoneExecutionStatus"), "completed");
     assert.equal(completedOrder.get("phoneCustomerReply"), "تم الشحن بنجاح");
     assert.equal(completedOrder.get("phoneProofAvailable"), true);
+    assert.equal(completedOrder.get("phoneMerchantBalanceAfter"), 76543);
+    assert.equal(completedQueue.get("merchantBalanceAfter"), 76543);
+    assert.equal(resultBody.merchantBalanceAfter, 76543);
     const savedPhoneProof = await testDb.collection("phoneTopupProofs").doc(yaahlanRequestId).get();
     assert.equal(savedPhoneProof.exists, true);
     assert.equal(savedPhoneProof.get("targetUserId"), "YA-USER-001");
@@ -590,9 +614,15 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
       method: "POST", headers: agentHeaders, body: JSON.stringify({ claimToken: rejectedClaim.claimToken })
     });
     assert.equal(rejectedStartResponse.status, 200);
+    const rejectedForOtherReason = await fetch(baseUrl + "/api/phone-agent/orders/" + rejectedRequestId + "/result", {
+      method: "POST", headers: agentHeaders,
+      body: JSON.stringify({ claimToken: rejectedClaim.claimToken, outcome: "rejected", detail: "network timeout" })
+    });
+    assert.equal(rejectedForOtherReason.status, 400, "A network error must never reject a customer order.");
+
     const rejectedResultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + rejectedRequestId + "/result", {
       method: "POST", headers: agentHeaders,
-      body: JSON.stringify({ claimToken: rejectedClaim.claimToken, outcome: "rejected", detail: "explicit invalid user ID" })
+      body: JSON.stringify({ claimToken: rejectedClaim.claimToken, outcome: "rejected", detail: "user ID not found" })
     });
     assert.equal(rejectedResultResponse.status, 200);
     const [rejectedOrder, rejectedQueue, rejectedWallet] = await Promise.all([
@@ -608,6 +638,40 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(rejectedWallet.get("balances.TRY"), 500, "Wrong-ID rejection must not debit the customer.");
     assert.equal(rejectedWallet.get("reservedBalances.TRY"), 0, "Wrong-ID rejection must release the reservation.");
     assert.equal((await testDb.collection("phoneTopupProofs").doc(rejectedRequestId).get()).exists, false);
+
+    // More than one queue page may contain unexpired claims. They must not
+    // hide queued work that follows those claims in creation order.
+    const queueBatch = testDb.batch();
+    const queueBaseTime = Date.now() + 60000;
+    for (let index = 0; index < 45; index += 1) {
+      const id = randomUUID();
+      queueBatch.set(testDb.collection("phoneTopupQueue").doc(id), {
+        orderId: id,
+        targetUserId: "ACTIVE-CLAIM-" + index,
+        diamonds: 1000,
+        status: "claimed",
+        attempts: 1,
+        createdAt: admin.firestore.Timestamp.fromMillis(queueBaseTime + index),
+        leaseUntil: admin.firestore.Timestamp.fromMillis(queueBaseTime + 10 * 60 * 1000)
+      });
+    }
+    const visibleQueuedId = randomUUID();
+    queueBatch.set(testDb.collection("phoneTopupQueue").doc(visibleQueuedId), {
+      orderId: visibleQueuedId,
+      targetUserId: "QUEUED-BEHIND-CLAIMS",
+      diamonds: 1000,
+      status: "queued",
+      attempts: 0,
+      createdAt: admin.firestore.Timestamp.fromMillis(queueBaseTime + 45)
+    });
+    await queueBatch.commit();
+    const pagedQueueResponse = await fetch(baseUrl + "/api/phone-agent/next", { headers: agentHeaders });
+    const pagedQueueBody = await pagedQueueResponse.json();
+    assert.equal(pagedQueueResponse.status, 200);
+    assert.ok(
+      pagedQueueBody.items.some(item => item.orderId === visibleQueuedId),
+      "Queued work beyond the first 40 unexpired claims must remain visible."
+    );
 
     // No ALAYHAMCELL_API_TOKEN is present in the child process. The route must
     // preserve the reservation as unknown without making any supplier request.

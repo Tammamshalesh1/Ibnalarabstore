@@ -1,7 +1,7 @@
 "use strict";
 
 const { execFileSync } = require("child_process");
-const { isInvalidYaahlanUserIdMessage } = require("./yaahlan-direct-service.cjs");
+const { isYaahlanUserNotFoundMessage } = require("./yaahlan-direct-service.cjs");
 
 const ADB = process.env.ADB_PATH || "C:\\USB_ADB78780\\adb.exe";
 const API_RAW = String(process.env.YAAHLAN_PHONE_AGENT_API || "https://ibnalarabstore-telegram.onrender.com");
@@ -141,6 +141,27 @@ async function request(path, body) {
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+async function submitResult(orderId, payload) {
+  let lastError;
+  let lastResult;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      lastResult = await request("/api/phone-agent/orders/" + encodeURIComponent(orderId) + "/result", payload);
+      if (payload.outcome !== "completed" || lastResult.balanceNotificationSent !== false) return lastResult;
+    } catch (err) {
+      lastError = err;
+    }
+    if (attempt < 2) await wait(1000 * (attempt + 1));
+  }
+  if (lastResult) {
+    if (lastResult.balanceNotificationSent === false) {
+      console.error("PHONE_AGENT_BALANCE_NOTIFICATION_PENDING", JSON.stringify({ orderId }));
+    }
+    return lastResult;
+  }
+  throw lastError;
+}
+
 async function processOrder(item) {
   const target = safeUserId(item.targetUserId);
   const quantity = Number(item.diamonds);
@@ -211,7 +232,7 @@ async function processOrder(item) {
       afterNodes = readUiNodes();
     }
   } catch (screenError) {
-    await request("/api/phone-agent/orders/" + encodeURIComponent(item.orderId) + "/result", {
+    await submitResult(item.orderId, {
       claimToken: claimed.claimToken,
       outcome: "uncertain",
       detail: "بدأ التحويل لكن تعذرت قراءة شاشة النتيجة: " + String(screenError.message || screenError).slice(0, 180)
@@ -225,7 +246,7 @@ async function processOrder(item) {
   const proofHasTargetAndQuantity = visibleText.includes(target) && normalizedVisibleText.includes(String(quantity));
   const changedByExactAmount = Number.isSafeInteger(afterBalance) && screen.balance - afterBalance === quantity;
   const successText = /تم التحويل|تم الإرسال|اكتمل التحويل|successful|success/i.test(visibleText);
-  const invalidUserId = isInvalidYaahlanUserIdMessage(visibleText);
+  const invalidUserId = isYaahlanUserNotFoundMessage(visibleText);
   let outcome = "uncertain";
   let detail = "لم يظهر تأكيد قاطع لنجاح التحويل أو فشله؛ تم إيقاف إعادة الإرسال للمراجعة.";
   let proofImageBase64 = "";
@@ -245,9 +266,12 @@ async function processOrder(item) {
     outcome = "rejected";
     detail = "رفض تطبيق ياأهلان المعرّف المدخل باعتباره غير صحيح: " + visibleText.slice(-220);
   }
-  await request("/api/phone-agent/orders/" + encodeURIComponent(item.orderId) + "/result", {
+  await submitResult(item.orderId, {
     claimToken: claimed.claimToken, outcome, detail,
-    ...(outcome === "completed" ? { proof: { contentType: "image/png", imageBase64: proofImageBase64, targetUserId: target, diamonds: quantity } } : {})
+    ...(outcome === "completed" ? {
+      merchantBalanceAfter: Number.isSafeInteger(afterBalance) ? afterBalance : null,
+      proof: { contentType: "image/png", imageBase64: proofImageBase64, targetUserId: target, diamonds: quantity }
+    } : {})
   });
   console.log("PHONE_ORDER_RESULT", JSON.stringify({ orderId: item.orderId, outcome, balanceBefore: screen.balance, balanceAfter: afterBalance }));
   return true;

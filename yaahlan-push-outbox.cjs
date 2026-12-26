@@ -13,7 +13,7 @@ function eventDocumentId(orderId, outcome) {
   return crypto.createHash("sha256").update("yaahlan-phone-order:" + String(orderId) + ":" + String(outcome)).digest("hex");
 }
 
-function createYaahlanPushOutbox({ db, admin, logger = console, now = () => Date.now() }) {
+function createYaahlanPushOutbox({ db, admin, logger = console, now = () => Date.now(), setIntervalFn = setInterval, setTimeoutFn = setTimeout }) {
   function enqueueInTransaction(tx, { orderId, userId, outcome }) {
     if (!db || !admin || !orderId || !userId || !["completed", "rejected"].includes(outcome)) {
       throw new Error("Invalid Yaahlan push outbox event.");
@@ -192,9 +192,9 @@ function createYaahlanPushOutbox({ db, admin, logger = console, now = () => Date
       catch (err) { logger.warn("Yaahlan push outbox worker failed:", err.code || err.message); }
       finally { running = false; }
     };
-    const timer = setInterval(runGuarded, intervalMs);
+    const timer = setIntervalFn(runGuarded, intervalMs);
     if (typeof timer.unref === "function") timer.unref();
-    const initial = setTimeout(runGuarded, 15_000);
+    const initial = setTimeoutFn(runGuarded, 15_000);
     if (typeof initial.unref === "function") initial.unref();
     return timer;
   }

@@ -773,7 +773,7 @@ class MainActivity : Activity() {
     private fun showUiLearningChoices() {
         val categories = arrayOf(
             "شاشة أنا",
-            "شاشة محفظتي",
+            "شاشة المحفظة",
             "شاشة المساعد",
             "شاشة تحويل",
             "إعلان البداية — تخطي بعد التحقق فقط",

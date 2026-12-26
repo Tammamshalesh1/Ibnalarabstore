@@ -18,6 +18,7 @@ const zlib = require("zlib");
 const { Input } = require("telegraf");
 const admin = require("firebase-admin");
 const { createSendPushToAll } = require("./push-notification-core.cjs");
+const { createYaahlanPushOutbox } = require("./yaahlan-push-outbox.cjs");
 const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
 const { createPublicStatsStream } = require("./public-stats-stream.cjs");
 const { isAllowedStoreMaintenanceOrigin } = require("./store-origin-policy.cjs");
@@ -56,6 +57,7 @@ if (serviceAccountText) {
   }
 }
 const sendPushToAll = createSendPushToAll({ db, admin });
+const yaahlanPushOutbox = createYaahlanPushOutbox({ db, admin, logger: console });
 const bot = token ? new Telegraf(token) : null;
 const app = express();
 app.use(express.json({ limit: "1mb" }));
@@ -4074,7 +4076,10 @@ const createYaahlanPhoneOrder = createYaahlanPhoneOrderHandler({
   db, admin, pricingCorePromise, decimalMathPromise, planWalletReservation,
   convertWalletCurrencyAmount, sendEventNotification, escapeHtml
 });
-registerYaahlanPhoneAgentRoutes(app, { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer });
+registerYaahlanPhoneAgentRoutes(app, {
+  db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer,
+  enqueueYaahlanPushInTransaction: yaahlanPushOutbox.enqueueInTransaction
+});
 
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
 startAlayhamOrderReconciliation();
@@ -4159,6 +4164,12 @@ async function start() {
   if (!db) {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
     return;
+  }
+  if (process.env.YAAHLAN_PUSH_OUTBOX_ENABLED === "true") {
+    yaahlanPushOutbox.start({ intervalMs: 60_000 });
+    console.log("Yaahlan durable push outbox worker enabled (bounded batch, 60-second interval).");
+  } else {
+    console.log("Yaahlan durable push outbox worker remains disabled; set YAAHLAN_PUSH_OUTBOX_ENABLED=true after verification.");
   }
   if (FIRESTORE_BACKGROUND_POLLING_PAUSED) {
     console.warn("Firestore background notification polling is paused to protect project quota; Telegram webhook remains active.");

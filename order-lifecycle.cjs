@@ -346,13 +346,17 @@ function planSupplierStatusTransition(order, wallet, supplierStatus, lockActiveO
   };
 }
 
-function planOrderSettlement(order, wallet = {}, targetStatus) {
+function planOrderSettlement(order, wallet = {}, targetStatus, options = {}) {
   if (!["completed", "rejected"].includes(targetStatus)) throw new Error("Unsupported terminal order status.");
   if (!order || ["completed", "rejected"].includes(String(order.status))) throw new Error("Order is already terminal.");
   if (order.fulfillment === "api") {
     if (order.reservationStatus !== "held") throw new Error("API supplier order does not have an active wallet reservation.");
     if (targetStatus === "completed" && order.supplierStatus !== "accept") throw new Error("Only confirmed supplier acceptance can complete an API order.");
-    if (targetStatus === "rejected" && order.supplierStatus !== "reject") throw new Error("Only confirmed supplier rejection can release an API order.");
+    const explicitlyReviewedUnknownRejection = options?.allowUnknownApiRejection === true &&
+      targetStatus === "rejected" && order.supplierStatus === "unknown";
+    if (targetStatus === "rejected" && order.supplierStatus !== "reject" && !explicitlyReviewedUnknownRejection) {
+      throw new Error("Only confirmed supplier rejection can release an API order.");
+    }
   }
   const currency = String(order.currency || "");
   const amount = Number(order.amount);

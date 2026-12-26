@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
-const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder } = require("./yaahlan-direct-service.cjs");
+const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isInvalidYaahlanUserIdMessage } = require("./yaahlan-direct-service.cjs");
 
 function createYaahlanPhoneOrderHandler(deps) {
   const { db, admin, pricingCorePromise, decimalMathPromise, planWalletReservation, convertWalletCurrencyAmount, sendEventNotification, escapeHtml } = deps;
@@ -188,7 +188,7 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer } = deps;
 
   function requireAgent(req, res, next) {
     const expected = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
@@ -519,6 +519,12 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         !["completed", "rejected", "uncertain"].includes(outcome)) {
       return res.status(400).json({ ok: false, error: "Invalid phone execution result." });
     }
+    if (outcome === "rejected" && !isInvalidYaahlanUserIdMessage(detail)) {
+      return res.status(409).json({
+        ok: false,
+        error: "لا يمكن تحرير الحجز: سبب الرفض لا يثبت أن User ID غير صحيح."
+      });
+    }
     const queueRef = db.collection("phoneTopupQueue").doc(orderId);
     const orderRef = db.collection("orders").doc(orderId);
     const proofRef = db.collection("phoneTopupProofs").doc(orderId);
@@ -636,6 +642,9 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           });
         }
         const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
+        if (typeof enqueueYaahlanPushInTransaction === "function") {
+          enqueueYaahlanPushInTransaction(tx, { orderId, userId: String(order.userId), outcome });
+        }
         tx.set(notificationRef, {
           title: outcome === "completed" ? "تم الشحن بنجاح" : "تعذر شحن الماسات",
           message: outcome === "completed"
@@ -651,16 +660,6 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           serviceName: String(order.serviceName || "ياأهلان")
         };
       });
-      if (applied?.userId && !applied.uncertain && !applied.duplicate) {
-        await sendPushToUser(applied.userId, {
-          title: applied.status === "completed" ? "ابن العرب ستور" : "تعذر شحن الماسات",
-          body: applied.status === "completed" ? "تم الشحن بنجاح" : "تعذر الشحن، تحقق من الآيدي الصحيح.",
-          kind: "order",
-          orderId
-        }, "yaahlan-phone-order:" + orderId + ":" + applied.status).catch(err =>
-          console.warn("Yaahlan phone customer push failed:", err.code || err.message)
-        );
-      }
       return res.status(200).json({ ok: true, ...applied });
     } catch (err) {
       console.error("Yaahlan phone execution result failed:", err.code || err.name || "Error", String(err.message || "").slice(0, 180));

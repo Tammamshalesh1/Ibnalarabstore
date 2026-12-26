@@ -13,9 +13,9 @@ This repository is the source of truth for application code. Hosting dashboards 
 
 | Platform | Resource | Source / build | Policy |
 |---|---|---|---|
-| Render | `ibnalarabstore-telegram` (`srv-dc9k0jc9v7es739f4qfg`) | Same GitHub repo, `main`; root directory; `npm install` / `npm start` | Production Telegram backend. Render auto-deploy is enabled. Keep secrets in Render only. |
-| Vercel | `ibnalarabstore` (`prj_MTmF0SZ5dYGEBfOEXGtphjmvNpxp`) | Same repo; Vite app in `platform/`; `cd platform && npm install`; `cd platform && npm run build`; output `platform/dist` | Production frontend and branch previews. The Vite production deployment must pass build before alias promotion. |
-| Firebase Hosting | Project `ibnalarabstore-d92cf`, default site `ibnalarabstore-d92cf` | `platform/firebase.json`; build output `platform/dist` | Store frontend hosting. Deploy explicitly from `platform/` using `npm run deploy:hosting`; requires an authenticated Firebase CLI session. |
+| Render | `ibnalarabstore-telegram` (`srv-dc9k0jc9v7es739f4qfg`) | Same GitHub repo, `main`; repository root; `npm install` / `npm start` | Production Telegram backend. Native Render auto-deploy is enabled for commits to `main`. Keep secrets in Render only. |
+| Vercel | `ibnalarabstore` (`prj_MTmF0SZ5dYGEBfOEXGtphjmvNpxp`) | Same repo; Vite app in `platform/`; install `cd platform && npm install`; build `cd platform && npm run build`; output `platform/dist`; Node `24.x` | Production frontend and branch previews. Only deployments marked `target=production` are production; branch previews are not production aliases. Preserve current SSO protection. |
+| Firebase Hosting | Project `ibnalarabstore-d92cf`, store site `ibnalarabstore-d92cf` | `platform/firebase.json`; build output `platform/dist` | Store frontend hosting. Deploy explicitly from `platform/` using `npm run deploy:hosting`. |
 | Firebase Hosting | Site `ibnalarabstore-agent-updates` | Existing APK and update manifest artifacts | Separate release channel for Android APK/update metadata. Never deploy the store frontend build to this site. |
 
 ## Branch and environment policy
@@ -23,9 +23,9 @@ This repository is the source of truth for application code. Hosting dashboards 
 - `main` is the only production source branch.
 - Feature, fix, maintenance, and integration branches are development branches. They may create preview builds but must never be mapped to production domains.
 - Pull-request previews are for verification only. Merge only after the relevant build and tests pass.
-- `catalog-data` is a protected data-only branch for the approved supplier catalog. Do not merge it into application code or deploy it as a code branch.
+- `catalog-data` is a data-only branch for approved supplier catalog data. Vercel has generated preview deployments for it; the inspected deployments have `target=null` and are not production deployments. Do not promote these previews or merge catalog data as application code.
 - `feature/yaahlan-phone-android-agent` is an isolated Android-agent development branch. Its APK release path remains separate from web hosting.
-- Do not delete branches or Render preview services as part of routine synchronization. Inventory and confirm ownership and open-PR usage first.
+- Do not delete branches or Render preview/test services as part of routine synchronization. Inventory and confirm ownership, open-PR usage, and active workloads first.
 - Do not run GitHub Actions as a deployment dependency. GitHub Actions quota is unavailable; use platform-native Git integrations where available and the explicit Firebase CLI command when needed.
 
 ## Vite and Firebase configuration
@@ -50,11 +50,40 @@ This repository is the source of truth for application code. Hosting dashboards 
 7. Never mirror every branch into production. Never copy production secrets between platforms.
 8. Changes made in Render/Vercel/Firebase consoles do not automatically rewrite GitHub source; reproduce approved configuration changes in code or deployment documentation.
 
-## Verified baseline (2026-12-26)
+## Verified inventory (2026-12-26)
 
-- Render production service is connected to this repository and `main`, with auto-deploy enabled.
-- Vercel project framework is Vite; its production deployment for commit `f7726c84c4f0c46eb939b0e8e2f40834d34b4fed` completed with state `READY`.
-- Vercel build uses the `platform/` Vite app.
-- Firebase Hosting configuration exists at `platform/firebase.json`, but this repository previously lacked a `.firebaserc` alias and an explicit Hosting deploy script. This branch adds both.
-- Firebase deployment itself still requires an authenticated Firebase CLI session and must be verified after running the deploy command.
-- The Render workspace contains numerous historical test and PR-preview services. They are intentionally retained pending a separate usage/ownership audit.
+### GitHub
+
+- Repository is private, not archived, and has `main` as its default branch.
+- Inventory returned 233 branches and 19 open pull requests.
+- The open PRs include 11 branches with matching Render PR preview services: #190, #177, #167, #158, #141, #139, #132, #97, #94, #77, and #74.
+- Branches are retained. No branch was deleted.
+- The repository ruleset endpoint returned HTTP 403 for this private repository, so branch-protection/ruleset configuration could not be independently verified through the available GitHub API. Do not claim that a required-review or status-check rule is active until verified in GitHub settings.
+
+### Render
+
+- Production service `srv-dc9k0jc9v7es739f4qfg` is connected to this repository and `main`, with `autoDeploy=yes`; the service was not suspended.
+- The Render inventory returned 34 services in this workspace, including the production service. Eleven are named PR preview services and correspond to currently open PRs listed above. The remaining 22 are named test/build/CI services on dedicated branches; some are suspended and some remain active.
+- All test and PR preview services are retained pending a workload/ownership review. No service was deleted or suspended as part of this inventory.
+- The production service has no configured Render health-check path. A successful deployment status must not be confused with an application-level health-check result.
+
+### Vercel
+
+- Project `ibnalarabstore` uses framework `vite`, Node `24.x`, and the `platform/` app.
+- Latest verified production deployment: `dpl_9Q4aK6eSUQ6qp7rm3ujVGoxYguMU`, state `READY`, sourced from `main` commit `187a36339538f8afb1d9918179dadd82533e24e0`.
+- Recent `catalog-data` deployments are preview deployments with `target=null`; they are not production.
+- Project SSO protection is enabled for deployment URLs except custom domains. Preserve this setting unless an explicit security review approves a change.
+
+### Firebase
+
+- Store Hosting project alias points to `ibnalarabstore-d92cf`.
+- The explicit Hosting-only deploy completed successfully after authentication. The store URL returned HTTP 200 and the deployed JavaScript/CSS assets checked also returned HTTP 200.
+- The Android update site remains separate and was not part of this store Hosting deployment.
+- No Functions deployment or Firestore rules deployment was performed.
+
+## Remaining governance work
+
+- Review the 22 Render test/build/CI services individually for active use, linked PRs, and whether auto-deploy should remain enabled. Do not suspend or delete them without confirmation where they may be in use.
+- Review the 233 Git branches against merged PRs, open PRs, and branch age before proposing archival. Never bulk-delete by naming pattern or matching commit prefix.
+- Verify GitHub branch protection/rulesets in the GitHub web settings because the available API could not read them.
+- Verify the Vercel Git integration's production-branch setting in the project dashboard if it is not exposed by the connected API; observed production deployments currently point to `main`.

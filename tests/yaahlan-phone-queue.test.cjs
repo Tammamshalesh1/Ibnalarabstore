@@ -150,6 +150,44 @@ async function callAgentPost(handlers, params = {}, body = {}) {
   return response;
 }
 
+test("rejected phone results cannot release a reservation for connection or timeout errors", async () => {
+  let transactions = 0;
+  const db = {
+    collection() { return { doc(id) { return { id }; } }; },
+    async runTransaction() { transactions += 1; throw new Error("transaction should not run"); }
+  };
+  const route = makePostRoute("/api/phone-agent/orders/:orderId/result", db);
+  const response = await callAgentPost(route, {
+    orderId: "11111111-1111-4111-8111-111111111111"
+  }, {
+    claimToken: "claim-token",
+    outcome: "rejected",
+    detail: "Connection timeout while contacting Yaahlan"
+  });
+  assert.equal(response.statusCode, 409);
+  assert.match(response.body.error, /لا يمكن تحرير الحجز/);
+  assert.equal(transactions, 0);
+});
+
+test("explicit Arabic invalid User ID rejection is allowed to reach settlement", async () => {
+  let transactions = 0;
+  const db = {
+    collection() { return { doc(id) { return { id }; } }; },
+    async runTransaction() { transactions += 1; throw new Error("test stop before settlement"); }
+  };
+  const route = makePostRoute("/api/phone-agent/orders/:orderId/result", db);
+  const response = await callAgentPost(route, {
+    orderId: "11111111-1111-4111-8111-111111111111"
+  }, {
+    claimToken: "claim-token",
+    outcome: "rejected",
+    detail: "المعرّف غير صحيح"
+  });
+  assert.equal(transactions, 1);
+  assert.equal(response.statusCode, 409);
+  assert.equal(response.body.error, "test stop before settlement");
+});
+
 test("acknowledge route records receipt idempotently without claiming or starting the order", async () => {
   const orderId = "11111111-1111-4111-8111-111111111111";
   const records = {

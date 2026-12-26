@@ -21,7 +21,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import org.json.JSONArray
 
-/** User-started foreground monitor for the existing read-only phone queue endpoint. */
+/** User-started foreground monitor that receives and executes queued Yaahlan orders on this phone. */
 class PhoneQueueMonitorService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -68,7 +68,20 @@ class PhoneQueueMonitorService : Service() {
         cpuWakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
             "IbnAlArabStore:YaahlanQueueMonitor"
-        ).apply { setReferenceCounted(false); acquire() }
+        ).apply {
+            setReferenceCounted(false)
+            acquire(WAKE_LOCK_TIMEOUT_MS)
+        }
+    }
+
+    private fun refreshCpuWakeLock() {
+        val lock = cpuWakeLock
+        if (lock == null) {
+            acquireCpuWakeLock()
+            return
+        }
+        if (lock.isHeld) lock.release()
+        lock.acquire(WAKE_LOCK_TIMEOUT_MS)
     }
 
     private fun releaseCpuWakeLock() {
@@ -77,6 +90,7 @@ class PhoneQueueMonitorService : Service() {
     }
 
     private fun pollQueue() {
+        if (isMonitoring) refreshCpuWakeLock()
         if (!notificationsAllowed()) {
             stopMonitoring("توقفت المراقبة لأن إشعاراتها لم تعد مفعّلة.")
             return
@@ -92,18 +106,23 @@ class PhoneQueueMonitorService : Service() {
                     ?: throw IllegalStateException("رمز الوكيل غير موجود؛ افتح التطبيق وأعد حفظه.")
                 val orders = PhoneAgentApi.readPendingOrders(token)
                 mainHandler.post { flushDiagnostics() }
+                val previous = previousOrderIds
+                val newlyReceived = if (previous == null) orders else orders.filterNot { it.orderId in previous }
+                // Persist an idempotent server acknowledgement before notifying or
+                // allowing the coordinator to begin its existing work.
+                newlyReceived.forEach { PhoneAgentApi.acknowledgeOrder(token, it.orderId) }
+                val ids = orders.map { it.orderId }.toSet()
+                val newCount = newlyReceived.size
+                previousOrderIds = ids
+                if (newCount > 0) showQueueAlert(newCount, previous == null)
                 val execution = orders.firstOrNull()?.let { order ->
                     mainHandler.post { recordStage("بدأ فحص طلب من الطابور") }
                     PhoneOrderExecutionCoordinator.execute(token, order) { progress ->
                         mainHandler.post { recordStage(progress) }
                     }
                 }
-                val ids = orders.map { it.orderId }.toSet()
                 mainHandler.post {
                     pollInFlight = false
-                    val previous = previousOrderIds
-                    val newCount = if (previous == null) ids.size else (ids - previous).size
-                    previousOrderIds = ids
                     val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
                     if (execution != null) recordStage("انتهى الفحص: ${execution.message}")
                     lastStatus = if (execution == null) {
@@ -112,7 +131,6 @@ class PhoneQueueMonitorService : Service() {
                         "المراقبة نشطة — آخر فحص $time — المتبقية بالطابور: ${orders.size} — سجل المراحل يُرسل إلى الخادم."
                     }
                     updateForegroundNotification(lastStatus)
-                    if (newCount > 0) showQueueAlert(newCount, previous == null)
                     scheduleNextPoll()
                 }
             } catch (error: Exception) {
@@ -218,7 +236,6 @@ class PhoneQueueMonitorService : Service() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setContentIntent(openPendingIntent)
             .setOngoing(true)
-            .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .addAction(android.R.drawable.ic_media_pause, "إيقاف المراقبة", stopPendingIntent)
             .build()
@@ -231,9 +248,9 @@ class PhoneQueueMonitorService : Service() {
 
     private fun showQueueAlert(newCount: Int, initialSnapshot: Boolean) {
         val message = if (initialSnapshot) {
-            "يوجد $newCount طلب في الطابور؛ سيفحص الوكيل رصيد التاجر وشاشة التحويل قبل التنفيذ."
+            "تم العثور على $newCount طلب في الطابور؛ جارٍ تأكيد الاستلام لدى الخادم."
         } else {
-            "تم اكتشاف $newCount طلب جديد؛ سيحاول الوكيل تنفيذها تلقائياً بعد التحقق من الرصيد والبيانات."
+            "تم استلام $newCount طلب جديد وتأكيده لدى الخادم؛ جارٍ التحقق قبل المتابعة."
         }
         val openPendingIntent = PendingIntent.getActivity(this, OPEN_REQUEST_CODE,
             Intent(this, MainActivity::class.java),
@@ -293,6 +310,7 @@ class PhoneQueueMonitorService : Service() {
         private const val STOP_REQUEST_CODE = 7403
         private const val OPEN_REQUEST_CODE = 7404
         private const val POLL_INTERVAL_MS = 60_000L
+        private const val WAKE_LOCK_TIMEOUT_MS = 180_000L
 
         @Volatile var isMonitoring: Boolean = false
             private set

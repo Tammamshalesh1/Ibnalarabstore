@@ -83,8 +83,8 @@ object AgentCredentialStore {
 }
 
 /**
- * Read-only bridge for the existing queue endpoint. It deliberately exposes only a count:
- * no order is claimed, started, modified, or executed by this milestone.
+ * Immutable order metadata received from the authenticated phone-agent queue.
+ * State transitions and final order status remain owned by the backend.
  */
 data class PendingPhoneOrder(
     val orderId: String,
@@ -94,8 +94,9 @@ data class PendingPhoneOrder(
 )
 
 /**
- * Read-only bridge for the existing queue endpoint. It deliberately exposes only
- * queued order metadata; no order is claimed, started, modified, or executed here.
+ * Authenticated bridge for the phone-agent queue and its idempotent lifecycle:
+ * acknowledge, claim, start, and report completed/rejected/uncertain outcomes.
+ * It never calls the supplier API; the dedicated Yaahlan phone UI performs the transfer.
  */
 object PhoneAgentApi {
     private const val BASE_URL = "https://ibnalarabstore-telegram.onrender.com"
@@ -179,6 +180,18 @@ object PhoneAgentApi {
             connection.disconnect()
         }
     }
+    fun acknowledgeOrder(token: String, orderId: String): JSONObject {
+        val result = postAgentJson(
+            token,
+            "/api/phone-agent/orders/${encodeURIComponent(orderId)}/acknowledge",
+            JSONObject()
+        )
+        if (!result.optBoolean("acknowledged")) {
+            throw IllegalStateException("الخادم لم يؤكد استلام الطلب؛ أوقفت المتابعة بأمان.")
+        }
+        return result
+    }
+
     fun claimOrder(token: String, orderId: String): JSONObject =
         postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/claim", JSONObject())
 

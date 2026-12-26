@@ -2,8 +2,10 @@ package net.ibnalarabstore.yaahlanagent
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityService.ScreenshotResult
+import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
 import android.graphics.Rect
+import android.graphics.Path
 import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
@@ -24,6 +26,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
     private val recognizer by recognizerDelegate
     private val captureInProgress = AtomicBoolean(false)
     private val cloudReasoningInProgress = AtomicBoolean(false)
+    @Volatile private var cloudUnavailableUntil = 0L
     private val cloudExecutor = Executors.newSingleThreadExecutor()
     private var lastCloudReasoningAt = 0L
 
@@ -39,6 +42,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.packageName?.toString() != TARGET_PACKAGE) return
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            try { VideoLearningArchive.recordClick(this, event) } catch (_: Exception) { }
+        }
         val now = SystemClock.elapsedRealtime()
         if (now - lastEventAt < EVENT_THROTTLE_MS) return
         lastEventAt = now
@@ -90,6 +96,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             (localUnderstanding.screen == "home" && !clickableProfileTab)
         if (needsCloudReasoning &&
             now - lastCloudReasoningAt >= CLOUD_REASONING_COOLDOWN_MS &&
+            now >= cloudUnavailableUntil &&
             AgentCredentialStore.load(this) != null &&
             cloudReasoningInProgress.compareAndSet(false, true)) {
             lastCloudReasoningAt = now
@@ -106,8 +113,15 @@ class YaahlanAccessibilityService : AccessibilityService() {
                             latestTargetBounds = cloud.targetBounds
                             latestUiSummary = "فهم اصطناعي سحابي: ${cloud.screen} (${(cloud.confidence * 100).toInt()}%) — ${cloud.reason}"
                         }
-                    } catch (_: Exception) {
-                        // Local understanding remains available while offline.
+                    } catch (error: Exception) {
+                        val status = (error as? CloudUiReasoningException)?.statusCode
+                        val failedAt = System.currentTimeMillis()
+                        cloudUnavailableUntil = failedAt + if (status == 503) 5 * 60_000L else 60_000L
+                        latestUiSummary = if (status == 503) {
+                            "الفهم السحابي غير مهيأ حالياً (503)؛ يستمر الوكيل بالفهم المحلي دون نقر تخميني."
+                        } else {
+                            "تعذر الوصول إلى الفهم السحابي مؤقتاً؛ يستمر الوكيل بالفهم المحلي."
+                        }
                     } finally { cloudReasoningInProgress.set(false) }
                 }
             }
@@ -162,6 +176,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         targetUserId: String,
         diamonds: Long,
         verifiedTransferSuccess: Boolean,
+        expectedTimestamp: String,
         callback: (ByteArray?, String?) -> Unit
     ) {
         if (!verifiedTransferSuccess || targetUserId.isBlank() || diamonds <= 0L ||
@@ -169,14 +184,14 @@ class YaahlanAccessibilityService : AccessibilityService() {
             callback(null, "لا تتوفر شروط التقاط إثبات الشحن.")
             return
         }
-        val evidence = try { collectProofEvidence(targetUserId, diamonds) }
+        val evidence = try { collectProofEvidence(targetUserId, diamonds, expectedTimestamp) }
         catch (_: Exception) { null }
         if (evidence == null) {
             captureInProgress.set(false)
             callback(null, "لم يظهر معرّف العميل والكمية المطلوبان معاً.")
             return
         }
-        val currentEvidence = try { collectProofEvidence(targetUserId, diamonds) }
+        val currentEvidence = try { collectProofEvidence(targetUserId, diamonds, expectedTimestamp) }
         catch (_: Exception) { null }
         if (currentEvidence == null) {
             captureInProgress.set(false)
@@ -184,7 +199,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             return
         }
         ScreenCaptureProvider.captureCrop(currentEvidence) { bytes, reason ->
-            val stillVisible = try { collectProofEvidence(targetUserId, diamonds) != null }
+            val stillVisible = try { collectProofEvidence(targetUserId, diamonds, expectedTimestamp) != null }
             catch (_: Exception) { false }
             captureInProgress.set(false)
             if (!stillVisible) callback(null, "تغيرت شاشة ياهلا أثناء التقاط الإثبات.")
@@ -197,6 +212,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         targetUserId: String,
         diamonds: Long,
         verifiedTransferSuccess: Boolean,
+        expectedTimestamp: String,
         callback: (ByteArray?, String?) -> Unit
     ) {
         if (!verifiedTransferSuccess) {
@@ -208,7 +224,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             return
         }
         val evidence = try {
-            collectProofEvidence(targetUserId, diamonds)
+            collectProofEvidence(targetUserId, diamonds, expectedTimestamp)
         } catch (_: Exception) {
             captureInProgress.set(false)
             callback(null, "تعذر قراءة عناصر إثبات الشحن من واجهة ياهلا.")
@@ -235,7 +251,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         callback(null, "تعذر تجهيز لقطة الشاشة.")
                         return
                     }
-                    val currentEvidence = try { collectProofEvidence(targetUserId, diamonds) }
+                    val currentEvidence = try { collectProofEvidence(targetUserId, diamonds, expectedTimestamp) }
                     catch (_: Exception) { null }
                     if (currentEvidence == null) {
                         fullBitmap.recycle()
@@ -292,7 +308,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun collectProofEvidence(targetUserId: String, diamonds: Long): Rect? {
+    private fun collectProofEvidence(targetUserId: String, diamonds: Long, expectedTimestamp: String): Rect? {
         val root = rootInActiveWindow ?: return null
         if (root.packageName?.toString() != TARGET_PACKAGE) {
             root.recycle()
@@ -308,17 +324,45 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val normalizedQuantity = normalizeProofText(diamonds.toString())
         if (normalizedId.isBlank() || normalizedQuantity.isBlank()) return null
 
-        // The normal Yaahlan result screen exposes only the target ID and quantity.
-        // Match their exact values; do not require labels or an additional success banner.
+        // The history row must expose the exact recipient, exact amount token, and
+        // its date/time. Include all three bounds in the evidence crop.
         val idBounds = evidence.firstOrNull {
-            normalizeProofText(it.first) == normalizedId
+            normalizeProofText(normalizeProofDigits(it.first)) == normalizedId
+        }?.second ?: evidence.firstOrNull {
+            normalizeProofText(normalizeProofDigits(it.first)).contains(normalizedId)
         }?.second ?: return null
 
+        val quantityToken = Regex("(?<![0-9])" + Regex.escape(normalizedQuantity) + "(?![0-9])")
         val quantityBounds = evidence.firstOrNull {
-            normalizeProofText(it.first) == normalizedQuantity
+            quantityToken.containsMatchIn(normalizeProofText(normalizeProofDigits(it.first)))
         }?.second ?: return null
 
-        return Rect(idBounds).apply { union(quantityBounds) }
+        val expectedParts = expectedTimestamp.trim().split(Regex("[ T,]+"))
+        val expectedDate = expectedParts.firstOrNull().orEmpty()
+        val expectedTime = expectedParts.lastOrNull().orEmpty()
+        if (expectedDate.isBlank() || expectedTime.isBlank()) return null
+        val expectedCompact = normalizeProofText(normalizeProofDigits(expectedTimestamp))
+        val dateCompact = normalizeProofText(normalizeProofDigits(expectedDate))
+        val timeCompact = normalizeProofText(normalizeProofDigits(expectedTime))
+        val timestampBounds = evidence.firstOrNull {
+            normalizeProofText(normalizeProofDigits(it.first)).contains(expectedCompact)
+        }?.second
+        val dateBounds = evidence.firstOrNull {
+            normalizeProofText(normalizeProofDigits(it.first)).contains(dateCompact)
+        }?.second
+        val timeBounds = evidence.firstOrNull {
+            normalizeProofText(normalizeProofDigits(it.first)).contains(timeCompact)
+        }?.second
+        if (timestampBounds == null && (dateBounds == null || timeBounds == null)) return null
+
+        return Rect(idBounds).apply {
+            union(quantityBounds)
+            if (timestampBounds != null) union(timestampBounds)
+            else {
+                union(dateBounds!!)
+                union(timeBounds!!)
+            }
+        }
     }
 
     private fun collectProofNodes(
@@ -344,6 +388,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
             }
         }
     }
+
+    private fun normalizeProofDigits(value: String): String = value.map { c ->
+        if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
+    }.joinToString("")
 
     private fun normalizeProofText(value: String): String {
         val latinDigits = value.map { char ->
@@ -429,37 +477,101 @@ class YaahlanAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Returns to the existing Yaahlan task through Android Recents.
-     * This deliberately never launches a new activity or force-stops the app.
+     * Finds the installed Yaahlan package in Android Recents, scrolling through cards
+     * before reporting failure. It never force-stops or clears the existing app session.
      */
     fun switchToYaahlanFromRecents(): Boolean {
         if (!performGlobalAction(GLOBAL_ACTION_RECENTS)) return false
         SystemClock.sleep(900L)
-        val root = rootInActiveWindow ?: return false
-        try {
-            val appLabel = try {
-                packageManager.getApplicationLabel(
-                    packageManager.getApplicationInfo(TARGET_PACKAGE, 0)
-                ).toString()
-            } catch (_: Exception) { "Yaahlan" }
-            val queries = listOf(appLabel, "Yaahlan", "ياهلان", "ياهلا", "يا أهلان")
-                .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-            for (query in queries) {
-                val matches = try { root.findAccessibilityNodeInfosByText(query) } catch (_: Exception) { emptyList() }
-                for (match in matches) {
-                    var candidate: AccessibilityNodeInfo? = match
-                    repeat(10) {
-                        val current = candidate ?: return@repeat
-                        if (current.isClickable && current.isEnabled &&
-                            current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-                        candidate = current.parent
+        val appLabel = try {
+            packageManager.getApplicationLabel(
+                packageManager.getApplicationInfo(TARGET_PACKAGE, 0)
+            ).toString()
+        } catch (_: Exception) { "Yaahlan" }
+        val queries = listOf(
+            appLabel, "Yaahlan", "yaahlan", "YAAHLAN", "YaaHlan",
+            "ياهلان", "ياهلا", "يا أهلان"
+        ).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+        repeat(8) { page ->
+            val root = rootInActiveWindow ?: return false
+            var found = false
+            try {
+                for (query in queries) {
+                    val matches = try {
+                        root.findAccessibilityNodeInfosByText(query)
+                    } catch (_: Exception) { emptyList() }
+                    for (index in matches.indices) {
+                        if (clickRecentsMatchAndRecycle(matches[index])) {
+                            for (remaining in index + 1 until matches.size) {
+                                try { matches[remaining].recycle() } catch (_: Exception) { }
+                            }
+                            found = true
+                            break
+                        }
                     }
+                    if (found) break
                 }
+                if (!found) {
+                    val scrolled = scrollRecentsForward(root, 0)
+                    if (!scrolled && page < 7) swipeRecentsCards()
+                }
+            } finally {
+                root.recycle()
             }
-        } finally {
-            root.recycle()
+            if (found) return true
+            if (page < 7) SystemClock.sleep(500L)
         }
         return false
+    }
+
+    private fun clickRecentsMatchAndRecycle(match: AccessibilityNodeInfo): Boolean {
+        var current: AccessibilityNodeInfo? = match
+        repeat(10) {
+            val node = current ?: return@repeat
+            val parent = try { node.parent } catch (_: Exception) { null }
+            val clicked = try {
+                node.isVisibleToUser && node.isClickable && node.isEnabled &&
+                    node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } catch (_: Exception) { false }
+            try { node.recycle() } catch (_: Exception) { }
+            if (clicked) {
+                try { parent?.recycle() } catch (_: Exception) { }
+                return true
+            }
+            current = parent
+        }
+        try { current?.recycle() } catch (_: Exception) { }
+        return false
+    }
+
+    private fun scrollRecentsForward(node: AccessibilityNodeInfo, depth: Int): Boolean {
+        if (depth > 18) return false
+        try {
+            if (node.isVisibleToUser && node.isEnabled && node.isScrollable &&
+                node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true
+        } catch (_: Exception) { }
+        for (index in 0 until node.childCount) {
+            val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+            val scrolled = try { scrollRecentsForward(child, depth + 1) }
+                finally { try { child.recycle() } catch (_: Exception) { } }
+            if (scrolled) return true
+        }
+        return false
+    }
+
+    private fun swipeRecentsCards(): Boolean {
+        val width = resources.displayMetrics.widthPixels.toFloat()
+        val height = resources.displayMetrics.heightPixels.toFloat()
+        if (width <= 0f || height <= 0f) return false
+        val path = Path().apply {
+            moveTo(width * 0.82f, height * 0.52f)
+            lineTo(width * 0.18f, height * 0.52f)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 320L))
+            .build()
+        return try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
     }
 
     override fun onInterrupt() {

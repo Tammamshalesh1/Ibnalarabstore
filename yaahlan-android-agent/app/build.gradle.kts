@@ -9,11 +9,19 @@ android {
         applicationId = "net.ibnalarabstore.yaahlanagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.5.6"
+        versionCode = 16
+        versionName = "0.5.11"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+    buildTypes {
+        getByName("release") {
+            // Preserve the installed app's signing identity for an in-place update.
+            // This is an internal sideload release, not a Play Store publishing key.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false
+        }
+    }
 }
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")

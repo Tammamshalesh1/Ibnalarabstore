@@ -39,17 +39,17 @@ object LocalUiLearningStore {
     private val keysByMarker = mutableMapOf<String, MutableSet<String>>()
 
     @Synchronized
-    fun observe(context: Context, visibleLabels: List<String>) {
+    fun observe(context: Context, visibleLabels: List<String>, allowRapidUpdates: Boolean = false) {
         val markers = sanitize(visibleLabels)
         if (markers.isEmpty()) return
         val now = SystemClock.elapsedRealtime()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val exactKey = signature(markers)
         // Avoid even an index lookup for repeated accessibility events on the same snapshot.
-        if (exactKey == lastObservedKey && now - lastObservedAt < 10_000L) return
+        if (!allowRapidUpdates && exactKey == lastObservedKey && now - lastObservedAt < 10_000L) return
         val matched = findConfidentMatch(prefs, markers)
         val key = if (prefs.contains(exactKey)) exactKey else matched?.key ?: exactKey
-        if (key == lastObservedKey && now - lastObservedAt < 10_000L) return
+        if (!allowRapidUpdates && key == lastObservedKey && now - lastObservedAt < 10_000L) return
         lastObservedKey = key
         lastObservedAt = now
 
@@ -279,3 +279,4 @@ object LocalUiLearningStore {
         try { if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw) }
         catch (_: Exception) { JSONObject() }
 }
+

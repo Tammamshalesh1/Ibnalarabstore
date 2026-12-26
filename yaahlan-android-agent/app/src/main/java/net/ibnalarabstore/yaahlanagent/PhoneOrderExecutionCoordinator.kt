@@ -5,6 +5,9 @@ import android.os.Looper
 import android.os.SystemClock
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import java.util.TimeZone
+import java.util.Locale
+import java.text.SimpleDateFormat
 
 data class PhoneExecutionReport(val state: String, val message: String)
 
@@ -12,7 +15,6 @@ object PhoneOrderExecutionCoordinator {
     private const val PACKAGE = "com.immomo.biz.yaahlan"
     private const val WAIT_AFTER_LAUNCH_MS = 6_000L
     private const val WAIT_BETWEEN_NAV_MS = 3_000L
-    private const val NAVIGATION_DIAGNOSTIC_ONLY = true
 
     fun execute(
         token: String,
@@ -29,12 +31,9 @@ object PhoneOrderExecutionCoordinator {
         var claimToken: String? = null
         var started = false
         try {
-            onProgress("بدأ مسار التنقل التشخيصي؛ لن يتم إدخال بيانات أو تنفيذ تحويل.")
+            onProgress("بدأ تجهيز طلب ياهلا والتحقق من شاشة التحويل.")
             val screen = openAndReachTransferScreen(onProgress)
                 ?: return PhoneExecutionReport("waiting", "توقف التنقل عند آخر مرحلة مسجلة؛ لم يتم تأكيد شاشة التحويل ولم ألمس زر التحويل.")
-            if (NAVIGATION_DIAGNOSTIC_ONLY) {
-                return PhoneExecutionReport("waiting", "اكتمل فحص التنقل التشخيصي. لم يتم استلام الطلب أو إدخال بيانات أو بدء أي تحويل.")
-            }
             val balanceBefore = screen.merchantBalance
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
             onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
@@ -53,13 +52,58 @@ object PhoneOrderExecutionCoordinator {
             }
             claimToken = claimed.optString("claimToken").takeIf { it.isNotBlank() }
                 ?: return PhoneExecutionReport("waiting", "لم يصل رمز استلام صالح؛ لم يتم تنفيذ التحويل.")
-            onProgress("تم استلام الطلب؛ جارٍ إدخال بيانات التحويل والتحقق منها.")
+            onProgress("تم استلام الطلب؛ سأتحقق من هوية المستلم قبل إدخال كمية الماسات.")
 
-            onMain { service ->
-                if (!YaahlanUiBridge.setField(service, 0, order.targetUserId) ||
-                    !YaahlanUiBridge.setField(service, 1, order.diamonds.toString())) {
-                    throw IllegalStateException("تعذر إدخال بيانات الطلب في حقول ياهلا.")
+            // Enter only the recipient ID first. Never populate the amount until Yaahlan
+            // returns a fresh alias for this exact ID.
+            if (!onMain { YaahlanUiBridge.setField(it, 0, order.targetUserId) }) {
+                throw IllegalStateException("تعذر إدخال معرّف المستلم في ياهلا.")
+            }
+            Thread.sleep(700)
+            val beforeAlias = inspect()
+            if (!beforeAlias.isTransferScreen ||
+                beforeAlias.fields.getOrNull(0)?.trim() != order.targetUserId ||
+                beforeAlias.fields.getOrNull(1)?.isNotBlank() == true) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                return PhoneExecutionReport("waiting", "لم أتأكد من حقل معرّف المستلم أو أن حقل الكمية فارغ؛ لم أطلب الاسم المستعار ولم أبدأ التحويل.")
+            }
+
+            if (!onMain { YaahlanUiBridge.clickLabel(it, "الحصول على الاسم المستعار") }) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                return PhoneExecutionReport("waiting", "زر الحصول على الاسم المستعار غير متاح؛ أوقفت الطلب دون إدخال الكمية أو التحويل.")
+            }
+            onProgress("تم طلب الاسم المستعار؛ أنتظر رد ياهلا للتحقق من المستلم.")
+            val aliasDeadline = SystemClock.elapsedRealtime() + 10_000L
+            var aliasSnapshot = beforeAlias
+            var verifiedAlias: String? = null
+            var invalidRecipient = false
+            while (SystemClock.elapsedRealtime() < aliasDeadline) {
+                Thread.sleep(400)
+                aliasSnapshot = inspect()
+                if (aliasSnapshot.packageName != PACKAGE) break
+                val aliasText = aliasSnapshot.texts.joinToString(" | ")
+                if (isExactInvalidIdMessage(aliasText)) {
+                    invalidRecipient = true
+                    break
                 }
+                verifiedAlias = extractNewAlias(beforeAlias, aliasSnapshot, order)
+                if (!verifiedAlias.isNullOrBlank() && aliasSnapshot.isTransferScreen) break
+            }
+
+            if (invalidRecipient) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                PhoneAgentApi.submitNotFoundRejection(token, order.orderId, claimToken, "user not found")
+                return PhoneExecutionReport("rejected", "رفض ياهلا معرّف المستلم برسالة «المستخدم غير موجود»؛ لم يتم إدخال الكمية أو تنفيذ تحويل.")
+            }
+            if (verifiedAlias.isNullOrBlank() || !aliasSnapshot.isTransferScreen) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                return PhoneExecutionReport("waiting", "لم يظهر اسم مستعار جديد يمكن ربطه بمعرّف المستلم؛ أوقفت الطلب دون إدخال الكمية أو تنفيذ التحويل.")
+            }
+
+            onProgress("ظهر اسم مستعار جديد للمستلم وتم التحقق من رد ياهلا؛ جارٍ إدخال الكمية.")
+            if (!onMain { YaahlanUiBridge.setField(it, 1, order.diamonds.toString()) }) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                return PhoneExecutionReport("waiting", "تم التحقق من المستلم لكن تعذر إدخال كمية الماسات؛ لم يبدأ التحويل.")
             }
             Thread.sleep(700)
             val filled = inspect()
@@ -67,10 +111,10 @@ object PhoneOrderExecutionCoordinator {
                 filled.fields.getOrNull(0)?.trim() != order.targetUserId ||
                 normalizeDigits(filled.fields.getOrNull(1).orEmpty()) != order.diamonds.toString()) {
                 onMain { YaahlanUiBridge.clearFields(it) }
-                return PhoneExecutionReport("waiting", "لم تتطابق الحقول مع الطلب؛ أزلت المدخلات ولم أبدأ التحويل.")
+                return PhoneExecutionReport("waiting", "لم تتطابق حقول المستلم والكمية مع الطلب؛ أزلت المدخلات ولم أبدأ التحويل.")
             }
 
-            onProgress("تم التحقق من معرّف العميل والكمية؛ جارٍ بدء التحويل.")
+            onProgress("تم التحقق من هوية المستلم والكمية؛ جارٍ بدء التحويل.")
             // From this point a network timeout may hide a committed /start;
             // treat every ambiguous response as non-retryable to prevent duplicate transfers.
             started = true
@@ -79,6 +123,7 @@ object PhoneOrderExecutionCoordinator {
                 return markUncertain(token, order.orderId, claimToken,
                     "الخادم أفاد أن الطلب بدأ سابقاً؛ لم أكرر الضغط على زر التحويل.")
             }
+            val transferStartedAt = System.currentTimeMillis()
             if (!onMain { YaahlanUiBridge.clickLabel(it, "تحويل") }) {
                 return markUncertain(token, order.orderId, claimToken,
                     "بدأ تسجيل التنفيذ لكن زر التحويل لم يعد قابلاً للتحديد؛ يلزم فحص يدوي.")
@@ -109,23 +154,30 @@ object PhoneOrderExecutionCoordinator {
             val successText = Regex("تم الشحن بنجاح|تم التحويل|تم الإرسال|اكتمل التحويل|successful|success",
                 RegexOption.IGNORE_CASE).containsMatchIn(text)
             val invalidId = isExactInvalidIdMessage(text)
-            if ((balanceChangedExactly || successText) && showsOrderData(resultScreen, order)) {
-                val proof = captureProof(order)
-                    ?: return markUncertain(token, order.orderId, claimToken,
-                        "ظهرت علامة نجاح لكن تعذر التقاط إثبات مقصوص صالح؛ بقيت المحفظة محجوزة للمراجعة.")
-                val result = submitCompletedWithRetry(token, order, claimToken, balanceAfter, proof)
-                val remaining = balanceAfter?.toString() ?: "غير متاح"
-                return PhoneExecutionReport("completed",
-                    if (result.optBoolean("balanceNotificationSent", true))
-                        "تم تأكيد الشحن وإرسال إثباته. رصيد التاجر المتبقي: $remaining."
-                    else "تم تأكيد الشحن وحفظ الإثبات؛ تعذر إرسال إشعار رصيد التاجر حتى الآن.")
-            }
             if (invalidId && balanceAfter == balanceBefore) {
                 PhoneAgentApi.submitNotFoundRejection(token, order.orderId, claimToken, "user not found")
                 return PhoneExecutionReport("rejected", "ظهر رفض صريح لمعرّف المستخدم ولم يتغير رصيد التاجر.")
             }
-            return markUncertain(token, order.orderId, claimToken,
-                "لم تتطابق دلائل نجاح التحويل أو فشله بشكل قاطع؛ لا توجد إعادة محاولة تلقائية.")
+
+            onProgress(
+                if (balanceChangedExactly || successText)
+                    "ظهرت إشارة نجاح أولية؛ أتحقق الآن من سجل تفاصيل الماسات قبل اعتماد الطلب."
+                else
+                    "النتيجة الأولية غير حاسمة؛ أتحقق من سجل تفاصيل الماسات دون إعادة التحويل."
+            )
+            val historyTimestamp = verifyDiamondHistory(order, transferStartedAt, onProgress)
+                ?: return markUncertain(token, order.orderId, claimToken,
+                    "لم يطابق سجل «تفاصيل الماسات» معرّف المستلم والكمية وتاريخ/وقت العملية؛ لم أكرر التحويل.")
+            onProgress("تطابق سجل تفاصيل الماسات مع المستلم والكمية ووقت العملية: $historyTimestamp.")
+            val proof = captureProof(order, historyTimestamp)
+                ?: return markUncertain(token, order.orderId, claimToken,
+                    "تم العثور على سجل مطابق لكن تعذر التقاط صورة إثبات صالحة؛ أبقيت الطلب للمراجعة.")
+            val result = submitCompletedWithRetry(token, order, claimToken, balanceAfter, proof)
+            val remaining = balanceAfter?.toString() ?: "غير متاح"
+            return PhoneExecutionReport("completed",
+                if (result.optBoolean("balanceNotificationSent", true))
+                    "تم تأكيد الشحن من سجل تفاصيل الماسات وإرسال الإثبات. وقت العملية: $historyTimestamp. رصيد التاجر المتبقي: $remaining."
+                else "تم تأكيد الشحن من سجل تفاصيل الماسات وحفظ الإثبات؛ تعذر إرسال إشعار الرصيد حتى الآن.")
         } catch (error: Exception) {
             val detail = (error.message ?: "حدث خطأ غير متوقع أثناء التنفيذ.").take(240)
             if (!started && claimToken != null) {
@@ -159,10 +211,16 @@ object PhoneOrderExecutionCoordinator {
                 ?: run { onProgress("تعذر الوصول إلى خدمة إمكانية الوصول لفتح التطبيقات الأخيرة."); return null }
             val selected = onMain { service.switchToYaahlanFromRecents() }
             if (!selected) {
-                onProgress("لم أتمكن من تحديد بطاقة ياهلا في قائمة التطبيقات الأخيرة؛ لم أحاول تشغيل التطبيق من الأيقونة.")
-                return null
+                onProgress("لم أجد بطاقة ياهلا في التطبيقات الأخيرة بعد البحث والتمرير؛ أفتح التطبيق المثبت باستخدام معرّف الحزمة.")
+                val launched = onMain { YaahlanUiBridge.launch(it) }
+                if (!launched) {
+                    onProgress("تعذر فتح تطبيق ياهلا المثبت؛ لم يتم إدخال أي بيانات.")
+                    return null
+                }
+                onProgress("تم فتح ياهلا من قائمة التطبيقات المثبتة؛ أنتظر تحميله.")
+            } else {
+                onProgress("تم اختيار جلسة ياهلا من التطبيقات الأخيرة؛ أنتظر استعادتها.")
             }
-            onProgress("تم اختيار ياهلا من التطبيقات الأخيرة؛ أنتظر استعادة جلسته المفتوحة.")
             Thread.sleep(WAIT_AFTER_LAUNCH_MS)
             snapshot = inspect()
             onProgress("بعد اختيار الجلسة، ${if (snapshot.packageName == PACKAGE) "أصبحت واجهة ياهلا نشطة" else "لم تصبح واجهة ياهلا نشطة"}؛ عناصر النص: ${snapshot.texts.size}.")
@@ -253,11 +311,6 @@ object PhoneOrderExecutionCoordinator {
             onProgress("تصنيف الشاشة بعد «$label»: ${afterUnderstanding.screen}؛ الثقة ${(afterUnderstanding.confidence * 100).toInt()}%.")
             if (hasUnrelatedPopup(snapshot)) { onProgress("سبب التوقف بعد «$label»: ظهرت نافذة غير متوقعة؛ أوقفت التنقل."); return null }
         }
-        if (NAVIGATION_DIAGNOSTIC_ONLY && snapshot.packageName == PACKAGE) {
-            onProgress("انتهت مراحل التبويبات؛ شاشة التحويل: ${if (snapshot.isTransferScreen) "تم التعرف عليها" else "لم يتم التعرف عليها"}؛ تصنيف الشاشة ${HybridUiUnderstanding.local(snapshot).screen}.")
-            onProgress("وضع التشخيص: وصلت عملية التنقل إلى نهاية المسار؛ سأوقف التنفيذ قبل إدخال أي بيانات أو لمس زر التحويل.")
-            return snapshot
-        }
         if (!snapshot.isTransferScreen) onProgress("سبب التوقف النهائي: انتهى مسار التنقل لكن نموذج التحويل غير مؤكد؛ لم ألمس زر التحويل.")
         return snapshot.takeIf { it.isTransferScreen }
     }
@@ -293,6 +346,41 @@ object PhoneOrderExecutionCoordinator {
         return future.get(12, TimeUnit.SECONDS)
     }
 
+    private fun extractNewAlias(
+        before: AgentUiSnapshot,
+        after: AgentUiSnapshot,
+        order: PendingPhoneOrder
+    ): String? {
+        if (after.packageName != PACKAGE) return null
+        val previous = before.texts.map(::normalizeProofText).toSet()
+        val excluded = setOf(
+            "انا", "محفظتي", "المساعد", "معرفالتحويل", "ادخل معرفالتحويل",
+            "عددالماسات", "تحويل", "الحصولعلىالاسمالمستعار", "رصيدحسابالتاجر",
+            "الاسمالمستعار", "اسمالمستخدم", "تأكيد", "تأكيدالتحويل",
+            "جارالحصولعلىالاسمالمستعار", "المستخدمغيرموجود", "usernotfound",
+            normalizeProofText(order.targetUserId),
+            normalizeProofText(order.diamonds.toString())
+        )
+        val labelPattern = Regex(
+            "^(?:الاسم المستعار|اسم المستخدم|nickname|username|alias)[ ]*[:：-][ ]*(.+)$",
+            RegexOption.IGNORE_CASE
+        )
+        for (raw in after.texts) {
+            val text = raw.trim()
+            val labeled = labelPattern.matchEntire(text)?.groupValues?.getOrNull(1)?.trim()
+            val candidate = labeled?.takeIf { it.isNotBlank() } ?: text
+            val normalized = normalizeProofText(candidate)
+            if (normalized.isBlank() || normalized in previous || normalized in excluded) continue
+            if (candidate.length !in 2..64 || candidate.none { it.isLetter() }) continue
+            val compact = normalizeProofText(candidate)
+            if (listOf("معرف", "الماسات", "تحويل", "رصيد", "مستخدم", "اسمالمستعار",
+                    "غيرموجود", "تعذر", "خطأ", "error", "loading")
+                    .any { compact.contains(it) }) continue
+            return candidate
+        }
+        return null
+    }
+
     private fun showsOrderData(snapshot: AgentUiSnapshot, order: PendingPhoneOrder): Boolean {
         val values = snapshot.texts.map(::normalizeProofText)
         return normalizeProofText(order.targetUserId) in values &&
@@ -311,11 +399,229 @@ object PhoneOrderExecutionCoordinator {
             .replace(Regex("[\\s،,:;.!؟?_-]+"), "")
             .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
         return compact.contains("usernotfound") ||
+            compact.contains("المستخدمغيرموجود") ||
             (compact.contains("تعذرالشحن") && compact.contains("تحققمن") &&
                 compact.contains("الايديالصحيح"))
     }
 
-    private fun captureProof(order: PendingPhoneOrder): ByteArray? {
+    private val historyDateTimePattern = Regex(
+        """(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})[ T,]+\d{1,2}:\d{2}:\d{2}"""
+    )
+
+    /**
+     * Read-only reconciliation in Yaahlan's «تفاصيل الماسات» history.
+     * It never touches the transfer button and only reports success when the exact
+     * recipient, withdrawn amount, and a recent date/time (with seconds) all match.
+     */
+    private fun verifyDiamondHistory(
+        order: PendingPhoneOrder,
+        transferStartedAt: Long,
+        onProgress: (String) -> Unit
+    ): String? {
+        var screen = inspect()
+        if (screen.packageName != PACKAGE) return null
+
+        if (!isDiamondDetailsScreen(screen)) {
+            onProgress("أفتح «أنا» للوصول إلى سجل تفاصيل الماسات.")
+            if (!onMain { YaahlanUiBridge.clickLabel(it, "أنا") }) return null
+            Thread.sleep(WAIT_BETWEEN_NAV_MS)
+            screen = inspect()
+            if (screen.packageName != PACKAGE) return null
+
+            onProgress("أفتح «محفظتي».")
+            if (!onMain { YaahlanUiBridge.clickLabel(it, "محفظتي") }) return null
+            Thread.sleep(WAIT_BETWEEN_NAV_MS)
+            screen = inspect()
+            if (screen.packageName != PACKAGE) return null
+
+            onProgress("أفتح «تفاصيل الماسات» للقراءة فقط.")
+            if (!onMain { YaahlanUiBridge.clickLabel(it, "تفاصيل الماسات") }) return null
+            Thread.sleep(WAIT_BETWEEN_NAV_MS)
+            screen = inspect()
+        }
+
+        if (!isDiamondDetailsScreen(screen) || screen.fields.size != 1) return null
+        if (!onMain { YaahlanUiBridge.setField(it, 0, order.targetUserId) }) return null
+        Thread.sleep(700)
+        screen = inspect()
+        if (screen.packageName != PACKAGE ||
+            screen.fields.getOrNull(0)?.trim() != order.targetUserId) return null
+
+        var verified = extractVerifiedHistoryTimestamp(screen, order, transferStartedAt)
+        if (verified != null) return verified
+
+        // Search controls are read-only. Never click a generic confirmation/action button here.
+        val searchLabels = listOf("بحث", "استعلام", "Search", "查询", "搜索", "عرض")
+        for (label in searchLabels) {
+            val visible = screen.texts.any { YaahlanUiBridge.matchesLabel(it, label) } ||
+                screen.elements.any {
+                    YaahlanUiBridge.matchesLabel(it.text, label) ||
+                        YaahlanUiBridge.matchesLabel(it.description, label)
+                }
+            if (visible && onMain { YaahlanUiBridge.clickLabel(it, label) }) {
+                onProgress("تم البحث عن معرّف المستلم داخل سجل الماسات.")
+                break
+            }
+        }
+
+        val deadline = SystemClock.elapsedRealtime() + 15_000L
+        while (SystemClock.elapsedRealtime() < deadline) {
+            Thread.sleep(500)
+            screen = inspect()
+            if (screen.packageName != PACKAGE) return null
+            verified = extractVerifiedHistoryTimestamp(screen, order, transferStartedAt)
+            if (verified != null) return verified
+        }
+        return null
+    }
+
+    private fun isDiamondDetailsScreen(snapshot: AgentUiSnapshot): Boolean {
+        if (snapshot.packageName != PACKAGE) return false
+        val allText = snapshot.texts + snapshot.elements.flatMap { listOf(it.text, it.description) }
+        val hasTitle = allText.any {
+            normalizeProofText(it).contains(normalizeProofText("تفاصيل الماسات"))
+        }
+        val hasUserIdHint = allText.any {
+            YaahlanUiBridge.matchesLabel(it, "يرجى إدخال معرف المستخدم")
+        }
+        return hasTitle && hasUserIdHint && snapshot.fields.isNotEmpty()
+    }
+
+    private fun extractVerifiedHistoryTimestamp(
+        snapshot: AgentUiSnapshot,
+        order: PendingPhoneOrder,
+        transferStartedAt: Long
+    ): String? {
+        if (snapshot.packageName != PACKAGE) return null
+        // Exclude the EditText containing the search query; the ID must be present in a result row.
+        val recordTexts = snapshot.elements
+            .filterNot { it.className.contains("EditText", ignoreCase = true) }
+            .flatMap { listOf(it.text, it.description) }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+        val idIndex = recordTexts.indexOfFirst { containsExactHistoryId(it, order.targetUserId) }
+        if (idIndex < 0) return null
+
+        val rowWindow = recordTexts.drop((idIndex - 3).coerceAtLeast(0)).take(12)
+        val joined = normalizeDateDigits(rowWindow.joinToString(" "))
+        val timestamp = historyDateTimePattern.find(joined)?.value ?: return null
+        if (!isRecentHistoryTimestamp(timestamp, transferStartedAt)) return null
+        if (!historyAmountMatches(rowWindow, order)) return null
+        return timestamp
+    }
+
+    private fun historyAmountMatches(
+        rowTexts: List<String>,
+        order: PendingPhoneOrder
+    ): Boolean {
+        val id = normalizeDateDigits(order.targetUserId)
+        val amountLabels = listOf(
+            "الماس", "الماسات", "ماسة", "المسحوب", "سحب",
+            "withdraw", "diamond", "quantity", "amount"
+        ).map(::normalizeProofText)
+        val amountPattern = Regex("[−-]?[0-9٠-٩][0-9٠-٩,٬.٫]*")
+        val timeOnlyPattern = Regex("""\d{1,2}:\d{2}:\d{2}""")
+        val dateOnlyPattern = Regex("""\d{4}[-/.]\d{1,2}[-/.]\d{1,2}""")
+
+        for (index in rowTexts.indices) {
+            val raw = rowTexts[index]
+            val normalized = normalizeProofText(raw)
+            val hasAmountLabel = amountLabels.any { normalized.contains(it) }
+            val nearbyStart = (index - 2).coerceAtLeast(0)
+            val nearbyEnd = (index + 3).coerceAtMost(rowTexts.size)
+            val nearby = rowTexts.subList(nearbyStart, nearbyEnd)
+            val hasAmountLabelNear = nearby.any { nearbyText ->
+                val nearbyNormalized = normalizeProofText(nearbyText)
+                amountLabels.any { nearbyNormalized.contains(it) }
+            }
+            val hasIdNear = nearby.any { containsExactHistoryId(it, order.targetUserId) }
+            val hasId = containsExactHistoryId(raw, order.targetUserId)
+            val withoutFullTimestamp = historyDateTimePattern.replace(normalizeDateDigits(raw), " ")
+            val withoutId = withoutFullTimestamp.replace(
+                Regex("(?<![A-Za-z0-9._-])" + Regex.escape(id) + "(?![A-Za-z0-9._-])"),
+                " "
+            )
+            val isDateOrTimeOnly = dateOnlyPattern.containsMatchIn(withoutId) ||
+                timeOnlyPattern.containsMatchIn(withoutId)
+            if (!isDateOrTimeOnly) {
+                for (match in amountPattern.findAll(withoutId)) {
+                    val amount = parseHistoryAmount(match.value) ?: continue
+                    val explicitDebit = match.value.startsWith("-") || match.value.startsWith("−")
+                    if (amount == order.diamonds &&
+                        (hasAmountLabelNear || hasIdNear || hasAmountLabel || hasId || explicitDebit)) {
+                        return true
+                    }
+                }
+            }
+
+            if (hasAmountLabel) {
+                for (next in rowTexts.drop(index + 1).take(3)) {
+                    val normalizedNext = normalizeDateDigits(next)
+                    if (historyDateTimePattern.containsMatchIn(normalizedNext) ||
+                        dateOnlyPattern.containsMatchIn(normalizedNext) ||
+                        timeOnlyPattern.containsMatchIn(normalizedNext)) continue
+                    val nextWithoutId = normalizedNext.replace(
+                        Regex("(?<![A-Za-z0-9._-])" + Regex.escape(id) + "(?![A-Za-z0-9._-])"),
+                        " "
+                    )
+                    val amount = amountPattern.find(nextWithoutId)?.value
+                        ?.let(::parseHistoryAmount)
+                    if (amount == order.diamonds) return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun containsExactHistoryId(text: String, targetUserId: String): Boolean {
+        val normalizedText = normalizeDateDigits(text).lowercase(Locale.ROOT)
+        val normalizedId = normalizeDateDigits(targetUserId).lowercase(Locale.ROOT)
+        if (normalizedId.isBlank()) return false
+        val pattern = Regex(
+            "(?<![A-Za-z0-9._-])" + Regex.escape(normalizedId) + "(?![A-Za-z0-9._-])",
+            RegexOption.IGNORE_CASE
+        )
+        return pattern.containsMatchIn(normalizedText)
+    }
+
+    private fun parseHistoryAmount(raw: String): Long? {
+        val value = normalizeDateDigits(raw.trim().removePrefix("-").removePrefix("−").removePrefix("+"))
+        val groups = value.split(Regex("[.,٬٫]"))
+        if (groups.size > 1 && groups.drop(1).any { it.length != 3 }) return null
+        val digits = value.filter { it in '0'..'9' }
+        return digits.toLongOrNull()
+    }
+
+    private fun normalizeDateDigits(value: String): String = value.map { c ->
+        if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
+    }.joinToString("")
+
+    private fun isRecentHistoryTimestamp(timestamp: String, referenceTime: Long): Boolean {
+        val normalized = normalizeDateDigits(timestamp)
+            .replace('T', ' ')
+            .replace(',', ' ')
+            .replace(Regex(" +"), " ")
+            .trim()
+        val patterns = listOf(
+            "yyyy-MM-dd HH:mm:ss", "yyyy/MM/dd HH:mm:ss",
+            "dd-MM-yyyy HH:mm:ss", "dd/MM/yyyy HH:mm:ss",
+            "dd.MM.yyyy HH:mm:ss", "MM/dd/yyyy HH:mm:ss"
+        )
+        val zones = listOf(TimeZone.getDefault(), TimeZone.getTimeZone("UTC"))
+        for (zone in zones) {
+            for (pattern in patterns) {
+                val parser = SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                    timeZone = zone
+                }
+                val parsed = try { parser.parse(normalized) } catch (_: Exception) { null } ?: continue
+                if (kotlin.math.abs(parsed.time - referenceTime) <= 15 * 60 * 1000L) return true
+            }
+        }
+        return false
+    }
+
+    private fun captureProof(order: PendingPhoneOrder, expectedTimestamp: String): ByteArray? {
         val service = YaahlanAccessibilityService.activeInstance ?: return null
         val result = java.util.concurrent.atomic.AtomicReference<ByteArray?>(null)
         val error = java.util.concurrent.atomic.AtomicReference<String?>(null)
@@ -327,9 +633,9 @@ object PhoneOrderExecutionCoordinator {
                 latch.countDown()
             }
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                service.captureSuccessfulTransferProof(order.targetUserId, order.diamonds, true, callback)
+                service.captureSuccessfulTransferProof(order.targetUserId, order.diamonds, true, expectedTimestamp, callback)
             } else {
-                service.captureSuccessfulTransferProofLegacy(order.targetUserId, order.diamonds, true, callback)
+                service.captureSuccessfulTransferProofLegacy(order.targetUserId, order.diamonds, true, expectedTimestamp, callback)
             }
         }
         if (!latch.await(20, TimeUnit.SECONDS)) return null

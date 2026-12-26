@@ -43,11 +43,13 @@ object YaahlanUiBridge {
         val packageName = root.packageName?.toString()
         try { collect(root, texts, fields, elements, 0) } finally { root.recycle() }
         val balance = parseBalance(texts)
+        val normalizedTexts = texts.map(::normalizeArabicLabel)
         val ready = packageName == PACKAGE &&
-            texts.any { it.trim() == "معرّف التحويل" } &&
-            texts.any { it.trim() == "عدد الماسات" } &&
-            texts.any { it.trim() == "تحويل" } &&
-            texts.any { it.trim() == "رصيد حساب التاجر" } &&
+            normalizedTexts.any { it.contains("معرفالتحويل") } &&
+            normalizedTexts.any { it.contains("عددالماسات") } &&
+            normalizedTexts.any { it.contains("الحصولعلىالاسمالمستعار") } &&
+            normalizedTexts.any { it == "تحويل" || it.startsWith("تحويل") } &&
+            normalizedTexts.any { it.contains("رصيدحسابالتاجر") } &&
             fields.size == 2 && balance != null
         return AgentUiSnapshot(packageName, texts, fields, balance, ready, elements)
     }
@@ -74,8 +76,7 @@ object YaahlanUiBridge {
         val y = ((bounds.top + bounds.bottom) / 2f * height).coerceIn(1f, (height - 2).toFloat())
         val path = Path().apply { moveTo(x, y) }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 80))
-            .build()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 80)).build()
         return service.dispatchGesture(gesture, null, null)
     }
 
@@ -98,7 +99,10 @@ object YaahlanUiBridge {
                         fields: MutableList<String>, elements: MutableList<AgentUiElement>, depth: Int) {
         if (depth > MAX_DEPTH || texts.size > MAX_NODES) return
         val text = node.text?.toString()?.trim().orEmpty()
-        val description = node.contentDescription?.toString()?.trim().orEmpty()
+        val hint = if (android.os.Build.VERSION.SDK_INT >= 26)
+            node.hintText?.toString()?.trim().orEmpty() else ""
+        val description = listOf(node.contentDescription?.toString()?.trim().orEmpty(), hint)
+            .filter { it.isNotEmpty() }.joinToString(" ")
         if (text.isNotEmpty()) texts.add(text)
         if (description.isNotEmpty() && description != text) texts.add(description)
         if (node.className?.toString() == "android.widget.EditText") fields.add(text)
@@ -165,7 +169,8 @@ object YaahlanUiBridge {
         return false
     }
 
-    // Normalize Arabic spelling variants without fuzzy-matching unrelated labels.
+    // Normalize Arabic presentation variants so labels such as أنا / انا / أَنا
+    // resolve to the same navigation target without fuzzy matching unrelated words.
     private fun normalizeArabicLabel(value: String): String = value
         .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
         .replace("ـ", "")
@@ -175,15 +180,20 @@ object YaahlanUiBridge {
         .trim()
 
     private fun parseBalance(texts: List<String>): Long? {
-        val label = texts.indexOfFirst { it.trim() == "رصيد حساب التاجر" }
+        val label = texts.indexOfFirst {
+            normalizeArabicLabel(it).contains(normalizeArabicLabel("رصيد حساب التاجر"))
+        }
         if (label < 0) return null
-        for (raw in texts.drop(label + 1).take(7)) {
-            val normalized = raw.map { c ->
+        val candidates = listOf(texts[label]) + texts.drop(label + 1).take(7)
+        for (raw in candidates) {
+            val match = Regex("[0-9٠-٩][0-9٠-٩.,٬٫]*").find(raw) ?: continue
+            val mapped = match.value.map { c ->
                 if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
-            }.joinToString("").replace(",", "").replace("٬", "").replace(" ", "")
-            if (normalized.isNotEmpty() && normalized.all { it in '0'..'9' }) {
-                return normalized.toLongOrNull()
-            }
+            }.joinToString("")
+            val groups = mapped.split(Regex("[.,٬٫]"))
+            if (groups.size > 1 && groups.drop(1).any { it.length != 3 }) continue
+            val digits = mapped.filter { it in '0'..'9' }
+            if (digits.isNotEmpty()) return digits.toLongOrNull()
         }
         return null
     }

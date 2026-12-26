@@ -226,14 +226,32 @@ object VideoLearningArchive {
                             val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
                                 ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                             if (bitmap != null) {
-                                sampled++
+                                var softwareBitmap: Bitmap? = null
                                 val labels = try {
-                                    recognizer!!.setImage(bitmap)
+                                    // Some Android decoders return HARDWARE/immutable bitmaps that
+                                    // Tesseract's native Leptonica reader cannot consume.
+                                    softwareBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
+                                        bitmap
+                                    } else {
+                                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                            ?: throw IllegalStateException("تعذر تحويل إطار الفيديو إلى صورة ARGB_8888 قابلة للقراءة")
+                                    }
+                                    require(softwareBitmap!!.width > 0 && softwareBitmap!!.height > 0) {
+                                        "الإطار المستخرج أبعاده غير صالحة"
+                                    }
+                                    sampled++
+                                    recognizer!!.setImage(softwareBitmap)
                                     recognizer!!.getUTF8Text().orEmpty()
                                         .lineSequence().map { it.trim() }
                                         .filter { it.isNotBlank() }.toList()
+                                } catch (frameError: Exception) {
+                                    throw IllegalStateException(
+                                        "فشل تحليل الإطار عند ${timeUs / 1000L}ms: ${frameError.message ?: frameError.javaClass.simpleName}",
+                                        frameError
+                                    )
                                 } finally {
-                                    recognizer!!.clear()
+                                    try { recognizer!!.clear() } catch (_: Exception) { }
+                                    if (softwareBitmap != null && softwareBitmap !== bitmap) softwareBitmap!!.recycle()
                                     bitmap.recycle()
                                 }
                                 val signature = labels.distinct().sorted().joinToString("|")

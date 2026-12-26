@@ -10,8 +10,8 @@ android {
         minSdk = 26
         targetSdk = 35
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
-        versionCode = 19
-        versionName = "0.5.14"
+        versionCode = 20
+        versionName = "0.5.15"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

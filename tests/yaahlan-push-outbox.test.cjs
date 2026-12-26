@@ -173,6 +173,31 @@ test("no registered devices leaves the event pending for a later retry", async (
   assert.equal(h.records.get(id).pendingTokenIds, null);
 });
 
+test("malformed device registrations are removed instead of silently counted as delivered", async () => {
+  const h = harness({
+    tokens: [
+      tokenRecord("device-valid", token("v")),
+      tokenRecord("device-malformed", "too-short")
+    ]
+  });
+  const id = eventDocumentId("order-5", "completed");
+  h.records.set(id, {
+    orderId: "order-5", uid: "user-1", title: "ابن العرب ستور",
+    body: "تم الشحن بنجاح", kind: "order", status: "pending",
+    pendingTokenIds: null, attemptCount: 0, nextAttemptAt: h.timestamp(1_000_000)
+  });
+  const ref = {
+    id,
+    async get() { return { exists: true, data: () => ({ ...h.records.get(id) }) }; },
+    async update(patch) { Object.assign(h.records.get(id), patch); }
+  };
+  const result = await h.worker.processOne(ref);
+  assert.equal(result.sent, 1);
+  assert.equal(h.records.get(id).status, "sent");
+  assert.deepEqual(h.deletedTokens, ["device-malformed"]);
+  assert.deepEqual(h.sent, [[token("v")]]);
+});
+
 test("expired processing lease is reclaimed and the event is retried", async () => {
   const h = harness();
   const id = eventDocumentId("order-4", "completed");

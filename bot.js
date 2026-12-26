@@ -4077,7 +4077,7 @@ const createYaahlanPhoneOrder = createYaahlanPhoneOrderHandler({
   convertWalletCurrencyAmount, sendEventNotification, escapeHtml
 });
 registerYaahlanPhoneAgentRoutes(app, {
-  db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer,
+  db, admin, planOrderSettlement, istanbulDayKey, requireStoreCustomer,
   enqueueYaahlanPushInTransaction: yaahlanPushOutbox.enqueueInTransaction
 });
 

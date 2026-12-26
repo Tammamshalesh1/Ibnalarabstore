@@ -444,6 +444,15 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const resultBody = await resultResponse.json();
     assert.equal(resultResponse.status, 200, "Phone agent settlement failed: " + JSON.stringify(resultBody));
     assert.equal(resultBody.status, "completed");
+    const completedPushId = createHash("sha256").update("yaahlan-phone-order:" + yaahlanRequestId + ":completed").digest("hex");
+    const completedPushRef = testDb.collection("yaahlanPushOutbox").doc(completedPushId);
+    const completedPush = await completedPushRef.get();
+    assert.equal(completedPush.exists, true, "Successful phone settlement must enqueue its push in the same Firestore transaction.");
+    assert.equal(completedPush.get("status"), "pending");
+    assert.equal(completedPush.get("uid"), yaahlanCustomer.uid);
+    assert.equal(completedPush.get("orderId"), yaahlanRequestId);
+    assert.equal(completedPush.get("title"), "ابن العرب ستور");
+    assert.equal(completedPush.get("body"), "تم الشحن بنجاح");
     const [completedOrder, completedQueue, completedWallet] = await Promise.all([
       yaahlanOrderRef.get(), yaahlanQueueRef.get(), yaahlanWalletRef.get()
     ]);
@@ -487,6 +496,8 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const duplicateResultBody = await duplicateResultResponse.json();
     assert.equal(duplicateResultResponse.status, 200);
     assert.equal(duplicateResultBody.duplicate, true);
+    assert.equal((await testDb.collection("yaahlanPushOutbox").where("orderId", "==", yaahlanRequestId).get()).size, 1,
+      "A duplicate completion callback must not enqueue a second push event.");
     assert.equal((await yaahlanWalletRef.get()).get("balances.TRY"), 893.894, "A repeated phone result must never debit the wallet twice.");
 
     const maxCustomer = await createAuthToken();
@@ -568,6 +579,8 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(uncertainOrder.get("reservationStatus"), "held");
     assert.equal(uncertainOrder.get("phoneExecutionStatus"), "uncertain");
     assert.equal(uncertainQueue.get("status"), "uncertain");
+    assert.equal((await testDb.collection("yaahlanPushOutbox").where("orderId", "==", uncertainRequestId).get()).size, 0,
+      "An uncertain phone result must not send a success or rejection push.");
     assert.equal(uncertainWallet.get("balances.TRY"), 500);
     assert.equal(uncertainWallet.get("reservedBalances.TRY"), 106);
 
@@ -604,6 +617,12 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(rejectedOrder.get("reservationStatus"), "released");
     assert.equal(rejectedOrder.get("phoneCustomerReply"), "تعذر الشحن، تحقق من الآيدي الصحيح.");
     assert.equal(rejectedOrder.get("phoneProofAvailable"), false);
+    const rejectedPushId = createHash("sha256").update("yaahlan-phone-order:" + rejectedRequestId + ":rejected").digest("hex");
+    const rejectedPush = await testDb.collection("yaahlanPushOutbox").doc(rejectedPushId).get();
+    assert.equal(rejectedPush.exists, true, "Explicit invalid-ID rejection must enqueue its customer push atomically.");
+    assert.equal(rejectedPush.get("status"), "pending");
+    assert.equal(rejectedPush.get("uid"), rejectedCustomer.uid);
+    assert.equal(rejectedPush.get("body"), "تعذر الشحن، تحقق من الآيدي الصحيح.");
     assert.equal(rejectedQueue.get("status"), "rejected");
     assert.equal(rejectedWallet.get("balances.TRY"), 500, "Wrong-ID rejection must not debit the customer.");
     assert.equal(rejectedWallet.get("reservedBalances.TRY"), 0, "Wrong-ID rejection must release the reservation.");

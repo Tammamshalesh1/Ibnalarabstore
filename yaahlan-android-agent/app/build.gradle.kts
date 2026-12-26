@@ -9,8 +9,8 @@ android {
         applicationId = "net.ibnalarabstore.yaahlanagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.5.11"
+        versionCode = 17
+        versionName = "0.5.12"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

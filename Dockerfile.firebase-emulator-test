@@ -1,18 +1,17 @@
-FROM node:24-bookworm-slim
+FROM node:24-alpine3.23
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends openjdk-17-jre-headless \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache openjdk25-jre-headless
 
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY . .
 
-RUN npx --yes firebase-tools@latest emulators:exec \
-    --only auth,firestore \
-    --project demo-ibnalarabstore-http \
-    --config platform/firebase.json \
-    "node --test tests/order-http.integration.test.js"
+RUN java -version \
+    && npx --yes firebase-tools@latest emulators:exec \
+      --only auth,firestore \
+      --project demo-ibnalarabstore-http \
+      --config platform/firebase.json \
+      "node --test tests/order-http.integration.test.js"
 
 CMD ["node", "-e", "require('node:http').createServer((req,res)=>{res.statusCode=req.url==='/health'?200:404;res.end(req.url==='/health'?'ok':'not found')}).listen(Number(process.env.PORT)||10000,'0.0.0.0')"]

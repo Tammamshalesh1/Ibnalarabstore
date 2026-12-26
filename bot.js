@@ -230,19 +230,50 @@ const photoGatewayRateLimits = new Map();
 // Temporary, one-time screenshot links for visual troubleshooting.
 // Images remain in process memory for at most 10 minutes and are deleted on first read.
 const pendingTelegramScreenshots = new Map();
-app.get("/api/telegram/screenshot/:token", (req, res) => {
+function getPendingTelegramScreenshot(req, res) {
   const key = String(req.params.token || "");
   const entry = pendingTelegramScreenshots.get(key);
-  if (!entry) return res.status(404).type("text").send("Screenshot link expired or already used.");
-  pendingTelegramScreenshots.delete(key);
-  clearTimeout(entry.timer);
+  if (!entry) return null;
   res.set({
     "Cache-Control": "no-store, private, max-age=0",
     "Pragma": "no-cache",
     "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
     "Content-Disposition": "inline; filename=yaahlan-agent-screen"
   });
+  return entry;
+}
+
+// Keep the short-lived token readable for repeated GET/HEAD requests. Browser
+// previews and security scanners may request a URL before the actual image view;
+// consuming the token on the first request made legitimate review unreliable.
+app.head("/api/telegram/screenshot/:token", (req, res) => {
+  const entry = getPendingTelegramScreenshot(req, res);
+  if (!entry) return res.status(404).end();
+  return res.status(200).type(entry.contentType).end();
+});
+app.get("/api/telegram/screenshot/:token", (req, res) => {
+  const entry = getPendingTelegramScreenshot(req, res);
+  if (!entry) return res.status(404).type("text").send("Screenshot link expired.");
   return res.status(200).type(entry.contentType).send(entry.buffer);
+});
+
+// A simple HTML wrapper gives browser-based reviewers a normal page containing
+// the screenshot, while the underlying image URL remains directly accessible.
+app.get("/api/telegram/screenshot-view/:token", (req, res) => {
+  const entry = getPendingTelegramScreenshot(req, res);
+  if (!entry) return res.status(404).type("text").send("Screenshot link expired.");
+  const imageUrl = "/api/telegram/screenshot/" + encodeURIComponent(String(req.params.token || ""));
+  res.set({
+    "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
+    "Content-Type": "text/html; charset=utf-8"
+  });
+  return res.status(200).send(
+    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Yaahlan Agent Screenshot</title></head>" +
+    "<body style=\"margin:0;background:#111;display:grid;place-items:center;min-height:100vh\">" +
+    "<img src=\"" + imageUrl + "\" alt=\"Yaahlan Agent screenshot\" style=\"max-width:100%;max-height:100vh;object-fit:contain\">" +
+    "</body></html>"
+  );
 });
 function verifyPhotoGatewayToken(req, res, next) {
   const configuredSecret = String(process.env.TELEGRAM_PHOTO_GATEWAY_TOKEN || "");
@@ -3161,8 +3192,8 @@ if (bot) {
         pendingTelegramScreenshots.set(screenshotToken, { buffer: media.buffer, contentType: media.contentType, timer });
         const baseUrl = String(process.env.RENDER_EXTERNAL_URL || "https://ibnalarabstore-telegram.onrender.com").replace(/\/+$/, "");
         return ctx.reply(
-          "وصلت لقطة الشاشة. هذا رابط مؤقت خاص، صالح لمدة 10 دقائق ولفتح واحد فقط:\n" +
-          baseUrl + "/api/telegram/screenshot/" + screenshotToken
+          "وصلت لقطة الشاشة. هذا رابط مؤقت خاص، صالح لمدة 10 دقائق ويمكن فتحه أكثر من مرة أثناء المراجعة:\n" +
+          baseUrl + "/api/telegram/screenshot-view/" + screenshotToken
         );
       } catch (err) {
         console.warn("Telegram screenshot intake failed:", err.code || err.name || "Error");

@@ -3050,6 +3050,7 @@ if (bot) {
   });
 
 
+  const pendingTelegramScreenshotChats = new Set();
   const pendingFacebookPhotoAlbums = new Map();
   const pendingFacebookVideos = new Map();
   const pendingFacebookPhotos = new Map();
@@ -3178,7 +3179,10 @@ if (bot) {
     // Send a photo with caption /screen to create a short-lived, one-time review link.
     // Normal photo messages keep their existing Facebook publishing behavior.
     const screenshotCommand = String(ctx.message.caption || "").trim();
-    if (/^\/(?:screen|screenshot)(?:@\w+)?(?:\s|$)/i.test(screenshotCommand)) {
+    const isScreenshotRequest = pendingTelegramScreenshotChats.has(String(ctx.chat.id)) ||
+      /^\/(?:screen|screenshot)(?:@\w+)?(?:\s|$)/i.test(screenshotCommand);
+    if (isScreenshotRequest) {
+      pendingTelegramScreenshotChats.delete(String(ctx.chat.id));
       try {
         const sizes = Array.isArray(ctx.message.photo) ? ctx.message.photo : [];
         const largest = sizes[sizes.length - 1];
@@ -3387,9 +3391,31 @@ if (bot) {
     }
   });
 
+  bot.hears("📸 إرسال لقطة شاشة للمراجعة", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    pendingTelegramScreenshotChats.add(String(ctx.chat.id));
+    await ctx.reply("تمام. أرسل الآن لقطة الشاشة كصورة، بدون كتابة أي أمر.\nاضغط «❌ إلغاء» إذا أردت التراجع.");
+  });
+  bot.hears("❌ إلغاء", async (ctx) => {
+    if (!(await requireAdminChat(ctx))) return;
+    pendingTelegramScreenshotChats.delete(String(ctx.chat.id));
+    await ctx.reply("تم إلغاء استقبال لقطة الشاشة.");
+  });
+
   bot.start(async (ctx) => {
     await ctx.reply("أهلاً بك في بوت إشعارات ابن العرب ستور.");
-    await ctx.reply("رقم المحادثة الخاص بك (Chat ID): " + ctx.chat.id + "\nأضِفه في إعدادات الخدمة ضمن TELEGRAM_CHAT_ID لتصلك إشعارات الإيداع وطلبات الشحن.");
+    const isAdmin = ctx.chat?.type === "private" && chatId && String(ctx.chat.id) === String(chatId);
+    const extra = isAdmin ? {
+      reply_markup: {
+        keyboard: [
+          [{ text: "📸 إرسال لقطة شاشة للمراجعة" }],
+          [{ text: "❌ إلغاء" }]
+        ],
+        resize_keyboard: true,
+        is_persistent: true
+      }
+    } : {};
+    await ctx.reply("رقم المحادثة الخاص بك (Chat ID): " + ctx.chat.id + "\nأضِفه في إعدادات الخدمة ضمن TELEGRAM_CHAT_ID لتصلك إشعارات الإيداع وطلبات الشحن.", extra);
   });
   bot.command("id", async (ctx) => ctx.reply("Chat ID: " + ctx.chat.id));
   bot.help(async (ctx) => ctx.reply("أرسل /id لمعرفة رقم المحادثة. هذا البوت مخصص لإشعارات إدارة ابن العرب ستور."));

@@ -150,9 +150,18 @@ function createYaahlanPushOutbox({ db, admin, logger = console, now = () => Date
 
   async function runOnce() {
     if (!db) return { skipped: true };
+    const dueAt = admin.firestore.Timestamp.fromMillis(now());
     const [pending, processing] = await Promise.all([
-      db.collection("yaahlanPushOutbox").where("status", "==", "pending").limit(MAX_BATCH).get(),
-      db.collection("yaahlanPushOutbox").where("status", "==", "processing").limit(MAX_BATCH).get()
+      db.collection("yaahlanPushOutbox")
+        .where("status", "==", "pending")
+        .where("nextAttemptAt", "<=", dueAt)
+        .orderBy("nextAttemptAt", "asc")
+        .limit(MAX_BATCH).get(),
+      db.collection("yaahlanPushOutbox")
+        .where("status", "==", "processing")
+        .where("leaseUntil", "<=", dueAt)
+        .orderBy("leaseUntil", "asc")
+        .limit(MAX_BATCH).get()
     ]);
     const docs = [...pending.docs, ...processing.docs];
     const results = [];

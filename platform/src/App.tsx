@@ -2121,7 +2121,13 @@ export default function App() {
         if (status === "completed" || status === "rejected") {
           const wallet = walletSnap?.exists() ? walletSnap.data() : {};
           const manualUnknownDecision = order.fulfillment === "api" && order.supplierStatus === "unknown";
-          const settlement = planOrderSettlement(order as any, wallet as any, status as "completed" | "rejected");
+          const manualUnknownRejection = manualUnknownDecision && status === "rejected";
+          if (manualUnknownRejection && o.supplierStatus !== "unknown") {
+            throw new Error("تغيرت نتيجة المورد منذ فتح الطلب. أعد فتح الطلب وتحقق من النتيجة قبل الرفض اليدوي.");
+          }
+          const settlement = planOrderSettlement(order as any, wallet as any, status as "completed" | "rejected", {
+            allowUnknownApiRejection: manualUnknownRejection
+          });
           if (settlement.walletPatch) {
             tx.update(walletRef, { ...settlement.walletPatch, updatedAt: serverTimestamp() });
           }

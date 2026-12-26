@@ -12,10 +12,10 @@ object LocalUiLearningStore {
     private const val PREFS = "yaahlan_local_ui_learning"
     private const val MAX_SNAPSHOT_AGE_MS = 120_000L
 
-    private val navigationOnlyLabels = setOf("أنا", "محفظتي", "المساعد")
+    private val navigationOnlyLabels = setOf("أنا", "المحفظة", "المساعد")
 
     private val safeLabels = setOf(
-        "أنا", "محفظتي", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
+        "أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
         "تخطي", "شراء", "عرض", "إلغاء", "إغلاق", "موافق", "تم", "التالي",
         "رجوع", "رصيد", "مهمة", "مكافأة", "يومية", "السبت", "الأحد",
         "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "إكمال",
@@ -39,7 +39,12 @@ object LocalUiLearningStore {
     private val keysByMarker = mutableMapOf<String, MutableSet<String>>()
 
     @Synchronized
-    fun observe(context: Context, visibleLabels: List<String>, allowRapidUpdates: Boolean = false) {
+    fun observe(
+        context: Context,
+        visibleLabels: List<String>,
+        allowRapidUpdates: Boolean = false,
+        fromVideo: Boolean = false
+    ) {
         val markers = sanitize(visibleLabels)
         if (markers.isEmpty()) return
         val now = SystemClock.elapsedRealtime()
@@ -58,11 +63,30 @@ object LocalUiLearningStore {
         if (!record.has("markers")) record.put("markers", JSONArray(markers))
         addObservedVariant(record, markers)
         record.put("observations", observations)
+        if (fromVideo) record.put("videoObserved", true)
         if (!record.optBoolean("userConfirmed", false)) {
             record.put("confidence", min(0.90, 0.35 + observations * 0.05))
         }
         prefs.edit().putString(key, record.toString()).apply()
         if (record.optBoolean("userConfirmed", false)) refreshIndexedRecord(key, record)
+    }
+
+    @Synchronized
+    fun matchesVideoObservedPattern(context: Context, visibleLabels: List<String>): Boolean {
+        val current = sanitize(visibleLabels).toSet()
+        if (current.size < 2) return false
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        for (key in prefs.all.keys) {
+            if (!key.matches(Regex("[a-f0-9]{64}"))) continue
+            val record = readRecord(prefs.getString(key, null))
+            if (!record.optBoolean("videoObserved", false)) continue
+            val savedArray = record.optJSONArray("markers") ?: continue
+            val saved = sanitize((0 until savedArray.length()).map { savedArray.optString(it) }).toSet()
+            val overlap = current.intersect(saved).size
+            val denominator = min(current.size, saved.size)
+            if (denominator >= 2 && overlap >= 2 && overlap.toDouble() / denominator >= 0.75) return true
+        }
+        return false
     }
 
     @Synchronized
@@ -264,7 +288,13 @@ object LocalUiLearningStore {
     }
 
     private fun sanitize(labels: List<String>): List<String> =
-        labels.map { it.trim().replace(Regex("\\s+"), " ") }
+        labels.map { raw ->
+            raw.trim()
+                .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+                .replace("ـ", "")
+                .replace(Regex("\\s+"), " ")
+                .let { if (it == "\\u0645\\u062D\\u0641\\u0638\\u062A\\u064A") "المحفظة" else it }
+        }
             .filter { it in safeLabels }
             .distinct()
             .sorted()
@@ -275,8 +305,32 @@ object LocalUiLearningStore {
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
-    private fun readRecord(raw: String?): JSONObject =
-        try { if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw) }
-        catch (_: Exception) { JSONObject() }
+    private fun readRecord(raw: String?): JSONObject {
+        val record = try { if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw) }
+            catch (_: Exception) { JSONObject() }
+        fun normalizeArray(key: String) {
+            val source = record.optJSONArray(key) ?: return
+            val normalized = JSONArray()
+            for (i in 0 until source.length()) {
+                val value = source.optString(i).let { if (it == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else it }
+                if (value.isNotBlank() && (0 until normalized.length()).none { normalized.optString(it) == value }) normalized.put(value)
+            }
+            record.put(key, normalized)
+        }
+        normalizeArray("markers")
+        val variants = record.optJSONArray("observedVariants")
+        if (variants != null) {
+            for (i in 0 until variants.length()) {
+                val variant = variants.optJSONArray(i) ?: continue
+                val normalized = JSONArray()
+                for (j in 0 until variant.length()) {
+                    val value = variant.optString(j).let { if (it == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else it }
+                    if (value.isNotBlank() && (0 until normalized.length()).none { normalized.optString(it) == value }) normalized.put(value)
+                }
+                variants.put(i, normalized)
+            }
+        }
+        return record
+    }
 }
 

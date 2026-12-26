@@ -82,7 +82,7 @@ object HybridUiUnderstanding {
             return UiUnderstandingResult("assistant", .90, "مؤشرات صفحة المساعد ظاهرة.")
         }
 
-        if (has("محفظتي", "المحفظة") &&
+        if (has("\u0645\u062D\u0641\u0638\u062A\u064A", "المحفظة") &&
             has("الرصيد", "شحن", "سجل المعاملات", "المعاملات", "المساعد")
         ) {
             return UiUnderstandingResult("wallet", .93, "مؤشرات صفحة المحفظة ظاهرة.")

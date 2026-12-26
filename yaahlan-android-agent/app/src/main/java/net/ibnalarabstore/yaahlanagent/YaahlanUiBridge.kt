@@ -176,6 +176,7 @@ object YaahlanUiBridge {
         .replace("ـ", "")
         .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا')
         .replace('ى', 'ي')
+        .replace("\u0645\u062D\u0641\u0638\u062A\u064A", "المحفظة")
         .replace(Regex("\\s+"), "")
         .trim()
 

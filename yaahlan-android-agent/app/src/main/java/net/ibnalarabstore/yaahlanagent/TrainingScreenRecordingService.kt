@@ -29,10 +29,19 @@ class TrainingScreenRecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            finishRecording()
+            if (recorder == null) {
+                getSharedPreferences("training_recording", MODE_PRIVATE).edit()
+                    .putString("state", "not_recording").putString("last_error", "لا يوجد تسجيل نشط لإيقافه").apply()
+            } else {
+                finishRecording()
+            }
             stopSelf()
             return START_NOT_STICKY
         }
+        if (recorder != null) return START_NOT_STICKY
+        finishing = false
+        getSharedPreferences("training_recording", MODE_PRIVATE).edit()
+            .putString("state", "starting").putString("last_error", "").apply()
         startRecordingNotification()
         try {
             val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
@@ -73,8 +82,12 @@ class TrainingScreenRecordingService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, mediaRecorder.surface, null, null
             )
             mediaRecorder.start()
+            getSharedPreferences("training_recording", MODE_PRIVATE).edit()
+                .putString("state", "recording").putLong("started_at", System.currentTimeMillis()).apply()
             return START_NOT_STICKY
         } catch (e: Exception) {
+            getSharedPreferences("training_recording", MODE_PRIVATE).edit()
+                .putString("state", "error").putString("last_error", e.message ?: e.javaClass.simpleName).apply()
             finishRecording()
             stopSelf()
             return START_NOT_STICKY
@@ -107,10 +120,25 @@ class TrainingScreenRecordingService : Service() {
         try { projection?.stop() } catch (_: Exception) { }
         projection = null
         val file = outputFile
+        val prefs = getSharedPreferences("training_recording", MODE_PRIVATE)
         if (file != null && file.exists() && file.length() > 4096L) {
-            try { VideoLearningArchive.registerRecordedFile(this, file) } catch (_: Exception) { }
-            getSharedPreferences("training_recording", MODE_PRIVATE).edit().putString("last_file", file.absolutePath).apply()
-        } else { file?.delete() }
+            try {
+                val recordId = VideoLearningArchive.registerRecordedFile(this, file)
+                prefs.edit().putString("last_file", file.absolutePath)
+                    .putString("last_record_id", recordId).putLong("last_file_bytes", file.length())
+                    .putString("state", "saved").putString("last_error", "").apply()
+            } catch (e: Exception) {
+                prefs.edit().putString("state", "error")
+                    .putString("last_error", e.message ?: e.javaClass.simpleName).apply()
+            }
+        } else {
+            file?.delete()
+            VideoLearningArchive.cancelRecordingSession(this)
+            if (prefs.getString("state", "") != "error") {
+                prefs.edit().putString("state", "error")
+                    .putString("last_error", "التسجيل لم ينتج ملف فيديو صالحاً").apply()
+            }
+        }
         outputFile = null
         stopForeground(STOP_FOREGROUND_REMOVE)
     }

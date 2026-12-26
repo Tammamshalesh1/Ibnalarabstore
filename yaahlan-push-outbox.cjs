@@ -103,8 +103,10 @@ function createYaahlanPushOutbox({ db, admin, logger = console, now = () => Date
         const chunk = tokenDocs.slice(offset, offset + 500);
         const tokens = chunk.map(doc => String(doc.get("token") || "").trim());
         const classified = chunk.map((doc, index) => ({ doc, token: tokens[index] }));
-        const valid = classified.filter(item => item.token.length >= 80 && item.token.length <= 4096);
-        const malformed = classified.filter(item => item.token.length < 80 || item.token.length > 4096);
+        // FCM registration-token length is not a safe local validity test.
+        // Only empty registrations are discarded here; let FCM classify non-empty values.
+        const valid = classified.filter(item => item.token.length > 0);
+        const malformed = classified.filter(item => item.token.length === 0);
         // Never mark an event delivered while silently retaining registrations
         // that were skipped locally and therefore never reached FCM.
         await Promise.all(malformed.map(item => item.doc.ref.delete()));

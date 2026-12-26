@@ -276,12 +276,33 @@ test("supplier accept cannot capture funds if reservation does not match", () =>
   assert.throws(() => planSupplierStatusTransition(order(), wallet(), "accept", "order-500"), /مطابقة الحجز/);
 });
 
-test("administrators cannot override unknown API results; only the supplier decides", () => {
+test("unknown API order rejection requires an explicit manual-review option", () => {
   const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
-  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "completed", { adminOverride: true }), /confirmed supplier acceptance/);
-  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "rejected", { adminOverride: true }), /confirmed supplier rejection/);
-  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "completed"), /confirmed supplier acceptance/);
-  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "rejected"), /confirmed supplier rejection/);
+  const unknownApiOrder = order({ supplierStatus: "unknown" });
+
+  assert.throws(() => planOrderSettlement(unknownApiOrder, reservedWallet, "completed", { allowUnknownApiRejection: true }), /confirmed supplier acceptance/);
+  assert.throws(() => planOrderSettlement(unknownApiOrder, reservedWallet, "rejected"), /confirmed supplier rejection/);
+  assert.throws(() => planOrderSettlement(unknownApiOrder, reservedWallet, "rejected", { adminOverride: true }), /confirmed supplier rejection/);
+
+  const result = planOrderSettlement(unknownApiOrder, reservedWallet, "rejected", { allowUnknownApiRejection: true });
+  assert.equal(result.walletPatch.balances.TRY, 1000);
+  assert.equal(result.walletPatch.reservedBalances.TRY, 0);
+  assert.equal(result.reservationStatus, "released");
+  assert.equal(result.createLedger, false);
+  assert.equal(result.capturedAmount, 0);
+});
+
+test("explicit unknown-result rejection cannot override supplier acceptance or another fulfillment", () => {
+  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "accept" }), reservedWallet, "rejected", { allowUnknownApiRejection: true }), /confirmed supplier rejection/);
+  assert.doesNotThrow(() => planOrderSettlement(order({ fulfillment: "manual", supplierStatus: "unknown" }), reservedWallet, "rejected", { allowUnknownApiRejection: true }));
+});
+
+test("unknown API rejection remains protected against terminal repeats and wallet mismatches", () => {
+  const reservedWallet = { ...wallet(), reservedBalances: { TRY: 120 } };
+  const rejected = planOrderSettlement(order({ supplierStatus: "unknown" }), reservedWallet, "rejected", { allowUnknownApiRejection: true });
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown", status: "rejected", reservationStatus: rejected.reservationStatus }), wallet(), "rejected", { allowUnknownApiRejection: true }), /already terminal/);
+  assert.throws(() => planOrderSettlement(order({ supplierStatus: "unknown" }), wallet(), "rejected", { allowUnknownApiRejection: true }), /مطابقة الحجز/);
 });
 
 test("an unknown exact-match record blocks fallback to another order's known status", () => {

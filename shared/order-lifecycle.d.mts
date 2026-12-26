@@ -15,6 +15,9 @@ export interface OrderLifecycleOrder {
   amount: number;
   reservedAmount?: number;
 }
+export interface OrderSettlementOptions {
+  allowUnknownApiRejection?: boolean;
+}
 export interface OrderSettlementResult {
   walletPatch: {
     balances: Record<string, number>;
@@ -28,5 +31,6 @@ export interface OrderSettlementResult {
 export function planOrderSettlement(
   order: OrderLifecycleOrder,
   wallet: OrderLifecycleWallet | Record<string, unknown>,
-  targetStatus: "completed" | "rejected"
+  targetStatus: "completed" | "rejected",
+  options?: OrderSettlementOptions
 ): OrderSettlementResult;

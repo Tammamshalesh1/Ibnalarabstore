@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-26T09:12:50.401Z",
+  "updatedAt": "2026-12-26T09:17:50.806Z",
   "products": [
     {
       "id": "5421",
@@ -10303,7 +10303,7 @@
       "nameAr": "",
       "category": "Balances Department",
       "imageUrl": "",
-      "supplierPrice": "0.3983035343665",
+      "supplierPrice": "0.41305553308199994",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
@@ -10315,7 +10315,7 @@
         "min": "10000",
         "max": "500000"
       },
-      "customerPrice": 0.3983035343665,
+      "customerPrice": 0.41305553308199994,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "رصيد سوري"
@@ -10462,7 +10462,7 @@
       "nameAr": "",
       "category": "Balances Department",
       "imageUrl": "",
-      "supplierPrice": "0.404104067483",
+      "supplierPrice": "0.4190708957705",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
@@ -10474,7 +10474,7 @@
         "min": "100",
         "max": "5000"
       },
-      "customerPrice": 0.404104067483,
+      "customerPrice": 0.4190708957705,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "رصيد سوري"
@@ -10508,7 +10508,7 @@
       "nameAr": "",
       "category": "Balances Department",
       "imageUrl": "",
-      "supplierPrice": "0.3983035343665",
+      "supplierPrice": "0.41305553308199994",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
@@ -10520,7 +10520,7 @@
         "min": "100",
         "max": "50000"
       },
-      "customerPrice": 0.3983035343665,
+      "customerPrice": 0.41305553308199994,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "رصيد سوري"

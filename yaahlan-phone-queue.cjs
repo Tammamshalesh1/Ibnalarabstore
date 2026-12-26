@@ -1,7 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
-const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder } = require("./yaahlan-direct-service.cjs");
+const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isInvalidYaahlanUserIdMessage } = require("./yaahlan-direct-service.cjs");
 
 function createYaahlanPhoneOrderHandler(deps) {
   const { db, admin, pricingCorePromise, decimalMathPromise, planWalletReservation, convertWalletCurrencyAmount, sendEventNotification, escapeHtml } = deps;
@@ -518,6 +518,12 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     if (!/^[0-9a-f-]{36}$/i.test(orderId) || !claimToken ||
         !["completed", "rejected", "uncertain"].includes(outcome)) {
       return res.status(400).json({ ok: false, error: "Invalid phone execution result." });
+    }
+    if (outcome === "rejected" && !isInvalidYaahlanUserIdMessage(detail)) {
+      return res.status(409).json({
+        ok: false,
+        error: "لا يمكن تحرير الحجز: سبب الرفض لا يثبت أن User ID غير صحيح."
+      });
     }
     const queueRef = db.collection("phoneTopupQueue").doc(orderId);
     const orderRef = db.collection("orders").doc(orderId);

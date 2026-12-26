@@ -636,6 +636,9 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           });
         }
         const notificationRef = db.collection("users").doc(String(order.userId)).collection("notifications").doc();
+        if (typeof enqueueYaahlanPushInTransaction === "function") {
+          enqueueYaahlanPushInTransaction(tx, { orderId, userId: String(order.userId), outcome });
+        }
         tx.set(notificationRef, {
           title: outcome === "completed" ? "تم الشحن بنجاح" : "تعذر شحن الماسات",
           message: outcome === "completed"

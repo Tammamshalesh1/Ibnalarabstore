@@ -40,6 +40,11 @@ class MainActivity : Activity() {
     private lateinit var queueSummary: TextView
     private lateinit var monitorStatus: TextView
     private lateinit var learningSummary: TextView
+    private lateinit var trainingRecordingStatus: TextView
+    private lateinit var trainingStopStatus: TextView
+    private lateinit var trainingImportStatus: TextView
+    private lateinit var trainingAnalysisStatus: TextView
+    private lateinit var trainingArchiveStatus: TextView
     private lateinit var permissionsSummary: TextView
     private var pendingPermissionGroupLabel: String = ""
 
@@ -274,15 +279,19 @@ class MainActivity : Activity() {
         pageSection("التعلّم من فيديو الشاشة")
         pageInfo("سجّل خطواتك داخل تطبيق Yaahlan، ثم أوقف التسجيل وأرسل الفيديو للتحليل المحلي. تُحفظ كل جلسة منفصلة، وتُكتشف النسخ المكررة ببصمة الملف، ولا تُستبدل أي معرفة سابقة.")
         pageButton("بدء تسجيل شاشة الهاتف") { requestTrainingScreenRecording() }
+        trainingRecordingStatus = trainingStatusView("لم يبدأ التسجيل بعد.")
+        pageContainer.addView(trainingRecordingStatus)
         pageButton("إيقاف التسجيل وحفظ الفيديو") { stopTrainingScreenRecording() }
+        trainingStopStatus = trainingStatusView("لم يتم طلب إيقاف التسجيل بعد.")
+        pageContainer.addView(trainingStopStatus)
         pageButton("اختيار فيديو من الهاتف") { chooseTrainingVideo() }
+        trainingImportStatus = trainingStatusView("لم يتم اختيار فيديو بعد.")
+        pageContainer.addView(trainingImportStatus)
         pageButton("إرسال الفيديوهات الجديدة إلى الذكاء") { analyzeTrainingVideos() }
-        val archiveSummary = TextView(this).apply {
-            text = VideoLearningArchive.summary(this@MainActivity)
-            textSize = 13f
-            setPadding(0, 8, 0, 12)
-        }
-        pageContainer.addView(archiveSummary)
+        trainingAnalysisStatus = trainingStatusView("لا يوجد تحليل جارٍ حالياً.")
+        pageContainer.addView(trainingAnalysisStatus)
+        trainingArchiveStatus = trainingStatusView(VideoLearningArchive.allRecordDetails(this))
+        pageContainer.addView(trainingArchiveStatus)
         pageButton("فتح إعدادات إمكانية الوصول") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
     }
 
@@ -875,6 +884,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_TRAINING_RECORD) {
             if (resultCode != RESULT_OK || data == null) {
+                trainingRecordingStatus.text = "لم تمنح إذن تسجيل الشاشة؛ لم يبدأ التسجيل."
                 status.text = "لم تمنح إذن تسجيل الشاشة؛ لم يبدأ التسجيل."
                 return
             }
@@ -883,17 +893,34 @@ class MainActivity : Activity() {
                 putExtra(TrainingScreenRecordingService.EXTRA_RESULT_CODE, resultCode)
                 putExtra(TrainingScreenRecordingService.EXTRA_RESULT_DATA, data)
             }
-            ContextCompat.startForegroundService(this, recordingIntent)
-            status.text = "بدأ تسجيل الشاشة. انتقل إلى Yaahlan ونفّذ الخطوات التي تريد تعليم الوكيل إياها، ثم ارجع واضغط إيقاف التسجيل."
+            try {
+                ContextCompat.startForegroundService(this, recordingIntent)
+                trainingRecordingStatus.text = "جارٍ بدء خدمة تسجيل الشاشة..."
+                awaitTrainingRecordingStarted(0)
+                status.text = "جارٍ بدء تسجيل الشاشة؛ انتظر تأكيد حالة التسجيل."
+            } catch (e: Exception) {
+                trainingRecordingStatus.text = "تعذر بدء التسجيل: " + (e.message ?: e.javaClass.simpleName)
+            }
             return
         }
         if (requestCode == REQUEST_TRAINING_IMPORT) {
-            if (resultCode == RESULT_OK && data?.data != null) {
+            if (resultCode != RESULT_OK || data?.data == null) {
+                trainingImportStatus.text = "لم يتم اختيار فيديو؛ لم يُضف أي ملف إلى الأرشيف."
+                return
+            }
+            if (resultCode == RESULT_OK && data.data != null) {
                 val uri = data.data!!
                 Thread {
-                    val result = try { VideoLearningArchive.importUri(this, uri); "تم حفظ الفيديو كسجل تعليمي مستقل. اضغط إرسال الفيديوهات الجديدة إلى الذكاء لتحليله." }
-                    catch (e: Exception) { "تعذر استيراد الفيديو: ${e.message}" }
-                    runOnUiThread { status.text = result; if (::learningSummary.isInitialized) learningSummary.text = LocalUiLearningStore.currentSummary(this); if (::pageContainer.isInitialized && currentPage == "الذكاء والتعلّم") showPage(currentPage) }
+                    val result = try {
+                        val id = VideoLearningArchive.importUri(this, uri)
+                        "تم استيراد الفيديو ونسخه إلى مساحة التطبيق.\n" + VideoLearningArchive.describeRecord(this, id)
+                    } catch (e: Exception) { "تعذر استيراد الفيديو: " + (e.message ?: e.javaClass.simpleName) }
+                    runOnUiThread {
+                        trainingImportStatus.text = result
+                        trainingArchiveStatus.text = VideoLearningArchive.allRecordDetails(this)
+                        status.text = result
+                        if (::learningSummary.isInitialized) learningSummary.text = LocalUiLearningStore.currentSummary(this)
+                    }
                 }.start()
             }
             return
@@ -913,31 +940,78 @@ class MainActivity : Activity() {
         awaitScreenCaptureReady(0)
     }
 
+    private fun trainingStatusView(initialText: String): TextView =
+        TextView(this).apply { text = initialText; textSize = 13f; setPadding(dp(8), dp(6), dp(8), dp(10)) }
+
     private fun requestTrainingScreenRecording() {
+        val state = getSharedPreferences("training_recording", MODE_PRIVATE).getString("state", "")
+        if (state == "recording" || state == "starting") {
+            trainingRecordingStatus.text = "التسجيل يعمل بالفعل."
+            return
+        }
+        trainingRecordingStatus.text = "بانتظار موافقتك على إذن تسجيل الشاشة من Android..."
         val manager = getSystemService(MediaProjectionManager::class.java)
         startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_TRAINING_RECORD)
     }
 
     private fun stopTrainingScreenRecording() {
-        startService(Intent(this, TrainingScreenRecordingService::class.java).setAction(TrainingScreenRecordingService.ACTION_STOP))
-        status.text = "أُرسل أمر إيقاف التسجيل. انتظر لحظة حتى يُحفظ الفيديو في أرشيف التعلّم، ثم أرسله للتحليل."
+        trainingStopStatus.text = "أطلب إيقاف التسجيل، وأتحقق من اكتمال حفظ الملف..."
+        try {
+            startService(Intent(this, TrainingScreenRecordingService::class.java).setAction(TrainingScreenRecordingService.ACTION_STOP))
+            awaitTrainingRecordingSaved(0)
+        } catch (e: Exception) {
+            trainingStopStatus.text = "تعذر إيقاف التسجيل: " + (e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private fun awaitTrainingRecordingStarted(attempt: Int) {
+        android.os.Handler(mainLooper).postDelayed({
+            val prefs = getSharedPreferences("training_recording", MODE_PRIVATE)
+            when (prefs.getString("state", "")) {
+                "recording" -> trainingRecordingStatus.text = "التسجيل يعمل الآن. انتقل إلى Yaahlan ونفّذ الخطوات، ثم ارجع واضغط إيقاف التسجيل وحفظ الفيديو."
+                "error" -> trainingRecordingStatus.text = "فشل بدء التسجيل: " + prefs.getString("last_error", "سبب غير معروف")
+                else -> if (attempt < 20) awaitTrainingRecordingStarted(attempt + 1)
+                    else trainingRecordingStatus.text = "لم يصل تأكيد بدء التسجيل؛ لم أعتبره يعمل."
+            }
+        }, 300)
+    }
+
+    private fun awaitTrainingRecordingSaved(attempt: Int) {
+        android.os.Handler(mainLooper).postDelayed({
+            val prefs = getSharedPreferences("training_recording", MODE_PRIVATE)
+            when (prefs.getString("state", "")) {
+                "saved" -> {
+                    val id = prefs.getString("last_record_id", "").orEmpty()
+                    trainingStopStatus.text = if (id.isNotBlank())
+                        "تم إيقاف التسجيل وحفظ الفيديو والتحقق من وجوده في الأرشيف.\n" + VideoLearningArchive.describeRecord(this, id)
+                    else "تم الحفظ لكن لم يصل معرّف سجل الفيديو؛ راجع الأرشيف."
+                    trainingArchiveStatus.text = VideoLearningArchive.allRecordDetails(this)
+                }
+                "error" -> trainingStopStatus.text = "فشل حفظ التسجيل: " + prefs.getString("last_error", "سبب غير معروف")
+                "not_recording" -> trainingStopStatus.text = "لا يوجد تسجيل نشط لإيقافه."
+                else -> if (attempt < 30) awaitTrainingRecordingSaved(attempt + 1)
+                    else trainingStopStatus.text = "لم يصل تأكيد الحفظ بعد. لا أعتبر الفيديو محفوظاً حتى يظهر في الأرشيف."
+            }
+        }, 300)
     }
 
     private fun chooseTrainingVideo() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        trainingImportStatus.text = "افتح المعرض واختر ملف فيديو؛ سأتحقق من نسخه إلى أرشيف التعليم بعد الاختيار."
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "video/*"
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivityForResult(intent, REQUEST_TRAINING_IMPORT)
+        startActivityForResult(Intent.createChooser(intent, "اختر فيديو للتعليم المحلي"), REQUEST_TRAINING_IMPORT)
     }
 
     private fun analyzeTrainingVideos() {
-        status.text = "جارٍ تحليل الفيديوهات الجديدة محلياً واستخراج تسلسلات الواجهات..."
+        trainingAnalysisStatus.text = "جارٍ تحليل الفيديوهات الجديدة على الهاتف محلياً..."
         VideoLearningArchive.processPending(this) { result ->
+            trainingAnalysisStatus.text = result + "\n\nتفاصيل كل فيديو:\n" + VideoLearningArchive.allRecordDetails(this)
+            trainingArchiveStatus.text = VideoLearningArchive.allRecordDetails(this)
             status.text = result
             if (::learningSummary.isInitialized) learningSummary.text = LocalUiLearningStore.currentSummary(this)
-            if (::pageContainer.isInitialized && currentPage == "الذكاء والتعلّم") showPage(currentPage)
         }
     }
 
@@ -1041,8 +1115,8 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_NOTIFICATIONS = 8801
         private const val REQUEST_SCREEN_CAPTURE = 8802
-        private const val REQUEST_TRAINING_RECORD = 8803
-        private const val REQUEST_TRAINING_IMPORT = 8804
+        private const val REQUEST_TRAINING_RECORD = 8805
+        private const val REQUEST_TRAINING_IMPORT = 8806
         private const val REQUEST_PERMISSION_DASHBOARD = 8803
         private const val REQUEST_PERMISSION_GROUP = 8804
     }

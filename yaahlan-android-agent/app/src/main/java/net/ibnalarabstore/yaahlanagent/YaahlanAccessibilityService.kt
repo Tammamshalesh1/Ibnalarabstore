@@ -58,7 +58,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
 
         val joined = labels.joinToString(" | ")
-        val safeMarkers = labels.map { it.trim().replace(WHITESPACE, " ") }
+        val safeMarkers = labels.map { raw ->
+            raw.trim().replace(WHITESPACE, " ").let { if (it == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else it }
+        }
             .filter { it in SAFE_UI_MARKERS }
             .distinct()
             .sorted()
@@ -87,13 +89,30 @@ class YaahlanAccessibilityService : AccessibilityService() {
                 "واجهة مطابقة محلياً لتصنيف سبق أن علّمه المستخدم: «$learnedCategory»."
             else -> describeNavigationEvidence(labels)
         }
+        if (LocalUiLearningStore.matchesVideoObservedPattern(this, safeMarkers)) {
+            latestUiSummary += " — تطابق مع نمط واجهة محفوظ من فيديو تعليم محلي."
+        }
         val clickableProfileTab = snapshot.elements.any { element ->
             element.clickable &&
                 (YaahlanUiBridge.matchesLabel(element.text, "أنا") ||
                     YaahlanUiBridge.matchesLabel(element.description, "أنا"))
         }
+        val clickableWalletTab = snapshot.elements.any { element ->
+            element.clickable &&
+                (YaahlanUiBridge.matchesLabel(element.text, "المحفظة") ||
+                    YaahlanUiBridge.matchesLabel(element.text, "\u0645\u062D\u0641\u0638\u062A\u064A") ||
+                    YaahlanUiBridge.matchesLabel(element.description, "المحفظة") ||
+                    YaahlanUiBridge.matchesLabel(element.description, "\u0645\u062D\u0641\u0638\u062A\u064A"))
+        }
+        val clickableAssistantTab = snapshot.elements.any { element ->
+            element.clickable &&
+                (YaahlanUiBridge.matchesLabel(element.text, "المساعد") ||
+                    YaahlanUiBridge.matchesLabel(element.description, "المساعد"))
+        }
         val needsCloudReasoning = localUnderstanding.screen == "unknown" ||
-            (localUnderstanding.screen == "home" && !clickableProfileTab)
+            (localUnderstanding.screen == "home" && !clickableProfileTab) ||
+            (localUnderstanding.screen == "profile" && !clickableWalletTab) ||
+            (localUnderstanding.screen == "wallet" && !clickableAssistantTab)
         if (needsCloudReasoning &&
             now - lastCloudReasoningAt >= CLOUD_REASONING_COOLDOWN_MS &&
             now >= cloudUnavailableUntil &&
@@ -597,9 +616,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
         private val WHITESPACE = Regex("\\s+")
 
         // Observed navigation labels; persistent tabs may appear on multiple screens.
-        private val NAVIGATION_MARKERS = listOf("أنا", "محفظتي", "المساعد")
+        private val NAVIGATION_MARKERS = listOf("أنا", "المحفظة", "المساعد")
         private val SAFE_UI_MARKERS = setOf(
-            "أنا", "محفظتي", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
+            "أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
             "تخطي", "شراء", "عرض", "إلغاء", "إغلاق", "موافق", "تم", "التالي",
             "رجوع", "رصيد", "مهمة", "مكافأة", "يومية", "السبت", "الأحد",
             "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "إكمال",

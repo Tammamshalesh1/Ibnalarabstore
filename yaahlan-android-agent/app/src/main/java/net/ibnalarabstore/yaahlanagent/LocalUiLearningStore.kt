@@ -44,17 +44,17 @@ object LocalUiLearningStore {
         visibleLabels: List<String>,
         allowRapidUpdates: Boolean = false,
         fromVideo: Boolean = false
-    ) {
+    ): Boolean {
         val markers = sanitize(visibleLabels)
-        if (markers.isEmpty()) return
+        if (markers.isEmpty()) return false
         val now = SystemClock.elapsedRealtime()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val exactKey = signature(markers)
         // Avoid even an index lookup for repeated accessibility events on the same snapshot.
-        if (!allowRapidUpdates && exactKey == lastObservedKey && now - lastObservedAt < 10_000L) return
+        if (!allowRapidUpdates && exactKey == lastObservedKey && now - lastObservedAt < 10_000L) return false
         val matched = findConfidentMatch(prefs, markers)
         val key = if (prefs.contains(exactKey)) exactKey else matched?.key ?: exactKey
-        if (!allowRapidUpdates && key == lastObservedKey && now - lastObservedAt < 10_000L) return
+        if (!allowRapidUpdates && key == lastObservedKey && now - lastObservedAt < 10_000L) return false
         lastObservedKey = key
         lastObservedAt = now
 
@@ -69,6 +69,7 @@ object LocalUiLearningStore {
         }
         prefs.edit().putString(key, record.toString()).apply()
         if (record.optBoolean("userConfirmed", false)) refreshIndexedRecord(key, record)
+        return true
     }
 
     @Synchronized

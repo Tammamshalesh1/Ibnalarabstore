@@ -1,6 +1,7 @@
 package net.ibnalarabstore.yaahlanagent
 
 import android.content.Context
+import android.provider.OpenableColumns
 import android.net.Uri
 import android.media.MediaMetadataRetriever
 import android.graphics.Bitmap
@@ -12,6 +13,9 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import com.googlecode.tesseract.android.TessBaseAPI
 
@@ -66,13 +70,40 @@ object VideoLearningArchive {
     }
 
     fun importUri(context: Context, uri: Uri): String {
-        val dir = File(context.filesDir, "learning-videos").apply { mkdirs() }
-        val target = File(dir, "import_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.mp4")
-        context.contentResolver.openInputStream(uri).use { input ->
-            requireNotNull(input) { "تعذر قراءة ملف الفيديو المختار" }
-            target.outputStream().use { output -> input.copyTo(output) }
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri).orEmpty()
+        require(mime.isBlank() || mime.startsWith("video/", ignoreCase = true) || mime.startsWith("application/", ignoreCase = true)) {
+            "الملف المحدد ليس فيديو (نوع الملف: ${mime.ifBlank { "غير معروف" }})"
         }
-        return register(context, target)
+        val displayName = runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
+            }
+        }.getOrNull().orEmpty().ifBlank { "video_${System.currentTimeMillis()}.mp4" }
+        val safeName = displayName.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_").take(80).ifBlank { "video.mp4" }
+        val dir = File(context.filesDir, "learning-videos").apply { check(isDirectory || mkdirs()) { "تعذر إنشاء مجلد أرشيف الفيديو" } }
+        val target = File(dir, "import_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}_$safeName")
+        val partial = File(dir, target.name + ".part")
+        try {
+            val input = resolver.openInputStream(uri) ?: throw IllegalStateException("تعذر فتح ملف الفيديو من منتقي Android")
+            input.use { source -> partial.outputStream().buffered().use { output ->
+                val buffer = ByteArray(128 * 1024)
+                while (true) { val count = source.read(buffer); if (count < 0) break; output.write(buffer, 0, count) }
+                output.flush()
+            } }
+            require(partial.isFile && partial.length() > 4096L) { "الملف المختار فارغ أو أصغر من أن يكون فيديو صالحاً" }
+            check(partial.renameTo(target)) { "تعذر تثبيت نسخة الفيديو داخل أرشيف التطبيق" }
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(target.absolutePath)
+                val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                require(duration > 0L) { "تم نسخ الملف لكنه لا يحتوي مدة فيديو قابلة للقراءة" }
+            } finally { retriever.release() }
+            return register(context, target)
+        } catch (error: Exception) {
+            partial.delete(); target.delete(); throw error
+        }
     }
 
     private fun register(context: Context, file: File): String = synchronized(lock) {
@@ -121,7 +152,8 @@ object VideoLearningArchive {
                 "error" -> "تعذر التحليل: ${item.optString("error", "خطأ غير محدد")}"
                 else -> item.optString("status", "غير معروف")
             }
-            return "الفيديو: ${file.name}\nالحالة: $state\nالحجم: $bytes بايت\nإطارات مفحوصة: ${item.optInt("sampledFrames")}\nلقطات تعلّم: ${item.optInt("learnedSnapshots")}\nمعرّف السجل: $id"
+            val created = item.optLong("createdAt", 0L).takeIf { it > 0L }?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(it)) } ?: "تاريخ غير مسجل"
+            return "الفيديو: ${file.name}\nتاريخ الإضافة: $created\nالحالة: $state\nالحجم: $bytes بايت\nإطارات مفحوصة: ${item.optInt("sampledFrames")}\nلقطات تعلّم: ${item.optInt("learnedSnapshots")}\nمعرّف السجل: $id"
         }
         return "لم أعثر على سجل الفيديو بعد."
     }
@@ -141,7 +173,8 @@ object VideoLearningArchive {
                 "error" -> "خطأ: " + item.optString("error", "غير معروف")
                 else -> item.optString("status")
             }
-            lines.add((i + 1).toString() + ". " + file.name + " — " + state +
+            val created = item.optLong("createdAt", 0L).takeIf { it > 0L }?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(it)) } ?: "تاريخ غير مسجل"
+            lines.add((i + 1).toString() + ". " + file.name + " — " + created + " — " + state +
                 " — " + (if (file.exists()) file.length() else 0L) + " بايت" +
                 " — إطارات: " + item.optInt("sampledFrames") +
                 " — لقطات تعلّم: " + item.optInt("learnedSnapshots") +
@@ -164,7 +197,7 @@ object VideoLearningArchive {
             try {
                 val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val snapshot = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
-                if ((0 until snapshot.length()).none { snapshot.getJSONObject(it).optString("status") == "pending" }) {
+                if ((0 until snapshot.length()).none { snapshot.getJSONObject(it).optString("status") in setOf("pending", "processing") }) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
                         callback("لا توجد فيديوهات جديدة بانتظار التحليل المحلي.")
                     }
@@ -173,15 +206,15 @@ object VideoLearningArchive {
                 recognizer = createArabicOcr(context)
                 for (i in 0 until snapshot.length()) {
                     val item = snapshot.getJSONObject(i)
-                    if (item.optString("status") != "pending") continue
+                    if (item.optString("status") !in setOf("pending", "processing")) continue
                     val id = item.optString("id")
+                    var sampled = 0
+                    var learned = 0
                     updateRecord(context, id, "processing", 0, 0, "")
                     try {
                         val file = File(item.optString("file"))
                         require(file.isFile && file.length() > 0L) { "ملف الفيديو غير موجود أو فارغ" }
                         val retriever = MediaMetadataRetriever()
-                        var sampled = 0
-                        var learned = 0
                         try {
                         retriever.setDataSource(file.absolutePath)
                         val durationMs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
@@ -190,7 +223,8 @@ object VideoLearningArchive {
                         var lastSignature = ""
                         var timeUs = 0L
                         while (timeUs <= durationMs * 1000L && sampled < maxFrames) {
-                            val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                            val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                                ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                             if (bitmap != null) {
                                 sampled++
                                 val labels = try {
@@ -205,10 +239,12 @@ object VideoLearningArchive {
                                 val signature = labels.distinct().sorted().joinToString("|")
                                 if (signature.isNotBlank() && signature != lastSignature) {
                                     // LocalUiLearningStore only accepts its allowlisted UI labels; no OCR text is archived here.
-                                    LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true, fromVideo = true)
-                                    lastSignature = signature
-                                    learned++
+                                    if (LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true, fromVideo = true)) {
+                                        lastSignature = signature
+                                        learned++
+                                    }
                                 }
+                                updateRecord(context, id, "processing", sampled, learned, "")
                             }
                             timeUs += stepUs
                         }
@@ -218,17 +254,15 @@ object VideoLearningArchive {
                         val actions = item.optJSONArray("recordedActions") ?: JSONArray()
                         val actionLabels = (0 until actions.length())
                             .mapNotNull { actions.optJSONObject(it)?.optString("label")?.takeIf(String::isNotBlank) }
-                        if (actionLabels.isNotEmpty()) {
-                            // The same allowlisted click labels observed during recording are fed into
-                            // the local UI learner; arbitrary OCR or personal text is still rejected.
-                            LocalUiLearningStore.observe(context, actionLabels, allowRapidUpdates = true, fromVideo = true)
+                        if (actionLabels.isNotEmpty() && LocalUiLearningStore.observe(context, actionLabels, allowRapidUpdates = true, fromVideo = true)) {
+                            learned++
                         }
                         require(sampled > 0) { "لم يمكن استخراج أي إطار من الفيديو" }
                         updateRecord(context, id, "analyzed", sampled, learned,
                             if (learned == 0 && actionLabels.isEmpty()) "لم تُكتشف تسميات واجهة مسموح بها" else "")
                         completed++
                     } catch (e: Exception) {
-                        updateRecord(context, id, "error", 0, 0, e.message ?: e.javaClass.simpleName)
+                        updateRecord(context, id, "error", sampled, learned, e.message ?: e.javaClass.simpleName)
                         errors++
                     }
                 }
@@ -276,7 +310,7 @@ object VideoLearningArchive {
             val item = records.getJSONObject(i)
             if (item.optString("id") == id) {
                 item.put("status", status); item.put("sampledFrames", frames); item.put("learnedSnapshots", learned)
-                if (error.isNotEmpty()) item.put("error", error)
+                if (error.isNotEmpty()) item.put("error", error) else item.remove("error")
                 break
             }
         }
@@ -287,7 +321,7 @@ object VideoLearningArchive {
         val records = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RECORDS, "[]") ?: "[]")
         var pending = 0; var analyzed = 0; var duplicates = 0; var errors = 0
         for (i in 0 until records.length()) when (records.getJSONObject(i).optString("status")) {
-            "pending" -> pending++; "analyzed" -> analyzed++; "duplicate" -> duplicates++; "error" -> errors++
+            "pending", "processing" -> pending++; "analyzed" -> analyzed++; "duplicate" -> duplicates++; "error" -> errors++
         }
         var actions = 0
         for (i in 0 until records.length()) actions += records.getJSONObject(i).optJSONArray("recordedActions")?.length() ?: 0

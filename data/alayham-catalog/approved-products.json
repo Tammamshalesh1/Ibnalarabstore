@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-26T01:48:48.007Z",
+  "updatedAt": "2026-12-26T01:57:49.104Z",
   "products": [
     {
       "id": "5421",
@@ -12461,25 +12461,25 @@
       "pricePending": false
     },
     {
-      "id": "6471",
-      "providerProductId": "6471",
+      "id": "5294",
+      "providerProductId": "5294",
       "name": "HART LIVE",
       "nameAr": "",
-      "category": "Recharge apps",
+      "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0054532212287543985",
+      "supplierPrice": "0.0015045827175999998",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
-      "parentId": "1943",
+      "parentId": "3",
       "params": [
-        "USER ID"
+        "ادخل الايدي"
       ],
       "qtyValues": {
         "min": "10000",
         "max": "5000000"
       },
-      "customerPrice": 0.0054532212287543985,
+      "customerPrice": 0.0015045827175999998,
       "profitPercent": 0,
       "pricePending": false
     },

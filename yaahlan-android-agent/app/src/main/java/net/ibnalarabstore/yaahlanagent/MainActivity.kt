@@ -43,6 +43,9 @@ class MainActivity : Activity() {
     private lateinit var permissionsSummary: TextView
     private var pendingPermissionGroupLabel: String = ""
 
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density + 0.5f).toInt()
+
     private lateinit var pageContainer: LinearLayout
     private lateinit var drawerPanel: LinearLayout
     private var currentPage: String = "الرئيسية"
@@ -73,16 +76,29 @@ class MainActivity : Activity() {
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(16, 12, 16, 12)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            minimumHeight = dp(64)
             setBackgroundColor(android.graphics.Color.rgb(20, 29, 43))
         }
-        toolbar.addView(Button(this).apply {
+        val menuButton = Button(this).apply {
             text = "☰"
-            textSize = 22f
+            textSize = 26f
+            isAllCaps = false
+            gravity = Gravity.CENTER
+            minWidth = dp(48)
+            minHeight = dp(48)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             setTextColor(android.graphics.Color.WHITE)
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            setOnClickListener { drawerPanel.visibility = if (drawerPanel.visibility == android.view.View.VISIBLE) android.view.View.GONE else android.view.View.VISIBLE }
-        }, LinearLayout.LayoutParams(52, 52))
+            contentDescription = "فتح القائمة الجانبية"
+            setOnClickListener {
+                val opening = drawerPanel.visibility != android.view.View.VISIBLE
+                drawerPanel.visibility = if (opening) android.view.View.VISIBLE else android.view.View.GONE
+                contentDescription = if (opening) "إغلاق القائمة الجانبية" else "فتح القائمة الجانبية"
+                isSelected = opening
+            }
+        }
+        toolbar.addView(menuButton, LinearLayout.LayoutParams(dp(56), dp(56)))
         toolbar.addView(TextView(this).apply {
             text = "وسيط ياأهلان  |  ابن العرب ستور"
             textSize = 18f
@@ -93,7 +109,7 @@ class MainActivity : Activity() {
 
         drawerPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 10, 14, 10)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
             setBackgroundColor(android.graphics.Color.rgb(232, 237, 243))
             visibility = android.view.View.GONE
         }
@@ -110,7 +126,7 @@ class MainActivity : Activity() {
         navItems.forEach { (name, subtitle) ->
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(14, 10, 14, 10)
+                setPadding(dp(14), dp(10), dp(14), dp(10))
                 setBackgroundColor(android.graphics.Color.WHITE)
                 isClickable = true
                 isFocusable = true
@@ -122,7 +138,7 @@ class MainActivity : Activity() {
             item.addView(TextView(this).apply { text = name; textSize = 16f; setTextColor(android.graphics.Color.rgb(25, 40, 58)) })
             item.addView(TextView(this).apply { text = subtitle; textSize = 12f; setTextColor(android.graphics.Color.DKGRAY) })
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.bottomMargin = 7
+            lp.bottomMargin = dp(7)
             drawerPanel.addView(item, lp)
         }
         shell.addView(drawerPanel)

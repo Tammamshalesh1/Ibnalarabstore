@@ -235,3 +235,43 @@ test("expired processing lease is reclaimed and the event is retried", async () 
   assert.equal(h.records.get(id).attemptCount, 2);
   assert.equal(h.records.get(id).status, "pending");
 });
+
+
+test("initial outbox pass shares the same execution guard as scheduled passes", async () => {
+  const pendingReads = [];
+  const db = {
+    collection() {
+      const query = {
+        where() { return this; },
+        orderBy() { return this; },
+        limit() { return this; },
+        get() { return new Promise(resolve => pendingReads.push(resolve)); }
+      };
+      return query;
+    }
+  };
+  const admin = { firestore: { Timestamp: { fromMillis: value => value } } };
+  let intervalCallback;
+  let initialCallback;
+  const worker = createYaahlanPushOutbox({
+    db,
+    admin,
+    logger: { warn() {}, error() {} },
+    setIntervalFn(callback) { intervalCallback = callback; return { unref() {} }; },
+    setTimeoutFn(callback) { initialCallback = callback; return { unref() {} }; }
+  });
+
+  worker.start();
+  const initialRun = initialCallback();
+  assert.equal(pendingReads.length, 2, "Initial pass should start both bounded queries.");
+  await intervalCallback();
+  assert.equal(pendingReads.length, 2, "Scheduled pass must not overlap the active initial pass.");
+
+  pendingReads.splice(0, 2).forEach(resolve => resolve({ docs: [] }));
+  await initialRun;
+
+  const scheduledRun = intervalCallback();
+  assert.equal(pendingReads.length, 2, "A later scheduled pass should run after the initial pass finishes.");
+  pendingReads.splice(0, 2).forEach(resolve => resolve({ docs: [] }));
+  await scheduledRun;
+});

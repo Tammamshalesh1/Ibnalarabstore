@@ -3,7 +3,8 @@
 const crypto = require("crypto");
 
 const MAX_ATTEMPTS = 12;
-const MAX_BATCH = 5;
+const MAX_PENDING_BATCH = 3;
+const MAX_EXPIRED_BATCH = 2;
 const LEASE_MS = 90_000;
 const BASE_RETRY_MS = 60_000;
 const MAX_RETRY_MS = 6 * 60 * 60 * 1000;
@@ -162,12 +163,12 @@ function createYaahlanPushOutbox({ db, admin, logger = console, now = () => Date
         .where("status", "==", "pending")
         .where("nextAttemptAt", "<=", dueAt)
         .orderBy("nextAttemptAt", "asc")
-        .limit(MAX_BATCH).get(),
+        .limit(MAX_PENDING_BATCH).get(),
       db.collection("yaahlanPushOutbox")
         .where("status", "==", "processing")
         .where("leaseUntil", "<=", dueAt)
         .orderBy("leaseUntil", "asc")
-        .limit(MAX_BATCH).get()
+        .limit(MAX_EXPIRED_BATCH).get()
     ]);
     const docs = [...pending.docs, ...processing.docs];
     const results = [];

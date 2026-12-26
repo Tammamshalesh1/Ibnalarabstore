@@ -227,8 +227,8 @@ app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "ibn
 // Keep the gateway token separate from the Telegram bot token and never log it.
 const photoGatewayRateLimits = new Map();
 
-// Temporary, one-time screenshot links for visual troubleshooting.
-// Images remain in process memory for at most 10 minutes and are deleted on first read.
+// Temporary screenshot links for visual troubleshooting.
+// Images remain in process memory for at most 10 minutes and are removed on expiry.
 const pendingTelegramScreenshots = new Map();
 function getPendingTelegramScreenshot(req, res) {
   const key = String(req.params.token || "");
@@ -238,8 +238,7 @@ function getPendingTelegramScreenshot(req, res) {
     "Cache-Control": "no-store, private, max-age=0",
     "Pragma": "no-cache",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Content-Disposition": "inline; filename=yaahlan-agent-screen"
+    "Referrer-Policy": "no-referrer"
   });
   return entry;
 }
@@ -255,6 +254,7 @@ app.head("/api/telegram/screenshot/:token", (req, res) => {
 app.get("/api/telegram/screenshot/:token", (req, res) => {
   const entry = getPendingTelegramScreenshot(req, res);
   if (!entry) return res.status(404).type("text").send("Screenshot link expired.");
+  res.set("Content-Disposition", "inline; filename=yaahlan-agent-screen");
   return res.status(200).type(entry.contentType).send(entry.buffer);
 });
 

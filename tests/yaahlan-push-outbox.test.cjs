@@ -131,8 +131,8 @@ test("duplicate enqueue for the same order outcome is rejected by the determinis
   };
   const payload = { orderId: "order-duplicate", userId: "user-1", outcome: "completed" };
   await h.worker.enqueueInTransaction(transaction, payload);
-  await assert.rejects(
-    h.worker.enqueueInTransaction(transaction, payload),
+  assert.throws(
+    () => h.worker.enqueueInTransaction(transaction, payload),
     error => error.code === 6
   );
   assert.equal(h.records.size, 1);

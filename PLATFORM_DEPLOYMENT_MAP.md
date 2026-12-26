@@ -55,35 +55,35 @@ This repository is the source of truth for application code. Hosting dashboards 
 ### GitHub
 
 - Repository is private, not archived, and has `main` as its default branch.
-- Inventory returned 233 branches and 19 open pull requests.
+- Current inventory returned 221 branches and 19 open pull requests. Exactly 13 legacy alias branches were deleted on 2026-12-26 after explicit user approval and per-branch revalidation; no other branches were deleted.
 - The open PRs include 11 branches with matching Render PR preview services: #190, #177, #167, #158, #141, #139, #132, #97, #94, #77, and #74.
-- Branches are retained. No branch was deleted.
+- No additional branch cleanup is authorized by this inventory; preserve all remaining branches unless individually reviewed and approved.
 - The repository ruleset endpoint returned HTTP 403 for this private repository, so branch-protection/ruleset configuration could not be independently verified through the available GitHub API. Do not claim that a required-review or status-check rule is active until verified in GitHub settings.
 
 ### Render
 
 - Production service `srv-dc9k0jc9v7es739f4qfg` is connected to this repository and `main`, with `autoDeploy=yes`; the service was not suspended.
-- The Render inventory returned 34 services in this workspace, including the production service. Eleven are named PR preview services and correspond to currently open PRs listed above. The remaining 22 are named test/build/CI services on dedicated branches; some are suspended and some remain active.
-- All test and PR preview services are retained pending a workload/ownership review. No service was deleted or suspended as part of this inventory.
-- The production service has no configured Render health-check path. A successful deployment status must not be confused with an application-level health-check result.
+- The Render inventory returned 34 services: 11 PR previews, 22 named test/build/CI services, and one production service. The 11 PR previews correspond to currently open PRs listed above.
+- Of the 22 test/build/CI services, 14 are suspended and 8 remain active. Recent event history confirms activity on Facebook stories, Render test-controller, emulator JDK, markup build-test, wallet transfer, and achievements Java. Retain all 22; do not suspend or delete them without separate workload/ownership confirmation.
+- Production has no configured Render health-check path. Its latest deployment succeeded on main commit 9ae62a78ee2726249a92f0f06a87a60543645b7e (2026-12-26); deployment success is not an application-level health-check result.
 
 ### Vercel
 
 - Project `ibnalarabstore` uses framework `vite`, Node `24.x`, and the `platform/` app.
-- Latest verified production deployment: `dpl_9Q4aK6eSUQ6qp7rm3ujVGoxYguMU`, state `READY`, sourced from `main` commit `187a36339538f8afb1d9918179dadd82533e24e0`.
-- Recent `catalog-data` deployments are preview deployments with `target=null`; they are not production.
+- Latest verified production deployment: dpl_D871xrMuetU13Z4BfhoNot4iFRS3, state READY, sourced from main commit 9ae62a78ee2726249a92f0f06a87a60543645b7e.
+- The latest catalog-data deployment was READY with target=null; it was a preview, not production. The Vercel project Ignored Build Step now skips only when VERCEL_GIT_COMMIT_REF=catalog-data and continues for every other branch. Production and ordinary PR previews remain enabled.
 - Project SSO protection is enabled for deployment URLs except custom domains. Preserve this setting unless an explicit security review approves a change.
 
 ### Firebase
 
 - Store Hosting project alias points to `ibnalarabstore-d92cf`.
-- The explicit Hosting-only deploy completed successfully after authentication. The store URL returned HTTP 200 and the deployed JavaScript/CSS assets checked also returned HTTP 200.
+- The explicit Hosting-only deploy completed successfully after authentication. Current checks returned HTTP 200 for the store Hosting URL, Vercel production URL, Render service root, and Android update manifest endpoint.
 - The Android update site remains separate and was not part of this store Hosting deployment.
 - No Functions deployment or Firestore rules deployment was performed.
 
 ## Remaining governance work
 
-- Review the 22 Render test/build/CI services individually for active use, linked PRs, and whether auto-deploy should remain enabled. Do not suspend or delete them without confirmation where they may be in use.
-- Review the 233 Git branches against merged PRs, open PRs, and branch age before proposing archival. Never bulk-delete by naming pattern or matching commit prefix.
+- Continue per-service review of the 22 Render test/build/CI services. Current state and recent activity were inspected; do not suspend or delete any without separate explicit approval.
+- Remaining Git branches number 221 after the 13 approved legacy aliases were removed. Do not bulk-delete by naming pattern or matching commit prefix.
 - Verify GitHub branch protection/rulesets in the GitHub web settings because the available API could not read them.
 - Verify the Vercel Git integration's production-branch setting in the project dashboard if it is not exposed by the connected API; observed production deployments currently point to `main`.

@@ -48,7 +48,8 @@ class MainActivity : Activity() {
 
     private lateinit var pageContainer: LinearLayout
     private lateinit var drawerPanel: LinearLayout
-    private var currentPage: String = "الرئيسية"
+    private val navigationHistory = NavigationHistory("الرئيسية")
+    private val currentPage: String get() = navigationHistory.currentPage
     private var updateDownloadId: Long = -1L
     private var updateStatusView: TextView? = null
     private var updateActionButton: Button? = null
@@ -154,7 +155,11 @@ class MainActivity : Activity() {
     }
 
     private fun showPage(page: String) {
-        currentPage = page
+        navigationHistory.navigate(page)
+        renderPage(page)
+    }
+
+    private fun renderPage(page: String) {
         pageContainer.removeAllViews()
         pageContainer.addView(TextView(this).apply {
             text = page
@@ -173,6 +178,20 @@ class MainActivity : Activity() {
             "من نحن" -> buildAboutPage()
         }
         refreshStatus()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (::drawerPanel.isInitialized && drawerPanel.visibility == android.view.View.VISIBLE) {
+            drawerPanel.visibility = android.view.View.GONE
+            return
+        }
+        val previousPage = navigationHistory.goBack()
+        if (previousPage != null) {
+            renderPage(previousPage)
+            return
+        }
+        super.onBackPressed()
     }
 
     private fun pageIntro(value: String) {

@@ -1,7 +1,7 @@
 "use strict";
 
 const IMAGE_INTERVAL_MS = 17 * 60 * 60 * 1000;
-const LOGO_URL = "https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstore/main/platform/public/ibn-alarab-shipping-logo.webp";
+const LOGO_URL = "https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstore/c9f62c10d9589142c89f76b297ddc2c6b8932f58/platform/public/ibn-alarab-shipping-logo.webp";
 const CATEGORIES = [
   { name: "رصيد MTN", visual: "mobile top-up, SIM card and telecom balance", colors: "green and deep charcoal" },
   { name: "رصيد Syriatel", visual: "mobile top-up, telecom balance and smartphone", colors: "red and dark graphite" },

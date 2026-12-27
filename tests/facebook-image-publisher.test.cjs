@@ -194,6 +194,56 @@ test("a failed daily publishing cycle is not retried on the same Turkey day", as
   assert.equal(notices.length, 1);
 });
 
+test("ambiguous Facebook publish response is reconciled against the page history without regenerating", async () => {
+  const state = {};
+  const now = Date.parse("2026-12-27T12:10:00Z");
+  const notices = [];
+  let historyReads = 0;
+  let generationCalls = 0;
+  const publishedPost = {
+    message: "✨ تعرّف على قسم رصيد MTN في متجر ابن العرب ستور.\\nتصفّح الخيارات والتفاصيل المتاحة داخل المتجر.",
+    timestamp: now
+  };
+  const result = await runFacebookImagePublisherTick({
+    state,
+    bot: { telegram: { sendMessage: async (_chatId, message) => notices.push(message) } },
+    chatId: "admin",
+    now: () => now,
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true", FACEBOOK_PAGE_ID: "page-123", FACEBOOK_PAGE_ACCESS_TOKEN: "page-token" },
+    getRecentPosts: async () => (++historyReads === 1 ? [] : [publishedPost]),
+    createImageImpl: async () => { generationCalls += 1; return { url: "https://image.example/final.png" }; },
+    brandImageImpl: async () => Buffer.from("image"),
+    publishPhotos: async () => { throw new Error("connection reset after Meta accepted the post"); },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  assert.deepEqual(result, { published: true, confirmedFromHistory: true, category: "رصيد MTN" });
+  assert.equal(historyReads, 2);
+  assert.equal(generationCalls, 1);
+  assert.equal(state.status, "published");
+  assert.equal(state.lastCategory, "رصيد MTN");
+  assert.equal(notices.length, 1);
+});
+
+test("ambiguous Facebook publish response fails closed when history cannot be checked", async () => {
+  const state = {};
+  const now = Date.parse("2026-12-27T12:10:00Z");
+  const result = await runFacebookImagePublisherTick({
+    state,
+    bot: { telegram: { sendMessage: async () => {} } },
+    chatId: "admin",
+    now: () => now,
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true", FACEBOOK_PAGE_ID: "page-123", FACEBOOK_PAGE_ACCESS_TOKEN: "page-token" },
+    getRecentPosts: async () => [],
+    createImageImpl: async () => ({ url: "https://image.example/final.png" }),
+    brandImageImpl: async () => Buffer.from("image"),
+    publishPhotos: async () => { throw new Error("connection reset"); },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  assert.equal(result.uncertain, true);
+  assert.equal(state.status, "uncertain");
+  assert.equal(state.lastFailureCode, "FACEBOOK_PUBLISH_NOT_VISIBLE_YET");
+});
+
 test("restart recovery detects an already-published category image and skips another Manus generation", async () => {
   const state = {};
   const notices = [];

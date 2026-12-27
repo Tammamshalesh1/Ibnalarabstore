@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private lateinit var pageContainer: LinearLayout
     private lateinit var drawerPanel: LinearLayout
     private var currentPage: String = "الرئيسية"
+    private val pageHistory = mutableListOf<String>()
     private var updateDownloadId: Long = -1L
     private var updateStatusView: TextView? = null
     private var updateActionButton: Button? = null
@@ -200,8 +201,17 @@ class MainActivity : Activity() {
         showPage("الرئيسية")
     }
 
-    private fun showPage(page: String) {
+    private fun showPage(page: String, addToHistory: Boolean = true) {
+        if (page == currentPage) {
+            drawerPanel.visibility = android.view.View.GONE
+            return
+        }
+        if (addToHistory && currentPage.isNotBlank()) {
+            pageHistory.add(currentPage)
+            if (pageHistory.size > 30) pageHistory.removeAt(0)
+        }
         currentPage = page
+        drawerPanel.visibility = android.view.View.GONE
         pageContainer.removeAllViews()
         pageContainer.addView(TextView(this).apply {
             text = page
@@ -221,6 +231,23 @@ class MainActivity : Activity() {
         refreshStatus()
     }
 
+    @Deprecated("Override retained for platform Activity Back dispatch.")
+    override fun onBackPressed() {
+        if (::drawerPanel.isInitialized && drawerPanel.visibility == android.view.View.VISIBLE) {
+            drawerPanel.visibility = android.view.View.GONE
+            return
+        }
+        if (pageHistory.isNotEmpty()) {
+            val previousPage = pageHistory.removeAt(pageHistory.lastIndex)
+            showPage(previousPage, addToHistory = false)
+            return
+        }
+        if (currentPage != "الرئيسية") {
+            showPage("الرئيسية", addToHistory = false)
+            return
+        }
+        super.onBackPressed()
+    }
     private fun pageIntro(value: String) {
         pageContainer.addView(TextView(this).apply {
             text = value

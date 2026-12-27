@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-27T17:25:54.483Z",
+  "updatedAt": "2026-12-27T17:40:54.486Z",
   "products": [
     {
       "id": "5421",
@@ -7390,7 +7390,7 @@
       "nameAr": "",
       "category": "Games section",
       "imageUrl": "",
-      "supplierPrice": "0.005571363616699999",
+      "supplierPrice": "0.005568670166699999",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
@@ -7402,7 +7402,7 @@
         "min": "10000",
         "max": "1000000"
       },
-      "customerPrice": 0.005571363616699999,
+      "customerPrice": 0.005568670166699999,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "JAWAKER"
@@ -7439,7 +7439,7 @@
       "nameAr": "",
       "category": "Games section",
       "imageUrl": "",
-      "supplierPrice": "0.005571363616699999",
+      "supplierPrice": "0.005568670166699999",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
@@ -7451,7 +7451,7 @@
         "min": "10000",
         "max": "10000000"
       },
-      "customerPrice": 0.005571363616699999,
+      "customerPrice": 0.005568670166699999,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "JAWAKER"

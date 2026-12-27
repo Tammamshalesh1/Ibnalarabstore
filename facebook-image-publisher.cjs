@@ -198,6 +198,7 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
   if (!slot) return { skipped: "not_due" };
   let facebookPost = null;
   let publishStarted = false;
+  let stage = "فحص إعدادات فيسبوك وسجل المنشورات";
   try {
     const facebookPage = require("./facebook-page.cjs");
     const config = facebookPage.getFacebookConfig(env);
@@ -218,9 +219,22 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
       slot.category = CATEGORIES[slot.categoryIndex];
       state.nextCategoryIndex = slot.categoryIndex;
     }
+    stage = "توليد الصورة عبر Manus";
+    try {
+      await bot.telegram.sendMessage(chatId, "🎨 بدأ توليد صورة قسم " + slot.category.name + " عبر Manus. سأرسل نتيجة مستقلة عند اكتمال التوليد والنشر.");
+    } catch (notifyError) {
+      logger.warn("Could not send image-generation-start notice:", notifyError.code || notifyError.message);
+    }
     const generated = await createImageImpl({ apiKey: env.MANUS_API_KEY, category: slot.category, fetchImpl });
+    stage = "تنزيل الصورة وإضافة الشعار الأصلي وفحص الجودة";
+    try {
+      await bot.telegram.sendMessage(chatId, "✅ اكتمل توليد صورة قسم " + slot.category.name + " عبر Manus. بدأت الآن إضافة الشعار الأصلي وفحوص الجودة قبل النشر.");
+    } catch (notifyError) {
+      logger.warn("Could not send image-generation-complete notice:", notifyError.code || notifyError.message);
+    }
     const brandedBuffer = await brandImageImpl({ imageUrl: generated.url, logoUrl: LOGO_URL, fetchImpl, sharpImpl });
     const publish = publishPhotos || require("./facebook-page.cjs").publishFacebookPagePhotos;
+    stage = "رفع الصورة ونشرها على فيسبوك";
     publishStarted = true;
     const result = await publish({
       photos: [{ buffer: brandedBuffer, contentType: "image/jpeg", filename: "ibn-alarab-" + slot.categoryIndex + ".jpg" }],
@@ -285,12 +299,26 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
     }
     state.status = "failed";
     state.lastFailureCode = String(error.code || error.name || "IMAGE_PUBLISH_FAILED").slice(0, 80);
+    const errorDetail = String(error.message || error.code || error.name || "سبب غير معروف")
+      .replace(/https?:\\/\\/\\S+/g, "[رابط محجوب]")
+      .replace(/(?:token|api[-_ ]?key|authorization)\\s*[:=]\\s*\\S+/gi, "[بيانات اعتماد محجوبة]")
+      .slice(0, 180);
     try {
-      await bot.telegram.sendMessage(chatId, "⚠️ لم يتم نشر صورة اليوم. لن أعيد استدعاء Manus تلقائياً. الموعد التالي غداً الساعة 3:00 عصراً بتوقيت تركيا.");
+      await bot.telegram.sendMessage(chatId,
+        "⚠️ تعذّر إكمال صورة اليوم للقسم " + slot.category.name +
+        ".\\nالمرحلة التي توقفت عندها العملية: " + stage +
+        ".\\nالسبب: " + errorDetail +
+        ".\\nلم أعد تشغيل التوليد أو النشر تلقائياً لتجنب التكرار. الموعد المجدول التالي غداً الساعة 3:00 عصراً بتوقيت تركيا."
+      );
     } catch (notifyError) {
       logger.warn("Could not notify admin about category image failure:", notifyError.code || notifyError.message);
     }
-    logger.error("FACEBOOK_CATEGORY_IMAGE_FAILURE", { category: slot.category.name, code: error.code || error.name || "UNKNOWN" });
+    logger.error("FACEBOOK_CATEGORY_IMAGE_FAILURE", {
+      category: slot.category.name,
+      stage,
+      code: error.code || error.name || "UNKNOWN",
+      detail: errorDetail
+    });
     return { published: false, category: slot.category.name, errorCode: String(error.code || error.name || "UNKNOWN") };
   }
 }

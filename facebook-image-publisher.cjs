@@ -67,7 +67,7 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
   const taskId = String(created.task_id);
   const deadline = Date.now() + maxWaitMs;
   while (Date.now() < deadline) {
-    const listUrl = "https://api.manus.ai/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=asc&limit=200";
+    const listUrl = "https://api.manus.ai/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=desc&limit=200";
     let listResponse;
     try {
       listResponse = await fetchImpl(listUrl, { method: "GET", headers: { "x-manus-api-key": apiKey }, signal: AbortSignal.timeout(15000) });
@@ -85,7 +85,7 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
     }
 
     const events = Array.isArray(payload.messages) ? payload.messages : [];
-    const status = events.filter(event => event.type === "status_update").at(-1)?.status_update?.agent_status;
+    const status = events.find(event => event.type === "status_update")?.status_update?.agent_status;
     if (status === "error") throw new Error("Manus image-generation task failed.");
     if (status === "waiting") throw new Error("Manus image task is waiting for user input; refusing to publish.");
     if (status === "stopped") {

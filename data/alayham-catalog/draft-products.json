@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "provider": "alayhamcell",
-  "updatedAt": "2026-12-27T13:07:22.311Z",
+  "updatedAt": "2026-12-27T13:07:30.707Z",
   "selectedCategories": [
     "YAAHLAN CHAT",
     "FC MOBILE",
@@ -47,27 +47,5 @@
     "Chat section",
     "Balances Department"
   ],
-  "products": [
-    {
-      "id": "6544",
-      "providerProductId": "6544",
-      "name": "TALA PARTY",
-      "nameAr": "",
-      "category": "Chat section",
-      "imageUrl": "",
-      "supplierPrice": "0.0005536040174285714",
-      "basePrice": null,
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "3",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": "70000",
-        "max": "7000000"
-      }
-    }
-  ]
+  "products": []
 }

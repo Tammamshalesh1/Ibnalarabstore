@@ -47,6 +47,7 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
   if (!apiKey) throw new Error("MANUS_API_KEY is not configured.");
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable.");
   const headers = { "x-manus-api-key": apiKey, "Content-Type": "application/json" };
+  const deadline = Date.now() + maxWaitMs;
   let response;
   try {
     response = await fetchImpl("https://api.manus.ai/v2/task.create", {
@@ -58,7 +59,7 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
         agent_profile: "2.0-lite",
         message: { content: [{ type: "text", text: buildImagePrompt(category), visibility: "visible" }] }
       }),
-      signal: AbortSignal.timeout(MANUS_CREATE_TIMEOUT_MS)
+      signal: AbortSignal.timeout(Math.max(1, Math.min(MANUS_CREATE_TIMEOUT_MS, deadline - Date.now())))
     });
   } catch {
     throw new Error("Manus image task creation request failed before a response was received.");
@@ -71,7 +72,6 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
   }
 
   const taskId = String(created.task_id);
-  const deadline = Date.now() + maxWaitMs;
   while (Date.now() < deadline) {
     const listUrl = "https://api.manus.ai/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=desc&limit=200";
     let listResponse;

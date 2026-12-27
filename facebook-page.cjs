@@ -213,8 +213,9 @@ async function publishFacebookPagePhotos({ photos, message }, env = process.env)
     }
     const form = new FormData();
     form.append("access_token", config.pageAccessToken);
-    form.append("published", items.length === 1 ? "true" : "false");
-    if (items.length === 1 && text) form.append("caption", text);
+    // Always stage photos unpublished, then create a real Page feed post below.
+    // The /photos response ID is a photo ID, not the published feed post ID.
+    form.append("published", "false");
     form.append("source", new Blob([buffer], { type: contentType }), String(photo.filename || ("photo-" + index)));
     const result = await facebookRequest(encodeURIComponent(config.pageId) + "/photos", {
       method: "POST",
@@ -227,7 +228,6 @@ async function publishFacebookPagePhotos({ photos, message }, env = process.env)
     }
     uploaded.push(String(result.id));
   }
-  if (items.length === 1) return { id: uploaded[0], photoIds: uploaded };
   const body = new URLSearchParams({ access_token: config.pageAccessToken });
   if (text) body.set("message", text);
   uploaded.forEach((id, index) => body.set("attached_media[" + index + "]", JSON.stringify({ media_fbid: id })));
@@ -235,9 +235,9 @@ async function publishFacebookPagePhotos({ photos, message }, env = process.env)
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body
-  }, env, "publish_multi_photo_post");
+  }, env, items.length === 1 ? "publish_single_photo_post" : "publish_multi_photo_post");
   if (!result.id) {
-    const error = new Error("Facebook did not return a multi-photo post ID.");
+    const error = new Error("Facebook did not return a published photo post ID.");
     error.code = "FACEBOOK_MISSING_POST_ID";
     throw error;
   }

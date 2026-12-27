@@ -192,6 +192,9 @@ test("a failed daily publishing cycle is not retried on the same Turkey day", as
   assert.equal(first.published, false);
   assert.equal(state.status, "failed");
   assert.equal(notices.length, 1);
+  assert.match(notices[0], /المرحلة التي توقفت عندها العملية: فحص إعدادات فيسبوك وسجل المنشورات/);
+  assert.match(notices[0], /Facebook Page credentials are not configured/);
+  assert.match(notices[0], /لم أعد تشغيل التوليد أو النشر تلقائياً/);
 });
 
 test("ambiguous Facebook publish response is reconciled against the page history without regenerating", async () => {

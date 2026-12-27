@@ -85,8 +85,8 @@ android {
         minSdk = 26
         targetSdk = 35
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
-        versionCode = 24
-        versionName = "0.5.19"
+        versionCode = 25
+        versionName = "0.5.20"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
@@ -99,6 +99,8 @@ android {
 }
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    testImplementation("junit:junit:4.13.2")
 }

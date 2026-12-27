@@ -172,11 +172,13 @@ function buildImageCaption(category) {
 
 async function claimDueImageSlot({ state, now = Date.now() }) {
   if (!state || typeof state !== "object") throw new Error("In-memory image scheduler state is required.");
-  if (state.nextRunAt && state.nextRunAt > now) return null;
+  const local = getIstanbulParts(now);
+  const attemptDay = [local.year, String(local.month).padStart(2, "0"), String(local.day).padStart(2, "0")].join("-");
+  if (state.lastAttemptDay === attemptDay) return null;
   const categoryIndex = Number.isInteger(state.nextCategoryIndex) ? state.nextCategoryIndex : 0;
   const category = getCategory(categoryIndex);
   state.nextCategoryIndex = (categoryIndex + 1) % CATEGORIES.length;
-  state.nextRunAt = now + 24 * 60 * 60 * 1000;
+  state.lastAttemptDay = attemptDay;
   state.lastAttemptAt = now;
   state.status = "generating";
   return { category, categoryIndex, nextRunAt: state.nextRunAt };

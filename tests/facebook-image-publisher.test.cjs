@@ -219,8 +219,10 @@ test("keeps polling when Manus reports waiting while background image work is st
   assert.equal(calls.filter(url => url.endsWith("/v2/task.create")).length, 1);
 });
 
-test("fails closed only after task.detail confirms waiting with no background work", async () => {
+test("does not report waiting as failure before the full ten-minute deadline", async () => {
   const calls = [];
+  let clock = 0;
+  const sleeps = [];
   const fetchImpl = async url => {
     calls.push(url);
     if (url.endsWith("/v2/task.create")) {
@@ -241,13 +243,18 @@ test("fails closed only after task.detail confirms waiting with no background wo
   await assert.rejects(
     createManusImage({
       apiKey: "test-key", category: getCategory(0), fetchImpl,
-      pollIntervalMs: 0, sleepImpl: async () => {}
+      maxWaitMs: 10000, pollIntervalMs: 6000,
+      nowImpl: () => clock,
+      sleepImpl: async ms => { sleeps.push(ms); clock += ms; }
     }),
-    /waiting for user input with no background work remaining/
+    /remained waiting for user input until the ten-minute deadline/
   );
+  assert.deepEqual(sleeps, [6000, 4000]);
+  assert.equal(clock, 10000);
   assert.equal(calls.filter(url => url.endsWith("/v2/task.create")).length, 1);
-  assert.equal(calls.filter(url => url.includes("/v2/task.detail")).length, 1);
+  assert.equal(calls.filter(url => url.includes("/v2/task.detail")).length, 2);
 });
+
 
 test("Manus task failure never creates a second task or retries generation", async () => {
   const calls = [];

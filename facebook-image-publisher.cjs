@@ -1,4 +1,5 @@
 const IMAGE_SCHEDULE_HOUR = 15;
+const MANUS_CREATE_TIMEOUT_MS = 10 * 60 * 1000;
 const IMAGE_SCHEDULE_TIME_ZONE = "Europe/Istanbul";
 const LOGO_URL = "https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstore/c9f62c10d9589142c89f76b297ddc2c6b8932f58/platform/public/ibn-alarab-shipping-logo.webp";
 const CATEGORIES = [
@@ -57,7 +58,7 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
         agent_profile: "2.0-lite",
         message: { content: [{ type: "text", text: buildImagePrompt(category), visibility: "visible" }] }
       }),
-      signal: AbortSignal.timeout(20000)
+      signal: AbortSignal.timeout(MANUS_CREATE_TIMEOUT_MS)
     });
   } catch {
     throw new Error("Manus image task creation request failed before a response was received.");
@@ -235,6 +236,11 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
     const brandedBuffer = await brandImageImpl({ imageUrl: generated.url, logoUrl: LOGO_URL, fetchImpl, sharpImpl });
     const publish = publishPhotos || require("./facebook-page.cjs").publishFacebookPagePhotos;
     stage = "رفع الصورة ونشرها على فيسبوك";
+    try {
+      await bot.telegram.sendMessage(chatId, "📤 اكتملت إضافة الشعار وفحوص الجودة لصورة قسم " + slot.category.name + ". جاري النشر الآن على Facebook.");
+    } catch (notifyError) {
+      logger.warn("Could not send Facebook publishing-start notice:", notifyError.code || notifyError.message);
+    }
     publishStarted = true;
     const result = await publish({
       photos: [{ buffer: brandedBuffer, contentType: "image/jpeg", filename: "ibn-alarab-" + slot.categoryIndex + ".jpg" }],
@@ -420,6 +426,7 @@ function startFacebookImagePublisher({ bot, chatId, env = process.env, logger = 
 module.exports = {
   IMAGE_SCHEDULE_HOUR,
   IMAGE_SCHEDULE_TIME_ZONE,
+  MANUS_CREATE_TIMEOUT_MS,
   getNextIstanbulThreePm,
   CATEGORIES,
   getCategory,

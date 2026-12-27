@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-27T13:08:49.353Z",
+  "updatedAt": "2026-12-27T13:09:47.955Z",
   "products": [
     {
       "id": "5421",
@@ -9230,7 +9230,7 @@
       "nameAr": "",
       "category": "PUBG GLOBAL",
       "imageUrl": "",
-      "supplierPrice": "2370.9567672199996",
+      "supplierPrice": "2392.7737122199997",
       "currency": "TRY",
       "available": true,
       "productType": "package",
@@ -9242,7 +9242,7 @@
         "min": 1,
         "max": "1"
       },
-      "customerPrice": 2370.9567672199996,
+      "customerPrice": 2392.7737122199997,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي موبايل العالمية"

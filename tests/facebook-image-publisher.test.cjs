@@ -57,6 +57,25 @@ test("Manus task creation waits up to ten minutes for its response", () => {
   assert.equal(MANUS_CREATE_TIMEOUT_MS, 10 * 60 * 1000);
 });
 
+
+test("Manus polling and backoff stay inside the same ten-minute deadline", async () => {
+  let clock = 0;
+  const sleeps = [];
+  const fetchImpl = async (url, options = {}) => {
+    assert.ok(options.signal, "each Manus request must have a bounded timeout");
+    if (url.endsWith("/v2/task.create")) return new Response(JSON.stringify({ ok: true, task_id: "deadline-task" }), { status: 200 });
+    if (url.includes("/v2/task.listMessages")) return new Response(JSON.stringify({ ok: true, messages: [{ type: "status_update", status_update: { agent_status: "running" } }] }), { status: 200 });
+    throw new Error("Unexpected request: " + url);
+  };
+  await assert.rejects(createManusImage({
+    apiKey: "test-key", category: getCategory(0), fetchImpl, maxWaitMs: 10000, pollIntervalMs: 8000,
+    nowImpl: () => clock,
+    sleepImpl: async ms => { sleeps.push(ms); clock += ms; }
+  }), /did not finish within the allowed time/);
+  assert.deepEqual(sleeps, [8000, 2000]);
+  assert.equal(clock, 10000);
+});
+
 test("Manus prompt requests one original image without a generated logo or fake text", () => {
   const prompt = buildImagePrompt(getCategory(0));
   assert.match(prompt, /exactly ONE/);
@@ -200,6 +219,56 @@ test("a failed daily publishing cycle is not retried on the same Turkey day", as
   assert.match(notices[0], /المرحلة التي توقفت عندها العملية: فحص إعدادات فيسبوك وسجل المنشورات/);
   assert.match(notices[0], /Facebook Page credentials are not configured/);
   assert.match(notices[0], /لم أعد تشغيل التوليد أو النشر تلقائياً/);
+});
+
+
+test("direct Facebook publish response is not success until the exact post appears in page history", async () => {
+  const state = {};
+  const now = Date.parse("2026-12-27T12:10:00Z");
+  const notices = [];
+  let historyReads = 0;
+  const result = await runFacebookImagePublisherTick({
+    state,
+    bot: { telegram: { sendMessage: async (_chatId, message) => notices.push(message) } },
+    chatId: "admin",
+    now: () => now,
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true", FACEBOOK_PAGE_ID: "page-123", FACEBOOK_PAGE_ACCESS_TOKEN: "page-token" },
+    getRecentPosts: async () => (++historyReads === 1 ? [] : [{
+      id: "confirmed-post-456",
+      message: "✨ تعرّف على قسم رصيد MTN في متجر ابن العرب ستور.\\nتصفّح الخيارات والتفاصيل المتاحة داخل المتجر.",
+      timestamp: now
+    }]),
+    createImageImpl: async () => ({ url: "https://image.example/final.png" }),
+    brandImageImpl: async () => Buffer.from("image"),
+    publishPhotos: async () => ({ id: "confirmed-post-456" }),
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  assert.equal(result.published, true);
+  assert.equal(historyReads, 2);
+  assert.equal(state.status, "published");
+  assert.match(notices[3], /بعد التحقق من سجل فيسبوك/);
+});
+
+test("successful publish response without a matching history entry is never reported as success", async () => {
+  const state = {};
+  const now = Date.parse("2026-12-27T12:10:00Z");
+  const notices = [];
+  const result = await runFacebookImagePublisherTick({
+    state,
+    bot: { telegram: { sendMessage: async (_chatId, message) => notices.push(message) } },
+    chatId: "admin",
+    now: () => now,
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true", FACEBOOK_PAGE_ID: "page-123", FACEBOOK_PAGE_ACCESS_TOKEN: "page-token" },
+    getRecentPosts: async () => [],
+    createImageImpl: async () => ({ url: "https://image.example/final.png" }),
+    brandImageImpl: async () => Buffer.from("image"),
+    publishPhotos: async () => ({ id: "not-visible-yet" }),
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  assert.equal(result.uncertain, true);
+  assert.equal(state.status, "uncertain");
+  assert.equal(notices.some(message => /تم نشر صورة/.test(message)), false);
+  assert.match(notices.at(-1), /لم أعد التوليد أو النشر/);
 });
 
 test("ambiguous Facebook publish response is reconciled against the page history without regenerating", async () => {

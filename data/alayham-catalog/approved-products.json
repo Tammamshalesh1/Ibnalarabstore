@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-27T16:45:54.282Z",
+  "updatedAt": "2026-12-27T17:09:56.485Z",
   "products": [
     {
       "id": "5421",
@@ -12309,25 +12309,25 @@
       "pricePending": false
     },
     {
-      "id": "6464",
-      "providerProductId": "6464",
+      "id": "5287",
+      "providerProductId": "5287",
       "name": "VILAA CHAT",
       "nameAr": "",
-      "category": "Recharge apps",
+      "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0017560768346298",
+      "supplierPrice": "0.0014884866604",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
-      "parentId": "1943",
+      "parentId": "3",
       "params": [
-        "USER ID"
+        "ادخل الايدي"
       ],
       "qtyValues": {
         "min": "30000",
         "max": "5000000"
       },
-      "customerPrice": 0.0017560768346298,
+      "customerPrice": 0.0014884866604,
       "profitPercent": 0,
       "pricePending": false
     },

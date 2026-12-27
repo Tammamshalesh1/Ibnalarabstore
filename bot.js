@@ -4162,7 +4162,7 @@ async function start() {
   console.log("Telegram bot started in webhook mode (long polling disabled).");
   // Start the Meta-backed scheduler only on the production webhook owner; it remains disabled by default.
   startFacebookAutoPublisher();
-  startFacebookImagePublisher({ db, admin, bot, chatId });
+  startFacebookImagePublisher({ bot, chatId });
   if (!db) {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
     return;

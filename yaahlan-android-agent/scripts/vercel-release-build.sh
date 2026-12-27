@@ -2,7 +2,7 @@
 set -euo pipefail
 set +x
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 # Vercel Preview build receives secrets only for this dedicated release branch.

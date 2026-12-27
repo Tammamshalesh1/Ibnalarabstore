@@ -173,3 +173,35 @@ test("a failed daily publishing cycle is not retried on the same Turkey day", as
   assert.equal(state.status, "failed");
   assert.equal(notices.length, 1);
 });
+
+test("restart recovery detects an already-published category image and skips another Manus generation", async () => {
+  const state = {};
+  const notices = [];
+  let generationOrPublishCalls = 0;
+  const now = Date.parse("2026-12-27T12:10:00Z");
+  const bot = { telegram: { sendMessage: async (_chatId, message) => notices.push(message) } };
+  const result = await runFacebookImagePublisherTick({
+    state,
+    bot,
+    chatId: "admin",
+    now: () => now,
+    env: {
+      FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true",
+      FACEBOOK_PAGE_ID: "page-123",
+      FACEBOOK_PAGE_ACCESS_TOKEN: "page-token"
+    },
+    getRecentPosts: async () => [{
+      message: "✨ تعرّف على قسم رصيد MTN في متجر ابن العرب ستور.\nتصفّح الخيارات والتفاصيل المتاحة داخل المتجر.",
+      timestamp: now - 60_000
+    }],
+    publishPhotos: async () => { generationOrPublishCalls += 1; return { id: "unexpected" }; },
+    fetchImpl: async () => { generationOrPublishCalls += 1; throw new Error("Manus must not be called"); },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  assert.deepEqual(result, { skipped: "already_published_today", category: "رصيد MTN" });
+  assert.equal(state.status, "published");
+  assert.equal(state.lastCategory, "رصيد MTN");
+  assert.equal(state.nextCategoryIndex, 1);
+  assert.equal(generationOrPublishCalls, 0);
+  assert.equal(notices.length, 0);
+});

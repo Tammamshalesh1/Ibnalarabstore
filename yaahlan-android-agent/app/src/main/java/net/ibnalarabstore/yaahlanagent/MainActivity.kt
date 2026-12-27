@@ -296,8 +296,8 @@ class MainActivity : Activity() {
     }
 
     private fun buildConnectionPage() {
-        pageIntro("اربط هذا الهاتف بوكيل متجر ابن العرب ستور باستخدام رمز الاتصال المخصص. يُحفظ الرمز محلياً بطريقة آمنة ولا تعرضه للآخرين.")
-        pageSection("رمز اتصال الوكيل")
+        pageIntro("اربط هذا الهاتف المخصص بخدمة يا أهلان باستخدام رمز الربط الإداري. يصدر الخادم Access Token قصير الصلاحية وRefresh Token خاصين بهذا الجهاز، ويحفظهما التطبيق مشفّرين في Android Keystore.")
+        pageSection("رمز الربط الإداري")
         tokenInput = EditText(this).apply {
             hint = "أدخل رمز الربط الإداري"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -306,15 +306,16 @@ class MainActivity : Activity() {
         }
         pageContainer.addView(tokenInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pageButton("ربط الجهاز واختبار الاتصال وحفظ الجلسة") { testAndSaveCredential() }
-        pageButton("مسح رمز الاتصال المحفوظ") {
+        pageButton("إلغاء ربط الجهاز من الخادم") { revokeDeviceConnection() }
+        pageButton("مسح بيانات الاتصال من هذا الهاتف فقط") {
             AgentCredentialStore.clear(this)
             tokenInput.text.clear()
-            if (::status.isInitialized) status.text = "تم مسح بيانات الاتصال المحفوظة من التطبيق."
+            if (::status.isInitialized) status.text = "تم مسح بيانات الاتصال المحلية فقط؛ لم تُلغَ الجلسة من الخادم."
             if (::queueSummary.isInitialized) queueSummary.text = "تم إخفاء بيانات الطابور من الشاشة."
         }
         pageSection("صيانة التطبيق")
         pageButton("مسح ذاكرة التخزين المؤقت للوكيل") { confirmClearAgentCache() }
-        pageInfo("لا يمسح هذا الإجراء ذاكرة التعلّم الدائمة. تجنب مشاركة رمز الاتصال أو لقطات الشاشة التي قد تحتوي على بيانات حساسة.")
+        pageInfo("لا يمسح هذا الإجراء ذاكرة التعلّم الدائمة. تجنب مشاركة رمز الربط أو لقطات الشاشة التي قد تحتوي على بيانات حساسة.")
     }
 
     private fun buildUpdatesPage() {

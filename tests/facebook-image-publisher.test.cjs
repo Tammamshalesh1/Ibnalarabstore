@@ -235,6 +235,7 @@ test("direct Facebook publish response is not success until the exact post appea
     env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true", FACEBOOK_PAGE_ID: "page-123", FACEBOOK_PAGE_ACCESS_TOKEN: "page-token" },
     getRecentPosts: async () => (++historyReads === 1 ? [] : [{
       id: "confirmed-post-456",
+      permalinkUrl: "https://www.facebook.com/permalink.php?story_fbid=confirmed-post-456",
       message: "✨ تعرّف على قسم رصيد MTN في متجر ابن العرب ستور.\\nتصفّح الخيارات والتفاصيل المتاحة داخل المتجر.",
       timestamp: now
     }]),
@@ -247,6 +248,7 @@ test("direct Facebook publish response is not success until the exact post appea
   assert.equal(historyReads, 2);
   assert.equal(state.status, "published");
   assert.match(notices[3], /بعد التحقق من سجل فيسبوك/);
+  assert.match(notices[3], /https:\/\/www\.facebook\.com\/permalink\.php\?story_fbid=confirmed-post-456/);
 });
 
 test("successful publish response without a matching history entry is never reported as success", async () => {

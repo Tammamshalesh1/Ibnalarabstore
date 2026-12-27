@@ -1,0 +1,100 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  advisoryIds,
+  normalizeAuditReport,
+  summarize,
+  formatAuditLog,
+  runSecurityAudit
+} = require("../security-audit.cjs");
+
+test("extracts CVE, GHSA and npm advisory identifiers", () => {
+  assert.deepEqual(advisoryIds([
+    { title: "CVE-2025-12345 affects package", url: "https://github.com/advisories/GHSA-abcd-2345-efgh", source: 12345 }
+  ]), ["CVE-2025-12345", "GHSA-ABCD-2345-EFGH", "NPM-12345"]);
+});
+
+test("reports severity, directness, affected range and exact installed locations", () => {
+  const entries = normalizeAuditReport({ vulnerabilities: {
+    "demo-package": {
+      severity: "high", isDirect: false, range: ">=1.0.0 <1.2.4",
+      nodes: ["node_modules/parent/node_modules/demo-package"],
+      via: [{ title: "CVE-2025-12345", url: "https://nvd.nist.gov/vuln/detail/CVE-2025-12345", source: 99, range: "<1.2.4", cwe: ["CWE-79"], cvss: { score: 8.2, vectorString: "CVSS:3.1/AV:N" } }],
+      fixAvailable: { name: "demo-package", version: "1.2.4", isSemVerMajor: false }
+    }
+  }});
+  assert.equal(entries[0].package, "demo-package");
+  assert.equal(entries[0].severity, "high");
+  assert.equal(entries[0].isDirect, false);
+  assert.deepEqual(entries[0].installedLocations, ["node_modules/parent/node_modules/demo-package"]);
+  assert.deepEqual(entries[0].advisoryIds, ["CVE-2025-12345", "NPM-99"]);
+  assert.deepEqual(entries[0].advisories[0].cwe, ["CWE-79"]);
+  assert.equal(entries[0].fixAvailable.version, "1.2.4");
+});
+
+test("sorts critical and high findings before moderate and low", () => {
+  const entries = normalizeAuditReport({ vulnerabilities: {
+    z: { severity: "low", via: [], nodes: [] },
+    y: { severity: "critical", via: [], nodes: [] },
+    x: { severity: "moderate", via: [], nodes: [] },
+    a: { severity: "high", via: [], nodes: [] }
+  }});
+  assert.deepEqual(entries.map(item => item.severity), ["critical", "high", "moderate", "low"]);
+});
+
+test("summarizes audit counts and emits one structured log line per vulnerability", () => {
+  const report = { metadata: { vulnerabilities: { total: 2, critical: 0, high: 1, moderate: 1, low: 0, info: 0 } } };
+  const entries = normalizeAuditReport({ vulnerabilities: {
+    a: { severity: "high", via: [], nodes: [] },
+    b: { severity: "moderate", via: [], nodes: [] }
+  }});
+  const summary = summarize(report, entries);
+  assert.equal(summary.total, 2);
+  const output = formatAuditLog(report, entries, { name: "isolated-test" });
+  assert.equal(output.lines.length, 3);
+  assert.match(output.lines[0], /"event":"summary"/);
+  assert.equal(output.lines.filter(line => line.includes('"event":"vulnerability"')).length, 2);
+});
+
+test("does not send Telegram alerts when no high or critical findings exist", async () => {
+  let called = false;
+  const result = await runSecurityAudit({
+    env: { RENDER_SERVICE_ID: "srv-test", TELEGRAM_BOT_TOKEN: "token", TELEGRAM_CHAT_ID: "chat" },
+    spawnSync: () => ({ status: 0, stdout: JSON.stringify({ metadata: { vulnerabilities: { total: 1, moderate: 1 } }, vulnerabilities: { a: { severity: "moderate", via: [], nodes: [] } } }), stderr: "" }),
+    logger: { log() {}, error() {} },
+    fetchImpl: async () => { called = true; return { ok: true }; }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(called, false);
+});
+
+test("sends one Telegram alert for high and critical findings and includes identifiers and locations", async () => {
+  let payload;
+  const report = { metadata: { vulnerabilities: { total: 1, critical: 0, high: 1 } }, vulnerabilities: {
+    "unsafe-lib": { severity: "high", range: "<2.0.0", nodes: ["node_modules/unsafe-lib"], via: [{ title: "GHSA-abcd-2345-efgh", url: "https://github.com/advisories/GHSA-abcd-2345-efgh" }] }
+  }};
+  const result = await runSecurityAudit({
+    env: { RENDER_SERVICE_ID: "srv-test", RENDER_SERVICE_NAME: "test", TELEGRAM_BOT_TOKEN: "token", TELEGRAM_CHAT_ID: "chat" },
+    spawnSync: () => ({ status: 1, stdout: JSON.stringify(report), stderr: "" }),
+    logger: { log() {}, error() {} },
+    fetchImpl: async (_url, options) => { payload = JSON.parse(options.body); return { ok: true }; }
+  });
+  assert.equal(result.ok, true);
+  assert.match(payload.text, /unsafe-lib/);
+  assert.match(payload.text, /GHSA-ABCD-2345-EFGH/);
+  assert.match(payload.text, /node_modules\/unsafe-lib/);
+});
+
+test("reports an audit infrastructure error instead of falsely reporting a clean scan", async () => {
+  const errors = [];
+  const result = await runSecurityAudit({
+    env: {},
+    spawnSync: () => ({ status: 2, stdout: "", stderr: "registry unavailable" }),
+    logger: { log() {}, error(line) { errors.push(line); } },
+    fetchImpl: async () => ({ ok: true })
+  });
+  assert.equal(result.ok, false);
+  assert.match(errors[0], /scan_error/);
+});

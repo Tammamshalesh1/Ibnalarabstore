@@ -142,6 +142,120 @@ test("one-shot Manus integration creates exactly one billable task and only poll
 });
 
 
+test("treats a message-level waiting status as provisional while task.detail confirms work is still running", async () => {
+  const calls = [];
+  let polls = 0;
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, method: options.method || "GET" });
+    if (url.endsWith("/v2/task.create")) {
+      return new Response(JSON.stringify({ ok: true, task_id: "waiting-but-running" }), { status: 200 });
+    }
+    if (url.includes("/v2/task.listMessages")) {
+      polls += 1;
+      return new Response(JSON.stringify({
+        ok: true,
+        messages: polls === 1
+          ? [{ type: "status_update", status_update: { agent_status: "waiting" } }]
+          : [
+              { type: "assistant_message", assistant_message: { attachments: [
+                { type: "image", url: "https://files.manuscdn.com/final-after-wait.png", content_type: "image/png" }
+              ] } },
+              { type: "status_update", status_update: { agent_status: "stopped" } }
+            ]
+      }), { status: 200 });
+    }
+    if (url.includes("/v2/task.detail")) {
+      const detail = polls === 1
+        ? { status: "running", has_running_background_jobs: true }
+        : { status: "stopped", has_running_background_jobs: false };
+      return new Response(JSON.stringify({ ok: true, task: detail }), { status: 200 });
+    }
+    throw new Error("Unexpected request: " + url);
+  };
+  const result = await createManusImage({
+    apiKey: "test-key", category: getCategory(0), fetchImpl,
+    pollIntervalMs: 0, sleepImpl: async () => {}
+  });
+  assert.equal(result.url, "https://files.manuscdn.com/final-after-wait.png");
+  assert.equal(calls.filter(call => call.url.endsWith("/v2/task.create")).length, 1);
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.detail")).length, 2);
+});
+
+test("keeps polling when Manus reports waiting while background image work is still active", async () => {
+  const calls = [];
+  let polls = 0;
+  const fetchImpl = async url => {
+    calls.push(url);
+    if (url.endsWith("/v2/task.create")) {
+      return new Response(JSON.stringify({ ok: true, task_id: "waiting-with-background" }), { status: 200 });
+    }
+    if (url.includes("/v2/task.listMessages")) {
+      polls += 1;
+      return new Response(JSON.stringify({
+        ok: true,
+        messages: polls === 1
+          ? [{ type: "status_update", status_update: { agent_status: "waiting" } }]
+          : [
+              { type: "status_update", status_update: { agent_status: "stopped" } },
+              { type: "assistant_message", assistant_message: { attachments: [
+                { type: "image", url: "https://files.manuscdn.com/background-finished.png" }
+              ] } }
+            ]
+      }), { status: 200 });
+    }
+    if (url.includes("/v2/task.detail")) {
+      const task = polls === 1
+        ? { status: "waiting", has_running_background_jobs: true }
+        : { status: "stopped", has_running_background_jobs: false };
+      return new Response(JSON.stringify({ ok: true, task }), { status: 200 });
+    }
+    throw new Error("Unexpected request: " + url);
+  };
+  const result = await createManusImage({
+    apiKey: "test-key", category: getCategory(0), fetchImpl,
+    pollIntervalMs: 0, sleepImpl: async () => {}
+  });
+  assert.equal(result.url, "https://files.manuscdn.com/background-finished.png");
+  assert.equal(calls.filter(url => url.endsWith("/v2/task.create")).length, 1);
+});
+
+test("does not report waiting as failure before the full ten-minute deadline", async () => {
+  const calls = [];
+  let clock = 0;
+  const sleeps = [];
+  const fetchImpl = async url => {
+    calls.push(url);
+    if (url.endsWith("/v2/task.create")) {
+      return new Response(JSON.stringify({ ok: true, task_id: "genuinely-waiting" }), { status: 200 });
+    }
+    if (url.includes("/v2/task.listMessages")) {
+      return new Response(JSON.stringify({ ok: true, messages: [
+        { type: "status_update", status_update: { agent_status: "waiting" } }
+      ] }), { status: 200 });
+    }
+    if (url.includes("/v2/task.detail")) {
+      return new Response(JSON.stringify({ ok: true, task: {
+        status: "waiting", has_running_background_jobs: false
+      } }), { status: 200 });
+    }
+    throw new Error("Unexpected request: " + url);
+  };
+  await assert.rejects(
+    createManusImage({
+      apiKey: "test-key", category: getCategory(0), fetchImpl,
+      maxWaitMs: 10000, pollIntervalMs: 6000,
+      nowImpl: () => clock,
+      sleepImpl: async ms => { sleeps.push(ms); clock += ms; }
+    }),
+    /remained waiting for user input until the ten-minute deadline/
+  );
+  assert.deepEqual(sleeps, [6000, 4000]);
+  assert.equal(clock, 10000);
+  assert.equal(calls.filter(url => url.endsWith("/v2/task.create")).length, 1);
+  assert.equal(calls.filter(url => url.includes("/v2/task.detail")).length, 2);
+});
+
+
 test("Manus task failure never creates a second task or retries generation", async () => {
   const calls = [];
   const fetchImpl = async (url, options = {}) => {
@@ -155,6 +269,11 @@ test("Manus task failure never creates a second task or retries generation", asy
         messages: [{ type: "status_update", status_update: { agent_status: "error" } }]
       }), { status: 200 });
     }
+    if (url.includes("/v2/task.detail")) {
+      return new Response(JSON.stringify({
+        ok: true, task: { status: "error", has_running_background_jobs: false }
+      }), { status: 200 });
+    }
     throw new Error("Unexpected request: " + url);
   };
   await assert.rejects(
@@ -162,6 +281,7 @@ test("Manus task failure never creates a second task or retries generation", asy
     /image-generation task failed/
   );
   assert.equal(calls.filter(call => call.url.endsWith("/v2/task.create")).length, 1);
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.detail")).length, 1);
 });
 
 test("Manus refuses multiple image candidates instead of choosing or regenerating", async () => {

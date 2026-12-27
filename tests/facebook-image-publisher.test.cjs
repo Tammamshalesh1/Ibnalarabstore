@@ -262,6 +262,11 @@ test("Manus task failure never creates a second task or retries generation", asy
         messages: [{ type: "status_update", status_update: { agent_status: "error" } }]
       }), { status: 200 });
     }
+    if (url.includes("/v2/task.detail")) {
+      return new Response(JSON.stringify({
+        ok: true, task: { status: "error", has_running_background_jobs: false }
+      }), { status: 200 });
+    }
     throw new Error("Unexpected request: " + url);
   };
   await assert.rejects(
@@ -269,6 +274,7 @@ test("Manus task failure never creates a second task or retries generation", asy
     /image-generation task failed/
   );
   assert.equal(calls.filter(call => call.url.endsWith("/v2/task.create")).length, 1);
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.detail")).length, 1);
 });
 
 test("Manus refuses multiple image candidates instead of choosing or regenerating", async () => {

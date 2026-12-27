@@ -68,7 +68,8 @@ test("one-shot Manus integration creates exactly one billable task and only poll
           { type: "status_update", status_update: { agent_status: "stopped" } },
           { type: "assistant_message", assistant_message: { attachments: [
             { type: "image", url: "https://files.manuscdn.com/final-image.png", filename: "final-image.png", content_type: "image/png" }
-          ] } }
+          ] } },
+          { type: "status_update", status_update: { agent_status: "running" } }
         ]
       }), { status: 200 });
     }

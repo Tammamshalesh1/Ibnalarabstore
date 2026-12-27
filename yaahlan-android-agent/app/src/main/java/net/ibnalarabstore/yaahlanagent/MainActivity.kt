@@ -299,13 +299,13 @@ class MainActivity : Activity() {
         pageIntro("اربط هذا الهاتف بوكيل متجر ابن العرب ستور باستخدام رمز الاتصال المخصص. يُحفظ الرمز محلياً بطريقة آمنة ولا تعرضه للآخرين.")
         pageSection("رمز اتصال الوكيل")
         tokenInput = EditText(this).apply {
-            hint = "أدخل الرمز يدوياً"
+            hint = "أدخل رمز الربط الإداري"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSingleLine = true
             textSize = 14f
         }
         pageContainer.addView(tokenInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        pageButton("اختبار الاتصال وحفظ الرمز بأمان") { testAndSaveCredential() }
+        pageButton("ربط الجهاز واختبار الاتصال وحفظ الجلسة") { testAndSaveCredential() }
         pageButton("مسح رمز الاتصال المحفوظ") {
             AgentCredentialStore.clear(this)
             tokenInput.text.clear()
@@ -1063,29 +1063,80 @@ class MainActivity : Activity() {
     }
 
     private fun testAndSaveCredential() {
-        val token = tokenInput.text.toString().trim()
-        if (token.length < 32) {
-            status.text = "أدخل رمز الاتصال الكامل أولاً."
+        val bootstrapToken = tokenInput.text.toString().trim()
+        if (bootstrapToken.length < 32) {
+            status.text = "أدخل رمز الربط الإداري الكامل أولاً."
             return
         }
-        runQueueRead(token) { orders ->
-            AgentCredentialStore.save(this, token)
-            tokenInput.text.clear()
-            status.text = "نجح الاتصال وتم حفظ الرمز مشفّراً. عدد الطلبات المنتظرة: ${orders.size}. لم يتم استلام أو تنفيذ أي طلب."
-            renderOrders(orders)
-        }
+        status.text = "جارٍ ربط هذا الهاتف وإصدار رموز وصول خاصة به عبر HTTPS..."
+        queueSummary.text = "يتم التحقق من رمز الربط وإنشاء جلسة آمنة للجهاز..."
+        Thread {
+            try {
+                val deviceId = AgentCredentialStore.getOrCreateDeviceId(this)
+                val deviceName = (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).trim()
+                val session = PhoneAgentApi.exchangeBootstrapToken(bootstrapToken, deviceId, deviceName)
+                val orders = PhoneAgentApi.readPendingOrders(session.accessToken)
+                AgentCredentialStore.saveSession(this, session)
+                runOnUiThread {
+                    tokenInput.text.clear()
+                    status.text = "تم ربط هذا الهاتف بنجاح. صُدر Access Token خاص بالجهاز وصلاحية ساعة، وحُفظ Refresh Token مشفّراً. عدد الطلبات المنتظرة: ${orders.size}. لم يتم استلام أو تنفيذ أي طلب."
+                    renderOrders(orders)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    status.text = "تعذر ربط الجهاز: ${error.message?.take(180) ?: "خطأ غير معروف"}"
+                    queueSummary.text = "لم تُحفظ جلسة جديدة."
+                }
+            }
+        }.start()
     }
 
     private fun refreshQueueCount() {
-        val token = AgentCredentialStore.load(this)
-        if (token.isNullOrBlank()) {
-            status.text = "لا يوجد رمز محفوظ. أدخله واختبر الاتصال أولاً."
+        if (AgentCredentialStore.load(this).isNullOrBlank()) {
+            status.text = "لا توجد جلسة اتصال محفوظة. اربط الجهاز أولاً."
             return
         }
-        runQueueRead(token) { orders ->
-            status.text = "الاتصال سليم. عدد الطلبات المنتظرة: ${orders.size}. هذا العرض اليدوي لا يستلم الطلبات للتنفيذ."
-            renderOrders(orders)
+        status.text = "جارٍ التحقق من صلاحية Access Token وتحديثه عند الحاجة..."
+        queueSummary.text = "جارٍ تحديث قائمة الطلبات..."
+        Thread {
+            try {
+                val token = PhoneAgentApi.ensureFreshAccessToken(this)
+                val orders = PhoneAgentApi.readPendingOrders(token)
+                runOnUiThread {
+                    status.text = "الاتصال سليم. تم التحقق من جلسة الجهاز. عدد الطلبات المنتظرة: ${orders.size}. هذا العرض اليدوي لا يستلم الطلبات للتنفيذ."
+                    renderOrders(orders)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    status.text = "تعذر تحديث الجلسة أو قراءة الطابور: ${error.message?.take(180) ?: "خطأ غير معروف"}"
+                }
+            }
+        }.start()
+    }
+
+    private fun revokeDeviceConnection() {
+        val session = AgentCredentialStore.loadSession(this)
+        if (session == null) {
+            AgentCredentialStore.clear(this)
+            status.text = "تم مسح رمز الربط القديم من هذا الهاتف. لم تكن هناك جلسة جهاز جديدة لإلغائها."
+            return
         }
+        status.text = "جارٍ إلغاء جلسة هذا الجهاز لدى الخادم..."
+        Thread {
+            try {
+                PhoneAgentApi.revokeSession(this)
+                AgentCredentialStore.clear(this)
+                runOnUiThread {
+                    tokenInput.text.clear()
+                    status.text = "تم إلغاء جلسة الجهاز لدى الخادم ومسح رموزها المحفوظة محلياً."
+                    queueSummary.text = "الجهاز غير مربوط حالياً."
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    status.text = "تعذر إلغاء الجلسة: ${error.message?.take(160) ?: "خطأ غير معروف"}. لم تُمسح بيانات الجلسة المحلية."
+                }
+            }
+        }.start()
     }
 
     private fun renderOrders(orders: List<PendingPhoneOrder>) {

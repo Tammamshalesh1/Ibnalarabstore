@@ -196,12 +196,12 @@ test("recent published Page history returns messages and timestamps for deduplic
   const originalFetch = global.fetch;
   t.after(() => { global.fetch = originalFetch; });
   global.fetch = async (url) => {
-    assert.match(String(url), /fields=id%2Cmessage%2Ccreated_time/);
+    assert.match(String(url), /fields=id%2Cmessage%2Ccreated_time%2Cpermalink_url/);
     assert.match(String(url), /limit=100/);
     return {
       ok: true,
       json: async () => ({ data: [
-        { id: "post-1", message: "Post one", created_time: "2026-12-15T10:00:00+0000" },
+        { id: "post-1", message: "Post one", created_time: "2026-12-15T10:00:00+0000", permalink_url: "https://www.facebook.com/permalink.php?story_fbid=post-1" },
         { id: "post-2", message: "Post two", created_time: "2026-12-15T07:00:00+0000" }
       ] })
     };
@@ -209,6 +209,7 @@ test("recent published Page history returns messages and timestamps for deduplic
   const history = await getRecentFacebookPagePosts(env);
   assert.equal(history.length, 2);
   assert.equal(history[0].id, "post-1");
+  assert.equal(history[0].permalinkUrl, "https://www.facebook.com/permalink.php?story_fbid=post-1");
   assert.equal(history[0].message, "Post one");
   assert.equal(history[0].timestamp, Date.parse("2026-12-15T10:00:00+0000"));
 });

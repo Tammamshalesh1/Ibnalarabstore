@@ -13,6 +13,7 @@ const {
   buildImagePrompt,
   buildImageCaption,
   createManusImage,
+  prepareTransparentLogo,
   claimDueImageSlot,
   isValidImageAspectRatio,
   runFacebookImagePublisherTick,

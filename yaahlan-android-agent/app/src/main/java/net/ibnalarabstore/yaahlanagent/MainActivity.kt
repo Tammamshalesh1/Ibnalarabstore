@@ -45,8 +45,10 @@ class MainActivity : Activity() {
     private lateinit var trainingImportStatus: TextView
     private lateinit var trainingAnalysisStatus: TextView
     private lateinit var trainingArchiveStatus: TextView
+    private lateinit var trainingBackupStatus: TextView
     private lateinit var permissionsSummary: TextView
     private var pendingPermissionGroupLabel: String = ""
+    private var pendingLearningBackupPassphrase: String? = null
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density + 0.5f).toInt()
@@ -292,6 +294,12 @@ class MainActivity : Activity() {
         pageContainer.addView(trainingAnalysisStatus)
         trainingArchiveStatus = trainingStatusView(VideoLearningArchive.allRecordDetails(this))
         pageContainer.addView(trainingArchiveStatus)
+        pageSection("حماية بيانات التعلّم")
+        pageInfo("أنشئ نسخة احتياطية مشفّرة بكلمة حماية، تحفظ ذاكرة الواجهات وسجل جلسات التدريب وفيديوهاتها الأصلية مع بصمات SHA-256. الاستعادة مخصصة للتثبيت الجديد ذي الذاكرة الفارغة، وترفض الكتابة فوق أي تعلّم موجود.")
+        pageButton("تصدير نسخة احتياطية كاملة لبيانات التعلّم") { exportLearningBackup() }
+        pageButton("استعادة نسخة احتياطية على تثبيت جديد") { confirmLearningRestore() }
+        trainingBackupStatus = trainingStatusView("لم يتم إنشاء نسخة احتياطية أو استعادة بيانات بعد.")
+        pageContainer.addView(trainingBackupStatus)
         pageButton("فتح إعدادات إمكانية الوصول") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
     }
 
@@ -903,6 +911,47 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (requestCode == REQUEST_LEARNING_BACKUP_EXPORT) {
+            if (resultCode != RESULT_OK || data?.data == null) {
+                pendingLearningBackupPassphrase = null
+                trainingBackupStatus.text = "أُلغيت عملية حفظ النسخة الاحتياطية؛ لم يتم تغيير بيانات التعلّم."
+                return
+            }
+            val passphrase = pendingLearningBackupPassphrase
+            pendingLearningBackupPassphrase = null
+            if (passphrase == null) { trainingBackupStatus.text = "انتهت جلسة حماية النسخة؛ أعد المحاولة."; return }
+            val uri = data.data!!
+            trainingBackupStatus.text = "جارٍ إنشاء النسخة الاحتياطية المشفّرة والتحقق من ملفات التدريب..."
+            Thread {
+                val result = try { LearningDataBackup.exportToUri(this, uri, passphrase) }
+                catch (e: Exception) { "تعذر إنشاء النسخة الاحتياطية: " + (e.message ?: e.javaClass.simpleName) }
+                runOnUiThread { trainingBackupStatus.text = result; status.text = result }
+            }.start()
+            return
+        }
+        if (requestCode == REQUEST_LEARNING_BACKUP_RESTORE) {
+            if (resultCode != RESULT_OK || data?.data == null) {
+                pendingLearningBackupPassphrase = null
+                trainingBackupStatus.text = "أُلغيت الاستعادة؛ لم يتم تغيير بيانات التعلّم."
+                return
+            }
+            val passphrase = pendingLearningBackupPassphrase
+            pendingLearningBackupPassphrase = null
+            if (passphrase == null) { trainingBackupStatus.text = "لم تُدخل كلمة حماية النسخة؛ أعد المحاولة."; return }
+            val uri = data.data!!
+            trainingBackupStatus.text = "جارٍ فك تشفير النسخة وفحص سلامة ملفاتها..."
+            Thread {
+                val result = try { LearningDataBackup.restoreFromUri(this, uri, passphrase) }
+                catch (e: Exception) { "تعذرت استعادة النسخة الاحتياطية: " + (e.message ?: e.javaClass.simpleName) }
+                runOnUiThread {
+                    trainingBackupStatus.text = result
+                    trainingArchiveStatus.text = VideoLearningArchive.allRecordDetails(this)
+                    learningSummary.text = LocalUiLearningStore.currentSummary(this)
+                    status.text = result
+                }
+            }.start()
+            return
+        }
         if (requestCode == REQUEST_TRAINING_IMPORT) {
             if (resultCode != RESULT_OK || data?.data == null) {
                 trainingImportStatus.text = "لم يتم اختيار فيديو؛ لم يُضف أي ملف إلى الأرشيف."
@@ -943,6 +992,92 @@ class MainActivity : Activity() {
         ContextCompat.startForegroundService(this, captureIntent)
         status.text = "جارٍ تهيئة التقاط الإثبات الآمن..."
         awaitScreenCaptureReady(0)
+    }
+
+
+
+    private fun exportLearningBackup() {
+        val password = EditText(this).apply {
+            hint = "كلمة حماية النسخة (12 حرفاً على الأقل)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isSingleLine = true
+        }
+        val confirmation = EditText(this).apply {
+            hint = "أعد كتابة كلمة الحماية"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isSingleLine = true
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(password)
+            addView(confirmation)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("تشفير النسخة الاحتياطية")
+            .setMessage("ستُشفّر ذاكرة التعلّم والفيديوهات بتشفير AES-256-GCM. احتفظ بكلمة الحماية؛ لا يمكن استعادة النسخة دونها.")
+            .setView(content)
+            .setPositiveButton("متابعة", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val first = password.text.toString()
+                val second = confirmation.text.toString()
+                if (first.length < 12 || first != second) {
+                    trainingBackupStatus.text = "تأكد من تطابق كلمتي الحماية وأن يكون طولها 12 حرفاً على الأقل."
+                    return@setOnClickListener
+                }
+                pendingLearningBackupPassphrase = first
+                password.text.clear()
+                confirmation.text.clear()
+                dialog.dismiss()
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    putExtra(Intent.EXTRA_TITLE, "yaahlan-learning-backup-" + System.currentTimeMillis() + ".yabk")
+                }
+                try { startActivityForResult(intent, REQUEST_LEARNING_BACKUP_EXPORT) }
+                catch (e: Exception) {
+                    pendingLearningBackupPassphrase = null
+                    trainingBackupStatus.text = "تعذر فتح نافذة حفظ النسخة: " + (e.message ?: e.javaClass.simpleName)
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun confirmLearningRestore() {
+        val password = EditText(this).apply {
+            hint = "أدخل كلمة حماية النسخة"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isSingleLine = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("استعادة ذاكرة التعلّم")
+            .setMessage("الاستعادة مخصصة لتثبيت جديد بذاكرة تعلّم فارغة فقط، وترفض الكتابة فوق أي بيانات موجودة. أدخل كلمة حماية ملف النسخة.")
+            .setView(password)
+            .setPositiveButton("اختيار النسخة") { _, _ ->
+                val passphrase = password.text.toString()
+                password.text.clear()
+                if (passphrase.length < 12) {
+                    trainingBackupStatus.text = "كلمة الحماية غير صالحة."
+                    return@setPositiveButton
+                }
+                pendingLearningBackupPassphrase = passphrase
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try { startActivityForResult(intent, REQUEST_LEARNING_BACKUP_RESTORE) }
+                catch (e: Exception) {
+                    pendingLearningBackupPassphrase = null
+                    trainingBackupStatus.text = "تعذر فتح نافذة اختيار النسخة: " + (e.message ?: e.javaClass.simpleName)
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun trainingStatusView(initialText: String): TextView =
@@ -1123,6 +1258,8 @@ class MainActivity : Activity() {
         private const val REQUEST_SCREEN_CAPTURE = 8802
         private const val REQUEST_TRAINING_RECORD = 8805
         private const val REQUEST_TRAINING_IMPORT = 8806
+        private const val REQUEST_LEARNING_BACKUP_EXPORT = 8807
+        private const val REQUEST_LEARNING_BACKUP_RESTORE = 8808
         private const val REQUEST_PERMISSION_DASHBOARD = 8803
         private const val REQUEST_PERMISSION_GROUP = 8804
     }

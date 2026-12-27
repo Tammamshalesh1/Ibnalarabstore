@@ -181,7 +181,7 @@ async function claimDueImageSlot({ state, now = Date.now() }) {
   state.lastAttemptDay = attemptDay;
   state.lastAttemptAt = now;
   state.status = "generating";
-  return { category, categoryIndex, nextRunAt: state.nextRunAt };
+  return { category, categoryIndex };
 }
 
 async function runFacebookImagePublisherTick({ state, env = process.env, bot, chatId, fetchImpl = globalThis.fetch, sharpImpl, publishPhotos, logger = console }) {

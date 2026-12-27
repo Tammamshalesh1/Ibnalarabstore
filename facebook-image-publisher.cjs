@@ -199,6 +199,7 @@ async function runFacebookImagePublisherTick({ db, admin, env = process.env, bot
   if (!db || !admin || !bot || !chatId) return { skipped: "missing_runtime_dependencies" };
   const slot = await claimDueImageSlot({ db, admin });
   if (!slot) return { skipped: "not_due" };
+  let facebookPost = null;
   try {
     const config = require("./facebook-page.cjs").getFacebookConfig(env);
     if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
@@ -215,6 +216,7 @@ async function runFacebookImagePublisherTick({ db, admin, env = process.env, bot
       photos: [{ buffer: brandedBuffer, contentType: "image/jpeg", filename: "ibn-alarab-" + slot.categoryIndex + ".jpg" }],
       message: buildImageCaption(slot.category)
     });
+    facebookPost = result;
     await db.collection("systemState").doc("facebookImageCadence").set({
       status: "published",
       lastPublishedAt: Date.now(),
@@ -222,12 +224,25 @@ async function runFacebookImagePublisherTick({ db, admin, env = process.env, bot
       lastCategory: slot.category.name,
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
-    await bot.telegram.sendMessage(chatId, "✅ تم توليد ونشر صورة قسم " + slot.category.name + " بنجاح.\n" +
-      "الصورة التالية بعد 17 ساعة.\n" +
-      "https://www.facebook.com/" + encodeURIComponent(String(result.id || "")));
+    try {
+      await bot.telegram.sendMessage(chatId, "✅ تم توليد ونشر صورة قسم " + slot.category.name + " بنجاح.\n" +
+        "الصورة التالية بعد 17 ساعة.\n" +
+        "https://www.facebook.com/" + encodeURIComponent(String(result.id || "")));
+    } catch (notifyError) {
+      logger.warn("Facebook image was published, but the Telegram success notice failed:", notifyError.code || notifyError.message);
+    }
     logger.log("Facebook scheduled category image published:", { category: slot.category.name, postId: result.id });
     return { published: true, category: slot.category.name, postId: result.id };
   } catch (error) {
+    if (facebookPost) {
+      logger.error("FACEBOOK_CATEGORY_IMAGE_POSTED_STATE_WARNING", { category: slot.category.name, postId: facebookPost.id, code: error.code || error.name || "STATE_WRITE_FAILED" });
+      try {
+        await bot.telegram.sendMessage(chatId, "⚠️ فيسبوك أكد نشر صورة قسم " + slot.category.name + "، لكن تعذر حفظ حالة النشر بالكامل. لن أعيد نشرها تلقائياً. تحقق من المنشور: https://www.facebook.com/" + encodeURIComponent(String(facebookPost.id || "")));
+      } catch (notifyError) {
+        logger.warn("Could not send post-published state warning:", notifyError.code || notifyError.message);
+      }
+      return { published: true, stateRecorded: false, category: slot.category.name, postId: facebookPost.id };
+    }
     await db.collection("systemState").doc("facebookImageCadence").set({
       status: "failed",
       lastFailureCode: String(error.code || error.name || "IMAGE_PUBLISH_FAILED").slice(0, 80),

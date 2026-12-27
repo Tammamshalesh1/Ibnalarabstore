@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const {
   advisoryIds,
   normalizeAuditReport,
+  propagateAdvisoryIds,
   summarize,
   formatAuditLog,
   runSecurityAudit
@@ -110,4 +111,16 @@ test("skips local installs without triggering a network audit", async () => {
   });
   assert.equal(result.skipped, true);
   assert.equal(invoked, false);
+});
+
+
+test("propagates root-cause advisory identifiers through transitive dependency chains", () => {
+  const entries = [
+    { package: "uuid", advisoryIds: ["GHSA-W5HQ-G745-H8PQ"], inheritedFrom: [] },
+    { package: "gaxios", advisoryIds: [], inheritedFrom: ["uuid"] },
+    { package: "firebase-admin", advisoryIds: [], inheritedFrom: ["gaxios"] }
+  ];
+  propagateAdvisoryIds(entries);
+  assert.deepEqual(entries[1].advisoryIds, ["GHSA-W5HQ-G745-H8PQ"]);
+  assert.deepEqual(entries[2].rootCauseAdvisoryIds, ["GHSA-W5HQ-G745-H8PQ"]);
 });

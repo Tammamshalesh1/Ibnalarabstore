@@ -51,6 +51,29 @@ function normalizeAuditReport(report) {
   });
 }
 
+function propagateAdvisoryIds(entries) {
+  const byName = new Map(entries.map(entry => [entry.package, entry]));
+  function resolve(name, visiting = new Set()) {
+    if (visiting.has(name)) return [];
+    const entry = byName.get(name);
+    if (!entry) return [];
+    const next = new Set([...entry.advisoryIds]);
+    const path = new Set(visiting);
+    path.add(name);
+    for (const parent of entry.inheritedFrom || []) {
+      for (const id of resolve(parent, path)) next.add(id);
+    }
+    return [...next].sort();
+  }
+  for (const entry of entries) {
+    entry.rootCauseAdvisoryIds = resolve(entry.package);
+    if (!entry.advisoryIds.length && entry.rootCauseAdvisoryIds.length) {
+      entry.advisoryIds = [...entry.rootCauseAdvisoryIds];
+    }
+  }
+  return entries;
+}
+
 function summarize(report, entries) {
   const counts = report?.metadata?.vulnerabilities || {};
   const result = {
@@ -151,13 +174,16 @@ async function runSecurityAudit(options = {}) {
     return { ok: false, error: diagnostic, entries: [] };
   }
 
-  const entries = normalizeAuditReport(report);
+  const entries = propagateAdvisoryIds(normalizeAuditReport(report));
   for (const entry of entries) {
     const explainArgs = env.npm_execpath
       ? [env.npm_execpath, "explain", entry.package]
       : ["explain", entry.package];
     const explanation = spawn(command, explainArgs, { encoding: "utf8", maxBuffer: 2 * 1024 * 1024, timeout: 15000 });
     entry.dependencyTrace = (explanation.stdout || explanation.stderr || "").trim().slice(0, 6000) || null;
+    const escapedName = entry.package.replace(/[.*+?^${}()|[\]\\]/g, "\\    entry.dependencyTrace = (explanation.stdout || explanation.stderr || "").trim().slice(0, 6000) || null;");
+    const versionMatch = entry.dependencyTrace?.split("\\n", 1)[0]?.match(new RegExp("^" + escapedName + "@([^\\s]+)"));
+    entry.installedVersion = versionMatch?.[1] || null;
   }
   const { lines, summary } = formatAuditLog(report, entries);
   for (const line of lines) logger.log(line);
@@ -169,7 +195,7 @@ async function runSecurityAudit(options = {}) {
   return { ok: true, summary, entries };
 }
 
-module.exports = { advisoryIds, normalizeAuditReport, summarize, formatAuditLog, runSecurityAudit };
+module.exports = { advisoryIds, normalizeAuditReport, propagateAdvisoryIds, summarize, formatAuditLog, runSecurityAudit };
 
 if (require.main === module) {
   const service = process.env.RENDER_SERVICE_ID;

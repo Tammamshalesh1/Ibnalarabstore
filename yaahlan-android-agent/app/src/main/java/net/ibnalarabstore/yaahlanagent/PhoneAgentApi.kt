@@ -170,6 +170,11 @@ object PhoneAgentApi {
         return parseTokenSession(response, deviceId)
     }
 
+    fun revokeSession(context: android.content.Context): JSONObject {
+        val token = ensureFreshAccessToken(context)
+        return postAgentJson(token, "/api/phone-agent/auth/revoke", JSONObject())
+    }
+
     fun refreshSession(session: AgentTokenSession): AgentTokenSession {
         val response = postAuthJson(
             "/api/phone-agent/auth/refresh",

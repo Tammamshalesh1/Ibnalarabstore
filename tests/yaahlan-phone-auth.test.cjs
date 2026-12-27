@@ -63,7 +63,7 @@ function authRoute(db, admin = {}) {
   };
   registerYaahlanPhoneAgentRoutes(app, {
     db, admin, planOrderSettlement() {}, istanbulDayKey() {},
-    enqueueYaahlanPushInTransaction() {}, requireStoreCustomer() {}
+    enqueueYaahlanPushInTransaction() {}, requireStoreCustomer() {}, requireStoreAdmin(_req, _res, next) { next(); }
   });
   return routes.get("GET /api/phone-agent/next");
 }
@@ -319,6 +319,53 @@ test("refresh rotates both tokens, and revocation disables the device session", 
   const revokedResponse = await runAuthMiddleware(routes.get("GET /api/phone-agent/next"), rotated.body.accessToken);
   assert.equal(revokedResponse.calledNext, false);
   assert.equal(revokedResponse.response.statusCode, 401);
+
+  if (previous.bootstrap === undefined) delete process.env.YAAHLAN_PHONE_AGENT_TOKEN;
+  else process.env.YAAHLAN_PHONE_AGENT_TOKEN = previous.bootstrap;
+  if (previous.jwt === undefined) delete process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET;
+  else process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET = previous.jwt;
+  if (previous.legacy === undefined) delete process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED;
+  else process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED = previous.legacy;
+});
+
+
+test("store admin can revoke the paired device independently of the phone", async () => {
+  const previous = {
+    bootstrap: process.env.YAAHLAN_PHONE_AGENT_TOKEN,
+    jwt: process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET,
+    legacy: process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED
+  };
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "bootstrap-credential-that-is-long-enough-for-testing";
+  process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET = SECRET;
+  process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED = "false";
+  const db = fakeFirestore();
+  const routes = authRoute(db, fakeAdmin());
+  const exchange = routes.get("POST /api/phone-agent/auth/exchange")[0];
+  const paired = await invokeHandler(exchange, {
+    headers: { authorization: "Bearer " + process.env.YAAHLAN_PHONE_AGENT_TOKEN },
+    body: { deviceId: DEVICE_ID, deviceName: "Dedicated Yaahlan phone" }
+  });
+  const [adminGuard, adminRevoke] = routes.get("POST /api/phone-agent/auth/admin/revoke/:deviceId");
+  const request = { params: { deviceId: DEVICE_ID }, storeAdminUid: "store-owner" };
+  const response = {
+    statusCode: 200,
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  let authorized = false;
+  adminGuard(request, response, () => { authorized = true; });
+  assert.equal(authorized, true);
+  await adminRevoke(request, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.revoked, true);
+  assert.equal(db.read("phoneAgentDevices", DEVICE_ID).active, false);
+  assert.equal(db.read("phoneAgentDevices", DEVICE_ID).revokedBy, "store-owner");
+
+  const notFound = await invokeHandler(adminRevoke, {
+    params: { deviceId: "44444444-4444-4444-8444-444444444444" },
+    storeAdminUid: "store-owner"
+  });
+  assert.equal(notFound.statusCode, 404);
 
   if (previous.bootstrap === undefined) delete process.env.YAAHLAN_PHONE_AGENT_TOKEN;
   else process.env.YAAHLAN_PHONE_AGENT_TOKEN = previous.bootstrap;

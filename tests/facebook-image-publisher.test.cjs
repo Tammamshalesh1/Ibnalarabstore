@@ -40,7 +40,7 @@ test("category rotation recovers the next section from the newest Facebook categ
   const recentPosts = [
     { message: "✨ تعرّف على قسم رصيد MTN في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-24T12:00:00Z") },
     { message: "ordinary text post", timestamp: Date.parse("2026-12-27T12:00:00Z") },
-    { message: "✨ تعرّف على قسم تطبيقات دردشه في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-26T12:00:00Z") },
+    { message: "✨ تعرّف على قسم تطبيقات دردشة في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-26T12:00:00Z") },
     { message: "✨ تعرّف على قسم رصيد Syriatel في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-25T12:00:00Z") },
     { message: "✨ تعرّف على قسم PUBG GLOBAL في متجر ابن العرب ستور.", timestamp: "invalid" }
   ];

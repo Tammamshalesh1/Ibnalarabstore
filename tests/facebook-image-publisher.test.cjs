@@ -8,6 +8,7 @@ const {
   getNextIstanbulThreePm,
   CATEGORIES,
   getCategory,
+  getLatestCategoryPost,
   buildImagePrompt,
   buildImageCaption,
   createManusImage,

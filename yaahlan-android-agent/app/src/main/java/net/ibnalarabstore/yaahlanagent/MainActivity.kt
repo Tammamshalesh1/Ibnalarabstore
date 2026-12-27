@@ -55,7 +55,7 @@ class MainActivity : Activity() {
 
     private lateinit var pageContainer: LinearLayout
     private lateinit var drawerPanel: LinearLayout
-    private var currentPage: String = "الرئيسية"
+    private var currentPage: String = ""
     private val pageHistory = mutableListOf<String>()
     private var updateDownloadId: Long = -1L
     private var updateStatusView: TextView? = null

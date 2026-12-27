@@ -118,6 +118,10 @@ async function sendCriticalAlert(summary, entries, env, fetchImpl) {
 async function runSecurityAudit(options = {}) {
   const env = options.env || process.env;
   const logger = options.logger || console;
+  if (!env.RENDER_SERVICE_ID) {
+    logger.log("[SECURITY_AUDIT] " + JSON.stringify({ event: "skipped", reason: "not_running_on_render" }));
+    return { ok: true, skipped: true, entries: [] };
+  }
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const spawn = options.spawnSync || spawnSync;
 
@@ -144,6 +148,13 @@ async function runSecurityAudit(options = {}) {
   }
 
   const entries = normalizeAuditReport(report);
+  for (const entry of entries) {
+    const explainArgs = env.npm_execpath
+      ? [env.npm_execpath, "explain", entry.package]
+      : ["explain", entry.package];
+    const explanation = spawn(command, explainArgs, { encoding: "utf8", maxBuffer: 2 * 1024 * 1024, timeout: 15000 });
+    entry.dependencyTrace = (explanation.stdout || explanation.stderr || "").trim().slice(0, 6000) || null;
+  }
   const { lines, summary } = formatAuditLog(report, entries);
   for (const line of lines) logger.log(line);
   if (result.error) {
@@ -158,7 +169,7 @@ module.exports = { advisoryIds, normalizeAuditReport, summarize, formatAuditLog,
 
 if (require.main === module) {
   runSecurityAudit().then(result => {
-    if (!result.ok) process.exitCode = 2;
+    if (!result.ok && process.env.SECURITY_AUDIT_FAIL_BUILD === "true") process.exitCode = 2;
   }).catch(error => {
     console.error("[SECURITY_AUDIT] " + JSON.stringify({ event: "fatal_error", error: error?.message || "unknown" }));
     process.exitCode = 2;

@@ -90,11 +90,23 @@ test("sends one Telegram alert for high and critical findings and includes ident
 test("reports an audit infrastructure error instead of falsely reporting a clean scan", async () => {
   const errors = [];
   const result = await runSecurityAudit({
-    env: {},
+    env: { RENDER_SERVICE_ID: "srv-test" },
     spawnSync: () => ({ status: 2, stdout: "", stderr: "registry unavailable" }),
     logger: { log() {}, error(line) { errors.push(line); } },
     fetchImpl: async () => ({ ok: true })
   });
   assert.equal(result.ok, false);
   assert.match(errors[0], /scan_error/);
+});
+
+
+test("skips local installs without triggering a network audit", async () => {
+  let invoked = false;
+  const result = await runSecurityAudit({
+    env: {},
+    spawnSync: () => { invoked = true; return {}; },
+    logger: { log() {}, error() {} }
+  });
+  assert.equal(result.skipped, true);
+  assert.equal(invoked, false);
 });

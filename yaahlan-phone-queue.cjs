@@ -189,7 +189,7 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer, requireStoreAdmin } = deps;
 
   const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
   const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -371,6 +371,43 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       return res.status(409).json({ ok: false, error: String(error.message || "تعذر إلغاء الجهاز.").slice(0, 160) });
     }
   });
+
+  if (typeof requireStoreAdmin === "function") {
+    app.post("/api/phone-agent/auth/admin/revoke/:deviceId", requireStoreAdmin, async (req, res) => {
+      if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+      const deviceId = String(req.params?.deviceId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(deviceId)) {
+        return res.status(400).json({ ok: false, error: "Invalid device ID." });
+      }
+      const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
+      const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
+      try {
+        const revoked = await db.runTransaction(async tx => {
+          const [deviceSnap, controlSnap] = await Promise.all([tx.get(deviceRef), tx.get(controlRef)]);
+          if (!deviceSnap.exists) return false;
+          tx.update(deviceRef, {
+            active: false,
+            refreshTokenHash: null,
+            revokedAt: admin.firestore.FieldValue.serverTimestamp(),
+            revokedBy: String(req.storeAdminUid || "store-admin"),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          if (controlSnap.exists && controlSnap.get("activeDeviceId") === deviceId) {
+            tx.update(controlRef, {
+              activeDeviceId: "",
+              updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+          }
+          return true;
+        });
+        if (!revoked) return res.status(404).json({ ok: false, error: "Phone-agent device was not found." });
+        return res.status(200).json({ ok: true, revoked: true, deviceId });
+      } catch (error) {
+        console.error("Phone-agent admin revocation failed:", error.code || error.name || "Error");
+        return res.status(503).json({ ok: false, error: "تعذر إلغاء جهاز الوسيط حالياً." });
+      }
+    });
+  }
 
   app.post("/api/phone-agent/ui-understanding", requireAgent, async (req, res) => {
     const apiKey = String(process.env.GEMINI_API_KEY || "");

@@ -27,7 +27,10 @@ test("image cadence is daily at 3 PM in Turkey and independent of text posts", (
 });
 
 test("one category image is selected per cycle and all store sections rotate", () => {
-  assert.equal(CATEGORIES.length, 8);
+  assert.deepEqual(CATEGORIES.map(category => category.name), [
+    "رصيد MTN", "رصيد Syriatel", "تطبيقات دردشه", "yaahlan chat يا اهلان شات",
+    "8Ball Pool Coins", "FREE FIRE", "Jawaker", "PUBG GLOBAL"
+  ]);
   const sequence = Array.from({ length: CATEGORIES.length }, (_, index) => getCategory(index).name);
   assert.equal(new Set(sequence).size, CATEGORIES.length);
   assert.equal(getCategory(8).name, getCategory(0).name);

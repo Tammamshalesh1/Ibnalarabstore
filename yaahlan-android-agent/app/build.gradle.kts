@@ -27,7 +27,7 @@ fun verifyOfficialProductionSigning() {
         ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEY_ALIAS; refusing to build a release.")
     val keyPassword = productionKeyPassword?.takeIf { it.isNotBlank() }
         ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEY_PASSWORD; refusing to build a release.")
-    val keyStoreFile = file(path)
+    val keyStoreFile = project.file(path)
     if (!keyStoreFile.isFile) throw GradleException("Production keystore file not found; refusing to build a release.")
 
     val keyStore = java.security.KeyStore.getInstance("JKS")

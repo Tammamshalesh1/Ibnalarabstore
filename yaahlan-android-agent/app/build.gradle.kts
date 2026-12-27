@@ -1,3 +1,8 @@
+import java.io.FileInputStream
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.PrivateKey
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -9,14 +14,6 @@ val productionKeyAlias = providers.environmentVariable("YAAHLAN_PRODUCTION_KEY_A
 val productionKeyPassword = providers.environmentVariable("YAAHLAN_PRODUCTION_KEY_PASSWORD").orNull
 val expectedProductionCertificateSha256 =
     "46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:D8:41:2D:7D:1F:45:EB:04:AB:4E:71:03:30:D4:BA:2E:9C:B4:DB:9E"
-
-val productionSigning = signingConfigs.create("production") {
-    if (!productionKeystorePath.isNullOrBlank()) storeFile = file(productionKeystorePath)
-    if (!productionStorePassword.isNullOrBlank()) storePassword = productionStorePassword
-    if (!productionKeyAlias.isNullOrBlank()) keyAlias = productionKeyAlias
-    if (!productionKeyPassword.isNullOrBlank()) keyPassword = productionKeyPassword
-    storeType = "JKS"
-}
 
 fun verifyOfficialProductionSigning() {
     val path = productionKeystorePath?.takeIf { it.isNotBlank() }
@@ -30,16 +27,16 @@ fun verifyOfficialProductionSigning() {
     val keyStoreFile = project.file(path)
     if (!keyStoreFile.isFile) throw GradleException("Production keystore file not found; refusing to build a release.")
 
-    val keyStore = java.security.KeyStore.getInstance("JKS")
-    java.io.FileInputStream(keyStoreFile).use { keyStore.load(it, storePassword.toCharArray()) }
+    val keyStore = KeyStore.getInstance("JKS")
+    FileInputStream(keyStoreFile).use { stream -> keyStore.load(stream, storePassword.toCharArray()) }
     if (!keyStore.containsAlias(alias)) throw GradleException("Official production signing alias is missing; refusing to build a release.")
     val privateKey = keyStore.getKey(alias, keyPassword.toCharArray())
-    if (privateKey !is java.security.PrivateKey) {
+    if (privateKey !is PrivateKey) {
         throw GradleException("Official production private key is unavailable; refusing to build a release.")
     }
     val certificate = keyStore.getCertificate(alias)
         ?: throw GradleException("Official production certificate is missing; refusing to build a release.")
-    val actualFingerprint = java.security.MessageDigest.getInstance("SHA-256")
+    val actualFingerprint = MessageDigest.getInstance("SHA-256")
         .digest(certificate.encoded)
         .joinToString(":") { byte -> "%02X".format(byte.toInt() and 0xFF) }
     if (!actualFingerprint.equals(expectedProductionCertificateSha256, ignoreCase = true)) {
@@ -74,6 +71,15 @@ tasks.configureEach {
 android {
     namespace = "net.ibnalarabstore.yaahlanagent"
     compileSdk = 35
+    signingConfigs {
+        create("production") {
+            if (!productionKeystorePath.isNullOrBlank()) storeFile = project.file(productionKeystorePath)
+            if (!productionStorePassword.isNullOrBlank()) storePassword = productionStorePassword
+            if (!productionKeyAlias.isNullOrBlank()) keyAlias = productionKeyAlias
+            if (!productionKeyPassword.isNullOrBlank()) keyPassword = productionKeyPassword
+            storeType = "JKS"
+        }
+    }
     defaultConfig {
         applicationId = "net.ibnalarabstore.yaahlanagent"
         minSdk = 26
@@ -86,7 +92,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildTypes {
         getByName("release") {
-            signingConfig = productionSigning
+            signingConfig = signingConfigs.getByName("production")
             isMinifyEnabled = false
         }
     }

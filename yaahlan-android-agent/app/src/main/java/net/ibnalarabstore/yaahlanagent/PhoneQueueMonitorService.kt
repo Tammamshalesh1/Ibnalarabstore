@@ -102,8 +102,7 @@ class PhoneQueueMonitorService : Service() {
         pollInFlight = true
         ioExecutor.execute {
             try {
-                val token = AgentCredentialStore.load(this)
-                    ?: throw IllegalStateException("رمز الوكيل غير موجود؛ افتح التطبيق وأعد حفظه.")
+                val token = PhoneAgentApi.ensureFreshAccessToken(this)
                 val orders = PhoneAgentApi.readPendingOrders(token)
                 mainHandler.post { flushDiagnostics() }
                 val previous = previousOrderIds
@@ -169,7 +168,7 @@ class PhoneQueueMonitorService : Service() {
         }
         ioExecutor.execute {
             try {
-                val token = AgentCredentialStore.load(this) ?: return@execute
+                val token = PhoneAgentApi.ensureFreshAccessToken(this)
                 val prefs = getSharedPreferences("yaahlan_stage_diagnostics", MODE_PRIVATE)
                 val batch = synchronized(diagnosticsLock) {
                     val stored = try { JSONArray(prefs.getString("pending_upload", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }

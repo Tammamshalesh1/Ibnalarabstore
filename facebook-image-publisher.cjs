@@ -196,19 +196,19 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
     if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
     const recentPosts = await (getRecentPosts || (() => facebookPage.getRecentFacebookPagePosts(env)))();
     const currentDay = getIstanbulDateKey(now());
-    const previousImage = recentPosts.find(post => {
-      if (!String(post.message || "").startsWith("✨ تعرّف على قسم ")) return false;
-      if (!Number.isFinite(Number(post.timestamp)) || getIstanbulDateKey(Number(post.timestamp)) !== currentDay) return false;
-      return CATEGORIES.some(category => post.message.startsWith("✨ تعرّف على قسم " + category.name + " في متجر ابن العرب ستور."));
-    });
-    if (previousImage) {
-      const previousCategory = CATEGORIES.find(category => previousImage.message.startsWith("✨ تعرّف على قسم " + category.name + " في متجر ابن العرب ستور."));
+    const latestCategoryPost = getLatestCategoryPost(recentPosts);
+    if (latestCategoryPost && getIstanbulDateKey(latestCategoryPost.timestamp) === currentDay) {
       state.status = "published";
-      state.lastPublishedAt = Number(previousImage.timestamp);
-      state.lastCategory = previousCategory.name;
-      state.nextCategoryIndex = (CATEGORIES.indexOf(previousCategory) + 1) % CATEGORIES.length;
-      logger.log("Facebook category image already exists for the Istanbul day; duplicate generation skipped:", { category: previousCategory.name });
-      return { skipped: "already_published_today", category: previousCategory.name };
+      state.lastPublishedAt = latestCategoryPost.timestamp;
+      state.lastCategory = latestCategoryPost.category.name;
+      state.nextCategoryIndex = (latestCategoryPost.categoryIndex + 1) % CATEGORIES.length;
+      logger.log("Facebook category image already exists for the Istanbul day; duplicate generation skipped:", { category: latestCategoryPost.category.name });
+      return { skipped: "already_published_today", category: latestCategoryPost.category.name };
+    }
+    if (latestCategoryPost) {
+      slot.categoryIndex = (latestCategoryPost.categoryIndex + 1) % CATEGORIES.length;
+      slot.category = CATEGORIES[slot.categoryIndex];
+      state.nextCategoryIndex = slot.categoryIndex;
     }
     const generated = await createManusImage({ apiKey: env.MANUS_API_KEY, category: slot.category, fetchImpl });
     const brandedBuffer = await downloadAndBrandImage({ imageUrl: generated.url, logoUrl: LOGO_URL, fetchImpl, sharpImpl });
@@ -252,6 +252,22 @@ function getIstanbulParts(timestamp) {
     hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
   }).formatToParts(new Date(timestamp));
   return Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, Number(part.value)]));
+}
+
+function getLatestCategoryPost(recentPosts) {
+  if (!Array.isArray(recentPosts)) return null;
+  return recentPosts.reduce((latest, post) => {
+    const message = String(post?.message || "");
+    const categoryIndex = CATEGORIES.findIndex(category =>
+      message.startsWith("✨ تعرّف على قسم " + category.name + " في متجر ابن العرب ستور.")
+    );
+    const timestamp = Number(post?.timestamp);
+    if (categoryIndex < 0 || !Number.isFinite(timestamp)) return latest;
+    if (!latest || timestamp > latest.timestamp) {
+      return { categoryIndex, category: CATEGORIES[categoryIndex], timestamp };
+    }
+    return latest;
+  }, null);
 }
 
 function getIstanbulDateKey(timestamp) {
@@ -321,6 +337,7 @@ module.exports = {
   getNextIstanbulThreePm,
   CATEGORIES,
   getCategory,
+  getLatestCategoryPost,
   buildImagePrompt,
   buildImageCaption,
   createManusImage,

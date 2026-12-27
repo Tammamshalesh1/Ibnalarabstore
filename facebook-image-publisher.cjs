@@ -71,12 +71,19 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
     throw error;
   }
 
+  // Create exactly one billable task. Reconcile every apparent terminal/waiting
+  // message with task.detail before deciding that work has ended.
   const taskId = String(created.task_id);
   while (nowImpl() < deadline) {
+    const remaining = Math.max(1, deadline - nowImpl());
     const listUrl = "https://api.manus.ai/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=desc&limit=200";
     let listResponse;
     try {
-      listResponse = await fetchImpl(listUrl, { method: "GET", headers: { "x-manus-api-key": apiKey }, signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - nowImpl()))) });
+      listResponse = await fetchImpl(listUrl, {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(Math.max(1, Math.min(15000, remaining)))
+      });
     } catch {
       await sleepImpl(Math.min(pollIntervalMs, 3000, Math.max(0, deadline - nowImpl())));
       continue;
@@ -91,32 +98,65 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
     }
 
     const events = Array.isArray(payload.messages) ? payload.messages : [];
-    const status = events.find(event => event.type === "status_update")?.status_update?.agent_status;
-    if (status === "error") throw new Error("Manus image-generation task failed.");
-    if (status === "waiting") throw new Error("Manus image task is waiting for user input; refusing to publish.");
-    if (status === "stopped") {
-      let detailResponse;
-      try {
-        detailResponse = await fetchImpl("https://api.manus.ai/v2/task.detail?task_id=" + encodeURIComponent(taskId), {
-          method: "GET", headers: { "x-manus-api-key": apiKey }, signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - nowImpl())))
-        });
-      } catch {
+    const statusUpdates = events
+      .filter(event => event.type === "status_update" && event.status_update?.agent_status)
+      .map(event => String(event.status_update.agent_status));
+    const observedTerminalStatus = statusUpdates.find(status => ["error", "waiting", "stopped"].includes(status));
+
+    if (!observedTerminalStatus) {
+      await sleepImpl(Math.min(pollIntervalMs, Math.max(0, deadline - nowImpl())));
+      continue;
+    }
+
+    let detailResponse;
+    try {
+      detailResponse = await fetchImpl("https://api.manus.ai/v2/task.detail?task_id=" + encodeURIComponent(taskId), {
+        method: "GET",
+        headers,
+        signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - nowImpl())))
+      });
+    } catch {
+      await sleepImpl(Math.min(pollIntervalMs, 3000, Math.max(0, deadline - nowImpl())));
+      continue;
+    }
+    const detail = await readJson(detailResponse);
+    if (!detailResponse.ok || !detail?.task || detail.ok === false) {
+      if (detailResponse.status === 429 || detailResponse.status >= 500) {
         await sleepImpl(Math.min(pollIntervalMs, 3000, Math.max(0, deadline - nowImpl())));
         continue;
       }
-      const detail = await readJson(detailResponse);
-      if (!detailResponse.ok || !detail?.task || detail.task.status !== "stopped" || detail.task.has_running_background_jobs !== false) {
-        await sleepImpl(Math.min(pollIntervalMs, 1000, Math.max(0, deadline - nowImpl())));
-        continue;
-      }
-      const attachments = events.flatMap(event => event.type === "assistant_message" && Array.isArray(event.assistant_message?.attachments)
-        ? event.assistant_message.attachments : []);
-      const imageAttachments = attachments.filter(item => item.type === "image" && /^https:\/\//i.test(String(item.url || "")));
-      if (imageAttachments.length !== 1) throw new Error("Manus must return exactly one usable final image attachment; refusing to select from multiple candidates.");
-      const imageAttachment = imageAttachments[0];
-      return { url: imageAttachment.url, filename: String(imageAttachment.filename || "category-image.png"), contentType: String(imageAttachment.content_type || "image/png") };
+      throw new Error("Could not verify Manus image task status.");
     }
-    await sleepImpl(Math.min(pollIntervalMs, Math.max(0, deadline - nowImpl())));
+
+    const task = detail.task;
+    const authoritativeStatus = String(task.status || "");
+    const backgroundJobsRunning = task.has_running_background_jobs === true;
+
+    if (authoritativeStatus === "error") {
+      throw new Error("Manus image-generation task failed.");
+    }
+    if (authoritativeStatus === "waiting" && task.has_running_background_jobs === false) {
+      throw new Error("Manus image task is waiting for user input with no background work remaining; refusing to publish.");
+    }
+    if (authoritativeStatus !== "stopped" || backgroundJobsRunning || task.has_running_background_jobs !== false) {
+      // A message-level "waiting"/"stopped" status can be transient while the
+      // task or its image-generation background job is still active.
+      await sleepImpl(Math.min(pollIntervalMs, Math.max(0, deadline - nowImpl())));
+      continue;
+    }
+
+    const attachments = events.flatMap(event => event.type === "assistant_message" && Array.isArray(event.assistant_message?.attachments)
+      ? event.assistant_message.attachments : []);
+    const imageAttachments = attachments.filter(item => item.type === "image" && /^https:\/\//i.test(String(item.url || "")));
+    if (imageAttachments.length !== 1) {
+      throw new Error("Manus must return exactly one usable final image attachment; refusing to select from multiple candidates.");
+    }
+    const imageAttachment = imageAttachments[0];
+    return {
+      url: imageAttachment.url,
+      filename: String(imageAttachment.filename || "category-image.png"),
+      contentType: String(imageAttachment.content_type || "image/png")
+    };
   }
   throw new Error("Manus image generation did not finish within the allowed time.");
 }

@@ -300,15 +300,15 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
     state.status = "failed";
     state.lastFailureCode = String(error.code || error.name || "IMAGE_PUBLISH_FAILED").slice(0, 80);
     const errorDetail = String(error.message || error.code || error.name || "سبب غير معروف")
-      .replace(/https?:\\/\\/\\S+/g, "[رابط محجوب]")
-      .replace(/(?:token|api[-_ ]?key|authorization)\\s*[:=]\\s*\\S+/gi, "[بيانات اعتماد محجوبة]")
+      .replace(/https?:\/\/\S+/g, "[رابط محجوب]")
+      .replace(/(?:token|api[-_ ]?key|authorization)\s*[:=]\s*\S+/gi, "[بيانات اعتماد محجوبة]")
       .slice(0, 180);
     try {
       await bot.telegram.sendMessage(chatId,
         "⚠️ تعذّر إكمال صورة اليوم للقسم " + slot.category.name +
-        ".\\nالمرحلة التي توقفت عندها العملية: " + stage +
-        ".\\nالسبب: " + errorDetail +
-        ".\\nلم أعد تشغيل التوليد أو النشر تلقائياً لتجنب التكرار. الموعد المجدول التالي غداً الساعة 3:00 عصراً بتوقيت تركيا."
+        ".\nالمرحلة التي توقفت عندها العملية: " + stage +
+        ".\nالسبب: " + errorDetail +
+        ".\nلم أعد تشغيل التوليد أو النشر تلقائياً لتجنب التكرار. الموعد المجدول التالي غداً الساعة 3:00 عصراً بتوقيت تركيا."
       );
     } catch (notifyError) {
       logger.warn("Could not notify admin about category image failure:", notifyError.code || notifyError.message);

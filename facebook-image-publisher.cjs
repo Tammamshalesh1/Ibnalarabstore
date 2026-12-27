@@ -205,7 +205,8 @@ async function runFacebookImagePublisherTick({ db, admin, env = process.env, bot
     const generated = await createManusImage({ apiKey: env.MANUS_API_KEY, category: slot.category, fetchImpl });
     const brandedBuffer = await downloadAndBrandImage({
       imageUrl: generated.url,
-      logoUrl: env.FACEBOOK_IMAGE_LOGO_URL || LOGO_URL,
+      // The approved original logo is immutable; runtime environment overrides are not accepted.
+      logoUrl: LOGO_URL,
       fetchImpl,
       sharpImpl
     });

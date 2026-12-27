@@ -234,7 +234,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     const claims = verifyAccessToken(supplied, secret);
     if (!claims) return res.status(401).json({ ok: false, error: "Unauthorized or expired phone-agent token." });
 
-    db.collection("phoneAgentDevices").doc(claims.sub).get().then(snapshot => {
+    return db.collection("phoneAgentDevices").doc(claims.sub).get().then(snapshot => {
       const device = snapshot.exists ? snapshot.data() : null;
       if (!device || device.active !== true || device.sessionId !== claims.sid) {
         return res.status(401).json({ ok: false, error: "Phone-agent device is revoked or its session has changed." });

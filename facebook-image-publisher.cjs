@@ -1,4 +1,5 @@
 const IMAGE_SCHEDULE_HOUR = 15;
+const MANUS_CREATE_TIMEOUT_MS = 10 * 60 * 1000;
 const IMAGE_SCHEDULE_TIME_ZONE = "Europe/Istanbul";
 const LOGO_URL = "https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstore/c9f62c10d9589142c89f76b297ddc2c6b8932f58/platform/public/ibn-alarab-shipping-logo.webp";
 const CATEGORIES = [
@@ -42,10 +43,11 @@ async function readJson(response) {
   try { return await response.json(); } catch { return null; }
 }
 
-async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch, sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 5000, maxWaitMs = 10 * 60 * 1000 }) {
+async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch, sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 5000, maxWaitMs = 10 * 60 * 1000, nowImpl = Date.now }) {
   if (!apiKey) throw new Error("MANUS_API_KEY is not configured.");
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable.");
   const headers = { "x-manus-api-key": apiKey, "Content-Type": "application/json" };
+  const deadline = nowImpl() + maxWaitMs;
   let response;
   try {
     response = await fetchImpl("https://api.manus.ai/v2/task.create", {
@@ -57,7 +59,7 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
         agent_profile: "2.0-lite",
         message: { content: [{ type: "text", text: buildImagePrompt(category), visibility: "visible" }] }
       }),
-      signal: AbortSignal.timeout(20000)
+      signal: AbortSignal.timeout(Math.max(1, Math.min(MANUS_CREATE_TIMEOUT_MS, deadline - nowImpl())))
     });
   } catch {
     throw new Error("Manus image task creation request failed before a response was received.");
@@ -70,20 +72,19 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
   }
 
   const taskId = String(created.task_id);
-  const deadline = Date.now() + maxWaitMs;
-  while (Date.now() < deadline) {
+  while (nowImpl() < deadline) {
     const listUrl = "https://api.manus.ai/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=desc&limit=200";
     let listResponse;
     try {
-      listResponse = await fetchImpl(listUrl, { method: "GET", headers: { "x-manus-api-key": apiKey }, signal: AbortSignal.timeout(15000) });
+      listResponse = await fetchImpl(listUrl, { method: "GET", headers: { "x-manus-api-key": apiKey }, signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - nowImpl()))) });
     } catch {
-      await sleepImpl(Math.min(pollIntervalMs, 3000));
+      await sleepImpl(Math.min(pollIntervalMs, 3000, Math.max(0, deadline - nowImpl())));
       continue;
     }
     const payload = await readJson(listResponse);
     if (!listResponse.ok || !payload || payload.ok === false) {
       if (listResponse.status === 429 || listResponse.status >= 500) {
-        await sleepImpl(Math.min(pollIntervalMs, 5000));
+        await sleepImpl(Math.min(pollIntervalMs, 5000, Math.max(0, deadline - nowImpl())));
         continue;
       }
       throw new Error("Could not read Manus image task progress.");
@@ -97,15 +98,15 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
       let detailResponse;
       try {
         detailResponse = await fetchImpl("https://api.manus.ai/v2/task.detail?task_id=" + encodeURIComponent(taskId), {
-          method: "GET", headers: { "x-manus-api-key": apiKey }, signal: AbortSignal.timeout(15000)
+          method: "GET", headers: { "x-manus-api-key": apiKey }, signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - nowImpl())))
         });
       } catch {
-        await sleepImpl(Math.min(pollIntervalMs, 3000));
+        await sleepImpl(Math.min(pollIntervalMs, 3000, Math.max(0, deadline - nowImpl())));
         continue;
       }
       const detail = await readJson(detailResponse);
       if (!detailResponse.ok || !detail?.task || detail.task.status !== "stopped" || detail.task.has_running_background_jobs !== false) {
-        await sleepImpl(Math.min(pollIntervalMs, 1000));
+        await sleepImpl(Math.min(pollIntervalMs, 1000, Math.max(0, deadline - nowImpl())));
         continue;
       }
       const attachments = events.flatMap(event => event.type === "assistant_message" && Array.isArray(event.assistant_message?.attachments)
@@ -115,7 +116,7 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
       const imageAttachment = imageAttachments[0];
       return { url: imageAttachment.url, filename: String(imageAttachment.filename || "category-image.png"), contentType: String(imageAttachment.content_type || "image/png") };
     }
-    await sleepImpl(pollIntervalMs);
+    await sleepImpl(Math.min(pollIntervalMs, Math.max(0, deadline - nowImpl())));
   }
   throw new Error("Manus image generation did not finish within the allowed time.");
 }
@@ -198,6 +199,7 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
   if (!slot) return { skipped: "not_due" };
   let facebookPost = null;
   let publishStarted = false;
+  let stage = "فحص إعدادات فيسبوك وسجل المنشورات";
   try {
     const facebookPage = require("./facebook-page.cjs");
     const config = facebookPage.getFacebookConfig(env);
@@ -218,21 +220,48 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
       slot.category = CATEGORIES[slot.categoryIndex];
       state.nextCategoryIndex = slot.categoryIndex;
     }
+    stage = "توليد الصورة عبر Manus";
+    try {
+      await bot.telegram.sendMessage(chatId, "🎨 بدأ توليد صورة قسم " + slot.category.name + " عبر Manus. سأرسل نتيجة مستقلة عند اكتمال التوليد والنشر.");
+    } catch (notifyError) {
+      logger.warn("Could not send image-generation-start notice:", notifyError.code || notifyError.message);
+    }
     const generated = await createImageImpl({ apiKey: env.MANUS_API_KEY, category: slot.category, fetchImpl });
+    stage = "تنزيل الصورة وإضافة الشعار الأصلي وفحص الجودة";
+    try {
+      await bot.telegram.sendMessage(chatId, "✅ اكتمل توليد صورة قسم " + slot.category.name + " عبر Manus. بدأت الآن إضافة الشعار الأصلي وفحوص الجودة قبل النشر.");
+    } catch (notifyError) {
+      logger.warn("Could not send image-generation-complete notice:", notifyError.code || notifyError.message);
+    }
     const brandedBuffer = await brandImageImpl({ imageUrl: generated.url, logoUrl: LOGO_URL, fetchImpl, sharpImpl });
     const publish = publishPhotos || require("./facebook-page.cjs").publishFacebookPagePhotos;
+    stage = "رفع الصورة ونشرها على فيسبوك";
+    try {
+      await bot.telegram.sendMessage(chatId, "📤 اكتملت إضافة الشعار وفحوص الجودة لصورة قسم " + slot.category.name + ". جاري النشر الآن على Facebook.");
+    } catch (notifyError) {
+      logger.warn("Could not send Facebook publishing-start notice:", notifyError.code || notifyError.message);
+    }
     publishStarted = true;
     const result = await publish({
       photos: [{ buffer: brandedBuffer, contentType: "image/jpeg", filename: "ibn-alarab-" + slot.categoryIndex + ".jpg" }],
       message: buildImageCaption(slot.category)
     });
-    facebookPost = result;
+    const confirmedPosts = await (getRecentPosts || (() => require("./facebook-page.cjs").getRecentFacebookPagePosts(env)))();
+    const confirmed = getLatestCategoryPost(confirmedPosts);
+    if (!confirmed || confirmed.id !== String(result.id || "") || confirmed.categoryIndex !== slot.categoryIndex ||
+        getIstanbulDateKey(confirmed.timestamp) !== getIstanbulDateKey(now()) ||
+        !/^https:\/\/(?:www\.|m\.)?facebook\.com\//i.test(confirmed.permalinkUrl)) {
+      const confirmationError = new Error("Facebook accepted the publish request but the post was not confirmed in page history.");
+      confirmationError.code = "FACEBOOK_PUBLISH_NOT_CONFIRMED_IN_HISTORY";
+      throw confirmationError;
+    }
+    facebookPost = { id: String(result.id), timestamp: confirmed.timestamp, permalinkUrl: confirmed.permalinkUrl };
     state.status = "published";
-    state.lastPublishedAt = Date.now();
+    state.lastPublishedAt = confirmed.timestamp;
     state.lastFacebookPostId = String(result.id || "");
     state.lastCategory = slot.category.name;
     try {
-      await bot.telegram.sendMessage(chatId, "✅ تم توليد ونشر صورة قسم " + slot.category.name + " بنجاح.\nالصورة التالية غداً الساعة 3:00 عصراً بتوقيت تركيا.\nhttps://www.facebook.com/" + encodeURIComponent(String(result.id || "")));
+      await bot.telegram.sendMessage(chatId, "✅ تم نشر صورة قسم " + slot.category.name + " بعد التحقق من سجل فيسبوك.\nالصورة التالية غداً الساعة 3:00 عصراً بتوقيت تركيا.\n" + confirmed.permalinkUrl);
     } catch (notifyError) {
       logger.warn("Facebook image was published, but the Telegram success notice failed:", notifyError.code || notifyError.message);
     }
@@ -244,7 +273,7 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
         const confirmedPosts = await (getRecentPosts || (() => require("./facebook-page.cjs").getRecentFacebookPagePosts(env)))();
         const confirmed = getLatestCategoryPost(confirmedPosts);
         if (confirmed && confirmed.categoryIndex === slot.categoryIndex && getIstanbulDateKey(confirmed.timestamp) === getIstanbulDateKey(now())) {
-          facebookPost = { id: "confirmed-from-facebook-history", timestamp: confirmed.timestamp };
+          facebookPost = { id: confirmed.id || "confirmed-from-facebook-history", timestamp: confirmed.timestamp, permalinkUrl: confirmed.permalinkUrl };
           state.status = "published";
           state.lastPublishedAt = confirmed.timestamp;
           state.lastFacebookPostId = "";
@@ -252,7 +281,7 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
           state.nextCategoryIndex = (slot.categoryIndex + 1) % CATEGORIES.length;
           logger.warn("FACEBOOK_CATEGORY_IMAGE_POST_CONFIRMED_AFTER_AMBIGUOUS_RESPONSE", { category: slot.category.name });
           try {
-            await bot.telegram.sendMessage(chatId, "✅ تأكد نشر صورة قسم " + slot.category.name + " من سجل فيسبوك رغم انقطاع تأكيد العملية.");
+            await bot.telegram.sendMessage(chatId, "✅ تأكد نشر صورة قسم " + slot.category.name + " من سجل فيسبوك رغم انقطاع تأكيد العملية." + (confirmed.permalinkUrl ? "\n" + confirmed.permalinkUrl : ""));
           } catch (notifyError) {
             logger.warn("Facebook image was confirmed, but the Telegram notice failed:", notifyError.code || notifyError.message);
           }
@@ -285,12 +314,26 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
     }
     state.status = "failed";
     state.lastFailureCode = String(error.code || error.name || "IMAGE_PUBLISH_FAILED").slice(0, 80);
+    const errorDetail = String(error.message || error.code || error.name || "سبب غير معروف")
+      .replace(/https?:\/\/\S+/g, "[رابط محجوب]")
+      .replace(/(?:token|api[-_ ]?key|authorization)\s*[:=]\s*\S+/gi, "[بيانات اعتماد محجوبة]")
+      .slice(0, 180);
     try {
-      await bot.telegram.sendMessage(chatId, "⚠️ لم يتم نشر صورة اليوم. لن أعيد استدعاء Manus تلقائياً. الموعد التالي غداً الساعة 3:00 عصراً بتوقيت تركيا.");
+      await bot.telegram.sendMessage(chatId,
+        "⚠️ تعذّر إكمال صورة اليوم للقسم " + slot.category.name +
+        ".\nالمرحلة التي توقفت عندها العملية: " + stage +
+        ".\nالسبب: " + errorDetail +
+        ".\nلم أعد تشغيل التوليد أو النشر تلقائياً لتجنب التكرار. الموعد المجدول التالي غداً الساعة 3:00 عصراً بتوقيت تركيا."
+      );
     } catch (notifyError) {
       logger.warn("Could not notify admin about category image failure:", notifyError.code || notifyError.message);
     }
-    logger.error("FACEBOOK_CATEGORY_IMAGE_FAILURE", { category: slot.category.name, code: error.code || error.name || "UNKNOWN" });
+    logger.error("FACEBOOK_CATEGORY_IMAGE_FAILURE", {
+      category: slot.category.name,
+      stage,
+      code: error.code || error.name || "UNKNOWN",
+      detail: errorDetail
+    });
     return { published: false, category: slot.category.name, errorCode: String(error.code || error.name || "UNKNOWN") };
   }
 }
@@ -315,7 +358,7 @@ function getLatestCategoryPost(recentPosts) {
     const timestamp = Number(post?.timestamp);
     if (categoryIndex < 0 || !Number.isFinite(timestamp)) return latest;
     if (!latest || timestamp > latest.timestamp) {
-      return { categoryIndex, category: CATEGORIES[categoryIndex], timestamp };
+      return { id: String(post?.id || ""), categoryIndex, category: CATEGORIES[categoryIndex], timestamp, permalinkUrl: String(post?.permalinkUrl || "") };
     }
     return latest;
   }, null);
@@ -392,6 +435,7 @@ function startFacebookImagePublisher({ bot, chatId, env = process.env, logger = 
 module.exports = {
   IMAGE_SCHEDULE_HOUR,
   IMAGE_SCHEDULE_TIME_ZONE,
+  MANUS_CREATE_TIMEOUT_MS,
   getNextIstanbulThreePm,
   CATEGORIES,
   getCategory,

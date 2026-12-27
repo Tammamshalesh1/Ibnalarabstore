@@ -84,7 +84,7 @@ async function getRecentFacebookPagePosts(env = process.env) {
   const config = getFacebookConfig(env);
   validateFacebookConfig(config);
   const params = new URLSearchParams({
-    fields: "message,created_time",
+    fields: "id,message,created_time,permalink_url",
     limit: "100",
     access_token: config.pageAccessToken
   });
@@ -102,7 +102,7 @@ async function getRecentFacebookPagePosts(env = process.env) {
       error.code = "FACEBOOK_INVALID_POST_HISTORY";
       throw error;
     }
-    return { message: String(post?.message || ""), createdTime, timestamp };
+    return { id: String(post?.id || ""), message: String(post?.message || ""), createdTime, timestamp, permalinkUrl: String(post?.permalink_url || "") };
   });
 }
 

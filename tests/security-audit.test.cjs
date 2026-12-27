@@ -124,3 +124,21 @@ test("propagates root-cause advisory identifiers through transitive dependency c
   assert.deepEqual(entries[1].advisoryIds, ["GHSA-W5HQ-G745-H8PQ"]);
   assert.deepEqual(entries[2].rootCauseAdvisoryIds, ["GHSA-W5HQ-G745-H8PQ"]);
 });
+
+
+test("patched uuid override preserves the CommonJS v4 API", () => {
+  const { v4 } = require("uuid");
+  assert.equal(typeof v4, "function");
+  assert.match(v4(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+});
+
+test("patched sharp version loads its native engine and processes an image", async () => {
+  const sharp = require("sharp");
+  const image = await sharp({
+    create: { width: 2, height: 2, channels: 3, background: { r: 255, g: 255, b: 255 } }
+  }).png().toBuffer();
+  const metadata = await sharp(image).metadata();
+  assert.equal(metadata.width, 2);
+  assert.equal(metadata.height, 2);
+  assert.equal(metadata.format, "png");
+});

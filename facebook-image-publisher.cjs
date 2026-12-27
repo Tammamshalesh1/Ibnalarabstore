@@ -261,7 +261,7 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
     state.lastFacebookPostId = String(result.id || "");
     state.lastCategory = slot.category.name;
     try {
-      await bot.telegram.sendMessage(chatId, "✅ تم نشر صورة قسم " + slot.category.name + " بعد التحقق من سجل فيسبوك.\nالصورة التالية غداً الساعة 3:00 عصراً بتوقيت تركيا.\nconfirmed.permalinkUrl);
+      await bot.telegram.sendMessage(chatId, "✅ تم نشر صورة قسم " + slot.category.name + " بعد التحقق من سجل فيسبوك.\nالصورة التالية غداً الساعة 3:00 عصراً بتوقيت تركيا.\n" + confirmed.permalinkUrl);
     } catch (notifyError) {
       logger.warn("Facebook image was published, but the Telegram success notice failed:", notifyError.code || notifyError.message);
     }
@@ -281,7 +281,7 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
           state.nextCategoryIndex = (slot.categoryIndex + 1) % CATEGORIES.length;
           logger.warn("FACEBOOK_CATEGORY_IMAGE_POST_CONFIRMED_AFTER_AMBIGUOUS_RESPONSE", { category: slot.category.name });
           try {
-            await bot.telegram.sendMessage(chatId, "✅ تأكد نشر صورة قسم " + slot.category.name + " من سجل فيسبوك رغم انقطاع تأكيد العملية." + (confirmed.permalinkUrl ? "\\n" + confirmed.permalinkUrl : ""));
+            await bot.telegram.sendMessage(chatId, "✅ تأكد نشر صورة قسم " + slot.category.name + " من سجل فيسبوك رغم انقطاع تأكيد العملية." + (confirmed.permalinkUrl ? "\n" + confirmed.permalinkUrl : ""));
           } catch (notifyError) {
             logger.warn("Facebook image was confirmed, but the Telegram notice failed:", notifyError.code || notifyError.message);
           }

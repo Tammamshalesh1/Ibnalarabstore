@@ -89,6 +89,33 @@ test("Manus prompt requests one original image without a generated logo or fake 
   assert.match(prompt, /prices, discounts, phone numbers, URLs/);
 });
 
+
+test("transparent logo preparation removes only the edge-connected navy canvas and preserves the dark brand plaque", async () => {
+  const sharp = require("sharp");
+  const width = 24, height = 12;
+  const pixels = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      pixels[i] = 2; pixels[i + 1] = 12; pixels[i + 2] = 34; pixels[i + 3] = 255;
+      if (x >= 8 && x <= 15 && y >= 3 && y <= 8) {
+        pixels[i] = 5; pixels[i + 1] = 5; pixels[i + 2] = 7; pixels[i + 3] = 255;
+      }
+      if (x === 11 && y === 5) {
+        pixels[i] = 220; pixels[i + 1] = 170; pixels[i + 2] = 55; pixels[i + 3] = 255;
+      }
+    }
+  }
+  const source = await sharp(pixels, { raw: { width, height, channels: 4 } }).webp().toBuffer();
+  const output = await prepareTransparentLogo(source, sharp);
+  const decoded = await sharp(output).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const alphaAt = (x, y) => decoded.data[(y * width + x) * 4 + 3];
+  assert.equal(alphaAt(0, 0), 0);
+  assert.equal(alphaAt(23, 11), 0);
+  assert.equal(alphaAt(9, 4), 255);
+  assert.equal(alphaAt(11, 5), 255);
+});
+
 test("image validation enforces portrait 4:5 dimensions", () => {
   assert.equal(isValidImageAspectRatio(1080, 1350), true);
   assert.equal(isValidImageAspectRatio(1024, 1280), true);

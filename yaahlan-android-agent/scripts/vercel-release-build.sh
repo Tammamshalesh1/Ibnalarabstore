@@ -19,7 +19,7 @@ chmod 700 "$SIGNING_DIR"
 if [[ -f "$KEYSTORE_VALUE" ]]; then
   export YAAHLAN_PRODUCTION_KEYSTORE="$KEYSTORE_VALUE"
 else
-  KEYSTORE_DATA="$KEYSTORE_VALUE"
+  KEYSTORE_DATA="$(printf '%s' "$KEYSTORE_VALUE" | tr -d '[:space:]')"
   if [[ "$KEYSTORE_DATA" == base64:* ]]; then
     KEYSTORE_DATA="${KEYSTORE_DATA#base64:}"
   fi

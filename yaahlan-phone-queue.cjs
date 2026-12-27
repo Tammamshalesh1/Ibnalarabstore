@@ -214,7 +214,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
   }
 
   function requireAgent(req, res, next) {
-    const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+    const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
     res.setHeader("Cache-Control", "no-store");
 
@@ -250,7 +250,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
   app.post("/api/phone-agent/auth/exchange", async (req, res) => {
     if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
     const bootstrap = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
-    const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+    const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
     if (bootstrap.length < 32 || !safeEqualString(supplied, bootstrap)) {
       return res.status(401).json({ ok: false, error: "Invalid pairing credential." });
@@ -263,7 +263,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       return res.status(400).json({ ok: false, error: "Invalid device ID." });
     }
     const deviceName = String(req.body?.deviceName || "Yaahlan Android agent")
-      .replace(/[\\u0000-\\u001F\\u007F]/g, " ").trim().slice(0, 80);
+      .replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 80);
     const pair = makeDeviceTokenPair(deviceId);
     const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
     const controlRef = db.collection("phoneAgentControl").doc("activeDevice");

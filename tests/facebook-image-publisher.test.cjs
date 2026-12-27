@@ -27,6 +27,11 @@ test("Manus prompt requests one original image without a generated logo or fake 
   assert.match(prompt, /exactly ONE/);
   assert.match(prompt, /must actually generate and attach one image file/);
   assert.match(prompt, /do NOT draw, invent, approximate/);
+  assert.match(prompt, /STRICT ONE-SHOT GENERATION/);
+  assert.match(prompt, /Do not retry, regenerate, revise/);
+  assert.match(prompt, /exactly one final image file/);
+  assert.match(prompt, /1080x1350 target/);
+  assert.match(prompt, /Quality checklist to satisfy BEFORE the one generation/);
   assert.match(prompt, /prices, discounts, phone numbers, URLs/);
 });
 

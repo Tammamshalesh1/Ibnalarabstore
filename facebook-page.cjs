@@ -84,7 +84,7 @@ async function getRecentFacebookPagePosts(env = process.env) {
   const config = getFacebookConfig(env);
   validateFacebookConfig(config);
   const params = new URLSearchParams({
-    fields: "message,created_time",
+    fields: "id,message,created_time",
     limit: "100",
     access_token: config.pageAccessToken
   });

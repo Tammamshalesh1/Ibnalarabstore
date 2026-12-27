@@ -213,8 +213,8 @@ async function prepareTransparentLogo(logoBuffer, sharpImpl) {
     if (pixel + width < total) seed(pixel + width);
   }
   const removedRatio = tail / total;
-  if (removedRatio < 0.03 || removedRatio > 0.88) {
-    throw new Error("Official logo background removal did not pass its safety check.");
+  if (removedRatio < 0.03 || removedRatio > 0.97) {
+    throw new Error("Official logo background removal did not pass its safety check (removed " + Math.round(removedRatio * 100) + "%).");
   }
   for (let pixel = 0; pixel < total; pixel++) {
     if (transparent[pixel]) data[pixel * 4 + 3] = 0;

@@ -102,7 +102,7 @@ async function getRecentFacebookPagePosts(env = process.env) {
       error.code = "FACEBOOK_INVALID_POST_HISTORY";
       throw error;
     }
-    return { message: String(post?.message || ""), createdTime, timestamp };
+    return { id: String(post?.id || ""), message: String(post?.message || ""), createdTime, timestamp };
   });
 }
 

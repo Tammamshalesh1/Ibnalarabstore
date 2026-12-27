@@ -10,7 +10,8 @@ const {
   buildImageCaption,
   createManusImage,
   claimDueImageSlot,
-  isValidImageAspectRatio
+  isValidImageAspectRatio,
+  runFacebookImagePublisherTick
 } = require("../facebook-image-publisher.cjs");
 
 test("image cadence is exactly 17 hours and independent of the text-post cadence", () => {
@@ -166,4 +167,44 @@ test("Firestore transaction claims one slot only and prevents duplicate generati
   assert.equal(second, null);
   assert.equal(state.status, "generating");
   assert.equal(state.nextCategoryIndex, 1);
+});
+
+
+test("a failed publishing cycle is claimed once and is not retried before the next 17-hour slot", async () => {
+  let state = {};
+  const ref = { id: "facebookImageCadence" };
+  const db = {
+    collection(name) {
+      assert.equal(name, "systemState");
+      return { doc(id) {
+        assert.equal(id, ref.id);
+        return {
+          get: async () => ({ exists: Object.keys(state).length > 0, get: key => state[key] }),
+          set: async value => { state = { ...state, ...value }; }
+        };
+      } };
+    },
+    async runTransaction(callback) {
+      return callback({
+        get: async () => ({ exists: Object.keys(state).length > 0, data: () => ({ ...state }) }),
+        set: (_ref, value) => { state = { ...state, ...value }; }
+      });
+    }
+  };
+  const admin = { firestore: { FieldValue: { serverTimestamp: () => "server-time" } } };
+  const notices = [];
+  const bot = { telegram: { sendMessage: async (_chatId, message) => notices.push(message) } };
+  const args = {
+    db, admin, bot, chatId: "admin",
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true" },
+    logger: { log() {}, warn() {}, error() {} }
+  };
+  const first = await runFacebookImagePublisherTick(args);
+  const second = await runFacebookImagePublisherTick(args);
+  assert.equal(first.published, false);
+  assert.equal(first.errorCode, "FACEBOOK_NOT_CONFIGURED");
+  assert.equal(second.skipped, "not_due");
+  assert.equal(state.status, "failed");
+  assert.equal(notices.length, 1);
+  assert.equal(state.nextRunAt - state.lastAttemptAt, IMAGE_INTERVAL_MS);
 });

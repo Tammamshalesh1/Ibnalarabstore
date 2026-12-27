@@ -184,7 +184,6 @@ async function runSecurityAudit(options = {}) {
     const firstLine = entry.dependencyTrace?.split("\n", 1)[0] || "";
     const versionPrefix = entry.package + "@";
     entry.installedVersion = firstLine.startsWith(versionPrefix) ? firstLine.slice(versionPrefix.length).split(/\s+/, 1)[0] : null;
-    entry.installedVersion = versionMatch?.[1] || null;
   }
   const { lines, summary } = formatAuditLog(report, entries);
   for (const line of lines) logger.log(line);

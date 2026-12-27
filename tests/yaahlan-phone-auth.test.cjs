@@ -65,7 +65,7 @@ function authRoute(db, admin = {}) {
     db, admin, planOrderSettlement() {}, istanbulDayKey() {},
     enqueueYaahlanPushInTransaction() {}, requireStoreCustomer() {}, requireStoreAdmin(_req, _res, next) { next(); }
   });
-  return routes.get("GET /api/phone-agent/next");
+  return routes;
 }
 
 async function runAuthMiddleware(handlers, token) {
@@ -100,7 +100,7 @@ test("route middleware accepts only an active enrolled device session", async ()
       } }; } };
     }
   };
-  const handlers = authRoute(db);
+  const handlers = authRoute(db).get("GET /api/phone-agent/next");
   const issued = createAccessToken({ deviceId: DEVICE_ID, sessionId: SESSION_ID, secret: SECRET });
   const valid = await runAuthMiddleware(handlers, issued.token);
   assert.equal(valid.calledNext, true);

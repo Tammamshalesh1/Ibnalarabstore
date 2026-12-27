@@ -84,13 +84,13 @@ test("one-shot Manus integration creates exactly one billable task and only poll
     }
     throw new Error("Unexpected Manus API request");
   };
-  assert.ok(calls.some(call => call.url.includes("order=desc&limit=200")));
   const result = await createManusImage({
     apiKey: "test-key",
     category: getCategory(0),
     fetchImpl,
     sleepImpl: async () => {}
   });
+  assert.ok(calls.some(call => call.url.includes("order=desc&limit=200")));
   assert.equal(result.url, "https://files.manuscdn.com/final-image.png");
   assert.equal(calls.filter(call => call.url.endsWith("/v2/task.create")).length, 1);
   assert.equal(calls.filter(call => call.url.includes("/v2/task.listMessages")).length, 1);

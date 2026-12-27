@@ -1,0 +1,40 @@
+workflows:
+  yaahlan-android-test:
+    name: Yaahlan Android - Test Branch
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      java: 17
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'test/yaahlan-signature-build-verification-20261227'
+          include: true
+          source: true
+    scripts:
+      - name: Verify Gradle wrapper
+        script: |
+          cd yaahlan-android-agent
+          chmod +x ./gradlew
+          ./gradlew --version
+      - name: Run unit tests
+        script: |
+          cd yaahlan-android-agent
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+      - name: Run Android lint
+        script: |
+          cd yaahlan-android-agent
+          ./gradlew :app:lintDebug --no-daemon --stacktrace
+      - name: Build debug APK for verification
+        script: |
+          cd yaahlan-android-agent
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Verify APK artifact exists
+        script: |
+          test -s yaahlan-android-agent/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum yaahlan-android-agent/app/build/outputs/apk/debug/app-debug.apk
+    artifacts:
+      - yaahlan-android-agent/app/build/outputs/apk/debug/*.apk
+      - yaahlan-android-agent/app/build/reports/lint-results-debug.html
+      - yaahlan-android-agent/app/build/test-results/testDebugUnitTest/**/*.xml

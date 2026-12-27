@@ -74,6 +74,7 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
   // Create exactly one billable task. Reconcile every apparent terminal/waiting
   // message with task.detail before deciding that work has ended.
   const taskId = String(created.task_id);
+  let lastConfirmedWaiting = false;
   while (nowImpl() < deadline) {
     const remaining = Math.max(1, deadline - nowImpl());
     const listUrl = "https://api.manus.ai/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=desc&limit=200";
@@ -135,9 +136,7 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
     if (authoritativeStatus === "error") {
       throw new Error("Manus image-generation task failed.");
     }
-    if (authoritativeStatus === "waiting" && task.has_running_background_jobs === false) {
-      throw new Error("Manus image task is waiting for user input with no background work remaining; refusing to publish.");
-    }
+    lastConfirmedWaiting = authoritativeStatus === "waiting" && task.has_running_background_jobs === false;
     if (authoritativeStatus !== "stopped" || backgroundJobsRunning || task.has_running_background_jobs !== false) {
       // A message-level "waiting"/"stopped" status can be transient while the
       // task or its image-generation background job is still active.
@@ -157,6 +156,9 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
       filename: String(imageAttachment.filename || "category-image.png"),
       contentType: String(imageAttachment.content_type || "image/png")
     };
+  }
+  if (lastConfirmedWaiting) {
+    throw new Error("Manus image task remained waiting for user input until the ten-minute deadline; refusing to publish.");
   }
   throw new Error("Manus image generation did not finish within the allowed time.");
 }

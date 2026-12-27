@@ -4,12 +4,12 @@ const LOGO_URL = "https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstor
 const CATEGORIES = [
   { name: "رصيد MTN", visual: "mobile top-up, SIM card and telecom balance", colors: "green and deep charcoal" },
   { name: "رصيد Syriatel", visual: "mobile top-up, telecom balance and smartphone", colors: "red and dark graphite" },
-  { name: "تطبيقات دردشة", visual: "chat bubbles and messaging on a smartphone", colors: "vibrant blue, violet and dark navy" },
-  { name: "يا أهلان شات", visual: "friendly chat and messaging app visual, abstract phone interface", colors: "warm cyan and purple" },
-  { name: "8Ball Pool", visual: "billiards table, eight ball and pool cues", colors: "emerald green and black" },
-  { name: "Free Fire", visual: "mobile battle royale gaming atmosphere, generic action-game visual without copyrighted characters", colors: "orange, red and charcoal" },
+  { name: "تطبيقات دردشه", visual: "chat bubbles and messaging on a smartphone", colors: "vibrant blue, violet and dark navy" },
+  { name: "yaahlan chat يا اهلان شات", visual: "friendly chat and messaging app visual, abstract phone interface", colors: "warm cyan and purple" },
+  { name: "8Ball Pool Coins", visual: "billiards table, eight ball and pool cues", colors: "emerald green and black" },
+  { name: "FREE FIRE", visual: "mobile battle royale gaming atmosphere, generic action-game visual without copyrighted characters", colors: "orange, red and charcoal" },
   { name: "Jawaker", visual: "Arabic card and board game atmosphere, playing cards and game table", colors: "burgundy, cream and gold" },
-  { name: "PUBG Global", visual: "mobile battle royale gaming landscape, generic tactical game atmosphere without copyrighted characters", colors: "sand, olive and dark graphite" }
+  { name: "PUBG GLOBAL", visual: "mobile battle royale gaming landscape, generic tactical game atmosphere without copyrighted characters", colors: "sand, olive and dark graphite" }
 ];
 function getCategory(index) {
   return CATEGORIES[((Number(index) % CATEGORIES.length) + CATEGORIES.length) % CATEGORIES.length];

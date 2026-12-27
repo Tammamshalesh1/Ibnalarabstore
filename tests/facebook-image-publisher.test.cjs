@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const {
   IMAGE_SCHEDULE_HOUR,
   IMAGE_SCHEDULE_TIME_ZONE,
+  MANUS_CREATE_TIMEOUT_MS,
   getNextIstanbulThreePm,
   CATEGORIES,
   getCategory,
@@ -50,6 +51,10 @@ test("category rotation recovers the next section from the newest Facebook categ
   assert.equal(latest.categoryIndex, 2);
   assert.equal(latest.timestamp, Date.parse("2026-12-26T12:00:00Z"));
   assert.equal(getLatestCategoryPost([]), null);
+});
+
+test("Manus task creation waits up to ten minutes for its response", () => {
+  assert.equal(MANUS_CREATE_TIMEOUT_MS, 10 * 60 * 1000);
 });
 
 test("Manus prompt requests one original image without a generated logo or fake text", () => {
@@ -224,10 +229,11 @@ test("ambiguous Facebook publish response is reconciled against the page history
   assert.equal(generationCalls, 1);
   assert.equal(state.status, "published");
   assert.equal(state.lastCategory, "رصيد MTN");
-  assert.equal(notices.length, 3);
+  assert.equal(notices.length, 4);
   assert.match(notices[0], /بدأ توليد صورة قسم رصيد MTN عبر Manus/);
   assert.match(notices[1], /اكتمل توليد صورة قسم رصيد MTN عبر Manus/);
-  assert.match(notices[2], /تأكد نشر صورة قسم رصيد MTN من سجل فيسبوك/);
+  assert.match(notices[2], /جاري النشر الآن على Facebook/);
+  assert.match(notices[3], /تأكد نشر صورة قسم رصيد MTN من سجل فيسبوك/);
 });
 
 test("ambiguous Facebook publish response fails closed when history cannot be checked", async () => {

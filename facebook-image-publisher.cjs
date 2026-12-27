@@ -1,6 +1,5 @@
-"use strict";
-
-const IMAGE_INTERVAL_MS = 17 * 60 * 60 * 1000;
+const IMAGE_SCHEDULE_HOUR = 15;
+const IMAGE_SCHEDULE_TIME_ZONE = "Europe/Istanbul";
 const LOGO_URL = "https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstore/c9f62c10d9589142c89f76b297ddc2c6b8932f58/platform/public/ibn-alarab-shipping-logo.webp";
 const CATEGORIES = [
   { name: "رصيد MTN", visual: "mobile top-up, SIM card and telecom balance", colors: "green and deep charcoal" },
@@ -12,7 +11,6 @@ const CATEGORIES = [
   { name: "Jawaker", visual: "Arabic card and board game atmosphere, playing cards and game table", colors: "burgundy, cream and gold" },
   { name: "PUBG Global", visual: "mobile battle royale gaming landscape, generic tactical game atmosphere without copyrighted characters", colors: "sand, olive and dark graphite" }
 ];
-
 function getCategory(index) {
   return CATEGORIES[((Number(index) % CATEGORIES.length) + CATEGORIES.length) % CATEGORIES.length];
 }
@@ -172,62 +170,41 @@ function buildImageCaption(category) {
     "🌐 https://ibnalarabstore-d92cf.web.app";
 }
 
-async function claimDueImageSlot({ db, admin, now = Date.now() }) {
-  const ref = db.collection("systemState").doc("facebookImageCadence");
-  return db.runTransaction(async transaction => {
-    const snapshot = await transaction.get(ref);
-    const state = snapshot.exists ? snapshot.data() : {};
-    const nextRunAt = Number(state.nextRunAt || 0);
-    if (nextRunAt > now) return null;
-    const categoryIndex = Number.isInteger(state.nextCategoryIndex) ? state.nextCategoryIndex : 0;
-    const category = getCategory(categoryIndex);
-    transaction.set(ref, {
-      nextRunAt: now + IMAGE_INTERVAL_MS,
-      lastAttemptAt: now,
-      status: "generating",
-      currentCategoryIndex: categoryIndex,
-      nextCategoryIndex: (categoryIndex + 1) % CATEGORIES.length,
-      currentCategory: category.name,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-    return { category, categoryIndex, nextRunAt: now + IMAGE_INTERVAL_MS };
-  });
+async function claimDueImageSlot({ state, now = Date.now() }) {
+  if (!state || typeof state !== "object") throw new Error("In-memory image scheduler state is required.");
+  if (state.nextRunAt && state.nextRunAt > now) return null;
+  const categoryIndex = Number.isInteger(state.nextCategoryIndex) ? state.nextCategoryIndex : 0;
+  const category = getCategory(categoryIndex);
+  state.nextCategoryIndex = (categoryIndex + 1) % CATEGORIES.length;
+  state.nextRunAt = now + 24 * 60 * 60 * 1000;
+  state.lastAttemptAt = now;
+  state.status = "generating";
+  return { category, categoryIndex, nextRunAt: state.nextRunAt };
 }
 
-async function runFacebookImagePublisherTick({ db, admin, env = process.env, bot, chatId, fetchImpl = globalThis.fetch, sharpImpl, publishPhotos, logger = console }) {
+async function runFacebookImagePublisherTick({ state, env = process.env, bot, chatId, fetchImpl = globalThis.fetch, sharpImpl, publishPhotos, logger = console }) {
   if (env.FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED !== "true") return { skipped: "disabled" };
-  if (!db || !admin || !bot || !chatId) return { skipped: "missing_runtime_dependencies" };
-  const slot = await claimDueImageSlot({ db, admin });
+  if (!state || !bot || !chatId) return { skipped: "missing_runtime_dependencies" };
+  const slot = await claimDueImageSlot({ state });
   if (!slot) return { skipped: "not_due" };
   let facebookPost = null;
   try {
     const config = require("./facebook-page.cjs").getFacebookConfig(env);
     if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
     const generated = await createManusImage({ apiKey: env.MANUS_API_KEY, category: slot.category, fetchImpl });
-    const brandedBuffer = await downloadAndBrandImage({
-      imageUrl: generated.url,
-      // The approved original logo is immutable; runtime environment overrides are not accepted.
-      logoUrl: LOGO_URL,
-      fetchImpl,
-      sharpImpl
-    });
+    const brandedBuffer = await downloadAndBrandImage({ imageUrl: generated.url, logoUrl: LOGO_URL, fetchImpl, sharpImpl });
     const publish = publishPhotos || require("./facebook-page.cjs").publishFacebookPagePhotos;
     const result = await publish({
       photos: [{ buffer: brandedBuffer, contentType: "image/jpeg", filename: "ibn-alarab-" + slot.categoryIndex + ".jpg" }],
       message: buildImageCaption(slot.category)
     });
     facebookPost = result;
-    await db.collection("systemState").doc("facebookImageCadence").set({
-      status: "published",
-      lastPublishedAt: Date.now(),
-      lastFacebookPostId: String(result.id || ""),
-      lastCategory: slot.category.name,
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    state.status = "published";
+    state.lastPublishedAt = Date.now();
+    state.lastFacebookPostId = String(result.id || "");
+    state.lastCategory = slot.category.name;
     try {
-      await bot.telegram.sendMessage(chatId, "✅ تم توليد ونشر صورة قسم " + slot.category.name + " بنجاح.\n" +
-        "الصورة التالية بعد 17 ساعة.\n" +
-        "https://www.facebook.com/" + encodeURIComponent(String(result.id || "")));
+      await bot.telegram.sendMessage(chatId, "✅ تم توليد ونشر صورة قسم " + slot.category.name + " بنجاح.\nالصورة التالية غداً الساعة 3:00 عصراً بتوقيت تركيا.\nhttps://www.facebook.com/" + encodeURIComponent(String(result.id || "")));
     } catch (notifyError) {
       logger.warn("Facebook image was published, but the Telegram success notice failed:", notifyError.code || notifyError.message);
     }
@@ -235,21 +212,13 @@ async function runFacebookImagePublisherTick({ db, admin, env = process.env, bot
     return { published: true, category: slot.category.name, postId: result.id };
   } catch (error) {
     if (facebookPost) {
-      logger.error("FACEBOOK_CATEGORY_IMAGE_POSTED_STATE_WARNING", { category: slot.category.name, postId: facebookPost.id, code: error.code || error.name || "STATE_WRITE_FAILED" });
-      try {
-        await bot.telegram.sendMessage(chatId, "⚠️ فيسبوك أكد نشر صورة قسم " + slot.category.name + "، لكن تعذر حفظ حالة النشر بالكامل. لن أعيد نشرها تلقائياً. تحقق من المنشور: https://www.facebook.com/" + encodeURIComponent(String(facebookPost.id || "")));
-      } catch (notifyError) {
-        logger.warn("Could not send post-published state warning:", notifyError.code || notifyError.message);
-      }
+      logger.error("FACEBOOK_CATEGORY_IMAGE_POSTED_STATE_WARNING", { category: slot.category.name, postId: facebookPost.id });
       return { published: true, stateRecorded: false, category: slot.category.name, postId: facebookPost.id };
     }
-    await db.collection("systemState").doc("facebookImageCadence").set({
-      status: "failed",
-      lastFailureCode: String(error.code || error.name || "IMAGE_PUBLISH_FAILED").slice(0, 80),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    state.status = "failed";
+    state.lastFailureCode = String(error.code || error.name || "IMAGE_PUBLISH_FAILED").slice(0, 80);
     try {
-      await bot.telegram.sendMessage(chatId, "⚠️ لم يتم نشر صورة القسم في هذه الدورة. أوقفت إعادة المحاولة التلقائية لهذه الدورة منعاً لتكرار مهام Manus أو المنشورات. ستبقى الدورة التالية بعد 17 ساعة.");
+      await bot.telegram.sendMessage(chatId, "⚠️ لم يتم نشر صورة اليوم. لن أعيد استدعاء Manus تلقائياً. الموعد التالي غداً الساعة 3:00 عصراً بتوقيت تركيا.");
     } catch (notifyError) {
       logger.warn("Could not notify admin about category image failure:", notifyError.code || notifyError.message);
     }
@@ -258,58 +227,74 @@ async function runFacebookImagePublisherTick({ db, admin, env = process.env, bot
   }
 }
 
-function startFacebookImagePublisher({ db, admin, bot, chatId, env = process.env, logger = console }) {
+function getIstanbulParts(timestamp) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: IMAGE_SCHEDULE_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date(timestamp));
+  return Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, Number(part.value)]));
+}
+
+function getNextIstanbulThreePm(now = Date.now()) {
+  const local = getIstanbulParts(now);
+  const target = { year: local.year, month: local.month, day: local.day, hour: IMAGE_SCHEDULE_HOUR, minute: 0, second: 0 };
+  if (local.hour >= IMAGE_SCHEDULE_HOUR) {
+    const tomorrow = new Date(Date.UTC(local.year, local.month - 1, local.day + 1));
+    target.year = tomorrow.getUTCFullYear();
+    target.month = tomorrow.getUTCMonth() + 1;
+    target.day = tomorrow.getUTCDate();
+  }
+  let candidate = Date.UTC(target.year, target.month - 1, target.day, target.hour);
+  for (let i = 0; i < 3; i++) {
+    const actual = getIstanbulParts(candidate);
+    const desiredMinutes = Date.UTC(target.year, target.month - 1, target.day, target.hour) / 60000;
+    const actualMinutes = Date.UTC(actual.year, actual.month - 1, actual.day, actual.hour, actual.minute, actual.second) / 60000;
+    candidate += (desiredMinutes - actualMinutes) * 60000;
+  }
+  return candidate;
+}
+
+function startFacebookImagePublisher({ bot, chatId, env = process.env, logger = console, now = Date.now, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout }) {
   if (env.FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED !== "true") {
     logger.log("Facebook category image publishing is disabled; set FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED=true after approval.");
     return null;
   }
-  if (!db || !admin || !bot || !chatId) {
-    logger.warn("Facebook category image publisher was not started because Firestore or Telegram admin notification is unavailable.");
+  if (!bot || !chatId) {
+    logger.warn("Facebook category image publisher was not started because Telegram admin notification is unavailable.");
     return null;
   }
+  const state = { nextCategoryIndex: 0, nextRunAt: 0 };
   let timer = null;
   let stopped = false;
   let running = false;
-  let nextRunAt = 0;
-
-  const schedule = async () => {
+  const schedule = () => {
     if (stopped || running) return;
-    try {
-      if (!nextRunAt) {
-        const snapshot = await db.collection("systemState").doc("facebookImageCadence").get();
-        nextRunAt = snapshot.exists ? Number(snapshot.get("nextRunAt") || 0) : Date.now();
+    const nextRunAt = getNextIstanbulThreePm(now());
+    timer = setTimeoutImpl(async () => {
+      if (stopped || running) return;
+      running = true;
+      try {
+        await runFacebookImagePublisherTick({ state, env, bot, chatId, logger });
+      } catch (error) {
+        logger.error("Facebook image daily scheduler failed:", error.code || error.message);
+      } finally {
+        running = false;
+        schedule();
       }
-      const delay = Math.max(1000, Math.min(IMAGE_INTERVAL_MS, nextRunAt - Date.now()));
-      timer = setTimeout(async () => {
-        if (stopped || running) return;
-        running = true;
-        try {
-          await runFacebookImagePublisherTick({ db, admin, env, bot, chatId, logger });
-          const snapshot = await db.collection("systemState").doc("facebookImageCadence").get();
-          nextRunAt = snapshot.exists ? Number(snapshot.get("nextRunAt") || (Date.now() + IMAGE_INTERVAL_MS)) : Date.now() + IMAGE_INTERVAL_MS;
-        } catch (error) {
-          logger.error("Facebook image cadence scheduler failed:", error.code || error.message);
-          nextRunAt = Date.now() + IMAGE_INTERVAL_MS;
-        } finally {
-          running = false;
-          await schedule();
-        }
-      }, delay);
-      if (typeof timer.unref === "function") timer.unref();
-    } catch (error) {
-      logger.error("Could not initialize Facebook image cadence:", error.code || error.message);
-    }
+    }, Math.max(1000, nextRunAt - now()));
+    if (timer && typeof timer.unref === "function") timer.unref();
   };
-
-  schedule().catch(error => logger.error("Facebook image cadence initialization failed:", error.code || error.message));
+  schedule();
   return () => {
     stopped = true;
-    if (timer) clearTimeout(timer);
+    if (timer) clearTimeoutImpl(timer);
   };
 }
 
 module.exports = {
-  IMAGE_INTERVAL_MS,
+  IMAGE_SCHEDULE_HOUR,
+  IMAGE_SCHEDULE_TIME_ZONE,
+  getNextIstanbulThreePm,
   CATEGORIES,
   getCategory,
   buildImagePrompt,

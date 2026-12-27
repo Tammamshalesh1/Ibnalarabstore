@@ -14,10 +14,6 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import java.util.UUID
 
-/**
- * Stores the shared agent credential encrypted with an AES key held by Android Keystore.
- * The credential is never written to source code, logs, or plaintext preferences.
- */
 data class AgentTokenSession(
     val accessToken: String,
     val refreshToken: String,
@@ -260,9 +256,7 @@ object PhoneAgentApi {
     }
 
 
-    private const val BASE_URL = "https://ibnalarabstore-telegram.onrender.com"
     private const val QUEUE_PATH = "/api/phone-agent/next"
-    private const val MAX_RESPONSE_BYTES = 256 * 1024
 
     fun readPendingOrders(token: String): List<PendingPhoneOrder> {
         require(token.length >= 32) { "أدخل رمز اتصال صالحاً." }

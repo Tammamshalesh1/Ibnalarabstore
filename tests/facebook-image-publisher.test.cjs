@@ -224,7 +224,10 @@ test("ambiguous Facebook publish response is reconciled against the page history
   assert.equal(generationCalls, 1);
   assert.equal(state.status, "published");
   assert.equal(state.lastCategory, "رصيد MTN");
-  assert.equal(notices.length, 1);
+  assert.equal(notices.length, 3);
+  assert.match(notices[0], /بدأ توليد صورة قسم رصيد MTN عبر Manus/);
+  assert.match(notices[1], /اكتمل توليد صورة قسم رصيد MTN عبر Manus/);
+  assert.match(notices[2], /تأكد نشر صورة قسم رصيد MTN من سجل فيسبوك/);
 });
 
 test("ambiguous Facebook publish response fails closed when history cannot be checked", async () => {

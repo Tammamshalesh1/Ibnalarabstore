@@ -1,6 +1,9 @@
 "use strict";
 
 const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
 function advisoryIds(via = []) {
   const ids = new Set();
@@ -38,6 +41,7 @@ function normalizeAuditReport(report) {
       affectedRange: item?.range || null,
       installedLocations: Array.isArray(item?.nodes) ? item.nodes : [],
       advisoryIds: advisoryIds(via),
+      inheritedFrom: via.filter(value => typeof value === "string"),
       advisories,
       fixAvailable: item?.fixAvailable ?? null
     };
@@ -81,7 +85,7 @@ function formatAuditLog(report, entries, service = {}) {
 
 async function sendCriticalAlert(summary, entries, env, fetchImpl) {
   if (!env.RENDER_SERVICE_ID || !env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
-  const urgent = entries.filter(item => item.severity === "critical" || item.severity === "high");
+  const urgent = entries;
   if (!urgent.length) return false;
   const rows = urgent.slice(0, 10).map(item => {
     const ids = item.advisoryIds.length ? item.advisoryIds.join(", ") : "ID غير متوفر";
@@ -90,7 +94,7 @@ async function sendCriticalAlert(summary, entries, env, fetchImpl) {
   });
   const message = [
     "تنبيه أمني تلقائي — Ibn Al Arab Store",
-    "تم رصد ثغرات عالية الخطورة أثناء بناء Render.",
+    "تم رصد ثغرات في الاعتماديات أثناء بناء Render؛ راجع التفاصيل أدناه وسجل Render الكامل.",
     "الإجمالي: " + summary.total + " | حرجة: " + summary.critical + " | عالية: " + summary.high,
     ...rows,
     urgent.length > 10 ? "وثّق السجل بقية النتائج في Render Logs." : "",
@@ -168,6 +172,22 @@ async function runSecurityAudit(options = {}) {
 module.exports = { advisoryIds, normalizeAuditReport, summarize, formatAuditLog, runSecurityAudit };
 
 if (require.main === module) {
+  const service = process.env.RENDER_SERVICE_ID;
+  if (service) {
+    const markerName = ("ibnalarab-security-audit-" + service + "-" + (process.env.RENDER_GIT_COMMIT || "unknown"))
+      .replace(/[^a-zA-Z0-9._-]/g, "_") + ".lock";
+    const markerPath = path.join(os.tmpdir(), markerName);
+    try {
+      const marker = fs.openSync(markerPath, "wx");
+      fs.closeSync(marker);
+    } catch (error) {
+      if (error?.code === "EEXIST") {
+        console.log("[SECURITY_AUDIT] " + JSON.stringify({ event: "duplicate_scan_skipped", serviceId: service, commit: process.env.RENDER_GIT_COMMIT || null }));
+        process.exit(0);
+      }
+      console.error("[SECURITY_AUDIT] " + JSON.stringify({ event: "dedupe_guard_error", error: error?.message || "unknown" }));
+    }
+  }
   runSecurityAudit().then(result => {
     if (!result.ok && process.env.SECURITY_AUDIT_FAIL_BUILD === "true") process.exitCode = 2;
   }).catch(error => {

@@ -21,13 +21,14 @@ test("reports severity, directness, affected range and exact installed locations
     "demo-package": {
       severity: "high", isDirect: false, range: ">=1.0.0 <1.2.4",
       nodes: ["node_modules/parent/node_modules/demo-package"],
-      via: [{ title: "CVE-2025-12345", url: "https://nvd.nist.gov/vuln/detail/CVE-2025-12345", source: 99, range: "<1.2.4", cwe: ["CWE-79"], cvss: { score: 8.2, vectorString: "CVSS:3.1/AV:N" } }],
+      via: ["parent-lib", { title: "CVE-2025-12345", url: "https://nvd.nist.gov/vuln/detail/CVE-2025-12345", source: 99, range: "<1.2.4", cwe: ["CWE-79"], cvss: { score: 8.2, vectorString: "CVSS:3.1/AV:N" } }],
       fixAvailable: { name: "demo-package", version: "1.2.4", isSemVerMajor: false }
     }
   }});
   assert.equal(entries[0].package, "demo-package");
   assert.equal(entries[0].severity, "high");
   assert.equal(entries[0].isDirect, false);
+  assert.deepEqual(entries[0].inheritedFrom, ["parent-lib"]);
   assert.deepEqual(entries[0].installedLocations, ["node_modules/parent/node_modules/demo-package"]);
   assert.deepEqual(entries[0].advisoryIds, ["CVE-2025-12345", "NPM-99"]);
   assert.deepEqual(entries[0].advisories[0].cwe, ["CWE-79"]);
@@ -58,11 +59,11 @@ test("summarizes audit counts and emits one structured log line per vulnerabilit
   assert.equal(output.lines.filter(line => line.includes('"event":"vulnerability"')).length, 2);
 });
 
-test("does not send Telegram alerts when no high or critical findings exist", async () => {
+test("does not send Telegram alerts when the audit finds no vulnerabilities", async () => {
   let called = false;
   const result = await runSecurityAudit({
     env: { RENDER_SERVICE_ID: "srv-test", TELEGRAM_BOT_TOKEN: "token", TELEGRAM_CHAT_ID: "chat" },
-    spawnSync: () => ({ status: 0, stdout: JSON.stringify({ metadata: { vulnerabilities: { total: 1, moderate: 1 } }, vulnerabilities: { a: { severity: "moderate", via: [], nodes: [] } } }), stderr: "" }),
+    spawnSync: () => ({ status: 0, stdout: JSON.stringify({ metadata: { vulnerabilities: { total: 0 } }, vulnerabilities: {} }), stderr: "" }),
     logger: { log() {}, error() {} },
     fetchImpl: async () => { called = true; return { ok: true }; }
   });

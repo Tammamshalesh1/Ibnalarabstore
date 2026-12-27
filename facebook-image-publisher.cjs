@@ -20,10 +20,12 @@ function getCategory(index) {
 function buildImagePrompt(category) {
   return [
     "Create exactly ONE polished, high-resolution Facebook feed promotional image for the digital services store ابن العرب ستور.",
-    "This is an image-generation task. You must actually generate and attach one image file as the final result, not merely describe a prompt or return a URL.",
+    "STRICT ONE-SHOT GENERATION: use exactly one image-generation operation for this task. Do not create drafts, previews, alternate concepts, variants, collages, or multiple candidates. Do not retry, regenerate, revise, or ask for another generation. Plan the complete composition before generating, then produce the single final image in that one attempt. If a requirement cannot be met, stop and report failure instead of spending credits on another attempt.",
+    "You must actually generate and attach exactly one final image file, not merely describe a prompt or return a URL. No other image attachments are allowed.",
     "Category: " + category.name + ". Visual subject: " + category.visual + ". Palette: " + category.colors + ".",
     "Use a distinctive premium commercial-art direction appropriate to this category. The eight categories must not all look identical; this category's palette and visual motifs should be clear.",
-    "Composition: portrait 4:5, suitable for a Facebook feed, crisp focal subject, professional lighting, clean visual hierarchy, ample negative space.",
+    "Composition: portrait 4:5 (1080x1350 target), suitable for a Facebook feed, crisp focal subject, professional lighting, clean visual hierarchy, ample negative space reserved at the upper-right for the original logo overlay. Keep the main subject fully inside frame with safe margins.",
+    "Quality checklist to satisfy BEFORE the one generation: category must be immediately recognizable; palette must match the selected category; premium commercial finish; no clipping, malformed objects, confusing visual elements, or unintended text; strong contrast and legibility at phone-screen size.",
     "Branding: do NOT draw, invent, approximate, typeset, or include any logo or brand mark. The store's exact original logo will be composited afterward from its original asset.",
     "Do not include any words, letters, numbers, prices, discounts, phone numbers, URLs, watermarks, UI screenshots, fake product claims, or fake offers.",
     "Do not imitate copyrighted game characters, official game key art, or third-party logos. Use original generic visual elements that communicate the category.",
@@ -103,8 +105,9 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
       }
       const attachments = events.flatMap(event => event.type === "assistant_message" && Array.isArray(event.assistant_message?.attachments)
         ? event.assistant_message.attachments : []);
-      const imageAttachment = attachments.find(item => item.type === "image" && /^https:\/\//i.test(String(item.url || "")));
-      if (!imageAttachment) throw new Error("Manus completed without returning a usable image attachment.");
+      const imageAttachments = attachments.filter(item => item.type === "image" && /^https:\/\//i.test(String(item.url || "")));
+      if (imageAttachments.length !== 1) throw new Error("Manus must return exactly one usable final image attachment; refusing to select from multiple candidates.");
+      const imageAttachment = imageAttachments[0];
       return { url: imageAttachment.url, filename: String(imageAttachment.filename || "category-image.png"), contentType: String(imageAttachment.content_type || "image/png") };
     }
     await sleepImpl(pollIntervalMs);

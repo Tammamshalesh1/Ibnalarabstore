@@ -303,7 +303,7 @@ function getNextIstanbulThreePm(now = Date.now()) {
   return candidate;
 }
 
-function startFacebookImagePublisher({ bot, chatId, env = process.env, logger = console, now = Date.now, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout }) {
+function startFacebookImagePublisher({ bot, chatId, env = process.env, logger = console, now = Date.now, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout, runTick = runFacebookImagePublisherTick }) {
   if (env.FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED !== "true") {
     logger.log("Facebook category image publishing is disabled; set FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED=true after approval.");
     return null;
@@ -316,14 +316,21 @@ function startFacebookImagePublisher({ bot, chatId, env = process.env, logger = 
   let timer = null;
   let stopped = false;
   let running = false;
+  let catchUpCheckedDay = null;
   const schedule = () => {
     if (stopped || running) return;
-    const nextRunAt = getNextIstanbulThreePm(now());
+    const currentTime = now();
+    const currentDay = getIstanbulDateKey(currentTime);
+    const local = getIstanbulParts(currentTime);
+    const nextRunAt = local.hour >= IMAGE_SCHEDULE_HOUR && catchUpCheckedDay !== currentDay
+      ? currentTime
+      : getNextIstanbulThreePm(currentTime);
     timer = setTimeoutImpl(async () => {
       if (stopped || running) return;
       running = true;
+      catchUpCheckedDay = getIstanbulDateKey(now());
       try {
-        await runFacebookImagePublisherTick({ state, env, bot, chatId, logger });
+        await runTick({ state, env, bot, chatId, logger });
       } catch (error) {
         logger.error("Facebook image daily scheduler failed:", error.code || error.message);
       } finally {

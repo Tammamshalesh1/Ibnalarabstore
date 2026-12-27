@@ -1,5 +1,7 @@
 package net.ibnalarabstore.yaahlanagent
 
+import java.util.ArrayDeque
+
 /**
  * Deterministic navigation history for the app's in-app pages.
  * Android UI rendering stays in MainActivity; this class owns page history only.

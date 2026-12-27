@@ -1,0 +1,38 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  IMAGE_INTERVAL_MS,
+  CATEGORIES,
+  getCategory,
+  buildImagePrompt,
+  buildImageCaption
+} = require("../facebook-image-publisher.cjs");
+
+test("image cadence is exactly 17 hours and independent of the text-post cadence", () => {
+  assert.equal(IMAGE_INTERVAL_MS, 17 * 60 * 60 * 1000);
+  assert.equal(IMAGE_INTERVAL_MS, 61200000);
+});
+
+test("one category image is selected per cycle and all store sections rotate", () => {
+  assert.equal(CATEGORIES.length, 8);
+  const sequence = Array.from({ length: CATEGORIES.length }, (_, index) => getCategory(index).name);
+  assert.equal(new Set(sequence).size, CATEGORIES.length);
+  assert.equal(getCategory(8).name, getCategory(0).name);
+});
+
+test("Manus prompt requests one original image without a generated logo or fake text", () => {
+  const prompt = buildImagePrompt(getCategory(0));
+  assert.match(prompt, /exactly ONE/);
+  assert.match(prompt, /must actually generate and attach one image file/);
+  assert.match(prompt, /do NOT draw, invent, approximate/);
+  assert.match(prompt, /prices, discounts, phone numbers, URLs/);
+});
+
+test("category caption stays factual and points customers to the store", () => {
+  const caption = buildImageCaption(getCategory(0));
+  assert.match(caption, /رصيد MTN/);
+  assert.match(caption, /ibnalarabstore-d92cf\.web\.app/);
+  assert.doesNotMatch(caption, /خصم|عرض|سعر/);
+});

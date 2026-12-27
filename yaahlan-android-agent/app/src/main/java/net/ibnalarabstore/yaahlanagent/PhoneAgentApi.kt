@@ -192,6 +192,16 @@ object PhoneAgentApi {
         return result
     }
 
+    fun reportLowMerchantBalance(token: String, orderId: String, balance: Long, required: Long): JSONObject {
+        require(orderId.isNotBlank() && balance >= 0L && required in 1_000L..1_000_000_000L && balance < required) {
+            "بيانات تنبيه نقص رصيد التاجر غير صالحة."
+        }
+        return postAgentJson(token, "/api/phone-agent/low-balance", JSONObject()
+            .put("orderId", orderId)
+            .put("balance", balance)
+            .put("required", required))
+    }
+
     fun claimOrder(token: String, orderId: String): JSONObject =
         postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/claim", JSONObject())
 

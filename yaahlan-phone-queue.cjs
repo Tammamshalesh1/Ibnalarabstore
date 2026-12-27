@@ -188,7 +188,7 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer, sendEventNotification } = deps;
 
   function requireAgent(req, res, next) {
     const expected = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
@@ -204,88 +204,49 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     next();
   }
 
-  app.post("/api/phone-agent/ui-understanding", requireAgent, async (req, res) => {
-    const apiKey = String(process.env.GEMINI_API_KEY || "");
-    const body = req.body || {};
-    if (String(body.packageName || "") !== "com.immomo.biz.yaahlan") {
-      return res.status(403).json({ ok: false, error: "Unsupported screen source." });
+  app.post("/api/phone-agent/low-balance", requireAgent, async (req, res) => {
+    const orderId = String(req.body?.orderId || "");
+    const balance = Number(req.body?.balance);
+    const required = Number(req.body?.required);
+    if (!/^[0-9a-f-]{36}$/i.test(orderId) || !Number.isSafeInteger(balance) || balance < 0 ||
+        !Number.isSafeInteger(required) || required < 1000 || required > 1000000000 || balance >= required) {
+      return res.status(400).json({ ok: false, error: "Invalid merchant balance alert." });
     }
-    const elements = Array.isArray(body.elements) ? body.elements.slice(0, 120) : [];
-    const texts = Array.isArray(body.texts) ? body.texts.slice(0, 160) : [];
-    const screenshot = typeof body.screenshotBase64 === "string" ? body.screenshotBase64 : "";
-    if (JSON.stringify({ elements, texts }).length > 48000 ||
-        (screenshot && (screenshot.length > 900000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(screenshot)))) {
-      return res.status(413).json({ ok: false, error: "UI evidence exceeds the allowed size." });
+    if (typeof sendEventNotification !== "function") {
+      return res.status(503).json({ ok: false, error: "Telegram administrator notification is unavailable." });
     }
-    if (!elements.length && !texts.length && !screenshot) {
-      return res.status(400).json({ ok: false, error: "No screen evidence was supplied." });
-    }
-    if (apiKey.length < 20) {
-      return res.status(200).json({
-        ok: true, cloudAvailable: false, screen: "unknown", confidence: 0,
-        reason: "Cloud UI reasoning is not configured; use local screen understanding.",
-        suggestedAction: "none", targetLabel: "", targetBounds: null, visibleControls: []
-      });
-    }
-    const model = String(process.env.YAAHLAN_UI_GEMINI_MODEL || "gemini-2.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
-    const prompt = [
-      "You are a visual UI understanding component for an Android automation agent operating only the Yaahlan chat app.",
-      "Understand the current screen using the screenshot and accessibility evidence. Arabic text may have hamza, tashkeel, tatweel, OCR errors, or alternate spellings.",
-      "Return ONLY JSON with keys: screen, confidence, reason, suggestedAction, targetLabel, targetBounds, visibleControls.",
-      "screen must be one of: home, profile, wallet, assistant, transfer, daily_task, popup, advertisement, other, unknown.",
-      "suggestedAction must be one of: open_profile, open_wallet, open_assistant, dismiss_known_ad, none.",
-      "Never suggest purchase, recharge, transfer, confirmation, payment, typing customer data, or any irreversible action.",
-      "Only suggest a navigation action when the visible evidence clearly supports it; otherwise use none. confidence is 0..1.",
-      "targetBounds is null unless suggesting a safe navigation action; otherwise give the normalized visible button rectangle as {left,top,right,bottom}, each 0..1 relative to the screenshot. visibleControls is an array of short visible button/tab labels. Do not infer hidden controls.",
-      "Do not repeat or extract personal identifiers, account balances, or private message content in reason.",
-      "Accessibility evidence: " + JSON.stringify({ packageName: String(body.packageName || "").slice(0, 120), texts, elements })
-    ].join("\n");
-    const parts = [{ text: prompt }];
-    if (screenshot) parts.push({ inline_data: { mime_type: "image/jpeg", data: screenshot } });
     try {
-      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" +
-        model + ":generateContent?key=" + encodeURIComponent(apiKey), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts }],
-          generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
-        }),
-        signal: AbortSignal.timeout(18000)
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        console.warn("Yaahlan UI reasoning provider rejected request:", response.status);
-        return res.status(502).json({ ok: false, error: "Cloud UI reasoning is temporarily unavailable." });
+      const [queueSnap, orderSnap] = await Promise.all([
+        db.collection("phoneTopupQueue").doc(orderId).get(),
+        db.collection("orders").doc(orderId).get()
+      ]);
+      if (!queueSnap.exists || !orderSnap.exists) {
+        return res.status(404).json({ ok: false, error: "Yaahlan order was not found." });
       }
-      const raw = result.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim() || "";
-      const parsed = JSON.parse(raw.replace(/^`{3}(?:json)?\s*/i, "").replace(/\s*`{3}$/, ""));
-      const allowedScreens = new Set(["home", "profile", "wallet", "assistant", "transfer", "daily_task", "popup", "advertisement", "other", "unknown"]);
-      const allowedActions = new Set(["open_profile", "open_wallet", "open_assistant", "dismiss_known_ad", "none"]);
-      const confidence = Number(parsed.confidence);
-      const rawBounds = parsed.targetBounds && typeof parsed.targetBounds === "object" ? parsed.targetBounds : null;
-      const boundValues = rawBounds ? ["left", "top", "right", "bottom"].map(key => Number(rawBounds[key])) : [];
-      const validBounds = boundValues.length === 4 && boundValues.every(value => Number.isFinite(value) && value >= 0 && value <= 1) &&
-        boundValues[2] > boundValues[0] && boundValues[3] > boundValues[1] &&
-        boundValues[2] - boundValues[0] <= 0.55 && boundValues[3] - boundValues[1] <= 0.55;
-      return res.status(200).json({
-        ok: true,
-        screen: allowedScreens.has(parsed.screen) ? parsed.screen : "unknown",
-        confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : 0,
-        reason: String(parsed.reason || "").slice(0, 220),
-        suggestedAction: allowedActions.has(parsed.suggestedAction) ? parsed.suggestedAction : "none",
-        targetLabel: String(parsed.targetLabel || "").slice(0, 48),
-        targetBounds: validBounds ? { left: boundValues[0], top: boundValues[1], right: boundValues[2], bottom: boundValues[3] } : null,
-        visibleControls: Array.isArray(parsed.visibleControls)
-          ? parsed.visibleControls.slice(0, 24).map(value => String(value).slice(0, 48))
-          : []
-      });
+      const queue = queueSnap.data();
+      const order = orderSnap.data();
+      if (queue.serviceId !== SERVICE_ID || order.serviceId !== SERVICE_ID ||
+          order.executionChannel !== PROVIDER || order.status !== "processing" ||
+          !["queued", "claimed"].includes(queue.status) || queue.startedAt) {
+        return res.status(409).json({ ok: false, error: "Order is not waiting for a safe phone execution." });
+      }
+      if (Number(queue.diamonds) !== required) {
+        return res.status(409).json({ ok: false, error: "Required amount does not match the queued order." });
+      }
+      const sent = await sendEventNotification("yaahlan_low_balance_" + orderId,
+        "🚨 <b>تنبيه عاجل: رصيد تاجر ياهلّان غير كافٍ</b>\n" +
+        "الطلب: <b>" + orderId + "</b>\n" +
+        "الرصيد الحالي المؤكد: <b>" + balance.toLocaleString("en-US") + "</b> ماسة\n" +
+        "الكمية المطلوبة: <b>" + required.toLocaleString("en-US") + "</b> ماسة\n" +
+        "يرجى إعادة شحن رصيد التاجر. سيبقى الطلب معلّقاً، وسيُعاد فحص الرصيد تلقائياً دون تكرار التحويل.");
+      return res.status(200).json({ ok: true, sent: sent !== false });
     } catch (err) {
-      console.warn("Yaahlan UI reasoning failed:", err.name || "Error");
-      return res.status(502).json({ ok: false, error: "Cloud UI reasoning failed safely." });
+      console.error("Yaahlan low-balance notification failed:", err.code || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر إرسال تنبيه نقص رصيد التاجر." });
     }
   });
 
+  // Screen understanding is intentionally local-only; no screenshot/text reasoning endpoint is exposed.
 
   app.post("/api/phone-agent/diagnostics", requireAgent, (req, res) => {
     const entries = Array.isArray(req.body?.entries) ? req.body.entries.slice(0, 40) : [];

@@ -222,20 +222,71 @@ test("acknowledge route records receipt idempotently without claiming or startin
   assert.equal(records.orders[orderId].status, "processing");
 });
 
-test("cloud reasoning returns a safe local-fallback result instead of 503 when Gemini is not configured", async () => {
-  const previousKey = process.env.GEMINI_API_KEY;
-  delete process.env.GEMINI_API_KEY;
-  const db = {};
-  const route = makePostRoute("/api/phone-agent/ui-understanding", db);
-  const response = await callAgentPost(route, {}, {
-    packageName: "com.immomo.biz.yaahlan",
-    texts: ["أنا", "الألعاب"]
-  });
-  if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
-  else process.env.GEMINI_API_KEY = previousKey;
+test("screen text and screenshots have no remote UI-understanding endpoint", () => {
+  const routes = new Map();
+  const app = {
+    get(path, ...handlers) { routes.set("GET " + path, handlers); },
+    post(path, ...handlers) { routes.set("POST " + path, handlers); }
+  };
+  registerYaahlanPhoneAgentRoutes(app, { db: {}, admin: {} });
+  assert.equal(routes.has("POST /api/phone-agent/ui-understanding"), false);
+});
+
+
+test("low-balance alert is restricted to a matching queued Yaahlan order and is deduplicated by the notification event", async () => {
+  const orderId = "123e4567-e89b-12d3-a456-426614174000";
+  const docs = {
+    phoneTopupQueue: { serviceId: SERVICE_ID, status: "queued", diamonds: 10000, targetUserId: "target-1" },
+    orders: { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing" }
+  };
+  const sent = [];
+  const db = {
+    collection(name) {
+      return { doc(id) { return { async get() {
+        const value = id === orderId ? docs[name] : null;
+        return value ? { exists: true, data: () => value } : { exists: false };
+      } }; } };
+    }
+  };
+  const routes = new Map();
+  const app = { get(path, ...handlers) { routes.set("GET " + path, handlers); }, post(path, ...handlers) { routes.set("POST " + path, handlers); } };
+  registerYaahlanPhoneAgentRoutes(app, { db, admin: {}, sendEventNotification: async (id, message) => { sent.push({ id, message }); return true; } });
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
+  const [middleware, handler] = routes.get("POST /api/phone-agent/low-balance");
+  const response = { status(code) { this.statusCode = code; return this; }, setHeader() {}, json(body) { this.body = body; return this; } };
+  const request = { headers: { authorization: "Bearer test-token-that-is-long-enough-for-validation" }, body: { orderId, balance: 328, required: 10000 } };
+  await new Promise((resolve, reject) => middleware(request, response, () => handler(request, response).then(resolve, reject)));
   assert.equal(response.statusCode, 200);
-  assert.equal(response.body.cloudAvailable, false);
-  assert.equal(response.body.screen, "unknown");
-  assert.equal(response.body.suggestedAction, "none");
-  assert.equal(response.body.targetBounds, null);
+  assert.deepEqual(response.body, { ok: true, sent: true });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].id, "yaahlan_low_balance_" + orderId);
+  assert.match(sent[0].message, /328/);
+  assert.match(sent[0].message, /10,000/);
+});
+
+test("low-balance alert rejects mismatched amounts and orders that have already started", async () => {
+  const orderId = "123e4567-e89b-12d3-a456-426614174001";
+  let queue = { serviceId: SERVICE_ID, status: "queued", diamonds: 10000 };
+  const order = { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing" };
+  let sends = 0;
+  const db = { collection(name) { return { doc() { return { async get() {
+    const value = name === "phoneTopupQueue" ? queue : order;
+    return { exists: true, data: () => value };
+  } }; } }; } };
+  const routes = new Map();
+  const app = { get(path, ...handlers) { routes.set("GET " + path, handlers); }, post(path, ...handlers) { routes.set("POST " + path, handlers); } };
+  registerYaahlanPhoneAgentRoutes(app, { db, admin: {}, sendEventNotification: async () => { sends++; return true; } });
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
+  const [middleware, handler] = routes.get("POST /api/phone-agent/low-balance");
+  async function invoke(body) {
+    const response = { status(code) { this.statusCode = code; return this; }, setHeader() {}, json(value) { this.body = value; return this; } };
+    const request = { headers: { authorization: "Bearer test-token-that-is-long-enough-for-validation" }, body };
+    await new Promise((resolve, reject) => middleware(request, response, () => handler(request, response).then(resolve, reject)));
+    return response;
+  }
+  assert.equal((await invoke({ orderId, balance: 500, required: 10000 })).statusCode, 200);
+  queue = { ...queue, status: "executing", startedAt: { toMillis: () => Date.now() } };
+  assert.equal((await invoke({ orderId, balance: 500, required: 10000 })).statusCode, 409);
+  assert.equal((await invoke({ orderId, balance: 11000, required: 10000 })).statusCode, 400);
+  assert.equal(sends, 1);
 });

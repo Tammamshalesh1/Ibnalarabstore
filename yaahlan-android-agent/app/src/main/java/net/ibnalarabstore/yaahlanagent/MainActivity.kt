@@ -120,17 +120,7 @@ class MainActivity : Activity() {
             setBackgroundColor(android.graphics.Color.rgb(232, 237, 243))
             visibility = android.view.View.GONE
         }
-        val navItems = listOf(
-            "الرئيسية" to "لوحة حالة الوكيل والطابور",
-            "الطلبات والتنفيذ" to "مراقبة الطلبات ونتائج التنفيذ",
-            "التحكم بالهاتف" to "الأذونات وتشغيل الخلفية",
-            "الذكاء والتعلّم" to "فهم الشاشة وذاكرة التعلّم",
-            "الاتصال والأمان" to "رمز الربط وحماية بيانات الوكيل",
-            "التحديثات" to "التحقق من أحدث إصدار وتثبيته",
-            "سياسة الخصوصية" to "البيانات والصلاحيات والخصوصية",
-            "من نحن" to "تعريف التطبيق ومهمته"
-        )
-        navItems.forEach { (name, subtitle) ->
+        fun addDrawerItem(name: String, subtitle: String, action: () -> Unit) {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -138,8 +128,8 @@ class MainActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    showPage(name)
                     drawerPanel.visibility = android.view.View.GONE
+                    action()
                 }
             }
             item.addView(TextView(this).apply { text = name; textSize = 16f; setTextColor(android.graphics.Color.rgb(25, 40, 58)) })
@@ -147,6 +137,56 @@ class MainActivity : Activity() {
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.bottomMargin = dp(7)
             drawerPanel.addView(item, lp)
+        }
+
+        // واجهات التطبيق الثلاث: المراقبة، التعلّم، والاختبار/ربط الرمز.
+        addDrawerItem("الرئيسية", "لوحة حالة الوكيل والطابور") { showPage("الرئيسية") }
+        addDrawerItem("المراقبة", "مراقبة الطلبات ونتائج التنفيذ") { showPage("الطلبات والتنفيذ") }
+        addDrawerItem("التعلّم", "فهم الشاشة وذاكرة التعلّم المحلي") { showPage("الذكاء والتعلّم") }
+        addDrawerItem("الاختبار والربط", "اختبار الاتصال وإضافة رمز الربط") { showPage("الاتصال والأمان") }
+
+        val settingsHeading = TextView(this).apply {
+            text = "إعدادات الهاتف — تفتح مباشرة في Android"
+            textSize = 13f
+            setPadding(dp(8), dp(12), dp(8), dp(8))
+            setTextColor(android.graphics.Color.DKGRAY)
+        }
+        drawerPanel.addView(settingsHeading)
+        addDrawerItem("معلومات التطبيق والصلاحيات", "فتح صفحة معلومات هذا التطبيق في الهاتف") { openNativeAppPermissions() }
+        addDrawerItem("إمكانية الوصول", "فتح إعدادات إمكانية الوصول في Android") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        addDrawerItem("الإشعارات", "فتح إعدادات إشعارات هذا التطبيق في Android") {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            runCatching { startActivity(intent) }.onFailure { openNativeAppPermissions() }
+        }
+        addDrawerItem("الظهور فوق التطبيقات", "فتح إذن الظهور فوق التطبيقات في Android") { openOverlayPermissionSettings() }
+        addDrawerItem("السماح بالعمل دون تحسين البطارية", "فتح إعدادات استثناء البطارية في Android") { requestBatteryExemption() }
+        addDrawerItem("بيانات الخلفية", "فتح إعدادات بيانات التطبيق في Android") { openBackgroundDataSettings() }
+        addDrawerItem("التشغيل بالخلفية والتشغيل التلقائي", "فتح إعدادات التطبيق الأصلية في الهاتف") { openAppSystemSettings() }
+        addDrawerItem("الوصول إلى كل الملفات", "فتح إذن إدارة الملفات في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, 30, true)
+        }
+        addDrawerItem("إدارة الوسائط", "فتح إذن إدارة الوسائط في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_REQUEST_MANAGE_MEDIA, 31, true)
+        }
+        addDrawerItem("تعديل إعدادات النظام", "فتح إذن تعديل إعدادات النظام في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_MANAGE_WRITE_SETTINGS, 23, true)
+        }
+        addDrawerItem("المنبهات الدقيقة", "فتح إذن جدولة المنبهات الدقيقة في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, 31, true)
+        }
+        addDrawerItem("الوصول إلى وضع عدم الإزعاج", "فتح إعدادات سياسة الإشعارات في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, 23, false)
+        }
+        addDrawerItem("إحصاءات استخدام التطبيقات", "فتح إعدادات الوصول إلى بيانات الاستخدام في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS, 21, false)
+        }
+        addDrawerItem("تثبيت تطبيقات من هذا المصدر", "فتح إذن تثبيت التطبيقات لهذا التطبيق في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, 26, true)
+        }
+        addDrawerItem("إشعارات ملء الشاشة", "فتح إعداد إذن إشعارات ملء الشاشة في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, 34, true)
         }
         shell.addView(drawerPanel)
 
@@ -172,7 +212,6 @@ class MainActivity : Activity() {
         when (page) {
             "الرئيسية" -> buildHomePage()
             "الطلبات والتنفيذ" -> buildOrdersPage()
-            "التحكم بالهاتف" -> buildPhonePage()
             "الذكاء والتعلّم" -> buildLearningPage()
             "الاتصال والأمان" -> buildConnectionPage()
             "التحديثات" -> buildUpdatesPage()
@@ -233,7 +272,6 @@ class MainActivity : Activity() {
         pageContainer.addView(queueSummary)
         pageButton("تحديث حالة الاتصال والطابور") { refreshStatus(); refreshQueueCount() }
         pageButton("فتح قسم الطلبات والتنفيذ") { showPage("الطلبات والتنفيذ") }
-        pageButton("فتح إعدادات الصلاحيات") { showPage("التحكم بالهاتف") }
     }
 
     private fun buildOrdersPage() {
@@ -252,19 +290,6 @@ class MainActivity : Activity() {
         }
         pageButton("عرض الطلبات المنتظرة") { refreshQueueCount() }
         pageInfo("ضوابط التنفيذ: لا يُعتمد نجاح الضغط وحده. يجب التحقق من المستلم والكمية وظهور العملية في سجل الماسات. عند النتيجة الملتبسة يتوقف الوكيل للمراجعة ولا يعيد التحويل تلقائياً.")
-    }
-
-    private fun buildPhonePage() {
-        pageIntro("إعدادات Android اللازمة ليعمل الوكيل في الخلفية ويتفاعل مع واجهة Yaahlan. كل صلاحية تُفعّل بموافقتك من إعدادات النظام.")
-        permissionsSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
-        pageContainer.addView(permissionsSummary)
-        addPermissionControls(pageContainer)
-        pageButton("طلب إذن الإشعارات") { requestNotificationPermissionFromSettings() }
-        pageButton("إذن إمكانية الوصول — للتحكم بواجهة ياهلا") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        pageButton("السماح بالظهور فوق التطبيقات الأخرى") { openOverlayPermissionSettings() }
-        pageButton("السماح بالعمل دون تحسين البطارية") { requestBatteryExemption() }
-        pageButton("السماح باستخدام بيانات الخلفية") { openBackgroundDataSettings() }
-        pageButton("إعدادات الخلفية والتشغيل التلقائي للهاتف") { openAppSystemSettings() }
     }
 
     private fun buildLearningPage() {
@@ -300,7 +325,6 @@ class MainActivity : Activity() {
         pageButton("استعادة نسخة احتياطية على تثبيت جديد") { confirmLearningRestore() }
         trainingBackupStatus = trainingStatusView("لم يتم إنشاء نسخة احتياطية أو استعادة بيانات بعد.")
         pageContainer.addView(trainingBackupStatus)
-        pageButton("فتح إعدادات إمكانية الوصول") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
     }
 
     private fun buildConnectionPage() {
@@ -502,9 +526,6 @@ class MainActivity : Activity() {
         }
         if (::monitorStatus.isInitialized) {
             monitorStatus.text = PhoneQueueMonitorService.lastStatus + "\n" + backgroundPermissionSummary()
-        }
-        if (::permissionsSummary.isInitialized) {
-            permissionsSummary.text = permissionsOverview()
         }
     }
 

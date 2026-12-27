@@ -1,6 +1,7 @@
 package net.ibnalarabstore.yaahlanagent
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -32,7 +33,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var screenSummary: TextView
     private lateinit var ocrSummary: TextView
@@ -55,8 +56,7 @@ class MainActivity : Activity() {
 
     private lateinit var pageContainer: LinearLayout
     private lateinit var drawerPanel: LinearLayout
-    private var currentPage: String = ""
-    private val pageHistory = mutableListOf<String>()
+    private lateinit var navigationHistory: NavigationHistory
     private var updateDownloadId: Long = -1L
     private var updateStatusView: TextView? = null
     private var updateActionButton: Button? = null
@@ -72,6 +72,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = handleSystemBack()
+        })
         updateDownloadId = updatePrefs.getLong("download_id", -1L)
         androidx.core.content.ContextCompat.registerReceiver(
             this, downloadCompleteReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
@@ -198,19 +201,15 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { addView(pageContainer) }
         shell.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(shell)
+        navigationHistory = NavigationHistory()
         showPage("الرئيسية")
     }
 
     private fun showPage(page: String, addToHistory: Boolean = true) {
-        if (page == currentPage) {
+        if (!navigationHistory.navigate(page, addToHistory)) {
             drawerPanel.visibility = android.view.View.GONE
             return
         }
-        if (addToHistory && currentPage.isNotBlank()) {
-            pageHistory.add(currentPage)
-            if (pageHistory.size > 30) pageHistory.removeAt(0)
-        }
-        currentPage = page
         drawerPanel.visibility = android.view.View.GONE
         pageContainer.removeAllViews()
         pageContainer.addView(TextView(this).apply {
@@ -231,23 +230,27 @@ class MainActivity : Activity() {
         refreshStatus()
     }
 
-    @Deprecated("Override retained for platform Activity Back dispatch.")
-    override fun onBackPressed() {
+    private fun handleSystemBack() {
         if (::drawerPanel.isInitialized && drawerPanel.visibility == android.view.View.VISIBLE) {
             drawerPanel.visibility = android.view.View.GONE
             return
         }
-        if (pageHistory.isNotEmpty()) {
-            val previousPage = pageHistory.removeAt(pageHistory.lastIndex)
+        if (!::navigationHistory.isInitialized) {
+            finish()
+            return
+        }
+        val previousPage = navigationHistory.goBack()
+        if (previousPage != null) {
             showPage(previousPage, addToHistory = false)
             return
         }
-        if (currentPage != "الرئيسية") {
+        if (navigationHistory.currentPage != "الرئيسية") {
             showPage("الرئيسية", addToHistory = false)
             return
         }
-        super.onBackPressed()
+        finish()
     }
+
     private fun pageIntro(value: String) {
         pageContainer.addView(TextView(this).apply {
             text = value
@@ -1244,7 +1247,7 @@ class MainActivity : Activity() {
     @Deprecated("Use the platform permission result for this legacy Activity.")
     override fun onRequestPermissionsResult(
         requestCode: Int,
-        permissions: Array<out String>,
+        permissions: Array<String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)

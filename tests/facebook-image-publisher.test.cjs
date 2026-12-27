@@ -2,6 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const {
   IMAGE_SCHEDULE_HOUR,
   IMAGE_SCHEDULE_TIME_ZONE,
@@ -115,6 +117,26 @@ test("transparent logo preparation removes only the edge-connected navy canvas a
   assert.equal(alphaAt(23, 11), 0);
   assert.equal(alphaAt(9, 4), 255);
   assert.equal(alphaAt(11, 5), 255);
+});
+
+
+test("the repository's official store logo is converted to a transparent PNG without dropping its artwork", async () => {
+  const sharp = require("sharp");
+  const logoPath = path.join(__dirname, "..", "platform", "public", "ibn-alarab-shipping-logo.webp");
+  const source = fs.readFileSync(logoPath);
+  const output = await prepareTransparentLogo(source, sharp);
+  const metadata = await sharp(output).metadata();
+  assert.equal(metadata.format, "png");
+  assert.equal(metadata.hasAlpha, true);
+  const decoded = await sharp(output).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let transparentPixels = 0, opaquePixels = 0;
+  for (let i = 3; i < decoded.data.length; i += 4) {
+    if (decoded.data[i] === 0) transparentPixels++;
+    if (decoded.data[i] > 200) opaquePixels++;
+  }
+  const total = decoded.info.width * decoded.info.height;
+  assert.ok(transparentPixels / total > 0.03, "outer navy canvas should become transparent");
+  assert.ok(opaquePixels / total > 0.05, "original logo artwork should remain visible");
 });
 
 test("image validation enforces portrait 4:5 dimensions", () => {

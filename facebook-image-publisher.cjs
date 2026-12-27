@@ -115,6 +115,12 @@ async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch
   throw new Error("Manus image generation did not finish within the allowed time.");
 }
 
+function isValidImageAspectRatio(width, height) {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
+  const ratio = width / height;
+  return height > width && ratio >= 0.76 && ratio <= 0.84;
+}
+
 async function downloadAndBrandImage({ imageUrl, logoUrl = LOGO_URL, fetchImpl = globalThis.fetch, sharpImpl }) {
   const sharp = sharpImpl || require("sharp");
   const [imageResponse, logoResponse] = await Promise.all([
@@ -129,8 +135,9 @@ async function downloadAndBrandImage({ imageUrl, logoUrl = LOGO_URL, fetchImpl =
   }
 
   const metadata = await sharp(imageBuffer, { failOn: "error" }).metadata();
-  if (!metadata.width || !metadata.height || metadata.width < 800 || metadata.height < 800) {
-    throw new Error("Generated image dimensions are below the minimum quality threshold.");
+  if (!metadata.width || !metadata.height || metadata.width < 800 || metadata.height < 1000 ||
+      !isValidImageAspectRatio(metadata.width, metadata.height)) {
+    throw new Error("Generated image must be portrait 4:5 with at least 800x1000 pixels.");
   }
   const logoMetadata = await sharp(logoBuffer, { failOn: "error" }).metadata();
   if (!logoMetadata.width || !logoMetadata.height) throw new Error("Official logo image is invalid.");
@@ -152,8 +159,9 @@ async function downloadAndBrandImage({ imageUrl, logoUrl = LOGO_URL, fetchImpl =
     .toBuffer();
   if (!output.length || output.length > 10 * 1024 * 1024) throw new Error("Branded image exceeds Facebook's supported size.");
   const finalMetadata = await sharp(output).metadata();
-  if (finalMetadata.format !== "jpeg" || finalMetadata.width < 800 || finalMetadata.height < 800) {
-    throw new Error("Branded image did not pass final format and dimension checks.");
+  if (finalMetadata.format !== "jpeg" || finalMetadata.width < 800 || finalMetadata.height < 1000 ||
+      !isValidImageAspectRatio(finalMetadata.width, finalMetadata.height)) {
+    throw new Error("Branded image did not pass final format, portrait 4:5 ratio, and dimension checks.");
   }
   return output;
 }
@@ -292,6 +300,7 @@ module.exports = {
   buildImageCaption,
   createManusImage,
   downloadAndBrandImage,
+  isValidImageAspectRatio,
   claimDueImageSlot,
   runFacebookImagePublisherTick,
   startFacebookImagePublisher

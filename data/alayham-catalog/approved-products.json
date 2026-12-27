@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-27T20:30:54.888Z",
+  "updatedAt": "2026-12-27T20:49:56.515Z",
   "products": [
     {
       "id": "5421",
@@ -9274,7 +9274,8 @@
       "customerPrice": 4908.18882198,
       "profitPercent": 0,
       "pricePending": false,
-      "storeCategory": "ببجي موبايل العالمية"
+      "storeCategory": "ببجي موبايل العالمية",
+      "supplierAvailable": false
     },
     {
       "id": "5465",

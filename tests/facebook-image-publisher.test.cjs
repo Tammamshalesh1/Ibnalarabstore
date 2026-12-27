@@ -9,7 +9,8 @@ const {
   buildImagePrompt,
   buildImageCaption,
   createManusImage,
-  claimDueImageSlot
+  claimDueImageSlot,
+  isValidImageAspectRatio
 } = require("../facebook-image-publisher.cjs");
 
 test("image cadence is exactly 17 hours and independent of the text-post cadence", () => {
@@ -35,6 +36,14 @@ test("Manus prompt requests one original image without a generated logo or fake 
   assert.match(prompt, /1080x1350 target/);
   assert.match(prompt, /Quality checklist to satisfy BEFORE the one generation/);
   assert.match(prompt, /prices, discounts, phone numbers, URLs/);
+});
+
+test("image validation enforces portrait 4:5 dimensions", () => {
+  assert.equal(isValidImageAspectRatio(1080, 1350), true);
+  assert.equal(isValidImageAspectRatio(1024, 1280), true);
+  assert.equal(isValidImageAspectRatio(1080, 1920), false);
+  assert.equal(isValidImageAspectRatio(1350, 1080), false);
+  assert.equal(isValidImageAspectRatio(0, 1350), false);
 });
 
 test("category caption stays factual and points customers to the store", () => {

@@ -132,7 +132,7 @@ test("route middleware rejects expired and forged JWTs before any Firestore look
   const db = {
     collection() { return { doc() { return { async get() { reads += 1; return { exists: false }; } }; } }; }
   };
-  const handlers = authRoute(db);
+  const handlers = authRoute(db).get("GET /api/phone-agent/next");
   const issued = createAccessToken({ deviceId: DEVICE_ID, sessionId: SESSION_ID, secret: SECRET, nowMs: Date.now() - 7_200_000 });
   const expired = await runAuthMiddleware(handlers, issued.token);
   const forged = await runAuthMiddleware(handlers, issued.token + "tampered");

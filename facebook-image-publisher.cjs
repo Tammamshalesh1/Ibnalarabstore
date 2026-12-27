@@ -1,3 +1,6 @@
+const fs = require("node:fs");
+const path = require("node:path");
+
 const IMAGE_SCHEDULE_HOUR = 15;
 const MANUS_CREATE_TIMEOUT_MS = 10 * 60 * 1000;
 const IMAGE_SCHEDULE_TIME_ZONE = "Europe/Istanbul";

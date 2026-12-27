@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-27T11:28:50.556Z",
+  "updatedAt": "2026-12-27T12:04:47.859Z",
   "products": [
     {
       "id": "5421",
@@ -10128,10 +10128,10 @@
       "nameAr": "",
       "category": "Balances Department",
       "imageUrl": "",
-      "supplierPrice": "0.397987619616",
+      "supplierPrice": "0.406279028358",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.397987619616,
+      "customerPrice": 0.406279028358,
       "profitPercent": 0,
       "available": true,
       "productType": "specificPackage",
@@ -10191,7 +10191,8 @@
         "6000",
         "7200"
       ],
-      "storeCategory": "رصيد سوري"
+      "storeCategory": "رصيد سوري",
+      "pricePending": false
     },
     {
       "id": "814",
@@ -10200,10 +10201,10 @@
       "nameAr": "",
       "category": "Balances Department",
       "imageUrl": "",
-      "supplierPrice": "0.3979876839642481",
+      "supplierPrice": "0.4062787518191377",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.3979876839642481,
+      "customerPrice": 0.4062787518191377,
       "profitPercent": 0,
       "available": true,
       "productType": "specificPackage",
@@ -10243,7 +10244,8 @@
         "2115.38",
         "2403.84"
       ],
-      "storeCategory": "رصيد سوري"
+      "storeCategory": "رصيد سوري",
+      "pricePending": false
     },
     {
       "id": "5392",

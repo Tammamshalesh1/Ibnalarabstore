@@ -181,8 +181,9 @@ async function runSecurityAudit(options = {}) {
       : ["explain", entry.package];
     const explanation = spawn(command, explainArgs, { encoding: "utf8", maxBuffer: 2 * 1024 * 1024, timeout: 15000 });
     entry.dependencyTrace = (explanation.stdout || explanation.stderr || "").trim().slice(0, 6000) || null;
-    const escapedName = entry.package.replace(/[.*+?^${}()|[\]\\]/g, "\\    entry.dependencyTrace = (explanation.stdout || explanation.stderr || "").trim().slice(0, 6000) || null;");
-    const versionMatch = entry.dependencyTrace?.split("\\n", 1)[0]?.match(new RegExp("^" + escapedName + "@([^\\s]+)"));
+    const firstLine = entry.dependencyTrace?.split("\n", 1)[0] || "";
+    const versionPrefix = entry.package + "@";
+    entry.installedVersion = firstLine.startsWith(versionPrefix) ? firstLine.slice(versionPrefix.length).split(/\s+/, 1)[0] : null;
     entry.installedVersion = versionMatch?.[1] || null;
   }
   const { lines, summary } = formatAuditLog(report, entries);

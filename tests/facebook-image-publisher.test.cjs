@@ -14,7 +14,8 @@ const {
   createManusImage,
   claimDueImageSlot,
   isValidImageAspectRatio,
-  runFacebookImagePublisherTick
+  runFacebookImagePublisherTick,
+  startFacebookImagePublisher
 } = require("../facebook-image-publisher.cjs");
 
 test("image cadence is daily at 3 PM in Turkey and independent of text posts", () => {
@@ -224,3 +225,32 @@ test("restart recovery detects an already-published category image and skips ano
   assert.equal(generationOrPublishCalls, 0);
   assert.equal(notices.length, 0);
 });
+
+test("scheduler catches up once after 3 PM Turkey time when the service starts late", async () => {
+  let currentTime = Date.parse("2026-12-27T13:10:00Z");
+  const scheduled = [];
+  const calls = [];
+  const setTimeoutImpl = (callback, delay) => {
+    const timer = { callback, delay, unref() {} };
+    scheduled.push(timer);
+    return timer;
+  };
+  const stop = startFacebookImagePublisher({
+    bot: { telegram: { sendMessage: async () => {} } },
+    chatId: "admin",
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true" },
+    now: () => currentTime,
+    setTimeoutImpl,
+    clearTimeoutImpl() {},
+    logger: { log() {}, warn() {}, error() {} },
+    runTick: async () => { calls.push(currentTime); return { skipped: "already_published_today" }; }
+  });
+  assert.equal(scheduled.length, 1);
+  assert.equal(scheduled[0].delay, 1000);
+  await scheduled[0].callback();
+  assert.equal(calls.length, 1);
+  assert.equal(scheduled.length, 2);
+  assert.equal(scheduled[1].delay, getNextIstanbulThreePm(currentTime) - currentTime);
+  stop();
+});
+

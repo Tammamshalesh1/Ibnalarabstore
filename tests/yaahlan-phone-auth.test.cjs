@@ -55,14 +55,14 @@ test("constant-time string comparison rejects empty and different values", () =>
 });
 
 
-function authRoute(db) {
+function authRoute(db, admin = {}) {
   const routes = new Map();
   const app = {
     get(path, ...handlers) { routes.set("GET " + path, handlers); },
     post(path, ...handlers) { routes.set("POST " + path, handlers); }
   };
   registerYaahlanPhoneAgentRoutes(app, {
-    db, admin: {}, planOrderSettlement() {}, istanbulDayKey() {},
+    db, admin, planOrderSettlement() {}, istanbulDayKey() {},
     enqueueYaahlanPushInTransaction() {}, requireStoreCustomer() {}
   });
   return routes.get("GET /api/phone-agent/next");
@@ -143,4 +143,187 @@ test("route middleware rejects expired and forged JWTs before any Firestore look
   else process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET = previousSecret;
   if (previousLegacy === undefined) delete process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED;
   else process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED = previousLegacy;
+});
+
+
+function fakeFirestore() {
+  const collections = new Map();
+  const keyOf = ref => ref.collectionName + "/" + ref.id;
+  function snapshot(ref) {
+    const value = collections.get(keyOf(ref));
+    return {
+      exists: value !== undefined,
+      data: () => value ? { ...value } : undefined,
+      get: key => value?.[key]
+    };
+  }
+  function reference(collectionName, id) {
+    return {
+      collectionName, id,
+      async get() { return snapshot(this); },
+      async set(data, options) {
+        const key = keyOf(this);
+        collections.set(key, options?.merge ? { ...(collections.get(key) || {}), ...data } : { ...data });
+      },
+      async update(data) {
+        const key = keyOf(this);
+        if (!collections.has(key)) throw new Error("document does not exist");
+        collections.set(key, { ...collections.get(key), ...data });
+      }
+    };
+  }
+  return {
+    collection(name) {
+      return { doc(id) { return reference(name, id); } };
+    },
+    async runTransaction(callback) {
+      const tx = {
+        async get(ref) { return snapshot(ref); },
+        set(ref, data, options) {
+          const key = keyOf(ref);
+          collections.set(key, options?.merge ? { ...(collections.get(key) || {}), ...data } : { ...data });
+        },
+        update(ref, data) {
+          const key = keyOf(ref);
+          if (!collections.has(key)) throw new Error("document does not exist");
+          collections.set(key, { ...collections.get(key), ...data });
+        }
+      };
+      return callback(tx);
+    },
+    read(collectionName, id) {
+      const value = collections.get(collectionName + "/" + id);
+      return value ? { ...value } : null;
+    }
+  };
+}
+
+function fakeAdmin() {
+  return { firestore: { FieldValue: { serverTimestamp: () => "SERVER_TIMESTAMP" } } };
+}
+
+async function invokeHandler(handler, request) {
+  const response = {
+    statusCode: 200,
+    headers: {},
+    setHeader(key, value) { this.headers[key] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  await handler(request, response);
+  return response;
+}
+
+test("bootstrap exchange enrolls one device and stores only a refresh-token hash", async () => {
+  const previous = {
+    bootstrap: process.env.YAAHLAN_PHONE_AGENT_TOKEN,
+    jwt: process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET,
+    legacy: process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED
+  };
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "bootstrap-credential-that-is-long-enough-for-testing";
+  process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET = SECRET;
+  process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED = "false";
+  const db = fakeFirestore();
+  const routes = authRoute(db, fakeAdmin());
+  const exchange = routes.get("POST /api/phone-agent/auth/exchange")[0];
+  const response = await invokeHandler(exchange, {
+    headers: { authorization: "Bearer " + process.env.YAAHLAN_PHONE_AGENT_TOKEN },
+    body: { deviceId: DEVICE_ID, deviceName: "Test Android" }
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.ok, true);
+  assert.equal(response.body.deviceId, DEVICE_ID);
+  assert.equal(response.body.expiresIn, 3600);
+  assert.equal(response.body.refreshToken.length, 64);
+  assert.ok(verifyAccessToken(response.body.accessToken, SECRET));
+  const saved = db.read("phoneAgentDevices", DEVICE_ID);
+  assert.equal(saved.active, true);
+  assert.equal(saved.deviceName, "Test Android");
+  assert.equal(saved.refreshTokenHash, hashRefreshToken(response.body.refreshToken));
+  assert.notEqual(saved.refreshTokenHash, response.body.refreshToken);
+  assert.equal(db.read("phoneAgentControl", "activeDevice").activeDeviceId, DEVICE_ID);
+
+  const secondDevice = await invokeHandler(exchange, {
+    headers: { authorization: "Bearer " + process.env.YAAHLAN_PHONE_AGENT_TOKEN },
+    body: { deviceId: "33333333-3333-4333-8333-333333333333", deviceName: "Unexpected second phone" }
+  });
+  assert.equal(secondDevice.statusCode, 409);
+
+  const invalidPairing = await invokeHandler(exchange, {
+    headers: { authorization: "Bearer wrong-bootstrap-value" },
+    body: { deviceId: DEVICE_ID }
+  });
+  assert.equal(invalidPairing.statusCode, 401);
+
+  if (previous.bootstrap === undefined) delete process.env.YAAHLAN_PHONE_AGENT_TOKEN;
+  else process.env.YAAHLAN_PHONE_AGENT_TOKEN = previous.bootstrap;
+  if (previous.jwt === undefined) delete process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET;
+  else process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET = previous.jwt;
+  if (previous.legacy === undefined) delete process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED;
+  else process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED = previous.legacy;
+});
+
+test("refresh rotates both tokens, and revocation disables the device session", async () => {
+  const previous = {
+    bootstrap: process.env.YAAHLAN_PHONE_AGENT_TOKEN,
+    jwt: process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET,
+    legacy: process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED
+  };
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "bootstrap-credential-that-is-long-enough-for-testing";
+  process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET = SECRET;
+  process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED = "false";
+  const db = fakeFirestore();
+  const routes = authRoute(db, fakeAdmin());
+  const exchange = routes.get("POST /api/phone-agent/auth/exchange")[0];
+  const first = await invokeHandler(exchange, {
+    headers: { authorization: "Bearer " + process.env.YAAHLAN_PHONE_AGENT_TOKEN },
+    body: { deviceId: DEVICE_ID, deviceName: "Test Android" }
+  });
+  const refresh = routes.get("POST /api/phone-agent/auth/refresh")[0];
+  const rotated = await invokeHandler(refresh, {
+    headers: {},
+    body: { deviceId: DEVICE_ID, refreshToken: first.body.refreshToken }
+  });
+  assert.equal(rotated.statusCode, 200);
+  assert.notEqual(rotated.body.accessToken, first.body.accessToken);
+  assert.notEqual(rotated.body.refreshToken, first.body.refreshToken);
+  const rotatedClaims = verifyAccessToken(rotated.body.accessToken, SECRET);
+  assert.ok(rotatedClaims);
+  assert.equal(db.read("phoneAgentDevices", DEVICE_ID).sessionId, rotatedClaims.sid);
+  assert.equal(db.read("phoneAgentDevices", DEVICE_ID).refreshTokenHash, hashRefreshToken(rotated.body.refreshToken));
+
+  const replay = await invokeHandler(refresh, {
+    headers: {},
+    body: { deviceId: DEVICE_ID, refreshToken: first.body.refreshToken }
+  });
+  assert.equal(replay.statusCode, 401);
+
+  const [middleware, revoke] = routes.get("POST /api/phone-agent/auth/revoke");
+  const request = { headers: { authorization: "Bearer " + rotated.body.accessToken } };
+  const response = {
+    statusCode: 200,
+    setHeader() {},
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  };
+  let nextCalled = false;
+  await middleware(request, response, () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+  await revoke(request, response);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.revoked, true);
+  assert.equal(db.read("phoneAgentDevices", DEVICE_ID).active, false);
+  assert.equal(db.read("phoneAgentControl", "activeDevice").activeDeviceId, "");
+
+  const revokedRequest = { headers: { authorization: "Bearer " + rotated.body.accessToken } };
+  const revokedResponse = await runAuthMiddleware(routes.get("GET /api/phone-agent/next"), rotated.body.accessToken);
+  assert.equal(revokedResponse.calledNext, false);
+  assert.equal(revokedResponse.response.statusCode, 401);
+
+  if (previous.bootstrap === undefined) delete process.env.YAAHLAN_PHONE_AGENT_TOKEN;
+  else process.env.YAAHLAN_PHONE_AGENT_TOKEN = previous.bootstrap;
+  if (previous.jwt === undefined) delete process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET;
+  else process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET = previous.jwt;
+  if (previous.legacy === undefined) delete process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED;
+  else process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED = previous.legacy;
 });

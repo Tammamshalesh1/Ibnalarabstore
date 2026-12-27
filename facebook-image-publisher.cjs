@@ -249,18 +249,19 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
     const confirmedPosts = await (getRecentPosts || (() => require("./facebook-page.cjs").getRecentFacebookPagePosts(env)))();
     const confirmed = getLatestCategoryPost(confirmedPosts);
     if (!confirmed || confirmed.id !== String(result.id || "") || confirmed.categoryIndex !== slot.categoryIndex ||
-        getIstanbulDateKey(confirmed.timestamp) !== getIstanbulDateKey(now())) {
+        getIstanbulDateKey(confirmed.timestamp) !== getIstanbulDateKey(now()) ||
+        !/^https:\/\/(?:www\.|m\.)?facebook\.com\//i.test(confirmed.permalinkUrl)) {
       const confirmationError = new Error("Facebook accepted the publish request but the post was not confirmed in page history.");
       confirmationError.code = "FACEBOOK_PUBLISH_NOT_CONFIRMED_IN_HISTORY";
       throw confirmationError;
     }
-    facebookPost = { id: String(result.id), timestamp: confirmed.timestamp };
+    facebookPost = { id: String(result.id), timestamp: confirmed.timestamp, permalinkUrl: confirmed.permalinkUrl };
     state.status = "published";
     state.lastPublishedAt = confirmed.timestamp;
     state.lastFacebookPostId = String(result.id || "");
     state.lastCategory = slot.category.name;
     try {
-      await bot.telegram.sendMessage(chatId, "✅ تم نشر صورة قسم " + slot.category.name + " بعد التحقق من سجل فيسبوك.\nالصورة التالية غداً الساعة 3:00 عصراً بتوقيت تركيا.\nhttps://www.facebook.com/" + encodeURIComponent(String(result.id || "")));
+      await bot.telegram.sendMessage(chatId, "✅ تم نشر صورة قسم " + slot.category.name + " بعد التحقق من سجل فيسبوك.\nالصورة التالية غداً الساعة 3:00 عصراً بتوقيت تركيا.\nconfirmed.permalinkUrl);
     } catch (notifyError) {
       logger.warn("Facebook image was published, but the Telegram success notice failed:", notifyError.code || notifyError.message);
     }
@@ -272,7 +273,7 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
         const confirmedPosts = await (getRecentPosts || (() => require("./facebook-page.cjs").getRecentFacebookPagePosts(env)))();
         const confirmed = getLatestCategoryPost(confirmedPosts);
         if (confirmed && confirmed.categoryIndex === slot.categoryIndex && getIstanbulDateKey(confirmed.timestamp) === getIstanbulDateKey(now())) {
-          facebookPost = { id: "confirmed-from-facebook-history", timestamp: confirmed.timestamp };
+          facebookPost = { id: confirmed.id || "confirmed-from-facebook-history", timestamp: confirmed.timestamp, permalinkUrl: confirmed.permalinkUrl };
           state.status = "published";
           state.lastPublishedAt = confirmed.timestamp;
           state.lastFacebookPostId = "";
@@ -280,7 +281,7 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
           state.nextCategoryIndex = (slot.categoryIndex + 1) % CATEGORIES.length;
           logger.warn("FACEBOOK_CATEGORY_IMAGE_POST_CONFIRMED_AFTER_AMBIGUOUS_RESPONSE", { category: slot.category.name });
           try {
-            await bot.telegram.sendMessage(chatId, "✅ تأكد نشر صورة قسم " + slot.category.name + " من سجل فيسبوك رغم انقطاع تأكيد العملية.");
+            await bot.telegram.sendMessage(chatId, "✅ تأكد نشر صورة قسم " + slot.category.name + " من سجل فيسبوك رغم انقطاع تأكيد العملية." + (confirmed.permalinkUrl ? "\\n" + confirmed.permalinkUrl : ""));
           } catch (notifyError) {
             logger.warn("Facebook image was confirmed, but the Telegram notice failed:", notifyError.code || notifyError.message);
           }
@@ -357,7 +358,7 @@ function getLatestCategoryPost(recentPosts) {
     const timestamp = Number(post?.timestamp);
     if (categoryIndex < 0 || !Number.isFinite(timestamp)) return latest;
     if (!latest || timestamp > latest.timestamp) {
-      return { id: String(post?.id || ""), categoryIndex, category: CATEGORIES[categoryIndex], timestamp };
+      return { id: String(post?.id || ""), categoryIndex, category: CATEGORIES[categoryIndex], timestamp, permalinkUrl: String(post?.permalinkUrl || "") };
     }
     return latest;
   }, null);

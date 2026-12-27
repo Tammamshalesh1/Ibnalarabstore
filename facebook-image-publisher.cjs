@@ -1,7 +1,10 @@
+const fs = require("node:fs");
+const path = require("node:path");
+
 const IMAGE_SCHEDULE_HOUR = 15;
 const MANUS_CREATE_TIMEOUT_MS = 10 * 60 * 1000;
 const IMAGE_SCHEDULE_TIME_ZONE = "Europe/Istanbul";
-const LOGO_URL = "https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstore/c9f62c10d9589142c89f76b297ddc2c6b8932f58/platform/public/ibn-alarab-shipping-logo.webp";
+const LOCAL_LOGO_PATH = path.join(__dirname, "platform", "public", "ibn-alarab-shipping-logo.webp");
 const CATEGORIES = [
   { name: "رصيد MTN", visual: "mobile top-up, SIM card and telecom balance", colors: "green and deep charcoal" },
   { name: "رصيد Syriatel", visual: "mobile top-up, telecom balance and smartphone", colors: "red and dark graphite" },
@@ -169,15 +172,82 @@ function isValidImageAspectRatio(width, height) {
   return height > width && ratio >= 0.76 && ratio <= 0.84;
 }
 
-async function downloadAndBrandImage({ imageUrl, logoUrl = LOGO_URL, fetchImpl = globalThis.fetch, sharpImpl }) {
+async function prepareTransparentLogo(logoBuffer, sharpImpl) {
   const sharp = sharpImpl || require("sharp");
-  const [imageResponse, logoResponse] = await Promise.all([
-    fetchImpl(imageUrl, { signal: AbortSignal.timeout(30000) }),
-    fetchImpl(logoUrl, { signal: AbortSignal.timeout(30000) })
-  ]);
-  if (!imageResponse.ok || !logoResponse.ok) throw new Error("Could not download the generated image or the official store logo.");
+  const decoded = await sharp(logoBuffer, { failOn: "error" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = decoded;
+  const { width, height, channels } = info;
+  if (!width || !height || channels !== 4) throw new Error("Official store logo could not be decoded as RGBA.");
+
+  // The approved source artwork has a dark navy outer canvas, not an alpha
+  // channel. Remove only navy pixels connected to the image edges. This keeps
+  // the black plaque, gold lion, lettering, globe and other enclosed artwork.
+  const isOuterNavy = index => {
+    const r = data[index], g = data[index + 1], b = data[index + 2];
+    return r < 105 && g < 125 && b < 175 && b >= g + 5 && b >= r + 12;
+  };
+  const total = width * height;
+  const transparent = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0, tail = 0;
+  const seed = pixel => {
+    if (pixel < 0 || pixel >= total || transparent[pixel]) return;
+    if (!isOuterNavy(pixel * 4)) return;
+    transparent[pixel] = 1;
+    queue[tail++] = pixel;
+  };
+  for (let x = 0; x < width; x++) {
+    seed(x);
+    seed((height - 1) * width + x);
+  }
+  for (let y = 0; y < height; y++) {
+    seed(y * width);
+    seed(y * width + width - 1);
+  }
+  while (head < tail) {
+    const pixel = queue[head++];
+    const x = pixel % width;
+    if (x > 0) seed(pixel - 1);
+    if (x + 1 < width) seed(pixel + 1);
+    if (pixel >= width) seed(pixel - width);
+    if (pixel + width < total) seed(pixel + width);
+  }
+  const removedRatio = tail / total;
+  if (removedRatio < 0.03 || removedRatio > 0.97) {
+    throw new Error("Official logo background removal did not pass its safety check (removed " + Math.round(removedRatio * 100) + "%).");
+  }
+  for (let pixel = 0; pixel < total; pixel++) {
+    if (transparent[pixel]) data[pixel * 4 + 3] = 0;
+  }
+  return sharp(data, { raw: { width, height, channels: 4 } }).png().toBuffer();
+}
+
+async function downloadAndBrandImage({ imageUrl, fetchImpl = globalThis.fetch, sharpImpl }) {
+  const sharp = sharpImpl || require("sharp");
+  let imageResponse;
+  try {
+    imageResponse = await fetchImpl(imageUrl, { signal: AbortSignal.timeout(30000) });
+  } catch (error) {
+    const failure = new Error("Could not download the generated Manus image.");
+    failure.code = "GENERATED_IMAGE_DOWNLOAD_FAILED";
+    throw failure;
+  }
+  if (!imageResponse.ok) {
+    const failure = new Error("Could not download the generated Manus image (HTTP " + imageResponse.status + ").");
+    failure.code = "GENERATED_IMAGE_HTTP_" + imageResponse.status;
+    throw failure;
+  }
+
+  let logoBuffer;
+  try {
+    logoBuffer = fs.readFileSync(LOCAL_LOGO_PATH);
+  } catch {
+    const failure = new Error("Could not read the bundled official store logo from the local repository.");
+    failure.code = "OFFICIAL_LOGO_ASSET_MISSING";
+    throw failure;
+  }
+
   const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
-  const logoBuffer = Buffer.from(await logoResponse.arrayBuffer());
   if (!imageBuffer.length || imageBuffer.length > 10 * 1024 * 1024 || !logoBuffer.length || logoBuffer.length > 5 * 1024 * 1024) {
     throw new Error("Generated image or official logo has an invalid file size.");
   }
@@ -187,11 +257,9 @@ async function downloadAndBrandImage({ imageUrl, logoUrl = LOGO_URL, fetchImpl =
       !isValidImageAspectRatio(metadata.width, metadata.height)) {
     throw new Error("Generated image must be portrait 4:5 with at least 800x1000 pixels.");
   }
-  const logoMetadata = await sharp(logoBuffer, { failOn: "error" }).metadata();
-  if (!logoMetadata.width || !logoMetadata.height) throw new Error("Official logo image is invalid.");
-
+  const transparentLogo = await prepareTransparentLogo(logoBuffer, sharp);
   const logoWidth = Math.max(160, Math.round(metadata.width * 0.24));
-  const brandedLogo = await sharp(logoBuffer, { failOn: "error" })
+  const brandedLogo = await sharp(transparentLogo, { failOn: "error" })
     .resize({ width: logoWidth, height: Math.round(metadata.height * 0.18), fit: "inside", withoutEnlargement: true })
     .png()
     .toBuffer();
@@ -275,7 +343,7 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
     } catch (notifyError) {
       logger.warn("Could not send image-generation-complete notice:", notifyError.code || notifyError.message);
     }
-    const brandedBuffer = await brandImageImpl({ imageUrl: generated.url, logoUrl: LOGO_URL, fetchImpl, sharpImpl });
+    const brandedBuffer = await brandImageImpl({ imageUrl: generated.url, fetchImpl, sharpImpl });
     const publish = publishPhotos || require("./facebook-page.cjs").publishFacebookPagePhotos;
     stage = "رفع الصورة ونشرها على فيسبوك";
     try {
@@ -486,6 +554,7 @@ module.exports = {
   buildImageCaption,
   createManusImage,
   downloadAndBrandImage,
+  prepareTransparentLogo,
   isValidImageAspectRatio,
   claimDueImageSlot,
   runFacebookImagePublisherTick,

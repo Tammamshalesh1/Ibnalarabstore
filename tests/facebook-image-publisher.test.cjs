@@ -2,6 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const {
   IMAGE_SCHEDULE_HOUR,
   IMAGE_SCHEDULE_TIME_ZONE,
@@ -13,6 +15,7 @@ const {
   buildImagePrompt,
   buildImageCaption,
   createManusImage,
+  prepareTransparentLogo,
   claimDueImageSlot,
   isValidImageAspectRatio,
   runFacebookImagePublisherTick,
@@ -87,6 +90,53 @@ test("Manus prompt requests one original image without a generated logo or fake 
   assert.match(prompt, /1080x1350 target/);
   assert.match(prompt, /Quality checklist to satisfy BEFORE the one generation/);
   assert.match(prompt, /prices, discounts, phone numbers, URLs/);
+});
+
+
+test("transparent logo preparation removes only the edge-connected navy canvas and preserves the dark brand plaque", async () => {
+  const sharp = require("sharp");
+  const width = 24, height = 12;
+  const pixels = Buffer.alloc(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      pixels[i] = 2; pixels[i + 1] = 12; pixels[i + 2] = 34; pixels[i + 3] = 255;
+      if (x >= 8 && x <= 15 && y >= 3 && y <= 8) {
+        pixels[i] = 5; pixels[i + 1] = 5; pixels[i + 2] = 7; pixels[i + 3] = 255;
+      }
+      if (x === 11 && y === 5) {
+        pixels[i] = 220; pixels[i + 1] = 170; pixels[i + 2] = 55; pixels[i + 3] = 255;
+      }
+    }
+  }
+  const source = await sharp(pixels, { raw: { width, height, channels: 4 } }).webp().toBuffer();
+  const output = await prepareTransparentLogo(source, sharp);
+  const decoded = await sharp(output).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const alphaAt = (x, y) => decoded.data[(y * width + x) * 4 + 3];
+  assert.equal(alphaAt(0, 0), 0);
+  assert.equal(alphaAt(23, 11), 0);
+  assert.equal(alphaAt(9, 4), 255);
+  assert.equal(alphaAt(11, 5), 255);
+});
+
+
+test("the repository's official store logo is converted to a transparent PNG without dropping its artwork", async () => {
+  const sharp = require("sharp");
+  const logoPath = path.join(__dirname, "..", "platform", "public", "ibn-alarab-shipping-logo.webp");
+  const source = fs.readFileSync(logoPath);
+  const output = await prepareTransparentLogo(source, sharp);
+  const metadata = await sharp(output).metadata();
+  assert.equal(metadata.format, "png");
+  assert.equal(metadata.hasAlpha, true);
+  const decoded = await sharp(output).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let transparentPixels = 0, opaquePixels = 0;
+  for (let i = 3; i < decoded.data.length; i += 4) {
+    if (decoded.data[i] === 0) transparentPixels++;
+    if (decoded.data[i] > 200) opaquePixels++;
+  }
+  const total = decoded.info.width * decoded.info.height;
+  assert.ok(transparentPixels / total > 0.03, "outer navy canvas should become transparent");
+  assert.ok(opaquePixels / total > 0.05, "original logo artwork should remain visible");
 });
 
 test("image validation enforces portrait 4:5 dimensions", () => {

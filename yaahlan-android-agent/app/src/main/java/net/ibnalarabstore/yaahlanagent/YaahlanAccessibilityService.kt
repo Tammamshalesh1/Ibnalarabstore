@@ -78,8 +78,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-            try { VideoLearningArchive.recordClick(this, event) } catch (_: Exception) { }
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED ||
+            event.eventType == AccessibilityEvent.TYPE_VIEW_FOCUSED ||
+            event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+            try { VideoLearningArchive.recordAccessibilityEvent(this, event) } catch (_: Exception) { }
         }
 
         val joined = labels.joinToString(" | ")

@@ -23,42 +23,170 @@ import com.googlecode.tesseract.android.TessBaseAPI
 object VideoLearningArchive {
     private const val PREFS = "yaahlan_video_learning_archive"
     private const val KEY_RECORDS = "records"
+    private const val TARGET_PACKAGE = "com.immomo.biz.yaahlan"
+    private const val MAX_RECORDED_ACTIONS = 500
     private val lock = Any()
     private val processing = AtomicBoolean(false)
     private val safeActionLabels = setOf("أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي")
 
     fun beginRecordingSession(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        check(prefs.getString("active_session", null).isNullOrBlank()) {
+            "توجد جلسة تعلم أو تسجيل أخرى نشطة؛ أوقفها أولاً."
+        }
         val id = UUID.randomUUID().toString()
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("active_session", id).putLong("session_started", SystemClock.elapsedRealtime())
+        prefs.edit()
+            .putString("active_session", id)
+            .putString("session_kind", "screen_video")
+            .putLong("session_started", SystemClock.elapsedRealtime())
             .putString("actions_$id", "[]").apply()
         return id
     }
 
-    fun recordClick(context: Context, event: AccessibilityEvent) {
+    /** Starts an explicit local Accessibility training session without capturing video. */
+    fun beginActionLearningSession(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        check(prefs.getString("active_session", null).isNullOrBlank()) {
+            "توجد جلسة تعلم أو تسجيل أخرى نشطة؛ أوقفها أولاً."
+        }
+        val id = UUID.randomUUID().toString()
+        prefs.edit()
+            .putString("active_session", id)
+            .putString("session_kind", "accessibility_actions")
+            .putLong("session_started", SystemClock.elapsedRealtime())
+            .putString("actions_$id", "[]").commit()
+        return id
+    }
+
+    /** Ends an action-only session and keeps its append-only local record. */
+    fun stopActionLearningSession(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = prefs.getString("active_session", null) ?: return 0
+        if (prefs.getString("session_kind", "") != "accessibility_actions") return -1
+        val count = JSONArray(prefs.getString("actions_$session", "[]") ?: "[]").length()
+        prefs.edit().putString("last_action_session", session)
+            .remove("active_session").remove("session_kind").commit()
+        return count
+    }
+
+    /** Records structure and safe labels only; never stores typed text, IDs, quantities, or passwords. */
+    fun recordAccessibilityEvent(context: Context, event: AccessibilityEvent) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
-        val source = try { event.source } catch (_: Exception) { null }
-        val rawLabel = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
-            .trim().replace(Regex("\\s+"), " ")
-        val label = if (rawLabel == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else rawLabel
-        if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }
-        val rect = Rect()
-        try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
-        try { source?.recycle() } catch (_: Exception) { }
-        val metrics = context.resources.displayMetrics
-        val action = JSONObject().apply {
-            put("label", label)
-            put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
-            put("x", if (metrics.widthPixels > 0) rect.centerX().toDouble() / metrics.widthPixels else -1.0)
-            put("y", if (metrics.heightPixels > 0) rect.centerY().toDouble() / metrics.heightPixels else -1.0)
+        if (event.packageName?.toString() != TARGET_PACKAGE) return
+        val eventType = when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> "CLICK"
+            AccessibilityEvent.TYPE_VIEW_FOCUSED -> "FOCUS"
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> "TEXT_CHANGED"
+            else -> return
+        }
+        val source = try { event.source } catch (_: Exception) { null } ?: return
+        val action: JSONObject
+        try {
+            val rawLabel = if (eventType == "CLICK") {
+                (source.text?.toString() ?: source.contentDescription?.toString().orEmpty())
+                    .trim().replace(Regex("\\s+"), " ")
+            } else ""
+            val label = if (rawLabel == "محفظتي") "المحفظة" else rawLabel
+            val safeLabel = label.takeIf { it in safeActionLabels }.orEmpty()
+            val rect = Rect()
+            source.getBoundsInScreen(rect)
+            val metrics = context.resources.displayMetrics
+            val viewId = source.viewIdResourceName.orEmpty().take(180)
+            val className = source.className?.toString().orEmpty().take(120)
+            val editable = source.isEditable
+            val password = source.isPassword
+            val inputType = if (editable && !password) source.inputType else 0
+            val atMs = (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L)
+            action = JSONObject().apply {
+                put("event", eventType)
+                put("label", safeLabel)
+                put("viewId", viewId)
+                put("className", className)
+                put("editable", editable)
+                put("password", password)
+                put("inputType", inputType)
+                put("atMs", atMs)
+                put("x", if (metrics.widthPixels > 0) rect.centerX().toDouble() / metrics.widthPixels else -1.0)
+                put("y", if (metrics.heightPixels > 0) rect.centerY().toDouble() / metrics.heightPixels else -1.0)
+                // Deliberately omit source.text, event.text, and every entered value.
+            }
+        } finally {
+            try { source.recycle() } catch (_: Exception) { }
         }
         synchronized(lock) {
+            if (prefs.getString("active_session", null) != session) return
             val key = "actions_$session"
             val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
-            if (actions.length() == 0 || actions.getJSONObject(actions.length() - 1).optString("label") != label) actions.put(action)
-            prefs.edit().putString(key, actions.toString()).apply()
+            if (actions.length() >= MAX_RECORDED_ACTIONS) return
+            val signature = action.optString("event") + "|" + action.optString("viewId") + "|" + action.optString("label")
+            val previous = actions.optJSONObject(actions.length() - 1)
+            val previousSignature = previous?.optString("event") + "|" + previous?.optString("viewId") + "|" + previous?.optString("label")
+            val previousAt = previous?.optLong("atMs", -1L) ?: -1L
+            if (signature != previousSignature || action.optLong("atMs") - previousAt > 450L) {
+                actions.put(action)
+                prefs.edit().putString(key, actions.toString()).apply()
+            }
         }
+    }
+
+    /** Backward-compatible entry point used by the video learning path. */
+    fun recordClick(context: Context, event: AccessibilityEvent) = recordAccessibilityEvent(context, event)
+
+
+    /** Shows the last completed manual action trace without exposing entered values. */
+    fun lastActionLearningSummary(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = prefs.getString("last_action_session", null) ?: return "لم تُحفظ جلسة تعلّم مباشر بعد."
+        val actions = JSONArray(prefs.getString("actions_$session", "[]") ?: "[]")
+        if (actions.length() == 0) return "آخر جلسة تعلّم محفوظة لا تحتوي أحداثاً قابلة للتعلّم."
+        val lines = mutableListOf<String>()
+        for (i in 0 until actions.length()) {
+            val item = actions.optJSONObject(i) ?: continue
+            val event = item.optString("event")
+            val label = item.optString("label").takeIf { it.isNotBlank() } ?: when (event) {
+                "FOCUS" -> "تركيز حقل"
+                "TEXT_CHANGED" -> "تغيير محتوى حقل (القيمة غير محفوظة)"
+                else -> "تفاعل واجهة"
+            }
+            val viewId = item.optString("viewId").substringAfter(":id/", "")
+            lines += "${i + 1}. $label — $event" + if (viewId.isNotBlank()) " — عنصر: $viewId" else ""
+            if (lines.size >= 24) break
+        }
+        return "آخر جلسة تعلّم محلية: ${actions.length()} حدثاً محفوظاً.\n" + lines.joinToString("\n")
+    }
+
+    /** Learned selectors are hints only and are always revalidated against the live UI tree. */
+    fun learnedClickViewId(context: Context, label: String): String? {
+        if (label !in safeActionLabels) return null
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = prefs.getString("last_action_session", null) ?: return null
+        val actions = JSONArray(prefs.getString("actions_$session", "[]") ?: "[]")
+        for (i in actions.length() - 1 downTo 0) {
+            val item = actions.optJSONObject(i) ?: continue
+            if (item.optString("event") != "CLICK" || item.optString("label") != label) continue
+            val id = item.optString("viewId")
+            if (id.startsWith("$TARGET_PACKAGE:id/") && id.length <= 220) return id
+        }
+        return null
+    }
+
+    /** Returns field selectors in the observed focus order, only for the two-field transfer form. */
+    fun learnedEditableViewId(context: Context, index: Int): String? {
+        if (index !in 0..1) return null
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = prefs.getString("last_action_session", null) ?: return null
+        val actions = JSONArray(prefs.getString("actions_$session", "[]") ?: "[]")
+        val ids = linkedSetOf<String>()
+        for (i in 0 until actions.length()) {
+            val item = actions.optJSONObject(i) ?: continue
+            if (!item.optBoolean("editable", false) || item.optBoolean("password", true)) continue
+            if (item.optString("event") !in setOf("FOCUS", "TEXT_CHANGED")) continue
+            val id = item.optString("viewId")
+            if (id.startsWith("$TARGET_PACKAGE:id/") && id.length <= 220) ids.add(id)
+            if (ids.size >= 2) break
+        }
+        return ids.toList().getOrNull(index)
     }
 
     fun registerRecordedFile(context: Context, file: File): String = register(context, file)
@@ -66,7 +194,8 @@ object VideoLearningArchive {
     fun cancelRecordingSession(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
-        prefs.edit().remove("active_session").remove("session_started").remove("actions_$session").apply()
+        prefs.edit().remove("active_session").remove("session_kind")
+            .remove("session_started").remove("actions_$session").apply()
     }
 
     fun importUri(context: Context, uri: Uri): String {
@@ -132,7 +261,7 @@ object VideoLearningArchive {
         }
         records.put(item)
         val editor = prefs.edit().putString(KEY_RECORDS, records.toString())
-        if (session.isNotEmpty()) editor.remove("active_session").remove("session_started")
+        if (session.isNotEmpty()) editor.remove("active_session").remove("session_kind").remove("session_started")
         editor.commit()
         id
     }

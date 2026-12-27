@@ -62,7 +62,9 @@ object YaahlanUiBridge {
     fun clickLabel(service: YaahlanAccessibilityService, label: String): Boolean {
         val root = service.rootInActiveWindow ?: return false
         return try {
-            if (root.packageName?.toString() != PACKAGE) false else clickNode(root, label, 0)
+            if (root.packageName?.toString() != PACKAGE) false
+            else if (clickNode(root, label, 0)) true
+            else clickLearnedNode(service, root, label)
         } finally { root.recycle() }
     }
 
@@ -87,7 +89,11 @@ object YaahlanUiBridge {
         val root = service.rootInActiveWindow ?: return false
         return try {
             if (root.packageName?.toString() != PACKAGE) false
-            else setFieldNode(root, index, value, intArrayOf(0), 0)
+            else {
+                val learnedId = VideoLearningArchive.learnedEditableViewId(service, index)
+                val learnedSet = learnedId?.let { setLearnedField(root, it, value) } == true
+                learnedSet || setFieldNode(root, index, value, intArrayOf(0), 0)
+            }
         } finally { root.recycle() }
     }
 
@@ -120,6 +126,43 @@ object YaahlanUiBridge {
             val child = node.getChild(i) ?: continue
             try { collect(child, texts, fields, elements, depth + 1) } finally { child.recycle() }
         }
+    }
+
+    private fun clickLearnedNode(service: YaahlanAccessibilityService, root: AccessibilityNodeInfo, label: String): Boolean {
+        val learnedId = VideoLearningArchive.learnedClickViewId(service, label) ?: return false
+        val nodes = try { root.findAccessibilityNodeInfosByViewId(learnedId) } catch (_: Exception) { null } ?: return false
+        for (node in nodes) {
+            try {
+                if (!node.isEnabled || !node.isVisibleToUser) continue
+                val currentText = node.text?.toString().orEmpty()
+                val description = node.contentDescription?.toString().orEmpty()
+                if (currentText.isNotBlank() && !matchesLabel(currentText, label)) continue
+                if (description.isNotBlank() && !matchesLabel(description, label)) continue
+                if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+                val parent = node.parent
+                if (parent != null) {
+                    try { if (parent.isEnabled && parent.isClickable && parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true }
+                    finally { parent.recycle() }
+                }
+            } finally { node.recycle() }
+        }
+        return false
+    }
+
+    private fun setLearnedField(root: AccessibilityNodeInfo, viewId: String, value: String): Boolean {
+        val nodes = try { root.findAccessibilityNodeInfosByViewId(viewId) } catch (_: Exception) { null } ?: return false
+        for (node in nodes) {
+            try {
+                if (!node.isEnabled || !node.isEditable || node.isPassword ||
+                    node.className?.toString() != "android.widget.EditText") continue
+                if (!node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) continue
+                val args = Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                }
+                if (node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return true
+            } finally { node.recycle() }
+        }
+        return false
     }
 
     private fun clickNode(node: AccessibilityNodeInfo, label: String, depth: Int): Boolean {

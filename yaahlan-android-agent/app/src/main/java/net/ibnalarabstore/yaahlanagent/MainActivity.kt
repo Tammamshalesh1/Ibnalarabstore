@@ -303,6 +303,31 @@ class MainActivity : Activity() {
         pageSection("ذاكرة التعلّم المحلي")
         pageContainer.addView(learningSummary)
         pageButton("تعليم أو تصحيح الواجهة الحالية") { showUiLearningChoices() }
+        pageSection("التعلّم المباشر من خطواتك داخل يا أهلان")
+        pageInfo("ابدأ جلسة التعلّم ثم انتقل إلى تطبيق يا أهلان ونفّذ خطوة الشحن يدوياً. يسجل التطبيق ترتيب النقر والتركيز وتغيّر حقول الإدخال ومعرّفات عناصر الواجهة فقط. لا يحفظ رقم اللاعب أو كمية الماسات أو أي نص تكتبه أو كلمات مرور. أوقف الجلسة بعد إكمال الخطوات؛ وتبقى المعرفة محفوظة محلياً للمراجعة والتحسين، ولا تُنفذ أي عملية شحن من التسجيل وحده.")
+        val actionLearningStatus = trainingStatusView(VideoLearningArchive.lastActionLearningSummary(this))
+        pageContainer.addView(actionLearningStatus)
+        pageButton("بدء تعلّم الخطوات اليدوية") {
+            if (!YaahlanAccessibilityService.isRunning) {
+                actionLearningStatus.text = "فعّل خدمة إمكانية الوصول أولاً من إعدادات أندرويد."
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } else {
+                try {
+                    val id = VideoLearningArchive.beginActionLearningSession(this)
+                    actionLearningStatus.text = "جلسة التعلّم نشطة ($id). افتح يا أهلان ونفّذ التسلسل اليدوي مرة واحدة، ثم ارجع واضغط إيقاف وحفظ."
+                } catch (error: Exception) {
+                    actionLearningStatus.text = error.message ?: "تعذر بدء جلسة التعلّم."
+                }
+            }
+        }
+        pageButton("إيقاف التعلّم وحفظ الخطوات") {
+            val count = VideoLearningArchive.stopActionLearningSession(this)
+            actionLearningStatus.text = when {
+                count > 0 -> VideoLearningArchive.lastActionLearningSummary(this) + "\n\nتم حفظ $count حدث واجهة محلياً. لم تُحفظ قيم الحقول أو بيانات اللاعب. أصبحت معرّفات العناصر المؤهلة متاحة كمحددات مساعدة، ولا تُستخدم إلا بعد مطابقتها مع شجرة الواجهة الحالية."
+                count == 0 -> "لا توجد جلسة تعلّم مباشر نشطة."
+                else -> "الجلسة الحالية لتسجيل فيديو؛ أوقف تسجيل الفيديو من زر إيقاف التسجيل المخصص له."
+            }
+        }
         pageSection("التعلّم من فيديو الشاشة")
         pageInfo("سجّل خطواتك داخل تطبيق Yaahlan، ثم أوقف التسجيل وأرسل الفيديو للتحليل المحلي. تُحفظ كل جلسة منفصلة، وتُكتشف النسخ المكررة ببصمة الملف، ولا تُستبدل أي معرفة سابقة.")
         pageButton("بدء تسجيل شاشة الهاتف") { requestTrainingScreenRecording() }

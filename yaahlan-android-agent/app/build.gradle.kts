@@ -18,41 +18,56 @@ val productionSigning = signingConfigs.create("production") {
     storeType = "JKS"
 }
 
-val verifyProductionSigning = tasks.register("verifyProductionSigning") {
-    group = "verification"
-    description = "Blocks release builds unless the official Yaahlan production certificate matches its pinned SHA-256 fingerprint."
-    doLast {
-        val path = productionKeystorePath?.takeIf { it.isNotBlank() }
-            ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEYSTORE; refusing to build a release.")
-        val storePassword = productionStorePassword?.takeIf { it.isNotBlank() }
-            ?: throw GradleException("Missing YAAHLAN_PRODUCTION_STORE_PASSWORD; refusing to build a release.")
-        val alias = productionKeyAlias?.takeIf { it.isNotBlank() }
-            ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEY_ALIAS; refusing to build a release.")
-        val keyPassword = productionKeyPassword?.takeIf { it.isNotBlank() }
-            ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEY_PASSWORD; refusing to build a release.")
-        val keyStoreFile = file(path)
-        if (!keyStoreFile.isFile) throw GradleException("Production keystore file not found; refusing to build a release.")
+fun verifyOfficialProductionSigning() {
+    val path = productionKeystorePath?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEYSTORE; refusing to build a release.")
+    val storePassword = productionStorePassword?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("Missing YAAHLAN_PRODUCTION_STORE_PASSWORD; refusing to build a release.")
+    val alias = productionKeyAlias?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEY_ALIAS; refusing to build a release.")
+    val keyPassword = productionKeyPassword?.takeIf { it.isNotBlank() }
+        ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEY_PASSWORD; refusing to build a release.")
+    val keyStoreFile = file(path)
+    if (!keyStoreFile.isFile) throw GradleException("Production keystore file not found; refusing to build a release.")
 
-        val keyStore = java.security.KeyStore.getInstance("JKS")
-        java.io.FileInputStream(keyStoreFile).use { keyStore.load(it, storePassword.toCharArray()) }
-        if (!keyStore.containsAlias(alias)) throw GradleException("Official production signing alias is missing; refusing to build a release.")
-        keyStore.getKey(alias, keyPassword.toCharArray())
-            ?: throw GradleException("Official production private key is unavailable; refusing to build a release.")
-        val certificate = keyStore.getCertificate(alias)
-            ?: throw GradleException("Official production certificate is missing; refusing to build a release.")
-        val actualFingerprint = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(certificate.encoded)
-            .joinToString(":") { byte -> "%02X".format(byte.toInt() and 0xFF) }
-        if (!actualFingerprint.equals(expectedProductionCertificateSha256, ignoreCase = true)) {
-            throw GradleException("Production signing certificate fingerprint mismatch. Release build blocked.")
-        }
+    val keyStore = java.security.KeyStore.getInstance("JKS")
+    java.io.FileInputStream(keyStoreFile).use { keyStore.load(it, storePassword.toCharArray()) }
+    if (!keyStore.containsAlias(alias)) throw GradleException("Official production signing alias is missing; refusing to build a release.")
+    val privateKey = keyStore.getKey(alias, keyPassword.toCharArray())
+    if (privateKey !is java.security.PrivateKey) {
+        throw GradleException("Official production private key is unavailable; refusing to build a release.")
+    }
+    val certificate = keyStore.getCertificate(alias)
+        ?: throw GradleException("Official production certificate is missing; refusing to build a release.")
+    val actualFingerprint = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(certificate.encoded)
+        .joinToString(":") { byte -> "%02X".format(byte.toInt() and 0xFF) }
+    if (!actualFingerprint.equals(expectedProductionCertificateSha256, ignoreCase = true)) {
+        throw GradleException("Production signing certificate fingerprint mismatch. Release build blocked.")
     }
 }
 
+val verifyProductionSigning = tasks.register("verifyProductionSigning") {
+    group = "verification"
+    description = "Blocks release builds unless the official Yaahlan production certificate matches its pinned SHA-256 fingerprint."
+    doLast { verifyOfficialProductionSigning() }
+}
+
 tasks.configureEach {
-    if (name == "validateSigningRelease" || name == "packageRelease" ||
-        name == "assembleRelease" || name == "bundleRelease") {
+    if (name in setOf(
+            "validateSigningRelease",
+            "packageRelease",
+            "assembleRelease",
+            "bundleRelease",
+            "packageBundleRelease",
+            "signReleaseBundle"
+        )
+    ) {
+        // Keep the explicit dependency for task-graph visibility, and verify
+        // again inside each release entry/output task so excluding the
+        // verification task cannot bypass the certificate check.
         dependsOn(verifyProductionSigning)
+        doFirst { verifyOfficialProductionSigning() }
     }
 }
 

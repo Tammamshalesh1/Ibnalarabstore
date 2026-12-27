@@ -191,12 +191,13 @@ async function claimDueImageSlot({ state, now = Date.now() }) {
   return { category, categoryIndex };
 }
 
-async function runFacebookImagePublisherTick({ state, env = process.env, bot, chatId, fetchImpl = globalThis.fetch, sharpImpl, publishPhotos, getRecentPosts, logger = console, now = Date.now }) {
+async function runFacebookImagePublisherTick({ state, env = process.env, bot, chatId, fetchImpl = globalThis.fetch, sharpImpl, publishPhotos, getRecentPosts, createImageImpl = createManusImage, brandImageImpl = downloadAndBrandImage, logger = console, now = Date.now }) {
   if (env.FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED !== "true") return { skipped: "disabled" };
   if (!state || !bot || !chatId) return { skipped: "missing_runtime_dependencies" };
   const slot = await claimDueImageSlot({ state, now: now() });
   if (!slot) return { skipped: "not_due" };
   let facebookPost = null;
+  let publishStarted = false;
   try {
     const facebookPage = require("./facebook-page.cjs");
     const config = facebookPage.getFacebookConfig(env);
@@ -217,9 +218,10 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
       slot.category = CATEGORIES[slot.categoryIndex];
       state.nextCategoryIndex = slot.categoryIndex;
     }
-    const generated = await createManusImage({ apiKey: env.MANUS_API_KEY, category: slot.category, fetchImpl });
-    const brandedBuffer = await downloadAndBrandImage({ imageUrl: generated.url, logoUrl: LOGO_URL, fetchImpl, sharpImpl });
+    const generated = await createImageImpl({ apiKey: env.MANUS_API_KEY, category: slot.category, fetchImpl });
+    const brandedBuffer = await brandImageImpl({ imageUrl: generated.url, logoUrl: LOGO_URL, fetchImpl, sharpImpl });
     const publish = publishPhotos || require("./facebook-page.cjs").publishFacebookPagePhotos;
+    publishStarted = true;
     const result = await publish({
       photos: [{ buffer: brandedBuffer, contentType: "image/jpeg", filename: "ibn-alarab-" + slot.categoryIndex + ".jpg" }],
       message: buildImageCaption(slot.category)
@@ -237,6 +239,46 @@ async function runFacebookImagePublisherTick({ state, env = process.env, bot, ch
     logger.log("Facebook scheduled category image published:", { category: slot.category.name, postId: result.id });
     return { published: true, category: slot.category.name, postId: result.id };
   } catch (error) {
+    if (!facebookPost && publishStarted) {
+      try {
+        const confirmedPosts = await (getRecentPosts || (() => require("./facebook-page.cjs").getRecentFacebookPagePosts(env)))();
+        const confirmed = getLatestCategoryPost(confirmedPosts);
+        if (confirmed && confirmed.categoryIndex === slot.categoryIndex && getIstanbulDateKey(confirmed.timestamp) === getIstanbulDateKey(now())) {
+          facebookPost = { id: "confirmed-from-facebook-history", timestamp: confirmed.timestamp };
+          state.status = "published";
+          state.lastPublishedAt = confirmed.timestamp;
+          state.lastFacebookPostId = "";
+          state.lastCategory = slot.category.name;
+          state.nextCategoryIndex = (slot.categoryIndex + 1) % CATEGORIES.length;
+          logger.warn("FACEBOOK_CATEGORY_IMAGE_POST_CONFIRMED_AFTER_AMBIGUOUS_RESPONSE", { category: slot.category.name });
+          try {
+            await bot.telegram.sendMessage(chatId, "✅ تأكد نشر صورة قسم " + slot.category.name + " من سجل فيسبوك رغم انقطاع تأكيد العملية.");
+          } catch (notifyError) {
+            logger.warn("Facebook image was confirmed, but the Telegram notice failed:", notifyError.code || notifyError.message);
+          }
+          return { published: true, confirmedFromHistory: true, category: slot.category.name };
+        }
+      } catch (reconcileError) {
+        state.status = "uncertain";
+        state.lastFailureCode = "FACEBOOK_PUBLISH_OUTCOME_UNCERTAIN";
+        logger.error("FACEBOOK_CATEGORY_IMAGE_PUBLISH_OUTCOME_UNCERTAIN", { category: slot.category.name, code: reconcileError.code || reconcileError.name || "HISTORY_CHECK_FAILED" });
+        try {
+          await bot.telegram.sendMessage(chatId, "⚠️ نتيجة نشر صورة " + slot.category.name + " غير مؤكدة بسبب انقطاع الاتصال، ولم أعد التوليد أو النشر. يلزم التحقق من صفحة فيسبوك قبل أي إعادة محاولة.");
+        } catch (notifyError) {
+          logger.warn("Could not notify admin about uncertain Facebook publish outcome:", notifyError.code || notifyError.message);
+        }
+        return { published: false, uncertain: true, category: slot.category.name, errorCode: state.lastFailureCode };
+      }
+      state.status = "uncertain";
+      state.lastFailureCode = "FACEBOOK_PUBLISH_NOT_VISIBLE_YET";
+      logger.error("FACEBOOK_CATEGORY_IMAGE_PUBLISH_NOT_CONFIRMED", { category: slot.category.name });
+      try {
+        await bot.telegram.sendMessage(chatId, "⚠️ لم يظهر تأكيد نشر صورة " + slot.category.name + " في سجل فيسبوك بعد محاولة النشر. لن أعيد التوليد تلقائياً؛ يلزم التحقق من الصفحة.");
+      } catch (notifyError) {
+        logger.warn("Could not notify admin about unconfirmed Facebook publish:", notifyError.code || notifyError.message);
+      }
+      return { published: false, uncertain: true, category: slot.category.name, errorCode: state.lastFailureCode };
+    }
     if (facebookPost) {
       logger.error("FACEBOOK_CATEGORY_IMAGE_POSTED_STATE_WARNING", { category: slot.category.name, postId: facebookPost.id });
       return { published: true, stateRecorded: false, category: slot.category.name, postId: facebookPost.id };

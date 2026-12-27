@@ -7,7 +7,8 @@ const {
   CATEGORIES,
   getCategory,
   buildImagePrompt,
-  buildImageCaption
+  buildImageCaption,
+  createManusImage
 } = require("../facebook-image-publisher.cjs");
 
 test("image cadence is exactly 17 hours and independent of the text-post cadence", () => {
@@ -40,4 +41,39 @@ test("category caption stays factual and points customers to the store", () => {
   assert.match(caption, /رصيد MTN/);
   assert.match(caption, /ibnalarabstore-d92cf\.web\.app/);
   assert.doesNotMatch(caption, /خصم|عرض|سعر/);
+});
+
+test("one-shot Manus integration creates exactly one billable task and only polls that task", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, method: options.method || "GET" });
+    if (url.endsWith("/v2/task.create")) {
+      return new Response(JSON.stringify({ ok: true, task_id: "one-shot-task-123" }), { status: 200 });
+    }
+    if (url.includes("/v2/task.listMessages")) {
+      return new Response(JSON.stringify({
+        ok: true,
+        messages: [
+          { type: "status_update", status_update: { agent_status: "stopped" } },
+          { type: "assistant_message", assistant_message: { attachments: [
+            { type: "image", url: "https://files.manuscdn.com/final-image.png", filename: "final-image.png", content_type: "image/png" }
+          ] } }
+        ]
+      }), { status: 200 });
+    }
+    if (url.includes("/v2/task.detail")) {
+      return new Response(JSON.stringify({ ok: true, task: { status: "stopped", has_running_background_jobs: false } }), { status: 200 });
+    }
+    throw new Error("Unexpected Manus API request");
+  };
+  const result = await createManusImage({
+    apiKey: "test-key",
+    category: getCategory(0),
+    fetchImpl,
+    sleepImpl: async () => {}
+  });
+  assert.equal(result.url, "https://files.manuscdn.com/final-image.png");
+  assert.equal(calls.filter(call => call.url.endsWith("/v2/task.create")).length, 1);
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.listMessages")).length, 1);
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.detail")).length, 1);
 });

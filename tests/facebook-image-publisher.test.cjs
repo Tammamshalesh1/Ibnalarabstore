@@ -32,6 +32,21 @@ test("one category image is selected per cycle and all store sections rotate", (
   assert.equal(getCategory(8).name, getCategory(0).name);
 });
 
+test("category rotation recovers the next section from the newest Facebook category post after restart", () => {
+  const recentPosts = [
+    { message: "✨ تعرّف على قسم رصيد MTN في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-24T12:00:00Z") },
+    { message: "ordinary text post", timestamp: Date.parse("2026-12-27T12:00:00Z") },
+    { message: "✨ تعرّف على قسم تطبيقات دردشه في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-26T12:00:00Z") },
+    { message: "✨ تعرّف على قسم رصيد Syriatel في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-25T12:00:00Z") },
+    { message: "✨ تعرّف على قسم PUBG GLOBAL في متجر ابن العرب ستور.", timestamp: "invalid" }
+  ];
+  const latest = getLatestCategoryPost(recentPosts);
+  assert.equal(latest.category.name, "تطبيقات دردشه");
+  assert.equal(latest.categoryIndex, 2);
+  assert.equal(latest.timestamp, Date.parse("2026-12-26T12:00:00Z"));
+  assert.equal(getLatestCategoryPost([]), null);
+});
+
 test("Manus prompt requests one original image without a generated logo or fake text", () => {
   const prompt = buildImagePrompt(getCategory(0));
   assert.match(prompt, /exactly ONE/);

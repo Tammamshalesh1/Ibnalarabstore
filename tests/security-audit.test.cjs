@@ -13,7 +13,7 @@ const {
 test("extracts CVE, GHSA and npm advisory identifiers", () => {
   assert.deepEqual(advisoryIds([
     { title: "CVE-2025-12345 affects package", url: "https://github.com/advisories/GHSA-cfgh-2345-jmpq", source: 12345 }
-  ]), ["CVE-2025-12345", "GHSA-ABCD-2345-EFGH", "NPM-12345"]);
+  ]), ["CVE-2025-12345", "GHSA-CFGH-2345-JMPQ", "NPM-12345"]);
 });
 
 test("reports severity, directness, affected range and exact installed locations", () => {
@@ -84,7 +84,7 @@ test("sends one Telegram alert for high and critical findings and includes ident
   });
   assert.equal(result.ok, true);
   assert.match(payload.text, /unsafe-lib/);
-  assert.match(payload.text, /GHSA-ABCD-2345-EFGH/);
+  assert.match(payload.text, /GHSA-CFGH-2345-JMPQ/);
   assert.match(payload.text, /node_modules\/unsafe-lib/);
 });
 

@@ -268,7 +268,7 @@ test("successful publish response without a matching history entry is never repo
   assert.equal(result.uncertain, true);
   assert.equal(state.status, "uncertain");
   assert.equal(notices.some(message => /تم نشر صورة/.test(message)), false);
-  assert.match(notices.at(-1), /لم أعد التوليد أو النشر/);
+  assert.match(notices.at(-1), /لن أعيد التوليد تلقائياً/);
 });
 
 test("ambiguous Facebook publish response is reconciled against the page history without regenerating", async () => {

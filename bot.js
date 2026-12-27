@@ -27,6 +27,7 @@ const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFace
 const { normalizeFacebookReelVideo } = require("./facebook-reel-video.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
 const { SCHEDULE_INTERVAL_MINUTES, getCurrentScheduleSlot, getNextScheduleSlot, generateUniqueFacebookPost } = require("./facebook-auto-publisher.cjs");
+const { startFacebookImagePublisher } = require("./facebook-image-publisher.cjs");
 
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -4161,6 +4162,7 @@ async function start() {
   console.log("Telegram bot started in webhook mode (long polling disabled).");
   // Start the Meta-backed scheduler only on the production webhook owner; it remains disabled by default.
   startFacebookAutoPublisher();
+  startFacebookImagePublisher({ bot, chatId });
   if (!db) {
     console.warn("FIREBASE_SERVICE_ACCOUNT is missing or invalid; Firestore notifications are disabled.");
     return;

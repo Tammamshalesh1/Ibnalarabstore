@@ -8,7 +8,8 @@ const {
   getRecentFacebookPagePosts,
   getFacebookPostCooldownMs,
   extractFacebookPostMessage,
-  publishFacebookPagePost
+  publishFacebookPagePost,
+  publishFacebookPagePhotos
 } = require("../facebook-page.cjs");
 
 const { publishFacebookPagePhotoStory, publishFacebookPageVideoStory } = require("../facebook-page.cjs");
@@ -117,6 +118,37 @@ test("page publishing sends a text post to the Page feed", async (t) => {
     return { ok: true, json: async () => ({ id: "123456789_987" }) };
   };
   assert.deepEqual(await publishFacebookPagePost({ message: "Test post" }, env), { id: "123456789_987" });
+});
+
+test("single-photo publishing creates a Page feed post and returns the feed post ID", async (t) => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  const calls = [];
+  global.fetch = async (url, options = {}) => {
+    const target = String(url);
+    calls.push({ target, options });
+    if (target.endsWith("/123456789/photos")) {
+      assert.equal(options.method, "POST");
+      assert.ok(options.body instanceof FormData);
+      assert.equal(options.body.get("published"), "false");
+      assert.equal(options.body.get("caption"), null);
+      return { ok: true, json: async () => ({ id: "uploaded-photo-1" }) };
+    }
+    if (target.endsWith("/123456789/feed")) {
+      assert.equal(options.method, "POST");
+      const body = new URLSearchParams(options.body);
+      assert.equal(body.get("message"), "Category caption");
+      assert.equal(body.get("attached_media[0]"), JSON.stringify({ media_fbid: "uploaded-photo-1" }));
+      return { ok: true, json: async () => ({ id: "123456789_999" }) };
+    }
+    throw new Error("Unexpected Facebook request: " + target);
+  };
+  const result = await publishFacebookPagePhotos({
+    photos: [{ buffer: Buffer.from("jpeg"), contentType: "image/jpeg", filename: "category.jpg" }],
+    message: "Category caption"
+  }, env);
+  assert.deepEqual(result, { id: "123456789_999", photoIds: ["uploaded-photo-1"] });
+  assert.equal(calls.length, 2);
 });
 
 test("publishing rejects non-HTTPS links before making a request", async () => {

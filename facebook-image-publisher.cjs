@@ -1,0 +1,407 @@
+const IMAGE_SCHEDULE_HOUR = 15;
+const IMAGE_SCHEDULE_TIME_ZONE = "Europe/Istanbul";
+const LOGO_URL = "https://raw.githubusercontent.com/Tammamshalesh1/Ibnalarabstore/c9f62c10d9589142c89f76b297ddc2c6b8932f58/platform/public/ibn-alarab-shipping-logo.webp";
+const CATEGORIES = [
+  { name: "رصيد MTN", visual: "mobile top-up, SIM card and telecom balance", colors: "green and deep charcoal" },
+  { name: "رصيد Syriatel", visual: "mobile top-up, telecom balance and smartphone", colors: "red and dark graphite" },
+  { name: "تطبيقات دردشه", visual: "chat bubbles and messaging on a smartphone", colors: "vibrant blue, violet and dark navy" },
+  { name: "yaahlan chat يا اهلان شات", visual: "friendly chat and messaging app visual, abstract phone interface", colors: "warm cyan and purple" },
+  { name: "8Ball Pool Coins", visual: "billiards table, eight ball and pool cues", colors: "emerald green and black" },
+  { name: "FREE FIRE", visual: "mobile battle royale gaming atmosphere, generic action-game visual without copyrighted characters", colors: "orange, red and charcoal" },
+  { name: "Jawaker", visual: "Arabic card and board game atmosphere, playing cards and game table", colors: "burgundy, cream and gold" },
+  { name: "PUBG GLOBAL", visual: "mobile battle royale gaming landscape, generic tactical game atmosphere without copyrighted characters", colors: "sand, olive and dark graphite" }
+];
+const CATEGORY_NAME_ALIASES = {
+  2: ["تطبيقات دردشة"],
+  3: ["يا أهلان شات"],
+  4: ["8Ball Pool"],
+  5: ["Free Fire"],
+  7: ["PUBG Global"]
+};
+function getCategory(index) {
+  return CATEGORIES[((Number(index) % CATEGORIES.length) + CATEGORIES.length) % CATEGORIES.length];
+}
+
+function buildImagePrompt(category) {
+  return [
+    "Create exactly ONE polished, high-resolution Facebook feed promotional image for the digital services store ابن العرب ستور.",
+    "STRICT ONE-SHOT GENERATION: use exactly one image-generation operation for this task. Do not create drafts, previews, alternate concepts, variants, collages, or multiple candidates. Do not retry, regenerate, revise, or ask for another generation. Plan the complete composition before generating, then produce the single final image in that one attempt. If a requirement cannot be met, stop and report failure instead of spending credits on another attempt.",
+    "You must actually generate and attach exactly one final image file, not merely describe a prompt or return a URL. No other image attachments are allowed.",
+    "Category: " + category.name + ". Visual subject: " + category.visual + ". Palette: " + category.colors + ".",
+    "Use a distinctive premium commercial-art direction appropriate to this category. The eight categories must not all look identical; this category's palette and visual motifs should be clear.",
+    "Composition: portrait 4:5 (1080x1350 target), suitable for a Facebook feed, crisp focal subject, professional lighting, clean visual hierarchy, ample negative space reserved at the upper-right for the original logo overlay. Keep the main subject fully inside frame with safe margins.",
+    "Quality checklist to satisfy BEFORE the one generation: category must be immediately recognizable; palette must match the selected category; premium commercial finish; no clipping, malformed objects, confusing visual elements, or unintended text; strong contrast and legibility at phone-screen size.",
+    "Branding: do NOT draw, invent, approximate, typeset, or include any logo or brand mark. The store's exact original logo will be composited afterward from its original asset.",
+    "Do not include any words, letters, numbers, prices, discounts, phone numbers, URLs, watermarks, UI screenshots, fake product claims, or fake offers.",
+    "Do not imitate copyrighted game characters, official game key art, or third-party logos. Use original generic visual elements that communicate the category.",
+    "Return one finished image attachment only."
+  ].join("\n\n");
+}
+
+async function readJson(response) {
+  try { return await response.json(); } catch { return null; }
+}
+
+async function createManusImage({ apiKey, category, fetchImpl = globalThis.fetch, sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)), pollIntervalMs = 5000, maxWaitMs = 10 * 60 * 1000 }) {
+  if (!apiKey) throw new Error("MANUS_API_KEY is not configured.");
+  if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable.");
+  const headers = { "x-manus-api-key": apiKey, "Content-Type": "application/json" };
+  let response;
+  try {
+    response = await fetchImpl("https://api.manus.ai/v2/task.create", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        title: "IbnAlArabStore category image - " + category.name,
+        share_visibility: "private",
+        agent_profile: "2.0-lite",
+        message: { content: [{ type: "text", text: buildImagePrompt(category), visibility: "visible" }] }
+      }),
+      signal: AbortSignal.timeout(20000)
+    });
+  } catch {
+    throw new Error("Manus image task creation request failed before a response was received.");
+  }
+  const created = await readJson(response) || {};
+  if (!response.ok || created.ok === false || !created.task_id) {
+    const error = new Error("Manus rejected the image-generation task.");
+    error.code = String(created.error?.code || "MANUS_IMAGE_CREATE_FAILED");
+    throw error;
+  }
+
+  const taskId = String(created.task_id);
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
+    const listUrl = "https://api.manus.ai/v2/task.listMessages?task_id=" + encodeURIComponent(taskId) + "&order=desc&limit=200";
+    let listResponse;
+    try {
+      listResponse = await fetchImpl(listUrl, { method: "GET", headers: { "x-manus-api-key": apiKey }, signal: AbortSignal.timeout(15000) });
+    } catch {
+      await sleepImpl(Math.min(pollIntervalMs, 3000));
+      continue;
+    }
+    const payload = await readJson(listResponse);
+    if (!listResponse.ok || !payload || payload.ok === false) {
+      if (listResponse.status === 429 || listResponse.status >= 500) {
+        await sleepImpl(Math.min(pollIntervalMs, 5000));
+        continue;
+      }
+      throw new Error("Could not read Manus image task progress.");
+    }
+
+    const events = Array.isArray(payload.messages) ? payload.messages : [];
+    const status = events.find(event => event.type === "status_update")?.status_update?.agent_status;
+    if (status === "error") throw new Error("Manus image-generation task failed.");
+    if (status === "waiting") throw new Error("Manus image task is waiting for user input; refusing to publish.");
+    if (status === "stopped") {
+      let detailResponse;
+      try {
+        detailResponse = await fetchImpl("https://api.manus.ai/v2/task.detail?task_id=" + encodeURIComponent(taskId), {
+          method: "GET", headers: { "x-manus-api-key": apiKey }, signal: AbortSignal.timeout(15000)
+        });
+      } catch {
+        await sleepImpl(Math.min(pollIntervalMs, 3000));
+        continue;
+      }
+      const detail = await readJson(detailResponse);
+      if (!detailResponse.ok || !detail?.task || detail.task.status !== "stopped" || detail.task.has_running_background_jobs !== false) {
+        await sleepImpl(Math.min(pollIntervalMs, 1000));
+        continue;
+      }
+      const attachments = events.flatMap(event => event.type === "assistant_message" && Array.isArray(event.assistant_message?.attachments)
+        ? event.assistant_message.attachments : []);
+      const imageAttachments = attachments.filter(item => item.type === "image" && /^https:\/\//i.test(String(item.url || "")));
+      if (imageAttachments.length !== 1) throw new Error("Manus must return exactly one usable final image attachment; refusing to select from multiple candidates.");
+      const imageAttachment = imageAttachments[0];
+      return { url: imageAttachment.url, filename: String(imageAttachment.filename || "category-image.png"), contentType: String(imageAttachment.content_type || "image/png") };
+    }
+    await sleepImpl(pollIntervalMs);
+  }
+  throw new Error("Manus image generation did not finish within the allowed time.");
+}
+
+function isValidImageAspectRatio(width, height) {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
+  const ratio = width / height;
+  return height > width && ratio >= 0.76 && ratio <= 0.84;
+}
+
+async function downloadAndBrandImage({ imageUrl, logoUrl = LOGO_URL, fetchImpl = globalThis.fetch, sharpImpl }) {
+  const sharp = sharpImpl || require("sharp");
+  const [imageResponse, logoResponse] = await Promise.all([
+    fetchImpl(imageUrl, { signal: AbortSignal.timeout(30000) }),
+    fetchImpl(logoUrl, { signal: AbortSignal.timeout(30000) })
+  ]);
+  if (!imageResponse.ok || !logoResponse.ok) throw new Error("Could not download the generated image or the official store logo.");
+  const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
+  const logoBuffer = Buffer.from(await logoResponse.arrayBuffer());
+  if (!imageBuffer.length || imageBuffer.length > 10 * 1024 * 1024 || !logoBuffer.length || logoBuffer.length > 5 * 1024 * 1024) {
+    throw new Error("Generated image or official logo has an invalid file size.");
+  }
+
+  const metadata = await sharp(imageBuffer, { failOn: "error" }).metadata();
+  if (!metadata.width || !metadata.height || metadata.width < 800 || metadata.height < 1000 ||
+      !isValidImageAspectRatio(metadata.width, metadata.height)) {
+    throw new Error("Generated image must be portrait 4:5 with at least 800x1000 pixels.");
+  }
+  const logoMetadata = await sharp(logoBuffer, { failOn: "error" }).metadata();
+  if (!logoMetadata.width || !logoMetadata.height) throw new Error("Official logo image is invalid.");
+
+  const logoWidth = Math.max(160, Math.round(metadata.width * 0.24));
+  const brandedLogo = await sharp(logoBuffer, { failOn: "error" })
+    .resize({ width: logoWidth, height: Math.round(metadata.height * 0.18), fit: "inside", withoutEnlargement: true })
+    .png()
+    .toBuffer();
+  const brandedMetadata = await sharp(brandedLogo).metadata();
+  const padding = Math.round(metadata.width * 0.035);
+  const output = await sharp(imageBuffer, { failOn: "error" })
+    .composite([{
+      input: brandedLogo,
+      left: Math.max(0, metadata.width - (brandedMetadata.width || logoWidth) - padding),
+      top: padding
+    }])
+    .jpeg({ quality: 90, mozjpeg: true })
+    .toBuffer();
+  if (!output.length || output.length > 10 * 1024 * 1024) throw new Error("Branded image exceeds Facebook's supported size.");
+  const finalMetadata = await sharp(output).metadata();
+  if (finalMetadata.format !== "jpeg" || finalMetadata.width < 800 || finalMetadata.height < 1000 ||
+      !isValidImageAspectRatio(finalMetadata.width, finalMetadata.height)) {
+    throw new Error("Branded image did not pass final format, portrait 4:5 ratio, and dimension checks.");
+  }
+  return output;
+}
+
+function buildImageCaption(category) {
+  return "✨ تعرّف على قسم " + category.name + " في متجر ابن العرب ستور.\n" +
+    "تصفّح الخيارات والتفاصيل المتاحة داخل المتجر، وتأكد من متطلبات الخدمة قبل تقديم طلبك.\n" +
+    "🌐 https://ibnalarabstore-d92cf.web.app";
+}
+
+async function claimDueImageSlot({ state, now = Date.now() }) {
+  if (!state || typeof state !== "object") throw new Error("In-memory image scheduler state is required.");
+  const local = getIstanbulParts(now);
+  const attemptDay = [local.year, String(local.month).padStart(2, "0"), String(local.day).padStart(2, "0")].join("-");
+  if (state.lastAttemptDay === attemptDay) return null;
+  const categoryIndex = Number.isInteger(state.nextCategoryIndex) ? state.nextCategoryIndex : 0;
+  const category = getCategory(categoryIndex);
+  state.nextCategoryIndex = (categoryIndex + 1) % CATEGORIES.length;
+  state.lastAttemptDay = attemptDay;
+  state.lastAttemptAt = now;
+  state.status = "generating";
+  return { category, categoryIndex };
+}
+
+async function runFacebookImagePublisherTick({ state, env = process.env, bot, chatId, fetchImpl = globalThis.fetch, sharpImpl, publishPhotos, getRecentPosts, createImageImpl = createManusImage, brandImageImpl = downloadAndBrandImage, logger = console, now = Date.now }) {
+  if (env.FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED !== "true") return { skipped: "disabled" };
+  if (!state || !bot || !chatId) return { skipped: "missing_runtime_dependencies" };
+  const slot = await claimDueImageSlot({ state, now: now() });
+  if (!slot) return { skipped: "not_due" };
+  let facebookPost = null;
+  let publishStarted = false;
+  try {
+    const facebookPage = require("./facebook-page.cjs");
+    const config = facebookPage.getFacebookConfig(env);
+    if (!config.pageId || !config.pageAccessToken) throw new Error("Facebook Page credentials are not configured.");
+    const recentPosts = await (getRecentPosts || (() => facebookPage.getRecentFacebookPagePosts(env)))();
+    const currentDay = getIstanbulDateKey(now());
+    const latestCategoryPost = getLatestCategoryPost(recentPosts);
+    if (latestCategoryPost && getIstanbulDateKey(latestCategoryPost.timestamp) === currentDay) {
+      state.status = "published";
+      state.lastPublishedAt = latestCategoryPost.timestamp;
+      state.lastCategory = latestCategoryPost.category.name;
+      state.nextCategoryIndex = (latestCategoryPost.categoryIndex + 1) % CATEGORIES.length;
+      logger.log("Facebook category image already exists for the Istanbul day; duplicate generation skipped:", { category: latestCategoryPost.category.name });
+      return { skipped: "already_published_today", category: latestCategoryPost.category.name };
+    }
+    if (latestCategoryPost) {
+      slot.categoryIndex = (latestCategoryPost.categoryIndex + 1) % CATEGORIES.length;
+      slot.category = CATEGORIES[slot.categoryIndex];
+      state.nextCategoryIndex = slot.categoryIndex;
+    }
+    const generated = await createImageImpl({ apiKey: env.MANUS_API_KEY, category: slot.category, fetchImpl });
+    const brandedBuffer = await brandImageImpl({ imageUrl: generated.url, logoUrl: LOGO_URL, fetchImpl, sharpImpl });
+    const publish = publishPhotos || require("./facebook-page.cjs").publishFacebookPagePhotos;
+    publishStarted = true;
+    const result = await publish({
+      photos: [{ buffer: brandedBuffer, contentType: "image/jpeg", filename: "ibn-alarab-" + slot.categoryIndex + ".jpg" }],
+      message: buildImageCaption(slot.category)
+    });
+    facebookPost = result;
+    state.status = "published";
+    state.lastPublishedAt = Date.now();
+    state.lastFacebookPostId = String(result.id || "");
+    state.lastCategory = slot.category.name;
+    try {
+      await bot.telegram.sendMessage(chatId, "✅ تم توليد ونشر صورة قسم " + slot.category.name + " بنجاح.\nالصورة التالية غداً الساعة 3:00 عصراً بتوقيت تركيا.\nhttps://www.facebook.com/" + encodeURIComponent(String(result.id || "")));
+    } catch (notifyError) {
+      logger.warn("Facebook image was published, but the Telegram success notice failed:", notifyError.code || notifyError.message);
+    }
+    logger.log("Facebook scheduled category image published:", { category: slot.category.name, postId: result.id });
+    return { published: true, category: slot.category.name, postId: result.id };
+  } catch (error) {
+    if (!facebookPost && publishStarted) {
+      try {
+        const confirmedPosts = await (getRecentPosts || (() => require("./facebook-page.cjs").getRecentFacebookPagePosts(env)))();
+        const confirmed = getLatestCategoryPost(confirmedPosts);
+        if (confirmed && confirmed.categoryIndex === slot.categoryIndex && getIstanbulDateKey(confirmed.timestamp) === getIstanbulDateKey(now())) {
+          facebookPost = { id: "confirmed-from-facebook-history", timestamp: confirmed.timestamp };
+          state.status = "published";
+          state.lastPublishedAt = confirmed.timestamp;
+          state.lastFacebookPostId = "";
+          state.lastCategory = slot.category.name;
+          state.nextCategoryIndex = (slot.categoryIndex + 1) % CATEGORIES.length;
+          logger.warn("FACEBOOK_CATEGORY_IMAGE_POST_CONFIRMED_AFTER_AMBIGUOUS_RESPONSE", { category: slot.category.name });
+          try {
+            await bot.telegram.sendMessage(chatId, "✅ تأكد نشر صورة قسم " + slot.category.name + " من سجل فيسبوك رغم انقطاع تأكيد العملية.");
+          } catch (notifyError) {
+            logger.warn("Facebook image was confirmed, but the Telegram notice failed:", notifyError.code || notifyError.message);
+          }
+          return { published: true, confirmedFromHistory: true, category: slot.category.name };
+        }
+      } catch (reconcileError) {
+        state.status = "uncertain";
+        state.lastFailureCode = "FACEBOOK_PUBLISH_OUTCOME_UNCERTAIN";
+        logger.error("FACEBOOK_CATEGORY_IMAGE_PUBLISH_OUTCOME_UNCERTAIN", { category: slot.category.name, code: reconcileError.code || reconcileError.name || "HISTORY_CHECK_FAILED" });
+        try {
+          await bot.telegram.sendMessage(chatId, "⚠️ نتيجة نشر صورة " + slot.category.name + " غير مؤكدة بسبب انقطاع الاتصال، ولم أعد التوليد أو النشر. يلزم التحقق من صفحة فيسبوك قبل أي إعادة محاولة.");
+        } catch (notifyError) {
+          logger.warn("Could not notify admin about uncertain Facebook publish outcome:", notifyError.code || notifyError.message);
+        }
+        return { published: false, uncertain: true, category: slot.category.name, errorCode: state.lastFailureCode };
+      }
+      state.status = "uncertain";
+      state.lastFailureCode = "FACEBOOK_PUBLISH_NOT_VISIBLE_YET";
+      logger.error("FACEBOOK_CATEGORY_IMAGE_PUBLISH_NOT_CONFIRMED", { category: slot.category.name });
+      try {
+        await bot.telegram.sendMessage(chatId, "⚠️ لم يظهر تأكيد نشر صورة " + slot.category.name + " في سجل فيسبوك بعد محاولة النشر. لن أعيد التوليد تلقائياً؛ يلزم التحقق من الصفحة.");
+      } catch (notifyError) {
+        logger.warn("Could not notify admin about unconfirmed Facebook publish:", notifyError.code || notifyError.message);
+      }
+      return { published: false, uncertain: true, category: slot.category.name, errorCode: state.lastFailureCode };
+    }
+    if (facebookPost) {
+      logger.error("FACEBOOK_CATEGORY_IMAGE_POSTED_STATE_WARNING", { category: slot.category.name, postId: facebookPost.id });
+      return { published: true, stateRecorded: false, category: slot.category.name, postId: facebookPost.id };
+    }
+    state.status = "failed";
+    state.lastFailureCode = String(error.code || error.name || "IMAGE_PUBLISH_FAILED").slice(0, 80);
+    try {
+      await bot.telegram.sendMessage(chatId, "⚠️ لم يتم نشر صورة اليوم. لن أعيد استدعاء Manus تلقائياً. الموعد التالي غداً الساعة 3:00 عصراً بتوقيت تركيا.");
+    } catch (notifyError) {
+      logger.warn("Could not notify admin about category image failure:", notifyError.code || notifyError.message);
+    }
+    logger.error("FACEBOOK_CATEGORY_IMAGE_FAILURE", { category: slot.category.name, code: error.code || error.name || "UNKNOWN" });
+    return { published: false, category: slot.category.name, errorCode: String(error.code || error.name || "UNKNOWN") };
+  }
+}
+
+function getIstanbulParts(timestamp) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: IMAGE_SCHEDULE_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date(timestamp));
+  return Object.fromEntries(parts.filter(part => part.type !== "literal").map(part => [part.type, Number(part.value)]));
+}
+
+function getLatestCategoryPost(recentPosts) {
+  if (!Array.isArray(recentPosts)) return null;
+  return recentPosts.reduce((latest, post) => {
+    const message = String(post?.message || "");
+    const categoryIndex = CATEGORIES.findIndex((category, index) =>
+      [category.name, ...(CATEGORY_NAME_ALIASES[index] || [])].some(name =>
+        message.startsWith("✨ تعرّف على قسم " + name + " في متجر ابن العرب ستور.")
+      )
+    );
+    const timestamp = Number(post?.timestamp);
+    if (categoryIndex < 0 || !Number.isFinite(timestamp)) return latest;
+    if (!latest || timestamp > latest.timestamp) {
+      return { categoryIndex, category: CATEGORIES[categoryIndex], timestamp };
+    }
+    return latest;
+  }, null);
+}
+
+function getIstanbulDateKey(timestamp) {
+  const local = getIstanbulParts(timestamp);
+  return [local.year, String(local.month).padStart(2, "0"), String(local.day).padStart(2, "0")].join("-");
+}
+
+function getNextIstanbulThreePm(now = Date.now()) {
+  const local = getIstanbulParts(now);
+  const target = { year: local.year, month: local.month, day: local.day, hour: IMAGE_SCHEDULE_HOUR, minute: 0, second: 0 };
+  if (local.hour >= IMAGE_SCHEDULE_HOUR) {
+    const tomorrow = new Date(Date.UTC(local.year, local.month - 1, local.day + 1));
+    target.year = tomorrow.getUTCFullYear();
+    target.month = tomorrow.getUTCMonth() + 1;
+    target.day = tomorrow.getUTCDate();
+  }
+  let candidate = Date.UTC(target.year, target.month - 1, target.day, target.hour);
+  for (let i = 0; i < 3; i++) {
+    const actual = getIstanbulParts(candidate);
+    const desiredMinutes = Date.UTC(target.year, target.month - 1, target.day, target.hour) / 60000;
+    const actualMinutes = Date.UTC(actual.year, actual.month - 1, actual.day, actual.hour, actual.minute, actual.second) / 60000;
+    candidate += (desiredMinutes - actualMinutes) * 60000;
+  }
+  return candidate;
+}
+
+function startFacebookImagePublisher({ bot, chatId, env = process.env, logger = console, now = Date.now, setTimeoutImpl = setTimeout, clearTimeoutImpl = clearTimeout, runTick = runFacebookImagePublisherTick }) {
+  if (env.FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED !== "true") {
+    logger.log("Facebook category image publishing is disabled; set FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED=true after approval.");
+    return null;
+  }
+  if (!bot || !chatId) {
+    logger.warn("Facebook category image publisher was not started because Telegram admin notification is unavailable.");
+    return null;
+  }
+  const state = { nextCategoryIndex: 0, nextRunAt: 0 };
+  let timer = null;
+  let stopped = false;
+  let running = false;
+  let catchUpCheckedDay = null;
+  const schedule = () => {
+    if (stopped || running) return;
+    const currentTime = now();
+    const currentDay = getIstanbulDateKey(currentTime);
+    const local = getIstanbulParts(currentTime);
+    const nextRunAt = local.hour >= IMAGE_SCHEDULE_HOUR && catchUpCheckedDay !== currentDay
+      ? currentTime
+      : getNextIstanbulThreePm(currentTime);
+    timer = setTimeoutImpl(async () => {
+      if (stopped || running) return;
+      running = true;
+      catchUpCheckedDay = getIstanbulDateKey(now());
+      try {
+        await runTick({ state, env, bot, chatId, logger });
+      } catch (error) {
+        logger.error("Facebook image daily scheduler failed:", error.code || error.message);
+      } finally {
+        running = false;
+        schedule();
+      }
+    }, Math.max(1000, nextRunAt - now()));
+    if (timer && typeof timer.unref === "function") timer.unref();
+  };
+  schedule();
+  return () => {
+    stopped = true;
+    if (timer) clearTimeoutImpl(timer);
+  };
+}
+
+module.exports = {
+  IMAGE_SCHEDULE_HOUR,
+  IMAGE_SCHEDULE_TIME_ZONE,
+  getNextIstanbulThreePm,
+  CATEGORIES,
+  getCategory,
+  getLatestCategoryPost,
+  buildImagePrompt,
+  buildImageCaption,
+  createManusImage,
+  downloadAndBrandImage,
+  isValidImageAspectRatio,
+  claimDueImageSlot,
+  runFacebookImagePublisherTick,
+  startFacebookImagePublisher
+};

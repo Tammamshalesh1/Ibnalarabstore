@@ -1,0 +1,306 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  IMAGE_SCHEDULE_HOUR,
+  IMAGE_SCHEDULE_TIME_ZONE,
+  getNextIstanbulThreePm,
+  CATEGORIES,
+  getCategory,
+  getLatestCategoryPost,
+  buildImagePrompt,
+  buildImageCaption,
+  createManusImage,
+  claimDueImageSlot,
+  isValidImageAspectRatio,
+  runFacebookImagePublisherTick,
+  startFacebookImagePublisher
+} = require("../facebook-image-publisher.cjs");
+
+test("image cadence is daily at 3 PM in Turkey and independent of text posts", () => {
+  assert.equal(IMAGE_SCHEDULE_HOUR, 15);
+  assert.equal(IMAGE_SCHEDULE_TIME_ZONE, "Europe/Istanbul");
+  const beforeToday = Date.parse("2026-12-27T10:00:00Z");
+  assert.equal(new Date(getNextIstanbulThreePm(beforeToday)).toISOString(), "2026-12-27T12:00:00.000Z");
+  const afterToday = Date.parse("2026-12-27T13:00:00Z");
+  assert.equal(new Date(getNextIstanbulThreePm(afterToday)).toISOString(), "2026-12-28T12:00:00.000Z");
+});
+
+test("one category image is selected per cycle and all store sections rotate", () => {
+  assert.deepEqual(CATEGORIES.map(category => category.name), [
+    "رصيد MTN", "رصيد Syriatel", "تطبيقات دردشه", "yaahlan chat يا اهلان شات",
+    "8Ball Pool Coins", "FREE FIRE", "Jawaker", "PUBG GLOBAL"
+  ]);
+  const sequence = Array.from({ length: CATEGORIES.length }, (_, index) => getCategory(index).name);
+  assert.equal(new Set(sequence).size, CATEGORIES.length);
+  assert.equal(getCategory(8).name, getCategory(0).name);
+});
+
+test("category rotation recovers the next section from the newest Facebook category post after restart", () => {
+  const recentPosts = [
+    { message: "✨ تعرّف على قسم رصيد MTN في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-24T12:00:00Z") },
+    { message: "ordinary text post", timestamp: Date.parse("2026-12-27T12:00:00Z") },
+    { message: "✨ تعرّف على قسم تطبيقات دردشة في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-26T12:00:00Z") },
+    { message: "✨ تعرّف على قسم رصيد Syriatel في متجر ابن العرب ستور.", timestamp: Date.parse("2026-12-25T12:00:00Z") },
+    { message: "✨ تعرّف على قسم PUBG GLOBAL في متجر ابن العرب ستور.", timestamp: "invalid" }
+  ];
+  const latest = getLatestCategoryPost(recentPosts);
+  assert.equal(latest.category.name, "تطبيقات دردشه");
+  assert.equal(latest.categoryIndex, 2);
+  assert.equal(latest.timestamp, Date.parse("2026-12-26T12:00:00Z"));
+  assert.equal(getLatestCategoryPost([]), null);
+});
+
+test("Manus prompt requests one original image without a generated logo or fake text", () => {
+  const prompt = buildImagePrompt(getCategory(0));
+  assert.match(prompt, /exactly ONE/);
+  assert.match(prompt, /must actually generate and attach exactly one final image file/);
+  assert.match(prompt, /do NOT draw, invent, approximate/);
+  assert.match(prompt, /STRICT ONE-SHOT GENERATION/);
+  assert.match(prompt, /Do not retry, regenerate, revise/);
+  assert.match(prompt, /exactly one final image file/);
+  assert.match(prompt, /1080x1350 target/);
+  assert.match(prompt, /Quality checklist to satisfy BEFORE the one generation/);
+  assert.match(prompt, /prices, discounts, phone numbers, URLs/);
+});
+
+test("image validation enforces portrait 4:5 dimensions", () => {
+  assert.equal(isValidImageAspectRatio(1080, 1350), true);
+  assert.equal(isValidImageAspectRatio(1024, 1280), true);
+  assert.equal(isValidImageAspectRatio(1080, 1920), false);
+  assert.equal(isValidImageAspectRatio(1350, 1080), false);
+  assert.equal(isValidImageAspectRatio(0, 1350), false);
+});
+
+test("category caption stays factual and points customers to the store", () => {
+  const caption = buildImageCaption(getCategory(0));
+  assert.match(caption, /رصيد MTN/);
+  assert.match(caption, /ibnalarabstore-d92cf\.web\.app/);
+  assert.doesNotMatch(caption, /خصم|عرض|سعر/);
+});
+
+test("one-shot Manus integration creates exactly one billable task and only polls that task", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, method: options.method || "GET" });
+    if (url.endsWith("/v2/task.create")) {
+      return new Response(JSON.stringify({ ok: true, task_id: "one-shot-task-123" }), { status: 200 });
+    }
+    if (url.includes("/v2/task.listMessages")) {
+      return new Response(JSON.stringify({
+        ok: true,
+        messages: [
+          { type: "status_update", status_update: { agent_status: "stopped" } },
+          { type: "assistant_message", assistant_message: { attachments: [
+            { type: "image", url: "https://files.manuscdn.com/final-image.png", filename: "final-image.png", content_type: "image/png" }
+          ] } },
+          { type: "status_update", status_update: { agent_status: "running" } }
+        ]
+      }), { status: 200 });
+    }
+    if (url.includes("/v2/task.detail")) {
+      return new Response(JSON.stringify({ ok: true, task: { status: "stopped", has_running_background_jobs: false } }), { status: 200 });
+    }
+    throw new Error("Unexpected Manus API request");
+  };
+  const result = await createManusImage({
+    apiKey: "test-key",
+    category: getCategory(0),
+    fetchImpl,
+    sleepImpl: async () => {}
+  });
+  assert.ok(calls.some(call => call.url.includes("order=desc&limit=200")));
+  assert.equal(result.url, "https://files.manuscdn.com/final-image.png");
+  assert.equal(calls.filter(call => call.url.endsWith("/v2/task.create")).length, 1);
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.listMessages")).length, 1);
+  assert.equal(calls.filter(call => call.url.includes("/v2/task.detail")).length, 1);
+});
+
+
+test("Manus task failure never creates a second task or retries generation", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, method: options.method || "GET" });
+    if (url.endsWith("/v2/task.create")) {
+      return new Response(JSON.stringify({ ok: true, task_id: "failed-once" }), { status: 200 });
+    }
+    if (url.includes("/v2/task.listMessages")) {
+      return new Response(JSON.stringify({
+        ok: true,
+        messages: [{ type: "status_update", status_update: { agent_status: "error" } }]
+      }), { status: 200 });
+    }
+    throw new Error("Unexpected request: " + url);
+  };
+  await assert.rejects(
+    createManusImage({ apiKey: "test-key", category: getCategory(0), fetchImpl, sleepImpl: async () => {} }),
+    /image-generation task failed/
+  );
+  assert.equal(calls.filter(call => call.url.endsWith("/v2/task.create")).length, 1);
+});
+
+test("Manus refuses multiple image candidates instead of choosing or regenerating", async () => {
+  let createCount = 0;
+  const fetchImpl = async url => {
+    if (url.endsWith("/v2/task.create")) {
+      createCount += 1;
+      return new Response(JSON.stringify({ ok: true, task_id: "multiple-images" }), { status: 200 });
+    }
+    if (url.includes("/v2/task.listMessages")) {
+      return new Response(JSON.stringify({ ok: true, messages: [
+        { type: "status_update", status_update: { agent_status: "stopped" } },
+        { type: "assistant_message", assistant_message: { attachments: [
+          { type: "image", url: "https://files.manuscdn.com/a.png" },
+          { type: "image", url: "https://files.manuscdn.com/b.png" }
+        ] } }
+      ] }), { status: 200 });
+    }
+    if (url.includes("/v2/task.detail")) {
+      return new Response(JSON.stringify({ ok: true, task: { status: "stopped", has_running_background_jobs: false } }), { status: 200 });
+    }
+    throw new Error("Unexpected request: " + url);
+  };
+  await assert.rejects(
+    createManusImage({ apiKey: "test-key", category: getCategory(0), fetchImpl, sleepImpl: async () => {} }),
+    /exactly one usable final image attachment/
+  );
+  assert.equal(createCount, 1);
+});
+
+test("in-memory scheduler claims at most one image attempt per Turkey calendar day", async () => {
+  const state = {};
+  const first = await claimDueImageSlot({ state, now: Date.parse("2026-12-27T12:00:00Z") });
+  const duplicate = await claimDueImageSlot({ state, now: Date.parse("2026-12-27T13:00:00Z") });
+  const nextDay = await claimDueImageSlot({ state, now: Date.parse("2026-12-28T12:00:00Z") });
+  assert.equal(first.category.name, "رصيد MTN");
+  assert.equal(duplicate, null);
+  assert.equal(nextDay.category.name, "رصيد Syriatel");
+  assert.equal(state.nextCategoryIndex, 2);
+});
+
+test("a failed daily publishing cycle is not retried on the same Turkey day", async () => {
+  const state = {};
+  const notices = [];
+  const bot = { telegram: { sendMessage: async (_chatId, message) => notices.push(message) } };
+  const args = {
+    state, bot, chatId: "admin",
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true" },
+    logger: { log() {}, warn() {}, error() {} }
+  };
+  const first = await runFacebookImagePublisherTick(args);
+  assert.equal(first.published, false);
+  assert.equal(state.status, "failed");
+  assert.equal(notices.length, 1);
+});
+
+test("ambiguous Facebook publish response is reconciled against the page history without regenerating", async () => {
+  const state = {};
+  const now = Date.parse("2026-12-27T12:10:00Z");
+  const notices = [];
+  let historyReads = 0;
+  let generationCalls = 0;
+  const publishedPost = {
+    message: "✨ تعرّف على قسم رصيد MTN في متجر ابن العرب ستور.\\nتصفّح الخيارات والتفاصيل المتاحة داخل المتجر.",
+    timestamp: now
+  };
+  const result = await runFacebookImagePublisherTick({
+    state,
+    bot: { telegram: { sendMessage: async (_chatId, message) => notices.push(message) } },
+    chatId: "admin",
+    now: () => now,
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true", FACEBOOK_PAGE_ID: "page-123", FACEBOOK_PAGE_ACCESS_TOKEN: "page-token" },
+    getRecentPosts: async () => (++historyReads === 1 ? [] : [publishedPost]),
+    createImageImpl: async () => { generationCalls += 1; return { url: "https://image.example/final.png" }; },
+    brandImageImpl: async () => Buffer.from("image"),
+    publishPhotos: async () => { throw new Error("connection reset after Meta accepted the post"); },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  assert.deepEqual(result, { published: true, confirmedFromHistory: true, category: "رصيد MTN" });
+  assert.equal(historyReads, 2);
+  assert.equal(generationCalls, 1);
+  assert.equal(state.status, "published");
+  assert.equal(state.lastCategory, "رصيد MTN");
+  assert.equal(notices.length, 1);
+});
+
+test("ambiguous Facebook publish response fails closed when history cannot be checked", async () => {
+  const state = {};
+  const now = Date.parse("2026-12-27T12:10:00Z");
+  const result = await runFacebookImagePublisherTick({
+    state,
+    bot: { telegram: { sendMessage: async () => {} } },
+    chatId: "admin",
+    now: () => now,
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true", FACEBOOK_PAGE_ID: "page-123", FACEBOOK_PAGE_ACCESS_TOKEN: "page-token" },
+    getRecentPosts: async () => [],
+    createImageImpl: async () => ({ url: "https://image.example/final.png" }),
+    brandImageImpl: async () => Buffer.from("image"),
+    publishPhotos: async () => { throw new Error("connection reset"); },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  assert.equal(result.uncertain, true);
+  assert.equal(state.status, "uncertain");
+  assert.equal(state.lastFailureCode, "FACEBOOK_PUBLISH_NOT_VISIBLE_YET");
+});
+
+test("restart recovery detects an already-published category image and skips another Manus generation", async () => {
+  const state = {};
+  const notices = [];
+  let generationOrPublishCalls = 0;
+  const now = Date.parse("2026-12-27T12:10:00Z");
+  const bot = { telegram: { sendMessage: async (_chatId, message) => notices.push(message) } };
+  const result = await runFacebookImagePublisherTick({
+    state,
+    bot,
+    chatId: "admin",
+    now: () => now,
+    env: {
+      FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true",
+      FACEBOOK_PAGE_ID: "page-123",
+      FACEBOOK_PAGE_ACCESS_TOKEN: "page-token"
+    },
+    getRecentPosts: async () => [{
+      message: "✨ تعرّف على قسم رصيد MTN في متجر ابن العرب ستور.\nتصفّح الخيارات والتفاصيل المتاحة داخل المتجر.",
+      timestamp: now - 60_000
+    }],
+    publishPhotos: async () => { generationOrPublishCalls += 1; return { id: "unexpected" }; },
+    fetchImpl: async () => { generationOrPublishCalls += 1; throw new Error("Manus must not be called"); },
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  assert.deepEqual(result, { skipped: "already_published_today", category: "رصيد MTN" });
+  assert.equal(state.status, "published");
+  assert.equal(state.lastCategory, "رصيد MTN");
+  assert.equal(state.nextCategoryIndex, 1);
+  assert.equal(generationOrPublishCalls, 0);
+  assert.equal(notices.length, 0);
+});
+
+test("scheduler catches up once after 3 PM Turkey time when the service starts late", async () => {
+  let currentTime = Date.parse("2026-12-27T13:10:00Z");
+  const scheduled = [];
+  const calls = [];
+  const setTimeoutImpl = (callback, delay) => {
+    const timer = { callback, delay, unref() {} };
+    scheduled.push(timer);
+    return timer;
+  };
+  const stop = startFacebookImagePublisher({
+    bot: { telegram: { sendMessage: async () => {} } },
+    chatId: "admin",
+    env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true" },
+    now: () => currentTime,
+    setTimeoutImpl,
+    clearTimeoutImpl() {},
+    logger: { log() {}, warn() {}, error() {} },
+    runTick: async () => { calls.push(currentTime); return { skipped: "already_published_today" }; }
+  });
+  assert.equal(scheduled.length, 1);
+  assert.equal(scheduled[0].delay, 1000);
+  await scheduled[0].callback();
+  assert.equal(calls.length, 1);
+  assert.equal(scheduled.length, 2);
+  assert.equal(scheduled[1].delay, getNextIstanbulThreePm(currentTime) - currentTime);
+  stop();
+});
+

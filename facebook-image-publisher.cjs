@@ -11,6 +11,13 @@ const CATEGORIES = [
   { name: "Jawaker", visual: "Arabic card and board game atmosphere, playing cards and game table", colors: "burgundy, cream and gold" },
   { name: "PUBG GLOBAL", visual: "mobile battle royale gaming landscape, generic tactical game atmosphere without copyrighted characters", colors: "sand, olive and dark graphite" }
 ];
+const CATEGORY_NAME_ALIASES = {
+  2: ["تطبيقات دردشة"],
+  3: ["يا أهلان شات"],
+  4: ["8Ball Pool"],
+  5: ["Free Fire"],
+  7: ["PUBG Global"]
+};
 function getCategory(index) {
   return CATEGORIES[((Number(index) % CATEGORIES.length) + CATEGORIES.length) % CATEGORIES.length];
 }
@@ -258,8 +265,10 @@ function getLatestCategoryPost(recentPosts) {
   if (!Array.isArray(recentPosts)) return null;
   return recentPosts.reduce((latest, post) => {
     const message = String(post?.message || "");
-    const categoryIndex = CATEGORIES.findIndex(category =>
-      message.startsWith("✨ تعرّف على قسم " + category.name + " في متجر ابن العرب ستور.")
+    const categoryIndex = CATEGORIES.findIndex((category, index) =>
+      [category.name, ...(CATEGORY_NAME_ALIASES[index] || [])].some(name =>
+        message.startsWith("✨ تعرّف على قسم " + name + " في متجر ابن العرب ستور.")
+      )
     );
     const timestamp = Number(post?.timestamp);
     if (categoryIndex < 0 || !Number.isFinite(timestamp)) return latest;

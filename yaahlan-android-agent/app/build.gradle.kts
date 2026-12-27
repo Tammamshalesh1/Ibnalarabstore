@@ -2,6 +2,60 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val productionKeystorePath = providers.environmentVariable("YAAHLAN_PRODUCTION_KEYSTORE").orNull
+val productionStorePassword = providers.environmentVariable("YAAHLAN_PRODUCTION_STORE_PASSWORD").orNull
+val productionKeyAlias = providers.environmentVariable("YAAHLAN_PRODUCTION_KEY_ALIAS").orNull
+val productionKeyPassword = providers.environmentVariable("YAAHLAN_PRODUCTION_KEY_PASSWORD").orNull
+val expectedProductionCertificateSha256 =
+    "46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:D8:41:2D:7D:1F:45:EB:04:AB:4E:71:03:30:D4:BA:2E:9C:B4:DB:9E"
+
+val productionSigning = signingConfigs.create("production") {
+    if (!productionKeystorePath.isNullOrBlank()) storeFile = file(productionKeystorePath)
+    if (!productionStorePassword.isNullOrBlank()) storePassword = productionStorePassword
+    if (!productionKeyAlias.isNullOrBlank()) keyAlias = productionKeyAlias
+    if (!productionKeyPassword.isNullOrBlank()) keyPassword = productionKeyPassword
+    storeType = "JKS"
+}
+
+val verifyProductionSigning = tasks.register("verifyProductionSigning") {
+    group = "verification"
+    description = "Blocks release builds unless the official Yaahlan production certificate matches its pinned SHA-256 fingerprint."
+    doLast {
+        val path = productionKeystorePath?.takeIf { it.isNotBlank() }
+            ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEYSTORE; refusing to build a release.")
+        val storePassword = productionStorePassword?.takeIf { it.isNotBlank() }
+            ?: throw GradleException("Missing YAAHLAN_PRODUCTION_STORE_PASSWORD; refusing to build a release.")
+        val alias = productionKeyAlias?.takeIf { it.isNotBlank() }
+            ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEY_ALIAS; refusing to build a release.")
+        val keyPassword = productionKeyPassword?.takeIf { it.isNotBlank() }
+            ?: throw GradleException("Missing YAAHLAN_PRODUCTION_KEY_PASSWORD; refusing to build a release.")
+        val keyStoreFile = file(path)
+        if (!keyStoreFile.isFile) throw GradleException("Production keystore file not found; refusing to build a release.")
+
+        val keyStore = java.security.KeyStore.getInstance("JKS")
+        java.io.FileInputStream(keyStoreFile).use { keyStore.load(it, storePassword.toCharArray()) }
+        if (!keyStore.containsAlias(alias)) throw GradleException("Official production signing alias is missing; refusing to build a release.")
+        keyStore.getKey(alias, keyPassword.toCharArray())
+            ?: throw GradleException("Official production private key is unavailable; refusing to build a release.")
+        val certificate = keyStore.getCertificate(alias)
+            ?: throw GradleException("Official production certificate is missing; refusing to build a release.")
+        val actualFingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(certificate.encoded)
+            .joinToString(":") { byte -> "%02X".format(byte.toInt() and 0xFF) }
+        if (!actualFingerprint.equals(expectedProductionCertificateSha256, ignoreCase = true)) {
+            throw GradleException("Production signing certificate fingerprint mismatch. Release build blocked.")
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "validateSigningRelease" || name == "packageRelease" ||
+        name == "assembleRelease" || name == "bundleRelease") {
+        dependsOn(verifyProductionSigning)
+    }
+}
+
 android {
     namespace = "net.ibnalarabstore.yaahlanagent"
     compileSdk = 35
@@ -17,9 +71,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildTypes {
         getByName("release") {
-            // Preserve the installed app's signing identity for an in-place update.
-            // This is an internal sideload release, not a Play Store publishing key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = productionSigning
             isMinifyEnabled = false
         }
     }

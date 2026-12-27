@@ -12,7 +12,7 @@ const {
 
 test("extracts CVE, GHSA and npm advisory identifiers", () => {
   assert.deepEqual(advisoryIds([
-    { title: "CVE-2025-12345 affects package", url: "https://github.com/advisories/GHSA-abcd-2345-efgh", source: 12345 }
+    { title: "CVE-2025-12345 affects package", url: "https://github.com/advisories/GHSA-cfgh-2345-jmpq", source: 12345 }
   ]), ["CVE-2025-12345", "GHSA-ABCD-2345-EFGH", "NPM-12345"]);
 });
 
@@ -74,7 +74,7 @@ test("does not send Telegram alerts when the audit finds no vulnerabilities", as
 test("sends one Telegram alert for high and critical findings and includes identifiers and locations", async () => {
   let payload;
   const report = { metadata: { vulnerabilities: { total: 1, critical: 0, high: 1 } }, vulnerabilities: {
-    "unsafe-lib": { severity: "high", range: "<2.0.0", nodes: ["node_modules/unsafe-lib"], via: [{ title: "GHSA-abcd-2345-efgh", url: "https://github.com/advisories/GHSA-abcd-2345-efgh" }] }
+    "unsafe-lib": { severity: "high", range: "<2.0.0", nodes: ["node_modules/unsafe-lib"], via: [{ title: "GHSA-cfgh-2345-jmpq", url: "https://github.com/advisories/GHSA-cfgh-2345-jmpq" }] }
   }};
   const result = await runSecurityAudit({
     env: { RENDER_SERVICE_ID: "srv-test", RENDER_SERVICE_NAME: "test", TELEGRAM_BOT_TOKEN: "token", TELEGRAM_CHAT_ID: "chat" },

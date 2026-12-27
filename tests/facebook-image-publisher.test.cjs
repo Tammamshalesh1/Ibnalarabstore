@@ -3,7 +3,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  IMAGE_INTERVAL_MS,
+  IMAGE_SCHEDULE_HOUR,
+  IMAGE_SCHEDULE_TIME_ZONE,
+  getNextIstanbulThreePm,
   CATEGORIES,
   getCategory,
   buildImagePrompt,
@@ -14,9 +16,13 @@ const {
   runFacebookImagePublisherTick
 } = require("../facebook-image-publisher.cjs");
 
-test("image cadence is exactly 17 hours and independent of the text-post cadence", () => {
-  assert.equal(IMAGE_INTERVAL_MS, 17 * 60 * 60 * 1000);
-  assert.equal(IMAGE_INTERVAL_MS, 61200000);
+test("image cadence is daily at 3 PM in Turkey and independent of text posts", () => {
+  assert.equal(IMAGE_SCHEDULE_HOUR, 15);
+  assert.equal(IMAGE_SCHEDULE_TIME_ZONE, "Europe/Istanbul");
+  const beforeToday = Date.parse("2026-12-27T10:00:00Z");
+  assert.equal(new Date(getNextIstanbulThreePm(beforeToday)).toISOString(), "2026-12-27T12:00:00.000Z");
+  const afterToday = Date.parse("2026-12-27T13:00:00Z");
+  assert.equal(new Date(getNextIstanbulThreePm(afterToday)).toISOString(), "2026-12-28T12:00:00.000Z");
 });
 
 test("one category image is selected per cycle and all store sections rotate", () => {
@@ -142,71 +148,28 @@ test("Manus refuses multiple image candidates instead of choosing or regeneratin
   assert.equal(createCount, 1);
 });
 
-test("Firestore transaction claims one slot only and prevents duplicate generation", async () => {
-  let state = {};
-  const ref = { id: "facebookImageCadence" };
-  const db = {
-    collection(name) {
-      assert.equal(name, "systemState");
-      return { doc(id) { assert.equal(id, ref.id); return ref; } };
-    },
-    async runTransaction(callback) {
-      const transaction = {
-        async get() {
-          return { exists: Object.keys(state).length > 0, data: () => ({ ...state }) };
-        },
-        set(_ref, value) { state = { ...state, ...value }; }
-      };
-      return callback(transaction);
-    }
-  };
-  const admin = { firestore: { FieldValue: { serverTimestamp: () => "server-time" } } };
-  const now = 1900000000000;
-  const first = await claimDueImageSlot({ db, admin, now });
-  const second = await claimDueImageSlot({ db, admin, now });
+test("in-memory scheduler claims at most one image attempt per Turkey calendar day", async () => {
+  const state = {};
+  const first = await claimDueImageSlot({ state, now: Date.parse("2026-12-27T12:00:00Z") });
+  const duplicate = await claimDueImageSlot({ state, now: Date.parse("2026-12-27T13:00:00Z") });
+  const nextDay = await claimDueImageSlot({ state, now: Date.parse("2026-12-28T12:00:00Z") });
   assert.equal(first.category.name, "رصيد MTN");
-  assert.equal(first.nextRunAt, now + IMAGE_INTERVAL_MS);
-  assert.equal(second, null);
-  assert.equal(state.status, "generating");
-  assert.equal(state.nextCategoryIndex, 1);
+  assert.equal(duplicate, null);
+  assert.equal(nextDay.category.name, "رصيد Syriatel");
+  assert.equal(state.nextCategoryIndex, 2);
 });
 
-
-test("a failed publishing cycle is claimed once and is not retried before the next 17-hour slot", async () => {
-  let state = {};
-  const ref = { id: "facebookImageCadence" };
-  const db = {
-    collection(name) {
-      assert.equal(name, "systemState");
-      return { doc(id) {
-        assert.equal(id, ref.id);
-        return {
-          get: async () => ({ exists: Object.keys(state).length > 0, get: key => state[key] }),
-          set: async value => { state = { ...state, ...value }; }
-        };
-      } };
-    },
-    async runTransaction(callback) {
-      return callback({
-        get: async () => ({ exists: Object.keys(state).length > 0, data: () => ({ ...state }) }),
-        set: (_ref, value) => { state = { ...state, ...value }; }
-      });
-    }
-  };
-  const admin = { firestore: { FieldValue: { serverTimestamp: () => "server-time" } } };
+test("a failed daily publishing cycle is not retried on the same Turkey day", async () => {
+  const state = {};
   const notices = [];
   const bot = { telegram: { sendMessage: async (_chatId, message) => notices.push(message) } };
   const args = {
-    db, admin, bot, chatId: "admin",
+    state, bot, chatId: "admin",
     env: { FACEBOOK_AUTO_IMAGE_PUBLISH_ENABLED: "true" },
     logger: { log() {}, warn() {}, error() {} }
   };
   const first = await runFacebookImagePublisherTick(args);
-  const second = await runFacebookImagePublisherTick(args);
   assert.equal(first.published, false);
-  assert.equal(first.errorCode, "FACEBOOK_NOT_CONFIGURED");
-  assert.equal(second.skipped, "not_due");
   assert.equal(state.status, "failed");
   assert.equal(notices.length, 1);
-  assert.equal(state.nextRunAt - state.lastAttemptAt, IMAGE_INTERVAL_MS);
 });

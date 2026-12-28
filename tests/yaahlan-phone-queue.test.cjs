@@ -217,13 +217,13 @@ test("queue acknowledgement is idempotent and keeps the customer order queued fo
   const first = await callAcknowledgeRoute({ order, queue }, orderId);
   assert.equal(first.response.statusCode, 200);
   assert.equal(first.response.body.acknowledged, true);
-  assert.equal(first.records.queue.status, "queued");
-  assert.equal(first.records.queue.acknowledgedAt, "server-time");
+  assert.equal(first.records.phoneTopupQueue.status, "queued");
+  assert.equal(first.records.phoneTopupQueue.acknowledgedAt, "server-time");
   assert.equal(first.records.orders.phoneExecutionStatus, "acknowledged");
-  const second = await callAcknowledgeRoute(first.records, orderId);
+  const second = await callAcknowledgeRoute({ order: first.records.orders, queue: first.records.phoneTopupQueue }, orderId);
   assert.equal(second.response.statusCode, 200);
   assert.equal(second.response.body.alreadyAcknowledged, true);
-  assert.equal(second.records.queue.status, "queued");
+  assert.equal(second.records.phoneTopupQueue.status, "queued");
 });
 
 test("queue acknowledgement refuses a claimed order", async () => {

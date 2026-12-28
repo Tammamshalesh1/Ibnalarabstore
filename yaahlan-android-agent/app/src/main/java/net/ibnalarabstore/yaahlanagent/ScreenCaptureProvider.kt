@@ -25,6 +25,36 @@ object ScreenCaptureProvider {
         acquireCrop(Rect(bounds), 0, callback)
     }
 
+    /** Returns a fresh full-resolution frame for on-device OCR on API 26–29. */
+    fun captureFullBitmap(callback: (Bitmap?) -> Unit) {
+        acquireFullBitmap(0, callback)
+    }
+
+    private fun acquireFullBitmap(attempt: Int, callback: (Bitmap?) -> Unit) {
+        val source = reader ?: run { callback(null); return }
+        val image = try { source.acquireLatestImage() } catch (_: Exception) { null }
+        if (image == null) {
+            if (attempt < 12) handler.postDelayed({ acquireFullBitmap(attempt + 1, callback) }, 80L)
+            else callback(null)
+            return
+        }
+        var padded: Bitmap? = null
+        try {
+            val plane = image.planes.firstOrNull() ?: throw IllegalStateException("بيانات لقطة الشاشة غير متاحة.")
+            val paddedWidth = plane.rowStride / plane.pixelStride
+            padded = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+            plane.buffer.rewind()
+            padded.copyPixelsFromBuffer(plane.buffer)
+            val frame = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+            callback(frame)
+        } catch (_: Exception) {
+            callback(null)
+        } finally {
+            image.close()
+            padded?.recycle()
+        }
+    }
+
     fun captureFullFrame(callback: (ByteArray?) -> Unit) {
         val source = reader ?: run { callback(null); return }
         val image = try { source.acquireLatestImage() } catch (_: Exception) { null }

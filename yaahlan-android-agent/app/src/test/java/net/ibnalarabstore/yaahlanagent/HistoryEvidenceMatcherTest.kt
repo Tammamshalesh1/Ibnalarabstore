@@ -242,4 +242,21 @@ class HistoryEvidenceMatcherTest {
         )
     }
 
+    @Test
+    fun liveProofRowMustBeNearTheRegionLearnedFromTrainingVideo() {
+        val learned = org.json.JSONObject()
+            .put("left", 0.05).put("top", 0.35)
+            .put("right", 0.95).put("bottom", 0.52)
+        assertTrue(
+            HistoryEvidenceMatcher.isNearLearnedHistoryRegion(
+                20, 160, 1480, 225, 1536, 441, learned
+            )
+        )
+        assertTrue(
+            !HistoryEvidenceMatcher.isNearLearnedHistoryRegion(
+                20, 350, 1480, 420, 1536, 441, learned
+            )
+        )
+    }
+
 }

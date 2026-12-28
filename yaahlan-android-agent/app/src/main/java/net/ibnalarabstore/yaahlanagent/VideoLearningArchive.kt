@@ -319,6 +319,17 @@ object VideoLearningArchive {
                                 if (sampleAt in 0..durationMs) visualFrameTimes.add(sampleAt)
                             }
                         }
+                        // Imported recordings may not carry this app's Accessibility click
+                        // metadata. In that case, scan the visible-taps overlay periodically
+                        // across the clip so touch indicators can still be learned locally.
+                        if (recordedActions.length() == 0 && durationMs > 0L) {
+                            var visualTime = 0L
+                            while (visualTime <= durationMs && visualFrameTimes.size < 120) {
+                                visualFrameTimes.add(visualTime)
+                                visualTime += 350L
+                            }
+                            if (visualFrameTimes.size < 120) visualFrameTimes.add(durationMs)
+                        }
                         var baseTime = 0L
                         while (baseTime <= durationMs && ocrFrameTimes.size < 120) {
                             ocrFrameTimes.add(baseTime)

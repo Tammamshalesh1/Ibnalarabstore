@@ -160,6 +160,7 @@ object PhoneAgentApi {
     private const val MAX_RESPONSE_BYTES = 256 * 1024
 
     /** Exchange the manually entered bootstrap credential for a device-bound token pair. */
+    @Synchronized
     fun exchangeBootstrapToken(bootstrapToken: String, deviceId: String, deviceName: String): AgentTokenSession {
         require(bootstrapToken.length >= 32) { "أدخل رمز الربط الإداري الصحيح." }
         val response = postAuthJson(
@@ -175,6 +176,7 @@ object PhoneAgentApi {
         return postAgentJson(token, "/api/phone-agent/auth/revoke", JSONObject())
     }
 
+    @Synchronized
     fun refreshSession(session: AgentTokenSession): AgentTokenSession {
         val response = postAuthJson(
             "/api/phone-agent/auth/refresh",
@@ -185,6 +187,7 @@ object PhoneAgentApi {
     }
 
     /** Transparently migrates the former shared token, then refreshes expiring sessions. */
+    @Synchronized
     fun ensureFreshAccessToken(context: android.content.Context): String {
         val current = AgentCredentialStore.loadSession(context)
         if (current == null) {

@@ -248,13 +248,23 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           });
           return { acknowledged: true, alreadyTerminal: true, status: order.status };
         }
+        const leaseUntil = queue.leaseUntil?.toMillis?.() || 0;
+        const expiredUnstartedClaim = queue.status === "claimed" && leaseUntil > 0 &&
+          leaseUntil < Date.now() && !queue.startedAt;
         if (order.status !== "processing" || order.executionChannel !== PROVIDER ||
-            order.serviceId !== SERVICE_ID || queue.status !== "queued") {
+            order.serviceId !== SERVICE_ID ||
+            (queue.status !== "queued" && !expiredUnstartedClaim)) {
           throw new Error("حالة الطلب لا تسمح بتأكيد استلامه في طابور الهاتف.");
         }
-        if (!queue.acknowledgedAt) {
+        if (!queue.acknowledgedAt || expiredUnstartedClaim) {
           tx.update(queueRef, {
-            acknowledgedAt: admin.firestore.FieldValue.serverTimestamp(),
+            status: "queued",
+            ...(expiredUnstartedClaim ? {
+              claimToken: admin.firestore.FieldValue.delete(),
+              claimedAt: admin.firestore.FieldValue.delete(),
+              leaseUntil: admin.firestore.FieldValue.delete()
+            } : {}),
+            acknowledgedAt: queue.acknowledgedAt || admin.firestore.FieldValue.serverTimestamp(),
             updatedAt: admin.firestore.FieldValue.serverTimestamp()
           });
           tx.update(orderRef, {

@@ -19,11 +19,38 @@ object LocalUiLearningStore {
         "تخطي", "شراء", "عرض", "إلغاء", "إغلاق", "موافق", "تم", "التالي",
         "رجوع", "رصيد", "مهمة", "مكافأة", "يومية", "السبت", "الأحد",
         "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "إكمال",
-        "استلام", "هدية", "تأكيد", "إعلان"
+        "استلام", "هدية", "تأكيد", "إعلان",
+        "الألعاب", "ألعاب", "القائمة", "المجموعات", "الدردشات", "المحادثات",
+        "الملف الشخصي", "إعدادات", "الإعدادات", "بحث", "بحث عن", "إرسال",
+        "المساعدة", "الدعم", "رسائل", "أصدقاء", "متصل", "غير متصل",
+        "الماس", "الماسات", "اسم المستخدم", "معرّف المستخدم", "معرف المستخدم",
+        "الحصول على الاسم المستعار", "المستخدم غير موجود", "تم بنجاح",
+        "متابعة", "فتح", "حفظ", "تعديل", "إضافة", "حذف", "إعادة المحاولة",
+        "نعم", "لا", "من", "إلى", "تاريخ", "الوقت", "سجل التحويلات"
     )
 
     private var lastObservedKey: String? = null
     private var lastObservedAt = 0L
+
+    /**
+     * Converts OCR output into non-sensitive interface markers. Numeric values, IDs and
+     * arbitrary names are intentionally not returned or persisted by the learning store.
+     */
+    fun extractSafeLabels(text: String): List<String> {
+        if (text.isBlank()) return emptyList()
+        val normalizedText = normalizeOcrForMatching(text)
+        return safeLabels.filter { label ->
+            val normalizedLabel = normalizeOcrForMatching(label)
+            normalizedLabel.isNotBlank() && normalizedText.contains(normalizedLabel)
+        }.sorted()
+    }
+
+    private fun normalizeOcrForMatching(value: String): String = value
+        .lowercase()
+        .replace(Regex("[\\u064B-\\u065F\\u0670\\u0640]"), "")
+        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+        .replace('ى', 'ي').replace('ة', 'ه')
+        .filter { it.isLetterOrDigit() }
 
     // Process-local inverted index. The complete learning records remain in SharedPreferences;
     // this index only accelerates lookup and is rebuilt from those records after process restart.

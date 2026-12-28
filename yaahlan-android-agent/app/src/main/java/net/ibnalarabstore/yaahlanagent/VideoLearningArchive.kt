@@ -8,10 +8,6 @@ import android.view.accessibility.AccessibilityEvent
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.SystemClock
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -35,12 +31,32 @@ object VideoLearningArchive {
             val actionAt = action.optLong("atMs", -1L)
             if (actionAt < 0L || snapshots.isEmpty()) continue
             val nearest = snapshots.minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) } ?: continue
-            learnedSteps.put(JSONObject()
+            val step = JSONObject()
                 .put("action", JSONObject(action.toString()))
                 .put("frameAtMs", nearest.optLong("atMs"))
                 .put("visibleSafeLabels", JSONArray(nearest.optJSONArray("labels")?.let { labels ->
                     (0 until labels.length()).map { labels.optString(it) }
-                } ?: emptyList<String>())))
+                } ?: emptyList<String>()))
+            val touchPoints = nearest.optJSONArray("touchPoints") ?: JSONArray()
+            val bestPoint = (0 until touchPoints.length())
+                .mapNotNull { touchPoints.optJSONObject(it) }
+                .maxByOrNull { it.optDouble("confidence", 0.0) }
+            if (bestPoint != null && kotlin.math.abs(nearest.optLong("atMs") - actionAt) <= 650L) {
+                step.put("visualTap", JSONObject(bestPoint.toString()))
+                step.put("visualTapFrameAtMs", nearest.optLong("atMs"))
+            }
+            val safeWordBoxes = nearest.optJSONArray("safeWordBoxes") ?: JSONArray()
+            val actionX = action.optDouble("x", Double.NaN)
+            val actionY = action.optDouble("y", Double.NaN)
+            val nearbyWord = (0 until safeWordBoxes.length())
+                .mapNotNull { safeWordBoxes.optJSONObject(it) }
+                .minByOrNull { box ->
+                    val dx = box.optDouble("x", 2.0) - actionX
+                    val dy = box.optDouble("y", 2.0) - actionY
+                    dx * dx + dy * dy
+                }
+            if (nearbyWord != null) step.put("nearbySafeWord", JSONObject(nearbyWord.toString()))
+            learnedSteps.put(step)
         }
         return learnedSteps
     }
@@ -198,7 +214,6 @@ object VideoLearningArchive {
             var linkedActions = 0
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val snapshot = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
-            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             try {
                 for (i in 0 until snapshot.length()) {
                     val item = snapshot.getJSONObject(i)
@@ -218,7 +233,13 @@ object VideoLearningArchive {
                         val frameTimes = sortedSetOf<Long>()
                         for (actionIndex in 0 until recordedActions.length()) {
                             val atMs = recordedActions.optJSONObject(actionIndex)?.optLong("atMs", -1L) ?: -1L
-                            if (atMs in 0..durationMs && frameTimes.size < 120) frameTimes.add(atMs)
+                            if (atMs !in 0..durationMs) continue
+                            // Android's visible-taps indicator can appear a few frames after
+                            // the click event; sample both sides of the event to catch it.
+                            for (offset in listOf(-250L, -125L, 0L, 125L, 250L, 375L)) {
+                                val sampleAt = atMs + offset
+                                if (sampleAt in 0..durationMs && frameTimes.size < 120) frameTimes.add(sampleAt)
+                            }
                         }
                         var baseTime = 0L
                         while (baseTime <= durationMs && frameTimes.size < 120) {
@@ -237,16 +258,43 @@ object VideoLearningArchive {
                                 MediaMetadataRetriever.OPTION_CLOSEST
                             ) ?: continue
                             sampled++
-                            val labels = try {
-                                val result = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
-                                result.textBlocks.flatMap { block -> block.lines.map { it.text.trim() } }.filter { it.isNotBlank() }
+                            val ocrResult: LocalOcrResult
+                            val visualTaps: List<VisualTapPoint>
+                            try {
+                                // Arabic/English OCR and visible tap-circle detection both run
+                                // locally on the decoded frame; no raw frame or OCR text is uploaded.
+                                ocrResult = LocalArabicOcr.recognizeDetailed(context, bitmap)
+                                visualTaps = TouchIndicatorDetector.detect(bitmap)
                             } finally { bitmap.recycle() }
-                            val safeLabels = labels.filter { it in safeActionLabels }.distinct()
+                            val safeLabels = LocalUiLearningStore.extractSafeLabels(ocrResult.text).distinct()
+                            val safeWordBoxes = JSONArray()
+                            for (word in ocrResult.words) {
+                                val wordLabels = LocalUiLearningStore.extractSafeLabels(word.text)
+                                if (wordLabels.isEmpty()) continue
+                                safeWordBoxes.put(JSONObject()
+                                    .put("label", wordLabels.first())
+                                    .put("left", word.left.toDouble() / maxOf(1, bitmap.width))
+                                    .put("top", word.top.toDouble() / maxOf(1, bitmap.height))
+                                    .put("right", word.right.toDouble() / maxOf(1, bitmap.width))
+                                    .put("bottom", word.bottom.toDouble() / maxOf(1, bitmap.height))
+                                    .put("x", (word.left + word.right).toDouble() / (2.0 * maxOf(1, bitmap.width)))
+                                    .put("y", (word.top + word.bottom).toDouble() / (2.0 * maxOf(1, bitmap.height))))
+                            }
+                            val touchJson = JSONArray()
+                            visualTaps.forEach { tap ->
+                                touchJson.put(JSONObject()
+                                    .put("x", tap.x).put("y", tap.y)
+                                    .put("confidence", tap.confidence).put("radius", tap.radius))
+                            }
                             val signature = safeLabels.sorted().joinToString("|")
-                            snapshots.add(JSONObject().put("atMs", timeMs).put("labels", JSONArray(safeLabels)))
+                            snapshots.add(JSONObject()
+                                .put("atMs", timeMs)
+                                .put("labels", JSONArray(safeLabels))
+                                .put("touchPoints", touchJson)
+                                .put("safeWordBoxes", safeWordBoxes))
                             if (signature.isNotBlank() && signature != lastSignature) {
-                                // OCR is performed on-device. Only allowlisted interface labels
-                                // are passed into the local learning store; raw OCR is discarded.
+                                // Only allowlisted UI words are persisted; user IDs, names and
+                                // arbitrary OCR text are discarded after in-memory analysis.
                                 LocalUiLearningStore.observe(context, safeLabels, allowRapidUpdates = true)
                                 lastSignature = signature
                                 learned++
@@ -265,7 +313,7 @@ object VideoLearningArchive {
                     }
                 }
                 for (i in 0 until snapshot.length()) if (snapshot.getJSONObject(i).optString("status") == "duplicate") duplicates++
-            } finally { recognizer.close() }
+            }
             val message = "اكتمل التحليل المحلي: $completed فيديو، $duplicates مكرر، $errors تعذر تحليله، وربط $linkedActions نقرة بإطارها القريب. لم تُرسل الصور أو الفيديوهات إلى أي خدمة سحابية ولم تُحذف ذاكرة سابقة."
             android.os.Handler(android.os.Looper.getMainLooper()).post { callback(message) }
         }.start()

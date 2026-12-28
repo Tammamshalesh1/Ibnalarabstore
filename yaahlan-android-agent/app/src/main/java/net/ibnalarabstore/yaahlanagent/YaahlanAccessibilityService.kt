@@ -345,17 +345,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         return subtreeTexts
     }
 
-    private fun normalizeProofDigits(value: String): String = value.map { c ->
-        if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
-    }.joinToString("")
-
-    private fun normalizeProofText(value: String): String {
-        val latinDigits = value.map { char ->
-            if (char in '٠'..'٩') ('0'.code + (char.code - '٠'.code)).toChar() else char
-        }.joinToString("")
-        return latinDigits.lowercase().filter { it.isLetterOrDigit() }
-    }
-
     private fun captureForLocalOcr() {
         if (!captureInProgress.compareAndSet(false, true)) return
         if (Build.VERSION.SDK_INT >= 30) {

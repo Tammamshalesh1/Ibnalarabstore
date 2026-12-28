@@ -294,79 +294,54 @@ class YaahlanAccessibilityService : AccessibilityService() {
             root.recycle()
             return null
         }
-        val evidence = mutableListOf<Pair<String, Rect>>()
+        val groups = mutableListOf<Pair<List<String>, Rect>>()
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
         try {
-            collectProofNodes(root, evidence, 0)
+            collectProofRowGroups(root, groups, 0, screenWidth, screenHeight)
         } finally {
             root.recycle()
         }
-        val normalizedId = normalizeProofText(targetUserId)
-        val normalizedQuantity = normalizeProofText(diamonds.toString())
-        if (normalizedId.isBlank() || normalizedQuantity.isBlank()) return null
-
-        // The history row must expose the exact recipient, exact amount token, and
-        // its date/time. Include all three bounds in the evidence crop.
-        val idBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)) == normalizedId
-        }?.second ?: evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(normalizedId)
-        }?.second ?: return null
-
-        val quantityToken = Regex("(?<![0-9])" + Regex.escape(normalizedQuantity) + "(?![0-9])")
-        val quantityBounds = evidence.firstOrNull {
-            quantityToken.containsMatchIn(normalizeProofText(normalizeProofDigits(it.first)))
-        }?.second ?: return null
-
-        val expectedParts = expectedTimestamp.trim().split(Regex("[ T,]+"))
-        val expectedDate = expectedParts.firstOrNull().orEmpty()
-        val expectedTime = expectedParts.lastOrNull().orEmpty()
-        if (expectedDate.isBlank() || expectedTime.isBlank()) return null
-        val expectedCompact = normalizeProofText(normalizeProofDigits(expectedTimestamp))
-        val dateCompact = normalizeProofText(normalizeProofDigits(expectedDate))
-        val timeCompact = normalizeProofText(normalizeProofDigits(expectedTime))
-        val timestampBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(expectedCompact)
-        }?.second
-        val dateBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(dateCompact)
-        }?.second
-        val timeBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(timeCompact)
-        }?.second
-        if (timestampBounds == null && (dateBounds == null || timeBounds == null)) return null
-
-        return Rect(idBounds).apply {
-            union(quantityBounds)
-            if (timestampBounds != null) union(timestampBounds)
-            else {
-                union(dateBounds!!)
-                union(timeBounds!!)
-            }
-        }
+        val matchedIndex = HistoryEvidenceMatcher.findExactTimestampGroup(
+            groups.map { it.first }, targetUserId, diamonds, expectedTimestamp
+        ) ?: return null
+        return Rect(groups[matchedIndex].second)
     }
 
-    private fun collectProofNodes(
+    private fun collectProofRowGroups(
         node: AccessibilityNodeInfo,
-        output: MutableList<Pair<String, Rect>>,
-        depth: Int
-    ) {
-        if (depth > MAX_TREE_DEPTH || output.size >= MAX_TREE_NODES) return
-        val text = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
-            .filter { it.isNotBlank() }
-            .joinToString(" ")
-        if (text.isNotBlank()) {
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
-            if (!bounds.isEmpty) output.add(text to bounds)
-        }
+        output: MutableList<Pair<List<String>, Rect>>,
+        depth: Int,
+        screenWidth: Int,
+        screenHeight: Int
+    ): List<String> {
+        if (depth > MAX_TREE_DEPTH || output.size >= MAX_TREE_NODES) return emptyList()
+        val ownTexts = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+            .map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val subtreeTexts = ownTexts.toMutableList()
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
             try {
-                collectProofNodes(child, output, depth + 1)
+                subtreeTexts.addAll(collectProofRowGroups(
+                    child, output, depth + 1, screenWidth, screenHeight
+                ))
             } finally {
                 child.recycle()
             }
         }
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (node.childCount > 0 && subtreeTexts.size >= 2 &&
+            HistoryEvidenceMatcher.isCandidateRowContainer(
+                node.className?.toString().orEmpty(),
+                bounds.left, bounds.top, bounds.right, bounds.bottom,
+                screenWidth, screenHeight
+            )
+        ) {
+            // Child groups are added first; the first matching group is the smallest available row.
+            output.add(subtreeTexts.distinct() to Rect(bounds))
+        }
+        return subtreeTexts
     }
 
     private fun normalizeProofDigits(value: String): String = value.map { c ->

@@ -108,4 +108,16 @@ class HistoryEvidenceMatcherTest {
             )
         )
     }
+
+    @Test
+    fun rejectsUnlabelledPositiveNumberAsTransferAmount() {
+        val ambiguous = listOf(
+            listOf("معرف المستخدم: 12345", "10000", timestamp)
+        )
+        assertNull(
+            HistoryEvidenceMatcher.findRecentTimestamp(
+                ambiguous, "12345", 10_000L, referenceTime()
+            )
+        )
+    }
 }

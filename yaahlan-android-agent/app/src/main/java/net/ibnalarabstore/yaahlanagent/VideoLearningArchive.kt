@@ -326,7 +326,7 @@ object VideoLearningArchive {
                             var visualTime = 0L
                             while (visualTime <= durationMs && visualFrameTimes.size < 120) {
                                 visualFrameTimes.add(visualTime)
-                                visualTime += 350L
+                                visualTime += 450L
                             }
                             if (visualFrameTimes.size < 120) visualFrameTimes.add(durationMs)
                         }

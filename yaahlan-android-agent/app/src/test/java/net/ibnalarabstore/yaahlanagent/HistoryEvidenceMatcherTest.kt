@@ -1,0 +1,97 @@
+package net.ibnalarabstore.yaahlanagent
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+
+class HistoryEvidenceMatcherTest {
+    private val timestamp = "2026-12-28 10:20:30"
+    private val rows = listOf(
+        listOf("معرف المستخدم: 12345", "خصم الماسات: -10000", timestamp)
+    )
+
+    private fun referenceTime(): Long {
+        val parser = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
+            isLenient = false
+            timeZone = TimeZone.getDefault()
+        }
+        return parser.parse(timestamp)!!.time
+    }
+
+    @Test
+    fun acceptsRecipientAmountAndRecentTimestampInTheSameRow() {
+        assertEquals(
+            timestamp,
+            HistoryEvidenceMatcher.findRecentTimestamp(rows, "12345", 10_000L, referenceTime())
+        )
+    }
+
+    @Test
+    fun rejectsRecipientAmountAndTimestampSplitAcrossAdjacentRows() {
+        val adjacentRows = listOf(
+            listOf("معرف المستخدم: 12345"),
+            listOf("خصم الماسات: -10000"),
+            listOf(timestamp)
+        )
+        assertNull(
+            HistoryEvidenceMatcher.findRecentTimestamp(
+                adjacentRows, "12345", 10_000L, referenceTime()
+            )
+        )
+    }
+
+    @Test
+    fun rejectsAmountFromAnotherRowEvenWhenRecipientAndTimestampMatch() {
+        val adjacentRows = listOf(
+            listOf("معرف المستخدم: 12345", timestamp),
+            listOf("خصم الماسات: -10000")
+        )
+        assertNull(
+            HistoryEvidenceMatcher.findRecentTimestamp(
+                adjacentRows, "12345", 10_000L, referenceTime()
+            )
+        )
+    }
+
+    @Test
+    fun proofMustMatchAllEvidenceInsideOneGroup() {
+        assertEquals(
+            0,
+            HistoryEvidenceMatcher.findExactTimestampGroup(rows, "12345", 10_000L, timestamp)
+        )
+        val split = listOf(
+            listOf("معرف المستخدم: 12345"),
+            listOf("خصم الماسات: -10000"),
+            listOf(timestamp)
+        )
+        assertNull(
+            HistoryEvidenceMatcher.findExactTimestampGroup(split, "12345", 10_000L, timestamp)
+        )
+    }
+
+    @Test
+    fun doesNotAcceptDifferentRecipientOrAmount() {
+        assertNull(
+            HistoryEvidenceMatcher.findRecentTimestamp(rows, "99999", 10_000L, referenceTime())
+        )
+        assertNull(
+            HistoryEvidenceMatcher.findRecentTimestamp(rows, "12345", 9_999L, referenceTime())
+        )
+    }
+
+    @Test
+    fun supportsArabicIndicDigits() {
+        val arabicRows = listOf(
+            listOf("معرف المستخدم: ١٢٣٤٥", "خصم الماسات: -١٠٠٠٠", "٢٠٢٦-١٢-٢٨ ١٠:٢٠:٣٠")
+        )
+        assertTrue(
+            HistoryEvidenceMatcher.findRecentTimestamp(
+                arabicRows, "12345", 10_000L, referenceTime()
+            ) != null
+        )
+    }
+}

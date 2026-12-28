@@ -303,7 +303,16 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val matchedIndex = HistoryEvidenceMatcher.findExactTimestampGroup(
             groups.map { it.first }, targetUserId, diamonds, expectedTimestamp
         ) ?: return null
-        return Rect(groups[matchedIndex].second)
+        val matchedBounds = groups[matchedIndex].second
+        // A learned video region guides where the native history row should appear.
+        // It never substitutes for the live row's exact ID, debit amount and timestamp.
+        val learnedRegion = VideoLearningArchive.learnedHistoryRegion(this)
+        if (learnedRegion != null && !HistoryEvidenceMatcher.isNearLearnedHistoryRegion(
+                matchedBounds.left, matchedBounds.top, matchedBounds.right, matchedBounds.bottom,
+                screenWidth, screenHeight, learnedRegion
+            )
+        ) return null
+        return Rect(matchedBounds)
     }
 
     private fun collectProofRowGroups(

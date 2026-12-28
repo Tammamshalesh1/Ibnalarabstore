@@ -14,7 +14,15 @@ jobs:
           command: |
             java -version
             echo "ANDROID_HOME=${ANDROID_HOME}"
+            # sdkmanager may finish reading licenses before the yes process exits.
+            # Ignore yes's expected SIGPIPE, but preserve sdkmanager's exit status.
+            set +o pipefail
             yes | sdkmanager --licenses >/dev/null
+            license_status=${PIPESTATUS[1]}
+            set -o pipefail
+            if [ "${license_status}" -ne 0 ]; then
+              exit "${license_status}"
+            fi
             sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - restore_cache:
           keys:

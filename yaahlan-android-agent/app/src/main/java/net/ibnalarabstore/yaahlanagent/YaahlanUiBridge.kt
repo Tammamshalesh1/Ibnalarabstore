@@ -153,7 +153,7 @@ object YaahlanUiBridge {
             }
         }
         val className = node.className?.toString().orEmpty()
-        if (node.childCount > 0 && subtreeTexts.size >= 2 &&
+        if (node.isVisibleToUser && node.childCount > 0 && subtreeTexts.size >= 2 &&
             HistoryEvidenceMatcher.isCandidateRowContainer(
                 className, bounds.left, bounds.top, bounds.right, bounds.bottom, screenWidth, screenHeight
             )

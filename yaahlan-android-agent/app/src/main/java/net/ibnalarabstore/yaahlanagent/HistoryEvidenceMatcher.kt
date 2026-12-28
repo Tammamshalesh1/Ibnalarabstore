@@ -82,6 +82,12 @@ object HistoryEvidenceMatcher {
             kotlin.math.abs(centerY - learnedCenterY) <= 0.18
     }
 
+    fun isScreenCoordinateSpaceCompatible(
+        accessibilityWidth: Int, accessibilityHeight: Int,
+        bitmapWidth: Int, bitmapHeight: Int
+    ): Boolean = accessibilityWidth > 0 && accessibilityHeight > 0 &&
+        bitmapWidth == accessibilityWidth && bitmapHeight == accessibilityHeight
+
     fun isSafeProofCrop(width: Int, height: Int, screenWidth: Int, screenHeight: Int): Boolean {
         if (width < 2 || height < 2 || screenWidth <= 0 || screenHeight <= 0) return false
         val cropArea = width.toLong() * height.toLong()

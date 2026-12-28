@@ -25,6 +25,66 @@ object VideoLearningArchive {
         "الألعاب", "ألعاب", "القائمة", "المجموعات", "الدردشات", "المحادثات", "المحفظة"
     )
 
+    /**
+     * Learns only the normalized location of the native Yaahlan transfer row.
+     * Raw IDs, amounts and timestamps are inspected in memory and never persisted.
+     */
+    internal fun extractNativeHistoryRowRegion(
+        words: List<LocalOcrWord>,
+        frameWidth: Int,
+        frameHeight: Int
+    ): JSONObject? {
+        if (frameWidth <= 0 || frameHeight <= 0 || words.size < 3) return null
+        val ordered = words.filter {
+            it.confidence >= 20 && it.left >= 0 && it.top >= 0 &&
+                it.right > it.left && it.bottom > it.top &&
+                it.right <= frameWidth && it.bottom <= frameHeight
+        }.sortedBy { (it.top + it.bottom) / 2 }
+        val rows = mutableListOf<MutableList<LocalOcrWord>>()
+        for (word in ordered) {
+            val centerY = (word.top + word.bottom) / 2.0
+            val row = rows.minByOrNull { existing ->
+                kotlin.math.abs(existing.map { (it.top + it.bottom) / 2.0 }.average() - centerY)
+            }
+            if (row == null || kotlin.math.abs(
+                    row.map { (it.top + it.bottom) / 2.0 }.average() - centerY
+                ) > frameHeight * 0.035
+            ) rows.add(mutableListOf(word)) else row.add(word)
+        }
+        val amount = Regex("[-−][0-9٠-٩۰-۹]{1,12}")
+        val recipient = Regex("(?i)ID\\s*[:：]?\\s*[0-9٠-٩۰-۹]{4,20}")
+        val date = Regex("[0-9٠-٩۰-۹]{4}[-/.][0-9٠-٩۰-۹]{1,2}[-/.][0-9٠-٩۰-۹]{1,2}")
+        val time = Regex("[0-9٠-٩۰-۹]{1,2}:[0-9٠-٩۰-۹]{2}:[0-9٠-٩۰-۹]{2}")
+        val match = rows.firstOrNull { row ->
+            val line = row.sortedBy { it.left }.joinToString(" ") { it.text }
+            amount.containsMatchIn(line) && recipient.containsMatchIn(line) &&
+                date.containsMatchIn(line) && time.containsMatchIn(line)
+        } ?: return null
+        val left = (match.minOf { it.left } - frameWidth * 0.012).coerceAtLeast(0.0)
+        val top = (match.minOf { it.top } - frameHeight * 0.018).coerceAtLeast(0.0)
+        val right = (match.maxOf { it.right } + frameWidth * 0.012).coerceAtMost(frameWidth.toDouble())
+        val bottom = (match.maxOf { it.bottom } + frameHeight * 0.018).coerceAtMost(frameHeight.toDouble())
+        return JSONObject()
+            .put("left", left / frameWidth).put("top", top / frameHeight)
+            .put("right", right / frameWidth).put("bottom", bottom / frameHeight)
+            .put("confidence", 1.0)
+    }
+
+    internal fun aggregateHistoryRegion(regions: List<JSONObject>): JSONObject? {
+        if (regions.isEmpty()) return null
+        fun average(key: String) = regions.map { it.optDouble(key, Double.NaN) }
+            .filter { it.isFinite() }.average()
+        val left = average("left"); val top = average("top")
+        val right = average("right"); val bottom = average("bottom")
+        if (!left.isFinite() || !top.isFinite() || !right.isFinite() || !bottom.isFinite() ||
+            left !in 0.0..1.0 || top !in 0.0..1.0 || right !in 0.0..1.0 ||
+            bottom !in 0.0..1.0 || right <= left || bottom <= top
+        ) return null
+        return JSONObject().put("left", left).put("top", top)
+            .put("right", right).put("bottom", bottom)
+            .put("observations", regions.size)
+    }
+
     internal fun importedVideoVisualSampleTimes(durationMs: Long): List<Long> {
         if (durationMs <= 0L) return emptyList()
         // Keep roughly 450 ms spacing for ordinary clips. For longer clips, spread
@@ -433,6 +493,7 @@ object VideoLearningArchive {
                         var learned = 0
                         var lastSignature = ""
                         val snapshots = mutableListOf<JSONObject>()
+                        val historyRegions = mutableListOf<JSONObject>()
                         for (timeMs in frameTimes) {
                             if (sampled >= 120) break
                             val bitmap = retriever.getFrameAtTime(
@@ -474,12 +535,17 @@ object VideoLearningArchive {
                                     .put("x", tap.x).put("y", tap.y)
                                     .put("confidence", tap.confidence).put("radius", tap.radius))
                             }
+                            val historyRegion = extractNativeHistoryRowRegion(
+                                ocrResult.words, frameWidth, frameHeight
+                            )
+                            if (historyRegion != null) historyRegions.add(historyRegion)
                             val signature = safeLabels.sorted().joinToString("|")
                             snapshots.add(JSONObject()
                                 .put("atMs", timeMs)
                                 .put("labels", JSONArray(safeLabels))
                                 .put("touchPoints", touchJson)
-                                .put("safeWordBoxes", safeWordBoxes))
+                                .put("safeWordBoxes", safeWordBoxes)
+                                .put("historyRegion", historyRegion))
                             if (signature.isNotBlank() && signature != lastSignature) {
                                 // Only allowlisted UI words are persisted; user IDs, names and
                                 // arbitrary OCR text are discarded after in-memory analysis.
@@ -495,7 +561,10 @@ object VideoLearningArchive {
                             correlateActionsWithFrames(recordedActions, snapshots)
                         }
                         linkedActions += learnedSteps.length()
-                        updateRecord(context, id, "analyzed", sampled, learned, "", learnedSteps)
+                        updateRecord(
+                            context, id, "analyzed", sampled, learned, "", learnedSteps,
+                            aggregateHistoryRegion(historyRegions)
+                        )
                         completed++
                     } catch (e: Exception) {
                         updateRecord(context, id, "error", 0, 0, e.javaClass.simpleName, JSONArray())
@@ -517,7 +586,8 @@ object VideoLearningArchive {
         frames: Int,
         learned: Int,
         error: String,
-        learnedSteps: JSONArray
+        learnedSteps: JSONArray,
+        historyRegion: JSONObject? = null
     ) = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val records = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
@@ -527,7 +597,10 @@ object VideoLearningArchive {
                 item.put("status", status)
                 item.put("sampledFrames", frames)
                 item.put("learnedSnapshots", learned)
-                if (status == "analyzed") item.put("learnedSteps", learnedSteps)
+                if (status == "analyzed") {
+                    item.put("learnedSteps", learnedSteps)
+                    if (historyRegion != null) item.put("learnedHistoryRegion", JSONObject(historyRegion.toString()))
+                }
                 if (error.isNotEmpty()) item.put("error", error)
                 break
             }

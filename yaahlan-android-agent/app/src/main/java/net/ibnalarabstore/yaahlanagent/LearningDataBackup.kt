@@ -6,6 +6,7 @@ import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -147,8 +148,25 @@ object LearningDataBackup {
                 require(manifestEntry.size in 1..MAX_MANIFEST_BYTES) {
                     "حجم ملف تعريف النسخة يتجاوز الحد الآمن."
                 }
-                val manifestText = zip.getInputStream(manifestEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }
-                manifest = JSONObject(manifestText)
+                // Do not trust the ZIP central-directory size as the only memory bound:
+                // enforce the manifest limit while streaming its actual decompressed bytes.
+                val manifestBytes = zip.getInputStream(manifestEntry).use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8 * 1024)
+                    var copied = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        require(copied <= MAX_MANIFEST_BYTES - count) {
+                            "حجم ملف تعريف النسخة يتجاوز الحد الآمن."
+                        }
+                        copied += count
+                        output.write(buffer, 0, count)
+                    }
+                    require(copied > 0L) { "ملف تعريف النسخة فارغ." }
+                    output.toByteArray()
+                }
+                manifest = JSONObject(String(manifestBytes, Charsets.UTF_8))
                 require(manifest.optString("format") == "ibnalarab-yaahlan-learning-backup" &&
                     manifest.optInt("version") == FORMAT_VERSION) { "إصدار النسخة الاحتياطية غير مدعوم." }
                 val videos = manifest.optJSONArray("videos") ?: JSONArray()

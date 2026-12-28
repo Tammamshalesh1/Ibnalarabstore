@@ -55,7 +55,7 @@ test("constant-time string comparison rejects empty and different values", () =>
 });
 
 
-function authRoute(db, admin = {}) {
+function authRoute(db, admin = {}, extraDeps = {}) {
   const routes = new Map();
   const app = {
     get(path, ...handlers) { routes.set("GET " + path, handlers); },
@@ -63,7 +63,8 @@ function authRoute(db, admin = {}) {
   };
   registerYaahlanPhoneAgentRoutes(app, {
     db, admin, planOrderSettlement() {}, istanbulDayKey() {},
-    enqueueYaahlanPushInTransaction() {}, requireStoreCustomer() {}, requireStoreAdmin(_req, _res, next) { next(); }
+    enqueueYaahlanPushInTransaction() {}, requireStoreCustomer() {}, requireStoreAdmin(_req, _res, next) { next(); },
+    ...extraDeps
   });
   return routes;
 }
@@ -373,4 +374,78 @@ test("store admin can revoke the paired device independently of the phone", asyn
   else process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET = previous.jwt;
   if (previous.legacy === undefined) delete process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED;
   else process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED = previous.legacy;
+});
+
+
+
+test("insufficient merchant balance sends one deduplicated urgent admin alert and leaves the order queued", async () => {
+  const previousToken = process.env.YAAHLAN_PHONE_AGENT_TOKEN;
+  const previousLegacy = process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED;
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "legacy-test-agent-token-that-is-long-enough-for-this-test";
+  delete process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED;
+
+  const db = fakeFirestore();
+  const orderId = "55555555-5555-4555-8555-555555555555";
+  const { SERVICE_ID, PROVIDER } = require("../yaahlan-direct-service.cjs");
+  await db.collection("phoneTopupQueue").doc(orderId).set({
+    orderId, serviceId: SERVICE_ID, diamonds: 10000, status: "queued"
+  });
+  await db.collection("orders").doc(orderId).set({
+    displayId: 812, serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing"
+  });
+
+  const delivered = new Set();
+  const notifications = [];
+  const routes = authRoute(db, fakeAdmin(), {
+    sendEventNotification: async (eventId, message) => {
+      if (delivered.has(eventId)) return false;
+      delivered.add(eventId);
+      notifications.push({ eventId, message });
+      return true;
+    }
+  });
+  const [middleware, handler] = routes.get("POST /api/phone-agent/orders/:orderId/merchant-balance-low");
+
+  async function submit(currentBalance, requiredBalance) {
+    const request = {
+      headers: { authorization: "Bearer " + process.env.YAAHLAN_PHONE_AGENT_TOKEN },
+      params: { orderId },
+      body: { currentBalance, requiredBalance }
+    };
+    const response = {
+      statusCode: 200,
+      headers: {},
+      setHeader(key, value) { this.headers[key] = value; },
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; }
+    };
+    let authorized = false;
+    await middleware(request, response, () => { authorized = true; });
+    assert.equal(authorized, true);
+    await handler(request, response);
+    return response;
+  }
+
+  const first = await submit(328, 10000);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.ok, true);
+  assert.equal(first.body.notified, true);
+  assert.equal(first.body.shortage, 9672);
+  assert.equal(notifications.length, 1);
+  assert.match(notifications[0].message, /328/);
+  assert.match(notifications[0].message, /10,000/);
+  assert.match(notifications[0].message, /9,672/);
+  assert.doesNotMatch(notifications[0].message, /Alayham|supplier|ربح|نسبة/);
+
+  const repeated = await submit(328, 10000);
+  assert.equal(repeated.statusCode, 200);
+  assert.equal(repeated.body.notified, false);
+  assert.equal(notifications.length, 1);
+  assert.equal(db.read("phoneTopupQueue", orderId).status, "queued");
+  assert.equal(db.read("orders", orderId).status, "processing");
+
+  if (previousToken === undefined) delete process.env.YAAHLAN_PHONE_AGENT_TOKEN;
+  else process.env.YAAHLAN_PHONE_AGENT_TOKEN = previousToken;
+  if (previousLegacy === undefined) delete process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED;
+  else process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED = previousLegacy;
 });

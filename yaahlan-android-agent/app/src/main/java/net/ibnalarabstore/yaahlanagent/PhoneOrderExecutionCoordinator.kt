@@ -38,6 +38,19 @@ object PhoneOrderExecutionCoordinator {
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
             onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
             if (balanceBefore < order.diamonds) {
+                try {
+                    val alert = PhoneAgentApi.reportInsufficientMerchantBalance(
+                        token, order.orderId, balanceBefore, order.diamonds
+                    )
+                    onProgress(
+                        if (alert.optBoolean("notified", false))
+                            "أُرسل تنبيه عاجل للإدارة بالرصيد الحالي والمقدار المطلوب؛ سيبقى الطلب منتظراً ويُعاد فحص الرصيد تلقائياً."
+                        else
+                            "التنبيه العاجل لهذا الطلب سبق إرساله؛ سيبقى الطلب منتظراً ويُعاد فحص الرصيد تلقائياً."
+                    )
+                } catch (_: Exception) {
+                    onProgress("الرصيد غير كافٍ وتعذر تأكيد إرسال تنبيه الإدارة؛ سيبقى الطلب منتظراً دون بدء التحويل.")
+                }
                 return PhoneExecutionReport("waiting",
                     "رصيد التاجر غير كافٍ: المتاح $balanceBefore ماسة، والمطلوب ${order.diamonds}.")
             }

@@ -248,6 +248,23 @@ object PhoneOrderExecutionCoordinator {
             if (visible) onProgress("وجدت نص التبويب «$label» في شجرة إمكانية الوصول.")
             var clickedByVision = false
             if (!visible) {
+                val trainingService = YaahlanAccessibilityService.activeInstance
+                val learnedBounds = trainingService?.let {
+                    VideoLearningArchive.findStableTapBounds(
+                        it,
+                        YaahlanAccessibilityService.latestSafeUiMarkers,
+                        label
+                    )
+                }
+                if (learnedBounds != null) {
+                    val learnedClick = onMain { YaahlanUiBridge.clickNormalizedBounds(it, learnedBounds) }
+                    if (learnedClick) {
+                        clickedByVision = true
+                        onProgress("استخدمت هدفاً محلياً تعلّمه الوكيل من نقرتين متوافقتين على الشاشة المطابقة «$label».")
+                    }
+                }
+            }
+            if (!visible && !clickedByVision) {
                 val deadline = SystemClock.elapsedRealtime() + 6000L
                 while (!visible && SystemClock.elapsedRealtime() < deadline) {
                     Thread.sleep(300)

@@ -45,6 +45,34 @@ class VideoLearningArchiveTest {
     }
 
     @Test
+    fun preservesVisualTapEvidenceWhenImportedVideoHasNoAccessibilityActions() {
+        val snapshots = listOf(
+            JSONObject().put("atMs", 900L)
+                .put("labels", JSONArray().put("أنا"))
+                .put("touchPoints", JSONArray().put(JSONObject()
+                    .put("x", 0.20).put("y", 0.80).put("confidence", 0.91).put("radius", 0.02))),
+            JSONObject().put("atMs", 1_350L)
+                .put("labels", JSONArray())
+                .put("touchPoints", JSONArray().put(JSONObject()
+                    .put("x", 0.205).put("y", 0.802).put("confidence", 0.84).put("radius", 0.02))),
+            JSONObject().put("atMs", 2_000L)
+                .put("labels", JSONArray().put("محفظتي"))
+                .put("safeWordBoxes", JSONArray().put(JSONObject()
+                    .put("label", "محفظتي").put("x", 0.21).put("y", 0.79)))
+        )
+
+        val steps = VideoLearningArchive.correlateVisualTapsWithoutActions(snapshots)
+
+        assertEquals(1, steps.length())
+        val step = steps.getJSONObject(0)
+        assertEquals("visual_only", step.getString("evidenceType"))
+        assertTrue(!step.getBoolean("replayEligible"))
+        assertEquals("visual_tap", step.getJSONObject("action").getString("label"))
+        assertEquals(0.20, step.getJSONObject("visualTap").getDouble("x"), 0.0001)
+        assertEquals("محفظتي", step.getJSONObject("nearbySafeWord").getString("label"))
+    }
+
+    @Test
     fun samplesImportedVideoForVisibleTapsWithoutRecordedAccessibilityActions() {
         val times = VideoLearningArchive.importedVideoVisualSampleTimes(40_800L)
 

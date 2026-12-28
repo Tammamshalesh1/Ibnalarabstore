@@ -292,8 +292,7 @@ object VideoLearningArchive {
             var linkedActions = 0
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val snapshot = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
-            try {
-                for (i in 0 until snapshot.length()) {
+            for (i in 0 until snapshot.length()) {
                     val item = snapshot.getJSONObject(i)
                     if (item.optString("status") != "pending") continue
                     val id = item.optString("id")
@@ -398,8 +397,7 @@ object VideoLearningArchive {
                         try { retriever?.release() } catch (_: Exception) { }
                     }
                 }
-                for (i in 0 until snapshot.length()) if (snapshot.getJSONObject(i).optString("status") == "duplicate") duplicates++
-            }
+            for (i in 0 until snapshot.length()) if (snapshot.getJSONObject(i).optString("status") == "duplicate") duplicates++
             val message = "اكتمل التحليل المحلي: $completed فيديو، $duplicates مكرر، $errors تعذر تحليله، وربط $linkedActions نقرة بإطارها القريب. لم تُرسل الصور أو الفيديوهات إلى أي خدمة سحابية ولم تُحذف ذاكرة سابقة."
             android.os.Handler(android.os.Looper.getMainLooper()).post { callback(message) }
         }.start()

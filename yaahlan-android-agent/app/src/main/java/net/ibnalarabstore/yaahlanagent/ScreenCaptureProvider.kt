@@ -11,15 +11,23 @@ object ScreenCaptureProvider {
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var reader: ImageReader? = null
     @Volatile private var density: Float = 1f
+    @Volatile private var expectedWidth: Int = 0
+    @Volatile private var expectedHeight: Int = 0
 
     val isReady: Boolean get() = reader != null
 
-    fun attach(imageReader: ImageReader?, screenDensity: Float) {
+    fun attach(imageReader: ImageReader?, screenDensity: Float, screenWidth: Int, screenHeight: Int) {
         reader = imageReader
         density = screenDensity.coerceAtLeast(1f)
+        expectedWidth = screenWidth
+        expectedHeight = screenHeight
     }
 
-    fun detach() { reader = null }
+    fun detach() {
+        reader = null
+        expectedWidth = 0
+        expectedHeight = 0
+    }
 
     fun captureCrop(bounds: Rect, callback: (ByteArray?, String?) -> Unit) {
         acquireCrop(Rect(bounds), 0, callback)
@@ -114,6 +122,13 @@ object ScreenCaptureProvider {
             plane.buffer.rewind()
             padded.copyPixelsFromBuffer(plane.buffer)
             screen = Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+            if (!HistoryEvidenceMatcher.isScreenCoordinateSpaceCompatible(
+                    expectedWidth, expectedHeight, screen.width, screen.height
+                ) || bounds.left < 0 || bounds.top < 0 ||
+                bounds.right > screen.width || bounds.bottom > screen.height
+            ) {
+                throw IllegalStateException("تغيرت أبعاد الشاشة؛ أُلغي قص الإثبات لمنع التقاط منطقة خاطئة.")
+            }
             val crop = Rect(bounds)
             val padding = (16 * density).toInt()
             crop.inset(-padding, -padding)

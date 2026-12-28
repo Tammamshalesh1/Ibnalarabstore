@@ -51,10 +51,13 @@ object VideoLearningArchive {
                 ) > frameHeight * 0.035
             ) rows.add(mutableListOf(word)) else row.add(word)
         }
-        val amount = Regex("[-−][0-9٠-٩۰-۹]{1,12}")
-        val recipient = Regex("""(?i)ID\s*[:：]?\s*[0-9٠-٩۰-۹]{4,20}""")
-        val date = Regex("[0-9٠-٩۰-۹]{4}[-/.][0-9٠-٩۰-۹]{1,2}[-/.][0-9٠-٩۰-۹]{1,2}")
-        val time = Regex("[0-9٠-٩۰-۹]{1,2}:[0-9٠-٩۰-۹]{2}:[0-9٠-٩۰-۹]{2}")
+        // OCR may split a sign, the "ID" prefix, punctuation, or timestamp
+        // components into adjacent word boxes. Keep whitespace-tolerant patterns,
+        // but never concatenate arbitrary text from different visual rows.
+        val amount = Regex("[-−]\\s*[0-9٠-٩۰-۹]{1,12}")
+        val recipient = Regex("""(?i)ID\\s*[:：]?\\s*[0-9٠-٩۰-۹]{4,20}""")
+        val date = Regex("[0-9٠-٩۰-۹]{4}\\s*[-/.]\\s*[0-9٠-٩۰-۹]{1,2}\\s*[-/.]\\s*[0-9٠-٩۰-۹]{1,2}")
+        val time = Regex("[0-9٠-٩۰-۹]{1,2}\\s*:\\s*[0-9٠-٩۰-۹]{2}\\s*:\\s*[0-9٠-٩۰-۹]{2}")
         data class HistoryPair(val first: List<LocalOcrWord>, val second: List<LocalOcrWord>)
         val match = rows.asSequence().filter { row ->
             val line = row.sortedBy { it.left }.joinToString(" ") { it.text }
@@ -65,8 +68,11 @@ object VideoLearningArchive {
                 if (second === first) false else {
                     val line = second.sortedBy { it.left }.joinToString(" ") { it.text }
                     val secondCenter = second.map { (it.top + it.bottom) / 2.0 }.average()
+                    // Native Yaahlan history is two lines: debit + recipient first,
+                    // then date + time below it. Reject reversed or distant row pairs.
                     date.containsMatchIn(line) && time.containsMatchIn(line) &&
-                        kotlin.math.abs(secondCenter - firstCenter) <= frameHeight * 0.18
+                        secondCenter > firstCenter &&
+                        secondCenter - firstCenter <= frameHeight * 0.18
                 }
             }.map { second -> HistoryPair(first, second) }
         }.firstOrNull() ?: return null
@@ -85,6 +91,22 @@ object VideoLearningArchive {
         if (regions.isEmpty()) return null
         fun average(key: String) = regions.map { it.optDouble(key, Double.NaN) }
             .filter { it.isFinite() }.average()
+        val valid = regions.filter { region ->
+            val l = region.optDouble("left", Double.NaN)
+            val t = region.optDouble("top", Double.NaN)
+            val r = region.optDouble("right", Double.NaN)
+            val b = region.optDouble("bottom", Double.NaN)
+            l.isFinite() && t.isFinite() && r.isFinite() && b.isFinite() &&
+                l in 0.0..1.0 && t in 0.0..1.0 && r in 0.0..1.0 && b in 0.0..1.0 &&
+                r > l && b > t
+        }
+        if (valid.size != regions.size) return null
+        val centersX = valid.map { (it.getDouble("left") + it.getDouble("right")) / 2.0 }
+        val centersY = valid.map { (it.getDouble("top") + it.getDouble("bottom")) / 2.0 }
+        // Do not average unrelated screen locations into a plausible-looking but false target.
+        if ((centersX.maxOrNull()!! - centersX.minOrNull()!!) > 0.10 ||
+            (centersY.maxOrNull()!! - centersY.minOrNull()!!) > 0.10
+        ) return null
         val left = average("left"); val top = average("top")
         val right = average("right"); val bottom = average("bottom")
         if (!left.isFinite() || !top.isFinite() || !right.isFinite() || !bottom.isFinite() ||

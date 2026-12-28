@@ -83,6 +83,16 @@ class HybridUiUnderstandingTest {
     }
 
     @Test
+    fun recognizesArabicNavigationWordsEmbeddedInLocalOcrLines() {
+        val result = HybridUiUnderstanding.local(
+            snapshot(emptyList()),
+            extraText = "أنا   الألعاب   القائمة"
+        )
+
+        assertEquals("home", result.screen)
+    }
+
+    @Test
     fun refusesHomeClassificationWhenPackageDoesNotMatch() {
         val result = HybridUiUnderstanding.local(snapshot(
             listOf("أنا", "الألعاب", "المجموعات", "الدردشات"),

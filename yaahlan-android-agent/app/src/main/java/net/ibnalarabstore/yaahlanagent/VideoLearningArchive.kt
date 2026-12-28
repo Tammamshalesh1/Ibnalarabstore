@@ -258,6 +258,8 @@ object VideoLearningArchive {
                                 MediaMetadataRetriever.OPTION_CLOSEST
                             ) ?: continue
                             sampled++
+                            val frameWidth = bitmap.width
+                            val frameHeight = bitmap.height
                             val ocrResult: LocalOcrResult
                             val visualTaps: List<VisualTapPoint>
                             try {
@@ -273,8 +275,8 @@ object VideoLearningArchive {
                                 if (wordLabels.isEmpty()) continue
                                 safeWordBoxes.put(JSONObject()
                                     .put("label", wordLabels.first())
-                                    .put("left", word.left.toDouble() / maxOf(1, bitmap.width))
-                                    .put("top", word.top.toDouble() / maxOf(1, bitmap.height))
+                                    .put("left", word.left.toDouble() / maxOf(1, frameWidth))
+                                    .put("top", word.top.toDouble() / maxOf(1, frameHeight))
                                     .put("right", word.right.toDouble() / maxOf(1, bitmap.width))
                                     .put("bottom", word.bottom.toDouble() / maxOf(1, bitmap.height))
                                     .put("x", (word.left + word.right).toDouble() / (2.0 * maxOf(1, bitmap.width)))

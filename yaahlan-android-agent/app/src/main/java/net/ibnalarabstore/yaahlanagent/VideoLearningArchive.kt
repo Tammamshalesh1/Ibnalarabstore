@@ -55,10 +55,17 @@ object VideoLearningArchive {
                 }
                 .minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) }
             val linkedFrame = nearestWithTap ?: nearest
+            val contextFrame = snapshots.asSequence()
+                .filter {
+                    (it.optJSONArray("labels")?.length() ?: 0) > 0 ||
+                        (it.optJSONArray("safeWordBoxes")?.length() ?: 0) > 0
+                }
+                .minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) } ?: nearest
             val step = JSONObject()
                 .put("action", JSONObject(action.toString()))
                 .put("frameAtMs", linkedFrame.optLong("atMs"))
-                .put("visibleSafeLabels", JSONArray(linkedFrame.optJSONArray("labels")?.let { labels ->
+                .put("contextFrameAtMs", contextFrame.optLong("atMs"))
+                .put("visibleSafeLabels", JSONArray(contextFrame.optJSONArray("labels")?.let { labels ->
                     (0 until labels.length()).map { labels.optString(it) }
                 } ?: emptyList<String>()))
             val touchPoints = linkedFrame.optJSONArray("touchPoints") ?: JSONArray()
@@ -84,7 +91,7 @@ object VideoLearningArchive {
                 step.put("visualTap", JSONObject(bestPoint.toString()))
                 step.put("visualTapFrameAtMs", linkedFrame.optLong("atMs"))
             }
-            val safeWordBoxes = linkedFrame.optJSONArray("safeWordBoxes") ?: JSONArray()
+            val safeWordBoxes = contextFrame.optJSONArray("safeWordBoxes") ?: JSONArray()
             val tapX = step.optJSONObject("visualTap")?.optDouble("x")
                 ?: action.optDouble("x", Double.NaN)
             val tapY = step.optJSONObject("visualTap")?.optDouble("y")

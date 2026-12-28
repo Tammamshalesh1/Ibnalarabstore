@@ -175,16 +175,34 @@ async function callBalanceAlertRoute({ order, queue, sendEventNotification }, bo
     get() {},
     post(path, ...handlers) { routes.set("POST " + path, handlers); }
   };
+  const records = { orders: order, phoneTopupQueue: queue };
+  const DELETE_FIELD = Symbol("delete-field");
   registerYaahlanPhoneAgentRoutes(app, {
     db: {
       collection(name) {
-        const data = name === "orders" ? order : name === "phoneTopupQueue" ? queue : null;
-        return { doc() { return { async get() {
-          return data ? { exists: true, data: () => data } : { exists: false };
-        } }; } };
+        return { doc(id) { return { collectionName: name, id }; } };
+      },
+      async runTransaction(work) {
+        const tx = {
+          async get(ref) {
+            const data = records[ref.collectionName];
+            return data ? { exists: true, data: () => data } : { exists: false };
+          },
+          update(ref, patch) {
+            const data = records[ref.collectionName];
+            for (const [key, value] of Object.entries(patch)) {
+              if (value === DELETE_FIELD) delete data[key];
+              else data[key] = value;
+            }
+          }
+        };
+        return work(tx);
       }
     },
-    admin: {},
+    admin: { firestore: { FieldValue: {
+      serverTimestamp: () => "server-time",
+      delete: () => DELETE_FIELD
+    } } },
     planOrderSettlement() {},
     istanbulDayKey() {},
     sendPushToUser() {},
@@ -207,6 +225,7 @@ async function callBalanceAlertRoute({ order, queue, sendEventNotification }, bo
   await new Promise((resolve, reject) =>
     middleware(request, response, () => Promise.resolve(handler(request, response)).then(resolve, reject))
   );
+  response.records = records;
   return response;
 }
 
@@ -262,6 +281,38 @@ test("insufficient merchant balance alert notifies admin once without claiming t
   assert.match(events[0].message, /الطلب ما زال معلّقاً/);
   assert.equal(queue.status, "queued");
   assert.equal(order.status, "processing");
+});
+
+test("balance alert releases only the matching unstarted claim so the order can resume", async () => {
+  const orderId = "123e4567-e89b-42d3-a456-426614174000";
+  const order = { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID,
+    quantity: 10000, phoneExecutionStatus: "claimed" };
+  const queue = { status: "claimed", diamonds: 10000, claimToken: "active-claim",
+    claimedAt: "claimed-at", leaseUntil: "lease" };
+  let notified = 0;
+  const response = await callBalanceAlertRoute({ order, queue,
+    sendEventNotification: async () => { notified++; return true; }
+  }, { orderId, claimToken: "active-claim", neededDiamonds: 10000, availableDiamonds: 500 });
+  assert.equal(response.statusCode, 200);
+  assert.equal(notified, 1);
+  assert.equal(response.records.phoneTopupQueue.status, "queued");
+  assert.equal("claimToken" in response.records.phoneTopupQueue, false);
+  assert.equal("claimedAt" in response.records.phoneTopupQueue, false);
+  assert.equal("leaseUntil" in response.records.phoneTopupQueue, false);
+  assert.equal(response.records.orders.phoneExecutionStatus, "queued");
+});
+
+test("balance alert cannot release a claim after the transfer has started", async () => {
+  const orderId = "123e4567-e89b-42d3-a456-426614174000";
+  let notified = 0;
+  const response = await callBalanceAlertRoute({
+    order: { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID, quantity: 10000 },
+    queue: { status: "claimed", diamonds: 10000, claimToken: "active-claim", startedAt: "started" },
+    sendEventNotification: async () => { notified++; return true; }
+  }, { orderId, claimToken: "active-claim", neededDiamonds: 10000, availableDiamonds: 500 });
+  assert.equal(response.statusCode, 503);
+  assert.equal(notified, 0);
+  assert.equal(response.records.phoneTopupQueue.status, "claimed");
 });
 
 test("insufficient merchant balance alert rejects orders that are no longer queued", async () => {

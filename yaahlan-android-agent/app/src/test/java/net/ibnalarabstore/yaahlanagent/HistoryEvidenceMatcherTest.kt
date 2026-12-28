@@ -128,4 +128,29 @@ class HistoryEvidenceMatcherTest {
         assertTrue(!HistoryEvidenceMatcher.shouldCaptureRowContainer(false, 0))
     }
 
+    @Test
+    fun rejectsMatchingNumberWhenAmountLabelIsOnlyInAnotherAccessibilityField() {
+        val splitLabel = listOf(
+            listOf("معرف المستخدم: 12345", "الماس المسحوب", "10000", timestamp)
+        )
+        assertNull(
+            HistoryEvidenceMatcher.findRecentTimestamp(
+                splitLabel, "12345", 10_000L, referenceTime()
+            )
+        )
+    }
+
+    @Test
+    fun acceptsExplicitDebitAmountWithoutSeparateLabel() {
+        val debit = listOf(
+            listOf("معرف المستخدم: 12345", "-10000", timestamp)
+        )
+        assertEquals(
+            timestamp,
+            HistoryEvidenceMatcher.findRecentTimestamp(
+                debit, "12345", 10_000L, referenceTime()
+            )
+        )
+    }
+
 }

@@ -612,6 +612,21 @@ object VideoLearningArchive {
         }
     }
 
+    fun learnedHistoryRegion(context: Context): JSONObject? {
+        val records = JSONArray(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_RECORDS, "[]") ?: "[]"
+        )
+        val regions = mutableListOf<JSONObject>()
+        for (index in 0 until records.length()) {
+            val record = records.optJSONObject(index) ?: continue
+            if (record.optString("status") != "analyzed") continue
+            val region = record.optJSONObject("learnedHistoryRegion") ?: continue
+            if (region.optInt("observations", 0) >= 2) regions.add(region)
+        }
+        return aggregateHistoryRegion(regions)
+    }
+
     fun summary(context: Context): String {
         val records = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RECORDS, "[]") ?: "[]")
         var pending = 0; var analyzed = 0; var duplicates = 0; var errors = 0

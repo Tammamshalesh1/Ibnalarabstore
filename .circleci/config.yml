@@ -61,6 +61,12 @@ jobs:
             node --check yaahlan-phone-queue.cjs
             node --check yaahlan-direct-service.cjs
             node --test tests/yaahlan-phone-queue.test.cjs
+      - run:
+          name: Run repository security audit
+          command: |
+            npm install --package-lock-only --ignore-scripts --no-audit
+            npm run test:security
+            RENDER_SERVICE_ID=ci-security-audit SECURITY_AUDIT_FAIL_BUILD=true npm run security:audit
 
 workflows:
   verify-yaahlan-android:

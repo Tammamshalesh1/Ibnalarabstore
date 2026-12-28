@@ -138,7 +138,7 @@ object PhoneOrderExecutionCoordinator {
                 if (finalMerchantBalance == null) {
                     return PhoneExecutionReport("waiting", "تعذر تأكيد رصيد التاجر قبل التحويل؛ أزلت المدخلات ولم أبدأ.")
                 }
-                notifyInsufficientBalance(token, order, finalMerchantBalance, onProgress)
+                notifyInsufficientBalance(token, order, finalMerchantBalance, onProgress, claimToken)
                 refreshMerchantBalance(onProgress)
                 return PhoneExecutionReport("waiting",
                     "انخفض رصيد التاجر قبل بدء التحويل: المتاح $finalMerchantBalance ماسة، والمطلوب ${order.diamonds}. أزلت المدخلات وأبقيت الطلب معلّقاً.")
@@ -235,11 +235,12 @@ object PhoneOrderExecutionCoordinator {
         token: String,
         order: PendingPhoneOrder,
         availableDiamonds: Long,
-        onProgress: (String) -> Unit
+        onProgress: (String) -> Unit,
+        claimToken: String? = null
     ) {
         val alertResult = try {
             PhoneAgentApi.notifyInsufficientMerchantBalance(
-                token, order.orderId, order.diamonds, availableDiamonds
+                token, order.orderId, order.diamonds, availableDiamonds, claimToken
             )
         } catch (_: Exception) {
             onProgress("تعذر تأكيد إرسال تنبيه Telegram؛ ستتم إعادة المحاولة بأمان في دورة المراقبة التالية.")

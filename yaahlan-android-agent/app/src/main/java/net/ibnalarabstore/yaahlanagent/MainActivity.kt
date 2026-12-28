@@ -292,6 +292,10 @@ class MainActivity : Activity() {
         pageContainer.addView(trainingAnalysisStatus)
         trainingArchiveStatus = trainingStatusView(VideoLearningArchive.allRecordDetails(this))
         pageContainer.addView(trainingArchiveStatus)
+        pageSection("حماية بيانات التعلّم")
+        pageInfo("أنشئ نسخة احتياطية مشفّرة بكلمة مرور تشمل ذاكرة الواجهات وفيديوهات التدريب وسجلها. لا تتضمن رموز الاتصال أو بيانات الطابور. احتفظ بكلمة المرور؛ لا يمكن استعادة النسخة بدونها.")
+        pageButton("تصدير نسخة تعلّم احتياطية مشفّرة") { promptLearningBackupExport() }
+        pageButton("استعادة نسخة التعلّم الاحتياطية") { chooseLearningBackup() }
         pageButton("فتح إعدادات إمكانية الوصول") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
     }
 
@@ -883,6 +887,20 @@ class MainActivity : Activity() {
     @Deprecated("Use Activity Result APIs for new code.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_LEARNING_BACKUP_EXPORT || requestCode == REQUEST_LEARNING_BACKUP_IMPORT) {
+            if (resultCode != RESULT_OK || data?.data == null) {
+                status.text = "لم يتم اختيار ملف؛ لم تتغير بيانات التعلّم."
+                return
+            }
+            val uri = data.data!!
+            if (requestCode == REQUEST_LEARNING_BACKUP_EXPORT) {
+                pendingBackupExportUri = uri
+                promptLearningBackupExport()
+            } else {
+                promptLearningBackupRestore(uri)
+            }
+            return
+        }
         if (requestCode == REQUEST_TRAINING_RECORD) {
             if (resultCode != RESULT_OK || data == null) {
                 trainingRecordingStatus.text = "لم تمنح إذن تسجيل الشاشة؛ لم يبدأ التسجيل."
@@ -948,6 +966,99 @@ class MainActivity : Activity() {
 
     private fun trainingStatusView(initialText: String): TextView =
         TextView(this).apply { text = initialText; textSize = 13f; setPadding(dp(8), dp(6), dp(8), dp(10)) }
+
+    private var pendingBackupExportUri: Uri? = null
+
+    private fun promptLearningBackupExport() {
+        val existing = pendingBackupExportUri
+        if (existing == null) {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_TITLE, "Yaahlan-Learning-Backup.yaahlanbackup")
+            }
+            startActivityForResult(intent, REQUEST_LEARNING_BACKUP_EXPORT)
+            return
+        }
+        val password = EditText(this).apply {
+            hint = "كلمة مرور قوية (12 محرفاً على الأقل)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val confirmation = EditText(this).apply {
+            hint = "أعد كتابة كلمة المرور"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(password)
+            addView(confirmation)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("تشفير نسخة التعلّم")
+            .setMessage("اختر كلمة مرور لا تقل عن 12 محرفاً. لن تُحفظ داخل التطبيق.")
+            .setView(layout)
+            .setPositiveButton("تصدير مشفّر") { _, _ ->
+                val first = password.text.toString()
+                val second = confirmation.text.toString()
+                if (first.length < 12 || first != second) {
+                    status.text = "كلمة المرور قصيرة أو غير متطابقة؛ لم تُنشأ نسخة."
+                    pendingBackupExportUri = null
+                    return@setPositiveButton
+                }
+                val target = pendingBackupExportUri
+                pendingBackupExportUri = null
+                if (target != null) Thread {
+                    val result = runCatching {
+                        LearningDataBackup.exportToUri(this, target, first.toCharArray())
+                        "تم تصدير نسخة التعلّم المشفّرة والتحقق من اكتمال كتابتها."
+                    }.getOrElse { "تعذر تصدير النسخة: ${it.message ?: it.javaClass.simpleName}" }
+                    runOnUiThread { status.text = result }
+                }.start()
+            }
+            .setNegativeButton("إلغاء") { _, _ -> pendingBackupExportUri = null }
+            .show()
+    }
+
+    private fun chooseLearningBackup() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_LEARNING_BACKUP_IMPORT)
+    }
+
+    private fun promptLearningBackupRestore(uri: Uri) {
+        val password = EditText(this).apply {
+            hint = "كلمة مرور النسخة الاحتياطية"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle("استعادة بيانات التعلّم")
+            .setMessage("تُستعاد النسخة فقط إذا كانت مساحة التعلّم الحالية فارغة. لن تُستبدل بيانات موجودة.")
+            .setView(password)
+            .setPositiveButton("تحقق واستعادة") { _, _ ->
+                val passphrase = password.text.toString()
+                if (passphrase.length < 12) {
+                    status.text = "كلمة المرور غير صالحة."
+                    return@setPositiveButton
+                }
+                Thread {
+                    val result = runCatching {
+                        LearningDataBackup.restoreFromUri(this, uri, passphrase.toCharArray())
+                        "تمت استعادة بيانات التعلّم والفيديوهات والتحقق من سلامة الملفات."
+                    }.getOrElse { "تعذرت الاستعادة: ${it.message ?: it.javaClass.simpleName}" }
+                    runOnUiThread {
+                        status.text = result
+                        if (::learningSummary.isInitialized) learningSummary.text = LocalUiLearningStore.currentSummary(this)
+                        if (::pageContainer.isInitialized && currentPage == "الذكاء والتعلّم") showPage(currentPage)
+                    }
+                }.start()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
 
     private fun requestTrainingScreenRecording() {
         val state = getSharedPreferences("training_recording", MODE_PRIVATE).getString("state", "")
@@ -1175,6 +1286,8 @@ class MainActivity : Activity() {
         private const val REQUEST_SCREEN_CAPTURE = 8802
         private const val REQUEST_TRAINING_RECORD = 8805
         private const val REQUEST_TRAINING_IMPORT = 8806
+        private const val REQUEST_LEARNING_BACKUP_EXPORT = 8807
+        private const val REQUEST_LEARNING_BACKUP_IMPORT = 8808
         private const val REQUEST_PERMISSION_DASHBOARD = 8803
         private const val REQUEST_PERMISSION_GROUP = 8804
     }

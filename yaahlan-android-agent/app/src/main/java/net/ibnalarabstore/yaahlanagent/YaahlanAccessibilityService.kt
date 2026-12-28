@@ -52,7 +52,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }.orEmpty()
         val safeMarkers = (
             labels.map { it.trim().replace(WHITESPACE, " ") }.filter { it in SAFE_UI_MARKERS } +
-                LocalUiLearningStore.extractSafeLabels(joined) +\n                LocalUiLearningStore.extractSafeLabels(freshOcrText)
+                LocalUiLearningStore.extractSafeLabels(joined) +
+                LocalUiLearningStore.extractSafeLabels(freshOcrText)
             ).distinct().sorted()
         latestSafeUiMarkers = safeMarkers
         latestSnapshotAt = now

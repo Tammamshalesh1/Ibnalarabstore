@@ -1,0 +1,134 @@
+package net.ibnalarabstore.yaahlanagent
+
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Matches transfer evidence only inside one accessibility row/container.
+ * Text from sibling rows is never combined.
+ */
+object HistoryEvidenceMatcher {
+    private val dateTimePattern = Regex(
+        """(?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{4})[ T,]+\\d{1,2}:\\d{2}:\\d{2}"""
+    )
+    private val amountPattern = Regex("[−-]?[0-9٠-٩][0-9٠-٩,٬.٫]*")
+    private val amountLabels = listOf(
+        "الماس", "الماسات", "ماسة", "المسحوب", "سحب",
+        "withdraw", "diamond", "quantity", "amount"
+    ).map(::normalizeText)
+
+    fun findRecentTimestamp(
+        groups: List<List<String>>,
+        targetUserId: String,
+        diamonds: Long,
+        referenceTime: Long
+    ): String? {
+        for (group in groups) {
+            if (!containsExactId(group, targetUserId) || !containsAmount(group, targetUserId, diamonds)) continue
+            val joined = group.joinToString(" ")
+            val timestamp = dateTimePattern.find(normalizeDigits(joined))?.value ?: continue
+            if (isRecent(timestamp, referenceTime)) return timestamp
+        }
+        return null
+    }
+
+    fun findExactTimestampGroup(
+        groups: List<List<String>>,
+        targetUserId: String,
+        diamonds: Long,
+        expectedTimestamp: String
+    ): Int? {
+        val expected = normalizeText(normalizeDigits(expectedTimestamp))
+        val parts = expectedTimestamp.trim().split(Regex("[ T,]+"))
+        val expectedDate = parts.firstOrNull().orEmpty()
+        val expectedTime = parts.lastOrNull().orEmpty()
+        if (expected.isBlank() || expectedDate.isBlank() || expectedTime.isBlank()) return null
+        val date = normalizeText(normalizeDigits(expectedDate))
+        val time = normalizeText(normalizeDigits(expectedTime))
+        return groups.indexOfFirst { group ->
+            if (!containsExactId(group, targetUserId) || !containsAmount(group, targetUserId, diamonds)) {
+                false
+            } else {
+                val row = normalizeText(normalizeDigits(group.joinToString(" ")))
+                row.contains(expected) || (row.contains(date) && row.contains(time))
+            }
+        }.takeIf { it >= 0 }
+    }
+
+    fun containsExactId(texts: List<String>, targetUserId: String): Boolean {
+        val id = normalizeDigits(targetUserId).trim()
+        if (id.isBlank()) return false
+        val pattern = Regex(
+            "(?<![A-Za-z0-9._-])" + Regex.escape(id) + "(?![A-Za-z0-9._-])",
+            RegexOption.IGNORE_CASE
+        )
+        return texts.any { pattern.containsMatchIn(normalizeDigits(it)) }
+    }
+
+    private fun containsAmount(texts: List<String>, targetUserId: String, diamonds: Long): Boolean {
+        val id = normalizeDigits(targetUserId).trim()
+        val idPattern = if (id.isBlank()) null else Regex(
+            "(?<![A-Za-z0-9._-])" + Regex.escape(id) + "(?![A-Za-z0-9._-])",
+            RegexOption.IGNORE_CASE
+        )
+        val hasAmountLabel = texts.any { text ->
+            val normalized = normalizeText(text)
+            amountLabels.any(normalized::contains)
+        }
+        for (raw in texts) {
+            val withoutDate = dateTimePattern.replace(normalizeDigits(raw), " ")
+            val withoutId = idPattern?.replace(withoutDate, " ") ?: withoutDate
+            val isDateOrTimeOnly = Regex("""\\d{1,2}:\\d{2}:\\d{2}""").containsMatchIn(withoutId) ||
+                Regex("""\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}""").containsMatchIn(withoutId)
+            if (isDateOrTimeOnly) continue
+            for (match in amountPattern.findAll(withoutId)) {
+                val parsed = parseAmount(match.value) ?: continue
+                val explicitDebit = match.value.startsWith("-") || match.value.startsWith("−")
+                if (parsed == diamonds && (hasAmountLabel || explicitDebit || containsExactId(texts, targetUserId))) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun parseAmount(raw: String): Long? {
+        val value = normalizeDigits(raw.trim().removePrefix("-").removePrefix("−").removePrefix("+"))
+        val groups = value.split(Regex("[.,٬٫]"))
+        if (groups.size > 1 && groups.drop(1).any { it.length != 3 }) return null
+        return value.filter { it in '0'..'9' }.toLongOrNull()
+    }
+
+    private fun normalizeDigits(value: String): String = value.map { c ->
+        when (c) {
+            in '٠'..'٩' -> ('0'.code + c.code - '٠'.code).toChar()
+            in '۰'..'۹' -> ('0'.code + c.code - '۰'.code).toChar()
+            else -> c
+        }
+    }.joinToString("")
+
+    private fun normalizeText(value: String): String = normalizeDigits(value)
+        .lowercase(Locale.ROOT).filter(Char::isLetterOrDigit)
+
+    private fun isRecent(timestamp: String, referenceTime: Long): Boolean {
+        val normalized = normalizeDigits(timestamp)
+            .replace('T', ' ').replace(',', ' ').replace(Regex(" +"), " ").trim()
+        val patterns = listOf(
+            "yyyy-MM-dd HH:mm:ss", "yyyy/MM/dd HH:mm:ss",
+            "dd-MM-yyyy HH:mm:ss", "dd/MM/yyyy HH:mm:ss",
+            "dd.MM.yyyy HH:mm:ss", "MM/dd/yyyy HH:mm:ss"
+        )
+        for (zone in listOf(TimeZone.getDefault(), TimeZone.getTimeZone("UTC"))) {
+            for (pattern in patterns) {
+                val parser = SimpleDateFormat(pattern, Locale.US).apply {
+                    isLenient = false
+                    timeZone = zone
+                }
+                val parsed = try { parser.parse(normalized) } catch (_: Exception) { null } ?: continue
+                if (kotlin.math.abs(parsed.time - referenceTime) <= 15 * 60 * 1000L) return true
+            }
+        }
+        return false
+    }
+}

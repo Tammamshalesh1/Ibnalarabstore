@@ -66,11 +66,11 @@ object TouchIndicatorDetector {
                         val outer = luminance(x + (dx * radius * 1.65f).toInt(), y + (dy * radius * 1.65f).toInt())
                         ringSum += ring
                         outerSum += outer
-                        if (ring - outer >= 12f) ringHits++
+                        if (kotlin.math.abs(ring - outer) >= 12f) ringHits++
                         innerSum += luminance(x + (dx * radius * 0.45f).toInt(), y + (dy * radius * 0.45f).toInt())
                     }
-                    val ringContrast = ringSum / angleCount - outerSum / angleCount
-                    val dotContrast = innerSum / angleCount - outerSum / angleCount
+                    val ringContrast = kotlin.math.abs(ringSum / angleCount - outerSum / angleCount)
+                    val dotContrast = kotlin.math.abs(innerSum / angleCount - outerSum / angleCount)
                     val circularity = ringHits.toFloat() / angleCount
                     val score = max(dotContrast * 0.8f, ringContrast) * (0.45f + 0.55f * circularity)
                     if (score >= 18f && (dotContrast >= 20f || (ringContrast >= 18f && ringHits >= 10))) {

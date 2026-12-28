@@ -423,6 +423,11 @@ class MainActivity : Activity() {
 
     private fun downloadAndInstallUpdate() {
         val url = updateApkUrl ?: return
+        if (!packageManager.canRequestPackageInstalls()) {
+            status.text = "فعّل إذن تثبيت تحديثات الوكيل أولاً؛ لم يبدأ التنزيل."
+            openInstallPermissionSettings()
+            return
+        }
         try {
             val request = DownloadManager.Request(Uri.parse(url)).apply {
                 setTitle("تحديث وسيط ياأهلان")

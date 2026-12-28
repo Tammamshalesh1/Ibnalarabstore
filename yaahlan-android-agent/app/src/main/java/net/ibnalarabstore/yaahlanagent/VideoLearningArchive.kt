@@ -134,7 +134,8 @@ object VideoLearningArchive {
     /** OCR frames are mandatory for history-region learning; visual-only frames fill the remaining budget. */
     internal fun importedVideoOcrSampleTimes(durationMs: Long, maxSamples: Int = 60): List<Long> {
         if (durationMs <= 0L || maxSamples <= 0) return emptyList()
-        val desired = ((durationMs / 2_000L) + 1L).coerceAtMost(maxSamples.toLong()).toInt()
+        val desired = if (maxSamples == 1) 1 else
+            ((durationMs / 2_000L) + 1L).coerceIn(2L, maxSamples.toLong()).toInt()
         val intervals = (desired - 1).coerceAtLeast(1)
         return (0 until desired).map { index ->
             durationMs * index.toLong() / intervals.toLong()

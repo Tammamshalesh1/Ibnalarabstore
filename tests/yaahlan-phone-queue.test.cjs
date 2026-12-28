@@ -125,6 +125,7 @@ async function callAcknowledgeRoute({ order, queue }, orderId) {
     post(path, ...handlers) { routes.set("POST " + path, handlers); }
   };
   const records = { orders: order, phoneTopupQueue: queue };
+  const DELETE_FIELD = Symbol("delete-field");
   const db = {
     collection(name) {
       return { doc(id) { return { collectionName: name, id }; } };
@@ -136,7 +137,11 @@ async function callAcknowledgeRoute({ order, queue }, orderId) {
           return value ? { exists: true, data: () => value } : { exists: false };
         },
         update(ref, patch) {
-          Object.assign(records[ref.collectionName], patch);
+          const value = records[ref.collectionName];
+          for (const [key, field] of Object.entries(patch)) {
+            if (field === DELETE_FIELD) delete value[key];
+            else value[key] = field;
+          }
         }
       };
       return work(tx);
@@ -144,7 +149,10 @@ async function callAcknowledgeRoute({ order, queue }, orderId) {
   };
   registerYaahlanPhoneAgentRoutes(app, {
     db,
-    admin: { firestore: { FieldValue: { serverTimestamp: () => "server-time" } } },
+    admin: { firestore: { FieldValue: {
+      serverTimestamp: () => "server-time",
+      delete: () => DELETE_FIELD
+    } } },
     planOrderSettlement() {},
     istanbulDayKey() {},
     sendPushToUser() {},
@@ -243,6 +251,21 @@ test("queue acknowledgement is idempotent and keeps the customer order queued fo
   assert.equal(second.response.statusCode, 200);
   assert.equal(second.response.body.alreadyAcknowledged, true);
   assert.equal(second.records.phoneTopupQueue.status, "queued");
+});
+
+test("queue acknowledgement safely resets an expired unstarted claim", async () => {
+  const orderId = "123e4567-e89b-42d3-a456-426614174000";
+  const result = await callAcknowledgeRoute({
+    order: { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID },
+    queue: { status: "claimed", diamonds: 10000, claimToken: "expired-token",
+      claimedAt: "old-claim", leaseUntil: { toMillis: () => Date.now() - 1000 } }
+  }, orderId);
+  assert.equal(result.response.statusCode, 200);
+  assert.equal(result.response.body.acknowledged, true);
+  assert.equal(result.records.phoneTopupQueue.status, "queued");
+  assert.equal("claimToken" in result.records.phoneTopupQueue, false);
+  assert.equal("claimedAt" in result.records.phoneTopupQueue, false);
+  assert.equal("leaseUntil" in result.records.phoneTopupQueue, false);
 });
 
 test("queue acknowledgement refuses a claimed order", async () => {

@@ -26,7 +26,7 @@ object LocalUiLearningStore {
         "الماس", "الماسات", "اسم المستخدم", "معرّف المستخدم", "معرف المستخدم",
         "الحصول على الاسم المستعار", "المستخدم غير موجود", "تم بنجاح",
         "متابعة", "فتح", "حفظ", "تعديل", "إضافة", "حذف", "إعادة المحاولة",
-        "نعم", "لا", "من", "إلى", "تاريخ", "الوقت", "سجل التحويلات"
+        "نعم", "لا", "تاريخ", "الوقت", "سجل التحويلات"
     )
 
     private var lastObservedKey: String? = null
@@ -38,10 +38,16 @@ object LocalUiLearningStore {
      */
     fun extractSafeLabels(text: String): List<String> {
         if (text.isBlank()) return emptyList()
-        val normalizedText = normalizeOcrForMatching(text)
+        val textTokens = text.split(Regex("[^\\p{L}\\p{M}\\p{N}]+"))
+            .map(::normalizeOcrForMatching).filter(String::isNotBlank)
         return safeLabels.filter { label ->
-            val normalizedLabel = normalizeOcrForMatching(label)
-            normalizedLabel.isNotBlank() && normalizedText.contains(normalizedLabel)
+            val labelTokens = label.split(Regex("\\s+")).map(::normalizeOcrForMatching)
+                .filter(String::isNotBlank)
+            labelTokens.isNotEmpty() && if (labelTokens.size == 1) {
+                labelTokens[0] in textTokens
+            } else {
+                textTokens.windowed(labelTokens.size).any { it == labelTokens }
+            }
         }.sorted()
     }
 

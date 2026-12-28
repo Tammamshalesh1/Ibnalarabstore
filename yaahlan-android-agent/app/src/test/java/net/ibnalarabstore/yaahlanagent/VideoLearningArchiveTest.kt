@@ -105,8 +105,8 @@ class VideoLearningArchiveTest {
         val words = listOf(
             LocalOcrWord("-909", 100, 180, 150, 220, 90),
             LocalOcrWord("ID:110784160", 400, 180, 650, 220, 92),
-            LocalOcrWord("2026-12-24", 900, 180, 1120, 220, 88),
-            LocalOcrWord("22:07:58", 1130, 180, 1280, 220, 89)
+            LocalOcrWord("2026-12-24", 900, 235, 1120, 275, 88),
+            LocalOcrWord("22:07:58", 1130, 235, 1280, 275, 89)
         )
         val region = VideoLearningArchive.extractNativeHistoryRowRegion(words, 1536, 441)
 

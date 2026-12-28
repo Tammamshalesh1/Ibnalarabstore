@@ -52,6 +52,15 @@ object LearningDataBackup {
             val root = File(context.filesDir, "learning-videos")
             val videos = if (root.isDirectory) root.walkTopDown().filter { it.isFile && !it.name.endsWith(".part") }.toList() else emptyList()
             require(videos.size <= MAX_ENTRIES) { "عدد ملفات التدريب يتجاوز الحد الآمن للنسخ." }
+            // Keep export and restore limits symmetric: never create a backup that this app
+            // would later reject because its uncompressed video payload exceeds 2 GiB.
+            var totalVideoBytes = 0L
+            for (file in videos) {
+                val length = file.length()
+                require(length in 1..MAX_TOTAL_BYTES) { "يوجد ملف تدريب فارغ أو يتجاوز الحد الآمن للنسخ." }
+                require(totalVideoBytes <= MAX_TOTAL_BYTES - length) { "إجمالي فيديوهات التدريب يتجاوز الحد الآمن (2 غيغابايت)." }
+                totalVideoBytes += length
+            }
             val exportedPaths = videos.map { it.absolutePath }.toSet()
             val archiveRecords = JSONArray(videoPrefs.getString("records", "[]") ?: "[]")
             for (i in 0 until archiveRecords.length()) {

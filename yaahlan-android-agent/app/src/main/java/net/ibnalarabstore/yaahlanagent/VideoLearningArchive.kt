@@ -25,6 +25,18 @@ object VideoLearningArchive {
         "الألعاب", "ألعاب", "القائمة", "المجموعات", "الدردشات", "المحادثات", "المحفظة"
     )
 
+    internal fun importedVideoVisualSampleTimes(durationMs: Long): List<Long> {
+        if (durationMs <= 0L) return emptyList()
+        val times = mutableListOf<Long>()
+        var visualTime = 0L
+        while (visualTime <= durationMs && times.size < 120) {
+            times.add(visualTime)
+            visualTime += 450L
+        }
+        if (times.size < 120 && times.lastOrNull() != durationMs) times.add(durationMs)
+        return times
+    }
+
     internal fun correlateActionsWithFrames(
         recordedActions: JSONArray,
         snapshots: List<JSONObject>
@@ -322,13 +334,8 @@ object VideoLearningArchive {
                         // Imported recordings may not carry this app's Accessibility click
                         // metadata. In that case, scan the visible-taps overlay periodically
                         // across the clip so touch indicators can still be learned locally.
-                        if (recordedActions.length() == 0 && durationMs > 0L) {
-                            var visualTime = 0L
-                            while (visualTime <= durationMs && visualFrameTimes.size < 120) {
-                                visualFrameTimes.add(visualTime)
-                                visualTime += 450L
-                            }
-                            if (visualFrameTimes.size < 120) visualFrameTimes.add(durationMs)
+                        if (recordedActions.length() == 0) {
+                            visualFrameTimes.addAll(importedVideoVisualSampleTimes(durationMs))
                         }
                         var baseTime = 0L
                         while (baseTime <= durationMs && ocrFrameTimes.size < 120) {

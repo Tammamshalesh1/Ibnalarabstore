@@ -15,7 +15,6 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executors
 
 class YaahlanAccessibilityService : AccessibilityService() {
     // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin
@@ -25,10 +24,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
     }
     private val recognizer by recognizerDelegate
     private val captureInProgress = AtomicBoolean(false)
-    private val cloudReasoningInProgress = AtomicBoolean(false)
-    @Volatile private var cloudUnavailableUntil = 0L
-    private val cloudExecutor = Executors.newSingleThreadExecutor()
-    private var lastCloudReasoningAt = 0L
 
     private var lastEventAt = 0L
     private var lastCaptureAt = 0L
@@ -80,6 +75,27 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         val localUnderstanding = HybridUiUnderstanding.local(snapshot)
         latestScreenKind = localUnderstanding.screen
+        latestSuggestedAction = localUnderstanding.suggestedAction
+        latestSuggestedTargetLabel = localUnderstanding.targetLabel
+        latestUnderstandingConfidence = localUnderstanding.confidence
+        latestTargetBounds = if (localUnderstanding.suggestedAction != "none" &&
+            localUnderstanding.targetLabel.isNotBlank()
+        ) {
+            val target = snapshot.elements.firstOrNull { element ->
+                element.clickable && element.enabled &&
+                    (YaahlanUiBridge.matchesLabel(element.text, localUnderstanding.targetLabel) ||
+                        YaahlanUiBridge.matchesLabel(element.description, localUnderstanding.targetLabel))
+            }
+            val width = resources.displayMetrics.widthPixels.toFloat()
+            val height = resources.displayMetrics.heightPixels.toFloat()
+            if (target != null && width > 0f && height > 0f &&
+                target.left >= 0 && target.top >= 0 && target.right <= width && target.bottom <= height &&
+                target.right > target.left && target.bottom > target.top
+            ) android.graphics.RectF(
+                target.left / width, target.top / height,
+                target.right / width, target.bottom / height
+            ) else null
+        } else null
         latestUiSummary = when {
             localUnderstanding.confidence >= 0.85 ->
                 "فهم محلي تلقائي: ${localUnderstanding.screen} — ${localUnderstanding.reason}"
@@ -92,40 +108,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
                 (YaahlanUiBridge.matchesLabel(element.text, "أنا") ||
                     YaahlanUiBridge.matchesLabel(element.description, "أنا"))
         }
-        val needsCloudReasoning = localUnderstanding.screen == "unknown" ||
-            (localUnderstanding.screen == "home" && !clickableProfileTab)
-        if (needsCloudReasoning &&
-            now - lastCloudReasoningAt >= CLOUD_REASONING_COOLDOWN_MS &&
-            now >= cloudUnavailableUntil &&
-            AgentCredentialStore.load(this) != null &&
-            cloudReasoningInProgress.compareAndSet(false, true)) {
-            lastCloudReasoningAt = now
-            captureForCloudUnderstanding { jpeg ->
-                cloudExecutor.execute {
-                    try {
-                        val cloud = HybridUiUnderstanding.remote(this, snapshot, jpeg)
-                        if (cloud != null && cloud.confidence >= 0.65 &&
-                            latestUiFingerprint == snapshotFingerprint) {
-                            latestScreenKind = cloud.screen
-                            latestSuggestedAction = cloud.suggestedAction
-                            latestSuggestedTargetLabel = cloud.targetLabel
-                            latestUnderstandingConfidence = cloud.confidence
-                            latestTargetBounds = cloud.targetBounds
-                            latestUiSummary = "فهم اصطناعي سحابي: ${cloud.screen} (${(cloud.confidence * 100).toInt()}%) — ${cloud.reason}"
-                        }
-                    } catch (error: Exception) {
-                        val status = (error as? CloudUiReasoningException)?.statusCode
-                        val failedAt = System.currentTimeMillis()
-                        cloudUnavailableUntil = failedAt + if (status == 503) 5 * 60_000L else 60_000L
-                        latestUiSummary = if (status == 503) {
-                            "الفهم السحابي غير مهيأ حالياً (503)؛ يستمر الوكيل بالفهم المحلي دون نقر تخميني."
-                        } else {
-                            "تعذر الوصول إلى الفهم السحابي مؤقتاً؛ يستمر الوكيل بالفهم المحلي."
-                        }
-                    } finally { cloudReasoningInProgress.set(false) }
-                }
-            }
-        }
+        // Screen understanding and target selection remain strictly on-device. Unknown screens
+        // never trigger remote analysis or speculative taps.
 
         // Screenshots and OCR remain on-device, rate-limited, and are not persisted.
         if (Build.VERSION.SDK_INT >= 30 &&
@@ -400,40 +384,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         return latinDigits.lowercase().filter { it.isLetterOrDigit() }
     }
 
-    private fun captureForCloudUnderstanding(callback: (ByteArray?) -> Unit) {
-        if (Build.VERSION.SDK_INT < 30) {
-            ScreenCaptureProvider.captureFullFrame(callback)
-            return
-        }
-        try {
-            takeScreenshot(0, mainExecutor, object : TakeScreenshotCallback {
-                override fun onSuccess(result: ScreenshotResult) {
-                    val buffer = result.hardwareBuffer
-                    val bitmap = try { Bitmap.wrapHardwareBuffer(buffer, result.colorSpace) }
-                    catch (_: Exception) { null } finally { buffer.close() }
-                    if (bitmap == null) { callback(null); return }
-                    try {
-                        val width = minOf(480, bitmap.width)
-                        val height = (bitmap.height * width.toFloat() / bitmap.width).toInt().coerceAtLeast(1)
-                        val scaled = Bitmap.createScaledBitmap(bitmap, width, height, true)
-                        try {
-                            var quality = 48
-                            var bytes: ByteArray
-                            do {
-                                val output = ByteArrayOutputStream()
-                                scaled.compress(Bitmap.CompressFormat.JPEG, quality, output)
-                                bytes = output.toByteArray()
-                                quality -= 8
-                            } while (bytes.size > 64 * 1024 && quality >= 16)
-                            callback(bytes.takeIf { it.size in 100..(64 * 1024) })
-                        } finally { scaled.recycle() }
-                    } finally { bitmap.recycle() }
-                }
-                override fun onFailure(errorCode: Int) { callback(null) }
-            })
-        } catch (_: Exception) { callback(null) }
-    }
-
     @android.annotation.TargetApi(30)
     private fun captureForLocalOcr() {
         if (!captureInProgress.compareAndSet(false, true)) return
@@ -582,7 +532,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         isRunning = false
         if (activeInstance === this) activeInstance = null
         if (recognizerDelegate.isInitialized()) recognizer.close()
-        cloudExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -590,8 +539,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         private const val TARGET_PACKAGE = "com.immomo.biz.yaahlan"
         private const val EVENT_THROTTLE_MS = 400L
         private const val SCREENSHOT_COOLDOWN_MS = 10_000L
-        private const val CLOUD_REASONING_COOLDOWN_MS = 15_000L
-        private const val CLOUD_RESULT_MAX_AGE_MS = 15_000L
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_TREE_NODES = 500
         private val WHITESPACE = Regex("\\s+")

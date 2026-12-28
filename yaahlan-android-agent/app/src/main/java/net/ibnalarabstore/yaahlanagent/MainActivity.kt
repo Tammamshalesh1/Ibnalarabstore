@@ -290,11 +290,11 @@ class MainActivity : Activity() {
         pageContainer.addView(learningSummary)
         pageButton("تعليم أو تصحيح الواجهة الحالية") { showUiLearningChoices() }
         pageSection("التعلّم من فيديو الشاشة")
-        pageInfo("سجّل خطواتك داخل تطبيق Yaahlan، ثم أوقف التسجيل وأرسل الفيديو للتحليل المحلي. تُحفظ كل جلسة منفصلة، وتُكتشف النسخ المكررة ببصمة الملف، ولا تُستبدل أي معرفة سابقة.")
+        pageInfo("سجّل خطواتك داخل تطبيق Yaahlan. أثناء التسجيل تُحفظ النقرات المسموح بها بترتيبها وتوقيتها وحدود العنصر المنقور، ثم تُربط بأقرب إطار فيديو لتحسين التعلّم. التحليل والتعرّف وحفظ النتائج تتم على الهاتف فقط. الفيديو المستورد من خارج جلسة التسجيل يوفّر تحليل الإطارات والنصوص، ولا يمكن استنتاج مواضع النقرات منه ما لم تكن بياناتها مسجّلة معه.")
         pageButton("بدء تسجيل شاشة الهاتف") { requestTrainingScreenRecording() }
         pageButton("إيقاف التسجيل وحفظ الفيديو") { stopTrainingScreenRecording() }
         pageButton("اختيار فيديو من الهاتف") { chooseTrainingVideo() }
-        pageButton("إرسال الفيديوهات الجديدة إلى الذكاء") { analyzeTrainingVideos() }
+        pageButton("تحليل الفيديوهات محلياً وربط النقرات بالإطارات") { analyzeTrainingVideos() }
         val archiveSummary = TextView(this).apply {
             text = VideoLearningArchive.summary(this@MainActivity)
             textSize = 13f
@@ -781,7 +781,7 @@ class MainActivity : Activity() {
             if (resultCode == RESULT_OK && data?.data != null) {
                 val uri = data.data!!
                 Thread {
-                    val result = try { VideoLearningArchive.importUri(this, uri); "تم حفظ الفيديو كسجل تعليمي مستقل. اضغط إرسال الفيديوهات الجديدة إلى الذكاء لتحليله." }
+                    val result = try { VideoLearningArchive.importUri(this, uri); "تم حفظ الفيديو كسجل تعليمي مستقل. اضغط «تحليل الفيديوهات محلياً» لمعالجة الإطارات وربط النقرات المسجلة." }
                     catch (e: Exception) { "تعذر استيراد الفيديو: ${e.message}" }
                     runOnUiThread { status.text = result; if (::learningSummary.isInitialized) learningSummary.text = LocalUiLearningStore.currentSummary(this); if (::pageContainer.isInitialized && currentPage == "الذكاء والتعلّم") showPage(currentPage) }
                 }.start()

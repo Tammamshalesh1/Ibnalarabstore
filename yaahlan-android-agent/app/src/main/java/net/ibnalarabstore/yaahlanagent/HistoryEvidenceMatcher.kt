@@ -56,6 +56,9 @@ object HistoryEvidenceMatcher {
         }.takeIf { it >= 0 }
     }
 
+    fun shouldCaptureRowContainer(isCandidate: Boolean, nestedCandidateCount: Int): Boolean =
+        isCandidate && nestedCandidateCount == 0
+
     fun isCandidateRowContainer(
         className: String,
         left: Int, top: Int, right: Int, bottom: Int,

@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityEvent
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.SystemClock
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
@@ -69,8 +70,12 @@ object VideoLearningArchive {
             rect.isEmpty || rect.left < 0 || rect.top < 0 ||
             rect.right > metrics.widthPixels || rect.bottom > metrics.heightPixels
         ) return
+        val screenMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+        val screenKey = screenSignature(screenMarkers)
         val action = JSONObject().apply {
             put("label", label)
+            put("screenKey", screenKey)
+            put("screenMarkers", JSONArray(screenMarkers))
             put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
             // Accessibility exposes the clicked view's bounds, not the physical finger-down
             // coordinate. Save its normalized center and full bounds for resolution-independent
@@ -91,6 +96,55 @@ object VideoLearningArchive {
             actions.put(action)
             prefs.edit().putString(key, actions.toString()).apply()
         }
+    }
+
+    /**
+     * Reuse a learned target only when the current safe UI marker signature matches exactly
+     * and at least two independent training taps agree on the same normalized bounds.
+     */
+    fun findStableTapBounds(context: Context, currentMarkers: List<String>, targetLabel: String): RectF? {
+        if (targetLabel !in safeActionLabels) return null
+        val screenKey = screenSignature(currentMarkers.distinct().sorted())
+        if (screenKey.isBlank()) return null
+        val candidates = mutableListOf<RectF>()
+        val records = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_RECORDS, "[]") ?: "[]")
+        for (recordIndex in 0 until records.length()) {
+            val steps = records.optJSONObject(recordIndex)?.optJSONArray("learnedSteps") ?: continue
+            for (stepIndex in 0 until steps.length()) {
+                val action = steps.optJSONObject(stepIndex)?.optJSONObject("action") ?: continue
+                if (action.optString("label") != targetLabel || action.optString("screenKey") != screenKey) continue
+                val left = action.optDouble("left", Double.NaN).toFloat()
+                val top = action.optDouble("top", Double.NaN).toFloat()
+                val right = action.optDouble("right", Double.NaN).toFloat()
+                val bottom = action.optDouble("bottom", Double.NaN).toFloat()
+                if (!left.isFinite() || !top.isFinite() || !right.isFinite() || !bottom.isFinite() ||
+                    left < 0f || top < 0f || right > 1f || bottom > 1f ||
+                    right - left < 0.005f || bottom - top < 0.005f
+                ) continue
+                candidates.add(RectF(left, top, right, bottom))
+            }
+        }
+        if (candidates.size < 2) return null
+        val first = candidates.first()
+        val consistent = candidates.filter {
+            kotlin.math.abs(it.centerX() - first.centerX()) <= 0.025f &&
+                kotlin.math.abs(it.centerY() - first.centerY()) <= 0.025f
+        }
+        if (consistent.size < 2) return null
+        return RectF(
+            consistent.map { it.left }.average().toFloat(),
+            consistent.map { it.top }.average().toFloat(),
+            consistent.map { it.right }.average().toFloat(),
+            consistent.map { it.bottom }.average().toFloat()
+        )
+    }
+
+    private fun screenSignature(markers: List<String>): String {
+        if (markers.isEmpty()) return ""
+        val bytes = MessageDigest.getInstance("SHA-256")
+            .digest(markers.joinToString("|").toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
     }
 
     fun registerRecordedFile(context: Context, file: File): String = register(context, file)

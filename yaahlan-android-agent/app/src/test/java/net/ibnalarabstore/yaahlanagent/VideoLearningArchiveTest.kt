@@ -178,4 +178,34 @@ class VideoLearningArchiveTest {
         assertTrue(VideoLearningArchive.aggregateHistoryRegion(listOf(first, conflicting)) == null)
     }
 
+    @Test
+    fun importedVideoKeepsDistributedOcrFramesAlongsideVisualTapSamples() {
+        val duration = 180_000L
+        val ocr = VideoLearningArchive.importedVideoOcrSampleTimes(duration)
+        val visual = VideoLearningArchive.importedVideoVisualSampleTimes(duration)
+        val selected = VideoLearningArchive.selectVideoFrameTimes(ocr, visual)
+
+        assertTrue(ocr.size <= 60)
+        assertEquals(0L, ocr.first())
+        assertEquals(duration, ocr.last())
+        assertTrue(ocr.zipWithNext().all { (a, b) -> b > a })
+        assertTrue(selected.size <= 120)
+        assertTrue(ocr.all { it in selected })
+        assertTrue(selected.contains(visual.first()))
+        assertTrue(selected.contains(visual.last()))
+    }
+
+    @Test
+    fun ocrFramesTakePriorityWhenVideoFrameBudgetIsLimited() {
+        val selected = VideoLearningArchive.selectVideoFrameTimes(
+            ocrFrameTimes = listOf(0L, 2_000L, 4_000L),
+            visualFrameTimes = (0L..20_000L step 100L).toList(),
+            maxFrames = 5
+        )
+
+        assertTrue(listOf(0L, 2_000L, 4_000L).all { it in selected })
+        assertEquals(5, selected.size)
+        assertTrue(selected.contains(20_000L))
+    }
+
 }

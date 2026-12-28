@@ -231,6 +231,17 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         callback(null, "تعذر تجهيز لقطة الشاشة.")
                         return
                     }
+                    val displayMetrics = resources.displayMetrics
+                    if (!HistoryEvidenceMatcher.isScreenCoordinateSpaceCompatible(
+                            displayMetrics.widthPixels, displayMetrics.heightPixels,
+                            fullBitmap.width, fullBitmap.height
+                        )
+                    ) {
+                        fullBitmap.recycle()
+                        captureInProgress.set(false)
+                        callback(null, "تغيرت أبعاد الشاشة؛ أُلغي قص الإثبات لمنع التقاط منطقة خاطئة.")
+                        return
+                    }
                     val currentEvidence = try { collectProofEvidence(targetUserId, diamonds, expectedTimestamp) }
                     catch (_: Exception) { null }
                     if (currentEvidence == null) {

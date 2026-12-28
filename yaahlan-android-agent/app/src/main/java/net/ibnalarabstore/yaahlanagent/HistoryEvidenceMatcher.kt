@@ -102,7 +102,7 @@ object HistoryEvidenceMatcher {
             for (match in amountPattern.findAll(withoutId)) {
                 val parsed = parseAmount(match.value) ?: continue
                 val explicitDebit = match.value.startsWith("-") || match.value.startsWith("−")
-                if (parsed == diamonds && (hasAmountLabel || explicitDebit || containsExactId(texts, targetUserId))) {
+                if (parsed == diamonds && (hasAmountLabel || explicitDebit)) {
                     return true
                 }
             }

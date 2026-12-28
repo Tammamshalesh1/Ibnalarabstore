@@ -298,28 +298,27 @@ object VideoLearningArchive {
                         retriever.setDataSource(file.absolutePath)
                         val durationMs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
                         val recordedActions = item.optJSONArray("recordedActions") ?: JSONArray()
-                        val recordedActionTimes = (0 until recordedActions.length())
-                            .mapNotNull { recordedActions.optJSONObject(it)?.optLong("atMs", -1L) }
-                            .filter { it >= 0L }
 
-                        // Prioritize frames at recorded tap times, then fill gaps with a light
-                        // two-second sampling cadence. This ties each learned tap to nearby UI.
-                        val frameTimes = sortedSetOf<Long>()
+                        // OCR is reserved for click timestamps and periodic context frames.
+                        // Lightweight visual sampling surrounds each click to catch the
+                        // short-lived Android Show Taps circle even between OCR frames.
+                        val ocrFrameTimes = sortedSetOf<Long>()
+                        val visualFrameTimes = sortedSetOf<Long>()
                         for (actionIndex in 0 until recordedActions.length()) {
                             val atMs = recordedActions.optJSONObject(actionIndex)?.optLong("atMs", -1L) ?: -1L
                             if (atMs !in 0..durationMs) continue
-                            // Android's visible-taps indicator can appear a few frames after
-                            // the click event; sample both sides of the event to catch it.
-                            for (offset in listOf(-250L, -125L, 0L, 125L, 250L, 375L)) {
+                            ocrFrameTimes.add(atMs)
+                            for (offset in listOf(-125L, 0L, 200L)) {
                                 val sampleAt = atMs + offset
-                                if (sampleAt in 0..durationMs && frameTimes.size < 120) frameTimes.add(sampleAt)
+                                if (sampleAt in 0..durationMs) visualFrameTimes.add(sampleAt)
                             }
                         }
                         var baseTime = 0L
-                        while (baseTime <= durationMs && frameTimes.size < 120) {
-                            frameTimes.add(baseTime)
+                        while (baseTime <= durationMs && ocrFrameTimes.size < 120) {
+                            ocrFrameTimes.add(baseTime)
                             baseTime += 2_000L
                         }
+                        val frameTimes = (ocrFrameTimes + visualFrameTimes).sorted().take(240)
 
                         var sampled = 0
                         var learned = 0
@@ -337,12 +336,14 @@ object VideoLearningArchive {
                             val ocrResult: LocalOcrResult
                             val visualTaps: List<VisualTapPoint>
                             try {
-                                // Arabic/English OCR and visible tap-circle detection both run
-                                // locally on the decoded frame; no raw frame or OCR text is uploaded.
-                                ocrResult = LocalArabicOcr.recognizeDetailed(context, bitmap)
-                                visualTaps = if (recordedActionTimes.any {
-                                    kotlin.math.abs(it - timeMs) <= 500L
-                                }) TouchIndicatorDetector.detect(bitmap) else emptyList()
+                                // Arabic/English OCR runs on context frames; tap-circle scanning
+                                // runs on nearby video frames. Both remain entirely on-device.
+                                ocrResult = if (timeMs in ocrFrameTimes) {
+                                    LocalArabicOcr.recognizeDetailed(context, bitmap)
+                                } else LocalOcrResult("", emptyList())
+                                visualTaps = if (timeMs in visualFrameTimes) {
+                                    TouchIndicatorDetector.detect(bitmap)
+                                } else emptyList()
                             } finally { bitmap.recycle() }
                             val safeLabels = LocalUiLearningStore.extractSafeLabels(ocrResult.text).distinct()
                             val safeWordBoxes = JSONArray()

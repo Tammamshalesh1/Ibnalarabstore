@@ -442,6 +442,18 @@ object PhoneAgentApi {
             JSONObject().put("claimToken", claimToken).put("outcome", "rejected").put("detail", detail))
     }
 
+    fun reportInsufficientMerchantBalance(
+        token: String,
+        orderId: String,
+        currentBalance: Long,
+        requiredBalance: Long
+    ): JSONObject {
+        require(currentBalance >= 0L && requiredBalance in 1000L..1_000_000_000L && currentBalance < requiredBalance)
+        return postAgentJson(token,
+            "/api/phone-agent/orders/${encodeURIComponent(orderId)}/merchant-balance-low",
+            JSONObject().put("currentBalance", currentBalance).put("requiredBalance", requiredBalance))
+    }
+
     fun submitDiagnostics(token: String, entries: List<String>): JSONObject {
         val safeEntries = entries.take(40).map {
             it.replace(Regex("[\\u0000-\\u001F\\u007F]"), " ").take(260)

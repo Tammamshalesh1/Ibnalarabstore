@@ -37,7 +37,33 @@ jobs:
           name: Auth and Firestore emulator integration tests
           command: npm run test:integration
 
+  yaahlan-android-build:
+    docker:
+      - image: cimg/android:2024.01.1
+    working_directory: ~/project
+    resource_class: large
+    steps:
+      - checkout
+      - run:
+          name: Verify Android build environment
+          command: |
+            java -version
+            ./gradlew --version
+      - run:
+          name: Build Yaahlan Android APK
+          command: |
+            cd yaahlan-android-agent
+            chmod +x gradlew
+            ./gradlew --no-daemon assembleDebug lintDebug
+      - store_artifacts:
+          path: yaahlan-android-agent/app/build/outputs/apk/debug
+          destination: yaahlan-debug-apk
+      - store_artifacts:
+          path: yaahlan-android-agent/app/build/reports/lint-results-debug.html
+          destination: yaahlan-lint-report
+
 workflows:
   yaahlan-pricing-validation:
     jobs:
       - yaahlan-pricing-tests
+      - yaahlan-android-build

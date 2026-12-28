@@ -273,6 +273,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
 
   app.post("/api/phone-agent/balance-alert", requireAgent, async (req, res) => {
     const orderId = String(req.body?.orderId || "");
+    const claimToken = String(req.body?.claimToken || "");
     const needed = Number(req.body?.neededDiamonds);
     const available = Number(req.body?.availableDiamonds);
     if (!/^[0-9a-f-]{36}$/i.test(orderId) ||
@@ -284,21 +285,39 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       return res.status(503).json({ ok: false, error: "Telegram event notifications are unavailable." });
     }
     try {
-      const [orderSnap, queueSnap] = await Promise.all([
-        db.collection("orders").doc(orderId).get(),
-        db.collection("phoneTopupQueue").doc(orderId).get()
-      ]);
-      if (!orderSnap.exists || !queueSnap.exists) {
-        return res.status(404).json({ ok: false, error: "طلب ياهلان غير موجود." });
-      }
-      const order = orderSnap.data();
-      const queue = queueSnap.data();
-      if (order.status !== "processing" || order.executionChannel !== PROVIDER ||
-          order.serviceId !== SERVICE_ID || queue.status !== "queued" ||
-          queue.startedAt || queue.claimToken ||
-          Number(queue.diamonds) !== needed || Number(order.quantity) !== needed) {
-        return res.status(409).json({ ok: false, error: "حالة الطلب لا تسمح بتنبيه نقص الرصيد." });
-      }
+      const orderRef = db.collection("orders").doc(orderId);
+      const queueRef = db.collection("phoneTopupQueue").doc(orderId);
+      const order = await db.runTransaction(async tx => {
+        const [orderSnap, queueSnap] = await Promise.all([tx.get(orderRef), tx.get(queueRef)]);
+        if (!orderSnap.exists || !queueSnap.exists) throw new Error("طلب ياهلان غير موجود.");
+        const orderData = orderSnap.data();
+        const queue = queueSnap.data();
+        const queuedUnclaimed = queue.status === "queued" && !queue.startedAt &&
+          !queue.claimToken && !claimToken;
+        const claimedButNotStarted = queue.status === "claimed" && !queue.startedAt &&
+          claimToken && queue.claimToken === claimToken;
+        if (orderData.status !== "processing" || orderData.executionChannel !== PROVIDER ||
+            orderData.serviceId !== SERVICE_ID || Number(queue.diamonds) !== needed ||
+            Number(orderData.quantity) !== needed || (!queuedUnclaimed && !claimedButNotStarted)) {
+          throw new Error("حالة الطلب لا تسمح بتنبيه نقص الرصيد.");
+        }
+        // If balance dropped after the worker claimed but before /start, release only
+        // that exact unstarted claim so the queued order can be retried on the next poll.
+        if (claimedButNotStarted) {
+          tx.update(queueRef, {
+            status: "queued",
+            claimToken: admin.firestore.FieldValue.delete(),
+            claimedAt: admin.firestore.FieldValue.delete(),
+            leaseUntil: admin.firestore.FieldValue.delete(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          tx.update(orderRef, {
+            phoneExecutionStatus: "queued",
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+        }
+        return orderData;
+      });
       const safe = value => typeof escapeHtml === "function"
         ? escapeHtml(String(value))
         : String(value).replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[char]);
@@ -314,7 +333,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       return res.status(200).json({ ok: true, notificationSent: notificationSent !== false });
     } catch (err) {
       console.warn("Yaahlan insufficient merchant balance alert failed:", err.code || err.message);
-      return res.status(503).json({ ok: false, error: "تعذر إرسال تنبيه نقص رصيد ياهلان." });
+      return res.status(503).json({ ok: false, error: String(err.message || "تعذر إرسال تنبيه نقص رصيد ياهلان.").slice(0, 180) });
     }
   });
 

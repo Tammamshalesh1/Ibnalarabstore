@@ -189,7 +189,7 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer, requireStoreAdmin } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer, requireStoreAdmin, sendEventNotification } = deps;
 
   const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
   const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -408,6 +408,53 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       }
     });
   }
+
+  app.post("/api/phone-agent/orders/:orderId/merchant-balance-low", requireAgent, async (req, res) => {
+    const orderId = String(req.params?.orderId || "");
+    const currentBalance = Number(req.body?.currentBalance);
+    const requiredBalance = Number(req.body?.requiredBalance);
+    if (!/^[0-9a-f-]{36}$/i.test(orderId) ||
+        !Number.isSafeInteger(currentBalance) || currentBalance < 0 ||
+        !Number.isSafeInteger(requiredBalance) || requiredBalance < 1000 || requiredBalance > 1000000000 ||
+        currentBalance >= requiredBalance) {
+      return res.status(400).json({ ok: false, error: "بيانات تنبيه رصيد التاجر غير صالحة." });
+    }
+    if (typeof sendEventNotification !== "function") {
+      return res.status(503).json({ ok: false, error: "إشعارات الإدارة غير مهيأة." });
+    }
+    try {
+      const [queueSnap, orderSnap] = await Promise.all([
+        db.collection("phoneTopupQueue").doc(orderId).get(),
+        db.collection("orders").doc(orderId).get()
+      ]);
+      if (!queueSnap.exists || !orderSnap.exists) {
+        return res.status(404).json({ ok: false, error: "الطلب غير موجود." });
+      }
+      const queue = queueSnap.data();
+      const order = orderSnap.data();
+      if (queue.serviceId !== SERVICE_ID || Number(queue.diamonds) !== requiredBalance ||
+          order.serviceId !== SERVICE_ID || order.executionChannel !== PROVIDER ||
+          order.status !== "processing" || !["queued", "claimed"].includes(queue.status)) {
+        return res.status(409).json({ ok: false, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." });
+      }
+      const shortage = requiredBalance - currentBalance;
+      const displayId = Number(order.displayId);
+      const format = value => value.toLocaleString("en-US");
+      const message = [
+        "🚨 <b>تنبيه عاجل: رصيد الماسات غير كافٍ</b>",
+        "رقم الطلب: <b>" + format(Number.isFinite(displayId) ? displayId : 0) + "</b>",
+        "الرصيد الحالي المؤكد: <b>" + format(currentBalance) + "</b> ماسة",
+        "الرصيد المطلوب: <b>" + format(requiredBalance) + "</b> ماسة",
+        "المطلوب إعادة شحنه على الأقل: <b>" + format(shortage) + "</b> ماسة",
+        "الطلب معلّق بأمان، وسيعاود الوكيل فحص الرصيد تلقائياً حتى يصبح كافياً."
+      ].join("\n");
+      const notified = await sendEventNotification("yaahlan-phone-low-balance_" + orderId, message);
+      return res.status(200).json({ ok: true, notified: Boolean(notified), shortage });
+    } catch (error) {
+      console.error("Yaahlan low-balance notification failed:", error.code || error.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر إرسال تنبيه نقص رصيد التاجر." });
+    }
+  });
 
   app.post("/api/phone-agent/ui-understanding", requireAgent, async (req, res) => {
     const apiKey = String(process.env.GEMINI_API_KEY || "");

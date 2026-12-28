@@ -310,7 +310,7 @@ test("balance alert cannot release a claim after the transfer has started", asyn
     queue: { status: "claimed", diamonds: 10000, claimToken: "active-claim", startedAt: "started" },
     sendEventNotification: async () => { notified++; return true; }
   }, { orderId, claimToken: "active-claim", neededDiamonds: 10000, availableDiamonds: 500 });
-  assert.equal(response.statusCode, 503);
+  assert.equal(response.statusCode, 409);
   assert.equal(notified, 0);
   assert.equal(response.records.phoneTopupQueue.status, "claimed");
 });

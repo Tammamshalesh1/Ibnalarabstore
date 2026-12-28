@@ -101,6 +101,7 @@ object LearningDataBackup {
             context.contentResolver.openInputStream(source)?.use { input ->
                 encrypted.outputStream().buffered().use { output -> input.copyTo(output) }
             } ?: throw IllegalStateException("تعذر قراءة ملف النسخة الاحتياطية.")
+            require(encrypted.length() <= MAX_TOTAL_BYTES + 64L * 1024L * 1024L) { "حجم ملف النسخة يتجاوز الحد الآمن." }
             decryptFile(encrypted, zipFile, passphrase)
             val manifest: JSONObject
             val stagedFiles = mutableListOf<Pair<File, String>>()
@@ -122,6 +123,9 @@ object LearningDataBackup {
                     }
                     val entry = zip.getEntry(entryName) ?: throw IllegalArgumentException("ملف فيديو مفقود من النسخة.")
                     val expectedLength = item.getLong("length")
+                    require(item.getString("sha256").matches(Regex("^[a-f0-9]{64}$")) && item.optString("originalPath").isNotBlank()) {
+                        "بيانات التحقق من الفيديو غير صالحة."
+                    }
                     require(expectedLength in 1..MAX_TOTAL_BYTES) { "حجم ملف غير صالح." }
                     total += expectedLength
                     require(total <= MAX_TOTAL_BYTES) { "حجم النسخة يتجاوز الحد الآمن (2 غيغابايت)." }
@@ -258,12 +262,14 @@ object LearningDataBackup {
     private fun decryptFile(input: File, output: File, passphrase: CharArray) {
         input.inputStream().buffered().use { raw ->
             val magic = ByteArray(MAGIC.length)
-            require(raw.read(magic) == magic.size && String(magic, Charsets.US_ASCII) == MAGIC) {
+            readFully(raw, magic)
+            require(String(magic, Charsets.US_ASCII) == MAGIC) {
                 "الملف ليس نسخة احتياطية صالحة من وسيط ياهلا."
             }
             val salt = ByteArray(16)
             val iv = ByteArray(12)
-            require(raw.read(salt) == salt.size && raw.read(iv) == iv.size) { "ملف النسخة تالف أو غير مكتمل." }
+            readFully(raw, salt)
+            readFully(raw, iv)
             val cipher = cipher(Cipher.DECRYPT_MODE, passphrase, salt, iv)
             try {
                 CipherInputStream(raw, cipher).use { decrypted ->
@@ -273,6 +279,15 @@ object LearningDataBackup {
                 output.delete()
                 throw IllegalArgumentException("كلمة المرور غير صحيحة أو ملف النسخة تالف.", error)
             }
+        }
+    }
+
+    private fun readFully(input: java.io.InputStream, target: ByteArray) {
+        var offset = 0
+        while (offset < target.size) {
+            val count = input.read(target, offset, target.size - offset)
+            if (count < 0) throw IllegalArgumentException("ملف النسخة تالف أو غير مكتمل.")
+            offset += count
         }
     }
 

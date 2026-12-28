@@ -256,7 +256,7 @@ test("insufficient merchant balance alert notifies admin once without claiming t
   assert.equal(second.statusCode, 200);
   assert.equal(second.body.notificationSent, false);
   assert.equal(events.length, 2);
-  assert.equal(events[0].eventId, "yaahlan-phone-balance-" + orderId);
+  assert.equal(events[0].eventId, "yaahlan-phone-insufficient-balance-" + orderId);
   assert.match(events[0].message, /1060/);
   assert.match(events[0].message, /10000/);
   assert.match(events[0].message, /الطلب ما زال معلّقاً/);

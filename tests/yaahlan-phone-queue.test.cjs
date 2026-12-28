@@ -117,6 +117,57 @@ test("read route scans past stale rows so they do not hide later valid work", as
   assert.equal(reads.length, 41);
 });
 
+async function callAcknowledgeRoute({ order, queue }, orderId) {
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
+  const routes = new Map();
+  const app = {
+    get() {},
+    post(path, ...handlers) { routes.set("POST " + path, handlers); }
+  };
+  const records = { orders: order, phoneTopupQueue: queue };
+  const db = {
+    collection(name) {
+      return { doc(id) { return { collectionName: name, id }; } };
+    },
+    async runTransaction(work) {
+      const tx = {
+        async get(ref) {
+          const value = records[ref.collectionName];
+          return value ? { exists: true, data: () => value } : { exists: false };
+        },
+        update(ref, patch) {
+          Object.assign(records[ref.collectionName], patch);
+        }
+      };
+      return work(tx);
+    }
+  };
+  registerYaahlanPhoneAgentRoutes(app, {
+    db,
+    admin: { firestore: { FieldValue: { serverTimestamp: () => "server-time" } } },
+    planOrderSettlement() {},
+    istanbulDayKey() {},
+    sendPushToUser() {},
+    requireStoreCustomer() {}
+  });
+  const [middleware, handler] = routes.get("POST /api/phone-agent/orders/:orderId/acknowledge");
+  const response = {
+    headers: {},
+    setHeader(key, value) { this.headers[key] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; return this; }
+  };
+  const request = {
+    headers: { authorization: "Bearer test-token-that-is-long-enough-for-validation" },
+    params: { orderId },
+    body: {}
+  };
+  await new Promise((resolve, reject) =>
+    middleware(request, response, () => Promise.resolve(handler(request, response)).then(resolve, reject))
+  );
+  return { response, records };
+}
+
 async function callBalanceAlertRoute({ order, queue, sendEventNotification }, body) {
   process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
   const routes = new Map();
@@ -158,6 +209,31 @@ async function callBalanceAlertRoute({ order, queue, sendEventNotification }, bo
   );
   return response;
 }
+
+test("queue acknowledgement is idempotent and keeps the customer order queued for execution", async () => {
+  const orderId = "123e4567-e89b-42d3-a456-426614174000";
+  const order = { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID };
+  const queue = { status: "queued", diamonds: 10000 };
+  const first = await callAcknowledgeRoute({ order, queue }, orderId);
+  assert.equal(first.response.statusCode, 200);
+  assert.equal(first.response.body.acknowledged, true);
+  assert.equal(first.records.queue.status, "queued");
+  assert.equal(first.records.queue.acknowledgedAt, "server-time");
+  assert.equal(first.records.orders.phoneExecutionStatus, "acknowledged");
+  const second = await callAcknowledgeRoute(first.records, orderId);
+  assert.equal(second.response.statusCode, 200);
+  assert.equal(second.response.body.alreadyAcknowledged, true);
+  assert.equal(second.records.queue.status, "queued");
+});
+
+test("queue acknowledgement refuses a claimed order", async () => {
+  const orderId = "123e4567-e89b-42d3-a456-426614174000";
+  const result = await callAcknowledgeRoute({
+    order: { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID },
+    queue: { status: "claimed", diamonds: 10000 }
+  }, orderId);
+  assert.equal(result.response.statusCode, 409);
+});
 
 test("insufficient merchant balance alert notifies admin once without claiming the order", async () => {
   const orderId = "123e4567-e89b-42d3-a456-426614174000";

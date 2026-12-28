@@ -232,6 +232,9 @@ object VideoLearningArchive {
                         retriever.setDataSource(file.absolutePath)
                         val durationMs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
                         val recordedActions = item.optJSONArray("recordedActions") ?: JSONArray()
+                        val recordedActionTimes = (0 until recordedActions.length())
+                            .mapNotNull { recordedActions.optJSONObject(it)?.optLong("atMs", -1L) }
+                            .filter { it >= 0L }
 
                         // Prioritize frames at recorded tap times, then fill gaps with a light
                         // two-second sampling cadence. This ties each learned tap to nearby UI.
@@ -271,7 +274,9 @@ object VideoLearningArchive {
                                 // Arabic/English OCR and visible tap-circle detection both run
                                 // locally on the decoded frame; no raw frame or OCR text is uploaded.
                                 ocrResult = LocalArabicOcr.recognizeDetailed(context, bitmap)
-                                visualTaps = TouchIndicatorDetector.detect(bitmap)
+                                visualTaps = if (recordedActionTimes.any {
+                                    kotlin.math.abs(it - timeMs) <= 500L
+                                }) TouchIndicatorDetector.detect(bitmap) else emptyList()
                             } finally { bitmap.recycle() }
                             val safeLabels = LocalUiLearningStore.extractSafeLabels(ocrResult.text).distinct()
                             val safeWordBoxes = JSONArray()

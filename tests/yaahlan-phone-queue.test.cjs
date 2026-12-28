@@ -116,3 +116,33 @@ test("read route scans past stale rows so they do not hide later valid work", as
   assert.deepEqual(response.body.items.map(item => item.orderId), ["valid-after-stale"]);
   assert.equal(reads.length, 41);
 });
+
+test("cloud UI reasoning endpoint is disabled for the local-only phone agent", async () => {
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
+  const routes = new Map();
+  const app = {
+    get() {},
+    post(path, ...handlers) { routes.set("POST " + path, handlers); }
+  };
+  registerYaahlanPhoneAgentRoutes(app, {
+    db: {}, admin: {}, planOrderSettlement() {}, istanbulDayKey() {},
+    sendPushToUser() {}, requireStoreCustomer() {}
+  });
+  const handlers = routes.get("POST /api/phone-agent/ui-understanding");
+  assert.equal(handlers.length, 2);
+  const [middleware, handler] = handlers;
+  const response = {
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+    setHeader() {}
+  };
+  const request = {
+    headers: { authorization: "Bearer test-token-that-is-long-enough-for-validation" },
+    body: { packageName: "com.immomo.biz.yaahlan", screenshotBase64: "c2NyZWVuc2hvdA==" }
+  };
+  await new Promise((resolve, reject) => {
+    middleware(request, response, () => Promise.resolve(handler(request, response)).then(resolve, reject));
+  });
+  assert.equal(response.statusCode, 410);
+  assert.match(response.body.error, /Cloud UI reasoning is disabled/i);
+});

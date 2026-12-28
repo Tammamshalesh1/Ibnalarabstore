@@ -19,7 +19,11 @@ object VideoLearningArchive {
     private const val PREFS = "yaahlan_video_learning_archive"
     private const val KEY_RECORDS = "records"
     private val lock = Any()
-    private val safeActionLabels = setOf("أنا", "محفظتي", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي")
+    private val safeActionLabels = setOf(
+        "أنا", "محفظتي", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
+        "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي",
+        "الألعاب", "ألعاب", "القائمة", "المجموعات", "الدردشات", "المحادثات", "المحفظة"
+    )
 
     internal fun correlateActionsWithFrames(
         recordedActions: JSONArray,
@@ -43,24 +47,48 @@ object VideoLearningArchive {
                     (0 until labels.length()).map { labels.optString(it) }
                 } ?: emptyList<String>()))
             val touchPoints = linkedFrame.optJSONArray("touchPoints") ?: JSONArray()
-            val bestPoint = (0 until touchPoints.length())
+            val actionLeft = action.optDouble("left", Double.NaN)
+            val actionTop = action.optDouble("top", Double.NaN)
+            val actionRight = action.optDouble("right", Double.NaN)
+            val actionBottom = action.optDouble("bottom", Double.NaN)
+            val pointsInsideClickedView = (0 until touchPoints.length())
                 .mapNotNull { touchPoints.optJSONObject(it) }
-                .maxByOrNull { it.optDouble("confidence", 0.0) }
-            if (bestPoint != null && kotlin.math.abs(linkedFrame.optLong("atMs") - actionAt) <= 650L) {
+                .filter { point ->
+                    val x = point.optDouble("x", Double.NaN)
+                    val y = point.optDouble("y", Double.NaN)
+                    x.isFinite() && y.isFinite() &&
+                        actionLeft.isFinite() && actionTop.isFinite() &&
+                        actionRight.isFinite() && actionBottom.isFinite() &&
+                        x >= actionLeft - 0.035 && x <= actionRight + 0.035 &&
+                        y >= actionTop - 0.035 && y <= actionBottom + 0.035
+                }
+            val bestPoint = pointsInsideClickedView.maxByOrNull { it.optDouble("confidence", 0.0) }
+            if (bestPoint != null && bestPoint.optDouble("confidence", 0.0) >= 0.20 &&
+                kotlin.math.abs(linkedFrame.optLong("atMs") - actionAt) <= 650L
+            ) {
                 step.put("visualTap", JSONObject(bestPoint.toString()))
                 step.put("visualTapFrameAtMs", linkedFrame.optLong("atMs"))
             }
             val safeWordBoxes = linkedFrame.optJSONArray("safeWordBoxes") ?: JSONArray()
-            val actionX = action.optDouble("x", Double.NaN)
-            val actionY = action.optDouble("y", Double.NaN)
+            val tapX = step.optJSONObject("visualTap")?.optDouble("x")
+                ?: action.optDouble("x", Double.NaN)
+            val tapY = step.optJSONObject("visualTap")?.optDouble("y")
+                ?: action.optDouble("y", Double.NaN)
             val nearbyWord = (0 until safeWordBoxes.length())
                 .mapNotNull { safeWordBoxes.optJSONObject(it) }
                 .minByOrNull { box ->
-                    val dx = box.optDouble("x", 2.0) - actionX
-                    val dy = box.optDouble("y", 2.0) - actionY
+                    val dx = box.optDouble("x", 2.0) - tapX
+                    val dy = box.optDouble("y", 2.0) - tapY
                     dx * dx + dy * dy
                 }
-            if (nearbyWord != null) step.put("nearbySafeWord", JSONObject(nearbyWord.toString()))
+            if (nearbyWord != null) {
+                step.put("nearbySafeWord", JSONObject(nearbyWord.toString()))
+                val dx = nearbyWord.optDouble("x", 2.0) - tapX
+                val dy = nearbyWord.optDouble("y", 2.0) - tapY
+                if (action.optString("label") == "tap" && dx * dx + dy * dy <= 0.06 * 0.06 &&
+                    nearbyWord.optString("label") in safeActionLabels
+                ) step.getJSONObject("action").put("label", nearbyWord.optString("label"))
+            }
             learnedSteps.put(step)
         }
         return learnedSteps
@@ -137,15 +165,36 @@ object VideoLearningArchive {
             for (stepIndex in 0 until steps.length()) {
                 val action = steps.optJSONObject(stepIndex)?.optJSONObject("action") ?: continue
                 if (action.optString("label") != targetLabel || action.optString("screenKey") != screenKey) continue
-                val left = action.optDouble("left", Double.NaN).toFloat()
-                val top = action.optDouble("top", Double.NaN).toFloat()
-                val right = action.optDouble("right", Double.NaN).toFloat()
-                val bottom = action.optDouble("bottom", Double.NaN).toFloat()
-                if (!left.isFinite() || !top.isFinite() || !right.isFinite() || !bottom.isFinite() ||
-                    left < 0f || top < 0f || right > 1f || bottom > 1f ||
-                    right - left < 0.005f || bottom - top < 0.005f
+                val visualTap = steps.optJSONObject(stepIndex)?.optJSONObject("visualTap")
+                val confidence = visualTap?.optDouble("confidence", 0.0) ?: 0.0
+                val tapX = visualTap?.optDouble("x", Double.NaN) ?: Double.NaN
+                val tapY = visualTap?.optDouble("y", Double.NaN) ?: Double.NaN
+                val tapRadius = visualTap?.optDouble("radius", Double.NaN) ?: Double.NaN
+                val screenWidth = action.optDouble("screenWidth", 0.0)
+                val screenHeight = action.optDouble("screenHeight", 0.0)
+                val bounds = if (confidence >= 0.20 && tapX.isFinite() && tapY.isFinite() &&
+                    tapRadius.isFinite() && screenWidth > 0.0 && screenHeight > 0.0
+                ) {
+                    val minSide = minOf(screenWidth, screenHeight)
+                    val radiusX = (tapRadius * minSide / screenWidth).coerceIn(0.004, 0.08)
+                    val radiusY = (tapRadius * minSide / screenHeight).coerceIn(0.004, 0.08)
+                    RectF(
+                        (tapX - radiusX).toFloat(), (tapY - radiusY).toFloat(),
+                        (tapX + radiusX).toFloat(), (tapY + radiusY).toFloat()
+                    )
+                } else {
+                    val left = action.optDouble("left", Double.NaN).toFloat()
+                    val top = action.optDouble("top", Double.NaN).toFloat()
+                    val right = action.optDouble("right", Double.NaN).toFloat()
+                    val bottom = action.optDouble("bottom", Double.NaN).toFloat()
+                    RectF(left, top, right, bottom)
+                }
+                if (!bounds.left.isFinite() || !bounds.top.isFinite() ||
+                    !bounds.right.isFinite() || !bounds.bottom.isFinite() ||
+                    bounds.left < 0f || bounds.top < 0f || bounds.right > 1f || bounds.bottom > 1f ||
+                    bounds.width() < 0.005f || bounds.height() < 0.005f
                 ) continue
-                candidates.add(RectF(left, top, right, bottom))
+                candidates.add(bounds)
             }
         }
         if (candidates.size < 2) return null

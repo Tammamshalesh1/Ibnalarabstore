@@ -39,19 +39,19 @@ object HistoryEvidenceMatcher {
         diamonds: Long,
         expectedTimestamp: String
     ): Int? {
-        val expected = normalizeText(normalizeDigits(expectedTimestamp))
         val parts = expectedTimestamp.trim().split(Regex("[ T,]+"))
-        val expectedDate = parts.firstOrNull().orEmpty()
-        val expectedTime = parts.lastOrNull().orEmpty()
-        if (expected.isBlank() || expectedDate.isBlank() || expectedTime.isBlank()) return null
-        val date = normalizeText(normalizeDigits(expectedDate))
-        val time = normalizeText(normalizeDigits(expectedTime))
+        val expectedDate = normalizeDigits(parts.firstOrNull().orEmpty())
+        val expectedTime = normalizeDigits(parts.lastOrNull().orEmpty())
+        if (expectedDate.isBlank() || expectedTime.isBlank()) return null
+        val exactTimestamp = Regex(
+            Regex.escape(expectedDate) + "[ T,]+" + Regex.escape(expectedTime),
+            RegexOption.IGNORE_CASE
+        )
         return groups.indexOfFirst { group ->
             if (!containsExactId(group, targetUserId) || !containsAmount(group, targetUserId, diamonds)) {
                 false
             } else {
-                val row = normalizeText(normalizeDigits(group.joinToString(" ")))
-                row.contains(expected) || (row.contains(date) && row.contains(time))
+                exactTimestamp.containsMatchIn(normalizeDigits(group.joinToString(" ")))
             }
         }.takeIf { it >= 0 }
     }

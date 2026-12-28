@@ -46,7 +46,7 @@ object YaahlanUiBridge {
         val packageName = root.packageName?.toString()
         val screenWidth = service.resources.displayMetrics.widthPixels
         val screenHeight = service.resources.displayMetrics.heightPixels
-        try { collect(root, texts, fields, elements, historyGroups, 0, screenWidth, screenHeight) }
+        try { collect(root, texts, fields, elements, historyGroups, 0, screenWidth, screenHeight, intArrayOf(0)) }
         finally { root.recycle() }
         // OCR text is volatile, local-only and accepted only while fresh and while Yaahlan
         // remains the active package. It augments accessibility; it never fabricates fields.
@@ -119,9 +119,10 @@ object YaahlanUiBridge {
         historyGroups: MutableList<List<String>>,
         depth: Int,
         screenWidth: Int,
-        screenHeight: Int
+        screenHeight: Int,
+        visitedNodes: IntArray
     ): List<String> {
-        if (depth > MAX_DEPTH || texts.size > MAX_NODES) return emptyList()
+        if (depth > MAX_DEPTH || visitedNodes[0]++ >= MAX_NODES) return emptyList()
         val text = node.text?.toString()?.trim().orEmpty()
         val hint = if (android.os.Build.VERSION.SDK_INT >= 26)
             node.hintText?.toString()?.trim().orEmpty() else ""
@@ -145,7 +146,7 @@ object YaahlanUiBridge {
             val child = node.getChild(i) ?: continue
             try {
                 subtreeTexts.addAll(collect(
-                    child, texts, fields, elements, historyGroups, depth + 1, screenWidth, screenHeight
+                    child, texts, fields, elements, historyGroups, depth + 1, screenWidth, screenHeight, visitedNodes
                 ))
             } finally {
                 child.recycle()

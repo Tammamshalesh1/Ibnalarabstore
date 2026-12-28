@@ -59,6 +59,29 @@ object HistoryEvidenceMatcher {
     fun shouldCaptureRowContainer(isCandidate: Boolean, nestedCandidateCount: Int): Boolean =
         isCandidate && nestedCandidateCount == 0
 
+    fun isNearLearnedHistoryRegion(
+        left: Int, top: Int, right: Int, bottom: Int,
+        screenWidth: Int, screenHeight: Int, region: org.json.JSONObject
+    ): Boolean {
+        if (screenWidth <= 0 || screenHeight <= 0 || right <= left || bottom <= top) return false
+        val learnedLeft = region.optDouble("left", Double.NaN)
+        val learnedTop = region.optDouble("top", Double.NaN)
+        val learnedRight = region.optDouble("right", Double.NaN)
+        val learnedBottom = region.optDouble("bottom", Double.NaN)
+        if (!learnedLeft.isFinite() || !learnedTop.isFinite() ||
+            !learnedRight.isFinite() || !learnedBottom.isFinite() ||
+            learnedLeft !in 0.0..1.0 || learnedTop !in 0.0..1.0 ||
+            learnedRight !in 0.0..1.0 || learnedBottom !in 0.0..1.0 ||
+            learnedRight <= learnedLeft || learnedBottom <= learnedTop
+        ) return false
+        val centerX = (left + right) / 2.0 / screenWidth
+        val centerY = (top + bottom) / 2.0 / screenHeight
+        val learnedCenterX = (learnedLeft + learnedRight) / 2.0
+        val learnedCenterY = (learnedTop + learnedBottom) / 2.0
+        return kotlin.math.abs(centerX - learnedCenterX) <= 0.22 &&
+            kotlin.math.abs(centerY - learnedCenterY) <= 0.18
+    }
+
     fun isSafeProofCrop(width: Int, height: Int, screenWidth: Int, screenHeight: Int): Boolean {
         if (width < 2 || height < 2 || screenWidth <= 0 || screenHeight <= 0) return false
         val cropArea = width.toLong() * height.toLong()

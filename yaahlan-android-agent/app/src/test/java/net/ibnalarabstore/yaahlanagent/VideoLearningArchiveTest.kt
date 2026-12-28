@@ -1,0 +1,40 @@
+package net.ibnalarabstore.yaahlanagent
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VideoLearningArchiveTest {
+    @Test
+    fun correlatesEveryTapWithItsNearestLocallyAnalyzedFrame() {
+        val actions = JSONArray()
+            .put(JSONObject().put("label", "tap").put("atMs", 1_000L).put("x", 0.42).put("y", 0.61))
+            .put(JSONObject().put("label", "أنا").put("atMs", 4_500L).put("x", 0.15).put("y", 0.92))
+        val frames = listOf(
+            JSONObject().put("atMs", 900L).put("labels", JSONArray().put("أنا")),
+            JSONObject().put("atMs", 4_800L).put("labels", JSONArray().put("محفظتي"))
+        )
+
+        val steps = VideoLearningArchive.correlateActionsWithFrames(actions, frames)
+
+        assertEquals(2, steps.length())
+        assertEquals(900L, steps.getJSONObject(0).getLong("frameAtMs"))
+        assertEquals(0.42, steps.getJSONObject(0).getJSONObject("action").getDouble("x"), 0.0001)
+        assertEquals("أنا", steps.getJSONObject(0).getJSONArray("visibleSafeLabels").getString(0))
+        assertEquals(4_800L, steps.getJSONObject(1).getLong("frameAtMs"))
+        assertEquals(0.92, steps.getJSONObject(1).getJSONObject("action").getDouble("y"), 0.0001)
+    }
+
+    @Test
+    fun keepsRepeatedTapsAndReturnsEmptyWhenThereAreNoFrames() {
+        val actions = JSONArray()
+            .put(JSONObject().put("label", "tap").put("atMs", 1_000L))
+            .put(JSONObject().put("label", "tap").put("atMs", 1_100L))
+
+        assertEquals(0, VideoLearningArchive.correlateActionsWithFrames(actions, emptyList()).length())
+        val frames = listOf(JSONObject().put("atMs", 1_050L).put("labels", JSONArray()))
+        assertEquals(2, VideoLearningArchive.correlateActionsWithFrames(actions, frames).length())
+    }
+}

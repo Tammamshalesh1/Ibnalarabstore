@@ -143,6 +143,7 @@ object YaahlanUiBridge {
 
         val subtreeTexts = (if (node.isVisibleToUser) ownTexts else emptyList()).toMutableList()
         for (i in 0 until node.childCount) {
+            if (visitedNodes[0] >= MAX_NODES) break
             val child = node.getChild(i) ?: continue
             try {
                 subtreeTexts.addAll(collect(

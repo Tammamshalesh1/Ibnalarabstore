@@ -51,8 +51,8 @@ object TouchIndicatorDetector {
         val step = max(3, minSide / 120)
         val candidates = mutableListOf<VisualTapPoint>()
         val angleCount = 16
-        for (y in 16 until height - 16 step step) {
-            for (x in 16 until width - 16 step step) {
+        for (y in 24 until height - 24 step step) {
+            for (x in 24 until width - 24 step step) {
                 for (radius in radii) {
                     var ringSum = 0f
                     var outerSum = 0f

@@ -2,6 +2,7 @@ package net.ibnalarabstore.yaahlanagent
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.graphics.Rect
 import android.graphics.Path
 import android.graphics.RectF
@@ -42,8 +43,18 @@ object YaahlanUiBridge {
         val elements = mutableListOf<AgentUiElement>()
         val packageName = root.packageName?.toString()
         try { collect(root, texts, fields, elements, 0) } finally { root.recycle() }
-        val balance = parseBalance(texts)
-        val normalizedTexts = texts.map(::normalizeArabicLabel)
+        // OCR text is volatile, local-only and accepted only while fresh and while Yaahlan
+        // remains the active package. It augments accessibility; it never fabricates fields.
+        if (packageName == PACKAGE &&
+            YaahlanAccessibilityService.latestOcrCapturedAt > 0L &&
+            SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestOcrCapturedAt in 0..6_000L
+        ) {
+            texts.addAll(YaahlanAccessibilityService.latestOcrText
+                .split(Regex("[\\r\\n]+")).filter { it.isNotBlank() })
+        }
+        val allTexts = texts.distinct()
+        val balance = parseBalance(allTexts)
+        val normalizedTexts = allTexts.map(::normalizeArabicLabel)
         val ready = packageName == PACKAGE &&
             normalizedTexts.any { it.contains("معرفالتحويل") } &&
             normalizedTexts.any { it.contains("عددالماسات") } &&
@@ -51,7 +62,7 @@ object YaahlanUiBridge {
             normalizedTexts.any { it == "تحويل" || it.startsWith("تحويل") } &&
             normalizedTexts.any { it.contains("رصيدحسابالتاجر") } &&
             fields.size == 2 && balance != null
-        return AgentUiSnapshot(packageName, texts, fields, balance, ready, elements)
+        return AgentUiSnapshot(packageName, allTexts, fields, balance, ready, elements)
     }
 
     fun matchesLabel(candidate: String, label: String): Boolean =

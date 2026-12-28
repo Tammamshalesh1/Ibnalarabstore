@@ -22,7 +22,11 @@ object HybridUiUnderstanding {
         }
 
         fun has(vararg options: String) = labels.any { candidate ->
-            options.any { YaahlanUiBridge.matchesLabel(candidate, it) }
+            val parts = candidate.split(Regex("[\\s|,،;:]+")).filter { it.isNotBlank() }
+            options.any { option ->
+                YaahlanUiBridge.matchesLabel(candidate, option) ||
+                    parts.any { YaahlanUiBridge.matchesLabel(it, option) }
+            }
         }
 
         val profileTabVisible = has("أنا", "انا", "ملفي", "صفحتي")

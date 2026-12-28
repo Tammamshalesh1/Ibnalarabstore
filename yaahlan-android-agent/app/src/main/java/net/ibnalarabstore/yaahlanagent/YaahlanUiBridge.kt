@@ -127,7 +127,7 @@ object YaahlanUiBridge {
             node.hintText?.toString()?.trim().orEmpty() else ""
         val description = listOf(node.contentDescription?.toString()?.trim().orEmpty(), hint)
             .filter { it.isNotEmpty() }.joinToString(" ")
-        val ownTexts = listOf(text, description).filter { it.isNotEmpty() && it != text || it.isNotEmpty() }
+        val ownTexts = listOf(text, description).filter { it.isNotEmpty() }
             .distinct()
         texts.addAll(ownTexts)
         if (node.className?.toString() == "android.widget.EditText") fields.add(text)

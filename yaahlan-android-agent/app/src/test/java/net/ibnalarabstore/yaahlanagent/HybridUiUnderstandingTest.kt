@@ -99,4 +99,32 @@ class HybridUiUnderstandingTest {
         assertTrue(YaahlanUiBridge.matchesLabel("مُعَرِّف التحويل", "معرف التحويل"))
         assertFalse(YaahlanUiBridge.matchesLabel("المساعد", "مساعدتي"))
     }
+    @Test
+    fun suggestsProfileNavigationOnlyWhenExactTabIsClickable() {
+        val result = HybridUiUnderstanding.local(snapshot(
+            listOf("أنا", "الألعاب"),
+            elements = listOf(
+                AgentUiElement("أنا", "", "android.widget.Button", true, true, 10, 20, 110, 80)
+            )
+        ))
+
+        assertEquals("home", result.screen)
+        assertEquals("open_profile", result.suggestedAction)
+        assertEquals("أنا", result.targetLabel)
+        assertTrue(result.confidence >= 0.92)
+    }
+
+    @Test
+    fun doesNotSuggestProfileNavigationWhenTabIsNotEnabled() {
+        val result = HybridUiUnderstanding.local(snapshot(
+            listOf("أنا", "الألعاب"),
+            elements = listOf(
+                AgentUiElement("أنا", "", "android.widget.Button", true, false, 10, 20, 110, 80)
+            )
+        ))
+
+        assertEquals("none", result.suggestedAction)
+        assertEquals("", result.targetLabel)
+    }
+
 }

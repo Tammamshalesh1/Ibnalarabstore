@@ -319,7 +319,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         if (depth > MAX_TREE_DEPTH || visitedNodes[0]++ >= MAX_TREE_NODES) return emptyList()
         val ownTexts = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
             .map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        val subtreeTexts = ownTexts.toMutableList()
+        val subtreeTexts = (if (node.isVisibleToUser) ownTexts else emptyList()).toMutableList()
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
             try {

@@ -3899,7 +3899,7 @@ const createYaahlanPhoneOrder = createYaahlanPhoneOrderHandler({
   db, admin, pricingCorePromise, decimalMathPromise, planWalletReservation,
   convertWalletCurrencyAmount, sendEventNotification, escapeHtml
 });
-registerYaahlanPhoneAgentRoutes(app, { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer });
+registerYaahlanPhoneAgentRoutes(app, { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer, sendEventNotification, escapeHtml });
 
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));
 startAlayhamOrderReconciliation();

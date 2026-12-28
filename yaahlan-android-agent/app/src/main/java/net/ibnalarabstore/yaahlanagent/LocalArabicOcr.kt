@@ -70,7 +70,7 @@ object LocalArabicOcr {
         }
     }
 
-    private fun parseWords(hocr: String): List<LocalOcrWord> {
+    internal fun parseWords(hocr: String): List<LocalOcrWord> {
         val pattern = Regex(
             """<span[^>]*class=['"]ocrx_word['"][^>]*title=['"]bbox\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+);\s*x_wconf\s+(\d+)['"][^>]*>(.*?)</span>""",
             setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)

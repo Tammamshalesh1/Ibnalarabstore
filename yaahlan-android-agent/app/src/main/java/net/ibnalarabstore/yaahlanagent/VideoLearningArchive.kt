@@ -55,7 +55,7 @@ object VideoLearningArchive {
         // components into adjacent word boxes. Keep whitespace-tolerant patterns,
         // but never concatenate arbitrary text from different visual rows.
         val amount = Regex("[-−]\\s*[0-9٠-٩۰-۹]{1,12}")
-        val recipient = Regex("""(?i)ID\\s*[:：]?\\s*[0-9٠-٩۰-۹]{4,20}""")
+        val recipient = Regex("""(?i)ID\s*[:：]?\s*[0-9٠-٩۰-۹]{4,20}""")
         val date = Regex("[0-9٠-٩۰-۹]{4}\\s*[-/.]\\s*[0-9٠-٩۰-۹]{1,2}\\s*[-/.]\\s*[0-9٠-٩۰-۹]{1,2}")
         val time = Regex("[0-9٠-٩۰-۹]{1,2}\\s*:\\s*[0-9٠-٩۰-۹]{2}\\s*:\\s*[0-9٠-٩۰-۹]{2}")
         data class HistoryPair(val first: List<LocalOcrWord>, val second: List<LocalOcrWord>)

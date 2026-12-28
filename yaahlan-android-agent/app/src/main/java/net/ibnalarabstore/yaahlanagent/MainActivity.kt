@@ -269,7 +269,8 @@ class MainActivity : Activity() {
         pageIntro("إعدادات Android اللازمة ليعمل الوكيل في الخلفية ويتفاعل مع واجهة Yaahlan. كل صلاحية تُفعّل بموافقتك من إعدادات النظام.")
         permissionsSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
         pageContainer.addView(permissionsSummary)
-        pageInfo("يطلب الوكيل فقط الأذونات اللازمة لوظيفته: الإشعارات، وإمكانية الوصول إلى واجهة ياهلا، وإذن تسجيل الشاشة عند بدء التسجيل، وإعدادات البطارية وبيانات الخلفية. لا يحتاج إلى الموقع أو الرسائل أو سجل المكالمات أو جهات الاتصال أو الكاميرا أو الميكروفون أو صلاحيات إدارة الملفات الشاملة.")
+        pageInfo("يطلب الوكيل فقط الأذونات اللازمة لوظيفته: الإشعارات، وإمكانية الوصول إلى واجهة ياهلا، وإذن تسجيل الشاشة عند بدء التسجيل، وإعدادات البطارية وبيانات الخلفية. لا يحتاج إلى الموقع أو الرسائل أو سجل المكالمات أو جهات الاتصال أو الكاميرا أو الميكروفون أو صلاحيات إدارة الملفات الشاملة. يُطلب إذن تثبيت الحزم فقط عند رغبتك باستخدام التحديث الداخلي للتطبيق.")
+        pageButton("السماح بتثبيت تحديثات الوكيل من هذا المصدر") { openInstallPermissionSettings() }
         pageButton("طلب إذن الإشعارات") { requestNotificationPermissionFromSettings() }
         pageButton("إذن إمكانية الوصول — للتحكم بواجهة ياهلا") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         pageButton("السماح بالعمل دون تحسين البطارية") { requestBatteryExemption() }
@@ -428,7 +429,7 @@ class MainActivity : Activity() {
                 setDescription("جارٍ تنزيل تحديث ابن العرب ستور")
                 setMimeType("application/vnd.android.package-archive")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, updateApkFileName)
+                setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, updateApkFileName)
                 setAllowedOverMetered(true)
                 setAllowedOverRoaming(false)
             }
@@ -554,6 +555,20 @@ class MainActivity : Activity() {
         return "استثناء تحسين البطارية: ${if (batteryAllowed) "مسموح" else "غير ممنوح"}\n$dataText"
     }
 
+    private fun openInstallPermissionSettings() {
+        if (android.os.Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) {
+            status.text = "إذن تثبيت تحديثات الوكيل ممنوح بالفعل أو غير مطلوب."
+            refreshStatus()
+            return
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+                .setData(Uri.parse("package:$packageName")))
+        } catch (error: Exception) {
+            status.text = "تعذر فتح إعداد تثبيت تحديثات الوكيل: " + (error.message ?: "غير متاح")
+            openAppSystemSettings()
+        }
+    }
     private fun requestBatteryExemption() {
         if (android.os.Build.VERSION.SDK_INT < 23 ||
             getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)

@@ -200,4 +200,23 @@ class HistoryEvidenceMatcherTest {
         )
     }
 
+    @Test
+    fun acceptsNativeYaahlanHistoryRowInLiveRecentMatcher() {
+        val nativeTimestamp = "2026-12-24 22:07:58"
+        val parser = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
+            isLenient = false
+            timeZone = TimeZone.getDefault()
+        }
+        val nativeReference = parser.parse(nativeTimestamp)!!.time
+        val nativeRow = listOf(
+            listOf("-909", "ID:110784160", nativeTimestamp)
+        )
+        assertEquals(
+            nativeTimestamp,
+            HistoryEvidenceMatcher.findRecentTimestamp(
+                nativeRow, "110784160", 909L, nativeReference
+            )
+        )
+    }
+
 }

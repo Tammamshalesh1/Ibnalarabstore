@@ -142,23 +142,34 @@ object VideoLearningArchive {
     }
 
     internal fun selectVideoFrameTimes(
+        priorityOcrFrameTimes: Collection<Long>,
         ocrFrameTimes: Collection<Long>,
         visualFrameTimes: Collection<Long>,
         maxFrames: Int = 120
     ): List<Long> {
         if (maxFrames <= 0) return emptyList()
-        val ocr = ocrFrameTimes.distinct().sorted().take(maxFrames)
-        val remaining = maxFrames - ocr.size
-        if (remaining <= 0) return ocr
-        val visualOnly = visualFrameTimes.distinct().filterNot { it in ocr.toSet() }.sorted()
-        if (visualOnly.size <= remaining) return (ocr + visualOnly).distinct()
-        if (remaining == 1) return (ocr + visualOnly.first()).distinct()
-        val spread = (0 until remaining).map { index ->
-            val sourceIndex = index.toLong() * (visualOnly.size - 1).toLong() /
-                (remaining - 1).toLong()
-            visualOnly[sourceIndex.toInt()]
+        fun spread(source: Collection<Long>, limit: Int): List<Long> {
+            val sorted = source.distinct().sorted()
+            if (limit <= 0 || sorted.isEmpty()) return emptyList()
+            if (sorted.size <= limit) return sorted
+            if (limit == 1) return listOf(sorted.last())
+            return (0 until limit).map { index ->
+                val sourceIndex = index.toLong() * (sorted.size - 1).toLong() /
+                    (limit - 1).toLong()
+                sorted[sourceIndex.toInt()]
+            }
         }
-        return (ocr + spread).distinct().take(maxFrames)
+        val priority = spread(priorityOcrFrameTimes, maxFrames)
+        var remaining = maxFrames - priority.size
+        if (remaining <= 0) return priority
+        val selected = priority.toMutableList()
+        val context = spread(ocrFrameTimes.filterNot { it in selected }, remaining)
+        selected.addAll(context)
+        remaining = maxFrames - selected.size
+        if (remaining > 0) {
+            selected.addAll(spread(visualFrameTimes.filterNot { it in selected }, remaining))
+        }
+        return selected.distinct().take(maxFrames)
     }
 
     internal fun correlateVisualTapsWithoutActions(snapshots: List<JSONObject>): JSONArray {
@@ -520,11 +531,13 @@ object VideoLearningArchive {
                         // Lightweight visual sampling surrounds each click to catch the
                         // short-lived Android Show Taps circle even between OCR frames.
                         val ocrFrameTimes = sortedSetOf<Long>()
+                        val priorityOcrFrameTimes = sortedSetOf<Long>()
                         val visualFrameTimes = sortedSetOf<Long>()
                         for (actionIndex in 0 until recordedActions.length()) {
                             val atMs = recordedActions.optJSONObject(actionIndex)?.optLong("atMs", -1L) ?: -1L
                             if (atMs !in 0..durationMs) continue
                             ocrFrameTimes.add(atMs)
+                            priorityOcrFrameTimes.add(atMs)
                             for (offset in listOf(-125L, 0L, 200L)) {
                                 val sampleAt = atMs + offset
                                 if (sampleAt in 0..durationMs) visualFrameTimes.add(sampleAt)
@@ -537,7 +550,9 @@ object VideoLearningArchive {
                             // Imported clips have no click metadata: reserve distributed OCR
                             // samples so history rows are learned alongside visible tap halos.
                             visualFrameTimes.addAll(importedVideoVisualSampleTimes(durationMs))
-                            ocrFrameTimes.addAll(importedVideoOcrSampleTimes(durationMs))
+                            val importedOcrTimes = importedVideoOcrSampleTimes(durationMs)
+                            ocrFrameTimes.addAll(importedOcrTimes)
+                            priorityOcrFrameTimes.addAll(importedOcrTimes)
                         } else {
                             var baseTime = 0L
                             while (baseTime <= durationMs && ocrFrameTimes.size < 120) {
@@ -547,7 +562,9 @@ object VideoLearningArchive {
                         }
                         // Never let dense visual-tap samples consume the entire frame budget:
                         // OCR frames come first, then visual-only frames are spread across the clip.
-                        val frameTimes = selectVideoFrameTimes(ocrFrameTimes, visualFrameTimes)
+                        val frameTimes = selectVideoFrameTimes(
+                            priorityOcrFrameTimes, ocrFrameTimes, visualFrameTimes
+                        )
 
                         var sampled = 0
                         var learned = 0

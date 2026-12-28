@@ -1,0 +1,37 @@
+version: 2.1
+
+jobs:
+  yaahlan-pricing-tests:
+    docker:
+      - image: cimg/node:24.0
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Install Java for Firebase emulators
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y openjdk-17-jre-headless
+      - run:
+          name: Install project dependencies
+          command: npm install --no-audit --no-fund
+      - run:
+          name: Install Firebase CLI
+          command: sudo npm install --global firebase-tools
+      - run:
+          name: Syntax and security checks
+          command: npm run check
+      - run:
+          name: Catalog and Yaahlan service tests
+          command: npm run test:catalog
+      - run:
+          name: Exact decimal pricing tests
+          command: npm run test:exact-decimals
+      - run:
+          name: Auth and Firestore emulator integration tests
+          command: npm run test:integration
+
+workflows:
+  yaahlan-pricing-validation:
+    jobs:
+      - yaahlan-pricing-tests

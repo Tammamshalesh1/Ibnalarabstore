@@ -196,20 +196,19 @@ object PhoneAgentApi {
         token: String,
         orderId: String,
         neededDiamonds: Long,
-        availableDiamonds: Long
+        availableDiamonds: Long,
+        claimToken: String? = null
     ): JSONObject {
         require(orderId.isNotBlank() && neededDiamonds in 1_000L..1_000_000_000L &&
             availableDiamonds in 0 until neededDiamonds) {
             "بيانات تنبيه نقص رصيد التاجر غير صالحة."
         }
-        return postAgentJson(
-            token,
-            "/api/phone-agent/balance-alert",
-            JSONObject()
-                .put("orderId", orderId)
-                .put("neededDiamonds", neededDiamonds)
-                .put("availableDiamonds", availableDiamonds)
-        )
+        val payload = JSONObject()
+            .put("orderId", orderId)
+            .put("neededDiamonds", neededDiamonds)
+            .put("availableDiamonds", availableDiamonds)
+        if (!claimToken.isNullOrBlank()) payload.put("claimToken", claimToken)
+        return postAgentJson(token, "/api/phone-agent/balance-alert", payload)
     }
 
     fun claimOrder(token: String, orderId: String): JSONObject =

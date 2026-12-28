@@ -52,6 +52,14 @@ object LearningDataBackup {
             val root = File(context.filesDir, "learning-videos")
             val videos = if (root.isDirectory) root.walkTopDown().filter { it.isFile && !it.name.endsWith(".part") }.toList() else emptyList()
             require(videos.size <= MAX_ENTRIES) { "عدد ملفات التدريب يتجاوز الحد الآمن للنسخ." }
+            val exportedPaths = videos.map { it.absolutePath }.toSet()
+            val archiveRecords = JSONArray(videoPrefs.getString("records", "[]") ?: "[]")
+            for (i in 0 until archiveRecords.length()) {
+                val recordedPath = archiveRecords.getJSONObject(i).optString("file")
+                require(recordedPath in exportedPaths) {
+                    "يوجد سجل فيديو يشير إلى ملف مفقود؛ أوقفنا النسخ حتى لا نفقد جزءاً من سجل التدريب."
+                }
+            }
             val files = JSONArray()
             ZipOutputStream(BufferedOutputStream(FileOutputStream(tempZip))).use { zip ->
                 for ((index, file) in videos.withIndex()) {
@@ -217,7 +225,7 @@ object LearningDataBackup {
             when (item.getString("type")) {
                 "string" -> {
                     var value = item.getString("value")
-                    if (key == "last_file") value = paths[value] ?: value
+                    if (key == "last_file") value = if (value.isBlank()) "" else paths[value] ?: ""
                     if (key == "records" && prefsName == PREF_VIDEO) value = remapVideoRecords(value, paths)
                     editor.putString(key, value)
                 }
@@ -240,7 +248,8 @@ object LearningDataBackup {
         for (i in 0 until records.length()) {
             val item = records.getJSONObject(i)
             val old = item.optString("file")
-            paths[old]?.let { item.put("file", it) }
+            require(paths.containsKey(old)) { "سجل فيديو في النسخة لا يملك ملفاً مطابقاً." }
+            item.put("file", paths.getValue(old))
         }
         return records.toString()
     }

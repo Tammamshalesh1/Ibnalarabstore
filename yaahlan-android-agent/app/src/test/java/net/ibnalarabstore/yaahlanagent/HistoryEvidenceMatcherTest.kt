@@ -219,4 +219,27 @@ class HistoryEvidenceMatcherTest {
         )
     }
 
+    @Test
+    fun acceptsFullWidthCompactHistoryRowAsProofCrop() {
+        assertTrue(
+            HistoryEvidenceMatcher.isSafeProofCrop(
+                width = 1536, height = 110, screenWidth = 1536, screenHeight = 441
+            )
+        )
+    }
+
+    @Test
+    fun rejectsFullWidthTallOrBroadProofCrop() {
+        assertTrue(
+            !HistoryEvidenceMatcher.isSafeProofCrop(
+                width = 1536, height = 300, screenWidth = 1536, screenHeight = 441
+            )
+        )
+        assertTrue(
+            !HistoryEvidenceMatcher.isSafeProofCrop(
+                width = 100, height = 100, screenWidth = 0, screenHeight = 441
+            )
+        )
+    }
+
 }

@@ -510,21 +510,14 @@ object PhoneOrderExecutionCoordinator {
         transferStartedAt: Long
     ): String? {
         if (snapshot.packageName != PACKAGE) return null
-        // Exclude the EditText containing the search query; the ID must be present in a result row.
-        val recordTexts = snapshot.elements
-            .filterNot { it.className.contains("EditText", ignoreCase = true) }
-            .flatMap { listOf(it.text, it.description) }
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        val idIndex = recordTexts.indexOfFirst { containsExactHistoryId(it, order.targetUserId) }
-        if (idIndex < 0) return null
-
-        val rowWindow = recordTexts.drop((idIndex - 3).coerceAtLeast(0)).take(12)
-        val joined = normalizeDateDigits(rowWindow.joinToString(" "))
-        val timestamp = historyDateTimePattern.find(joined)?.value ?: return null
-        if (!isRecentHistoryTimestamp(timestamp, transferStartedAt)) return null
-        if (!historyAmountMatches(rowWindow, order)) return null
-        return timestamp
+        // The three fields must be descendants of the same compact row-like container.
+        // A screen-wide text window is deliberately not accepted as transfer evidence.
+        return HistoryEvidenceMatcher.findRecentTimestamp(
+            snapshot.historyGroups,
+            order.targetUserId,
+            order.diamonds,
+            transferStartedAt
+        )
     }
 
     private fun historyAmountMatches(

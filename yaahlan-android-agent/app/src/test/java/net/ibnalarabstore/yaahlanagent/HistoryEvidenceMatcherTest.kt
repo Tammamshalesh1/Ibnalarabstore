@@ -120,4 +120,12 @@ class HistoryEvidenceMatcherTest {
             )
         )
     }
+    @Test
+    fun rejectsParentContainerWhenNestedHistoryRowsWereFound() {
+        assertTrue(!HistoryEvidenceMatcher.shouldCaptureRowContainer(true, 2))
+        assertTrue(!HistoryEvidenceMatcher.shouldCaptureRowContainer(true, 1))
+        assertTrue(HistoryEvidenceMatcher.shouldCaptureRowContainer(true, 0))
+        assertTrue(!HistoryEvidenceMatcher.shouldCaptureRowContainer(false, 0))
+    }
+
 }

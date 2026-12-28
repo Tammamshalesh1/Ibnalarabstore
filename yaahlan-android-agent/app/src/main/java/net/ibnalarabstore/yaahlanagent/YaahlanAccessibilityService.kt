@@ -332,7 +332,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
-        if (node.childCount > 0 && subtreeTexts.size >= 2 &&
+        if (node.isVisibleToUser && node.childCount > 0 && subtreeTexts.size >= 2 &&
             HistoryEvidenceMatcher.isCandidateRowContainer(
                 node.className?.toString().orEmpty(),
                 bounds.left, bounds.top, bounds.right, bounds.bottom,

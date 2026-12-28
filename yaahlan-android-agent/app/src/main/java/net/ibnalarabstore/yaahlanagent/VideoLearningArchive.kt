@@ -27,14 +27,15 @@ object VideoLearningArchive {
 
     internal fun importedVideoVisualSampleTimes(durationMs: Long): List<Long> {
         if (durationMs <= 0L) return emptyList()
-        val times = mutableListOf<Long>()
-        var visualTime = 0L
-        while (visualTime <= durationMs && times.size < 120) {
-            times.add(visualTime)
-            visualTime += 450L
-        }
-        if (times.size < 120 && times.lastOrNull() != durationMs) times.add(durationMs)
-        return times
+        // Keep roughly 450 ms spacing for ordinary clips. For longer clips, spread
+        // the same 120-frame budget across the full duration instead of silently
+        // abandoning the tail after the first 54 seconds.
+        val intervalsAt450Ms = (durationMs - 1L) / 450L + 1L
+        val sampleCount = (intervalsAt450Ms + 1L).coerceAtMost(120L).toInt()
+        val intervals = (sampleCount - 1).coerceAtLeast(1)
+        return (0..intervals).map { index ->
+            durationMs * index.toLong() / intervals.toLong()
+        }.distinct()
     }
 
     internal fun correlateVisualTapsWithoutActions(snapshots: List<JSONObject>): JSONArray {

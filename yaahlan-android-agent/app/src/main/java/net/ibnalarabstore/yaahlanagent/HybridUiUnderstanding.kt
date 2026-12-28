@@ -11,9 +11,10 @@ data class UiUnderstandingResult(
 object HybridUiUnderstanding {
     private const val YAAHLAN_PACKAGE = "com.immomo.biz.yaahlan"
 
-    fun local(snapshot: AgentUiSnapshot): UiUnderstandingResult {
+    fun local(snapshot: AgentUiSnapshot, extraText: String = ""): UiUnderstandingResult {
         val labels = buildList {
             addAll(snapshot.texts)
+            addAll(extraText.split(Regex("[\\r\\n]+")).filter { it.isNotBlank() })
             snapshot.elements.forEach {
                 if (it.text.isNotBlank()) add(it.text)
                 if (it.description.isNotBlank()) add(it.description)

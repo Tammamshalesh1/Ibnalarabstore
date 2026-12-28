@@ -91,7 +91,7 @@ object HistoryEvidenceMatcher {
         )
         val hasAmountLabel = texts.any { text ->
             val normalized = normalizeText(text)
-            amountLabels.any(normalized::contains)
+            amountLabels.any { label -> normalized.contains(label) }
         }
         for (raw in texts) {
             val withoutDate = dateTimePattern.replace(normalizeDigits(raw), " ")

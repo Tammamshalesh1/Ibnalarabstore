@@ -321,6 +321,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             .map { it.trim() }.filter { it.isNotBlank() }.distinct()
         val subtreeTexts = (if (node.isVisibleToUser) ownTexts else emptyList()).toMutableList()
         for (index in 0 until node.childCount) {
+            if (visitedNodes[0] >= MAX_TREE_NODES) break
             val child = node.getChild(index) ?: continue
             try {
                 subtreeTexts.addAll(collectProofRowGroups(

@@ -228,6 +228,49 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     return res.status(200).json({ ok: true, accepted: safeEntries.length });
   });
 
+  app.post("/api/phone-agent/orders/:orderId/acknowledge", requireAgent, async (req, res) => {
+    const orderId = String(req.params.orderId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(orderId)) {
+      return res.status(400).json({ ok: false, error: "Invalid order ID." });
+    }
+    const queueRef = db.collection("phoneTopupQueue").doc(orderId);
+    const orderRef = db.collection("orders").doc(orderId);
+    try {
+      const result = await db.runTransaction(async tx => {
+        const [queueSnap, orderSnap] = await Promise.all([tx.get(queueRef), tx.get(orderRef)]);
+        if (!queueSnap.exists || !orderSnap.exists) throw new Error("طلب الهاتف غير موجود.");
+        const queue = queueSnap.data();
+        const order = orderSnap.data();
+        if (["completed", "rejected"].includes(String(order.status))) {
+          tx.update(queueRef, {
+            status: order.status,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          return { acknowledged: true, alreadyTerminal: true, status: order.status };
+        }
+        if (order.status !== "processing" || order.executionChannel !== PROVIDER ||
+            order.serviceId !== SERVICE_ID || queue.status !== "queued") {
+          throw new Error("حالة الطلب لا تسمح بتأكيد استلامه في طابور الهاتف.");
+        }
+        if (!queue.acknowledgedAt) {
+          tx.update(queueRef, {
+            acknowledgedAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          tx.update(orderRef, {
+            phoneExecutionStatus: "acknowledged",
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+        }
+        return { acknowledged: true, alreadyAcknowledged: Boolean(queue.acknowledgedAt) };
+      });
+      return res.status(200).json({ ok: true, ...result });
+    } catch (err) {
+      console.warn("Yaahlan phone order acknowledgement failed:", err.code || err.message);
+      return res.status(409).json({ ok: false, error: String(err.message || "تعذر تأكيد استلام الطلب.").slice(0, 180) });
+    }
+  });
+
   app.post("/api/phone-agent/balance-alert", requireAgent, async (req, res) => {
     const orderId = String(req.body?.orderId || "");
     const needed = Number(req.body?.neededDiamonds);

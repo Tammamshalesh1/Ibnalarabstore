@@ -47,6 +47,7 @@ jobs:
       - run:
           name: Verify Android build environment
           command: |
+            cd yaahlan-android-agent
             java -version
             ./gradlew --version
       - run:

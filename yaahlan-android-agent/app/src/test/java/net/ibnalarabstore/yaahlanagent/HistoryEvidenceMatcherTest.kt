@@ -220,6 +220,13 @@ class HistoryEvidenceMatcherTest {
     }
 
     @Test
+    fun rejectsScreenshotWhenAccessibilityAndBitmapCoordinateSpacesDiffer() {
+        assertTrue(HistoryEvidenceMatcher.isScreenCoordinateSpaceCompatible(1080, 2400, 1080, 2400))
+        assertTrue(!HistoryEvidenceMatcher.isScreenCoordinateSpaceCompatible(1080, 2400, 2400, 1080))
+        assertTrue(!HistoryEvidenceMatcher.isScreenCoordinateSpaceCompatible(0, 2400, 1080, 2400))
+    }
+
+    @Test
     fun acceptsFullWidthCompactHistoryRowAsProofCrop() {
         assertTrue(
             HistoryEvidenceMatcher.isSafeProofCrop(

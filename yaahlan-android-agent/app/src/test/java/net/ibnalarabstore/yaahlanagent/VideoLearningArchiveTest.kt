@@ -14,7 +14,8 @@ class VideoLearningArchiveTest {
             .put(JSONObject().put("label", "أنا").put("atMs", 4_500L).put("x", 0.15).put("y", 0.92))
         val frames = listOf(
             JSONObject().put("atMs", 900L).put("labels", JSONArray().put("أنا"))
-                .put("touchPoints", JSONArray().put(JSONObject().put("x", 0.41).put("y", 0.62).put("confidence", 0.91))),
+                .put("touchPoints", JSONArray().put(JSONObject().put("x", 0.41).put("y", 0.62).put("confidence", 0.91).put("radius", 0.012)))
+                .put("safeWordBoxes", JSONArray().put(JSONObject().put("label", "أنا").put("x", 0.41).put("y", 0.62))),
             JSONObject().put("atMs", 4_800L).put("labels", JSONArray().put("محفظتي"))
                 .put("touchPoints", JSONArray().put(JSONObject().put("x", 0.14).put("y", 0.93).put("confidence", 0.88)))
         )
@@ -27,6 +28,7 @@ class VideoLearningArchiveTest {
         assertEquals("أنا", steps.getJSONObject(0).getJSONArray("visibleSafeLabels").getString(0))
         assertEquals(0.41, steps.getJSONObject(0).getJSONObject("visualTap").getDouble("x"), 0.0001)
         assertEquals(0.62, steps.getJSONObject(0).getJSONObject("visualTap").getDouble("y"), 0.0001)
+        assertEquals("أنا", steps.getJSONObject(0).getJSONObject("action").getString("label"))
         assertEquals(4_800L, steps.getJSONObject(1).getLong("frameAtMs"))
         assertEquals(0.92, steps.getJSONObject(1).getJSONObject("action").getDouble("y"), 0.0001)
     }

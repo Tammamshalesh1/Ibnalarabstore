@@ -5,9 +5,6 @@ import android.os.Looper
 import android.os.SystemClock
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
-import java.util.TimeZone
-import java.util.Locale
-import java.text.SimpleDateFormat
 
 data class PhoneExecutionReport(val state: String, val message: String)
 

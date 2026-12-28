@@ -179,6 +179,17 @@ class VideoLearningArchiveTest {
     }
 
     @Test
+    fun importedVideoOcrSamplingIncludesBothEndsForVeryShortClips() {
+        val oneMillisecond = VideoLearningArchive.importedVideoOcrSampleTimes(1L)
+        assertEquals(listOf(0L, 1L), oneMillisecond)
+        val oneSecond = VideoLearningArchive.importedVideoOcrSampleTimes(1_000L)
+        assertEquals(2, oneSecond.size)
+        assertEquals(0L, oneSecond.first())
+        assertEquals(1_000L, oneSecond.last())
+        assertEquals(listOf(0L), VideoLearningArchive.importedVideoOcrSampleTimes(1_000L, 1))
+    }
+
+    @Test
     fun importedVideoKeepsDistributedOcrFramesAlongsideVisualTapSamples() {
         val duration = 180_000L
         val ocr = VideoLearningArchive.importedVideoOcrSampleTimes(duration)

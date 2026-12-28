@@ -183,7 +183,7 @@ class VideoLearningArchiveTest {
         val duration = 180_000L
         val ocr = VideoLearningArchive.importedVideoOcrSampleTimes(duration)
         val visual = VideoLearningArchive.importedVideoVisualSampleTimes(duration)
-        val selected = VideoLearningArchive.selectVideoFrameTimes(ocr, visual)
+        val selected = VideoLearningArchive.selectVideoFrameTimes(ocr, ocr, visual)
 
         assertTrue(ocr.size <= 60)
         assertEquals(0L, ocr.first())
@@ -198,7 +198,8 @@ class VideoLearningArchiveTest {
     @Test
     fun ocrFramesTakePriorityWhenVideoFrameBudgetIsLimited() {
         val selected = VideoLearningArchive.selectVideoFrameTimes(
-            ocrFrameTimes = listOf(0L, 2_000L, 4_000L),
+            priorityOcrFrameTimes = listOf(0L, 2_000L, 4_000L),
+            ocrFrameTimes = (0L..20_000L step 2_000L).toList(),
             visualFrameTimes = (0L..20_000L step 100L).toList(),
             maxFrames = 5
         )
@@ -206,6 +207,23 @@ class VideoLearningArchiveTest {
         assertTrue(listOf(0L, 2_000L, 4_000L).all { it in selected })
         assertEquals(5, selected.size)
         assertTrue(selected.contains(20_000L))
+    }
+
+
+    @Test
+    fun preservesClickOcrEvidenceBeforePeriodicFramesForLongRecordings() {
+        val clicks = (0L..300_000L step 1_000L).toList()
+        val periodic = (0L..300_000L step 2_000L).toList()
+        val selected = VideoLearningArchive.selectVideoFrameTimes(
+            priorityOcrFrameTimes = clicks,
+            ocrFrameTimes = periodic,
+            visualFrameTimes = emptyList(),
+            maxFrames = 120
+        )
+
+        assertEquals(120, selected.size)
+        assertTrue(selected.first() == clicks.first())
+        assertTrue(selected.last() == clicks.last())
     }
 
 }

@@ -142,6 +142,7 @@ object YaahlanUiBridge {
         }
 
         val subtreeTexts = (if (node.isVisibleToUser) ownTexts else emptyList()).toMutableList()
+        val nestedCandidateCount = historyGroups.size
         for (i in 0 until node.childCount) {
             if (visitedNodes[0] >= MAX_NODES) break
             val child = node.getChild(i) ?: continue
@@ -155,8 +156,10 @@ object YaahlanUiBridge {
         }
         val className = node.className?.toString().orEmpty()
         if (node.isVisibleToUser && node.childCount > 0 && subtreeTexts.size >= 2 &&
-            HistoryEvidenceMatcher.isCandidateRowContainer(
+            HistoryEvidenceMatcher.shouldCaptureRowContainer(
+                HistoryEvidenceMatcher.isCandidateRowContainer(
                 className, bounds.left, bounds.top, bounds.right, bounds.bottom, screenWidth, screenHeight
+                ), historyGroups.size - nestedCandidateCount
             )
         ) {
             // Post-order insertion means the smallest matching row containers are considered first.

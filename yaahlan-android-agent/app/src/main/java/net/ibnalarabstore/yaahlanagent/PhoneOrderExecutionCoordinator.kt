@@ -36,19 +36,7 @@ object PhoneOrderExecutionCoordinator {
             onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
             if (balanceBefore < order.diamonds) {
                 onProgress("رصيد التاجر غير كافٍ؛ أرسل تنبيهاً عاجلاً للإدارة وأُبقي الطلب دون استلام أو تحويل.")
-                val alertResult = try {
-                    PhoneAgentApi.notifyInsufficientMerchantBalance(
-                        token, order.orderId, order.diamonds, balanceBefore
-                    )
-                } catch (_: Exception) {
-                    onProgress("تعذر تأكيد إرسال تنبيه Telegram؛ ستتم إعادة المحاولة بأمان في دورة المراقبة التالية.")
-                    null
-                }
-                if (alertResult?.optBoolean("notificationSent", false) == true) {
-                    onProgress("تم إرسال تنبيه نقص الرصيد إلى الإدارة؛ الطلب ما زال معلّقاً.")
-                } else if (alertResult != null) {
-                    onProgress("سبق إرسال تنبيه نقص الرصيد لهذا الطلب؛ لن يتكرر التنبيه.")
-                }
+                notifyInsufficientBalance(token, order, balanceBefore, onProgress)
                 val refreshed = refreshMerchantBalance(onProgress)
                 val refreshedBalance = refreshed?.merchantBalance
                 if (refreshed == null || refreshedBalance == null ||
@@ -135,7 +123,29 @@ object PhoneOrderExecutionCoordinator {
                 return PhoneExecutionReport("waiting", "لم تتطابق حقول المستلم والكمية مع الطلب؛ أزلت المدخلات ولم أبدأ التحويل.")
             }
 
-            onProgress("تم التحقق من هوية المستلم والكمية؛ جارٍ بدء التحويل.")
+            // Re-read the merchant balance after both fields are populated and immediately
+            // before /start or the irreversible transfer tap. Unknown balance is a hard stop.
+            val finalPreflight = inspect()
+            if (!finalPreflight.isTransferScreen ||
+                finalPreflight.fields.getOrNull(0)?.trim() != order.targetUserId ||
+                normalizeDigits(finalPreflight.fields.getOrNull(1).orEmpty()) != order.diamonds.toString()) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                return PhoneExecutionReport("waiting", "تغيرت شاشة التحويل قبل البدء؛ أزلت المدخلات ولم أضغط زر التحويل.")
+            }
+            val finalMerchantBalance = finalPreflight.merchantBalance
+            if (finalMerchantBalance == null || finalMerchantBalance < order.diamonds) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                if (finalMerchantBalance == null) {
+                    return PhoneExecutionReport("waiting", "تعذر تأكيد رصيد التاجر قبل التحويل؛ أزلت المدخلات ولم أبدأ.")
+                }
+                notifyInsufficientBalance(token, order, finalMerchantBalance, onProgress)
+                refreshMerchantBalance(onProgress)
+                return PhoneExecutionReport("waiting",
+                    "انخفض رصيد التاجر قبل بدء التحويل: المتاح $finalMerchantBalance ماسة، والمطلوب ${order.diamonds}. أزلت المدخلات وأبقيت الطلب معلّقاً.")
+            }
+            balanceBefore = finalMerchantBalance
+
+            onProgress("تم التحقق مجدداً من رصيد التاجر وهوية المستلم والكمية؛ جارٍ بدء التحويل.")
             // From this point a network timeout may hide a committed /start;
             // treat every ambiguous response as non-retryable to prevent duplicate transfers.
             started = true
@@ -218,6 +228,27 @@ object PhoneOrderExecutionCoordinator {
                     if (claimToken != null) "استُلم الطلب دون بدء التحويل؛ سيُترك القفل المؤقت ينتهي تلقائياً. $detail"
                     else "تعذر تجهيز التنفيذ؛ لم يتم استلام الطلب. $detail")
             }
+        }
+    }
+
+    private fun notifyInsufficientBalance(
+        token: String,
+        order: PendingPhoneOrder,
+        availableDiamonds: Long,
+        onProgress: (String) -> Unit
+    ) {
+        val alertResult = try {
+            PhoneAgentApi.notifyInsufficientMerchantBalance(
+                token, order.orderId, order.diamonds, availableDiamonds
+            )
+        } catch (_: Exception) {
+            onProgress("تعذر تأكيد إرسال تنبيه Telegram؛ ستتم إعادة المحاولة بأمان في دورة المراقبة التالية.")
+            null
+        }
+        if (alertResult?.optBoolean("notificationSent", false) == true) {
+            onProgress("تم إرسال تنبيه نقص الرصيد إلى الإدارة؛ الطلب ما زال معلّقاً.")
+        } else if (alertResult != null) {
+            onProgress("سبق إرسال تنبيه نقص الرصيد لهذا الطلب؛ لن يتكرر التنبيه.")
         }
     }
 

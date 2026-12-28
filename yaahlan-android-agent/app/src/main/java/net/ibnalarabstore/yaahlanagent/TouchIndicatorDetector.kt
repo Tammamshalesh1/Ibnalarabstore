@@ -24,7 +24,7 @@ data class VisualTapPoint(
 object TouchIndicatorDetector {
     fun detect(bitmap: Bitmap): List<VisualTapPoint> {
         if (bitmap.width < 32 || bitmap.height < 32) return emptyList()
-        val maxSide = 540
+        val maxSide = 480
         val scale = min(1f, maxSide.toFloat() / max(bitmap.width, bitmap.height))
         val sample = if (scale < 1f) {
             Bitmap.createScaledBitmap(
@@ -48,7 +48,7 @@ object TouchIndicatorDetector {
 
         val minSide = min(width, height)
         val radii = listOf(5, 7, 9, 12).map { (it * minSide / 480f).toInt().coerceIn(3, 14) }.distinct()
-        val step = max(2, minSide / 180)
+        val step = max(3, minSide / 120)
         val candidates = mutableListOf<VisualTapPoint>()
         val angleCount = 16
         for (y in 16 until height - 16 step step) {

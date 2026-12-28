@@ -79,7 +79,7 @@ val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
 
 tasks.configureEach {
     if (
-        name.endsWith("Release") &&
+        name.contains("Release") &&
         (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("package"))
     ) {
         dependsOn(verifyReleaseSigning)

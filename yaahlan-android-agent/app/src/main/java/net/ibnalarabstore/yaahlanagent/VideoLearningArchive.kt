@@ -37,6 +37,81 @@ object VideoLearningArchive {
         return times
     }
 
+    internal fun correlateVisualTapsWithoutActions(snapshots: List<JSONObject>): JSONArray {
+        data class TapEvidence(val frame: JSONObject, val point: JSONObject)
+        val candidates = mutableListOf<TapEvidence>()
+        for (frame in snapshots) {
+            val points = frame.optJSONArray("touchPoints") ?: continue
+            for (index in 0 until points.length()) {
+                val point = points.optJSONObject(index) ?: continue
+                val x = point.optDouble("x", Double.NaN)
+                val y = point.optDouble("y", Double.NaN)
+                val confidence = point.optDouble("confidence", 0.0)
+                if (!x.isFinite() || !y.isFinite() || x !in 0.0..1.0 || y !in 0.0..1.0 ||
+                    confidence < 0.20
+                ) continue
+                val atMs = frame.optLong("atMs", -1L)
+                if (atMs < 0L) continue
+                val duplicateIndex = candidates.indexOfFirst { existing ->
+                    val existingAt = existing.frame.optLong("atMs", -10_000L)
+                    val dx = existing.point.optDouble("x", 2.0) - x
+                    val dy = existing.point.optDouble("y", 2.0) - y
+                    kotlin.math.abs(existingAt - atMs) <= 650L && dx * dx + dy * dy <= 0.035 * 0.035
+                }
+                val evidence = TapEvidence(frame, point)
+                if (duplicateIndex < 0) candidates.add(evidence)
+                else if (confidence > candidates[duplicateIndex].point.optDouble("confidence", 0.0)) {
+                    candidates[duplicateIndex] = evidence
+                }
+            }
+        }
+
+        val learnedSteps = JSONArray()
+        for (evidence in candidates.sortedBy { it.frame.optLong("atMs") }) {
+            val frame = evidence.frame
+            val point = evidence.point
+            val atMs = frame.optLong("atMs")
+            val contextFrame = snapshots.asSequence()
+                .filter {
+                    (it.optJSONArray("labels")?.length() ?: 0) > 0 ||
+                        (it.optJSONArray("safeWordBoxes")?.length() ?: 0) > 0
+                }
+                .minByOrNull { kotlin.math.abs(it.optLong("atMs") - atMs) } ?: frame
+            val step = JSONObject()
+                .put("evidenceType", "visual_only")
+                .put("replayEligible", false)
+                .put("frameAtMs", atMs)
+                .put("contextFrameAtMs", contextFrame.optLong("atMs"))
+                .put("action", JSONObject()
+                    .put("label", "visual_tap")
+                    .put("screenKey", "")
+                    .put("atMs", atMs))
+                .put("visualTap", JSONObject(point.toString()))
+                .put("visibleSafeLabels", JSONArray(contextFrame.optJSONArray("labels")?.let { labels ->
+                    (0 until labels.length()).map { labels.optString(it) }
+                } ?: emptyList<String>()))
+            val safeWordBoxes = contextFrame.optJSONArray("safeWordBoxes") ?: JSONArray()
+            val tapX = point.optDouble("x")
+            val tapY = point.optDouble("y")
+            val nearbyWord = (0 until safeWordBoxes.length())
+                .mapNotNull { safeWordBoxes.optJSONObject(it) }
+                .minByOrNull { box ->
+                    val dx = box.optDouble("x", 2.0) - tapX
+                    val dy = box.optDouble("y", 2.0) - tapY
+                    dx * dx + dy * dy
+                }
+            if (nearbyWord != null) {
+                val dx = nearbyWord.optDouble("x", 2.0) - tapX
+                val dy = nearbyWord.optDouble("y", 2.0) - tapY
+                if (dx * dx + dy * dy <= 0.08 * 0.08 &&
+                    nearbyWord.optString("label") in safeActionLabels
+                ) step.put("nearbySafeWord", JSONObject(nearbyWord.toString()))
+            }
+            learnedSteps.put(step)
+        }
+        return learnedSteps
+    }
+
     internal fun correlateActionsWithFrames(
         recordedActions: JSONArray,
         snapshots: List<JSONObject>
@@ -413,7 +488,11 @@ object VideoLearningArchive {
                             }
                         }
 
-                        val learnedSteps = correlateActionsWithFrames(recordedActions, snapshots)
+                        val learnedSteps = if (recordedActions.length() == 0) {
+                            correlateVisualTapsWithoutActions(snapshots)
+                        } else {
+                            correlateActionsWithFrames(recordedActions, snapshots)
+                        }
                         linkedActions += learnedSteps.length()
                         updateRecord(context, id, "analyzed", sampled, learned, "", learnedSteps)
                         completed++

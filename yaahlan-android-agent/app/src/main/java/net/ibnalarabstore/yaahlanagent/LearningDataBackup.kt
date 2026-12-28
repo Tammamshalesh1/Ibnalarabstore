@@ -38,6 +38,8 @@ object LearningDataBackup {
     private const val PREF_RECORDING = "training_recording"
     private const val MAX_ENTRIES = 5_000
     private const val MAX_TOTAL_BYTES = 2L * 1024L * 1024L * 1024L
+    private const val MAX_ENCRYPTED_BYTES = MAX_TOTAL_BYTES + 64L * 1024L * 1024L
+    private const val MAX_MANIFEST_BYTES = 8L * 1024L * 1024L
     private val random = SecureRandom()
 
     fun exportToUri(context: Context, destination: Uri, passphrase: CharArray) {
@@ -92,8 +94,12 @@ object LearningDataBackup {
                         .put(PREF_VIDEO, encodePreferences(videoPrefs))
                         .put(PREF_RECORDING, encodePreferences(context.getSharedPreferences(PREF_RECORDING, Context.MODE_PRIVATE))))
                     .put("videos", files)
+                val manifestBytes = manifest.toString().toByteArray(Charsets.UTF_8)
+                require(manifestBytes.size.toLong() <= MAX_MANIFEST_BYTES) {
+                    "سجل التعلّم أكبر من الحد الآمن للنسخة الاحتياطية؛ لم يتم إنشاء ملف غير قابل للاستعادة."
+                }
                 zip.putNextEntry(ZipEntry("manifest.json"))
-                zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
+                zip.write(manifestBytes)
                 zip.closeEntry()
             }
             encryptFile(tempZip, tempEncrypted, passphrase)
@@ -119,15 +125,28 @@ object LearningDataBackup {
         var restoreStarted = false
         try {
             context.contentResolver.openInputStream(source)?.use { input ->
-                encrypted.outputStream().buffered().use { output -> input.copyTo(output) }
+                encrypted.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(128 * 1024)
+                    var copied = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        require(copied <= MAX_ENCRYPTED_BYTES - count) { "حجم ملف النسخة يتجاوز الحد الآمن." }
+                        copied += count
+                        output.write(buffer, 0, count)
+                    }
+                }
             } ?: throw IllegalStateException("تعذر قراءة ملف النسخة الاحتياطية.")
-            require(encrypted.length() <= MAX_TOTAL_BYTES + 64L * 1024L * 1024L) { "حجم ملف النسخة يتجاوز الحد الآمن." }
+            require(encrypted.length() <= MAX_ENCRYPTED_BYTES) { "حجم ملف النسخة يتجاوز الحد الآمن." }
             decryptFile(encrypted, zipFile, passphrase)
             val manifest: JSONObject
             val stagedFiles = mutableListOf<Pair<File, String>>()
             ZipFile(zipFile).use { zip ->
                 val manifestEntry = zip.getEntry("manifest.json")
                     ?: throw IllegalArgumentException("النسخة لا تحتوي ملف تعريف صالحاً.")
+                require(manifestEntry.size in 1..MAX_MANIFEST_BYTES) {
+                    "حجم ملف تعريف النسخة يتجاوز الحد الآمن."
+                }
                 val manifestText = zip.getInputStream(manifestEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }
                 manifest = JSONObject(manifestText)
                 require(manifest.optString("format") == "ibnalarab-yaahlan-learning-backup" &&

@@ -59,6 +59,19 @@ object HistoryEvidenceMatcher {
     fun shouldCaptureRowContainer(isCandidate: Boolean, nestedCandidateCount: Int): Boolean =
         isCandidate && nestedCandidateCount == 0
 
+    fun isSafeProofCrop(width: Int, height: Int, screenWidth: Int, screenHeight: Int): Boolean {
+        if (width < 2 || height < 2 || screenWidth <= 0 || screenHeight <= 0) return false
+        val cropArea = width.toLong() * height.toLong()
+        val screenArea = screenWidth.toLong() * screenHeight.toLong()
+        val fullWidthShortRow = width <= screenWidth && height <= screenHeight * 0.25f &&
+            cropArea <= screenArea * 0.25
+        return fullWidthShortRow || (
+            width <= screenWidth * 0.90f &&
+                height <= screenHeight * 0.55f &&
+                cropArea <= screenArea * 0.45
+            )
+    }
+
     fun isCandidateRowContainer(
         className: String,
         left: Int, top: Int, right: Int, bottom: Int,

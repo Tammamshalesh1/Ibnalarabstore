@@ -153,4 +153,21 @@ class HistoryEvidenceMatcherTest {
         )
     }
 
+    @Test
+    fun rejectsDateAndTimeThatAreSeparatedByOtherRowFields() {
+        val splitTimestamp = listOf(
+            listOf(
+                "معرف المستخدم: 12345",
+                "خصم الماسات: -10000",
+                "تاريخ: 2026-12-28",
+                "وقت آخر: 10:20:30"
+            )
+        )
+        assertNull(
+            HistoryEvidenceMatcher.findExactTimestampGroup(
+                splitTimestamp, "12345", 10_000L, timestamp
+            )
+        )
+    }
+
 }

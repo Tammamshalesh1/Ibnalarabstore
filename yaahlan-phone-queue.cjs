@@ -289,7 +289,11 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       const queueRef = db.collection("phoneTopupQueue").doc(orderId);
       const order = await db.runTransaction(async tx => {
         const [orderSnap, queueSnap] = await Promise.all([tx.get(orderRef), tx.get(queueRef)]);
-        if (!orderSnap.exists || !queueSnap.exists) throw new Error("طلب ياهلان غير موجود.");
+        if (!orderSnap.exists || !queueSnap.exists) {
+          const error = new Error("طلب ياهلان غير موجود.");
+          error.statusCode = 404;
+          throw error;
+        }
         const orderData = orderSnap.data();
         const queue = queueSnap.data();
         const queuedUnclaimed = queue.status === "queued" && !queue.startedAt &&
@@ -299,7 +303,9 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         if (orderData.status !== "processing" || orderData.executionChannel !== PROVIDER ||
             orderData.serviceId !== SERVICE_ID || Number(queue.diamonds) !== needed ||
             Number(orderData.quantity) !== needed || (!queuedUnclaimed && !claimedButNotStarted)) {
-          throw new Error("حالة الطلب لا تسمح بتنبيه نقص الرصيد.");
+          const error = new Error("حالة الطلب لا تسمح بتنبيه نقص الرصيد.");
+          error.statusCode = 409;
+          throw error;
         }
         // If balance dropped after the worker claimed but before /start, release only
         // that exact unstarted claim so the queued order can be retried on the next poll.
@@ -333,7 +339,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       return res.status(200).json({ ok: true, notificationSent: notificationSent !== false });
     } catch (err) {
       console.warn("Yaahlan insufficient merchant balance alert failed:", err.code || err.message);
-      return res.status(503).json({ ok: false, error: String(err.message || "تعذر إرسال تنبيه نقص رصيد ياهلان.").slice(0, 180) });
+      return res.status(Number(err.statusCode) || 503).json({ ok: false, error: String(err.message || "تعذر إرسال تنبيه نقص رصيد ياهلان.").slice(0, 180) });
     }
   });
 

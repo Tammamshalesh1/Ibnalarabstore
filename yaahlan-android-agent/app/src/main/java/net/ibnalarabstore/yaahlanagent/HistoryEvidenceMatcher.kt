@@ -56,6 +56,23 @@ object HistoryEvidenceMatcher {
         }.takeIf { it >= 0 }
     }
 
+    fun isCandidateRowContainer(
+        className: String,
+        left: Int, top: Int, right: Int, bottom: Int,
+        screenWidth: Int, screenHeight: Int
+    ): Boolean {
+        val type = className.substringAfterLast('.')
+        val supported = type.endsWith("LinearLayout") || type.endsWith("RelativeLayout") ||
+            type.endsWith("FrameLayout") || type.endsWith("ConstraintLayout") ||
+            type.endsWith("TableRow") || type.contains("RecyclerView")
+        val width = right - left
+        val height = bottom - top
+        return supported && screenWidth > 0 && screenHeight > 0 &&
+            width >= screenWidth * 0.45f &&
+            height >= 12 && height <= screenHeight * 0.35f &&
+            left >= 0 && top >= 0 && right <= screenWidth && bottom <= screenHeight
+    }
+
     fun containsExactId(texts: List<String>, targetUserId: String): Boolean {
         val id = normalizeDigits(targetUserId).trim()
         if (id.isBlank()) return false

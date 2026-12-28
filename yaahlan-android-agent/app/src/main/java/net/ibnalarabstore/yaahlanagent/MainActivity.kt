@@ -41,7 +41,6 @@ class MainActivity : Activity() {
     private lateinit var monitorStatus: TextView
     private lateinit var learningSummary: TextView
     private lateinit var permissionsSummary: TextView
-    private var pendingPermissionGroupLabel: String = ""
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density + 0.5f).toInt()
@@ -270,10 +269,9 @@ class MainActivity : Activity() {
         pageIntro("إعدادات Android اللازمة ليعمل الوكيل في الخلفية ويتفاعل مع واجهة Yaahlan. كل صلاحية تُفعّل بموافقتك من إعدادات النظام.")
         permissionsSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
         pageContainer.addView(permissionsSummary)
-        addPermissionControls(pageContainer)
+        pageInfo("يطلب الوكيل فقط الأذونات اللازمة لوظيفته: الإشعارات، وإمكانية الوصول إلى واجهة ياهلا، وإذن تسجيل الشاشة عند بدء التسجيل، وإعدادات البطارية وبيانات الخلفية. لا يحتاج إلى الموقع أو الرسائل أو سجل المكالمات أو جهات الاتصال أو الكاميرا أو الميكروفون أو صلاحيات إدارة الملفات الشاملة.")
         pageButton("طلب إذن الإشعارات") { requestNotificationPermissionFromSettings() }
         pageButton("إذن إمكانية الوصول — للتحكم بواجهة ياهلا") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        pageButton("السماح بالظهور فوق التطبيقات الأخرى") { openOverlayPermissionSettings() }
         pageButton("السماح بالعمل دون تحسين البطارية") { requestBatteryExemption() }
         pageButton("السماح باستخدام بيانات الخلفية") { openBackgroundDataSettings() }
         pageButton("إعدادات الخلفية والتشغيل التلقائي للهاتف") { openAppSystemSettings() }
@@ -529,143 +527,11 @@ class MainActivity : Activity() {
             "فئات الأذونات الأخرى معلنة ويمكنك طلبها يدويًا من الأزرار أدناه. قد يمنع Android منح بعض الصلاحيات المقيّدة، أو يطلب دورًا خاصًا أو موافقة من النظام."
     }
 
-    private fun addPermissionControls(root: LinearLayout) {
-        fun heading(label: String) {
-            root.addView(TextView(this).apply {
-                text = label
-                textSize = 16f
-                setPadding(0, 16, 0, 4)
-            })
-        }
-        fun permissionButton(label: String, group: String, vararg permissions: String) {
-            root.addView(Button(this).apply {
-                text = label
-                setOnClickListener { requestPermissionGroup(group, *permissions) }
-            })
-        }
-        fun settingsButton(label: String, action: String, minSdk: Int = 0, packageUri: Boolean = false) {
-            root.addView(Button(this).apply {
-                text = label
-                setOnClickListener { openSpecialPermissionSettings(action, minSdk, packageUri) }
-            })
-        }
-
-        heading("أذونات Android العادية")
-        root.addView(Button(this).apply {
-            text = "فتح معلومات التطبيق الأصلية — أذونات التطبيق"
-            setOnClickListener { openNativeAppPermissions() }
-        })
-        permissionButton("الموقع أثناء الاستخدام", "الموقع", android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)
-        permissionButton("الموقع في الخلفية — بعد منح الموقع أثناء الاستخدام", "الموقع بالخلفية", android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-        permissionButton("الملفات والصور والفيديو والصوت", "الملفات والوسائط", android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO, android.Manifest.permission.READ_MEDIA_AUDIO, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED, android.Manifest.permission.ACCESS_MEDIA_LOCATION)
-        permissionButton("الهاتف وحالة الشريحة وإجراء المكالمات", "الهاتف", android.Manifest.permission.READ_PHONE_STATE, android.Manifest.permission.READ_PHONE_NUMBERS, android.Manifest.permission.CALL_PHONE, android.Manifest.permission.ANSWER_PHONE_CALLS)
-        permissionButton("سجل المكالمات والبريد الصوتي", "سجل المكالمات", android.Manifest.permission.READ_CALL_LOG, android.Manifest.permission.WRITE_CALL_LOG, android.Manifest.permission.ADD_VOICEMAIL, android.Manifest.permission.USE_SIP)
-        permissionButton("الرسائل النصية ورسائل الوسائط SMS/MMS", "الرسائل", android.Manifest.permission.SEND_SMS, android.Manifest.permission.RECEIVE_SMS, android.Manifest.permission.READ_SMS, android.Manifest.permission.RECEIVE_MMS, android.Manifest.permission.RECEIVE_WAP_PUSH)
-        permissionButton("جهات الاتصال والحسابات", "جهات الاتصال", android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS, android.Manifest.permission.GET_ACCOUNTS)
-        permissionButton("الكاميرا", "الكاميرا", android.Manifest.permission.CAMERA)
-        permissionButton("الميكروفون وتسجيل الصوت", "الميكروفون", android.Manifest.permission.RECORD_AUDIO)
-        permissionButton("التقويم والمواعيد", "التقويم", android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR)
-        permissionButton("الأجهزة القريبة والبلوتوث وWi-Fi", "الأجهزة القريبة", android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_ADVERTISE, android.Manifest.permission.NEARBY_WIFI_DEVICES, android.Manifest.permission.UWB_RANGING)
-        permissionButton("النشاط البدني ومستشعرات الجسم", "النشاط والمستشعرات", android.Manifest.permission.ACTIVITY_RECOGNITION, android.Manifest.permission.BODY_SENSORS)
-        permissionButton("مستشعرات الجسم في الخلفية", "مستشعرات الخلفية", android.Manifest.permission.BODY_SENSORS_BACKGROUND)
-
-        heading("أذونات الوصول الخاص في إعدادات Android")
-        root.addView(TextView(this).apply {
-            text = "هذه الصلاحيات تفتح صفحات نظام منفصلة عن صفحة أذونات التطبيق العادية. وقد تبقى بعض الصلاحيات الحساسة مثل SMS وسجل المكالمات أو بعض صلاحيات الخلفية محظورة بقرار من Android أو الشركة المصنّعة."
-            textSize = 13f
-            setPadding(0, 0, 0, 8)
-        })
-        settingsButton("الوصول إلى كل الملفات", Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, 30, true)
-        settingsButton("السماح بإدارة الوسائط", Settings.ACTION_REQUEST_MANAGE_MEDIA, 31)
-        settingsButton("تعديل إعدادات النظام", Settings.ACTION_MANAGE_WRITE_SETTINGS, 23, true)
-        settingsButton("جدولة المنبهات الدقيقة", Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, 31, true)
-        settingsButton("الوصول إلى وضع عدم الإزعاج", Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, 23)
-        settingsButton("الوصول إلى إحصاءات استخدام التطبيقات", Settings.ACTION_USAGE_ACCESS_SETTINGS, 21)
-        settingsButton("السماح بتثبيت تطبيقات من هذا المصدر", Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, 26, true)
-        settingsButton("السماح بإشعارات ملء الشاشة", Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, 34, true)
-    }
-
-    private fun isPermissionAvailable(permission: String): Boolean {
-        val sdk = android.os.Build.VERSION.SDK_INT
-        return when (permission) {
-            android.Manifest.permission.ACCESS_BACKGROUND_LOCATION -> sdk >= 29
-            android.Manifest.permission.READ_EXTERNAL_STORAGE -> sdk <= 32
-            android.Manifest.permission.WRITE_EXTERNAL_STORAGE -> sdk <= 28
-            android.Manifest.permission.ACCESS_MEDIA_LOCATION -> sdk >= 29
-            android.Manifest.permission.READ_MEDIA_IMAGES,
-            android.Manifest.permission.READ_MEDIA_VIDEO,
-            android.Manifest.permission.READ_MEDIA_AUDIO -> sdk >= 33
-            android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED -> sdk >= 34
-            android.Manifest.permission.READ_PHONE_NUMBERS,
-            android.Manifest.permission.ANSWER_PHONE_CALLS -> sdk >= 26
-            android.Manifest.permission.BLUETOOTH_SCAN,
-            android.Manifest.permission.BLUETOOTH_CONNECT,
-            android.Manifest.permission.BLUETOOTH_ADVERTISE,
-            android.Manifest.permission.UWB_RANGING -> sdk >= 31
-            android.Manifest.permission.NEARBY_WIFI_DEVICES,
-            android.Manifest.permission.BODY_SENSORS_BACKGROUND -> sdk >= 33
-            android.Manifest.permission.ACTIVITY_RECOGNITION -> sdk >= 29
-            android.Manifest.permission.POST_NOTIFICATIONS -> sdk >= 33
-            else -> true
-        }
-    }
-
-    private fun requestPermissionGroup(label: String, vararg permissions: String) {
-        if (label == "الموقع بالخلفية" && android.os.Build.VERSION.SDK_INT >= 29 &&
-            checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
-        ) {
-            status.text = "امنح الموقع أثناء الاستخدام أولًا، ثم اطلب إذن الموقع في الخلفية بشكل منفصل."
-            return
-        }
-        if (label == "مستشعرات الخلفية" && android.os.Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            status.text = "امنح إذن مستشعرات الجسم أولًا، ثم اطلب إذن الخلفية بشكل منفصل."
-            return
-        }
-        val available = permissions.filter { isPermissionAvailable(it) }
-        val missing = available.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isEmpty()) {
-            status.text = "أذونات فئة $label ممنوحة بالفعل أو غير مطلوبة على إصدار Android هذا."
-            refreshStatus()
-            return
-        }
-        pendingPermissionGroupLabel = label
-        try {
-            requestPermissions(missing.toTypedArray(), REQUEST_PERMISSION_GROUP)
-        } catch (error: SecurityException) {
-            status.text = "رفض Android طلب فئة $label بسبب قيد نظامي: ${error.message ?: "صلاحية مقيّدة"}"
-        }
-    }
-
-    private fun openNativeAppPermissions() {
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-            data = Uri.parse("package:$packageName")
-        }
-        startActivity(intent)
-    }
-
-    private fun openSpecialPermissionSettings(action: String, minSdk: Int, packageUri: Boolean) {
-        if (android.os.Build.VERSION.SDK_INT < minSdk) {
-            status.text = "هذا الإعداد غير متاح على إصدار Android الموجود في الهاتف."
-            return
-        }
-        val intent = Intent(action)
-        if (packageUri) intent.data = Uri.parse("package:$packageName")
-        try {
-            startActivity(intent)
-        } catch (error: Exception) {
-            status.text = "لم يستطع Android فتح صفحة هذا الإذن على هذا الجهاز: ${error.message ?: "غير متاح"}"
-            runCatching { openNativeAppPermissions() }
-        }
-    }
-
     private fun requestNotificationPermissionFromSettings() {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_PERMISSION_DASHBOARD)
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATION_SETTINGS)
         } else if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
             startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
@@ -685,22 +551,7 @@ class MainActivity : Activity() {
             ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED -> "توفير البيانات مفعّل؛ راجع السماح غير المقيّد للتطبيق"
             else -> "حالة بيانات الخلفية غير معروفة"
         }
-        val overlayAllowed = android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
-        return "الظهور فوق التطبيقات الأخرى: ${if (overlayAllowed) "مسموح" else "غير ممنوح"}\nاستثناء تحسين البطارية: ${if (batteryAllowed) "مسموح" else "غير ممنوح"}\n$dataText"
-    }
-
-    private fun openOverlayPermissionSettings() {
-        if (android.os.Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)) {
-            status.text = "إذن الظهور فوق التطبيقات الأخرى مسموح بالفعل أو غير مطلوب على هذا الإصدار."
-            refreshStatus()
-            return
-        }
-        try {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-                .setData(Uri.parse("package:$packageName")))
-        } catch (_: Exception) {
-            openAppSystemSettings()
-        }
+        return "استثناء تحسين البطارية: ${if (batteryAllowed) "مسموح" else "غير ممنوح"}\n$dataText"
     }
 
     private fun requestBatteryExemption() {
@@ -982,22 +833,18 @@ class MainActivity : Activity() {
         if (requestCode == REQUEST_NOTIFICATIONS) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
                 startQueueMonitoringService()
-            } else {
+            } else if (::status.isInitialized) {
                 status.text = "لم تُمنح صلاحية الإشعارات؛ لم تبدأ المراقبة حتى لا تعمل دون إشعار واضح."
             }
-        } else if (requestCode == REQUEST_PERMISSION_DASHBOARD) {
-            status.text = if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                "تم منح إذن الإشعارات."
-            } else {
-                "لم يتم منح إذن الإشعارات؛ يمكنك تغييره لاحقًا من إعدادات Android."
+        } else if (requestCode == REQUEST_NOTIFICATION_SETTINGS) {
+            if (::status.isInitialized) {
+                status.text = if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                    "تم منح إذن الإشعارات."
+                } else {
+                    "لم يتم منح إذن الإشعارات؛ يمكنك تغييره لاحقاً من إعدادات Android."
+                }
+                refreshStatus()
             }
-            refreshStatus()
-        } else if (requestCode == REQUEST_PERMISSION_GROUP) {
-            val granted = grantResults.count { it == PackageManager.PERMISSION_GRANTED }
-            val denied = grantResults.size - granted
-            status.text = "نتيجة طلب فئة ${pendingPermissionGroupLabel}: مُنح $granted، ورُفض أو قُيّد $denied. يمكنك تغيير الأذونات المتاحة من معلومات التطبيق في Android."
-            pendingPermissionGroupLabel = ""
-            refreshStatus()
         }
     }
 
@@ -1062,8 +909,7 @@ class MainActivity : Activity() {
         private const val REQUEST_SCREEN_CAPTURE = 8802
         private const val REQUEST_TRAINING_RECORD = 8803
         private const val REQUEST_TRAINING_IMPORT = 8804
-        private const val REQUEST_PERMISSION_DASHBOARD = 8803
-        private const val REQUEST_PERMISSION_GROUP = 8804
+        private const val REQUEST_NOTIFICATION_SETTINGS = 8805
     }
 }
 

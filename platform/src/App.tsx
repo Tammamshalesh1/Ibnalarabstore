@@ -17,7 +17,7 @@ import {
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number>; customMarkupPercent?: number; customServiceMarkupPercents?: Record<string, number> };
 
 
-type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; minQuantity?: number; maxQuantity?: number; pricingMode?: string; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean; pricePending?: boolean; supplierPriceReady?: boolean };
+type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; minQuantity?: number; maxQuantity?: number; pricingMode?: string; quantityTiers?: Array<{ minQuantity: number; maxQuantity: number; unitPrice: string }>; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean; pricePending?: boolean; supplierPriceReady?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; supplierProductId?: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; serviceFee?: number; amount: number; currency: string; serviceAmount?: number; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; executionChannel?: string; phoneExecutionStatus?: string; phoneExecutionDetail?: string; phoneCustomerReply?: string; phoneProofAvailable?: boolean; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; supplierReply?: string[]; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; receiptImageDataUrl?: string; walletDepositRate?: { usdFrom: number; usdToTry: number; sypFrom: number; sypToTry: number }; status: string; createdAt?: any };
@@ -444,6 +444,13 @@ const istanbulDayKey = (date = new Date()) => {
 };
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
+const formatExactMoney = (value: string, currency: string) => {
+  const match = /^(-?)(\\d+)(?:\\.(\\d+))?$/.exec(String(value ?? "").trim());
+  if (!match) return money(Number(value) || 0, currency);
+  const integer = BigInt(match[2]).toLocaleString("ar");
+  const fraction = (match[3] || "").replace(/0+$/, "").replace(/\\d/g, digit => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);
+  return (match[1] || "") + integer + (fraction ? "." + fraction : "") + " " + currency;
+};
 const walletDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date).replace(",", "") : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const walletTransactionTitle = (t: WalletTransaction) => t.type === "payment" ? "Payment ID : " + (t.displayId ?? t.relatedRequestId ?? t.id.slice(0, 8)) : t.type === "admin_credit" ? (t.displayId ? "قيد " + t.displayId : "قيد إضافة رصيد") : t.type === "purchase" ? (t.serviceName || t.description || "عملية شحن") : (t.description || "حركة محفظة");
 const walletSignedAmount = (t: WalletTransaction) => (t.amount > 0 ? "+" : "") + unitMoney(t.amount, t.currency);
@@ -458,6 +465,8 @@ const orderDateTime = (value: any) => { try { const date = value?.toDate ? value
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
 const YAAHLAN_PHONE_SERVICE_ID = "yaahlan_diamonds_direct_v1";
 const YAAHLAN_PHONE_PROVIDER = "yaahlan_phone";
+const isQuantityPricedService = (service: Service) =>
+  service.pricingMode === "fixed_quantity_rate" || service.pricingMode === "quantity_tiers";
 const phoneExecutionStatusName: Record<string, string> = {
   queued: "بانتظار الهاتف",
   claimed: "استلم الهاتف الطلب",
@@ -1182,10 +1191,11 @@ export default function App() {
     const value = rawValue.trim();
     if (!value) return "";
     const parsed = Number(value);
-    const minimum = service.pricingMode === "fixed_quantity_rate" ? Number(service.minQuantity ?? 1000) : 1;
-    const maximum = service.pricingMode === "fixed_quantity_rate" ? Number(service.maxQuantity ?? 1000000000) : 100000000;
+    const quantityPriced = isQuantityPricedService(service);
+    const minimum = quantityPriced ? Number(service.minQuantity ?? 1000) : 1;
+    const maximum = quantityPriced ? Number(service.maxQuantity ?? 10000000) : 100000000;
     if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
-      return service.pricingMode === "fixed_quantity_rate"
+      return quantityPriced
         ? "أدخل كمية صحيحة من " + minimum.toLocaleString("ar") + " إلى " + maximum.toLocaleString("ar") + "."
         : "أدخل كمية صحيحة من 1 إلى 100000000.";
     }
@@ -1242,8 +1252,9 @@ export default function App() {
       // enter an empty, fractional, negative, or oversized value. Never pass an
       // invalid input to the strict pricing function from render.
       const previewQuantity = Number(quantityValue);
-      const maximumQuantity = service.pricingMode === "fixed_quantity_rate" ? Number(service.maxQuantity ?? 1000000000) : 100000000;
-      const minimumQuantity = service.pricingMode === "fixed_quantity_rate" ? Number(service.minQuantity ?? 1000) : 1;
+      const quantityPriced = isQuantityPricedService(service);
+      const maximumQuantity = quantityPriced ? Number(service.maxQuantity ?? 10000000) : 100000000;
+      const minimumQuantity = quantityPriced ? Number(service.minQuantity ?? 1000) : 1;
       if (!Number.isSafeInteger(previewQuantity) || previewQuantity < minimumQuantity || previewQuantity > maximumQuantity) {
         return fallbackTotal;
       }
@@ -1272,6 +1283,24 @@ export default function App() {
     } catch {
       // Invalid product data must not crash the storefront.
       return fallbackTotal;
+    }
+  };
+
+  const getOrderPreviewPricing = (service: Service, quantityValue: string, amountValue: string) => {
+    try {
+      const rawService = services.find(item => item.id === service.id) || service;
+      if (service.allowCustomAmount) {
+        const amount = Number(amountValue);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return null;
+        return calculateOrderPricing({ service: rawService, profile, serviceId: service.id, quantity: 1, requestedAmount: amount });
+      }
+      const previewQuantity = Number(quantityValue);
+      const minimum = isQuantityPricedService(service) ? Number(service.minQuantity ?? 1000) : 1;
+      const maximum = isQuantityPricedService(service) ? Number(service.maxQuantity ?? 10000000) : 100000000;
+      if (!Number.isSafeInteger(previewQuantity) || previewQuantity < minimum || previewQuantity > maximum) return null;
+      return calculateOrderPricing({ service: rawService, profile, serviceId: service.id, quantity: previewQuantity });
+    } catch {
+      return null;
     }
   };
 
@@ -1510,14 +1539,14 @@ export default function App() {
     const qty = isCustomAmount ? 1 : Number(quantity);
     const requestedAmount = Number(billingAmount);
     const minimumQuantity = isYaahlanPhone ? Number(chosen.minQuantity ?? 1000) : 1;
-    const maximumQuantity = isYaahlanPhone ? Number(chosen.maxQuantity ?? 1000000000) : 100000000;
+    const maximumQuantity = isYaahlanPhone ? Number(chosen.maxQuantity ?? 10000000) : 100000000;
     if (isCustomAmount
       ? (!Number.isFinite(requestedAmount) || requestedAmount < Number(chosen.minimumOrderAmount ?? 500) || requestedAmount > 100000000)
       : (!Number.isSafeInteger(qty) || qty < minimumQuantity || qty > maximumQuantity)) {
       setError(isCustomAmount
         ? "أدخل مبلغاً صحيحاً لا يقل عن الحد الأدنى المعروض."
         : isYaahlanPhone
-          ? "أدخل كمية ماسات صحيحة بين 1,000 و1,000,000,000."
+          ? "أدخل كمية ماسات صحيحة بين 1,000 و10,000,000."
           : "أدخل كمية صحيحة من 1 إلى 100000000.");
       return;
     }
@@ -2366,7 +2395,7 @@ export default function App() {
           </> : <>
             <div className="category-page-head"><button type="button" className="secondary small" onClick={() => { setActiveCategory(""); setSelectedSearchApp(""); setSelected(""); }}>← العودة إلى الأقسام</button><h3>{selectedSearchApp || categoryLabel(activeCategory)}</h3><p className="muted">{selectedSearchApp ? "خدمات الشحن الخاصة بهذا التطبيق فقط" : "الخدمات المتاحة ضمن هذا القسم فقط"}</p></div>
             <div className="service-catalog-grid">
-              {activeStorefrontServices.map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled || (s.provider === "alayhamcell" && s.supplierPriceReady !== true)} onClick={() => { if (!s.enabled || (s.provider === "alayhamcell" && s.supplierPriceReady !== true)) return; setSelected(s.id); setQuantity(s.pricingMode === "fixed_quantity_rate" ? String(s.minQuantity ?? 1000) : Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
+              {activeStorefrontServices.map(s => <div className="service-catalog-card-shell" key={s.id}><button type="button" className={`service-catalog-card ${selected===s.id ? "selected" : ""} ${!s.enabled ? "unavailable" : ""}`} key={s.id} disabled={!s.enabled || (s.provider === "alayhamcell" && s.supplierPriceReady !== true)} onClick={() => { if (!s.enabled || (s.provider === "alayhamcell" && s.supplierPriceReady !== true)) return; setSelected(s.id); setQuantity(isQuantityPricedService(s) ? String(s.minQuantity ?? 1000) : Array.isArray(s.supplierQtyValues) && s.supplierQtyValues.length ? String(s.supplierQtyValues[0]) : String(Number(s.supplierQtyValues?.min ?? 1))); setBillingAmount(""); setTarget(""); setSupplierParamValues({}); setError(""); setNotice(""); setOrderModalOpen(true); }}>
                 <ServiceArtwork name={s.name} imageUrl={s.imageUrl} category={s.category} serviceId={s.supplierProductId || s.id} />
                 <span className="service-catalog-name">{s.name.replace(/ — شحن .+$/,"")}</span>
                 {selected===s.id && <span className="service-catalog-state">تم الاختيار</span>}
@@ -2376,13 +2405,19 @@ export default function App() {
             {activeStorefrontServices.length === 0 && <section className="page-card"><p className="muted">لا توجد منتجات معروضة في هذا القسم حالياً.</p></section>}
             {orderModalOpen && chosen && <div className="order-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) { setOrderModalOpen(false); setSelected(""); } }}>
               <section className="order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
-                <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : chosen.pricingMode === "fixed_quantity_rate" ? "10,000 ماسة = " + money(chosen.price,chosen.currency) : money(chosen.price,chosen.currency)}</span><div className="order-modal-service"><button type="button" className={`order-heart order-favorite-toggle ${favoriteServiceIds.includes(chosen.id) ? "is-favorite" : ""}`} aria-label={favoriteServiceIds.includes(chosen.id) ? "\u0625\u0632\u0627\u0644\u0629 \u0645\u0646 \u0627\u0644\u0645\u0641\u0636\u0644\u0629" : "\u0625\u0636\u0627\u0641\u0629 \u0625\u0644\u0649 \u0627\u0644\u0645\u0641\u0636\u0644\u0629"} aria-pressed={favoriteServiceIds.includes(chosen.id)} onClick={() => void toggleFavorite(chosen.id)}>{favoriteServiceIds.includes(chosen.id) ? "\u2665" : "\u2661"}</button><b id="order-modal-title">{chosen.name}</b></div></div>
+                <div className="order-modal-head"><span className="order-price-badge">{chosen.allowCustomAmount ? "حسب المبلغ" : chosen.pricingMode === "quantity_tiers" ? "سعر حسب كمية الماسات" : chosen.pricingMode === "fixed_quantity_rate" ? "10,000 ماسة = " + money(chosen.price,chosen.currency) : money(chosen.price,chosen.currency)}</span><div className="order-modal-service"><button type="button" className={`order-heart order-favorite-toggle ${favoriteServiceIds.includes(chosen.id) ? "is-favorite" : ""}`} aria-label={favoriteServiceIds.includes(chosen.id) ? "\u0625\u0632\u0627\u0644\u0629 \u0645\u0646 \u0627\u0644\u0645\u0641\u0636\u0644\u0629" : "\u0625\u0636\u0627\u0641\u0629 \u0625\u0644\u0649 \u0627\u0644\u0645\u0641\u0636\u0644\u0629"} aria-pressed={favoriteServiceIds.includes(chosen.id)} onClick={() => void toggleFavorite(chosen.id)}>{favoriteServiceIds.includes(chosen.id) ? "\u2665" : "\u2661"}</button><b id="order-modal-title">{chosen.name}</b></div></div>
                 <form onSubmit={createOrder} className="order-modal-form">
                   <div className="order-modal-summary">
-                    <label><span>الإجمالي</span><strong>{(chosen.pricingMode === "fixed_quantity_rate" ? unitMoney : money)(getOrderPreviewTotal(chosen, quantity, billingAmount),chosen.currency)}</strong></label>
+                    <label><span>الإجمالي</span><strong>{chosen.pricingMode === "quantity_tiers"
+                      ? formatExactMoney(getOrderPreviewPricing(chosen, quantity, billingAmount)?.totalExact ?? "0", chosen.currency)
+                      : (chosen.pricingMode === "fixed_quantity_rate" ? unitMoney : money)(getOrderPreviewTotal(chosen, quantity, billingAmount),chosen.currency)}</strong></label>
                     {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??500} max="100000000" step="0.01" value={billingAmount} onChange={e=>{setBillingAmount(e.target.value);setError("");}} aria-invalid={Boolean(customAmountValidationError)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>{setQuantity(e.target.value);setError("");}} aria-invalid={Boolean(quantityValidationError)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={chosen.pricingMode === "fixed_quantity_rate" ? Number(chosen.minQuantity ?? 1000) : chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={chosen.pricingMode === "fixed_quantity_rate" ? Number(chosen.maxQuantity ?? 1000000000) : chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step="1" value={quantity} onChange={e=>{setQuantity(e.target.value);setError("");}} aria-invalid={Boolean(quantityValidationError)} required /></label>}
                   </div>
-                  {!chosen.allowCustomAmount && <p className="order-modal-hint">{chosen.pricingMode === "fixed_quantity_rate" ? "سعر 10,000 ماسة: " + money(chosen.price,chosen.currency) + " · سعر الماسة: " + unitMoney(chosen.price/(chosen.packageQuantity??1),chosen.currency) : "سعر الوحدة: " + unitMoney(chosen.price/(chosen.packageQuantity??1),chosen.currency) + " · رسوم الخدمة: " + money(Number(chosen.serviceFee??0),chosen.currency)}</p>}{chosen.currency === "TRY" && exchangeRates && Number(exchangeRates.usdToTry) > 0 && <p className="order-modal-hint">القيمة التقريبية بالدولار: {money((getOrderPreviewTotal(chosen, quantity, billingAmount))/exchangeRates.usdToTry,"USD")} · إذا لم يكفِ رصيد الليرة وكان رصيد الدولار متاحاً، سيُخصم المبلغ المحوّل بالدولار وفق سعر الصرف المحفوظ.</p>}
+                  {!chosen.allowCustomAmount && <p className="order-modal-hint">{chosen.pricingMode === "quantity_tiers"
+                    ? "سعر الماسة في الشريحة الحالية: " + formatExactMoney(getOrderPreviewPricing(chosen, quantity, billingAmount)?.unitPriceExact ?? chosen.quantityTiers?.[0]?.unitPrice ?? String(chosen.price), chosen.currency)
+                    : chosen.pricingMode === "fixed_quantity_rate"
+                      ? "سعر 10,000 ماسة: " + money(chosen.price,chosen.currency) + " · سعر الماسة: " + unitMoney(chosen.price/(chosen.packageQuantity??1),chosen.currency)
+                      : "سعر الوحدة: " + unitMoney(chosen.price/(chosen.packageQuantity??1),chosen.currency) + " · رسوم الخدمة: " + money(Number(chosen.serviceFee??0),chosen.currency)}</p>}{chosen.currency === "TRY" && exchangeRates && Number(exchangeRates.usdToTry) > 0 && <p className="order-modal-hint">القيمة التقريبية بالدولار: {money((getOrderPreviewTotal(chosen, quantity, billingAmount))/exchangeRates.usdToTry,"USD")} · إذا لم يكفِ رصيد الليرة وكان رصيد الدولار متاحاً، سيُخصم المبلغ المحوّل بالدولار وفق سعر الصرف المحفوظ.</p>}
                   <div className="service-terms-inline"><p><b>وقت التنفيذ المتوقع:</b> {chosen.estimatedTime || "غير محدد بعد؛ اسأل الإدارة قبل تأكيد الطلب."}</p><p><b>سياسة الاسترداد:</b> {chosen.refundPolicy || "تُراجع الحالة وفق شروط الاستخدام وطبيعة الخدمة. تواصل مع الإدارة قبل الطلب."}</p></div>
                   {Array.isArray(chosen.supplierParams) && chosen.supplierParams.length > 0 ? chosen.supplierParams.map((param: string) => <label className="order-target-field" key={param}>{param}<input value={supplierParamValues[param] || ""} onChange={e=>setSupplierParamValues(current=>({ ...current, [param]: e.target.value }))} placeholder="" required /></label>) : <label className="order-target-field"><input value={target} onChange={e=>setTarget(e.target.value)} placeholder={chosen.provider === YAAHLAN_PHONE_PROVIDER ? "أدخل User ID في ياأهلان" : chosen.allowCustomAmount?"أدخل رقم الهاتف أو رقم الاشتراك / الفاتورة":chosen.provider === "alayhamcell"?"بيانات إضافية (إن لزمت)":"يرجى إدخال معرّف الـ ID المستخدم"} required={chosen.provider !== "alayhamcell"} /></label>}
                   {quantityValidationError && <p className="error" role="alert" aria-live="polite">{quantityValidationError}</p>}
@@ -2395,7 +2430,7 @@ export default function App() {
             </div>}
           </>}
         </>}
-        {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => isCustomerCatalogServiceVisible(service) && favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {service.provider === "alayhamcell" && service.supplierPriceReady !== true ? "السعر قيد التحقق" : money(getEffectiveUserServicePrice(service),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" disabled={service.provider === "alayhamcell" && service.supplierPriceReady !== true} onClick={() => {if (service.provider === "alayhamcell" && service.supplierPriceReady !== true) return;setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(service.pricingMode === "fixed_quantity_rate" ? String(service.minQuantity ?? 1000) : Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
+        {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => isCustomerCatalogServiceVisible(service) && favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {service.provider === "alayhamcell" && service.supplierPriceReady !== true ? "السعر قيد التحقق" : service.pricingMode === "quantity_tiers" ? "سعر متدرج حسب الكمية" : money(getEffectiveUserServicePrice(service),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" disabled={service.provider === "alayhamcell" && service.supplierPriceReady !== true} onClick={() => {if (service.provider === "alayhamcell" && service.supplierPriceReady !== true) return;setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(isQuantityPricedService(service) ? String(service.minQuantity ?? 1000) : Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
         {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? <><div className="customer-order-history-list">{orders.slice((customerOrdersPage - 1) * 10, customerOrdersPage * 10).map((o, index) => <div className="order-row" key={o.id}><div><b className="customer-order-number">الطلب رقم {(customerOrdersPage - 1) * 10 + index + 1}</b><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">تاريخ ووقت الطلب: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">{o.target}</p>{o.executionChannel === YAAHLAN_PHONE_PROVIDER && o.status === "rejected" && <p className="muted">{o.phoneCustomerReply || "تعذر الشحن، تحقق من الآيدي الصحيح."}</p>}{o.executionChannel === YAAHLAN_PHONE_PROVIDER && !["completed", "rejected"].includes(o.status) && <p className="muted">حالة أتمتة الهاتف: {phoneExecutionStatusName[o.phoneExecutionStatus || "queued"] || "قيد المتابعة"}{o.phoneExecutionDetail ? " · " + o.phoneExecutionDetail : ""}</p>}{o.executionChannel === YAAHLAN_PHONE_PROVIDER && o.status === "completed" && o.phoneProofAvailable === true && user && <PhoneOrderProof orderId={o.id} user={user} />}<p className="muted">الكمية: {o.quantity ?? 1} × {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? unitMoney : money)(o.unitPrice ?? o.amount,o.currency)}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? unitMoney : money)(o.amount,o.currency)}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · سعر الصرف وقت الطلب: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && Array.isArray(o.supplierReply) && o.supplierReply.length > 0 && <p className="muted"><b>رد المورد:</b> {o.supplierReply.join(" | ")}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>)}</div>{Math.ceil(orders.length / 10) > 1 && <nav className="customer-order-pagination" aria-label="صفحات سجل الطلبات">{Array.from({ length: Math.ceil(orders.length / 10) }, (_, index) => index + 1).map(page => <button type="button" key={page} className={customerOrdersPage === page ? "active" : "secondary"} aria-current={customerOrdersPage === page ? "page" : undefined} onClick={() => setCustomerOrdersPage(page)}>{page}</button>)}</nav>}</> : <p className="muted">لا توجد طلبات بعد.</p>}</section>}{customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => {

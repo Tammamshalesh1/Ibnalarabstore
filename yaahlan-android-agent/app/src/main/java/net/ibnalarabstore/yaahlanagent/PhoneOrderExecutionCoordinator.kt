@@ -22,7 +22,7 @@ object PhoneOrderExecutionCoordinator {
         onProgress: (String) -> Unit = {}
     ): PhoneExecutionReport {
         if (!order.targetUserId.matches(Regex("^[A-Za-z0-9._-]{1,100}$")) ||
-            order.diamonds !in 1_000L..1_000_000_000L) {
+            order.diamonds !in 1_000L..10_000_000L) {
             return PhoneExecutionReport("blocked", "بيانات طلب ياهلا غير صالحة؛ لم يتم استلام الطلب.")
         }
         if (android.os.Build.VERSION.SDK_INT < 30 && !ScreenCaptureProvider.isReady) {

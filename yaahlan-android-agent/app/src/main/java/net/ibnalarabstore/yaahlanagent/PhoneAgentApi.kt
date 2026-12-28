@@ -165,7 +165,7 @@ object PhoneAgentApi {
                     // Reject malformed rows rather than silently presenting a partial queue.
                     if (!orderId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")) ||
                         target.isBlank() || target.length > 100 ||
-                        !validIntegerQuantity || diamonds !in 1000L..1_000_000_000L) {
+                        !validIntegerQuantity || diamonds !in 1000L..10_000_000L) {
                         throw IllegalStateException("يوجد طلب ببيانات ناقصة أو غير صالحة في استجابة الطابور.")
                     }
                     add(PendingPhoneOrder(
@@ -242,7 +242,7 @@ object PhoneAgentApi {
             proofPng.copyOfRange(0, 8).contentEquals(pngSignature)) {
             "صورة إثبات الشحن ليست PNG صالحة أو تجاوزت الحجم المسموح."
         }
-        require(targetUserId.isNotBlank() && diamonds in 1000L..1_000_000_000L) {
+        require(targetUserId.isNotBlank() && diamonds in 1000L..10_000_000L) {
             "بيانات العميل أو كمية الماسات غير صالحة."
         }
         val proof = JSONObject()

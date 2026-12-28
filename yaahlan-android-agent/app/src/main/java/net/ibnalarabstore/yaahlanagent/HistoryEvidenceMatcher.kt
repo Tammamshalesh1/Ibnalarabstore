@@ -92,11 +92,11 @@ object HistoryEvidenceMatcher {
             "(?<![A-Za-z0-9._-])" + Regex.escape(id) + "(?![A-Za-z0-9._-])",
             RegexOption.IGNORE_CASE
         )
-        val hasAmountLabel = texts.any { text ->
-            val normalized = normalizeText(text)
-            amountLabels.any { label -> normalized.contains(label) }
-        }
         for (raw in texts) {
+            val normalizedRaw = normalizeText(raw)
+            val hasAmountLabelInSameField = amountLabels.any { label ->
+                normalizedRaw.contains(label)
+            }
             val withoutDate = dateTimePattern.replace(normalizeDigits(raw), " ")
             val withoutId = idPattern?.replace(withoutDate, " ") ?: withoutDate
             val isDateOrTimeOnly = Regex("""\d{1,2}:\d{2}:\d{2}""").containsMatchIn(withoutId) ||
@@ -105,7 +105,7 @@ object HistoryEvidenceMatcher {
             for (match in amountPattern.findAll(withoutId)) {
                 val parsed = parseAmount(match.value) ?: continue
                 val explicitDebit = match.value.startsWith("-") || match.value.startsWith("−")
-                if (parsed == diamonds && (hasAmountLabel || explicitDebit)) {
+                if (parsed == diamonds && (hasAmountLabelInSameField || explicitDebit)) {
                     return true
                 }
             }

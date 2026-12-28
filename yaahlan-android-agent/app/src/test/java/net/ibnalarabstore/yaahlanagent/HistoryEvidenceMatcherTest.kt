@@ -94,4 +94,18 @@ class HistoryEvidenceMatcherTest {
             ) != null
         )
     }
+
+    @Test
+    fun acceptsCompactLayoutRowsButRejectsScreenSizedContainers() {
+        assertTrue(
+            HistoryEvidenceMatcher.isCandidateRowContainer(
+                "android.widget.LinearLayout", 0, 500, 1080, 650, 1080, 2400
+            )
+        )
+        assertTrue(
+            !HistoryEvidenceMatcher.isCandidateRowContainer(
+                "android.widget.LinearLayout", 0, 0, 1080, 2400, 1080, 2400
+            )
+        )
+    }
 }

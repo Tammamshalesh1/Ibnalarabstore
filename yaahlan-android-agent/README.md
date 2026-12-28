@@ -121,10 +121,10 @@
 
 - لا يُسمح بتوقيع إصدار الإنتاج بمفتاح Android التجريبي (debug).
 - يستخدم بناء `release` ملف keystore المخصص خارج المستودع، عبر متغيرات البيئة التالية:
-  - `YAAHLAN_SIGNING_STORE_FILE`: المسار المطلق لملف keystore الخاص.
-  - `YAAHLAN_SIGNING_STORE_PASSWORD`: كلمة مرور keystore.
-  - `YAAHLAN_SIGNING_KEY_ALIAS`: اسم المفتاح داخل keystore.
-  - `YAAHLAN_SIGNING_KEY_PASSWORD`: كلمة مرور المفتاح.
+  - `YAAHLAN_PRODUCTION_KEYSTORE`: المسار المطلق لملف keystore الخاص.
+  - `YAAHLAN_PRODUCTION_STORE_PASSWORD`: كلمة مرور keystore.
+  - `YAAHLAN_PRODUCTION_KEY_ALIAS`: اسم المفتاح داخل keystore.
+  - `YAAHLAN_PRODUCTION_KEY_PASSWORD`: كلمة مرور المفتاح.
 - تُحفظ كلمات المرور في Codespaces Secrets أو مخزن أسرار آمن، ولا تُكتب في ملفات المشروع أو أوامر محفوظة أو سجلات.
 - يوضع ملف keystore في مسار خاص خارج مجلد المستودع، ولا يُرفع إلى GitHub أو يضاف إلى APK.
 - إذا غاب أي متغير أو لم يوجد ملف keystore، يفشل بناء APK/AAB من نوع release عمداً بدلاً من إنتاج ملف موقّع بمفتاح غير صحيح.

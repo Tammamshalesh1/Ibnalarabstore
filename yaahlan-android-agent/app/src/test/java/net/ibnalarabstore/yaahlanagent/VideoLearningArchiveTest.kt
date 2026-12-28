@@ -100,4 +100,37 @@ class VideoLearningArchiveTest {
 
         assertTrue(VideoLearningArchive.importedVideoVisualSampleTimes(0L).isEmpty())
     }
+    @Test
+    fun learnsNativeTransferRowLocationFromVideoOcrWithoutPersistingPersonalValues() {
+        val words = listOf(
+            LocalOcrWord("-909", 100, 180, 150, 220, 90),
+            LocalOcrWord("ID:110784160", 400, 180, 650, 220, 92),
+            LocalOcrWord("2026-12-24", 900, 180, 1120, 220, 88),
+            LocalOcrWord("22:07:58", 1130, 180, 1280, 220, 89)
+        )
+        val region = VideoLearningArchive.extractNativeHistoryRowRegion(words, 1536, 441)
+
+        assertTrue(region != null)
+        assertTrue(region!!.getDouble("left") in 0.0..1.0)
+        assertTrue(region.getDouble("right") > region.getDouble("left"))
+        assertTrue(!region.has("id"))
+        assertTrue(!region.has("amount"))
+        assertTrue(!region.has("timestamp"))
+    }
+
+    @Test
+    fun aggregatesRepeatedVideoHistoryRowLocations() {
+        val first = VideoLearningArchive.extractNativeHistoryRowRegion(
+            listOf(
+                LocalOcrWord("-909", 100, 180, 150, 220, 90),
+                LocalOcrWord("ID:110784160", 400, 180, 650, 220, 92),
+                LocalOcrWord("2026-12-24", 900, 180, 1120, 220, 88),
+                LocalOcrWord("22:07:58", 1130, 180, 1280, 220, 89)
+            ), 1536, 441
+        )!!
+        val aggregate = VideoLearningArchive.aggregateHistoryRegion(listOf(first, first))!!
+        assertEquals(2, aggregate.getInt("observations"))
+        assertTrue(aggregate.getDouble("top") < 0.5)
+    }
+
 }

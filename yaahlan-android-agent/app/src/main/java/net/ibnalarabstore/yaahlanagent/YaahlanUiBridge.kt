@@ -15,7 +15,8 @@ data class AgentUiSnapshot(
     val fields: List<String>,
     val merchantBalance: Long?,
     val isTransferScreen: Boolean,
-    val elements: List<AgentUiElement> = emptyList()
+    val elements: List<AgentUiElement> = emptyList(),
+    val historyGroups: List<List<String>> = emptyList()
 )
 
 data class AgentUiElement(
@@ -41,8 +42,12 @@ object YaahlanUiBridge {
         val texts = mutableListOf<String>()
         val fields = mutableListOf<String>()
         val elements = mutableListOf<AgentUiElement>()
+        val historyGroups = mutableListOf<List<String>>()
         val packageName = root.packageName?.toString()
-        try { collect(root, texts, fields, elements, 0) } finally { root.recycle() }
+        val screenWidth = service.resources.displayMetrics.widthPixels
+        val screenHeight = service.resources.displayMetrics.heightPixels
+        try { collect(root, texts, fields, elements, historyGroups, 0, screenWidth, screenHeight) }
+        finally { root.recycle() }
         // OCR text is volatile, local-only and accepted only while fresh and while Yaahlan
         // remains the active package. It augments accessibility; it never fabricates fields.
         if (packageName == PACKAGE &&
@@ -62,7 +67,7 @@ object YaahlanUiBridge {
             normalizedTexts.any { it == "تحويل" || it.startsWith("تحويل") } &&
             normalizedTexts.any { it.contains("رصيدحسابالتاجر") } &&
             fields.size == 2 && balance != null
-        return AgentUiSnapshot(packageName, allTexts, fields, balance, ready, elements)
+        return AgentUiSnapshot(packageName, allTexts, fields, balance, ready, elements, historyGroups)
     }
 
     fun matchesLabel(candidate: String, label: String): Boolean =
@@ -106,29 +111,56 @@ object YaahlanUiBridge {
     fun back(service: YaahlanAccessibilityService): Boolean =
         service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
 
-    private fun collect(node: AccessibilityNodeInfo, texts: MutableList<String>,
-                        fields: MutableList<String>, elements: MutableList<AgentUiElement>, depth: Int) {
-        if (depth > MAX_DEPTH || texts.size > MAX_NODES) return
+    private fun collect(
+        node: AccessibilityNodeInfo,
+        texts: MutableList<String>,
+        fields: MutableList<String>,
+        elements: MutableList<AgentUiElement>,
+        historyGroups: MutableList<List<String>>,
+        depth: Int,
+        screenWidth: Int,
+        screenHeight: Int
+    ): List<String> {
+        if (depth > MAX_DEPTH || texts.size > MAX_NODES) return emptyList()
         val text = node.text?.toString()?.trim().orEmpty()
         val hint = if (android.os.Build.VERSION.SDK_INT >= 26)
             node.hintText?.toString()?.trim().orEmpty() else ""
         val description = listOf(node.contentDescription?.toString()?.trim().orEmpty(), hint)
             .filter { it.isNotEmpty() }.joinToString(" ")
-        if (text.isNotEmpty()) texts.add(text)
-        if (description.isNotEmpty() && description != text) texts.add(description)
+        val ownTexts = listOf(text, description).filter { it.isNotEmpty() && it != text || it.isNotEmpty() }
+            .distinct()
+        texts.addAll(ownTexts)
         if (node.className?.toString() == "android.widget.EditText") fields.add(text)
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
         if (elements.size < 160 && node.isVisibleToUser &&
             (text.isNotEmpty() || description.isNotEmpty() || node.isClickable)) {
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
             elements.add(AgentUiElement(text.take(100), description.take(100),
                 node.className?.toString()?.take(100).orEmpty(), node.isClickable, node.isEnabled,
                 bounds.left, bounds.top, bounds.right, bounds.bottom))
         }
+
+        val subtreeTexts = ownTexts.toMutableList()
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            try { collect(child, texts, fields, elements, depth + 1) } finally { child.recycle() }
+            try {
+                subtreeTexts.addAll(collect(
+                    child, texts, fields, elements, historyGroups, depth + 1, screenWidth, screenHeight
+                ))
+            } finally {
+                child.recycle()
+            }
         }
+        val className = node.className?.toString().orEmpty()
+        if (node.childCount > 0 && subtreeTexts.size >= 2 &&
+            HistoryEvidenceMatcher.isCandidateRowContainer(
+                className, bounds.left, bounds.top, bounds.right, bounds.bottom, screenWidth, screenHeight
+            )
+        ) {
+            // Post-order insertion means the smallest matching row containers are considered first.
+            historyGroups.add(subtreeTexts.distinct())
+        }
+        return subtreeTexts
     }
 
     private fun clickNode(node: AccessibilityNodeInfo, label: String, depth: Int): Boolean {

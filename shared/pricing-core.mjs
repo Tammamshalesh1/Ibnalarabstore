@@ -138,7 +138,9 @@ export function calculateOrderPricing({
   const packagePrice = decimalToNumberAtLeast(packagePriceExact);
   const orderQuantity = customAmount ? 1 : Number(quantity);
   const minimumQuantity = fixedQuantityRate || quantityTiered ? Number(service.minQuantity ?? 1) : 1;
-  const maximumQuantity = fixedQuantityRate || quantityTiered ? Number(service.maxQuantity ?? 1_000_000_000) : 100_000_000;
+  const maximumQuantity = fixedQuantityRate || quantityTiered
+    ? Number(service.maxQuantity ?? (quantityTiered ? 10_000_000 : 1_000_000_000))
+    : 100_000_000;
   if (!Number.isSafeInteger(orderQuantity) || !Number.isSafeInteger(minimumQuantity) ||
       !Number.isSafeInteger(maximumQuantity) || minimumQuantity < 1 ||
       maximumQuantity < minimumQuantity || orderQuantity < minimumQuantity || orderQuantity > maximumQuantity) {

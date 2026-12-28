@@ -445,7 +445,7 @@ const istanbulDayKey = (date = new Date()) => {
 const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
 const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const formatExactMoney = (value: string, currency: string) => {
-  const match = /^(-?)(\d+)(?:\\.(\d+))?$/.exec(String(value ?? "").trim());
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value ?? "").trim());
   if (!match) return money(Number(value) || 0, currency);
   const integer = BigInt(match[2]).toLocaleString("ar");
   const fraction = (match[3] || "").replace(/0+$/, "").replace(/\d/g, digit => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);

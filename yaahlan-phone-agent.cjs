@@ -144,7 +144,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function processOrder(item) {
   const target = safeUserId(item.targetUserId);
   const quantity = Number(item.diamonds);
-  if (!Number.isSafeInteger(quantity) || quantity < 1000 || quantity > 1000000000) {
+  if (!Number.isSafeInteger(quantity) || quantity < 1000 || quantity > 10000000) {
     throw new Error("الكمية الموجودة في الطابور غير صالحة.");
   }
   const screen = inspectTransferPage();

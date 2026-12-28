@@ -29,14 +29,38 @@ object PhoneOrderExecutionCoordinator {
         var started = false
         try {
             onProgress("بدأ تجهيز طلب ياهلا والتحقق من شاشة التحويل.")
-            val screen = openAndReachTransferScreen(onProgress)
+            var screen = openAndReachTransferScreen(onProgress)
                 ?: return PhoneExecutionReport("waiting", "توقف التنقل عند آخر مرحلة مسجلة؛ لم يتم تأكيد شاشة التحويل ولم ألمس زر التحويل.")
-            val balanceBefore = screen.merchantBalance
+            var balanceBefore = screen.merchantBalance
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
             onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
             if (balanceBefore < order.diamonds) {
-                return PhoneExecutionReport("waiting",
-                    "رصيد التاجر غير كافٍ: المتاح $balanceBefore ماسة، والمطلوب ${order.diamonds}.")
+                onProgress("رصيد التاجر غير كافٍ؛ أرسل تنبيهاً عاجلاً للإدارة وأُبقي الطلب دون استلام أو تحويل.")
+                val alertResult = try {
+                    PhoneAgentApi.notifyInsufficientMerchantBalance(
+                        token, order.orderId, order.diamonds, balanceBefore
+                    )
+                } catch (_: Exception) {
+                    onProgress("تعذر تأكيد إرسال تنبيه Telegram؛ ستتم إعادة المحاولة بأمان في دورة المراقبة التالية.")
+                    null
+                }
+                if (alertResult?.optBoolean("notificationSent", false) == true) {
+                    onProgress("تم إرسال تنبيه نقص الرصيد إلى الإدارة؛ الطلب ما زال معلّقاً.")
+                } else if (alertResult != null) {
+                    onProgress("سبق إرسال تنبيه نقص الرصيد لهذا الطلب؛ لن يتكرر التنبيه.")
+                }
+                val refreshed = refreshMerchantBalance(onProgress)
+                val refreshedBalance = refreshed?.merchantBalance
+                if (refreshed == null || refreshedBalance == null ||
+                    refreshedBalance < order.diamonds || !refreshed.isTransferScreen ||
+                    refreshed.fields.any { it.isNotBlank() }) {
+                    val confirmedBalance = refreshedBalance ?: balanceBefore
+                    return PhoneExecutionReport("waiting",
+                        "رصيد التاجر غير كافٍ: المتاح $confirmedBalance ماسة، والمطلوب ${order.diamonds}. بقي الطلب معلّقاً وسيُعاد فحص الرصيد.")
+                }
+                screen = refreshed
+                balanceBefore = refreshedBalance
+                onProgress("تم رصد رصيد جديد كافٍ بعد إعادة فتح نافذة المساعد؛ أتابع التحقق من الطلب.")
             }
             if (screen.fields.any { it.isNotBlank() }) {
                 return PhoneExecutionReport("waiting", "حقول التحويل ليست فارغة؛ أوقفت التنفيذ دون تغييرها.")
@@ -194,6 +218,25 @@ object PhoneOrderExecutionCoordinator {
                     if (claimToken != null) "استُلم الطلب دون بدء التحويل؛ سيُترك القفل المؤقت ينتهي تلقائياً. $detail"
                     else "تعذر تجهيز التنفيذ؛ لم يتم استلام الطلب. $detail")
             }
+        }
+    }
+
+    private fun refreshMerchantBalance(onProgress: (String) -> Unit): AgentUiSnapshot? {
+        if (!YaahlanAccessibilityService.isRunning || inspect().packageName != PACKAGE) return null
+        onProgress("أعود خطوة من نافذة التحويل لقراءة الرصيد المتجدد بالطريقة المعتمدة.")
+        if (!onMain { it.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) }) {
+            onProgress("تعذر تنفيذ الرجوع في ياهلا؛ لم أغيّر أي حقل.")
+            return null
+        }
+        Thread.sleep(WAIT_BETWEEN_NAV_MS)
+        val afterBack = inspect()
+        if (afterBack.packageName != PACKAGE) return null
+        onProgress("أعيد فتح نافذة المساعد للتحقق من رصيد حساب التاجر.")
+        if (!onMain { YaahlanUiBridge.clickLabel(it, "المساعد") }) return null
+        Thread.sleep(WAIT_BETWEEN_NAV_MS)
+        val refreshed = inspect()
+        return refreshed.takeIf {
+            it.packageName == PACKAGE && it.isTransferScreen && it.merchantBalance != null
         }
     }
 

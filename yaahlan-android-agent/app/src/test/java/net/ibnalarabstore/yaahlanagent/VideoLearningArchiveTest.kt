@@ -84,13 +84,20 @@ class VideoLearningArchiveTest {
 
     @Test
     fun samplesImportedVideoForVisibleTapsWithoutRecordedAccessibilityActions() {
-        val times = VideoLearningArchive.importedVideoVisualSampleTimes(40_800L)
+        val ordinaryClipTimes = VideoLearningArchive.importedVideoVisualSampleTimes(40_800L)
 
-        assertTrue(times.isNotEmpty())
-        assertEquals(0L, times.first())
-        assertEquals(40_800L, times.last())
-        assertTrue(times.size <= 120)
-        assertTrue(times.zipWithNext().all { (first, second) -> second - first <= 450L })
+        assertTrue(ordinaryClipTimes.isNotEmpty())
+        assertEquals(0L, ordinaryClipTimes.first())
+        assertEquals(40_800L, ordinaryClipTimes.last())
+        assertTrue(ordinaryClipTimes.size <= 120)
+        assertTrue(ordinaryClipTimes.zipWithNext().all { (first, second) -> second - first <= 450L })
+
+        val longClipTimes = VideoLearningArchive.importedVideoVisualSampleTimes(180_000L)
+        assertEquals(120, longClipTimes.size)
+        assertEquals(0L, longClipTimes.first())
+        assertEquals(180_000L, longClipTimes.last())
+        assertTrue(longClipTimes.zipWithNext().all { (first, second) -> second > first })
+
         assertTrue(VideoLearningArchive.importedVideoVisualSampleTimes(0L).isEmpty())
     }
 }

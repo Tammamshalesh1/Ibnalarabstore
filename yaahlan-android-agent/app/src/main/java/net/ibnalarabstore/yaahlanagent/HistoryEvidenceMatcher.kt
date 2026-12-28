@@ -63,8 +63,8 @@ object HistoryEvidenceMatcher {
         if (width < 2 || height < 2 || screenWidth <= 0 || screenHeight <= 0) return false
         val cropArea = width.toLong() * height.toLong()
         val screenArea = screenWidth.toLong() * screenHeight.toLong()
-        val fullWidthShortRow = width <= screenWidth && height <= screenHeight * 0.25f &&
-            cropArea <= screenArea * 0.25
+        val fullWidthShortRow = width > screenWidth * 0.90f && width <= screenWidth &&
+            height <= screenHeight * 0.25f && cropArea <= screenArea * 0.25
         return fullWidthShortRow || (
             width <= screenWidth * 0.90f &&
                 height <= screenHeight * 0.55f &&

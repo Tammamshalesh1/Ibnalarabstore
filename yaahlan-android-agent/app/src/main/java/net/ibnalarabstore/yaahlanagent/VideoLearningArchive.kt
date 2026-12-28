@@ -52,18 +52,29 @@ object VideoLearningArchive {
             ) rows.add(mutableListOf(word)) else row.add(word)
         }
         val amount = Regex("[-−][0-9٠-٩۰-۹]{1,12}")
-        val recipient = Regex("(?i)ID\\s*[:：]?\\s*[0-9٠-٩۰-۹]{4,20}")
+        val recipient = Regex("(?i)ID\\\\s*[:：]?\\\\s*[0-9٠-٩۰-۹]{4,20}")
         val date = Regex("[0-9٠-٩۰-۹]{4}[-/.][0-9٠-٩۰-۹]{1,2}[-/.][0-9٠-٩۰-۹]{1,2}")
         val time = Regex("[0-9٠-٩۰-۹]{1,2}:[0-9٠-٩۰-۹]{2}:[0-9٠-٩۰-۹]{2}")
-        val match = rows.firstOrNull { row ->
+        data class HistoryPair(val first: List<LocalOcrWord>, val second: List<LocalOcrWord>)
+        val match = rows.asSequence().filter { row ->
             val line = row.sortedBy { it.left }.joinToString(" ") { it.text }
-            amount.containsMatchIn(line) && recipient.containsMatchIn(line) &&
-                date.containsMatchIn(line) && time.containsMatchIn(line)
-        } ?: return null
-        val left = (match.minOf { it.left } - frameWidth * 0.012).coerceAtLeast(0.0)
-        val top = (match.minOf { it.top } - frameHeight * 0.018).coerceAtLeast(0.0)
-        val right = (match.maxOf { it.right } + frameWidth * 0.012).coerceAtMost(frameWidth.toDouble())
-        val bottom = (match.maxOf { it.bottom } + frameHeight * 0.018).coerceAtMost(frameHeight.toDouble())
+            amount.containsMatchIn(line) && recipient.containsMatchIn(line)
+        }.flatMap { first ->
+            val firstCenter = first.map { (it.top + it.bottom) / 2.0 }.average()
+            rows.asSequence().filter { second ->
+                if (second === first) false else {
+                    val line = second.sortedBy { it.left }.joinToString(" ") { it.text }
+                    val secondCenter = second.map { (it.top + it.bottom) / 2.0 }.average()
+                    date.containsMatchIn(line) && time.containsMatchIn(line) &&
+                        kotlin.math.abs(secondCenter - firstCenter) <= frameHeight * 0.18
+                }
+            }.map { second -> HistoryPair(first, second) }
+        }.firstOrNull() ?: return null
+        val matchedWords = match.first + match.second
+        val left = (matchedWords.minOf { it.left } - frameWidth * 0.012).coerceAtLeast(0.0)
+        val top = (matchedWords.minOf { it.top } - frameHeight * 0.018).coerceAtLeast(0.0)
+        val right = (matchedWords.maxOf { it.right } + frameWidth * 0.012).coerceAtMost(frameWidth.toDouble())
+        val bottom = (matchedWords.maxOf { it.bottom } + frameHeight * 0.018).coerceAtMost(frameHeight.toDouble())
         return JSONObject()
             .put("left", left / frameWidth).put("top", top / frameHeight)
             .put("right", right / frameWidth).put("bottom", bottom / frameHeight)

@@ -19,6 +19,7 @@ type Profile = { uid: string; accountNumber?: number; email: string; displayName
 
 type Service = { id: string; name: string; category: string; storeCategory?: string; description?: string; imageUrl?: string; catalogVisible?: boolean; packageQuantity?: number; price: number; currency: string; enabled: boolean; allowCustomAmount?: boolean; minimumOrderAmount?: number; minQuantity?: number; maxQuantity?: number; pricingMode?: string; quantityTiers?: Array<{ minQuantity: number; maxQuantity: number; unitPrice: string }>; serviceFee?: number; estimatedTime?: string; refundPolicy?: string; provider?: string; supplierProductId?: string; supplierPrice?: string; supplierCurrency?: string; supplierProductType?: string; supplierParams?: string[]; supplierQtyValues?: any; supplierAvailable?: boolean; supplierUnavailable?: boolean; supplierOrderable?: boolean; supplierAutoDisabled?: boolean; pricePending?: boolean; supplierPriceReady?: boolean };
 type Order = { id: string; displayId?: number; userId: string; customerEmail?: string; customerName?: string; serviceId: string; supplierProductId?: string; serviceName: string; target: string; quantity?: number; packageQuantity?: number; unitPrice?: number; unitPriceExact?: string; serviceFee?: number; amount: number; amountExact?: string; currency: string; serviceAmount?: number; serviceAmountExact?: string; serviceCurrency?: string; exchangeRate?: number; status: string; fulfillment?: "manual" | "api"; executionChannel?: string; phoneExecutionStatus?: string; phoneExecutionDetail?: string; phoneCustomerReply?: string; phoneProofAvailable?: boolean; supplierStatus?: string; supplierOrderId?: string; supplierManualDecision?: string; supplierManualReviewedBy?: string; supplierStatusDetail?: string; supplierCode?: string; supplierMessage?: string; supplierReply?: string[]; estimatedTime?: string; refundPolicy?: string; createdAt?: any; };
+type ExactOrderPricing = ReturnType<typeof calculateOrderPricing> & { unitPriceExact: string; totalExact: string };
 type Wallet = { walletType?: "prepaid" | "postpaid"; creditLimit?: number; creditLimitCurrency?: string; balances?: Record<string, number>; reservedBalances?: Record<string, number>; debts?: Record<string, number> };
 type DepositRequest = { id: string; displayId?: number; userId: string; amount: number; currency: string; method: string; reference: string; receiptImageDataUrl?: string; walletDepositRate?: { usdFrom: number; usdToTry: number; sypFrom: number; sypToTry: number }; status: string; createdAt?: any };
 type WalletTransaction = { id: string; type: string; amount: number; currency: string; description: string; serviceName?: string; displayId?: number | string; balanceBefore?: number; balanceAfter?: number; debtBefore?: number; debtAfter?: number; amountAppliedToDebt?: number; relatedRequestId?: string; relatedOrderId?: string; createdAt?: any };
@@ -1292,13 +1293,13 @@ export default function App() {
       if (service.allowCustomAmount) {
         const amount = Number(amountValue);
         if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000) return null;
-        return calculateOrderPricing({ service: rawService, profile, serviceId: service.id, quantity: 1, requestedAmount: amount });
+        return calculateOrderPricing({ service: rawService, profile, serviceId: service.id, quantity: 1, requestedAmount: amount }) as ExactOrderPricing;
       }
       const previewQuantity = Number(quantityValue);
       const minimum = isQuantityPricedService(service) ? Number(service.minQuantity ?? 1000) : 1;
       const maximum = isQuantityPricedService(service) ? Number(service.maxQuantity ?? 10000000) : 100000000;
       if (!Number.isSafeInteger(previewQuantity) || previewQuantity < minimum || previewQuantity > maximum) return null;
-      return calculateOrderPricing({ service: rawService, profile, serviceId: service.id, quantity: previewQuantity });
+      return calculateOrderPricing({ service: rawService, profile, serviceId: service.id, quantity: previewQuantity }) as ExactOrderPricing;
     } catch {
       return null;
     }

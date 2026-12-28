@@ -24,6 +24,26 @@ object VideoLearningArchive {
     private val lock = Any()
     private val safeActionLabels = setOf("أنا", "محفظتي", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي")
 
+    internal fun correlateActionsWithFrames(
+        recordedActions: JSONArray,
+        snapshots: List<JSONObject>
+    ): JSONArray {
+        val learnedSteps = JSONArray()
+        for (actionIndex in 0 until recordedActions.length()) {
+            val action = recordedActions.optJSONObject(actionIndex) ?: continue
+            val actionAt = action.optLong("atMs", -1L)
+            if (actionAt < 0L || snapshots.isEmpty()) continue
+            val nearest = snapshots.minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) } ?: continue
+            learnedSteps.put(JSONObject()
+                .put("action", JSONObject(action.toString()))
+                .put("frameAtMs", nearest.optLong("atMs"))
+                .put("visibleSafeLabels", JSONArray(nearest.optJSONArray("labels")?.let { labels ->
+                    (0 until labels.length()).map { labels.optString(it) }
+                } ?: emptyList<String>())))
+        }
+        return learnedSteps
+    }
+
     fun beginRecordingSession(context: Context): String {
         val id = UUID.randomUUID().toString()
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -179,22 +199,8 @@ object VideoLearningArchive {
                             }
                         }
 
-                        val learnedSteps = JSONArray()
-                        for (actionIndex in 0 until recordedActions.length()) {
-                            val action = recordedActions.optJSONObject(actionIndex) ?: continue
-                            val actionAt = action.optLong("atMs", -1L)
-                            if (actionAt < 0L) continue
-                            val nearest = snapshots.minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) }
-                            if (nearest != null) {
-                                learnedSteps.put(JSONObject()
-                                    .put("action", JSONObject(action.toString()))
-                                    .put("frameAtMs", nearest.optLong("atMs"))
-                                    .put("visibleSafeLabels", JSONArray(nearest.optJSONArray("labels")?.let { labels ->
-                                        (0 until labels.length()).map { labels.optString(it) }
-                                    } ?: emptyList())))
-                                linkedActions++
-                            }
-                        }
+                        val learnedSteps = correlateActionsWithFrames(recordedActions, snapshots)
+                        linkedActions += learnedSteps.length()
                         updateRecord(context, id, "analyzed", sampled, learned, "", learnedSteps)
                         completed++
                     } catch (e: Exception) {

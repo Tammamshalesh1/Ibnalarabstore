@@ -43,4 +43,16 @@ class VideoLearningArchiveTest {
         val frames = listOf(JSONObject().put("atMs", 1_050L).put("labels", JSONArray()))
         assertEquals(2, VideoLearningArchive.correlateActionsWithFrames(actions, frames).length())
     }
+
+    @Test
+    fun samplesImportedVideoForVisibleTapsWithoutRecordedAccessibilityActions() {
+        val times = VideoLearningArchive.importedVideoVisualSampleTimes(40_800L)
+
+        assertTrue(times.isNotEmpty())
+        assertEquals(0L, times.first())
+        assertEquals(40_800L, times.last())
+        assertTrue(times.size <= 120)
+        assertTrue(times.zipWithNext().all { (first, second) -> second - first <= 450L })
+        assertTrue(VideoLearningArchive.importedVideoVisualSampleTimes(0L).isEmpty())
+    }
 }

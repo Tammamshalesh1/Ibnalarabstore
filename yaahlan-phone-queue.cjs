@@ -334,9 +334,10 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             (item.status === "claimed" && !item.startedAt &&
               (item.leaseUntil?.toMillis?.() || 0) < now);
 
-          // Require a matching, still-processing Yaahlan phone order. Missing,
-          // rejected, completed, or differently-routed orders stay invisible.
-          if (!isAvailable || item.serviceId !== SERVICE_ID ||
+          // Require a matching, still-processing Yaahlan phone order and enforce
+          // the current quantity cap before exposing any legacy queue row to Android.
+          if (!Number.isSafeInteger(item.diamonds) || item.diamonds < 1000 || item.diamonds > 10000000 ||
+              !isAvailable || item.serviceId !== SERVICE_ID ||
               !order || order.status !== "processing" ||
               order.executionChannel !== PROVIDER || order.serviceId !== SERVICE_ID) continue;
 

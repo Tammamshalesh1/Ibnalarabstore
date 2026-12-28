@@ -52,13 +52,24 @@ function fakeDb(queueDocs, orderData) {
 }
 
 test("read route returns only matching processing Yaahlan orders", async () => {
-  const docs = ["valid", "rejected", "completed", "missing", "wrong-channel", "wrong-service"].map(id => queueDoc(id));
+  const docs = [
+    queueDoc("valid"),
+    queueDoc("rejected"),
+    queueDoc("completed"),
+    queueDoc("missing"),
+    queueDoc("wrong-channel"),
+    queueDoc("wrong-service"),
+    queueDoc("over-limit", "queued", { diamonds: 10000001 }),
+    queueDoc("fractional", "queued", { diamonds: 1000.5 })
+  ];
   const orders = {
     valid: { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID },
     rejected: { status: "rejected", executionChannel: PROVIDER, serviceId: SERVICE_ID },
     completed: { status: "completed", executionChannel: PROVIDER, serviceId: SERVICE_ID },
     "wrong-channel": { status: "processing", executionChannel: "supplier_api", serviceId: SERVICE_ID },
-    "wrong-service": { status: "processing", executionChannel: PROVIDER, serviceId: "another_service" }
+    "wrong-service": { status: "processing", executionChannel: PROVIDER, serviceId: "another_service" },
+    "over-limit": { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID },
+    fractional: { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID }
   };
   const db = fakeDb(docs, orders);
   const response = await callReadRoute(makeApp(db));

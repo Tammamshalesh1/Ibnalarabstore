@@ -133,4 +133,49 @@ class VideoLearningArchiveTest {
         assertTrue(aggregate.getDouble("top") < 0.5)
     }
 
+    @Test
+    fun learnsNativeHistoryWhenOcrSplitsSignIdAndTimestampPunctuation() {
+        val words = listOf(
+            LocalOcrWord("-", 90, 180, 105, 220, 88),
+            LocalOcrWord("909", 108, 180, 150, 220, 90),
+            LocalOcrWord("ID", 400, 180, 440, 220, 92),
+            LocalOcrWord(":", 442, 180, 450, 220, 80),
+            LocalOcrWord("110784160", 452, 180, 650, 220, 92),
+            LocalOcrWord("2026", 900, 235, 970, 275, 88),
+            LocalOcrWord("-", 972, 235, 980, 275, 80),
+            LocalOcrWord("12", 982, 235, 1010, 275, 88),
+            LocalOcrWord("-", 1012, 235, 1020, 275, 80),
+            LocalOcrWord("24", 1022, 235, 1050, 275, 88),
+            LocalOcrWord("22", 1080, 235, 1110, 275, 89),
+            LocalOcrWord(":", 1112, 235, 1120, 275, 80),
+            LocalOcrWord("07", 1122, 235, 1150, 275, 89),
+            LocalOcrWord(":", 1152, 235, 1160, 275, 80),
+            LocalOcrWord("58", 1162, 235, 1190, 275, 89)
+        )
+
+        assertTrue(VideoLearningArchive.extractNativeHistoryRowRegion(words, 1536, 441) != null)
+    }
+
+    @Test
+    fun rejectsNativeHistoryWhenTimestampLineAppearsAboveDebitLine() {
+        val words = listOf(
+            LocalOcrWord("-909", 100, 235, 150, 275, 90),
+            LocalOcrWord("ID:110784160", 400, 235, 650, 275, 92),
+            LocalOcrWord("2026-12-24", 900, 180, 1120, 220, 88),
+            LocalOcrWord("22:07:58", 1130, 180, 1280, 220, 89)
+        )
+
+        assertTrue(VideoLearningArchive.extractNativeHistoryRowRegion(words, 1536, 441) == null)
+    }
+
+    @Test
+    fun rejectsConflictingHistoryRegionObservationsInsteadOfAveragingThem() {
+        val first = org.json.JSONObject()
+            .put("left", 0.05).put("top", 0.35).put("right", 0.95).put("bottom", 0.52)
+        val conflicting = org.json.JSONObject()
+            .put("left", 0.05).put("top", 0.72).put("right", 0.95).put("bottom", 0.88)
+
+        assertTrue(VideoLearningArchive.aggregateHistoryRegion(listOf(first, conflicting)) == null)
+    }
+
 }

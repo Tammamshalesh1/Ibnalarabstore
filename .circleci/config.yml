@@ -49,10 +49,27 @@ jobs:
           path: yaahlan-android-agent/app/build/outputs/apk/debug
           destination: android-debug-apk
 
+  yaahlan-backend-verify:
+    docker:
+      - image: cimg/node:24.0
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Verify Yaahlan phone queue backend tests
+          command: |
+            node --check yaahlan-phone-queue.cjs
+            node --check yaahlan-direct-service.cjs
+            node --test tests/yaahlan-phone-queue.test.cjs
+
 workflows:
   verify-yaahlan-android:
     jobs:
       - android-verify:
+          filters:
+            branches:
+              only: feature/yaahlan-phone-android-agent
+      - yaahlan-backend-verify:
           filters:
             branches:
               only: feature/yaahlan-phone-android-agent

@@ -22,6 +22,17 @@ data class VisualTapPoint(
  * they are never replayed as executable taps without separate screen/target verification.
  */
 object TouchIndicatorDetector {
+    internal fun candidateRadii(minSide: Int): List<Int> {
+        if (minSide <= 0) return emptyList()
+        // Redmi 8's recording shows a translucent touch halo roughly 24 px in
+        // radius after normalization to a 480 px short side. Keep smaller
+        // candidates for compact indicators and include larger accessibility
+        // overlay rings without relying on a specific color.
+        return listOf(5, 7, 9, 12, 16, 20, 24, 28)
+            .map { (it * minSide / 480f).toInt().coerceIn(3, 32) }
+            .distinct()
+    }
+
     fun detect(bitmap: Bitmap): List<VisualTapPoint> {
         if (bitmap.width < 32 || bitmap.height < 32) return emptyList()
         val maxSide = 480
@@ -47,7 +58,7 @@ object TouchIndicatorDetector {
         }
 
         val minSide = min(width, height)
-        val radii = listOf(5, 7, 9, 12).map { (it * minSide / 480f).toInt().coerceIn(3, 14) }.distinct()
+        val radii = candidateRadii(minSide)
         val step = max(3, minSide / 120)
         val candidates = mutableListOf<VisualTapPoint>()
         val angleCount = 16

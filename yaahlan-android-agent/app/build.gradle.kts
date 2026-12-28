@@ -2,9 +2,24 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val releaseStoreFile = providers.environmentVariable("YAAHLAN_SIGNING_STORE_FILE").orNull
+val releaseStorePassword = providers.environmentVariable("YAAHLAN_SIGNING_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("YAAHLAN_SIGNING_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("YAAHLAN_SIGNING_KEY_PASSWORD").orNull
+
+val releaseSigningValues = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+)
+val hasReleaseSigning = releaseSigningValues.all { !it.isNullOrBlank() }
+
 android {
     namespace = "net.ibnalarabstore.yaahlanagent"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "net.ibnalarabstore.yaahlanagent"
         minSdk = 26
@@ -13,17 +28,64 @@ android {
         versionCode = 22
         versionName = "0.5.17"
     }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     kotlinOptions { jvmTarget = "17" }
+
+    if (hasReleaseSigning) {
+        signingConfigs.create("production") {
+            storeFile = file(requireNotNull(releaseStoreFile))
+            storePassword = requireNotNull(releaseStorePassword)
+            keyAlias = requireNotNull(releaseKeyAlias)
+            keyPassword = requireNotNull(releaseKeyPassword)
+        }
+    }
+
     buildTypes {
         getByName("release") {
-            // Preserve the installed app's signing identity for an in-place update.
-            // This is an internal sideload release, not a Play Store publishing key.
-            signingConfig = signingConfigs.getByName("debug")
+            // Never silently sign a release APK with Android's public debug key.
+            // The dedicated private keystore and passwords are supplied outside Git.
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("production")
+            } else {
+                null
+            }
             isMinifyEnabled = false
         }
     }
 }
+
+// Fail closed for release APK/AAB packaging if the dedicated signing material is absent.
+val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
+    doLast {
+        val missing = listOf(
+            "YAAHLAN_SIGNING_STORE_FILE" to releaseStoreFile,
+            "YAAHLAN_SIGNING_STORE_PASSWORD" to releaseStorePassword,
+            "YAAHLAN_SIGNING_KEY_ALIAS" to releaseKeyAlias,
+            "YAAHLAN_SIGNING_KEY_PASSWORD" to releaseKeyPassword
+        ).filter { it.second.isNullOrBlank() }.map { it.first }
+
+        check(missing.isEmpty()) {
+            "Release signing is not configured. Missing environment variables: ${missing.joinToString()}"
+        }
+        check(file(requireNotNull(releaseStoreFile)).isFile) {
+            "The keystore file configured by YAAHLAN_SIGNING_STORE_FILE does not exist."
+        }
+    }
+}
+
+tasks.configureEach {
+    if (
+        name.endsWith("Release") &&
+        (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("package"))
+    ) {
+        dependsOn(verifyReleaseSigning)
+    }
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")

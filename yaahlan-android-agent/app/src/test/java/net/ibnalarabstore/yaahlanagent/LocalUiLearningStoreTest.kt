@@ -12,6 +12,8 @@ class LocalUiLearningStoreTest {
 
         assertEquals(listOf("الألعاب", "القائمة"), labels.filter { it in setOf("الألعاب", "القائمة") })
         assertEquals(true, "أنا" in labels)
+        assertEquals(true, "المحفظة" in labels)
+        assertEquals(true, "المساعد" in labels)
         assertEquals(false, "123456789" in labels)
         assertEquals(false, "user_private_42" in labels)
     }

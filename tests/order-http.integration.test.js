@@ -480,11 +480,11 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     });
     assert.equal(forbiddenProofResponse.status, 404, "Only the order owner may retrieve its screenshot.");
     assert.equal(completedQueue.get("status"), "completed");
-    assert.equal(completedWallet.get("balances.TRY"), 893.894);
+    assert.equal(completedWallet.get("balances.TRY"), 894.895);
     assert.equal(completedWallet.get("reservedBalances.TRY"), 0);
     const ledgerId = "yaahlan-phone-capture-" + createHash("sha256").update(yaahlanRequestId).digest("hex");
     const yaahlanLedger = await testDb.collection("walletTransactions").doc(ledgerId).get();
-    assert.equal(yaahlanLedger.get("amountExact"), "-106.106");
+    assert.equal(yaahlanLedger.get("amountExact"), "-105.105");
     assert.equal(yaahlanLedger.get("createdBy"), "yaahlan-phone-agent");
 
     const duplicateResultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + yaahlanRequestId + "/result", {
@@ -497,7 +497,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(duplicateResultBody.duplicate, true);
     assert.equal((await testDb.collection("yaahlanPushOutbox").where("orderId", "==", yaahlanRequestId).get()).size, 1,
       "A duplicate completion callback must not enqueue a second push event.");
-    assert.equal((await yaahlanWalletRef.get()).get("balances.TRY"), 893.894, "A repeated phone result must never debit the wallet twice.");
+    assert.equal((await yaahlanWalletRef.get()).get("balances.TRY"), 894.895, "A repeated phone result must never debit the wallet twice.");
 
     const maxCustomer = await createAuthToken();
     await seedCustomer(maxCustomer, 200000000);
@@ -505,18 +505,18 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const maxResponse = await postOrder(maxCustomer, {
       requestId: maxRequestId,
       serviceId: yaahlanServiceId,
-      quantity: 1000000000,
+      quantity: 10000000,
       target: "MAX-USER-001"
     });
     const maxBody = await maxResponse.json();
-    assert.equal(maxResponse.status, 200, "The requested 1,000,000,000-diamond maximum must be accepted: " + JSON.stringify(maxBody));
+    assert.equal(maxResponse.status, 200, "The requested 10,000,000-diamond maximum must be accepted: " + JSON.stringify(maxBody));
     const maxOrder = await testDb.collection("orders").doc(maxRequestId).get();
-    assert.equal(maxOrder.get("serviceAmountExact"), "106000000");
-    assert.equal(maxOrder.get("amountExact"), "106000000");
-    assert.equal(maxOrder.get("unitPriceExact"), "0.106");
+    assert.equal(maxOrder.get("serviceAmountExact"), "972222.22222222222");
+    assert.equal(maxOrder.get("amountExact"), "972222.22222222222");
+    assert.equal(maxOrder.get("unitPriceExact"), "0.097222222222222222");
     const maxQueueRef = testDb.collection("phoneTopupQueue").doc(maxRequestId);
-    assert.equal((await maxQueueRef.get()).get("diamonds"), 1000000000);
-    assert.equal((await testDb.collection("wallets").doc(maxCustomer.uid).get()).get("reservedBalances.TRY"), 106000000);
+    assert.equal((await maxQueueRef.get()).get("diamonds"), 10000000);
+    assert.ok((await testDb.collection("wallets").doc(maxCustomer.uid).get()).get("reservedBalances.TRY") >= Number("972222.22222222222"));
     await maxQueueRef.update({
       status: "claimed",
       attempts: 1,

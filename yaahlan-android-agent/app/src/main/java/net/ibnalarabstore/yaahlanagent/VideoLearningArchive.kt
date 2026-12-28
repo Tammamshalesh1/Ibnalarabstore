@@ -360,10 +360,10 @@ object VideoLearningArchive {
                                     .put("label", wordLabels.first())
                                     .put("left", word.left.toDouble() / maxOf(1, frameWidth))
                                     .put("top", word.top.toDouble() / maxOf(1, frameHeight))
-                                    .put("right", word.right.toDouble() / maxOf(1, bitmap.width))
-                                    .put("bottom", word.bottom.toDouble() / maxOf(1, bitmap.height))
-                                    .put("x", (word.left + word.right).toDouble() / (2.0 * maxOf(1, bitmap.width)))
-                                    .put("y", (word.top + word.bottom).toDouble() / (2.0 * maxOf(1, bitmap.height))))
+                                    .put("right", word.right.toDouble() / maxOf(1, frameWidth))
+                                    .put("bottom", word.bottom.toDouble() / maxOf(1, frameHeight))
+                                    .put("x", (word.left + word.right).toDouble() / (2.0 * maxOf(1, frameWidth)))
+                                    .put("y", (word.top + word.bottom).toDouble() / (2.0 * maxOf(1, frameHeight))))
                             }
                             val touchJson = JSONArray()
                             visualTaps.forEach { tap ->

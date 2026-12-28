@@ -97,6 +97,9 @@ object LearningDataBackup {
                 zip.closeEntry()
             }
             encryptFile(tempZip, tempEncrypted, passphrase)
+            require(tempEncrypted.length() <= MAX_TOTAL_BYTES + 64L * 1024L * 1024L) {
+                "حجم النسخة المشفّرة يتجاوز الحد الذي يمكن استعادته بأمان."
+            }
             context.contentResolver.openOutputStream(destination, "wt")?.use { output ->
                 tempEncrypted.inputStream().buffered().use { it.copyTo(output) }
             } ?: throw IllegalStateException("تعذر فتح موقع حفظ النسخة الاحتياطية.")

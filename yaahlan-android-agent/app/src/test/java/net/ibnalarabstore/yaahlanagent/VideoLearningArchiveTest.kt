@@ -10,8 +10,8 @@ class VideoLearningArchiveTest {
     @Test
     fun correlatesEveryTapWithItsNearestLocallyAnalyzedFrame() {
         val actions = JSONArray()
-            .put(JSONObject().put("label", "tap").put("atMs", 1_000L).put("x", 0.42).put("y", 0.61))
-            .put(JSONObject().put("label", "أنا").put("atMs", 4_500L).put("x", 0.15).put("y", 0.92))
+            .put(JSONObject().put("label", "tap").put("atMs", 1_000L).put("x", 0.42).put("y", 0.61).put("left", 0.30).put("top", 0.50).put("right", 0.50).put("bottom", 0.70))
+            .put(JSONObject().put("label", "أنا").put("atMs", 4_500L).put("x", 0.15).put("y", 0.92).put("left", 0.10).put("top", 0.80).put("right", 0.20).put("bottom", 0.99))
         val frames = listOf(
             JSONObject().put("atMs", 900L).put("labels", JSONArray().put("أنا"))
                 .put("touchPoints", JSONArray().put(JSONObject().put("x", 0.41).put("y", 0.62).put("confidence", 0.91).put("radius", 0.012)))

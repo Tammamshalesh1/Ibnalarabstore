@@ -320,6 +320,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val ownTexts = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
             .map { it.trim() }.filter { it.isNotBlank() }.distinct()
         val subtreeTexts = (if (node.isVisibleToUser) ownTexts else emptyList()).toMutableList()
+        val nestedCandidateCount = output.size
         for (index in 0 until node.childCount) {
             if (visitedNodes[0] >= MAX_TREE_NODES) break
             val child = node.getChild(index) ?: continue
@@ -334,10 +335,12 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
         if (node.isVisibleToUser && node.childCount > 0 && subtreeTexts.size >= 2 &&
-            HistoryEvidenceMatcher.isCandidateRowContainer(
+            HistoryEvidenceMatcher.shouldCaptureRowContainer(
+                HistoryEvidenceMatcher.isCandidateRowContainer(
                 node.className?.toString().orEmpty(),
                 bounds.left, bounds.top, bounds.right, bounds.bottom,
                 screenWidth, screenHeight
+                ), output.size - nestedCandidateCount
             )
         ) {
             // Child groups are added first; the first matching group is the smallest available row.

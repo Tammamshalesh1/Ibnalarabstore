@@ -15,7 +15,9 @@
     "test:exact-decimals": "node --test tests/supplier-json.test.cjs tests/alayham-balance.test.js tests/pricing-core.test.cjs tests/order-lifecycle.test.js",
     "agent:yaahlan": "node yaahlan-phone-agent.cjs",
     "agent:yaahlan:dry-run": "node yaahlan-phone-agent.cjs --dry-run",
-    "test:public-stats-stream": "node --test tests/public-stats-stream.test.cjs"
+    "test:public-stats-stream": "node --test tests/public-stats-stream.test.cjs",
+    "security:audit": "node security-audit.cjs",
+    "test:security": "node --test --test-name-pattern='extracts CVE|reports severity|sorts critical|summarizes audit|does not send Telegram|sends one Telegram|reports an audit infrastructure|skips local installs|propagates root-cause' tests/security-audit.test.cjs"
   },
   "engines": {
     "node": "24.x"

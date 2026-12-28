@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-28T10:00:55.583Z",
+  "updatedAt": "2026-12-28T10:04:56.392Z",
   "products": [
     {
       "id": "5421",
@@ -3938,30 +3938,27 @@
       "supplierAvailable": true
     },
     {
-      "id": "6093",
-      "providerProductId": "6093",
+      "id": "6520",
+      "providerProductId": "6520",
       "name": "SHABAB CHAT",
       "nameAr": "",
-      "category": "Chat section",
+      "category": "Recharge apps",
       "imageUrl": "",
-      "supplierPrice": "0.121727456086",
-      "basePrice": null,
+      "supplierPrice": "0.0014289534643356",
       "currency": "TRY",
-      "customerPrice": 0.121727456086,
-      "profitPercent": 0,
       "available": true,
       "productType": "amount",
-      "parentId": "3",
+      "parentId": "1943",
       "params": [
-        "ادخل الايدي"
+        "USER ID"
       ],
       "qtyValues": {
         "min": "39000",
         "max": "10000000"
       },
-      "storeCategory": "برامج الدردشة",
-      "pricePending": false,
-      "supplierAvailable": true
+      "customerPrice": 0.0014289534643356,
+      "profitPercent": 0,
+      "pricePending": false
     },
     {
       "id": "5826",

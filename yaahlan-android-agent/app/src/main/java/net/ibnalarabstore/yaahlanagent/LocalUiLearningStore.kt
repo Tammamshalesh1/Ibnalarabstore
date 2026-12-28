@@ -46,7 +46,13 @@ object LocalUiLearningStore {
             labelTokens.isNotEmpty() && if (labelTokens.size == 1) {
                 labelTokens[0] in textTokens
             } else {
-                textTokens.windowed(labelTokens.size).any { it == labelTokens }
+                textTokens.windowed(labelTokens.size).any { window ->
+                    window.indices.all { index ->
+                        val actual = window[index]
+                        val expected = labelTokens[index]
+                        actual == expected || (index == 0 && actual == "و$expected")
+                    }
+                }
             }
         }.sorted()
     }

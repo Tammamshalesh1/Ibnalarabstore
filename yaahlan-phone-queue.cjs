@@ -309,7 +309,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         "\nالكمية المطلوبة: <b>" + safe(needed) + "</b> ماسة" +
         "\nالمطلوب: إعادة شحن حساب التاجر؛ الطلب ما زال معلّقاً ولم يبدأ التحويل.";
       const notificationSent = await sendEventNotification(
-        "yaahlan-phone-balance-" + orderId, message
+        "yaahlan-phone-insufficient-balance-" + orderId, message
       );
       return res.status(200).json({ ok: true, notificationSent: notificationSent !== false });
     } catch (err) {

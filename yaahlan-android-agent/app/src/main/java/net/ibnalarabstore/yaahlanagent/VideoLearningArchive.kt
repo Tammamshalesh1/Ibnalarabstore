@@ -52,7 +52,7 @@ object VideoLearningArchive {
             ) rows.add(mutableListOf(word)) else row.add(word)
         }
         val amount = Regex("[-−][0-9٠-٩۰-۹]{1,12}")
-        val recipient = Regex("""(?i)ID\\s*[:：]?\\s*[0-9٠-٩۰-۹]{4,20}""")
+        val recipient = Regex("""(?i)ID\s*[:：]?\s*[0-9٠-٩۰-۹]{4,20}""")
         val date = Regex("[0-9٠-٩۰-۹]{4}[-/.][0-9٠-٩۰-۹]{1,2}[-/.][0-9٠-٩۰-۹]{1,2}")
         val time = Regex("[0-9٠-٩۰-۹]{1,2}:[0-9٠-٩۰-۹]{2}:[0-9٠-٩۰-۹]{2}")
         data class HistoryPair(val first: List<LocalOcrWord>, val second: List<LocalOcrWord>)

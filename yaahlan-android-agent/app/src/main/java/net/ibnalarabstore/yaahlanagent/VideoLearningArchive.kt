@@ -131,6 +131,36 @@ object VideoLearningArchive {
         }.distinct()
     }
 
+    /** OCR frames are mandatory for history-region learning; visual-only frames fill the remaining budget. */
+    internal fun importedVideoOcrSampleTimes(durationMs: Long, maxSamples: Int = 60): List<Long> {
+        if (durationMs <= 0L || maxSamples <= 0) return emptyList()
+        val desired = ((durationMs / 2_000L) + 1L).coerceAtMost(maxSamples.toLong()).toInt()
+        val intervals = (desired - 1).coerceAtLeast(1)
+        return (0 until desired).map { index ->
+            durationMs * index.toLong() / intervals.toLong()
+        }.distinct()
+    }
+
+    internal fun selectVideoFrameTimes(
+        ocrFrameTimes: Collection<Long>,
+        visualFrameTimes: Collection<Long>,
+        maxFrames: Int = 120
+    ): List<Long> {
+        if (maxFrames <= 0) return emptyList()
+        val ocr = ocrFrameTimes.distinct().sorted().take(maxFrames)
+        val remaining = maxFrames - ocr.size
+        if (remaining <= 0) return ocr
+        val visualOnly = visualFrameTimes.distinct().filterNot { it in ocr.toSet() }.sorted()
+        if (visualOnly.size <= remaining) return (ocr + visualOnly).distinct()
+        if (remaining == 1) return (ocr + visualOnly.first()).distinct()
+        val spread = (0 until remaining).map { index ->
+            val sourceIndex = index.toLong() * (visualOnly.size - 1).toLong() /
+                (remaining - 1).toLong()
+            visualOnly[sourceIndex.toInt()]
+        }
+        return (ocr + spread).distinct().take(maxFrames)
+    }
+
     internal fun correlateVisualTapsWithoutActions(snapshots: List<JSONObject>): JSONArray {
         data class TapEvidence(val frame: JSONObject, val point: JSONObject)
         val candidates = mutableListOf<TapEvidence>()
@@ -504,23 +534,20 @@ object VideoLearningArchive {
                         // metadata. In that case, scan the visible-taps overlay periodically
                         // across the clip so touch indicators can still be learned locally.
                         if (recordedActions.length() == 0) {
+                            // Imported clips have no click metadata: reserve distributed OCR
+                            // samples so history rows are learned alongside visible tap halos.
                             visualFrameTimes.addAll(importedVideoVisualSampleTimes(durationMs))
+                            ocrFrameTimes.addAll(importedVideoOcrSampleTimes(durationMs))
+                        } else {
+                            var baseTime = 0L
+                            while (baseTime <= durationMs && ocrFrameTimes.size < 120) {
+                                ocrFrameTimes.add(baseTime)
+                                baseTime += 2_000L
+                            }
                         }
-                        var baseTime = 0L
-                        while (baseTime <= durationMs && ocrFrameTimes.size < 120) {
-                            ocrFrameTimes.add(baseTime)
-                            baseTime += 2_000L
-                        }
-                        // Give click-centered evidence priority. A long recording can contain
-                        // more than 120 periodic samples; chronological truncation would otherwise
-                        // discard later user actions and silently leave them without visual context.
-                        val actionFrameTimes = (visualFrameTimes + (0 until recordedActions.length())
-                            .mapNotNull { recordedActions.optJSONObject(it)?.optLong("atMs", -1L) }
-                            .filter { it in 0..durationMs }).distinct()
-                        val contextFrameTimes = ocrFrameTimes - actionFrameTimes.toSet()
-                        val frameTimes = (actionFrameTimes.sorted() +
-                            contextFrameTimes.sorted().take((120 - actionFrameTimes.size).coerceAtLeast(0)))
-                            .distinct().take(120)
+                        // Never let dense visual-tap samples consume the entire frame budget:
+                        // OCR frames come first, then visual-only frames are spread across the clip.
+                        val frameTimes = selectVideoFrameTimes(ocrFrameTimes, visualFrameTimes)
 
                         var sampled = 0
                         var learned = 0

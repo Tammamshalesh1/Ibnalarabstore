@@ -36,23 +36,39 @@ object VideoLearningArchive {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
         val source = try { event.source } catch (_: Exception) { null }
-        val label = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
+        val rawLabel = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
             .trim().replace(Regex("\\s+"), " ")
-        if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }
+        // Store only an allowlisted label. Unrecognized controls are represented as a generic
+        // tap so that private text, IDs, and customer data never enter the training archive.
+        val label = rawLabel.takeIf { it in safeActionLabels } ?: "tap"
         val rect = Rect()
         try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
         try { source?.recycle() } catch (_: Exception) { }
         val metrics = context.resources.displayMetrics
+        if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0 ||
+            rect.isEmpty || rect.left < 0 || rect.top < 0 ||
+            rect.right > metrics.widthPixels || rect.bottom > metrics.heightPixels
+        ) return
         val action = JSONObject().apply {
             put("label", label)
             put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
-            put("x", if (metrics.widthPixels > 0) rect.centerX().toDouble() / metrics.widthPixels else -1.0)
-            put("y", if (metrics.heightPixels > 0) rect.centerY().toDouble() / metrics.heightPixels else -1.0)
+            // Accessibility exposes the clicked view's bounds, not the physical finger-down
+            // coordinate. Save its normalized center and full bounds for resolution-independent
+            // replay/learning; never misrepresent this center as an exact touch point.
+            put("x", rect.exactCenterX().toDouble() / metrics.widthPixels)
+            put("y", rect.exactCenterY().toDouble() / metrics.heightPixels)
+            put("left", rect.left.toDouble() / metrics.widthPixels)
+            put("top", rect.top.toDouble() / metrics.heightPixels)
+            put("right", rect.right.toDouble() / metrics.widthPixels)
+            put("bottom", rect.bottom.toDouble() / metrics.heightPixels)
+            put("screenWidth", metrics.widthPixels)
+            put("screenHeight", metrics.heightPixels)
         }
         synchronized(lock) {
             val key = "actions_$session"
             val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
-            if (actions.length() == 0 || actions.getJSONObject(actions.length() - 1).optString("label") != label) actions.put(action)
+            // Keep repeated taps: their order and timing are part of the learned workflow.
+            actions.put(action)
             prefs.edit().putString(key, actions.toString()).apply()
         }
     }

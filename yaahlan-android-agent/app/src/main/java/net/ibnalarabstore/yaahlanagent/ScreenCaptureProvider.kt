@@ -121,11 +121,9 @@ object ScreenCaptureProvider {
             crop.top = crop.top.coerceIn(0, screen.height)
             crop.right = crop.right.coerceIn(0, screen.width)
             crop.bottom = crop.bottom.coerceIn(0, screen.height)
-            val area = crop.width().toLong() * crop.height().toLong()
-            val screenArea = screen.width.toLong() * screen.height.toLong()
-            val tooWide = crop.width() > screen.width * 0.90f
-            val tooTall = crop.height() > screen.height * 0.55f
-            if (crop.width() < 2 || crop.height() < 2 || tooWide || tooTall || area > screenArea * 0.45) {
+            if (!HistoryEvidenceMatcher.isSafeProofCrop(
+                    crop.width(), crop.height(), screen.width, screen.height
+                )) {
                 throw IllegalStateException("منطقة الإثبات واسعة أو غير صالحة.")
             }
             cropped = Bitmap.createBitmap(screen, crop.left, crop.top, crop.width(), crop.height())

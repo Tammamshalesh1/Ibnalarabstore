@@ -45,6 +45,16 @@ class VideoLearningArchiveTest {
     }
 
     @Test
+    fun touchIndicatorDetectorIncludesLargeVisibleTapHalos() {
+        val radii = TouchIndicatorDetector.candidateRadii(480)
+
+        assertTrue(radii.contains(24))
+        assertTrue(radii.contains(28))
+        assertTrue(radii.contains(5))
+        assertTrue(TouchIndicatorDetector.candidateRadii(0).isEmpty())
+    }
+
+    @Test
     fun preservesVisualTapEvidenceWhenImportedVideoHasNoAccessibilityActions() {
         val snapshots = listOf(
             JSONObject().put("atMs", 900L)

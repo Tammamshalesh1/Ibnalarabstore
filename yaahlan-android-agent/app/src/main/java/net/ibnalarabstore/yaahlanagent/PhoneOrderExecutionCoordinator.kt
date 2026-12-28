@@ -260,14 +260,14 @@ object PhoneOrderExecutionCoordinator {
                         else -> "open_assistant"
                     }
                     val service = YaahlanAccessibilityService.activeInstance
-                    val cloudReady = service != null &&
+                    val localTargetReady = service != null &&
                         YaahlanAccessibilityService.latestSuggestedAction == expectedAction &&
                         (YaahlanAccessibilityService.latestSuggestedTargetLabel.isBlank() ||
                             YaahlanUiBridge.matchesLabel(YaahlanAccessibilityService.latestSuggestedTargetLabel, label)) &&
                         YaahlanAccessibilityService.latestUnderstandingConfidence >= 0.92 &&
                         SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt < 5000L &&
                         YaahlanAccessibilityService.latestTargetBounds != null
-                    if (!visible && cloudReady) {
+                    if (!visible && localTargetReady) {
                         val bounds = YaahlanAccessibilityService.latestTargetBounds ?: run { onProgress("سبب التوقف عند «$label»: لم تصل إحداثيات صالحة للعنصر."); return null }
                         val clicked = onMain { YaahlanUiBridge.clickNormalizedBounds(it, bounds) }
                         if (!clicked) { onProgress("سبب التوقف عند «$label»: فشل الضغط على الموضع الذي حدده الفهم البصري."); return null }
@@ -286,13 +286,13 @@ object PhoneOrderExecutionCoordinator {
                 }
                 val deadline = SystemClock.elapsedRealtime() + 5000L
                 while (!clicked && SystemClock.elapsedRealtime() < deadline) {
-                    val cloudReady = YaahlanAccessibilityService.activeInstance != null &&
+                    val localTargetReady = YaahlanAccessibilityService.activeInstance != null &&
                         YaahlanAccessibilityService.latestSuggestedAction == expectedAction &&
                         (YaahlanAccessibilityService.latestSuggestedTargetLabel.isBlank() ||
                             YaahlanUiBridge.matchesLabel(YaahlanAccessibilityService.latestSuggestedTargetLabel, label)) &&
                         YaahlanAccessibilityService.latestUnderstandingConfidence >= 0.92 &&
                         YaahlanAccessibilityService.latestTargetBounds != null
-                    if (cloudReady) {
+                    if (localTargetReady) {
                         val bounds = YaahlanAccessibilityService.latestTargetBounds ?: return null
                         clicked = onMain { YaahlanUiBridge.clickNormalizedBounds(it, bounds) }
                     } else Thread.sleep(250)

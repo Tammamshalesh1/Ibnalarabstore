@@ -91,7 +91,7 @@ object TouchIndicatorDetector {
             if (selected.none {
                 val dx = (it.x - candidate.x) * width
                 val dy = (it.y - candidate.y) * height
-                sqrt(dx * dx + dy * dy) > max(12f, candidate.radius * minSide * 2.2f)
+                sqrt(dx * dx + dy * dy) <= max(12f, candidate.radius * minSide * 2.2f)
             }) selected.add(candidate)
             if (selected.size >= 8) break
         }

@@ -82,7 +82,9 @@ object VideoLearningArchive {
             .trim().replace(Regex("\\s+"), " ")
         // Store only an allowlisted label. Unrecognized controls are represented as a generic
         // tap so that private text, IDs, and customer data never enter the training archive.
-        val label = rawLabel.takeIf { it in safeActionLabels } ?: "tap"
+        val label = rawLabel.takeIf { it in safeActionLabels }
+            ?: LocalUiLearningStore.extractSafeLabels(rawLabel).firstOrNull()
+            ?: "tap"
         val rect = Rect()
         try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
         try { source?.recycle() } catch (_: Exception) { }

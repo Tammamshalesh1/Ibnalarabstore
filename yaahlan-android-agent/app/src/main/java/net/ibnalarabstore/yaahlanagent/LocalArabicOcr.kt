@@ -76,7 +76,9 @@ object LocalArabicOcr {
             setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
         )
         return pattern.findAll(hocr).mapNotNull { match ->
-            val (left, top, right, bottom, confidence) = (1..5).map { match.groupValues[it].toIntOrNull() ?: return@mapNotNull null }
+            val values = (1..5).map { match.groupValues[it].toIntOrNull() ?: -1 }
+            if (values.any { it < 0 }) return@mapNotNull null
+            val (left, top, right, bottom, confidence) = values
             val text = match.groupValues[6]
                 .replace(Regex("<[^>]+>"), "")
                 .replace("&amp;", "&")

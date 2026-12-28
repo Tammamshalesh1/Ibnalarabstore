@@ -96,6 +96,7 @@ object LearningDataBackup {
         val zipFile = File(context.cacheDir, "learning-restore-${UUID.randomUUID()}.zip")
         val staging = File(context.cacheDir, "learning-restore-${UUID.randomUUID()}").apply { mkdirs() }
         val installed = mutableListOf<File>()
+        var restoreStarted = false
         try {
             context.contentResolver.openInputStream(source)?.use { input ->
                 encrypted.outputStream().buffered().use { output -> input.copyTo(output) }
@@ -154,6 +155,7 @@ object LearningDataBackup {
                 "توجد بيانات تعلّم حالية على الهاتف. لن أستبدلها؛ صدّرها أولاً أو استخدم تثبيتاً نظيفاً بعد حفظ النسخة."
             }
 
+            restoreStarted = true
             val pathMap = mutableMapOf<String, String>()
             if (stagedFiles.isNotEmpty()) check(videoDir.isDirectory || videoDir.mkdirs()) { "تعذر إنشاء مجلد فيديوهات التعلّم." }
             for ((index, pair) in stagedFiles.withIndex()) {
@@ -165,11 +167,16 @@ object LearningDataBackup {
             }
 
             val prefsObject = manifest.getJSONObject("preferences")
-            restorePreferences(uiPrefs, prefsObject.getJSONObject(PREF_UI), emptyMap())
-            restorePreferences(videoPrefs, prefsObject.getJSONObject(PREF_VIDEO), pathMap)
-            restorePreferences(recordingPrefs, prefsObject.getJSONObject(PREF_RECORDING), pathMap)
+            restorePreferences(uiPrefs, PREF_UI, prefsObject.getJSONObject(PREF_UI), emptyMap())
+            restorePreferences(videoPrefs, PREF_VIDEO, prefsObject.getJSONObject(PREF_VIDEO), pathMap)
+            restorePreferences(recordingPrefs, PREF_RECORDING, prefsObject.getJSONObject(PREF_RECORDING), pathMap)
         } catch (error: Exception) {
             installed.forEach { it.delete() }
+            if (restoreStarted) {
+                context.getSharedPreferences(PREF_UI, Context.MODE_PRIVATE).edit().clear().commit()
+                context.getSharedPreferences(PREF_VIDEO, Context.MODE_PRIVATE).edit().clear().commit()
+                context.getSharedPreferences(PREF_RECORDING, Context.MODE_PRIVATE).edit().clear().commit()
+            }
             throw if (error is IllegalArgumentException || error is IllegalStateException) error
                 else IllegalStateException("تعذرت استعادة النسخة. لم تُستبدل أي بيانات تعلّم موجودة.", error)
         } finally {
@@ -197,7 +204,7 @@ object LearningDataBackup {
         return result
     }
 
-    private fun restorePreferences(prefs: SharedPreferences, encoded: JSONObject, paths: Map<String, String>) {
+    private fun restorePreferences(prefs: SharedPreferences, prefsName: String, encoded: JSONObject, paths: Map<String, String>) {
         val editor = prefs.edit().clear()
         val keys = encoded.keys()
         while (keys.hasNext()) {
@@ -207,7 +214,7 @@ object LearningDataBackup {
                 "string" -> {
                     var value = item.getString("value")
                     if (key == "last_file") value = paths[value] ?: value
-                    if (key == "records" && prefs.name == PREF_VIDEO) value = remapVideoRecords(value, paths)
+                    if (key == "records" && prefsName == PREF_VIDEO) value = remapVideoRecords(value, paths)
                     editor.putString(key, value)
                 }
                 "boolean" -> editor.putBoolean(key, item.getBoolean("value"))

@@ -121,6 +121,7 @@ object VideoLearningArchive {
             var completed = 0
             var duplicates = 0
             var errors = 0
+            var linkedActions = 0
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val snapshot = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
             val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -129,62 +130,114 @@ object VideoLearningArchive {
                     val item = snapshot.getJSONObject(i)
                     if (item.optString("status") != "pending") continue
                     val id = item.optString("id")
+                    var retriever: MediaMetadataRetriever? = null
                     try {
                         val file = File(item.optString("file"))
-                        val retriever = MediaMetadataRetriever()
+                        require(file.isFile && file.length() > 0L) { "ملف الفيديو غير متاح." }
+                        retriever = MediaMetadataRetriever()
                         retriever.setDataSource(file.absolutePath)
                         val durationMs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
-                        val stepUs = 1_500_000L
-                        val maxFrames = 80
+                        val recordedActions = item.optJSONArray("recordedActions") ?: JSONArray()
+
+                        // Prioritize frames at recorded tap times, then fill gaps with a light
+                        // two-second sampling cadence. This ties each learned tap to nearby UI.
+                        val frameTimes = sortedSetOf<Long>()
+                        for (actionIndex in 0 until recordedActions.length()) {
+                            val atMs = recordedActions.optJSONObject(actionIndex)?.optLong("atMs", -1L) ?: -1L
+                            if (atMs in 0..durationMs && frameTimes.size < 120) frameTimes.add(atMs)
+                        }
+                        var baseTime = 0L
+                        while (baseTime <= durationMs && frameTimes.size < 120) {
+                            frameTimes.add(baseTime)
+                            baseTime += 2_000L
+                        }
+
                         var sampled = 0
                         var learned = 0
                         var lastSignature = ""
-                        var timeUs = 0L
-                        while (timeUs <= durationMs * 1000L && sampled < maxFrames) {
-                            val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                            if (bitmap != null) {
-                                sampled++
-                                val labels = try {
-                                    val result = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
-                                    result.textBlocks.flatMap { block -> block.lines.map { it.text.trim() } }.filter { it.isNotBlank() }
-                                } finally { bitmap.recycle() }
-                                val signature = labels.distinct().sorted().joinToString("|")
-                                if (signature.isNotBlank() && signature != lastSignature) {
-                                    // LocalUiLearningStore only accepts its allowlisted UI labels; no OCR text is archived here.
-                                    LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true)
-                                    lastSignature = signature
-                                    learned++
-                                }
+                        val snapshots = mutableListOf<JSONObject>()
+                        for (timeMs in frameTimes) {
+                            if (sampled >= 120) break
+                            val bitmap = retriever.getFrameAtTime(
+                                timeMs * 1_000L,
+                                MediaMetadataRetriever.OPTION_CLOSEST
+                            ) ?: continue
+                            sampled++
+                            val labels = try {
+                                val result = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
+                                result.textBlocks.flatMap { block -> block.lines.map { it.text.trim() } }.filter { it.isNotBlank() }
+                            } finally { bitmap.recycle() }
+                            val safeLabels = labels.filter { it in safeActionLabels }.distinct()
+                            val signature = safeLabels.sorted().joinToString("|")
+                            snapshots.add(JSONObject().put("atMs", timeMs).put("labels", JSONArray(safeLabels)))
+                            if (signature.isNotBlank() && signature != lastSignature) {
+                                // OCR is performed on-device. Only allowlisted interface labels
+                                // are passed into the local learning store; raw OCR is discarded.
+                                LocalUiLearningStore.observe(context, safeLabels, allowRapidUpdates = true)
+                                lastSignature = signature
+                                learned++
                             }
-                            timeUs += stepUs
                         }
-                        retriever.release()
-                        updateRecord(context, id, "analyzed", sampled, learned, "")
+
+                        val learnedSteps = JSONArray()
+                        for (actionIndex in 0 until recordedActions.length()) {
+                            val action = recordedActions.optJSONObject(actionIndex) ?: continue
+                            val actionAt = action.optLong("atMs", -1L)
+                            if (actionAt < 0L) continue
+                            val nearest = snapshots.minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) }
+                            if (nearest != null) {
+                                learnedSteps.put(JSONObject()
+                                    .put("action", JSONObject(action.toString()))
+                                    .put("frameAtMs", nearest.optLong("atMs"))
+                                    .put("visibleSafeLabels", JSONArray(nearest.optJSONArray("labels")?.let { labels ->
+                                        (0 until labels.length()).map { labels.optString(it) }
+                                    } ?: emptyList())))
+                                linkedActions++
+                            }
+                        }
+                        updateRecord(context, id, "analyzed", sampled, learned, "", learnedSteps)
                         completed++
                     } catch (e: Exception) {
-                        updateRecord(context, id, "error", 0, 0, e.javaClass.simpleName)
+                        updateRecord(context, id, "error", 0, 0, e.javaClass.simpleName, JSONArray())
                         errors++
+                    } finally {
+                        try { retriever?.release() } catch (_: Exception) { }
                     }
                 }
                 for (i in 0 until snapshot.length()) if (snapshot.getJSONObject(i).optString("status") == "duplicate") duplicates++
             } finally { recognizer.close() }
-            val message = "اكتمل تحليل الفيديوهات: $completed جديد، $duplicates مكرر، $errors تعذر تحليله. لم تُحذف أي ذاكرة سابقة."
+            val message = "اكتمل التحليل المحلي: $completed فيديو، $duplicates مكرر، $errors تعذر تحليله، وربط $linkedActions نقرة بإطارها القريب. لم تُرسل الصور أو الفيديوهات إلى أي خدمة سحابية ولم تُحذف ذاكرة سابقة."
             android.os.Handler(android.os.Looper.getMainLooper()).post { callback(message) }
         }.start()
     }
 
-    private fun updateRecord(context: Context, id: String, status: String, frames: Int, learned: Int, error: String) = synchronized(lock) {
+    private fun updateRecord(
+        context: Context,
+        id: String,
+        status: String,
+        frames: Int,
+        learned: Int,
+        error: String,
+        learnedSteps: JSONArray
+    ) = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val records = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
         for (i in 0 until records.length()) {
             val item = records.getJSONObject(i)
             if (item.optString("id") == id) {
-                item.put("status", status); item.put("sampledFrames", frames); item.put("learnedSnapshots", learned)
+                item.put("status", status)
+                item.put("sampledFrames", frames)
+                item.put("learnedSnapshots", learned)
+                if (status == "analyzed") item.put("learnedSteps", learnedSteps)
                 if (error.isNotEmpty()) item.put("error", error)
                 break
             }
         }
-        prefs.edit().putString(KEY_RECORDS, records.toString()).commit()
+        // Commit the completed record before notifying the UI so a fast app close cannot
+        // discard the newly learned click/frame associations.
+        check(prefs.edit().putString(KEY_RECORDS, records.toString()).commit()) {
+            "تعذر حفظ نتيجة التعلّم محلياً."
+        }
     }
 
     fun summary(context: Context): String {

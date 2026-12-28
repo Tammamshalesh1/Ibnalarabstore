@@ -204,8 +204,10 @@ object LearningDataBackup {
             for ((index, pair) in stagedFiles.withIndex()) {
                 val (staged, oldPath) = pair
                 val target = File(videoDir, "restored_${index.toString().padStart(5, '0')}_${safeName(File(oldPath).name)}")
-                check(staged.copyTo(target, overwrite = false).exists()) { "تعذر استعادة أحد ملفات الفيديو." }
+                // Register the destination before copying so rollback also removes a
+                // partially written file if storage runs out mid-copy.
                 installed.add(target)
+                check(staged.copyTo(target, overwrite = false).exists()) { "تعذر استعادة أحد ملفات الفيديو." }
                 pathMap[oldPath] = target.absolutePath
             }
 

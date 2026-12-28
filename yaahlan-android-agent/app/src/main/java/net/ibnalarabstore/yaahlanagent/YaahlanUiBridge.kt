@@ -60,13 +60,14 @@ object YaahlanUiBridge {
         val allTexts = texts.distinct()
         val balance = parseBalance(allTexts)
         val normalizedTexts = allTexts.map(::normalizeArabicLabel)
+        // Detect the transfer form from its essential structure only.
+        // Optional alias/balance labels may be omitted from Accessibility on some builds.
+        // Merchant balance remains a mandatory independent preflight in the coordinator.
         val ready = packageName == PACKAGE &&
             normalizedTexts.any { it.contains("معرفالتحويل") } &&
             normalizedTexts.any { it.contains("عددالماسات") } &&
-            normalizedTexts.any { it.contains("الحصولعلىالاسمالمستعار") } &&
             normalizedTexts.any { it == "تحويل" || it.startsWith("تحويل") } &&
-            normalizedTexts.any { it.contains("رصيدحسابالتاجر") } &&
-            fields.size == 2 && balance != null
+            fields.size == 2
         return AgentUiSnapshot(packageName, allTexts, fields, balance, ready, elements, historyGroups)
     }
 

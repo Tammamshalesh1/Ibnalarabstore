@@ -1,0 +1,50 @@
+version: 2.1
+
+jobs:
+  android-verify:
+    docker:
+      - image: cimg/android:2024.01.1
+    working_directory: ~/project
+    environment:
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g"
+    steps:
+      - checkout
+      - run:
+          name: Verify Java and Android SDK
+          command: |
+            java -version
+            echo "ANDROID_HOME=${ANDROID_HOME}"
+            yes | sdkmanager --licenses >/dev/null
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - restore_cache:
+          keys:
+            - yaahlan-gradle-v1-{{ checksum "yaahlan-android-agent/gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "yaahlan-android-agent/build.gradle.kts" }}-{{ checksum "yaahlan-android-agent/app/build.gradle.kts" }}
+            - yaahlan-gradle-v1-
+      - run:
+          name: Run Android unit tests
+          command: |
+            cd yaahlan-android-agent
+            ./gradlew --no-daemon testDebugUnitTest
+      - run:
+          name: Assemble debug APK
+          command: |
+            cd yaahlan-android-agent
+            ./gradlew --no-daemon assembleDebug
+      - save_cache:
+          key: yaahlan-gradle-v1-{{ checksum "yaahlan-android-agent/gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "yaahlan-android-agent/build.gradle.kts" }}-{{ checksum "yaahlan-android-agent/app/build.gradle.kts" }}
+          paths:
+            - ~/.gradle/caches
+            - ~/.gradle/wrapper
+      - store_test_results:
+          path: yaahlan-android-agent/app/build/test-results/testDebugUnitTest
+      - store_artifacts:
+          path: yaahlan-android-agent/app/build/outputs/apk/debug
+          destination: android-debug-apk
+
+workflows:
+  verify-yaahlan-android:
+    jobs:
+      - android-verify:
+          filters:
+            branches:
+              only: feature/yaahlan-phone-android-agent

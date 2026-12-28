@@ -324,7 +324,16 @@ object VideoLearningArchive {
                             ocrFrameTimes.add(baseTime)
                             baseTime += 2_000L
                         }
-                        val frameTimes = (ocrFrameTimes + visualFrameTimes).sorted().take(240)
+                        // Give click-centered evidence priority. A long recording can contain
+                        // more than 120 periodic samples; chronological truncation would otherwise
+                        // discard later user actions and silently leave them without visual context.
+                        val actionFrameTimes = (visualFrameTimes + (0 until recordedActions.length())
+                            .mapNotNull { recordedActions.optJSONObject(it)?.optLong("atMs", -1L) }
+                            .filter { it in 0..durationMs }).distinct()
+                        val contextFrameTimes = ocrFrameTimes - actionFrameTimes.toSet()
+                        val frameTimes = (actionFrameTimes.sorted() +
+                            contextFrameTimes.sorted().take((120 - actionFrameTimes.size).coerceAtLeast(0)))
+                            .distinct().take(120)
 
                         var sampled = 0
                         var learned = 0

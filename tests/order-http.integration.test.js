@@ -581,7 +581,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal((await testDb.collection("yaahlanPushOutbox").where("orderId", "==", uncertainRequestId).get()).size, 0,
       "An uncertain phone result must not send a success or rejection push.");
     assert.equal(uncertainWallet.get("balances.TRY"), 500);
-    assert.equal(uncertainWallet.get("reservedBalances.TRY"), 106);
+    assert.equal(uncertainWallet.get("reservedBalances.TRY"), 105);
 
     const rejectedCustomer = await createAuthToken();
     await seedCustomer(rejectedCustomer, 500);

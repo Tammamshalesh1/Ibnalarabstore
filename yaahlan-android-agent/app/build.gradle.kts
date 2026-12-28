@@ -9,15 +9,14 @@ android {
         applicationId = "net.ibnalarabstore.yaahlanagent"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "0.5.12"
+        versionCode = 26
+        versionName = "0.5.21"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildTypes {
         getByName("release") {
-            // Preserve the installed app's signing identity for an in-place update.
-            // This is an internal sideload release, not a Play Store publishing key.
+            // Internal sideload release; clean installation is expected for device testing.
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }

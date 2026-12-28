@@ -170,4 +170,34 @@ class HistoryEvidenceMatcherTest {
         )
     }
 
+    @Test
+    fun acceptsNativeYaahlanHistoryRowWithoutInventedLabels() {
+        val nativeRow = listOf(
+            listOf("-909", "ID:110784160", "2026-12-24 22:07:58")
+        )
+        assertEquals(
+            0,
+            HistoryEvidenceMatcher.findExactTimestampGroup(
+                nativeRow, "110784160", 909L, "2026-12-24 22:07:58"
+            )
+        )
+    }
+
+    @Test
+    fun nativeHistoryRowStillRequiresExactRecipientAndDebitAmount() {
+        val nativeRow = listOf(
+            listOf("-909", "ID:110784160", "2026-12-24 22:07:58")
+        )
+        assertNull(
+            HistoryEvidenceMatcher.findExactTimestampGroup(
+                nativeRow, "110784161", 909L, "2026-12-24 22:07:58"
+            )
+        )
+        assertNull(
+            HistoryEvidenceMatcher.findExactTimestampGroup(
+                nativeRow, "110784160", 910L, "2026-12-24 22:07:58"
+            )
+        )
+    }
+
 }

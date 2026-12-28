@@ -421,10 +421,6 @@ object PhoneOrderExecutionCoordinator {
                 compact.contains("الايديالصحيح"))
     }
 
-    private val historyDateTimePattern = Regex(
-        """(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})[ T,]+\d{1,2}:\d{2}:\d{2}"""
-    )
-
     /**
      * Read-only reconciliation in Yaahlan's «تفاصيل الماسات» history.
      * It never touches the transfer button and only reports success when the exact
@@ -518,117 +514,6 @@ object PhoneOrderExecutionCoordinator {
             order.diamonds,
             transferStartedAt
         )
-    }
-
-    private fun historyAmountMatches(
-        rowTexts: List<String>,
-        order: PendingPhoneOrder
-    ): Boolean {
-        val id = normalizeDateDigits(order.targetUserId)
-        val amountLabels = listOf(
-            "الماس", "الماسات", "ماسة", "المسحوب", "سحب",
-            "withdraw", "diamond", "quantity", "amount"
-        ).map(::normalizeProofText)
-        val amountPattern = Regex("[−-]?[0-9٠-٩][0-9٠-٩,٬.٫]*")
-        val timeOnlyPattern = Regex("""\d{1,2}:\d{2}:\d{2}""")
-        val dateOnlyPattern = Regex("""\d{4}[-/.]\d{1,2}[-/.]\d{1,2}""")
-
-        for (index in rowTexts.indices) {
-            val raw = rowTexts[index]
-            val normalized = normalizeProofText(raw)
-            val hasAmountLabel = amountLabels.any { normalized.contains(it) }
-            val nearbyStart = (index - 2).coerceAtLeast(0)
-            val nearbyEnd = (index + 3).coerceAtMost(rowTexts.size)
-            val nearby = rowTexts.subList(nearbyStart, nearbyEnd)
-            val hasAmountLabelNear = nearby.any { nearbyText ->
-                val nearbyNormalized = normalizeProofText(nearbyText)
-                amountLabels.any { nearbyNormalized.contains(it) }
-            }
-            val hasIdNear = nearby.any { containsExactHistoryId(it, order.targetUserId) }
-            val hasId = containsExactHistoryId(raw, order.targetUserId)
-            val withoutFullTimestamp = historyDateTimePattern.replace(normalizeDateDigits(raw), " ")
-            val withoutId = withoutFullTimestamp.replace(
-                Regex("(?<![A-Za-z0-9._-])" + Regex.escape(id) + "(?![A-Za-z0-9._-])"),
-                " "
-            )
-            val isDateOrTimeOnly = dateOnlyPattern.containsMatchIn(withoutId) ||
-                timeOnlyPattern.containsMatchIn(withoutId)
-            if (!isDateOrTimeOnly) {
-                for (match in amountPattern.findAll(withoutId)) {
-                    val amount = parseHistoryAmount(match.value) ?: continue
-                    val explicitDebit = match.value.startsWith("-") || match.value.startsWith("−")
-                    if (amount == order.diamonds &&
-                        (hasAmountLabelNear || hasIdNear || hasAmountLabel || hasId || explicitDebit)) {
-                        return true
-                    }
-                }
-            }
-
-            if (hasAmountLabel) {
-                for (next in rowTexts.drop(index + 1).take(3)) {
-                    val normalizedNext = normalizeDateDigits(next)
-                    if (historyDateTimePattern.containsMatchIn(normalizedNext) ||
-                        dateOnlyPattern.containsMatchIn(normalizedNext) ||
-                        timeOnlyPattern.containsMatchIn(normalizedNext)) continue
-                    val nextWithoutId = normalizedNext.replace(
-                        Regex("(?<![A-Za-z0-9._-])" + Regex.escape(id) + "(?![A-Za-z0-9._-])"),
-                        " "
-                    )
-                    val amount = amountPattern.find(nextWithoutId)?.value
-                        ?.let(::parseHistoryAmount)
-                    if (amount == order.diamonds) return true
-                }
-            }
-        }
-        return false
-    }
-
-    private fun containsExactHistoryId(text: String, targetUserId: String): Boolean {
-        val normalizedText = normalizeDateDigits(text).lowercase(Locale.ROOT)
-        val normalizedId = normalizeDateDigits(targetUserId).lowercase(Locale.ROOT)
-        if (normalizedId.isBlank()) return false
-        val pattern = Regex(
-            "(?<![A-Za-z0-9._-])" + Regex.escape(normalizedId) + "(?![A-Za-z0-9._-])",
-            RegexOption.IGNORE_CASE
-        )
-        return pattern.containsMatchIn(normalizedText)
-    }
-
-    private fun parseHistoryAmount(raw: String): Long? {
-        val value = normalizeDateDigits(raw.trim().removePrefix("-").removePrefix("−").removePrefix("+"))
-        val groups = value.split(Regex("[.,٬٫]"))
-        if (groups.size > 1 && groups.drop(1).any { it.length != 3 }) return null
-        val digits = value.filter { it in '0'..'9' }
-        return digits.toLongOrNull()
-    }
-
-    private fun normalizeDateDigits(value: String): String = value.map { c ->
-        if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
-    }.joinToString("")
-
-    private fun isRecentHistoryTimestamp(timestamp: String, referenceTime: Long): Boolean {
-        val normalized = normalizeDateDigits(timestamp)
-            .replace('T', ' ')
-            .replace(',', ' ')
-            .replace(Regex(" +"), " ")
-            .trim()
-        val patterns = listOf(
-            "yyyy-MM-dd HH:mm:ss", "yyyy/MM/dd HH:mm:ss",
-            "dd-MM-yyyy HH:mm:ss", "dd/MM/yyyy HH:mm:ss",
-            "dd.MM.yyyy HH:mm:ss", "MM/dd/yyyy HH:mm:ss"
-        )
-        val zones = listOf(TimeZone.getDefault(), TimeZone.getTimeZone("UTC"))
-        for (zone in zones) {
-            for (pattern in patterns) {
-                val parser = SimpleDateFormat(pattern, Locale.US).apply {
-                    isLenient = false
-                    timeZone = zone
-                }
-                val parsed = try { parser.parse(normalized) } catch (_: Exception) { null } ?: continue
-                if (kotlin.math.abs(parsed.time - referenceTime) <= 15 * 60 * 1000L) return true
-            }
-        }
-        return false
     }
 
     private fun captureProof(order: PendingPhoneOrder, expectedTimestamp: String): ByteArray? {

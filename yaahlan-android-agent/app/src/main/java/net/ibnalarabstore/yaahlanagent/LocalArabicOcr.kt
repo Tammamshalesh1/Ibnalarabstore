@@ -8,6 +8,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
+data class LocalOcrWord(
+    val text: String,
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val confidence: Int
+)
+
+data class LocalOcrResult(val text: String, val words: List<LocalOcrWord>)
+
 /**
  * Offline Arabic + English OCR for Android 8+.
  *
@@ -33,20 +44,49 @@ object LocalArabicOcr {
     fun isReady(context: Context): Boolean =
         ready || models.all { modelFile(context, it).isFile && modelFile(context, it).length() == it.size }
 
-    fun recognize(context: Context, bitmap: Bitmap): String = synchronized(lock) {
+    fun recognize(context: Context, bitmap: Bitmap): String =
+        recognizeDetailed(context, bitmap).text
+
+    fun recognizeDetailed(context: Context, bitmap: Bitmap): LocalOcrResult = synchronized(lock) {
         ensureModels(context)
         val engine = api ?: TessBaseAPI().also { instance ->
-            val initialized = instance.init(File(context.filesDir, DATA_DIR).absolutePath, "ara+eng")
+            val initialized = instance.init(
+                File(context.filesDir, DATA_DIR).absolutePath,
+                "ara+eng",
+                TessBaseAPI.OEM_LSTM_ONLY
+            )
             check(initialized) { "تعذر تهيئة محرك OCR العربي المحلي." }
             api = instance
             ready = true
         }
         engine.setImage(bitmap)
         try {
-            engine.UTF8Text.orEmpty().trim()
+            val text = engine.getUTF8Text().orEmpty().trim()
+            val hocr = engine.getHOCRText(0).orEmpty()
+            LocalOcrResult(text, parseWords(hocr))
         } finally {
             engine.clear()
         }
+    }
+
+    private fun parseWords(hocr: String): List<LocalOcrWord> {
+        val pattern = Regex(
+            """<span[^>]*class=['"]ocrx_word['"][^>]*title=['"]bbox\\s+(\\d+)\\s+(\\d+)\\s+(\\d+)\\s+(\\d+);\\s*x_wconf\\s+(\\d+)['"][^>]*>(.*?)</span>""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+        return pattern.findAll(hocr).mapNotNull { match ->
+            val (left, top, right, bottom, confidence) = (1..5).map { match.groupValues[it].toIntOrNull() ?: return@mapNotNull null }
+            val text = match.groupValues[6]
+                .replace(Regex("<[^>]+>"), "")
+                .replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .trim()
+            if (text.isBlank() || confidence < 35 || right <= left || bottom <= top) null
+            else LocalOcrWord(text, left, top, right, bottom, confidence)
+        }.toList()
     }
 
     fun close() = synchronized(lock) {

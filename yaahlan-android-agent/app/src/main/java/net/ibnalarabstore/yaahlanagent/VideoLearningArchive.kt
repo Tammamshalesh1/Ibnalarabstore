@@ -35,9 +35,24 @@ object VideoLearningArchive {
             val actionAt = action.optLong("atMs", -1L)
             if (actionAt < 0L || snapshots.isEmpty()) continue
             val nearest = snapshots.minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) } ?: continue
+            val viewLeft = action.optDouble("left", Double.NaN)
+            val viewTop = action.optDouble("top", Double.NaN)
+            val viewRight = action.optDouble("right", Double.NaN)
+            val viewBottom = action.optDouble("bottom", Double.NaN)
             val nearestWithTap = snapshots.asSequence()
-                .filter { (it.optJSONArray("touchPoints")?.length() ?: 0) > 0 }
                 .filter { kotlin.math.abs(it.optLong("atMs") - actionAt) <= 650L }
+                .filter { frame ->
+                    val points = frame.optJSONArray("touchPoints") ?: JSONArray()
+                    (0 until points.length()).any { pointIndex ->
+                        val point = points.optJSONObject(pointIndex) ?: return@any false
+                        val x = point.optDouble("x", Double.NaN)
+                        val y = point.optDouble("y", Double.NaN)
+                        x.isFinite() && y.isFinite() && viewLeft.isFinite() && viewTop.isFinite() &&
+                            viewRight.isFinite() && viewBottom.isFinite() &&
+                            x >= viewLeft - 0.035 && x <= viewRight + 0.035 &&
+                            y >= viewTop - 0.035 && y <= viewBottom + 0.035
+                    }
+                }
                 .minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) }
             val linkedFrame = nearestWithTap ?: nearest
             val step = JSONObject()

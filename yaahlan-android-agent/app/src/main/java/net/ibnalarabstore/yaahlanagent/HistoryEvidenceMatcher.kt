@@ -10,7 +10,7 @@ import java.util.TimeZone
  */
 object HistoryEvidenceMatcher {
     private val dateTimePattern = Regex(
-        """(?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{4})[ T,]+\\d{1,2}:\\d{2}:\\d{2}"""
+        """(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})[ T,]+\d{1,2}:\d{2}:\d{2}"""
     )
     private val amountPattern = Regex("[−-]?[0-9٠-٩][0-9٠-٩,٬.٫]*")
     private val amountLabels = listOf(
@@ -96,8 +96,8 @@ object HistoryEvidenceMatcher {
         for (raw in texts) {
             val withoutDate = dateTimePattern.replace(normalizeDigits(raw), " ")
             val withoutId = idPattern?.replace(withoutDate, " ") ?: withoutDate
-            val isDateOrTimeOnly = Regex("""\\d{1,2}:\\d{2}:\\d{2}""").containsMatchIn(withoutId) ||
-                Regex("""\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}""").containsMatchIn(withoutId)
+            val isDateOrTimeOnly = Regex("""\d{1,2}:\d{2}:\d{2}""").containsMatchIn(withoutId) ||
+                Regex("""\d{4}[-/.]\d{1,2}[-/.]\d{1,2}""").containsMatchIn(withoutId)
             if (isDateOrTimeOnly) continue
             for (match in amountPattern.findAll(withoutId)) {
                 val parsed = parseAmount(match.value) ?: continue

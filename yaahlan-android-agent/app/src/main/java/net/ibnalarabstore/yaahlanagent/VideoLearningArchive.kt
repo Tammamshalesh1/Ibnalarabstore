@@ -31,21 +31,26 @@ object VideoLearningArchive {
             val actionAt = action.optLong("atMs", -1L)
             if (actionAt < 0L || snapshots.isEmpty()) continue
             val nearest = snapshots.minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) } ?: continue
+            val nearestWithTap = snapshots.asSequence()
+                .filter { (it.optJSONArray("touchPoints")?.length() ?: 0) > 0 }
+                .filter { kotlin.math.abs(it.optLong("atMs") - actionAt) <= 650L }
+                .minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) }
+            val linkedFrame = nearestWithTap ?: nearest
             val step = JSONObject()
                 .put("action", JSONObject(action.toString()))
-                .put("frameAtMs", nearest.optLong("atMs"))
-                .put("visibleSafeLabels", JSONArray(nearest.optJSONArray("labels")?.let { labels ->
+                .put("frameAtMs", linkedFrame.optLong("atMs"))
+                .put("visibleSafeLabels", JSONArray(linkedFrame.optJSONArray("labels")?.let { labels ->
                     (0 until labels.length()).map { labels.optString(it) }
                 } ?: emptyList<String>()))
-            val touchPoints = nearest.optJSONArray("touchPoints") ?: JSONArray()
+            val touchPoints = linkedFrame.optJSONArray("touchPoints") ?: JSONArray()
             val bestPoint = (0 until touchPoints.length())
                 .mapNotNull { touchPoints.optJSONObject(it) }
                 .maxByOrNull { it.optDouble("confidence", 0.0) }
-            if (bestPoint != null && kotlin.math.abs(nearest.optLong("atMs") - actionAt) <= 650L) {
+            if (bestPoint != null && kotlin.math.abs(linkedFrame.optLong("atMs") - actionAt) <= 650L) {
                 step.put("visualTap", JSONObject(bestPoint.toString()))
-                step.put("visualTapFrameAtMs", nearest.optLong("atMs"))
+                step.put("visualTapFrameAtMs", linkedFrame.optLong("atMs"))
             }
-            val safeWordBoxes = nearest.optJSONArray("safeWordBoxes") ?: JSONArray()
+            val safeWordBoxes = linkedFrame.optJSONArray("safeWordBoxes") ?: JSONArray()
             val actionX = action.optDouble("x", Double.NaN)
             val actionY = action.optDouble("y", Double.NaN)
             val nearbyWord = (0 until safeWordBoxes.length())

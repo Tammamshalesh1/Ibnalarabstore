@@ -59,6 +59,7 @@ object LocalArabicOcr {
             api = instance
             ready = true
         }
+        engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
         engine.setImage(bitmap)
         try {
             val text = engine.getUTF8Text().orEmpty().trim()

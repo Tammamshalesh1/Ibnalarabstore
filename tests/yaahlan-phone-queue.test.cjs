@@ -117,6 +117,101 @@ test("read route scans past stale rows so they do not hide later valid work", as
   assert.equal(reads.length, 41);
 });
 
+async function callBalanceAlertRoute({ order, queue, sendEventNotification }, body) {
+  process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
+  const routes = new Map();
+  const app = {
+    get() {},
+    post(path, ...handlers) { routes.set("POST " + path, handlers); }
+  };
+  registerYaahlanPhoneAgentRoutes(app, {
+    db: {
+      collection(name) {
+        const data = name === "orders" ? order : name === "phoneTopupQueue" ? queue : null;
+        return { doc() { return { async get() {
+          return data ? { exists: true, data: () => data } : { exists: false };
+        } }; } };
+      }
+    },
+    admin: {},
+    planOrderSettlement() {},
+    istanbulDayKey() {},
+    sendPushToUser() {},
+    requireStoreCustomer() {},
+    escapeHtml: value => String(value).replace(/[&<>"]/g, char =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[char]),
+    sendEventNotification
+  });
+  const [middleware, handler] = routes.get("POST /api/phone-agent/balance-alert");
+  const response = {
+    headers: {},
+    setHeader(key, value) { this.headers[key] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; return this; }
+  };
+  const request = {
+    headers: { authorization: "Bearer test-token-that-is-long-enough-for-validation" },
+    body
+  };
+  await new Promise((resolve, reject) =>
+    middleware(request, response, () => Promise.resolve(handler(request, response)).then(resolve, reject))
+  );
+  return response;
+}
+
+test("insufficient merchant balance alert notifies admin once without claiming the order", async () => {
+  const orderId = "123e4567-e89b-42d3-a456-426614174000";
+  const order = { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID,
+    quantity: 10000, displayId: "YA-100" };
+  const queue = { status: "queued", diamonds: 10000 };
+  const events = [];
+  let delivered = false;
+  const sendEventNotification = async (eventId, message) => {
+    events.push({ eventId, message });
+    if (delivered) return false;
+    delivered = true;
+    return true;
+  };
+  const body = { orderId, neededDiamonds: 10000, availableDiamonds: 1060 };
+  const first = await callBalanceAlertRoute({ order, queue, sendEventNotification }, body);
+  const second = await callBalanceAlertRoute({ order, queue, sendEventNotification }, body);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.notificationSent, true);
+  assert.equal(second.statusCode, 200);
+  assert.equal(second.body.notificationSent, false);
+  assert.equal(events.length, 2);
+  assert.equal(events[0].eventId, "yaahlan-phone-balance-" + orderId);
+  assert.match(events[0].message, /1060/);
+  assert.match(events[0].message, /10000/);
+  assert.match(events[0].message, /الطلب ما زال معلّقاً/);
+  assert.equal(queue.status, "queued");
+  assert.equal(order.status, "processing");
+});
+
+test("insufficient merchant balance alert rejects orders that are no longer queued", async () => {
+  const orderId = "123e4567-e89b-42d3-a456-426614174000";
+  let notifications = 0;
+  const response = await callBalanceAlertRoute({
+    order: { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID, quantity: 10000 },
+    queue: { status: "claimed", diamonds: 10000 },
+    sendEventNotification: async () => { notifications++; return true; }
+  }, { orderId, neededDiamonds: 10000, availableDiamonds: 500 });
+  assert.equal(response.statusCode, 409);
+  assert.equal(notifications, 0);
+});
+
+test("insufficient merchant balance alert rejects a balance that is not insufficient", async () => {
+  const orderId = "123e4567-e89b-42d3-a456-426614174000";
+  let notifications = 0;
+  const response = await callBalanceAlertRoute({
+    order: { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID, quantity: 10000 },
+    queue: { status: "queued", diamonds: 10000 },
+    sendEventNotification: async () => { notifications++; return true; }
+  }, { orderId, neededDiamonds: 10000, availableDiamonds: 10000 });
+  assert.equal(response.statusCode, 400);
+  assert.equal(notifications, 0);
+});
+
 test("cloud UI reasoning endpoint is disabled for the local-only phone agent", async () => {
   process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
   const routes = new Map();

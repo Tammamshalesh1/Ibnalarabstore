@@ -3,10 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val releaseStoreFile = providers.environmentVariable("YAAHLAN_SIGNING_STORE_FILE").orNull
-val releaseStorePassword = providers.environmentVariable("YAAHLAN_SIGNING_STORE_PASSWORD").orNull
-val releaseKeyAlias = providers.environmentVariable("YAAHLAN_SIGNING_KEY_ALIAS").orNull
-val releaseKeyPassword = providers.environmentVariable("YAAHLAN_SIGNING_KEY_PASSWORD").orNull
+val releaseStoreFile = providers.environmentVariable("YAAHLAN_PRODUCTION_KEYSTORE").orNull
+val releaseStorePassword = providers.environmentVariable("YAAHLAN_PRODUCTION_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("YAAHLAN_PRODUCTION_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("YAAHLAN_PRODUCTION_KEY_PASSWORD").orNull
 
 val releaseSigningValues = listOf(
     releaseStoreFile,
@@ -62,17 +62,17 @@ android {
 val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
     doLast {
         val missing = listOf(
-            "YAAHLAN_SIGNING_STORE_FILE" to releaseStoreFile,
-            "YAAHLAN_SIGNING_STORE_PASSWORD" to releaseStorePassword,
-            "YAAHLAN_SIGNING_KEY_ALIAS" to releaseKeyAlias,
-            "YAAHLAN_SIGNING_KEY_PASSWORD" to releaseKeyPassword
+            "YAAHLAN_PRODUCTION_KEYSTORE" to releaseStoreFile,
+            "YAAHLAN_PRODUCTION_STORE_PASSWORD" to releaseStorePassword,
+            "YAAHLAN_PRODUCTION_KEY_ALIAS" to releaseKeyAlias,
+            "YAAHLAN_PRODUCTION_KEY_PASSWORD" to releaseKeyPassword
         ).filter { it.second.isNullOrBlank() }.map { it.first }
 
         check(missing.isEmpty()) {
             "Release signing is not configured. Missing environment variables: ${missing.joinToString()}"
         }
         check(file(requireNotNull(releaseStoreFile)).isFile) {
-            "The keystore file configured by YAAHLAN_SIGNING_STORE_FILE does not exist."
+            "The keystore file configured by YAAHLAN_PRODUCTION_KEYSTORE does not exist."
         }
     }
 }

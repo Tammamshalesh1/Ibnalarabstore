@@ -448,9 +448,10 @@ object PhoneAgentApi {
         currentBalance: Long,
         requiredBalance: Long
     ): JSONObject {
+        require(orderId.matches(Regex("^[0-9a-fA-F-]{36}$")))
         require(currentBalance >= 0L && requiredBalance in 1000L..1_000_000_000L && currentBalance < requiredBalance)
         return postAgentJson(token,
-            "/api/phone-agent/orders/${encodeURIComponent(orderId)}/merchant-balance-low",
+            "/api/phone-agent/orders/$orderId/merchant-balance-low",
             JSONObject().put("currentBalance", currentBalance).put("requiredBalance", requiredBalance))
     }
 

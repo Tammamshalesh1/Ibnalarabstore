@@ -344,8 +344,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal((await testDb.collection("wallets").doc(customer.uid).get()).get("reservedBalances.TRY"), 0);
 
 
-    // The local Yaahlan service is independent of the supplier allowlist and uses a fixed
-    // 1060 TRY per 10,000 diamonds rate even if the customer has custom markups.
+    // The local Yaahlan service uses its exact quantity-tier unit rate and ignores customer markups.
     const yaahlanCustomer = await createAuthToken();
     await seedCustomer(yaahlanCustomer, 1000);
     await testDb.collection("users").doc(yaahlanCustomer.uid).update({
@@ -358,10 +357,10 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(publicYaahlan.name, "ياأهلان");
     assert.equal(publicYaahlan.storeCategory, "ياأهلان");
     assert.equal(publicYaahlan.provider, "yaahlan_phone");
-    assert.equal(publicYaahlan.price, 1060);
-    assert.equal(publicYaahlan.packageQuantity, 10000);
+    assert.equal(publicYaahlan.price, 0.105);
+    assert.equal(publicYaahlan.packageQuantity, 1);
     assert.equal(publicYaahlan.minQuantity, 1000);
-    assert.equal(publicYaahlan.maxQuantity, 1000000000);
+    assert.equal(publicYaahlan.maxQuantity, 10000000);
     assert.equal("internalName" in publicYaahlan, false);
     assert.equal("supplierProductId" in publicYaahlan, false);
 
@@ -388,16 +387,16 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(yaahlanOrder.get("phoneExecutionStatus"), "queued");
     assert.equal(yaahlanOrder.get("quantity"), 1001);
     assert.equal(yaahlanOrder.get("target"), "YA-USER-001");
-    assert.equal(yaahlanOrder.get("unitPriceExact"), "0.106");
-    assert.equal(yaahlanOrder.get("serviceAmountExact"), "106.106");
-    assert.equal(yaahlanOrder.get("amountExact"), "106.106");
-    assert.equal(yaahlanOrder.get("amount"), 106.106);
+    assert.equal(yaahlanOrder.get("unitPriceExact"), "0.105");
+    assert.equal(yaahlanOrder.get("serviceAmountExact"), "105.105");
+    assert.equal(yaahlanOrder.get("amountExact"), "105.105");
+    assert.equal(yaahlanOrder.get("amount"), 105.105);
     assert.equal(yaahlanOrder.get("supplierProductId"), undefined);
     assert.equal(yaahlanQueue.get("status"), "queued");
     assert.equal(yaahlanQueue.get("targetUserId"), "YA-USER-001");
     assert.equal(yaahlanQueue.get("diamonds"), 1001);
     assert.equal(yaahlanWallet.get("balances.TRY"), 1000, "Creating the order must reserve but not debit the actual wallet balance.");
-    assert.equal(yaahlanWallet.get("reservedBalances.TRY"), 106.106);
+    assert.equal(yaahlanWallet.get("reservedBalances.TRY"), 105.105);
 
     await new Promise(resolve => setTimeout(resolve, 1000));
     const yaahlanDuplicate = await postOrder(yaahlanCustomer, {
@@ -409,7 +408,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const yaahlanDuplicateBody = await yaahlanDuplicate.json();
     assert.equal(yaahlanDuplicate.status, 200);
     assert.equal(yaahlanDuplicateBody.duplicate, true);
-    assert.equal((await yaahlanWalletRef.get()).get("reservedBalances.TRY"), 106.106);
+    assert.equal((await yaahlanWalletRef.get()).get("reservedBalances.TRY"), 105.105);
 
     const unauthorizedAgent = await fetch(baseUrl + "/api/phone-agent/next");
     assert.equal(unauthorizedAgent.status, 401, "Phone agent queue must require its dedicated secret.");

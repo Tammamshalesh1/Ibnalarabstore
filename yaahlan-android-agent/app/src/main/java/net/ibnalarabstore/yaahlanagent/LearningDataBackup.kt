@@ -1,0 +1,294 @@
+package net.ibnalarabstore.yaahlanagent
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import javax.crypto.Cipher
+import javax.crypto.CipherInputStream
+import javax.crypto.CipherOutputStream
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * Password-encrypted, user-directed backup of local UI learning and the append-only video archive.
+ * Credentials, queue state, and unrelated application preferences are deliberately excluded.
+ */
+object LearningDataBackup {
+    private const val FORMAT_VERSION = 1
+    private const val ITERATIONS = 210_000
+    private const val MAGIC = "YAAHLAN1"
+    private const val PREF_UI = "yaahlan_local_ui_learning"
+    private const val PREF_VIDEO = "yaahlan_video_learning_archive"
+    private const val PREF_RECORDING = "training_recording"
+    private const val MAX_ENTRIES = 5_000
+    private const val MAX_TOTAL_BYTES = 2L * 1024L * 1024L * 1024L
+    private val random = SecureRandom()
+
+    fun exportToUri(context: Context, destination: Uri, passphrase: CharArray) {
+        require(passphrase.size >= 12) { "استخدم كلمة مرور من 12 محرفاً على الأقل." }
+        val videoPrefs = context.getSharedPreferences(PREF_VIDEO, Context.MODE_PRIVATE)
+        require(videoPrefs.getString("active_session", null).isNullOrBlank()) {
+            "أوقف تسجيل الشاشة أولاً قبل إنشاء النسخة الاحتياطية."
+        }
+        val tempZip = File(context.cacheDir, "learning-export-${UUID.randomUUID()}.zip")
+        val tempEncrypted = File(context.cacheDir, "learning-export-${UUID.randomUUID()}.enc")
+        try {
+            val root = File(context.filesDir, "learning-videos")
+            val videos = if (root.isDirectory) root.walkTopDown().filter { it.isFile && !it.name.endsWith(".part") }.toList() else emptyList()
+            require(videos.size <= MAX_ENTRIES) { "عدد ملفات التدريب يتجاوز الحد الآمن للنسخ." }
+            val files = JSONArray()
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(tempZip))).use { zip ->
+                for ((index, file) in videos.withIndex()) {
+                    val entryName = "videos/${index.toString().padStart(5, '0')}_${safeName(file.name)}"
+                    val digest = sha256(file)
+                    files.put(JSONObject()
+                        .put("entry", entryName)
+                        .put("originalPath", file.absolutePath)
+                        .put("sha256", digest)
+                        .put("length", file.length()))
+                    zip.putNextEntry(ZipEntry(entryName))
+                    file.inputStream().buffered().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+                val manifest = JSONObject()
+                    .put("format", "ibnalarab-yaahlan-learning-backup")
+                    .put("version", FORMAT_VERSION)
+                    .put("createdAt", System.currentTimeMillis())
+                    .put("preferences", JSONObject()
+                        .put(PREF_UI, encodePreferences(context.getSharedPreferences(PREF_UI, Context.MODE_PRIVATE)))
+                        .put(PREF_VIDEO, encodePreferences(videoPrefs))
+                        .put(PREF_RECORDING, encodePreferences(context.getSharedPreferences(PREF_RECORDING, Context.MODE_PRIVATE))))
+                    .put("videos", files)
+                zip.putNextEntry(ZipEntry("manifest.json"))
+                zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+            encryptFile(tempZip, tempEncrypted, passphrase)
+            context.contentResolver.openOutputStream(destination, "wt")?.use { output ->
+                tempEncrypted.inputStream().buffered().use { it.copyTo(output) }
+            } ?: throw IllegalStateException("تعذر فتح موقع حفظ النسخة الاحتياطية.")
+        } finally {
+            tempZip.delete()
+            tempEncrypted.delete()
+            passphrase.fill('\u0000')
+        }
+    }
+
+    fun restoreFromUri(context: Context, source: Uri, passphrase: CharArray) {
+        require(passphrase.size >= 12) { "كلمة المرور غير صالحة." }
+        val encrypted = File(context.cacheDir, "learning-restore-${UUID.randomUUID()}.enc")
+        val zipFile = File(context.cacheDir, "learning-restore-${UUID.randomUUID()}.zip")
+        val staging = File(context.cacheDir, "learning-restore-${UUID.randomUUID()}").apply { mkdirs() }
+        val installed = mutableListOf<File>()
+        try {
+            context.contentResolver.openInputStream(source)?.use { input ->
+                encrypted.outputStream().buffered().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("تعذر قراءة ملف النسخة الاحتياطية.")
+            decryptFile(encrypted, zipFile, passphrase)
+            val manifest: JSONObject
+            val stagedFiles = mutableListOf<Pair<File, String>>()
+            ZipFile(zipFile).use { zip ->
+                val manifestEntry = zip.getEntry("manifest.json")
+                    ?: throw IllegalArgumentException("النسخة لا تحتوي ملف تعريف صالحاً.")
+                val manifestText = zip.getInputStream(manifestEntry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                manifest = JSONObject(manifestText)
+                require(manifest.optString("format") == "ibnalarab-yaahlan-learning-backup" &&
+                    manifest.optInt("version") == FORMAT_VERSION) { "إصدار النسخة الاحتياطية غير مدعوم." }
+                val videos = manifest.optJSONArray("videos") ?: JSONArray()
+                require(videos.length() <= MAX_ENTRIES) { "النسخة تحتوي عدداً غير آمن من الملفات." }
+                var total = 0L
+                for (i in 0 until videos.length()) {
+                    val item = videos.getJSONObject(i)
+                    val entryName = item.getString("entry")
+                    require(entryName.startsWith("videos/") && !entryName.contains("..") && !entryName.startsWith("/")) {
+                        "مسار ملف غير صالح داخل النسخة."
+                    }
+                    val entry = zip.getEntry(entryName) ?: throw IllegalArgumentException("ملف فيديو مفقود من النسخة.")
+                    val expectedLength = item.getLong("length")
+                    require(expectedLength in 1..MAX_TOTAL_BYTES) { "حجم ملف غير صالح." }
+                    total += expectedLength
+                    require(total <= MAX_TOTAL_BYTES) { "حجم النسخة يتجاوز الحد الآمن (2 غيغابايت)." }
+                    val staged = File(staging, "video_${i}.mp4")
+                    zip.getInputStream(entry).use { input ->
+                        staged.outputStream().buffered().use { output ->
+                            val buffer = ByteArray(128 * 1024)
+                            var copied = 0L
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                copied += count
+                                require(copied <= expectedLength && copied <= MAX_TOTAL_BYTES) { "حجم الملف لا يطابق البيان." }
+                                output.write(buffer, 0, count)
+                            }
+                            require(copied == expectedLength) { "ملف فيديو غير مكتمل داخل النسخة." }
+                        }
+                    }
+                    require(sha256(staged) == item.getString("sha256")) { "فشل التحقق من سلامة أحد ملفات الفيديو." }
+                    stagedFiles.add(staged to item.getString("originalPath"))
+                }
+            }
+
+            // Restore only into a clean learning store. Never overwrite or merge an existing user's data.
+            val uiPrefs = context.getSharedPreferences(PREF_UI, Context.MODE_PRIVATE)
+            val recordingPrefs = context.getSharedPreferences(PREF_RECORDING, Context.MODE_PRIVATE)
+            val videoPrefs = context.getSharedPreferences(PREF_VIDEO, Context.MODE_PRIVATE)
+            val videoDir = File(context.filesDir, "learning-videos")
+            require(uiPrefs.all.isEmpty() && recordingPrefs.all.isEmpty() && videoPrefs.all.isEmpty() &&
+                (!videoDir.exists() || videoDir.listFiles().isNullOrEmpty())) {
+                "توجد بيانات تعلّم حالية على الهاتف. لن أستبدلها؛ صدّرها أولاً أو استخدم تثبيتاً نظيفاً بعد حفظ النسخة."
+            }
+
+            val pathMap = mutableMapOf<String, String>()
+            if (stagedFiles.isNotEmpty()) check(videoDir.isDirectory || videoDir.mkdirs()) { "تعذر إنشاء مجلد فيديوهات التعلّم." }
+            for ((index, pair) in stagedFiles.withIndex()) {
+                val (staged, oldPath) = pair
+                val target = File(videoDir, "restored_${index.toString().padStart(5, '0')}_${safeName(File(oldPath).name)}")
+                check(staged.copyTo(target, overwrite = false).exists()) { "تعذر استعادة أحد ملفات الفيديو." }
+                installed.add(target)
+                pathMap[oldPath] = target.absolutePath
+            }
+
+            val prefsObject = manifest.getJSONObject("preferences")
+            restorePreferences(uiPrefs, prefsObject.getJSONObject(PREF_UI), emptyMap())
+            restorePreferences(videoPrefs, prefsObject.getJSONObject(PREF_VIDEO), pathMap)
+            restorePreferences(recordingPrefs, prefsObject.getJSONObject(PREF_RECORDING), pathMap)
+        } catch (error: Exception) {
+            installed.forEach { it.delete() }
+            throw if (error is IllegalArgumentException || error is IllegalStateException) error
+                else IllegalStateException("تعذرت استعادة النسخة. لم تُستبدل أي بيانات تعلّم موجودة.", error)
+        } finally {
+            encrypted.delete()
+            zipFile.delete()
+            staging.deleteRecursively()
+            passphrase.fill('\u0000')
+        }
+    }
+
+    private fun encodePreferences(prefs: SharedPreferences): JSONObject {
+        val result = JSONObject()
+        for ((key, value) in prefs.all) {
+            val encoded = when (value) {
+                is String -> JSONObject().put("type", "string").put("value", value)
+                is Boolean -> JSONObject().put("type", "boolean").put("value", value)
+                is Int -> JSONObject().put("type", "int").put("value", value)
+                is Long -> JSONObject().put("type", "long").put("value", value)
+                is Float -> JSONObject().put("type", "float").put("value", value.toDouble())
+                is Set<*> -> JSONObject().put("type", "stringSet").put("value", JSONArray(value.filterIsInstance<String>().sorted()))
+                else -> throw IllegalStateException("نوع بيانات غير مدعوم في تفضيلات التعلّم.")
+            }
+            result.put(key, encoded)
+        }
+        return result
+    }
+
+    private fun restorePreferences(prefs: SharedPreferences, encoded: JSONObject, paths: Map<String, String>) {
+        val editor = prefs.edit().clear()
+        val keys = encoded.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val item = encoded.getJSONObject(key)
+            when (item.getString("type")) {
+                "string" -> {
+                    var value = item.getString("value")
+                    if (key == "last_file") value = paths[value] ?: value
+                    if (key == "records" && prefs.name == PREF_VIDEO) value = remapVideoRecords(value, paths)
+                    editor.putString(key, value)
+                }
+                "boolean" -> editor.putBoolean(key, item.getBoolean("value"))
+                "int" -> editor.putInt(key, item.getInt("value"))
+                "long" -> editor.putLong(key, item.getLong("value"))
+                "float" -> editor.putFloat(key, item.getDouble("value").toFloat())
+                "stringSet" -> {
+                    val array = item.getJSONArray("value")
+                    editor.putStringSet(key, (0 until array.length()).map { array.getString(it) }.toSet())
+                }
+                else -> throw IllegalArgumentException("نوع تفضيل غير معروف في النسخة.")
+            }
+        }
+        check(editor.commit()) { "تعذر حفظ بيانات التعلّم المستعادة." }
+    }
+
+    private fun remapVideoRecords(raw: String, paths: Map<String, String>): String {
+        val records = JSONArray(raw)
+        for (i in 0 until records.length()) {
+            val item = records.getJSONObject(i)
+            val old = item.optString("file")
+            paths[old]?.let { item.put("file", it) }
+        }
+        return records.toString()
+    }
+
+    private fun encryptFile(input: File, output: File, passphrase: CharArray) {
+        val salt = ByteArray(16).also(random::nextBytes)
+        val iv = ByteArray(12).also(random::nextBytes)
+        val cipher = cipher(Cipher.ENCRYPT_MODE, passphrase, salt, iv)
+        output.outputStream().buffered().use { raw ->
+            raw.write(MAGIC.toByteArray(Charsets.US_ASCII))
+            raw.write(salt)
+            raw.write(iv)
+            CipherOutputStream(raw, cipher).use { encrypted ->
+                input.inputStream().buffered().use { it.copyTo(encrypted) }
+            }
+        }
+    }
+
+    private fun decryptFile(input: File, output: File, passphrase: CharArray) {
+        input.inputStream().buffered().use { raw ->
+            val magic = ByteArray(MAGIC.length)
+            require(raw.read(magic) == magic.size && String(magic, Charsets.US_ASCII) == MAGIC) {
+                "الملف ليس نسخة احتياطية صالحة من وسيط ياهلا."
+            }
+            val salt = ByteArray(16)
+            val iv = ByteArray(12)
+            require(raw.read(salt) == salt.size && raw.read(iv) == iv.size) { "ملف النسخة تالف أو غير مكتمل." }
+            val cipher = cipher(Cipher.DECRYPT_MODE, passphrase, salt, iv)
+            try {
+                CipherInputStream(raw, cipher).use { decrypted ->
+                    output.outputStream().buffered().use { decrypted.copyTo(it) }
+                }
+            } catch (error: Exception) {
+                output.delete()
+                throw IllegalArgumentException("كلمة المرور غير صحيحة أو ملف النسخة تالف.", error)
+            }
+        }
+    }
+
+    private fun cipher(mode: Int, passphrase: CharArray, salt: ByteArray, iv: ByteArray): Cipher {
+        val spec = PBEKeySpec(passphrase, salt, ITERATIONS, 256)
+        val key = try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded }
+            finally { spec.clearPassword() }
+        return Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+            key.fill(0)
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(128 * 1024)
+            while (true) { val count = input.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun safeName(value: String): String =
+        value.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_").take(90).ifBlank { "video.mp4" }
+}

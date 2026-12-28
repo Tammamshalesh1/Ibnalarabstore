@@ -298,7 +298,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val screenWidth = resources.displayMetrics.widthPixels
         val screenHeight = resources.displayMetrics.heightPixels
         try {
-            collectProofRowGroups(root, groups, 0, screenWidth, screenHeight)
+            collectProofRowGroups(root, groups, 0, screenWidth, screenHeight, intArrayOf(0))
         } finally {
             root.recycle()
         }
@@ -313,9 +313,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
         output: MutableList<Pair<List<String>, Rect>>,
         depth: Int,
         screenWidth: Int,
-        screenHeight: Int
+        screenHeight: Int,
+        visitedNodes: IntArray
     ): List<String> {
-        if (depth > MAX_TREE_DEPTH || output.size >= MAX_TREE_NODES) return emptyList()
+        if (depth > MAX_TREE_DEPTH || visitedNodes[0]++ >= MAX_TREE_NODES) return emptyList()
         val ownTexts = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
             .map { it.trim() }.filter { it.isNotBlank() }.distinct()
         val subtreeTexts = ownTexts.toMutableList()
@@ -323,7 +324,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             val child = node.getChild(index) ?: continue
             try {
                 subtreeTexts.addAll(collectProofRowGroups(
-                    child, output, depth + 1, screenWidth, screenHeight
+                    child, output, depth + 1, screenWidth, screenHeight, visitedNodes
                 ))
             } finally {
                 child.recycle()

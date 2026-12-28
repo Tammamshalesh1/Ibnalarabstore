@@ -188,7 +188,7 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, sendPushToUser, requireStoreCustomer, sendEventNotification, escapeHtml } = deps;
 
   function requireAgent(req, res, next) {
     const expected = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
@@ -226,6 +226,53 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       entries: safeEntries
     }));
     return res.status(200).json({ ok: true, accepted: safeEntries.length });
+  });
+
+  app.post("/api/phone-agent/balance-alert", requireAgent, async (req, res) => {
+    const orderId = String(req.body?.orderId || "");
+    const needed = Number(req.body?.neededDiamonds);
+    const available = Number(req.body?.availableDiamonds);
+    if (!/^[0-9a-f-]{36}$/i.test(orderId) ||
+        !Number.isSafeInteger(needed) || needed < 1000 || needed > 1000000000 ||
+        !Number.isSafeInteger(available) || available < 0 || available >= needed) {
+      return res.status(400).json({ ok: false, error: "بيانات تنبيه نقص رصيد ياهلان غير صالحة." });
+    }
+    if (typeof sendEventNotification !== "function") {
+      return res.status(503).json({ ok: false, error: "Telegram event notifications are unavailable." });
+    }
+    try {
+      const [orderSnap, queueSnap] = await Promise.all([
+        db.collection("orders").doc(orderId).get(),
+        db.collection("phoneTopupQueue").doc(orderId).get()
+      ]);
+      if (!orderSnap.exists || !queueSnap.exists) {
+        return res.status(404).json({ ok: false, error: "طلب ياهلان غير موجود." });
+      }
+      const order = orderSnap.data();
+      const queue = queueSnap.data();
+      if (order.status !== "processing" || order.executionChannel !== PROVIDER ||
+          order.serviceId !== SERVICE_ID || queue.status !== "queued" ||
+          queue.startedAt || queue.claimToken ||
+          Number(queue.diamonds) !== needed || Number(order.quantity) !== needed) {
+        return res.status(409).json({ ok: false, error: "حالة الطلب لا تسمح بتنبيه نقص الرصيد." });
+      }
+      const safe = value => typeof escapeHtml === "function"
+        ? escapeHtml(String(value))
+        : String(value).replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[char]);
+      const displayId = String(order.displayId || orderId);
+      const message = "🚨 <b>تنبيه عاجل: رصيد حساب وكيل ياهلان غير كافٍ</b>" +
+        "\nرقم الطلب: <code>" + safe(displayId) + "</code>" +
+        "\nالرصيد الحالي المؤكد: <b>" + safe(available) + "</b> ماسة" +
+        "\nالكمية المطلوبة: <b>" + safe(needed) + "</b> ماسة" +
+        "\nالمطلوب: إعادة شحن حساب التاجر؛ الطلب ما زال معلّقاً ولم يبدأ التحويل.";
+      const notificationSent = await sendEventNotification(
+        "yaahlan-phone-balance-" + orderId, message
+      );
+      return res.status(200).json({ ok: true, notificationSent: notificationSent !== false });
+    } catch (err) {
+      console.warn("Yaahlan insufficient merchant balance alert failed:", err.code || err.message);
+      return res.status(503).json({ ok: false, error: "تعذر إرسال تنبيه نقص رصيد ياهلان." });
+    }
   });
 
   app.get("/api/phone-agent/next", requireAgent, async (_req, res) => {

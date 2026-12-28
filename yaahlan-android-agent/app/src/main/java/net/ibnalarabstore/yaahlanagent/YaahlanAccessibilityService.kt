@@ -52,14 +52,12 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }.orEmpty()
         val safeMarkers = (
             labels.map { it.trim().replace(WHITESPACE, " ") }.filter { it in SAFE_UI_MARKERS } +
-                LocalUiLearningStore.extractSafeLabels(freshOcrText)
+                LocalUiLearningStore.extractSafeLabels(joined) +\n                LocalUiLearningStore.extractSafeLabels(freshOcrText)
             ).distinct().sorted()
         latestSafeUiMarkers = safeMarkers
         latestSnapshotAt = now
         LocalUiLearningStore.observe(this, safeMarkers)
 
-        val isKnownTransferScreen = joined.contains("معرّف التحويل") &&
-            joined.contains("عدد الماسات") && joined.contains("تحويل")
         val learnedCategory = LocalUiLearningStore.categoryForCurrentScreen(this, safeMarkers)
         val snapshot = YaahlanUiBridge.inspect(this)
         val snapshotFingerprint = snapshot.texts.take(100).joinToString("|")

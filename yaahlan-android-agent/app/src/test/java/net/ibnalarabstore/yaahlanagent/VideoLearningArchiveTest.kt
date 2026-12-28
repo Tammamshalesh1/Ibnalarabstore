@@ -48,7 +48,7 @@ class VideoLearningArchiveTest {
     fun preservesVisualTapEvidenceWhenImportedVideoHasNoAccessibilityActions() {
         val snapshots = listOf(
             JSONObject().put("atMs", 900L)
-                .put("labels", JSONArray().put("أنا"))
+                .put("labels", JSONArray())
                 .put("touchPoints", JSONArray().put(JSONObject()
                     .put("x", 0.20).put("y", 0.80).put("confidence", 0.91).put("radius", 0.02))),
             JSONObject().put("atMs", 1_350L)

@@ -12,12 +12,16 @@ jobs:
           command: |
             set -euo pipefail
             java -version
-            test -n "${ANDROID_HOME:-}"
-            SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-            if [ ! -x "$SDKMANAGER" ]; then
-              SDKMANAGER="$(command -v sdkmanager || true)"
+            SDKMANAGER="$(command -v sdkmanager || true)"
+            if [ -z "$SDKMANAGER" ] && [ -n "${ANDROID_HOME:-}" ]; then
+              SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
             fi
-            test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+            if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+              echo "Android sdkmanager was not found in the CircleCI image." >&2
+              exit 1
+            fi
+            export ANDROID_HOME="${ANDROID_HOME:-$(cd "$(dirname "$SDKMANAGER")/../../.." && pwd)}"
+            export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
             yes | "$SDKMANAGER" --licenses >/dev/null
             "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
       - run:
@@ -44,12 +48,16 @@ jobs:
           command: |
             set -euo pipefail
             java -version
-            test -n "${ANDROID_HOME:-}"
-            SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-            if [ ! -x "$SDKMANAGER" ]; then
-              SDKMANAGER="$(command -v sdkmanager || true)"
+            SDKMANAGER="$(command -v sdkmanager || true)"
+            if [ -z "$SDKMANAGER" ] && [ -n "${ANDROID_HOME:-}" ]; then
+              SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
             fi
-            test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+            if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+              echo "Android sdkmanager was not found in the CircleCI image." >&2
+              exit 1
+            fi
+            export ANDROID_HOME="${ANDROID_HOME:-$(cd "$(dirname "$SDKMANAGER")/../../.." && pwd)}"
+            export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
             yes | "$SDKMANAGER" --licenses >/dev/null
             "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
       - run:

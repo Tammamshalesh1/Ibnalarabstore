@@ -20,7 +20,7 @@ export function reportClientError(input: {
   method?: string;
   httpStatus?: number;
   durationMs?: number;
-  online?: boolean;
+  online?: boolean | null;
   occurredAt?: string;
 }): void {
   if (!nativeFetch) return;

@@ -1555,7 +1555,16 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     return res.status(400).json({ ok: false, error: "معرّف الطلب غير صالح. أعد المحاولة." });
   }
   if (!serviceId || serviceId.length > 180) return res.status(400).json({ ok: false, error: "الخدمة المحددة غير صالحة." });
-  if (serviceId === YAAHLAN_PHONE_SERVICE_ID) return createYaahlanPhoneOrder(req, res, uid, requestId);
+  if (serviceId === YAAHLAN_PHONE_SERVICE_ID) {
+    try {
+      const settings = await getYaahlanCatalogSettings();
+      if (!settings.enabled) return res.status(403).json({ ok: false, error: "خدمة يا أهلاً متوقفة حالياً من إدارة الكتالوجات." });
+    } catch (err) {
+      console.warn("Yaahlan order availability check failed:", err.code || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر التحقق من توفر خدمة يا أهلاً حالياً. لم يتم إنشاء الطلب." });
+    }
+    return createYaahlanPhoneOrder(req, res, uid, requestId);
+  }
   const orderRef = db.collection("orders").doc(requestId);
   let approvedCatalogEntry = null;
   let approvedCatalogRevision = null;
@@ -2556,7 +2565,7 @@ app.delete("/api/admin/alayhamcell/approved", requireAlayhamCatalogAdmin, async 
     const stored = await readCatalogFile("approved");
     const payload = { schemaVersion: 1, provider: "alayhamcell", pricing: stored.payload.pricing || { mode: "per_product" }, selectedCategories: [], excludedProductIds: [], updatedAt: new Date().toISOString(), products: [] };
     const snapshot = buildApprovedCatalogSnapshot(payload);
-    const directServiceEntry = buildYaahlanServiceEntry();
+    const directServiceEntry = buildYaahlanServiceEntry(await getYaahlanCatalogSettings());
     snapshot.services.push(directServiceEntry);
     snapshot.revision = crypto.createHash("sha256").update(snapshot.revision + JSON.stringify(directServiceEntry.publicService)).digest("hex");
     await writeCatalogFile("approved", payload, stored.sha);

@@ -58,7 +58,7 @@ object HybridUiUnderstanding {
         }
 
         val profileContent = has("الملف الشخصي", "تعديل الملف", "الإعدادات الشخصية")
-        val walletContent = has("الرصيد", "رصيد", "سجل المعاملات", "المعاملات", "تفاصيل الماسات")
+        val walletContent = has("الرصيد", "رصيد", "رصيد حساب التاجر", "الرصيد الحالي", "سجل المعاملات", "المعاملات", "تفاصيل الماسات")
         // The persistent «المساعد» tab exists on other pages too; it is not proof
         // that the assistant page itself is open.
         val assistantContent = has("المحادثة", "الدعم", "المساعدة", "إرسال")

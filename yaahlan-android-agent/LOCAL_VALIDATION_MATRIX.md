@@ -46,7 +46,7 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 
 ## Release gate
 
-- Run the authorized local Gradle unit tests, build, and lint only; do not use GitHub Actions, CircleCI, Vercel, Replit, or cloud build services.
+- Run Gradle unit tests, Android lint, and approved signed APK/AAB builds through CircleCI only; do not use GitHub Actions, EAS/Appcircle, Vercel, or Replit.
 - Test the installed APK on the authorized Redmi Note 8 device.
 - Attach test output and device observations before marking any scenario PASS.
 - No real transfer or customer charge is permitted during these tests. Use safe navigation-only cases and test doubles where financial workflow coverage is needed.
@@ -63,4 +63,4 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 - [ ] Download and install the signed APK on Redmi Note 8, verify app update/signature continuity and local learning data preservation.
 - [ ] No real purchase or top-up during CI or device validation.
 
-**Current status:** configuration files are being added; no CircleCI project has been connected and no pipeline/build has run yet. All runtime results remain NOT RUN until supported by CircleCI evidence.
+**Current status:** CircleCI configuration and signing adapter are committed to the candidate branch; no CircleCI project has been connected and no pipeline/build has run yet. All runtime results remain NOT RUN until supported by CircleCI evidence.

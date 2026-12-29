@@ -17,7 +17,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
-import com.googlecode.tesseract.android.TessBaseAPI
 
 /** Append-only private archive. Original videos and previous learning records are never overwritten. */
 object VideoLearningArchive {
@@ -51,9 +50,13 @@ object VideoLearningArchive {
         val screenMarkers = if (markerAge in 0..2_000L) YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted() else emptyList()
         val action = JSONObject().apply {
             put("label", label)
+            put("actionType", "click")
             put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
             put("screenKey", screenSignature(screenMarkers))
             put("screenMarkers", JSONArray(screenMarkers))
+            put("resultVerified", false)
+            put("resultScreenKey", "")
+            put("resultScreenMarkers", JSONArray())
             put("x", if (metrics.widthPixels > 0 && !rect.isEmpty) rect.centerX().toDouble() / metrics.widthPixels else -1.0)
             put("y", if (metrics.heightPixels > 0 && !rect.isEmpty) rect.centerY().toDouble() / metrics.heightPixels else -1.0)
             put("left", if (metrics.widthPixels > 0 && !rect.isEmpty) rect.left.toDouble() / metrics.widthPixels else -1.0)
@@ -64,8 +67,46 @@ object VideoLearningArchive {
         synchronized(lock) {
             val key = "actions_$session"
             val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
-            if (actions.length() == 0 || actions.getJSONObject(actions.length() - 1).optString("label") != label) actions.put(action)
+            val previous = actions.optJSONObject(actions.length() - 1)
+            if (previous == null ||
+                previous.optString("label") != label ||
+                previous.optString("screenKey") != action.optString("screenKey")
+            ) actions.put(action)
             prefs.edit().putString(key, actions.toString()).apply()
+        }
+    }
+
+    /**
+     * Attach the first subsequent, materially different UI state to the last click.
+     * This turns a raw tap into a documented source -> action -> result transition.
+     */
+    fun recordScreenObservation(context: Context, eventType: Int, visibleMarkers: List<String>) {
+        if (eventType !in setOf(
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                AccessibilityEvent.TYPE_VIEW_SELECTED
+            )
+        ) return
+        val markers = visibleMarkers.distinct().sorted()
+        if (markers.size < 2) return
+        val resultKey = screenSignature(markers)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = prefs.getString("active_session", null) ?: return
+        synchronized(lock) {
+            val key = "actions_$session"
+            val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
+            val latest = actions.optJSONObject(actions.length() - 1) ?: return
+            if (latest.optBoolean("resultVerified", false)) return
+            val sourceKey = latest.optString("screenKey")
+            if (sourceKey.isBlank() || sourceKey == resultKey) return
+            latest.put("resultScreenKey", resultKey)
+            latest.put("resultScreenMarkers", JSONArray(markers))
+            latest.put("resultVerified", true)
+            latest.put("resultAtMs", SystemClock.elapsedRealtime() -
+                prefs.getLong("session_started", SystemClock.elapsedRealtime()))
+            latest.put("resultEventType", eventType)
+            prefs.edit().putString(key, actions.toString()).commit()
         }
     }
 
@@ -78,39 +119,8 @@ object VideoLearningArchive {
         context: Context,
         currentMarkers: List<String>,
         allowedTargets: Set<String>
-    ): LearnedNavigationDecision? {
-        val markers = currentMarkers.distinct().sorted()
-        val snapshotAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
-        if (markers.size < 2 || snapshotAge !in 0..5_000L) return null
-        val key = screenSignature(markers)
-        val records = JSONArray(
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_RECORDS, "[]") ?: "[]"
-        )
-        val observations = mutableListOf<LearnedNavigationObservation>()
-        for (index in 0 until records.length()) {
-            val record = records.optJSONObject(index) ?: continue
-            if (record.optString("status") != "analyzed") continue
-            val recordId = record.optString("id")
-            if (recordId.isBlank()) continue
-            val actions = record.optJSONArray("recordedActions") ?: continue
-            for (actionIndex in 0 until actions.length()) {
-                val action = actions.optJSONObject(actionIndex) ?: continue
-                val label = action.optString("label")
-                if (action.optString("screenKey") != key) continue
-                observations += LearnedNavigationObservation(
-                    recordingId = recordId,
-                    screenKey = key,
-                    targetLabel = label,
-                    left = action.optDouble("left", Double.NaN).takeIf { it.isFinite() },
-                    top = action.optDouble("top", Double.NaN).takeIf { it.isFinite() },
-                    right = action.optDouble("right", Double.NaN).takeIf { it.isFinite() },
-                    bottom = action.optDouble("bottom", Double.NaN).takeIf { it.isFinite() }
-                )
-            }
-        }
-        return LearnedNavigationPolicy.choose(key, allowedTargets, observations)
-    }
+    ): LearnedNavigationDecision? =
+        LocalSkillMemory.findNextNavigationSkill(context, currentMarkers, allowedTargets)
 
     private fun screenSignature(markers: List<String>): String {
         if (markers.isEmpty()) return ""
@@ -251,7 +261,6 @@ object VideoLearningArchive {
             var duplicates = 0
             var errors = 0
             var fatalFailure: String? = null
-            var recognizer: TessBaseAPI? = null
             try {
                 val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val snapshot = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
@@ -261,7 +270,6 @@ object VideoLearningArchive {
                     }
                     return@Thread
                 }
-                recognizer = createArabicOcr(context)
                 for (i in 0 until snapshot.length()) {
                     val item = snapshot.getJSONObject(i)
                     if (item.optString("status") !in setOf("pending", "processing")) continue
@@ -298,8 +306,7 @@ object VideoLearningArchive {
                                         "الإطار المستخرج أبعاده غير صالحة"
                                     }
                                     sampled++
-                                    recognizer!!.setImage(softwareBitmap)
-                                    recognizer!!.getUTF8Text().orEmpty()
+                                    ArabicOcrEngine.recognize(context, softwareBitmap!!)
                                         .lineSequence().map { it.trim() }
                                         .filter { it.isNotBlank() }.toList()
                                 } catch (frameError: Exception) {
@@ -308,7 +315,6 @@ object VideoLearningArchive {
                                         frameError
                                     )
                                 } finally {
-                                    try { recognizer!!.clear() } catch (_: Exception) { }
                                     if (softwareBitmap != null && softwareBitmap !== bitmap) softwareBitmap!!.recycle()
                                     bitmap.recycle()
                                 }
@@ -329,11 +335,14 @@ object VideoLearningArchive {
                         }
                         val actions = item.optJSONArray("recordedActions") ?: JSONArray()
                         val hasRecordedActions = actions.length() > 0
-                        // Click sequences are stored separately and consumed by
-                        // LearnedNavigationPolicy; they must not be misclassified as one screen.
                         require(sampled > 0) { "لم يمكن استخراج أي إطار من الفيديو" }
+                        val learnedSkills = LocalSkillMemory.ingestRecording(context, id, actions)
                         updateRecord(context, id, "analyzed", sampled, learned,
-                            if (learned == 0 && !hasRecordedActions) "لم تُكتشف تسميات واجهة مسموح بها" else "")
+                            if (learnedSkills == 0 && hasRecordedActions)
+                                "تم فحص الفيديو، لكن لم تُستخرج انتقالات تنقل موثقة؛ لن تُعاد أي نقرة قديمة."
+                            else if (learned == 0 && !hasRecordedActions)
+                                "لم تُكتشف تسميات واجهة مسموح بها أو خطوات نقر مسجلة."
+                            else "", learnedSkills)
                         completed++
                     } catch (e: Exception) {
                         updateRecord(context, id, "error", sampled, learned, e.message ?: e.javaClass.simpleName)
@@ -344,7 +353,6 @@ object VideoLearningArchive {
             } catch (e: Exception) {
                 fatalFailure = "تعذر تشغيل التحليل المحلي: " + (e.message ?: e.javaClass.simpleName)
             } finally {
-                recognizer?.recycle()
                 processing.set(false)
             }
             val message = fatalFailure ?: if (completed > 0 && errors == 0) {
@@ -358,32 +366,17 @@ object VideoLearningArchive {
         }.start()
     }
 
-    private fun createArabicOcr(context: Context): TessBaseAPI {
-        val root = File(context.filesDir, "tesseract")
-        val data = File(root, "tessdata").apply { mkdirs() }
-        for (language in listOf("ara", "eng")) {
-            val target = File(data, "$language.traineddata")
-            if (!target.exists() || target.length() == 0L) {
-                context.assets.open("tessdata/$language.traineddata").use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
-            }
-        }
-        val api = TessBaseAPI()
-        if (!api.init(root.absolutePath, "ara+eng")) {
-            api.recycle()
-            throw IllegalStateException("تعذر تهيئة محرّك التعرّف المحلي للعربية والإنجليزية")
-        }
-        return api
-    }
-
-    private fun updateRecord(context: Context, id: String, status: String, frames: Int, learned: Int, error: String) = synchronized(lock) {
+    private fun updateRecord(
+        context: Context, id: String, status: String, frames: Int,
+        learned: Int, error: String, learnedSkills: Int = 0
+    ) = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val records = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
         for (i in 0 until records.length()) {
             val item = records.getJSONObject(i)
             if (item.optString("id") == id) {
-                item.put("status", status); item.put("sampledFrames", frames); item.put("learnedSnapshots", learned)
+                item.put("status", status); item.put("sampledFrames", frames)
+                item.put("learnedSnapshots", learned); item.put("learnedSkills", learnedSkills)
                 if (error.isNotEmpty()) item.put("error", error) else item.remove("error")
                 break
             }

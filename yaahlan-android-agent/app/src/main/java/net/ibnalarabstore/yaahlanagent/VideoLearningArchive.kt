@@ -40,9 +40,12 @@ object VideoLearningArchive {
         val source = try { event.source } catch (_: Exception) { null }
         val rawLabel = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
             .trim().replace(Regex("\\s+"), " ")
-        val label = safeActionLabels.firstOrNull {
-            ArabicUiText.normalize(it) == ArabicUiText.normalize(rawLabel)
-        } ?: rawLabel
+        val normalizedRawLabel = ArabicUiText.normalize(rawLabel)
+        val label = if (normalizedRawLabel == ArabicUiText.normalize("محفظتي")) {
+            "المحفظة"
+        } else {
+            safeActionLabels.firstOrNull { ArabicUiText.normalize(it) == normalizedRawLabel } ?: rawLabel
+        }
         if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }
         val rect = Rect()
         val elementClassName = try { source?.className?.toString().orEmpty() } catch (_: Exception) { "" }

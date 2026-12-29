@@ -58,7 +58,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }.distinct().sorted()
         latestSafeUiMarkers = safeMarkers
         latestSnapshotAt = now
-        try { VideoLearningArchive.recordScreenObservation(this, currentEvent.eventType, safeMarkers) } catch (_: Exception) { }
         LocalUiLearningStore.observe(this, safeMarkers)
 
         val learnedCategory = LocalUiLearningStore.categoryForCurrentScreen(this, safeMarkers)
@@ -83,6 +82,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
             latestUnderstandingConfidence = 0.0
             latestTargetBounds = null
         }
+        latestLayoutFingerprint = snapshotFingerprint
+        try { VideoLearningArchive.recordScreenObservation(this, currentEvent.eventType, safeMarkers) } catch (_: Exception) { }
         val localUnderstanding = HybridUiUnderstanding.local(snapshot)
         latestScreenKind = localUnderstanding.screen
         latestSuggestedAction = if (localUnderstanding.confidence >= 0.90) {
@@ -601,6 +602,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
         @Volatile private var latestUiFingerprint: String = ""
         @Volatile private var latestAccessibilityFingerprint: String = ""
+        @Volatile var latestLayoutFingerprint: String = ""
         @Volatile var latestSafeUiMarkers: List<String> = emptyList()
         @Volatile var latestSnapshotAt: Long = 0L
         @Volatile var activeInstance: YaahlanAccessibilityService? = null

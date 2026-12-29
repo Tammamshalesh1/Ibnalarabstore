@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const { createAccessToken, verifyAccessToken, hashRefreshToken, createOpaqueToken, safeEqualString } = require("./yaahlan-phone-auth.cjs");
 const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isInvalidYaahlanUserIdMessage } = require("./yaahlan-direct-service.cjs");
 
 function createYaahlanPhoneOrderHandler(deps) {
@@ -194,20 +195,224 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer, requireStoreAdmin } = deps;
+
+  const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
+  const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+  function makeDeviceTokenPair(deviceId) {
+    const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
+    const sessionId = crypto.randomUUID();
+    const refreshToken = createOpaqueToken(48);
+    const now = Date.now();
+    const access = createAccessToken({
+      deviceId, sessionId, secret, nowMs: now, ttlSeconds: ACCESS_TOKEN_TTL_SECONDS
+    });
+    return {
+      accessToken: access.token,
+      refreshToken,
+      tokenType: "Bearer",
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+      accessTokenExpiresAt: access.expiresAt,
+      refreshTokenExpiresAt: now + REFRESH_TOKEN_TTL_MS,
+      sessionId
+    };
+  }
 
   function requireAgent(req, res, next) {
-    const expected = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
     const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
-    if (expected.length < 32) return res.status(503).json({ ok: false, error: "Phone agent is not configured." });
-    const expectedBytes = Buffer.from(expected);
-    const suppliedBytes = Buffer.from(supplied);
-    if (expectedBytes.length !== suppliedBytes.length || !crypto.timingSafeEqual(expectedBytes, suppliedBytes)) {
-      return res.status(401).json({ ok: false, error: "Unauthorized phone agent." });
-    }
     res.setHeader("Cache-Control", "no-store");
-    next();
+
+    // Temporary migration path for already-installed agents. Disable with
+    // YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED=false after the new APK is paired.
+    const legacy = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
+    if (process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED !== "false" &&
+        legacy.length >= 32 && safeEqualString(supplied, legacy)) {
+      req.phoneAgent = { deviceId: "legacy", legacy: true };
+      return next();
+    }
+
+    const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
+    if (secret.length < 32) {
+      return res.status(503).json({ ok: false, error: "Phone-agent token signing is not configured." });
+    }
+    const claims = verifyAccessToken(supplied, secret);
+    if (!claims) return res.status(401).json({ ok: false, error: "Unauthorized or expired phone-agent token." });
+
+    return db.collection("phoneAgentDevices").doc(claims.sub).get().then(snapshot => {
+      const device = snapshot.exists ? snapshot.data() : null;
+      if (!device || device.active !== true || device.sessionId !== claims.sid) {
+        return res.status(401).json({ ok: false, error: "Phone-agent device is revoked or its session has changed." });
+      }
+      req.phoneAgent = claims;
+      return next();
+    }).catch(error => {
+      console.error("Phone-agent device validation failed:", error.code || error.name || "Error");
+      return res.status(503).json({ ok: false, error: "Unable to validate phone-agent device." });
+    });
+  }
+
+  app.post("/api/phone-agent/auth/exchange", async (req, res) => {
+    if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+    const bootstrap = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
+    const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+    const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
+    if (bootstrap.length < 32 || !safeEqualString(supplied, bootstrap)) {
+      return res.status(401).json({ ok: false, error: "Invalid pairing credential." });
+    }
+    if (secret.length < 32) {
+      return res.status(503).json({ ok: false, error: "Phone-agent token signing is not configured." });
+    }
+    const deviceId = String(req.body?.deviceId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(deviceId)) {
+      return res.status(400).json({ ok: false, error: "Invalid device ID." });
+    }
+    const deviceName = String(req.body?.deviceName || "Yaahlan Android agent")
+      .replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 80);
+    const pair = makeDeviceTokenPair(deviceId);
+    const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
+    const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
+    try {
+      await db.runTransaction(async tx => {
+        const controlSnap = await tx.get(controlRef);
+        const activeDeviceId = controlSnap.exists ? String(controlSnap.get("activeDeviceId") || "") : "";
+        if (activeDeviceId && activeDeviceId !== deviceId) {
+          throw new Error("يوجد هاتف وسيط آخر مفعّل؛ أوقف الجهاز السابق قبل ربط هاتف جديد.");
+        }
+        tx.set(controlRef, {
+          activeDeviceId: deviceId,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        tx.set(deviceRef, {
+          deviceId,
+          deviceName,
+          active: true,
+          sessionId: pair.sessionId,
+          refreshTokenHash: hashRefreshToken(pair.refreshToken),
+          refreshExpiresAtMs: pair.refreshTokenExpiresAt,
+          accessTokenExpiresAt: pair.accessTokenExpiresAt,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          lastSeenAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      });
+      const { sessionId, ...publicPair } = pair;
+      return res.status(200).json({ ok: true, deviceId, ...publicPair });
+    } catch (error) {
+      const message = String(error.message || "");
+      return res.status(message.includes("هاتف وسيط آخر") ? 409 : 503).json({
+        ok: false,
+        error: message.slice(0, 180) || "تعذر ربط جهاز الوسيط."
+      });
+    }
+  });
+
+  app.post("/api/phone-agent/auth/refresh", async (req, res) => {
+    if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+    const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
+    if (secret.length < 32) return res.status(503).json({ ok: false, error: "Phone-agent token signing is not configured." });
+    const deviceId = String(req.body?.deviceId || "");
+    const refreshToken = String(req.body?.refreshToken || "");
+    if (!/^[0-9a-f-]{36}$/i.test(deviceId) || refreshToken.length < 48 || refreshToken.length > 256) {
+      return res.status(400).json({ ok: false, error: "Invalid refresh credentials." });
+    }
+    const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
+    const pair = makeDeviceTokenPair(deviceId);
+    try {
+      await db.runTransaction(async tx => {
+        const snapshot = await tx.get(deviceRef);
+        const device = snapshot.exists ? snapshot.data() : null;
+        if (!device || device.active !== true ||
+            Number(device.refreshExpiresAtMs || 0) <= Date.now() ||
+            !safeEqualString(String(device.refreshTokenHash || ""), hashRefreshToken(refreshToken))) {
+          throw new Error("Refresh token is invalid, expired, or revoked.");
+        }
+        tx.update(deviceRef, {
+          sessionId: pair.sessionId,
+          refreshTokenHash: hashRefreshToken(pair.refreshToken),
+          refreshExpiresAtMs: pair.refreshTokenExpiresAt,
+          accessTokenExpiresAt: pair.accessTokenExpiresAt,
+          lastSeenAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      });
+      const { sessionId, ...publicPair } = pair;
+      return res.status(200).json({ ok: true, deviceId, ...publicPair });
+    } catch (error) {
+      const message = String(error.message || "");
+      const unauthorized = message.includes("Refresh token is invalid");
+      return res.status(unauthorized ? 401 : 503).json({
+        ok: false,
+        error: unauthorized ? message : "تعذر تجديد رمز اتصال الجهاز."
+      });
+    }
+  });
+
+  app.post("/api/phone-agent/auth/revoke", requireAgent, async (req, res) => {
+    if (!req.phoneAgent || req.phoneAgent.legacy) {
+      return res.status(403).json({ ok: false, error: "This operation requires a paired device session." });
+    }
+    const deviceId = req.phoneAgent.sub;
+    const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
+    const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
+    try {
+      await db.runTransaction(async tx => {
+        const [deviceSnap, controlSnap] = await Promise.all([tx.get(deviceRef), tx.get(controlRef)]);
+        if (!deviceSnap.exists || deviceSnap.get("sessionId") !== req.phoneAgent.sid) {
+          throw new Error("Device session has already changed.");
+        }
+        tx.update(deviceRef, {
+          active: false,
+          refreshTokenHash: null,
+          revokedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        if (controlSnap.exists && controlSnap.get("activeDeviceId") === deviceId) {
+          tx.update(controlRef, { activeDeviceId: "", updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+        }
+      });
+      return res.status(200).json({ ok: true, revoked: true });
+    } catch (error) {
+      return res.status(409).json({ ok: false, error: String(error.message || "تعذر إلغاء الجهاز.").slice(0, 160) });
+    }
+  });
+
+  if (typeof requireStoreAdmin === "function") {
+    app.post("/api/phone-agent/auth/admin/revoke/:deviceId", requireStoreAdmin, async (req, res) => {
+      if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+      const deviceId = String(req.params?.deviceId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(deviceId)) {
+        return res.status(400).json({ ok: false, error: "Invalid device ID." });
+      }
+      const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
+      const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
+      try {
+        const revoked = await db.runTransaction(async tx => {
+          const [deviceSnap, controlSnap] = await Promise.all([tx.get(deviceRef), tx.get(controlRef)]);
+          if (!deviceSnap.exists) return false;
+          tx.update(deviceRef, {
+            active: false,
+            refreshTokenHash: null,
+            revokedAt: admin.firestore.FieldValue.serverTimestamp(),
+            revokedBy: String(req.storeAdminUid || "store-admin"),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          if (controlSnap.exists && controlSnap.get("activeDeviceId") === deviceId) {
+            tx.update(controlRef, {
+              activeDeviceId: "",
+              updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+          }
+          return true;
+        });
+        if (!revoked) return res.status(404).json({ ok: false, error: "Phone-agent device was not found." });
+        return res.status(200).json({ ok: true, revoked: true, deviceId });
+      } catch (error) {
+        console.error("Phone-agent admin revocation failed:", error.code || error.name || "Error");
+        return res.status(503).json({ ok: false, error: "تعذر إلغاء جهاز الوسيط حالياً." });
+      }
+    });
   }
 
   app.post("/api/phone-agent/ui-understanding", requireAgent, async (req, res) => {

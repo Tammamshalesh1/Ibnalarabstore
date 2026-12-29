@@ -470,10 +470,11 @@ async function getYaahlanCatalogSettings(force = false) {
     const generation = yaahlanCatalogSettingsCache.generation;
     const pending = readYaahlanCatalogSettingsFile().then(result => {
       // Do not let a read started before a successful save overwrite the newer cached settings.
-      if (generation === yaahlanCatalogSettingsCache.generation) {
-        yaahlanCatalogSettingsCache.value = result.settings;
-        yaahlanCatalogSettingsCache.expiresAt = Date.now() + 60000;
+      if (generation !== yaahlanCatalogSettingsCache.generation) {
+        return yaahlanCatalogSettingsCache.value || result.settings;
       }
+      yaahlanCatalogSettingsCache.value = result.settings;
+      yaahlanCatalogSettingsCache.expiresAt = Date.now() + 60000;
       return result.settings;
     });
     yaahlanCatalogSettingsCache.pending = pending;

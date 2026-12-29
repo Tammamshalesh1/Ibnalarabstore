@@ -29,109 +29,80 @@ class LearnedNavigationPolicyTest {
         resultScreenKey = result,
         resultLayoutKey = resultLayout,
         resultVerified = verified,
+        expectedText = label,
+        expectedDescription = label,
+        elementClassName = "android.widget.TextView",
         left = left, top = top, right = right, bottom = bottom
     )
 
-    @Test
-    fun requiresTwoIndependentTrainingRecordings() {
-        assertNull(LearnedNavigationPolicy.choose(
-            screen, layout, setOf("أنا"), listOf(observation("video-1"))
-        ))
-    }
+    private fun choose(vararg observations: LearnedNavigationObservation) =
+        LearnedNavigationPolicy.choose(screen, layout, setOf("أنا", "المحفظة", "المساعد"), observations.toList())
 
-    @Test
-    fun selectsTransitionOnlyWhenIndependentRecordingsAgreeOnScreenAndLayout() {
-        val observations = listOf(
-            observation("video-1", left = .10),
-            observation("video-2", left = .11, right = .21)
-        )
-        val result = LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations)
+    @Test fun requiresTwoIndependentTrainingRecordings() { assertNull(choose(observation("video-1"))) }
+
+    @Test fun acceptsOnlyExactScreenLayoutElementAndResult() {
+        val result = choose(observation("video-1"), observation("video-2", left = .11, right = .21))
         assertNotNull(result)
         assertEquals("أنا", result!!.label)
         assertEquals(2, result.supportingRecordings)
         assertEquals(profile, result.expectedResultScreenKey)
         assertEquals(profileLayout, result.expectedResultLayoutKey)
+        assertEquals("أنا", result.expectedText)
+        assertEquals("android.widget.TextView", result.elementClassName)
+        assertEquals(10_000L, result.timeoutMs)
+        assertEquals("stop_without_additional_click", result.safeFallback)
         assertNotNull(result.bounds)
     }
 
-    @Test
-    fun refusesActionsWithoutVerifiedResultScreen() {
-        val observations = listOf(
-            observation("video-1", verified = false),
-            observation("video-2", verified = false)
-        )
-        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations))
+    @Test fun refusesUnverifiedOrConflictingResults() {
+        assertNull(choose(observation("video-1", verified = false), observation("video-2", verified = false)))
+        assertNull(choose(observation("video-1"), observation("video-2", result = "screen-wallet")))
+        assertNull(choose(observation("video-1"), observation("video-2", resultLayout = "profile-layout-b")))
     }
 
-    @Test
-    fun refusesConflictingResultScreensAcrossRecordings() {
-        val observations = listOf(
-            observation("video-1", result = "screen-profile"),
-            observation("video-2", result = "screen-wallet")
-        )
-        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations))
-    }
-
-    @Test
-    fun refusesConflictingResultLayoutsAcrossRecordings() {
-        val observations = listOf(
-            observation("video-1", resultLayout = "profile-layout-a"),
-            observation("video-2", resultLayout = "profile-layout-b")
-        )
-        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations))
-    }
-
-    @Test
-    fun refusesOldSkillWhenSourceLayoutChangesEvenIfLabelsMatch() {
-        val observations = listOf(
-            observation("video-1"),
-            observation("video-2")
-        )
-        assertNull(LearnedNavigationPolicy.choose(
-            screen, "different-layout-same-labels", setOf("أنا"), observations
+    @Test fun refusesChangedSourceLayoutOrScreen() {
+        val rows = listOf(observation("video-1"), observation("video-2"))
+        assertNull(LearnedNavigationPolicy.choose(screen, "different-layout-same-labels", setOf("أنا"), rows))
+        assertNull(choose(
+            observation("video-1").copy(screenKey = "different-screen"),
+            observation("video-2").copy(screenKey = "different-screen")
         ))
     }
 
-    @Test
-    fun refusesAmbiguousTargetsForTheSameSourceScreen() {
-        val observations = listOf(
-            observation("video-1", "أنا"),
-            observation("video-2", "أنا"),
-            observation("video-3", "المساعد"),
-            observation("video-4", "المساعد")
-        )
-        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا", "المساعد"), observations))
+    @Test fun refusesAmbiguousOrFinancialTargets() {
+        assertNull(choose(
+            observation("video-1", "أنا"), observation("video-2", "أنا"),
+            observation("video-3", "المساعد"), observation("video-4", "المساعد")
+        ))
+        assertNull(choose(
+            observation("video-1", "تحويل"), observation("video-2", "تحويل"),
+            observation("video-3", "شراء"), observation("video-4", "شراء")
+        ))
     }
 
-    @Test
-    fun refusesUnsafeAndUnapprovedActions() {
-        val observations = listOf(
-            observation("video-1", "تحويل"),
-            observation("video-2", "تحويل"),
-            observation("video-3", "شراء"),
-            observation("video-4", "شراء")
-        )
-        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("تحويل", "شراء"), observations))
+    @Test fun rejectsUnexpectedActionTypeAndUnsafeFallback() {
+        assertNull(choose(observation("video-1").copy(actionType = "submit"), observation("video-2").copy(actionType = "submit")))
+        assertNull(choose(observation("video-1").copy(safeFallback = "retry-transfer"), observation("video-2").copy(safeFallback = "retry-transfer")))
     }
 
-    @Test
-    fun keepsLabelLearningWhenCoordinatesDisagree() {
-        val observations = listOf(
+    @Test fun rejectsUnexpectedElementDescriptionAndUnboundedTimeout() {
+        assertNull(choose(observation("video-1").copy(expectedText = "رمز اتصال"), observation("video-2").copy(expectedText = "رمز اتصال")))
+        assertNull(choose(observation("video-1").copy(expectedDescription = "زر تحويل"), observation("video-2").copy(expectedDescription = "زر تحويل")))
+        assertNull(choose(observation("video-1").copy(timeoutMs = 90_000L), observation("video-2").copy(timeoutMs = 90_000L)))
+    }
+
+    @Test fun keepsLabelLearningWhenCoordinatesDisagreeOrAreInvalid() {
+        val disagreement = choose(
             observation("video-1", left = .10),
             observation("video-2", left = .65, top = .70, right = .75, bottom = .80)
         )
-        val result = LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations)
-        assertNotNull(result)
-        assertEquals("أنا", result!!.label)
-        assertNull(result.bounds)
-    }
-
-    @Test
-    fun requiresExactCurrentScreenSignature() {
-        val observations = listOf(
-            observation("video-1").copy(screenKey = "different-screen"),
-            observation("video-2").copy(screenKey = "different-screen")
+        assertNotNull(disagreement)
+        assertNull(disagreement!!.bounds)
+        val invalid = choose(
+            observation("video-1", left = -.1),
+            observation("video-2", left = -.1)
         )
-        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations))
+        assertNotNull(invalid)
+        assertNull(invalid!!.bounds)
     }
 }

@@ -55,7 +55,7 @@ object VideoLearningArchive {
         try { source?.recycle() } catch (_: Exception) { }
         val metrics = context.resources.displayMetrics
         val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
-        val screenMarkers = if (markerAge in 0..2_000L) YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted() else emptyList()
+        val screenMarkers = if (markerAge in 0..1_500L) YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted() else emptyList()
         val action = JSONObject().apply {
             put("label", label)
             put("actionType", "click")
@@ -65,7 +65,7 @@ object VideoLearningArchive {
             put("packageName", event.packageName?.toString().orEmpty())
             put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
             put("screenKey", screenSignature(screenMarkers))
-            put("layoutKey", if (markerAge in 0..2_000L) YaahlanAccessibilityService.latestLayoutFingerprint else "")
+            put("layoutKey", if (markerAge in 0..1_500L) YaahlanAccessibilityService.latestLayoutFingerprint else "")
             put("screenMarkers", JSONArray(screenMarkers))
             put("resultVerified", false)
             put("resultScreenKey", "")

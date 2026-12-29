@@ -491,6 +491,69 @@ const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { 
 
 function formatMaintenanceCountdown(ms: number) { const t=Math.max(0,Math.ceil(ms/1000)),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),sec=t%60; return [d?String(d).padStart(2,"0"):null,String(h).padStart(2,"0"),String(m).padStart(2,"0"),String(sec).padStart(2,"0")].filter(Boolean).join(":"); }
 
+function YaahlanCatalogManagement({ user }: { user: User | null }) {
+  const [enabled, setEnabled] = useState(true);
+  const [tiers, setTiers] = useState<Array<{ minQuantity: number; maxQuantity: number; unitPrice: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const endpoint = "https://ibnalarabstore-telegram.onrender.com/api/admin/ibnalarab-catalog/yaahlan";
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        if (!user) throw new Error("سجّل الدخول بحساب الإدارة أولاً.");
+        const token = await user.getIdToken();
+        const response = await fetch(endpoint, { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result?.ok !== true || !result.data) throw new Error(result?.error || "تعذر تحميل إعدادات الخدمة.");
+        if (active) {
+          setEnabled(result.data.enabled === true);
+          setTiers(Array.isArray(result.data.quantityTiers) ? result.data.quantityTiers.map((tier: any) => ({
+            minQuantity: Number(tier.minQuantity), maxQuantity: Number(tier.maxQuantity), unitPrice: String(tier.unitPrice)
+          })) : []);
+        }
+      } catch (err) { if (active) setError(err instanceof Error ? err.message : "تعذر تحميل إعدادات الخدمة."); }
+      finally { if (active) setLoading(false); }
+    })();
+    return () => { active = false; };
+  }, [user]);
+  const updateTierPrice = (index: number, value: string) =>
+    setTiers(current => current.map((tier, i) => i === index ? { ...tier, unitPrice: value } : tier));
+  async function saveChanges(event: any) {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    try {
+      if (!user) throw new Error("انتهت جلسة الإدارة؛ سجّل الدخول مجدداً.");
+      if (tiers.length !== 4) throw new Error("تعذر تحميل الشرائح الأربع كاملة.");
+      for (const [index, tier] of tiers.entries()) {
+        if (!/^(?:0|[1-9]\\d{0,8})(?:\\.\\d{1,24})?$/.test(tier.unitPrice.trim()) || !Number.isFinite(Number(tier.unitPrice)) || Number(tier.unitPrice) <= 0 || Number(tier.unitPrice) > 100000000) {
+          throw new Error("تحقق من سعر الماسة في الشريحة رقم " + (index + 1) + ".");
+        }
+      }
+      const token = await user.getIdToken();
+      const response = await fetch(endpoint, { method: "PUT", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ enabled, quantityTiers: tiers }), cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.ok !== true || result?.saved !== true) throw new Error(result?.error || "لم يتم تأكيد حفظ التعديلات.");
+      setNotice("تم حفظ التعديلات ونشرها للعملاء مباشرة.");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ التعديلات."); }
+    finally { setSaving(false); }
+  }
+  return <section className="page-card">
+    <h3>كتالوج ابن العرب</h3><h4>خدمة يا أهلاً</h4>
+    <p className="muted">السعر المدخل هو سعر الماسة الواحدة داخل كل شريحة.</p>
+    {error && <p className="error" role="alert">{error}</p>}{notice && <p className="notice" role="status">{notice}</p>}
+    {loading ? <p className="muted">جارٍ تحميل إعدادات الخدمة...</p> : <form onSubmit={saveChanges}>
+      <label className="service-actions"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} /><span>{enabled ? "الخدمة متاحة للعملاء" : "الخدمة متوقفة عن العملاء"}</span></label>
+      <div className="table-wrap"><table><thead><tr><th>الشريحة</th><th>الكمية من</th><th>الكمية إلى</th><th>سعر الماسة الواحدة (TRY)</th></tr></thead>
+      <tbody>{tiers.map((tier, index) => <tr key={tier.minQuantity}><td>{index + 1}</td><td>{tier.minQuantity.toLocaleString("en-US")}</td><td>{tier.maxQuantity.toLocaleString("en-US")}</td>
+      <td><input type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={tier.unitPrice} onChange={event => updateTierPrice(index, event.target.value)} aria-label={"سعر الماسة للشريحة " + (index + 1)} required /></td></tr>)}</tbody></table></div>
+      <p className="muted">حدود الشرائح ثابتة. يطبق السعر على كامل كمية الطلب وفق الشريحة المطابقة مع الحفاظ على الدقة العشرية.</p>
+      <div className="service-actions"><button type="submit" disabled={saving || tiers.length !== 4}>{saving ? "جارٍ حفظ التعديلات..." : "حفظ التعديلات"}</button></div>
+    </form>}
+  </section>;
+}
+
 export default function App() {
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     try { return (localStorage.getItem("ibnalarabstore-theme") as "dark" | "light") || "dark"; }

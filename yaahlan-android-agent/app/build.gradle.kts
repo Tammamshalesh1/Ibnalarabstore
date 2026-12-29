@@ -100,6 +100,7 @@ android.sourceSets.getByName("main").assets.srcDir(generatedPrivateOwnerAssets)
 val generatePrivateOwnerDetails = tasks.register("generatePrivateOwnerDetails") {
     val outputFile = generatedPrivateOwnerAssets.map { it.file("owner_contact_private.txt") }
     outputs.file(outputFile)
+    outputs.upToDateWhen { false }
     doLast {
         val target = outputFile.get().asFile
         target.parentFile.mkdirs()

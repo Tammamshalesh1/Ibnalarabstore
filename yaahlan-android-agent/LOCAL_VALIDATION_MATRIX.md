@@ -51,3 +51,16 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 - Attach test output and device observations before marking any scenario PASS.
 - No real transfer or customer charge is permitted during these tests. Use safe navigation-only cases and test doubles where financial workflow coverage is needed.
 - Keep production merge blocked until all required scenarios pass.
+
+
+## CircleCI pipeline activation and signed build
+
+- [ ] `.circleci/config.yml` added at repository root; CircleCI project connection still requires activation in the CircleCI dashboard.
+- [ ] Unit tests and lint pipeline run on the PR without production signing secrets.
+- [ ] Create restricted CircleCI Context `yaahlan-production-signing` and add `YAAHLAN_CI_KEYSTORE_BASE64`, `YAAHLAN_CI_STORE_PASSWORD`, and `YAAHLAN_CI_KEY_PASSWORD`.
+- [ ] Protect `main` and restrict the signing Context to the owner/authorized maintainers.
+- [ ] Approve the protected-main signing gate, run signed APK/AAB build, and verify the official SHA-256 certificate on every artifact.
+- [ ] Download and install the signed APK on Redmi Note 8, verify app update/signature continuity and local learning data preservation.
+- [ ] No real purchase or top-up during CI or device validation.
+
+**Current status:** configuration files are being added; no CircleCI project has been connected and no pipeline/build has run yet. All runtime results remain NOT RUN until supported by CircleCI evidence.

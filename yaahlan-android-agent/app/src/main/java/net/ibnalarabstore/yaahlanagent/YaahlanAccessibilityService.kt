@@ -15,7 +15,6 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executors
 
 class YaahlanAccessibilityService : AccessibilityService() {
     // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin

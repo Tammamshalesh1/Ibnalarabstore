@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   yaahlan_unit_tests:
     docker:
-      - image: cimg/android:2026.08.1
+      - image: cimg/android:2026.12
     working_directory: ~/project
     steps:
       - checkout
@@ -41,7 +41,7 @@ jobs:
 
   yaahlan_signed_build:
     docker:
-      - image: cimg/android:2026.08.1
+      - image: cimg/android:2026.12
     working_directory: ~/project
     steps:
       - checkout

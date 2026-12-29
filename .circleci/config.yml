@@ -91,4 +91,6 @@ workflows:
             - approve_production_signing
           filters:
             branches:
-              only: main
+              only:
+                - main
+                - feat/yaahlan-audited-skills-private-owner-20261229

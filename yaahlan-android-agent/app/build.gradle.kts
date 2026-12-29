@@ -3,18 +3,19 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val releaseStoreFile = providers.environmentVariable("YAAHLAN_PRODUCTION_KEYSTORE").orNull
+val officialSigningAlias = "ibnalarabstore-yaahlan-production"
+val officialSigningSha256 = "46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:D8:41:2D:7D:1F:45:EB:04:AB:4E:71:03:30:D4:BA:2E:9C:B4:DB:9E"
+
+val releaseStoreFile = providers.environmentVariable("YAAHLAN_PRODUCTION_KEYSTORE").orNull?.trim()?.takeIf { it.isNotEmpty() }
 val releaseStorePassword = providers.environmentVariable("YAAHLAN_PRODUCTION_STORE_PASSWORD").orNull
-val releaseKeyAlias = providers.environmentVariable("YAAHLAN_PRODUCTION_KEY_ALIAS").orNull
+val releaseKeyAlias = providers.environmentVariable("YAAHLAN_PRODUCTION_KEY_ALIAS").orNull?.trim()?.takeIf { it.isNotEmpty() }
+    ?: officialSigningAlias
 val releaseKeyPassword = providers.environmentVariable("YAAHLAN_PRODUCTION_KEY_PASSWORD").orNull
 
-val releaseSigningValues = listOf(
-    releaseStoreFile,
-    releaseStorePassword,
-    releaseKeyAlias,
-    releaseKeyPassword
-)
-val hasReleaseSigning = releaseSigningValues.all { !it.isNullOrBlank() }
+val hasReleaseSigning = !releaseStoreFile.isNullOrBlank() &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank() &&
+    releaseKeyAlias == officialSigningAlias
 
 android {
     namespace = "net.ibnalarabstore.yaahlanagent"
@@ -39,61 +40,85 @@ android {
         signingConfigs.create("production") {
             storeFile = file(requireNotNull(releaseStoreFile))
             storePassword = requireNotNull(releaseStorePassword)
-            keyAlias = requireNotNull(releaseKeyAlias)
+            keyAlias = officialSigningAlias
             keyPassword = requireNotNull(releaseKeyPassword)
         }
     }
 
+    // Every installable variant (including local debug/development APKs) uses
+    // the exact same original production signing identity. No debug-key fallback.
     buildTypes {
+        getByName("debug") {
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("production") else null
+        }
         getByName("release") {
-            // Never silently sign a release APK with Android's public debug key.
-            // The dedicated private keystore and passwords are supplied outside Git.
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("production")
-            } else {
-                null
-            }
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("production") else null
             isMinifyEnabled = false
         }
     }
 }
 
-// Fail closed for release APK/AAB packaging if the dedicated signing material is absent.
-val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
+// Fail closed for every APK/AAB packaging route. Verify both the actual private
+// key and the certificate fingerprint before Gradle is allowed to package.
+val verifyOriginalAppSigning = tasks.register("verifyOriginalAppSigning") {
     doLast {
-        val missing = listOf(
-            "YAAHLAN_PRODUCTION_KEYSTORE" to releaseStoreFile,
-            "YAAHLAN_PRODUCTION_STORE_PASSWORD" to releaseStorePassword,
-            "YAAHLAN_PRODUCTION_KEY_ALIAS" to releaseKeyAlias,
-            "YAAHLAN_PRODUCTION_KEY_PASSWORD" to releaseKeyPassword
-        ).filter { it.second.isNullOrBlank() }.map { it.first }
-
-        check(missing.isEmpty()) {
-            "Release signing is not configured. Missing environment variables: ${missing.joinToString()}"
+        val missing = buildList {
+            if (releaseStoreFile.isNullOrBlank()) add("YAAHLAN_PRODUCTION_KEYSTORE")
+            if (releaseStorePassword.isNullOrBlank()) add("YAAHLAN_PRODUCTION_STORE_PASSWORD")
+            if (releaseKeyPassword.isNullOrBlank()) add("YAAHLAN_PRODUCTION_KEY_PASSWORD")
+            if (releaseKeyAlias != officialSigningAlias) add("YAAHLAN_PRODUCTION_KEY_ALIAS (must equal $officialSigningAlias)")
         }
-        check(file(requireNotNull(releaseStoreFile)).isFile) {
-            "The keystore file configured by YAAHLAN_PRODUCTION_KEYSTORE does not exist."
+        check(missing.isEmpty()) {
+            "APK/AAB packaging blocked. Original IbnAlArabStore signing material is missing or misconfigured: ${missing.joinToString()}"
+        }
+
+        val keystore = file(requireNotNull(releaseStoreFile))
+        check(keystore.isFile) {
+            "APK/AAB packaging blocked. Original production keystore file was not found."
+        }
+
+        val storePasswordChars = requireNotNull(releaseStorePassword).toCharArray()
+        val keyPasswordChars = requireNotNull(releaseKeyPassword).toCharArray()
+        try {
+            val keyStore = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType())
+            keystore.inputStream().use { keyStore.load(it, storePasswordChars) }
+
+            val certificate = keyStore.getCertificate(officialSigningAlias)
+                ?: error("The original signing alias is missing from the keystore.")
+            val actualFingerprint = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(certificate.encoded)
+                .joinToString(":") { "%02X".format(it) }
+
+            check(actualFingerprint.equals(officialSigningSha256, ignoreCase = true)) {
+                "APK/AAB packaging blocked. The signing certificate does not match the original app identity. Expected SHA-256: $officialSigningSha256; actual: $actualFingerprint"
+            }
+
+            val privateKey = keyStore.getKey(officialSigningAlias, keyPasswordChars)
+            check(privateKey is java.security.PrivateKey) {
+                "APK/AAB packaging blocked. The original private signing key is unavailable or the key password is incorrect."
+            }
+        } finally {
+            storePasswordChars.fill('\\u0000')
+            keyPasswordChars.fill('\\u0000')
         }
     }
 }
 
 tasks.configureEach {
-    if (
-        name.contains("Release") &&
-        (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("package"))
-    ) {
-        dependsOn(verifyReleaseSigning)
+    val isInstallablePackageTask =
+        (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("package")) &&
+            (name.contains("Debug") || name.contains("Release"))
+    if (isInstallablePackageTask) {
+        dependsOn(verifyOriginalAppSigning)
     }
 }
 
 // Package the official Tesseract Arabic LSTM model as an app asset.
- // The model is fetched at build time, pinned by SHA-256, and copied to the app's
- // private tessdata directory on first OCR use. No model download occurs on the phone.
 val generatedArabicAssets = layout.buildDirectory.dir("generated/arabicOcrAssets")
 android.sourceSets.getByName("main").assets.srcDir(generatedArabicAssets)
 
- // Owner contact details are injected only in the private local release build.
- // Never commit the values or place them in the public source repository.
+// Owner contact details are injected only in the private local release build.
+// Never commit the values or place them in the public source repository.
 val generatedPrivateOwnerAssets = layout.buildDirectory.dir("generated/privateOwnerAssets")
 val generatedPrivateOwnerResources = layout.buildDirectory.dir("generated/privateOwnerResources")
 android.sourceSets.getByName("main").assets.srcDir(generatedPrivateOwnerAssets)

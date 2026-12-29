@@ -476,6 +476,13 @@ async function getYaahlanCatalogSettings(force = false) {
       yaahlanCatalogSettingsCache.value = result.settings;
       yaahlanCatalogSettingsCache.expiresAt = Date.now() + 60000;
       return result.settings;
+    }).catch(err => {
+      // Keep the last validated settings across a temporary GitHub outage, even after TTL expiry.
+      if (yaahlanCatalogSettingsCache.value) {
+        console.warn("Yaahlan settings read failed; using last validated cached settings:", err.statusCode || err.code || err.name || "Error");
+        return yaahlanCatalogSettingsCache.value;
+      }
+      throw err;
     });
     yaahlanCatalogSettingsCache.pending = pending;
   }
@@ -2286,27 +2293,53 @@ async function githubCatalogRequest(path, options = {}) {
   if (!token) {
     const error = new Error("لم يتم إعداد GITHUB_CATALOG_TOKEN على Render بعد.");
     error.statusCode = 503;
+    error.code = "GITHUB_TOKEN_MISSING";
     throw error;
   }
+  const method = String(options.method || "GET").toUpperCase();
+  const retryableRead = method === "GET";
+  const maxAttempts = retryableRead ? 3 : 1;
   const [filePath, queryString] = path.split("?", 2);
   const apiPath = filePath.split("/").map(encodeURIComponent).join("/") + (queryString ? "?" + queryString : "");
-  const response = await fetch("https://api.github.com/repos/" + CATALOG_GITHUB_OWNER + "/" + CATALOG_GITHUB_REPO + "/contents/" + apiPath, {
-    ...options,
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: "Bearer " + token,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Content-Type": "application/json",
-      ...(options.headers || {})
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch("https://api.github.com/repos/" + CATALOG_GITHUB_OWNER + "/" + CATALOG_GITHUB_REPO + "/contents/" + apiPath, {
+        ...options,
+        signal: controller.signal,
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: "Bearer " + token,
+          "X-GitHub-Api-Version": "2022-11-28",
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(response.status === 404
+          ? "ملف القائمة غير موجود بعد."
+          : "تعذر الوصول إلى ملف القائمة في GitHub (HTTP " + response.status + ").");
+        error.statusCode = response.status;
+        error.code = "GITHUB_HTTP_" + response.status;
+        if (!retryableRead || ![408, 425, 429, 500, 502, 503, 504].includes(response.status) || attempt === maxAttempts) throw error;
+        lastError = error;
+      } else {
+        return payload;
+      }
+    } catch (err) {
+      lastError = err;
+      const retryableNetworkError = err?.name === "AbortError" || err?.name === "TypeError";
+      const retryableHttpError = [408, 425, 429, 500, 502, 503, 504].includes(Number(err?.statusCode));
+      if (!retryableRead || (!retryableNetworkError && !retryableHttpError) || attempt === maxAttempts) throw err;
+    } finally {
+      clearTimeout(timeout);
     }
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(response.status === 404 ? "ملف القائمة غير موجود بعد." : "تعذر الوصول إلى ملف القائمة في GitHub (HTTP " + response.status + ").");
-    error.statusCode = response.status === 404 ? 404 : response.status === 409 || response.status === 422 ? 409 : 502;
-    throw error;
+    await new Promise(resolve => setTimeout(resolve, 250 * attempt));
   }
-  return payload;
+  throw lastError || new Error("GitHub catalog read failed.");
 }
 async function readCatalogFile(kind) {
   const path = catalogFilePath(kind);

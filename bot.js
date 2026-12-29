@@ -525,7 +525,14 @@ async function getApprovedCatalogSnapshot(options = {}) {
   const generation = approvedCatalogCache.generation;
   if (!approvedCatalogCache.pending) {
     approvedCatalogCache.pending = (async () => {
-      const [stored, yaahlanSettings] = await Promise.all([readCatalogFile("approved"), getYaahlanCatalogSettings()]);
+      const [stored, yaahlanSettings] = await Promise.all([
+        readCatalogFile("approved"),
+        getYaahlanCatalogSettings().catch(err => {
+          // A Yaahlan settings read failure must hide only Yaahlan, not the unrelated approved Alayham catalog.
+          console.warn("Yaahlan settings unavailable; keeping only Yaahlan disabled:", err.code || err.name || "Error");
+          return validateYaahlanCatalogSettings({ enabled: false });
+        })
+      ]);
       const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(stored.payload));
       const directServiceEntry = buildYaahlanServiceEntry(yaahlanSettings);
       snapshot.services.push(directServiceEntry);

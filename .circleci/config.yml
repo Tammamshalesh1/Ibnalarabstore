@@ -1,0 +1,92 @@
+version: 2.1
+
+jobs:
+  yaahlan_unit_tests:
+    docker:
+      - image: cimg/android:2026.08.1
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Verify Android toolchain
+          command: |
+            set -euo pipefail
+            java -version
+            test -n "${ANDROID_HOME:-}"
+            SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$SDKMANAGER" ]; then
+              SDKMANAGER="$(command -v sdkmanager || true)"
+            fi
+            test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+            yes | "$SDKMANAGER" --licenses >/dev/null
+            "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+      - run:
+          name: Run unit tests and Android lint (no signing secrets)
+          command: |
+            set -euo pipefail
+            cd yaahlan-android-agent
+            chmod +x gradlew
+            ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+      - store_test_results:
+          path: yaahlan-android-agent/app/build/test-results/testDebugUnitTest
+      - store_artifacts:
+          path: yaahlan-android-agent/app/build/reports/lint-results-debug.html
+          destination: lint/lint-results-debug.html
+
+  yaahlan_signed_build:
+    docker:
+      - image: cimg/android:2026.08.1
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Verify Android toolchain
+          command: |
+            set -euo pipefail
+            java -version
+            test -n "${ANDROID_HOME:-}"
+            SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$SDKMANAGER" ]; then
+              SDKMANAGER="$(command -v sdkmanager || true)"
+            fi
+            test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
+            yes | "$SDKMANAGER" --licenses >/dev/null
+            "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+      - run:
+          name: Build and verify original production-signed APK/AAB
+          command: |
+            set -euo pipefail
+            cd yaahlan-android-agent
+            chmod +x gradlew scripts/build-verified-signed.sh scripts/circleci-signed-build.sh
+            bash scripts/circleci-signed-build.sh
+      - store_test_results:
+          path: yaahlan-android-agent/app/build/test-results/testDebugUnitTest
+      - store_artifacts:
+          path: yaahlan-android-agent/app/build/outputs/apk/debug
+          destination: signed-apk/debug
+      - store_artifacts:
+          path: yaahlan-android-agent/app/build/outputs/apk/release
+          destination: signed-apk/release
+      - store_artifacts:
+          path: yaahlan-android-agent/app/build/outputs/bundle/release
+          destination: signed-aab/release
+
+workflows:
+  yaahlan_android_ci:
+    jobs:
+      - yaahlan_unit_tests
+      - approve_production_signing:
+          type: approval
+          requires:
+            - yaahlan_unit_tests
+          filters:
+            branches:
+              only: main
+      - yaahlan_signed_build:
+          context:
+            - yaahlan-production-signing
+          requires:
+            - approve_production_signing
+          filters:
+            branches:
+              only: main

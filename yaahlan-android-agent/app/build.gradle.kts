@@ -95,25 +95,43 @@ android.sourceSets.getByName("main").assets.srcDir(generatedArabicAssets)
  // Owner contact details are injected only in the private local release build.
  // Never commit the values or place them in the public source repository.
 val generatedPrivateOwnerAssets = layout.buildDirectory.dir("generated/privateOwnerAssets")
+val generatedPrivateOwnerResources = layout.buildDirectory.dir("generated/privateOwnerResources")
 android.sourceSets.getByName("main").assets.srcDir(generatedPrivateOwnerAssets)
+android.sourceSets.getByName("main").res.srcDir(generatedPrivateOwnerResources)
 
 val generatePrivateOwnerDetails = tasks.register("generatePrivateOwnerDetails") {
-    val outputFile = generatedPrivateOwnerAssets.map { it.file("owner_contact_private.txt") }
-    outputs.file(outputFile)
+    val ownerAsset = generatedPrivateOwnerAssets.map { it.file("owner_contact_private.txt") }
+    val ownerResource = generatedPrivateOwnerResources.map { it.file("values/private_owner.xml") }
+    outputs.files(ownerAsset, ownerResource)
     outputs.upToDateWhen { false }
     doLast {
-        val target = outputFile.get().asFile
-        target.parentFile.mkdirs()
         fun privateValue(key: String, fallback: String): String =
             project.providers.environmentVariable(key).orNull?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
+        fun xmlEscape(value: String): String = value
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("\\", "\\\\").replace("\"", "\\\"").replace("'", "\\'")
+        val ownerName = privateValue("YAAHLAN_OWNER_NAME", "غير مضمّن في نسخة المصدر العامة")
+        val ownerEmail = privateValue("YAAHLAN_OWNER_EMAIL", "غير مضمّن في نسخة المصدر العامة")
+        val ownerPhone = privateValue("YAAHLAN_OWNER_PHONE", "غير مضمّن في نسخة المصدر العامة")
+        val ownerBrand = privateValue("YAAHLAN_OWNER_BRAND", "IBN-ALARAB — وكيل شحن")
+        val assetTarget = ownerAsset.get().asFile
+        assetTarget.parentFile.mkdirs()
         val details = """
 بيانات المالك ومدير العمل المخوّل — نسخة توزيع خاصة
-الاسم: ${privateValue("YAAHLAN_OWNER_NAME", "غير مضمّن في نسخة المصدر العامة")}
-البريد الإلكتروني: ${privateValue("YAAHLAN_OWNER_EMAIL", "غير مضمّن في نسخة المصدر العامة")}
-الهاتف: ${privateValue("YAAHLAN_OWNER_PHONE", "غير مضمّن في نسخة المصدر العامة")}
-العلامة التشغيلية: ${privateValue("YAAHLAN_OWNER_BRAND", "IBN-ALARAB — وكيل شحن")}
+الاسم: $ownerName
+البريد الإلكتروني: $ownerEmail
+الهاتف: $ownerPhone
+العلامة التشغيلية: $ownerBrand
 """.trimIndent()
-        target.writeText(details, Charsets.UTF_8)
+        assetTarget.writeText(details, Charsets.UTF_8)
+
+        val resourceTarget = ownerResource.get().asFile
+        resourceTarget.parentFile.mkdirs()
+        val description = "تطبيق داخلي مملوك حصرياً لإدارة متجر ابن العرب ستور. المالك ومدير العمل المخوّل: $ownerName؛ البريد الإلكتروني: $ownerEmail؛ الهاتف: $ownerPhone؛ العلامة: $ownerBrand. غير مخصص للتنزيل أو التثبيت أو إعادة التوزيع العام."
+        resourceTarget.writeText(
+            """<resources><string name="app_description_private">${xmlEscape(description)}</string></resources>""",
+            Charsets.UTF_8
+        )
     }
 }
 

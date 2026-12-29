@@ -81,7 +81,9 @@ workflows:
             - yaahlan_unit_tests
           filters:
             branches:
-              only: main
+              only:
+                - main
+                - feat/yaahlan-audited-skills-private-owner-20261229
       - yaahlan_signed_build:
           context:
             - yaahlan-production-signing

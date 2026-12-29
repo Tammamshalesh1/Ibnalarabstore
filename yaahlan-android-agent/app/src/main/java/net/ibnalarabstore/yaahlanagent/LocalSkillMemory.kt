@@ -29,7 +29,8 @@ internal object LocalSkillMemory {
             val label = action.optString("label")
             val sourceKey = action.optString("screenKey")
             val resultKey = action.optString("resultScreenKey")
-            if (action.optString("actionType") != "click" ||
+            if (action.optString("packageName") != "com.immomo.biz.yaahlan" ||
+                action.optString("actionType") != "click" ||
                 label !in safeTargets ||
                 !action.optBoolean("resultVerified", false) ||
                 sourceKey.isBlank() || resultKey.isBlank() || sourceKey == resultKey

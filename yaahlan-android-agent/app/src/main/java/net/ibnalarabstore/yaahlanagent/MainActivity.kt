@@ -477,7 +477,7 @@ class MainActivity : Activity() {
         val privateOwnerDetails = runCatching {
             assets.open("owner_contact_private.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
         }.getOrDefault("")
-        pageInfo(publicDescription + if (privateOwnerDetails.isBlank()) "" else "\\n\\n" + privateOwnerDetails)
+        pageInfo(publicDescription + if (privateOwnerDetails.isBlank()) "" else "\n\n" + privateOwnerDetails)
     }
 
     override fun onResume() {

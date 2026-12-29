@@ -1,6 +1,16 @@
 package net.ibnalarabstore.yaahlanagent
 
 internal object ArabicUiText {
+    fun normalizeDigits(value: String): String = buildString(value.length) {
+        for (char in value) {
+            when (char.code) {
+                in 0x0660..0x0669 -> append(('0'.code + char.code - 0x0660).toChar())
+                in 0x06F0..0x06F9 -> append(('0'.code + char.code - 0x06F0).toChar())
+                else -> append(char)
+            }
+        }
+    }
+
     fun normalize(value: String): String = buildString(value.length) {
         for (char in value) {
             when (char) {

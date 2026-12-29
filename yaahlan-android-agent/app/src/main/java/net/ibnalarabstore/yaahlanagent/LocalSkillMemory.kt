@@ -13,7 +13,6 @@ import org.json.JSONObject
 internal object LocalSkillMemory {
     private const val PREFS = "yaahlan_verified_skill_memory"
     private const val KEY_TRANSITIONS = "verified_navigation_transitions"
-    private const val MAX_TRANSITIONS = 4_000
     private val safeTargets = setOf("أنا", "المحفظة", "المساعد")
 
     @Synchronized
@@ -53,7 +52,6 @@ internal object LocalSkillMemory {
             transitions.put(skill)
             added++
         }
-        while (transitions.length() > MAX_TRANSITIONS) transitions.remove(0)
         if (added > 0) prefs.edit().putString(KEY_TRANSITIONS, transitions.toString()).commit()
         return added
     }

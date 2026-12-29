@@ -163,7 +163,7 @@ test("maintenance blocks customer store data while preserving login identity and
   await assertSucceeds(getDoc(doc(admin, "orders", "maintenance-order")));
 });
 
-test("admins can read operational counter metadata but not retired API pricing settings", async () => {
+test("only the owner can read operational counter metadata but not retired API pricing settings", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(context.firestore(), "counterMetadata", "accounts"), { lastDocumentId: "customer-1" });
@@ -203,7 +203,7 @@ test("customer can read their own order but another customer cannot", async () =
   await assertFails(getDoc(doc(customerDb("customer-2"), "orders", "private-order")));
 });
 
-test("admin can read customer orders", async () => {
+test("owner admin can read customer orders", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
@@ -224,7 +224,7 @@ test("customer orders query returns only the signed-in customer's orders", async
   assert.equal(result.docs[0].id, "own-order");
 });
 
-test("admin orders query supports the dashboard's newest-first ordering", async () => {
+test("owner admin orders query supports the dashboard's newest-first ordering", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });

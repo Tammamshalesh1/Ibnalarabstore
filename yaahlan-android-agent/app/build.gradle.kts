@@ -92,6 +92,30 @@ tasks.configureEach {
 val generatedArabicAssets = layout.buildDirectory.dir("generated/arabicOcrAssets")
 android.sourceSets.getByName("main").assets.srcDir(generatedArabicAssets)
 
+ // Owner contact details are injected only in the private local release build.
+ // Never commit the values or place them in the public source repository.
+val generatedPrivateOwnerAssets = layout.buildDirectory.dir("generated/privateOwnerAssets")
+android.sourceSets.getByName("main").assets.srcDir(generatedPrivateOwnerAssets)
+
+val generatePrivateOwnerDetails = tasks.register("generatePrivateOwnerDetails") {
+    val outputFile = generatedPrivateOwnerAssets.map { it.file("owner_contact_private.txt") }
+    outputs.file(outputFile)
+    doLast {
+        val target = outputFile.get().asFile
+        target.parentFile.mkdirs()
+        fun privateValue(key: String, fallback: String): String =
+            providers.environmentVariable(key).orNull?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
+        val details = """
+بيانات المالك ومدير العمل المخوّل — نسخة توزيع خاصة
+الاسم: ${privateValue("YAAHLAN_OWNER_NAME", "غير مضمّن في نسخة المصدر العامة")}
+البريد الإلكتروني: ${privateValue("YAAHLAN_OWNER_EMAIL", "غير مضمّن في نسخة المصدر العامة")}
+الهاتف: ${privateValue("YAAHLAN_OWNER_PHONE", "غير مضمّن في نسخة المصدر العامة")}
+العلامة التشغيلية: ${privateValue("YAAHLAN_OWNER_BRAND", "IBN-ALARAB — وكيل شحن")}
+""".trimIndent()
+        target.writeText(details, Charsets.UTF_8)
+    }
+}
+
 val downloadArabicOcrModel = tasks.register("downloadArabicOcrModel") {
     val modelFile = generatedArabicAssets.map { it.file("tessdata/ara.traineddata") }
     outputs.file(modelFile)
@@ -136,7 +160,7 @@ val downloadArabicOcrModel = tasks.register("downloadArabicOcrModel") {
     }
 }
 
-tasks.named("preBuild").configure { dependsOn(downloadArabicOcrModel) }
+tasks.named("preBuild").configure { dependsOn(downloadArabicOcrModel, generatePrivateOwnerDetails) }
 
 dependencies {
     testImplementation("junit:junit:4.13.2")

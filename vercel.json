@@ -1,12 +1,13 @@
 {
-  "framework": "vite",
-  "installCommand": "cd platform && npm install",
-  "buildCommand": "cd platform && npm run build",
-  "outputDirectory": "platform/dist",
+  "framework": null,
+  "installCommand": "true",
+  "buildCommand": "bash yaahlan-android-agent/scripts/vercel-release-build.sh",
+  "outputDirectory": "yaahlan-android-agent/app/build/outputs/apk/release",
   "git": {
     "deploymentEnabled": {
       "maintenance/store-hardening-2026-12-09": false,
-      "refactor/remove-legacy-firestore-catalog-20261220": false
+      "refactor/remove-legacy-firestore-catalog-20261220": false,
+      "test/yaahlan-signature-build-verification-20261227": false
     }
   }
 }

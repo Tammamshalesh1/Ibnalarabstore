@@ -147,6 +147,13 @@ object LocalUiLearningStore {
     }
 
     @Synchronized
+    fun reloadAfterRestore() {
+        indexReady = false
+        indexedRecords.clear()
+        keysByMarker.clear()
+    }
+
+    @Synchronized
     fun currentSummary(context: Context): String {
         val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
         val markers = sanitize(YaahlanAccessibilityService.latestSafeUiMarkers)

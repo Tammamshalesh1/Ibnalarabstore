@@ -1,6 +1,7 @@
 package net.ibnalarabstore.yaahlanagent
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -32,7 +33,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationManagerCompat
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var screenSummary: TextView
     private lateinit var ocrSummary: TextView
@@ -45,15 +46,17 @@ class MainActivity : Activity() {
     private lateinit var trainingImportStatus: TextView
     private lateinit var trainingAnalysisStatus: TextView
     private lateinit var trainingArchiveStatus: TextView
+    private lateinit var trainingBackupStatus: TextView
     private lateinit var permissionsSummary: TextView
     private var pendingPermissionGroupLabel: String = ""
+    private var pendingLearningBackupPassphrase: String? = null
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private lateinit var pageContainer: LinearLayout
     private lateinit var drawerPanel: LinearLayout
-    private var currentPage: String = "الرئيسية"
+    private lateinit var navigationHistory: NavigationHistory
     private var updateDownloadId: Long = -1L
     private var updateStatusView: TextView? = null
     private var updateActionButton: Button? = null
@@ -69,6 +72,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = handleSystemBack()
+        })
         updateDownloadId = updatePrefs.getLong("download_id", -1L)
         androidx.core.content.ContextCompat.registerReceiver(
             this, downloadCompleteReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
@@ -118,17 +124,7 @@ class MainActivity : Activity() {
             setBackgroundColor(android.graphics.Color.rgb(232, 237, 243))
             visibility = android.view.View.GONE
         }
-        val navItems = listOf(
-            "الرئيسية" to "لوحة حالة الوكيل والطابور",
-            "الطلبات والتنفيذ" to "مراقبة الطلبات ونتائج التنفيذ",
-            "التحكم بالهاتف" to "الأذونات وتشغيل الخلفية",
-            "الذكاء والتعلّم" to "فهم الشاشة وذاكرة التعلّم",
-            "الاتصال والأمان" to "رمز الربط وحماية بيانات الوكيل",
-            "التحديثات" to "التحقق من أحدث إصدار وتثبيته",
-            "سياسة الخصوصية" to "البيانات والصلاحيات والخصوصية",
-            "من نحن" to "تعريف التطبيق ومهمته"
-        )
-        navItems.forEach { (name, subtitle) ->
+        fun addDrawerItem(name: String, subtitle: String, action: () -> Unit) {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(10), dp(14), dp(10))
@@ -136,8 +132,8 @@ class MainActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    showPage(name)
                     drawerPanel.visibility = android.view.View.GONE
+                    action()
                 }
             }
             item.addView(TextView(this).apply { text = name; textSize = 16f; setTextColor(android.graphics.Color.rgb(25, 40, 58)) })
@@ -145,6 +141,56 @@ class MainActivity : Activity() {
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.bottomMargin = dp(7)
             drawerPanel.addView(item, lp)
+        }
+
+        // واجهات التطبيق الثلاث: المراقبة، التعلّم، والاختبار/ربط الرمز.
+        addDrawerItem("الرئيسية", "لوحة حالة الوكيل والطابور") { showPage("الرئيسية") }
+        addDrawerItem("المراقبة", "مراقبة الطلبات ونتائج التنفيذ") { showPage("الطلبات والتنفيذ") }
+        addDrawerItem("التعلّم", "فهم الشاشة وذاكرة التعلّم المحلي") { showPage("الذكاء والتعلّم") }
+        addDrawerItem("الاختبار والربط", "اختبار الاتصال وإضافة رمز الربط") { showPage("الاتصال والأمان") }
+
+        val settingsHeading = TextView(this).apply {
+            text = "إعدادات الهاتف — تفتح مباشرة في Android"
+            textSize = 13f
+            setPadding(dp(8), dp(12), dp(8), dp(8))
+            setTextColor(android.graphics.Color.DKGRAY)
+        }
+        drawerPanel.addView(settingsHeading)
+        addDrawerItem("معلومات التطبيق والصلاحيات", "فتح صفحة معلومات هذا التطبيق في الهاتف") { openNativeAppPermissions() }
+        addDrawerItem("إمكانية الوصول", "فتح إعدادات إمكانية الوصول في Android") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        addDrawerItem("الإشعارات", "فتح إعدادات إشعارات هذا التطبيق في Android") {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            runCatching { startActivity(intent) }.onFailure { openNativeAppPermissions() }
+        }
+        addDrawerItem("الظهور فوق التطبيقات", "فتح إذن الظهور فوق التطبيقات في Android") { openOverlayPermissionSettings() }
+        addDrawerItem("السماح بالعمل دون تحسين البطارية", "فتح إعدادات استثناء البطارية في Android") { requestBatteryExemption() }
+        addDrawerItem("بيانات الخلفية", "فتح إعدادات بيانات التطبيق في Android") { openBackgroundDataSettings() }
+        addDrawerItem("التشغيل بالخلفية والتشغيل التلقائي", "فتح إعدادات التطبيق الأصلية في الهاتف") { openAppSystemSettings() }
+        addDrawerItem("الوصول إلى كل الملفات", "فتح إذن إدارة الملفات في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, 30, true)
+        }
+        addDrawerItem("إدارة الوسائط", "فتح إذن إدارة الوسائط في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_REQUEST_MANAGE_MEDIA, 31, true)
+        }
+        addDrawerItem("تعديل إعدادات النظام", "فتح إذن تعديل إعدادات النظام في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_MANAGE_WRITE_SETTINGS, 23, true)
+        }
+        addDrawerItem("المنبهات الدقيقة", "فتح إذن جدولة المنبهات الدقيقة في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, 31, true)
+        }
+        addDrawerItem("الوصول إلى وضع عدم الإزعاج", "فتح إعدادات سياسة الإشعارات في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, 23, false)
+        }
+        addDrawerItem("إحصاءات استخدام التطبيقات", "فتح إعدادات الوصول إلى بيانات الاستخدام في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS, 21, false)
+        }
+        addDrawerItem("تثبيت تطبيقات من هذا المصدر", "فتح إذن تثبيت التطبيقات لهذا التطبيق في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, 26, true)
+        }
+        addDrawerItem("إشعارات ملء الشاشة", "فتح إعداد إذن إشعارات ملء الشاشة في Android") {
+            openSpecialPermissionSettings(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, 34, true)
         }
         shell.addView(drawerPanel)
 
@@ -155,11 +201,16 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { addView(pageContainer) }
         shell.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(shell)
+        navigationHistory = NavigationHistory()
         showPage("الرئيسية")
     }
 
-    private fun showPage(page: String) {
-        currentPage = page
+    private fun showPage(page: String, addToHistory: Boolean = true) {
+        if (!navigationHistory.navigate(page, addToHistory)) {
+            drawerPanel.visibility = android.view.View.GONE
+            return
+        }
+        drawerPanel.visibility = android.view.View.GONE
         pageContainer.removeAllViews()
         pageContainer.addView(TextView(this).apply {
             text = page
@@ -170,7 +221,6 @@ class MainActivity : Activity() {
         when (page) {
             "الرئيسية" -> buildHomePage()
             "الطلبات والتنفيذ" -> buildOrdersPage()
-            "التحكم بالهاتف" -> buildPhonePage()
             "الذكاء والتعلّم" -> buildLearningPage()
             "الاتصال والأمان" -> buildConnectionPage()
             "التحديثات" -> buildUpdatesPage()
@@ -178,6 +228,27 @@ class MainActivity : Activity() {
             "من نحن" -> buildAboutPage()
         }
         refreshStatus()
+    }
+
+    private fun handleSystemBack() {
+        if (::drawerPanel.isInitialized && drawerPanel.visibility == android.view.View.VISIBLE) {
+            drawerPanel.visibility = android.view.View.GONE
+            return
+        }
+        if (!::navigationHistory.isInitialized) {
+            finish()
+            return
+        }
+        val previousPage = navigationHistory.goBack()
+        if (previousPage != null) {
+            showPage(previousPage, addToHistory = false)
+            return
+        }
+        if (navigationHistory.currentPage != "الرئيسية") {
+            showPage("الرئيسية", addToHistory = false)
+            return
+        }
+        finish()
     }
 
     private fun pageIntro(value: String) {
@@ -231,7 +302,6 @@ class MainActivity : Activity() {
         pageContainer.addView(queueSummary)
         pageButton("تحديث حالة الاتصال والطابور") { refreshStatus(); refreshQueueCount() }
         pageButton("فتح قسم الطلبات والتنفيذ") { showPage("الطلبات والتنفيذ") }
-        pageButton("فتح إعدادات الصلاحيات") { showPage("التحكم بالهاتف") }
     }
 
     private fun buildOrdersPage() {
@@ -252,19 +322,6 @@ class MainActivity : Activity() {
         pageInfo("ضوابط التنفيذ: لا يُعتمد نجاح الضغط وحده. يجب التحقق من المستلم والكمية وظهور العملية في سجل الماسات. عند النتيجة الملتبسة يتوقف الوكيل للمراجعة ولا يعيد التحويل تلقائياً.")
     }
 
-    private fun buildPhonePage() {
-        pageIntro("إعدادات Android اللازمة ليعمل الوكيل في الخلفية ويتفاعل مع واجهة Yaahlan. كل صلاحية تُفعّل بموافقتك من إعدادات النظام.")
-        permissionsSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
-        pageContainer.addView(permissionsSummary)
-        addPermissionControls(pageContainer)
-        pageButton("طلب إذن الإشعارات") { requestNotificationPermissionFromSettings() }
-        pageButton("إذن إمكانية الوصول — للتحكم بواجهة ياهلا") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        pageButton("السماح بالظهور فوق التطبيقات الأخرى") { openOverlayPermissionSettings() }
-        pageButton("السماح بالعمل دون تحسين البطارية") { requestBatteryExemption() }
-        pageButton("السماح باستخدام بيانات الخلفية") { openBackgroundDataSettings() }
-        pageButton("إعدادات الخلفية والتشغيل التلقائي للهاتف") { openAppSystemSettings() }
-    }
-
     private fun buildLearningPage() {
         pageIntro("يعتمد الوكيل على فهم الواجهة وقراءة النصوص والتعلّم المحلي لتحسين التنقل. لا تحذف بيانات التعلّم عند تحديث التطبيق.")
         screenSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
@@ -276,6 +333,31 @@ class MainActivity : Activity() {
         pageSection("ذاكرة التعلّم المحلي")
         pageContainer.addView(learningSummary)
         pageButton("تعليم أو تصحيح الواجهة الحالية") { showUiLearningChoices() }
+        pageSection("التعلّم المباشر من خطواتك داخل يا أهلان")
+        pageInfo("ابدأ جلسة التعلّم ثم انتقل إلى تطبيق يا أهلان ونفّذ خطوة الشحن يدوياً. يسجل التطبيق ترتيب النقر والتركيز وتغيّر حقول الإدخال ومعرّفات عناصر الواجهة فقط. لا يحفظ رقم اللاعب أو كمية الماسات أو أي نص تكتبه أو كلمات مرور. أوقف الجلسة بعد إكمال الخطوات؛ وتبقى المعرفة محفوظة محلياً للمراجعة والتحسين، ولا تُنفذ أي عملية شحن من التسجيل وحده.")
+        val actionLearningStatus = trainingStatusView(VideoLearningArchive.lastActionLearningSummary(this))
+        pageContainer.addView(actionLearningStatus)
+        pageButton("بدء تعلّم الخطوات اليدوية") {
+            if (!YaahlanAccessibilityService.isRunning) {
+                actionLearningStatus.text = "فعّل خدمة إمكانية الوصول أولاً من إعدادات أندرويد."
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            } else {
+                try {
+                    val id = VideoLearningArchive.beginActionLearningSession(this)
+                    actionLearningStatus.text = "جلسة التعلّم نشطة ($id). افتح يا أهلان ونفّذ التسلسل اليدوي مرة واحدة، ثم ارجع واضغط إيقاف وحفظ."
+                } catch (error: Exception) {
+                    actionLearningStatus.text = error.message ?: "تعذر بدء جلسة التعلّم."
+                }
+            }
+        }
+        pageButton("إيقاف التعلّم وحفظ الخطوات") {
+            val count = VideoLearningArchive.stopActionLearningSession(this)
+            actionLearningStatus.text = when {
+                count > 0 -> VideoLearningArchive.lastActionLearningSummary(this) + "\n\nتم حفظ $count حدث واجهة محلياً. لم تُحفظ قيم الحقول أو بيانات اللاعب. أصبحت معرّفات العناصر المؤهلة متاحة كمحددات مساعدة، ولا تُستخدم إلا بعد مطابقتها مع شجرة الواجهة الحالية."
+                count == 0 -> "لا توجد جلسة تعلّم مباشر نشطة."
+                else -> "الجلسة الحالية لتسجيل فيديو؛ أوقف تسجيل الفيديو من زر إيقاف التسجيل المخصص له."
+            }
+        }
         pageSection("التعلّم من فيديو الشاشة")
         pageInfo("سجّل خطواتك داخل تطبيق Yaahlan، ثم أوقف التسجيل وأرسل الفيديو للتحليل المحلي. تُحفظ كل جلسة منفصلة، وتُكتشف النسخ المكررة ببصمة الملف، ولا تُستبدل أي معرفة سابقة.")
         pageButton("بدء تسجيل شاشة الهاتف") { requestTrainingScreenRecording() }
@@ -292,7 +374,12 @@ class MainActivity : Activity() {
         pageContainer.addView(trainingAnalysisStatus)
         trainingArchiveStatus = trainingStatusView(VideoLearningArchive.allRecordDetails(this))
         pageContainer.addView(trainingArchiveStatus)
-        pageButton("فتح إعدادات إمكانية الوصول") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        pageSection("حماية بيانات التعلّم")
+        pageInfo("أنشئ نسخة احتياطية مشفّرة بكلمة حماية، تحفظ ذاكرة الواجهات وسجل جلسات التدريب وفيديوهاتها الأصلية مع بصمات SHA-256. الاستعادة مخصصة للتثبيت الجديد ذي الذاكرة الفارغة، وترفض الكتابة فوق أي تعلّم موجود.")
+        pageButton("تصدير نسخة احتياطية كاملة لبيانات التعلّم") { exportLearningBackup() }
+        pageButton("استعادة نسخة احتياطية على تثبيت جديد") { confirmLearningRestore() }
+        trainingBackupStatus = trainingStatusView("لم يتم إنشاء نسخة احتياطية أو استعادة بيانات بعد.")
+        pageContainer.addView(trainingBackupStatus)
     }
 
     private fun buildConnectionPage() {
@@ -494,9 +581,6 @@ class MainActivity : Activity() {
         }
         if (::monitorStatus.isInitialized) {
             monitorStatus.text = PhoneQueueMonitorService.lastStatus + "\n" + backgroundPermissionSummary()
-        }
-        if (::permissionsSummary.isInitialized) {
-            permissionsSummary.text = permissionsOverview()
         }
     }
 
@@ -903,6 +987,47 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (requestCode == REQUEST_LEARNING_BACKUP_EXPORT) {
+            if (resultCode != RESULT_OK || data?.data == null) {
+                pendingLearningBackupPassphrase = null
+                trainingBackupStatus.text = "أُلغيت عملية حفظ النسخة الاحتياطية؛ لم يتم تغيير بيانات التعلّم."
+                return
+            }
+            val passphrase = pendingLearningBackupPassphrase
+            pendingLearningBackupPassphrase = null
+            if (passphrase == null) { trainingBackupStatus.text = "انتهت جلسة حماية النسخة؛ أعد المحاولة."; return }
+            val uri = data.data!!
+            trainingBackupStatus.text = "جارٍ إنشاء النسخة الاحتياطية المشفّرة والتحقق من ملفات التدريب..."
+            Thread {
+                val result = try { LearningDataBackup.exportToUri(this, uri, passphrase) }
+                catch (e: Exception) { "تعذر إنشاء النسخة الاحتياطية: " + (e.message ?: e.javaClass.simpleName) }
+                runOnUiThread { trainingBackupStatus.text = result; status.text = result }
+            }.start()
+            return
+        }
+        if (requestCode == REQUEST_LEARNING_BACKUP_RESTORE) {
+            if (resultCode != RESULT_OK || data?.data == null) {
+                pendingLearningBackupPassphrase = null
+                trainingBackupStatus.text = "أُلغيت الاستعادة؛ لم يتم تغيير بيانات التعلّم."
+                return
+            }
+            val passphrase = pendingLearningBackupPassphrase
+            pendingLearningBackupPassphrase = null
+            if (passphrase == null) { trainingBackupStatus.text = "لم تُدخل كلمة حماية النسخة؛ أعد المحاولة."; return }
+            val uri = data.data!!
+            trainingBackupStatus.text = "جارٍ فك تشفير النسخة وفحص سلامة ملفاتها..."
+            Thread {
+                val result = try { LearningDataBackup.restoreFromUri(this, uri, passphrase) }
+                catch (e: Exception) { "تعذرت استعادة النسخة الاحتياطية: " + (e.message ?: e.javaClass.simpleName) }
+                runOnUiThread {
+                    trainingBackupStatus.text = result
+                    trainingArchiveStatus.text = VideoLearningArchive.allRecordDetails(this)
+                    learningSummary.text = LocalUiLearningStore.currentSummary(this)
+                    status.text = result
+                }
+            }.start()
+            return
+        }
         if (requestCode == REQUEST_TRAINING_IMPORT) {
             if (resultCode != RESULT_OK || data?.data == null) {
                 trainingImportStatus.text = "لم يتم اختيار فيديو؛ لم يُضف أي ملف إلى الأرشيف."
@@ -943,6 +1068,92 @@ class MainActivity : Activity() {
         ContextCompat.startForegroundService(this, captureIntent)
         status.text = "جارٍ تهيئة التقاط الإثبات الآمن..."
         awaitScreenCaptureReady(0)
+    }
+
+
+
+    private fun exportLearningBackup() {
+        val password = EditText(this).apply {
+            hint = "كلمة حماية النسخة (12 حرفاً على الأقل)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isSingleLine = true
+        }
+        val confirmation = EditText(this).apply {
+            hint = "أعد كتابة كلمة الحماية"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isSingleLine = true
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(password)
+            addView(confirmation)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("تشفير النسخة الاحتياطية")
+            .setMessage("ستُشفّر ذاكرة التعلّم والفيديوهات بتشفير AES-256-GCM. احتفظ بكلمة الحماية؛ لا يمكن استعادة النسخة دونها.")
+            .setView(content)
+            .setPositiveButton("متابعة", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val first = password.text.toString()
+                val second = confirmation.text.toString()
+                if (first.length < 12 || first != second) {
+                    trainingBackupStatus.text = "تأكد من تطابق كلمتي الحماية وأن يكون طولها 12 حرفاً على الأقل."
+                    return@setOnClickListener
+                }
+                pendingLearningBackupPassphrase = first
+                password.text.clear()
+                confirmation.text.clear()
+                dialog.dismiss()
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    putExtra(Intent.EXTRA_TITLE, "yaahlan-learning-backup-" + System.currentTimeMillis() + ".yabk")
+                }
+                try { startActivityForResult(intent, REQUEST_LEARNING_BACKUP_EXPORT) }
+                catch (e: Exception) {
+                    pendingLearningBackupPassphrase = null
+                    trainingBackupStatus.text = "تعذر فتح نافذة حفظ النسخة: " + (e.message ?: e.javaClass.simpleName)
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun confirmLearningRestore() {
+        val password = EditText(this).apply {
+            hint = "أدخل كلمة حماية النسخة"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isSingleLine = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("استعادة ذاكرة التعلّم")
+            .setMessage("الاستعادة مخصصة لتثبيت جديد بذاكرة تعلّم فارغة فقط، وترفض الكتابة فوق أي بيانات موجودة. أدخل كلمة حماية ملف النسخة.")
+            .setView(password)
+            .setPositiveButton("اختيار النسخة") { _, _ ->
+                val passphrase = password.text.toString()
+                password.text.clear()
+                if (passphrase.length < 12) {
+                    trainingBackupStatus.text = "كلمة الحماية غير صالحة."
+                    return@setPositiveButton
+                }
+                pendingLearningBackupPassphrase = passphrase
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try { startActivityForResult(intent, REQUEST_LEARNING_BACKUP_RESTORE) }
+                catch (e: Exception) {
+                    pendingLearningBackupPassphrase = null
+                    trainingBackupStatus.text = "تعذر فتح نافذة اختيار النسخة: " + (e.message ?: e.javaClass.simpleName)
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun trainingStatusView(initialText: String): TextView =
@@ -1036,7 +1247,7 @@ class MainActivity : Activity() {
     @Deprecated("Use the platform permission result for this legacy Activity.")
     override fun onRequestPermissionsResult(
         requestCode: Int,
-        permissions: Array<out String>,
+        permissions: Array<String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -1123,6 +1334,8 @@ class MainActivity : Activity() {
         private const val REQUEST_SCREEN_CAPTURE = 8802
         private const val REQUEST_TRAINING_RECORD = 8805
         private const val REQUEST_TRAINING_IMPORT = 8806
+        private const val REQUEST_LEARNING_BACKUP_EXPORT = 8807
+        private const val REQUEST_LEARNING_BACKUP_RESTORE = 8808
         private const val REQUEST_PERMISSION_DASHBOARD = 8803
         private const val REQUEST_PERMISSION_GROUP = 8804
     }

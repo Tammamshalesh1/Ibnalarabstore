@@ -4249,7 +4249,8 @@ const createYaahlanPhoneOrder = createYaahlanPhoneOrderHandler({
 });
 registerYaahlanPhoneAgentRoutes(app, {
   db, admin, planOrderSettlement, istanbulDayKey, requireStoreCustomer,
-  enqueueYaahlanPushInTransaction: yaahlanPushOutbox.enqueueInTransaction
+  enqueueYaahlanPushInTransaction: yaahlanPushOutbox.enqueueInTransaction,
+  sendEventNotification
 });
 
 const server = app.listen(port, "0.0.0.0", () => console.log("Health server listening on " + port));

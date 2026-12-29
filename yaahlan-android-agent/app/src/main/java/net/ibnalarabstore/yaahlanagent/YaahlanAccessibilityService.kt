@@ -58,11 +58,20 @@ class YaahlanAccessibilityService : AccessibilityService() {
         LocalUiLearningStore.observe(this, safeMarkers)
 
         val learnedCategory = LocalUiLearningStore.categoryForCurrentScreen(this, safeMarkers)
+        val rawSnapshot = YaahlanUiBridge.inspect(this)
+        val rawFingerprint = rawSnapshot.texts.take(100).joinToString("|") + "||" +
+            rawSnapshot.elements.take(160).joinToString("|") {
+                "${it.text}:${it.description}:${it.clickable}:${it.enabled}:${it.left},${it.top},${it.right},${it.bottom}"
+            }
+        if (rawFingerprint != latestAccessibilityFingerprint) {
+            latestAccessibilityFingerprint = rawFingerprint
+            latestOcrMarkers = emptyList()
+            latestOcrAt = 0L
+        }
         val ocrAge = now - latestOcrAt
         val ocrMarkers = if (ocrAge in 0..OCR_MARKER_MAX_AGE_MS) latestOcrMarkers else emptyList()
-        val rawSnapshot = YaahlanUiBridge.inspect(this)
         val snapshot = rawSnapshot.copy(texts = (rawSnapshot.texts + ocrMarkers).distinct())
-        val snapshotFingerprint = snapshot.texts.take(100).joinToString("|")
+        val snapshotFingerprint = rawFingerprint + "||OCR:" + ocrMarkers.joinToString("|")
         if (snapshotFingerprint != latestUiFingerprint) {
             latestUiFingerprint = snapshotFingerprint
             latestSuggestedAction = "none"
@@ -587,6 +596,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         )
 
         @Volatile private var latestUiFingerprint: String = ""
+        @Volatile private var latestAccessibilityFingerprint: String = ""
         @Volatile var latestSafeUiMarkers: List<String> = emptyList()
         @Volatile var latestSnapshotAt: Long = 0L
         @Volatile var activeInstance: YaahlanAccessibilityService? = null

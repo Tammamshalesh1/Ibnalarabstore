@@ -919,9 +919,16 @@ class MainActivity : Activity() {
             trainingRecordingStatus.text = "التسجيل يعمل بالفعل."
             return
         }
-        trainingRecordingStatus.text = "بانتظار موافقتك على إذن تسجيل الشاشة من Android..."
-        val manager = getSystemService(MediaProjectionManager::class.java)
-        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_TRAINING_RECORD)
+        AlertDialog.Builder(this)
+            .setTitle("تنبيه خصوصية قبل تسجيل التدريب")
+            .setMessage("ملف الفيديو الأصلي سيبقى في أرشيف التطبيق المحلي. لا تبدأ التسجيل إذا كانت الشاشة تعرض كلمات مرور أو رموز اتصال أو معرفات عملاء أو أسماء أو أرقاماً أو أي بيانات شخصية. سجل التدريب المنظم يحفظ فقط عناصر الواجهة المسموح بها.")
+            .setPositiveButton("متابعة إلى موافقة Android") { _, _ ->
+                trainingRecordingStatus.text = "بانتظار موافقتك على إذن MediaProjection من Android..."
+                val manager = getSystemService(MediaProjectionManager::class.java)
+                startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_TRAINING_RECORD)
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun stopTrainingScreenRecording() {

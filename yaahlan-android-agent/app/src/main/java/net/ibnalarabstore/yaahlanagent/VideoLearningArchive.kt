@@ -40,7 +40,9 @@ object VideoLearningArchive {
         val source = try { event.source } catch (_: Exception) { null }
         val rawLabel = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
             .trim().replace(Regex("\\s+"), " ")
-        val label = if (rawLabel == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else rawLabel
+        val label = safeActionLabels.firstOrNull {
+            ArabicUiText.normalize(it) == ArabicUiText.normalize(rawLabel)
+        } ?: rawLabel
         if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }
         val rect = Rect()
         val elementClassName = try { source?.className?.toString().orEmpty() } catch (_: Exception) { "" }

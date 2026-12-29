@@ -6,6 +6,7 @@ service cloud.firestore {
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
     function isAdmin() {
       return signedIn()
+        && request.auth.uid == 'MSch8kbQtcbJd8bZwZUyMqIahcs2'
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'Admin'];
     }
     // During maintenance customers cannot read or change store data. Their own profile

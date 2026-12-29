@@ -11,11 +11,12 @@ const app = initializeApp({ projectId: PROJECT_ID }, "wallet-deposit-rate-tests"
 const auth = getAuth(app);
 const db = getFirestore(app);
 const prefix = "wallet-rate-test-" + Date.now();
+const STORE_OWNER_ADMIN_UID = "MSch8kbQtcbJd8bZwZUyMqIahcs2";
 const uids = [];
 const requestIds = [];
 
-async function createUser(role = "customer") {
-  const uid = prefix + "-" + uids.length;
+async function createUser(role = "customer", fixedUid) {
+  const uid = fixedUid || prefix + "-" + uids.length;
   const email = uid + "@example.test";
   await auth.createUser({ uid, email, password: "TestPassword123!" });
   uids.push(uid);
@@ -47,7 +48,8 @@ async function addDeposit(uid, amount, currency, status = "pending") {
   return requestId;
 }
 async function run() {
-  const admin = await createUser("admin");
+  const admin = await createUser("admin", STORE_OWNER_ADMIN_UID);
+  const otherAdmin = await createUser("admin");
   const usdUser = await createUser();
   const sypUser = await createUser();
   const tryUser = await createUser();
@@ -55,6 +57,7 @@ async function run() {
   const rejectedUser = await createUser();
   const customer = await createUser();
   const adminToken = await signIn(admin.email);
+  const otherAdminToken = await signIn(otherAdmin.email);
   const customerToken = await signIn(customer.email);
 
   await db.collection("settings").doc("walletDepositRates").set({
@@ -69,6 +72,12 @@ async function run() {
     body: JSON.stringify({ fields: { usdFrom: { integerValue: "164" } } })
   });
   assert.equal(customerWrite.status, 403, "customer must not edit wallet deposit rates");
+  const otherAdminWrite = await fetch(rulesUrl, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", authorization: "Bearer " + otherAdminToken },
+    body: JSON.stringify({ fields: { usdFrom: { integerValue: "166" } } })
+  });
+  assert.equal(otherAdminWrite.status, 403, "a non-owner account with admin role must not edit wallet deposit rates");
   const adminWrite = await fetch(rulesUrl, {
     method: "PATCH",
     headers: { "content-type": "application/json", authorization: "Bearer " + adminToken },
@@ -85,7 +94,7 @@ async function run() {
   assert.equal(savedRates.fields.usdFrom.integerValue, "165", "saved USD source amount must persist");
   assert.equal(savedRates.fields.usdToTry.integerValue, "8250", "saved TRY amount must persist");
   assert.equal(savedRates.fields.updatedBy.stringValue, admin.uid, "save audit user must persist");
-  console.log("PASS: Firestore rules allow public read, deny customer writes, and admin save persists rates plus audit fields.");
+  console.log("PASS: Firestore rules allow public read, deny customer and non-owner admin writes, and owner save persists rates plus audit fields.");
   await db.collection("settings").doc("walletDepositRates").set({ usdFrom: 164, usdToTry: 8190, sypFrom: 30000, sypToTry: 9080, targetCurrency: "TRY" });
   await db.collection("wallets").doc(postpaidUser.uid).set({
     walletType: "postpaid", balances: { TRY: 50, USD: 0, SYP: 0 }, debts: { TRY: 1000, USD: 0, SYP: 0 }
@@ -135,13 +144,15 @@ async function run() {
 
   result = await callFunction("adminReviewDeposit", customerToken, { requestId, decision: "approved" });
   assert.notEqual(result.status, 200, "Non-admin must not review deposits");
+  result = await callFunction("adminReviewDeposit", otherAdminToken, { requestId, decision: "approved" });
+  assert.notEqual(result.status, 200, "A non-owner account with admin role must not review deposits");
   result = await callFunction("adminReviewDeposit", adminToken, { requestId, decision: "approved" });
   assert.notEqual(result.status, 200, "Already-reviewed deposit must not be approved twice");
 
   const usdNotificationCount = (await db.collection("users").doc(usdUser.uid).collection("notifications").get()).size;
   assert.equal(usdNotificationCount, 1, "Approval should create one notification only");
   console.log("PASS: USD 164 -> 8190 TRY; SYP 30000 -> 9080 TRY; TRY 100 -> 100 TRY.");
-  console.log("PASS: postpaid debt settlement, deposit status, lock cleanup, ledger, notification, rejection, admin authorization, duplicate protection.");
+  console.log("PASS: postpaid debt settlement, deposit status, lock cleanup, ledger, notification, rejection, owner-only authorization, duplicate protection.");
 
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {

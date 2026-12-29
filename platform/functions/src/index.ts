@@ -4,12 +4,13 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 
 initializeApp();
 const db = getFirestore();
+const STORE_OWNER_ADMIN_UID = "MSch8kbQtcbJd8bZwZUyMqIahcs2";
 const allowedCurrencies = ["TRY", "USD", "SYP"] as const;
 
 async function requireAdmin(uid?: string) {
   if (!uid) throw new HttpsError("unauthenticated", "يجب تسجيل الدخول.");
   const snap = await db.collection("users").doc(uid).get();
-  if (!snap.exists || !['admin', 'Admin'].includes(String(snap.data()?.role || ''))) {
+  if (uid !== STORE_OWNER_ADMIN_UID || !snap.exists || !['admin', 'Admin'].includes(String(snap.data()?.role || ''))) {
     throw new HttpsError("permission-denied", "هذه العملية متاحة للإدارة فقط.");
   }
 }

@@ -14,6 +14,8 @@ import {
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction
 } from "firebase/firestore";
 
+const STORE_OWNER_ADMIN_UID = "MSch8kbQtcbJd8bZwZUyMqIahcs2";
+
 type Profile = { uid: string; accountNumber?: number; email: string; displayName?: string; customerName?: string; surname?: string; birthDate?: string; applicationId?: string; applicationName?: string; photoDataUrl?: string; role: "customer" | "admin"; customPrices?: Record<string, number>; customMarkupPercent?: number; customServiceMarkupPercents?: Record<string, number> };
 
 
@@ -634,8 +636,8 @@ export default function App() {
   const [maintenanceChecked,setMaintenanceChecked]=useState(false); const [maintenanceClock,setMaintenanceClock]=useState(Date.now()); const [maintenanceOffsetMs,setMaintenanceOffsetMs]=useState(0);
   const [maintenanceDurationMinutes,setMaintenanceDurationMinutes]=useState("60"); const [maintenanceBusy,setMaintenanceBusy]=useState(false);
   const [desktopLayout, setDesktopLayout] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 760px)").matches);
-  const isAdminStorefrontMode = profile?.role === "admin" && adminTab === "store";
-  const maintenanceLocked = profile?.role !== "admin" && (maintenanceStatus.active || (!!user && !maintenanceChecked));
+  const isAdminStorefrontMode = user?.uid === STORE_OWNER_ADMIN_UID && profile?.role === "admin" && adminTab === "store";
+  const maintenanceLocked = !(user?.uid === STORE_OWNER_ADMIN_UID && profile?.role === "admin") && (maintenanceStatus.active || (!!user && !maintenanceChecked));
   const maintenanceRemainingMs = Math.max(0,maintenanceStatus.endsAtMs-(maintenanceClock+maintenanceOffsetMs));
   const [orderDateFrom, setOrderDateFrom] = useState(() => istanbulDayKey());
   const [orderDateTo, setOrderDateTo] = useState(() => istanbulDayKey());
@@ -745,25 +747,42 @@ export default function App() {
     };
     const initialSnapshot = capture();
     lastNavigationSnapshotRef.current = serialize(initialSnapshot);
+    // Keep a same-document safety entry behind the initial screen. This prevents
+    // Android/browser Back from leaving the app while the user is still at its root.
     writeCurrentEntry(initialSnapshot, true);
+    writeCurrentEntry(initialSnapshot);
 
     const onPopState = (event: PopStateEvent) => {
+      const current = lastNavigationSnapshotRef.current
+        ? JSON.parse(lastNavigationSnapshotRef.current) as NavigationSnapshot
+        : capture();
       if (catalogMenuOpenRef.current || menuOpenRef.current || notificationOpenRef.current) {
-        const current = lastNavigationSnapshotRef.current ? JSON.parse(lastNavigationSnapshotRef.current) as NavigationSnapshot : capture();
-        const state = event.state && typeof event.state === "object" ? event.state : {};
-        window.history.pushState({ ...state, ibnalarabStoreNavigation: current }, "", window.location.href);
+        writeCurrentEntry(current);
         if (catalogMenuOpenRef.current) setCatalogMenuOpen(false);
         else if (menuOpenRef.current) setMenuOpen(false);
         else if (notificationOpenRef.current) setNotificationOpen(false);
         return;
       }
-      const snapshot = event.state?.ibnalarabStoreNavigation as Partial<NavigationSnapshot> | undefined;
-      if (!snapshot || !["home", "orders", "wallet", "deposit", "account", "about", "favorites"].includes(String(snapshot.customerPage)) ||
-          !["home", "orders", "deposits", "users", "wallets", "announcements", "exchange", "alayhamcellCatalog", "ibnalarabCatalog", "categories", "store", "walletRates", "maintenance"].includes(String(snapshot.adminTab)) ||
-          typeof snapshot.activeCategory !== "string" || typeof snapshot.selected !== "string" ||
-          typeof snapshot.orderModalOpen !== "boolean") return;
+      const state = event.state && typeof event.state === "object" ? event.state : {};
+      const snapshot = (state as { ibnalarabStoreNavigation?: Partial<NavigationSnapshot> }).ibnalarabStoreNavigation;
+      const validSnapshot = !!snapshot &&
+        ["home", "orders", "wallet", "deposit", "account", "about", "favorites"].includes(String(snapshot.customerPage)) &&
+        ["home", "orders", "deposits", "users", "wallets", "announcements", "exchange", "alayhamcellCatalog", "ibnalarabCatalog", "categories", "store", "walletRates", "maintenance"].includes(String(snapshot.adminTab)) &&
+        typeof snapshot.activeCategory === "string" && typeof snapshot.selected === "string" &&
+        typeof snapshot.orderModalOpen === "boolean";
+      // Missing/foreign history state must never fall through to browser navigation.
+      // Re-arm the current app state instead of allowing an accidental app exit.
+      if (!validSnapshot) {
+        writeCurrentEntry(current);
+        return;
+      }
       const next = snapshot as NavigationSnapshot;
-      if (serialize(next) === lastNavigationSnapshotRef.current) return;
+      // At the app root, the safety entry can point to the same screen. Re-arm it
+      // so repeated Android Back presses cannot escape the storefront accidentally.
+      if (serialize(next) === lastNavigationSnapshotRef.current) {
+        writeCurrentEntry(current);
+        return;
+      }
       navigationHistoryRef.current = true;
       setCustomerPage(next.customerPage);
       setAdminTab(next.adminTab);
@@ -970,8 +989,9 @@ export default function App() {
         if (existing.exists()) {
           const data = existing.data();
           const role = String(data.role || "customer").toLowerCase();
-          if (role === "admin" || data.accountNumber !== undefined) {
-            setProfile({ ...data, role: role === "admin" ? "admin" : "customer" } as Profile);
+          const isOwnerAdmin = current.uid === STORE_OWNER_ADMIN_UID && role === "admin";
+          if (isOwnerAdmin || data.accountNumber !== undefined) {
+            setProfile({ ...data, role: isOwnerAdmin ? "admin" : "customer" } as Profile);
           } else {
             let resolvedProfile: Profile | null = null;
             await runTransaction(db, async tx => {
@@ -979,7 +999,7 @@ export default function App() {
               if (!latest.exists()) throw new Error("ملف الحساب غير موجود؛ أعد تسجيل الدخول.");
               const latestData = latest.data();
               if (latestData.accountNumber !== undefined) {
-                resolvedProfile = { ...latestData, role: "customer" } as Profile;
+                resolvedProfile = { ...latestData, role: current.uid === STORE_OWNER_ADMIN_UID && String(latestData.role || "").toLowerCase() === "admin" ? "admin" : "customer" } as Profile;
                 return;
               }
               const counterRef = doc(db, "counters", "accounts");
@@ -988,7 +1008,7 @@ export default function App() {
               tx.set(counterRef, { value: accountNumber, updatedAt: serverTimestamp() });
               tx.set(doc(db, "counterMetadata", "accounts"), { lastDocumentId: current.uid, updatedAt: serverTimestamp() });
               tx.update(ref, { accountNumber });
-              resolvedProfile = { ...latestData, accountNumber, role: "customer" } as Profile;
+              resolvedProfile = { ...latestData, accountNumber, role: current.uid === STORE_OWNER_ADMIN_UID && String(latestData.role || "").toLowerCase() === "admin" ? "admin" : "customer" } as Profile;
             });
             if (resolvedProfile) setProfile(resolvedProfile);
           }
@@ -998,7 +1018,7 @@ export default function App() {
             const latest = await tx.get(ref);
             if (latest.exists()) {
               const data = latest.data();
-              resolvedProfile = { ...data, role: String(data.role || "customer").toLowerCase() === "admin" ? "admin" : "customer" } as Profile;
+              resolvedProfile = { ...data, role: current.uid === STORE_OWNER_ADMIN_UID && String(data.role || "customer").toLowerCase() === "admin" ? "admin" : "customer" } as Profile;
               return;
             }
             const counterRef = doc(db, "counters", "accounts");
@@ -1619,15 +1639,20 @@ export default function App() {
 
 
   async function updateMaintenance(action: "start" | "extend" | "stop") {
-    if(!user||profile?.role!=="admin")return; const durationMinutes=Number(maintenanceDurationMinutes);
+    if(!user||user.uid!==STORE_OWNER_ADMIN_UID||profile?.role!=="admin")return; const durationMinutes=Number(maintenanceDurationMinutes);
     if(action!=="stop"&&(!Number.isInteger(durationMinutes)||durationMinutes<1||durationMinutes>10080)){setError("يجب أن تكون مدة الصيانة بين دقيقة و7 أيام.");return;}
     setMaintenanceBusy(true);setError("");setNotice("");try{const token=await user.getIdToken();const r=await fetch(( ["127.0.0.1","localhost"].includes(window.location.hostname) ? "/__local_api/api/admin/maintenance" : "https://ibnalarabstore-telegram.onrender.com/api/admin/maintenance"),{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action,durationMinutes})});const v=await r.json().catch(()=>({}));if(!r.ok||v.ok!==true)throw Error(v.error||"تعذر تحديث حالة الصيانة.");setMaintenanceStatus({active:v.active===true,endsAtMs:Number(v.endsAtMs||0),serverNowMs:Number(v.serverNowMs||Date.now())});setMaintenanceOffsetMs(Number(v.serverNowMs||Date.now())-Date.now());setMaintenanceChecked(true);setNotice(action==="stop"?"تم إيقاف الصيانة وإعادة فتح المتجر.":action==="extend"?"تم تمديد فترة الصيانة بنجاح.":"تم تفعيل وضع الصيانة للمدة المحددة.");}catch(e){setError(e instanceof Error?e.message:"تعذر تنفيذ طلب الصيانة.");}finally{setMaintenanceBusy(false);}
   }
 
   async function linkAdminEmailPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (!user || user.uid !== "MSch8kbQtcbJd8bZwZUyMqIahcs2" || user.email?.toLowerCase() !== "tammamshalesh1@gmail.com" || profile?.role !== "admin") {
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID || profile?.role !== "admin") {
       setError("هذه العملية متاحة لحساب المدير المحدد فقط.");
+      return;
+    }
+    const adminEmail = user.email;
+    if (!adminEmail) {
+      setError("لا يوجد بريد إلكتروني مرتبط بحساب المدير. أضف بريدًا للحساب أولًا ثم أعد المحاولة.");
       return;
     }
     if (adminPassword.length < 6) { setError("كلمة المرور يجب ألا تقل عن 6 أحرف."); return; }
@@ -1637,7 +1662,7 @@ export default function App() {
       const googleProvider = new GoogleAuthProvider();
       googleProvider.setCustomParameters({ prompt: "select_account" });
       await reauthenticateWithPopup(user, googleProvider);
-      const emailCredential = EmailAuthProvider.credential(user.email, adminPassword);
+      const emailCredential = EmailAuthProvider.credential(adminEmail, adminPassword);
       const linkedCredential = await linkWithCredential(user, emailCredential);
       setUser(linkedCredential.user);
       setAdminPassword("");

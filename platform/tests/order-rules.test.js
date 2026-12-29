@@ -80,10 +80,10 @@ test("wallet transaction history is private to its owner and administrators", as
     const db = context.firestore();
     await setDoc(doc(db, "walletTransactions", "private-ledger-entry"), {
       userId: "customer-1", type: "admin_credit", amount: 25, currency: "TRY",
-      description: "Private wallet entry", createdAt: new Date(), createdBy: "admin-1"
+      description: "Private wallet entry", createdAt: new Date(), createdBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2"
     });
-    await setDoc(doc(db, "users", "admin-1"), {
-      uid: "admin-1", email: "admin@example.com", role: "admin"
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), {
+      uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", email: "admin@example.com", role: "admin"
     });
   });
   const ownerDb = testEnv.authenticatedContext("customer-1").firestore();
@@ -92,21 +92,21 @@ test("wallet transaction history is private to its owner and administrators", as
   await assertSucceeds(getDocs(query(collection(ownerDb, "walletTransactions"), where("userId", "==", "customer-1"))));
   await assertFails(getDoc(doc(otherDb, "walletTransactions", "private-ledger-entry")));
   await assertFails(getDocs(query(collection(otherDb, "walletTransactions"), where("userId", "==", "customer-1"))));
-  await assertSucceeds(getDoc(doc(testEnv.authenticatedContext("admin-1").firestore(), "walletTransactions", "private-ledger-entry")));
+  await assertSucceeds(getDoc(doc(testEnv.authenticatedContext("MSch8kbQtcbJd8bZwZUyMqIahcs2").firestore(), "walletTransactions", "private-ledger-entry")));
 });
 
 test("admins can create payment ledger entries with validated balance and debt snapshots", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), {
-      uid: "admin-1", email: "admin@example.com", role: "admin"
+    await setDoc(doc(context.firestore(), "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), {
+      uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", email: "admin@example.com", role: "admin"
     });
   });
-  await assertSucceeds(setDoc(doc(testEnv.authenticatedContext("admin-1").firestore(), "walletTransactions", "payment-entry"), {
+  await assertSucceeds(setDoc(doc(testEnv.authenticatedContext("MSch8kbQtcbJd8bZwZUyMqIahcs2").firestore(), "walletTransactions", "payment-entry"), {
     userId: "customer-1", type: "payment", amount: -100, amountExact: "-100.00000000000001", currency: "TRY",
     description: "Payment — debt settlement", displayId: 19431,
     balanceBefore: 250, balanceAfter: 250, debtBefore: 500, debtAfter: 400,
     amountAppliedToDebt: 100, relatedRequestId: "deposit-1",
-    createdAt: new Date(), createdBy: "admin-1"
+    createdAt: new Date(), createdBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2"
   }));
 });
 
@@ -146,7 +146,7 @@ test("maintenance blocks customer store data while preserving login identity and
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     await setDoc(doc(db, "settings", "maintenance"), { enabled: true, endsAtMs: Date.now() + 3600000, endsAt: new Date(Date.now() + 3600000) });
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin", email: "admin@example.com" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin", email: "admin@example.com" });
     await setDoc(doc(db, "orders", "maintenance-order"), validOrder());
     await setDoc(doc(db, "publicStats", "daily"), { dateKey: "2026-12-21", deposits: 1, shipments: 2 });
   });
@@ -158,21 +158,33 @@ test("maintenance blocks customer store data while preserving login identity and
   await assertFails(getDoc(doc(customer, "settings", "exchangeRates")));
   await assertFails(getDoc(doc(customer, "publicStats", "daily")));
   await assertFails(setDoc(doc(customer, "settings", "maintenance"), { enabled: false }));
-  const admin = testEnv.authenticatedContext("admin-1").firestore();
+  const admin = testEnv.authenticatedContext("MSch8kbQtcbJd8bZwZUyMqIahcs2").firestore();
   await assertSucceeds(getDoc(doc(admin, "wallets", "customer-1")));
   await assertSucceeds(getDoc(doc(admin, "orders", "maintenance-order")));
 });
 
-test("admins can read operational counter metadata but not retired API pricing settings", async () => {
+test("only the owner can read operational counter metadata but not retired API pricing settings", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(context.firestore(), "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(context.firestore(), "counterMetadata", "accounts"), { lastDocumentId: "customer-1" });
   });
-  const db = customerDb("admin-1");
+  const db = customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2");
   await assertFails(getDoc(doc(db, "settings", "apiPricing")));
   await assertFails(getDoc(doc(db, "adminSettings", "apiPricing")));
   await assertFails(getDoc(doc(db, "adminSettings", "catalogControl")));
   await assertSucceeds(getDoc(doc(db, "counterMetadata", "accounts")));
+});
+
+test("a different account with role admin is not granted owner-only Firestore access", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "users", "other-admin"), { uid: "other-admin", role: "admin" });
+    await setDoc(doc(db, "orders", "owner-private-order"), validOrder());
+    await setDoc(doc(db, "counterMetadata", "accounts"), { lastDocumentId: "customer-1" });
+  });
+  const otherAdmin = customerDb("other-admin");
+  await assertFails(getDoc(doc(otherAdmin, "orders", "owner-private-order")));
+  await assertFails(getDoc(doc(otherAdmin, "counterMetadata", "accounts")));
 });
 
 test("clients cannot create orders directly; purchases must use the authenticated Render API", async () => {
@@ -191,13 +203,13 @@ test("customer can read their own order but another customer cannot", async () =
   await assertFails(getDoc(doc(customerDb("customer-2"), "orders", "private-order")));
 });
 
-test("admin can read customer orders", async () => {
+test("owner admin can read customer orders", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "admin-visible-order"), validOrder());
   });
-  await assertSucceeds(getDoc(doc(customerDb("admin-1"), "orders", "admin-visible-order")));
+  await assertSucceeds(getDoc(doc(customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2"), "orders", "admin-visible-order")));
 });
 
 test("customer orders query returns only the signed-in customer's orders", async () => {
@@ -212,13 +224,13 @@ test("customer orders query returns only the signed-in customer's orders", async
   assert.equal(result.docs[0].id, "own-order");
 });
 
-test("admin orders query supports the dashboard's newest-first ordering", async () => {
+test("owner admin orders query supports the dashboard's newest-first ordering", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "admin-list-order"), validOrder());
   });
-  const db = customerDb("admin-1");
+  const db = customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2");
   const result = await assertSucceeds(getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc"))));
   assert.equal(result.size, 1);
 });
@@ -269,11 +281,11 @@ test("customer cannot change a sequential counter without its matching record", 
 
 test("admin can directly read a customer's profile for wallet and pricing administration", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), {
-      uid: "admin-1", role: "admin", email: "admin@example.com"
+    await setDoc(doc(context.firestore(), "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), {
+      uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin", email: "admin@example.com"
     });
   });
-  await assertSucceeds(getDoc(doc(customerDb("admin-1"), "users", "customer-1")));
+  await assertSucceeds(getDoc(doc(customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2"), "users", "customer-1")));
 });
 
 test("customer cannot directly read another customer's profile", async () => {
@@ -284,36 +296,36 @@ test("customer cannot directly read another customer's profile", async () => {
 test("admin cannot mark an order completed while releasing rather than capturing its reservation", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "settlement-mismatch"), validOrder({
       userId: "customer-1", status: "pending", reservationStatus: "held"
     }));
   });
-  await assertFails(updateDoc(doc(customerDb("admin-1"), "orders", "settlement-mismatch"), {
-    status: "completed", reservationStatus: "released", reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+  await assertFails(updateDoc(doc(customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2"), "orders", "settlement-mismatch"), {
+    status: "completed", reservationStatus: "released", reviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2", reviewedAt: serverTimestamp()
   }));
 });
 
 test("admin can manually settle an API order only when the supplier result is unknown", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "unknown-api-order"), validOrder({
       userId: "customer-1", fulfillment: "api", status: "processing",
       supplierStatus: "unknown", reservationStatus: "held", reservedAmount: 500
     }));
   });
-  await assertSucceeds(updateDoc(doc(customerDb("admin-1"), "orders", "unknown-api-order"), {
+  await assertSucceeds(updateDoc(doc(customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2"), "orders", "unknown-api-order"), {
     status: "completed", reservationStatus: "captured",
-    reviewedBy: "admin-1", reviewedAt: serverTimestamp(),
-    supplierManualDecision: "completed", supplierManualReviewedBy: "admin-1"
+    reviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2", reviewedAt: serverTimestamp(),
+    supplierManualDecision: "completed", supplierManualReviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2"
   }));
 });
 
 test("admin unknown-result completion transaction settles wallet, ledger, order, and lock atomically", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "unknown-api-atomic"), validOrder({
       userId: "customer-1", fulfillment: "api", status: "processing",
       supplierStatus: "unknown", reservationStatus: "held", reservedAmount: 500
@@ -332,7 +344,7 @@ test("admin unknown-result completion transaction settles wallet, ledger, order,
     });
   });
 
-  const db = customerDb("admin-1");
+  const db = customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2");
   await assertSucceeds(runTransaction(db, async tx => {
     const orderRef = doc(db, "orders", "unknown-api-atomic");
     const walletRef = doc(db, "wallets", "customer-1");
@@ -348,14 +360,14 @@ test("admin unknown-result completion transaction settles wallet, ledger, order,
     tx.update(walletRef, { balances, reservedBalances, updatedAt: serverTimestamp() });
     tx.update(orderRef, {
       status: "completed", reservationStatus: "captured",
-      reviewedBy: "admin-1", reviewedAt: serverTimestamp(),
-      supplierManualDecision: "completed", supplierManualReviewedBy: "admin-1"
+      reviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2", reviewedAt: serverTimestamp(),
+      supplierManualDecision: "completed", supplierManualReviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2"
     });
     if (lockSnap.exists()) tx.delete(lockRef);
     tx.set(doc(db, "walletTransactions", "unknown-api-ledger"), {
       userId: "customer-1", type: "purchase", amount: -order.amount,
       currency: order.currency, description: "Verified supplier completion",
-      relatedOrderId: "unknown-api-atomic", createdAt: serverTimestamp(), createdBy: "admin-1"
+      relatedOrderId: "unknown-api-atomic", createdAt: serverTimestamp(), createdBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2"
     });
     tx.set(statsRef, {
       dateKey: "2026-12-24",
@@ -386,40 +398,40 @@ test("admin unknown-result completion transaction settles wallet, ledger, order,
 test("admin can manually reject an API order only when the supplier result is unknown", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "unknown-api-reject"), validOrder({
       userId: "customer-1", fulfillment: "api", status: "processing",
       supplierStatus: "unknown", reservationStatus: "held", reservedAmount: 500
     }));
   });
-  await assertSucceeds(updateDoc(doc(customerDb("admin-1"), "orders", "unknown-api-reject"), {
+  await assertSucceeds(updateDoc(doc(customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2"), "orders", "unknown-api-reject"), {
     status: "rejected", reservationStatus: "released",
-    reviewedBy: "admin-1", reviewedAt: serverTimestamp(),
-    supplierManualDecision: "rejected", supplierManualReviewedBy: "admin-1"
+    reviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2", reviewedAt: serverTimestamp(),
+    supplierManualDecision: "rejected", supplierManualReviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2"
   }));
 });
 
 test("admin cannot use unknown-result override metadata for a known supplier result", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "accepted-api-order"), validOrder({
       userId: "customer-1", fulfillment: "api", status: "processing",
       supplierStatus: "accept", reservationStatus: "held", reservedAmount: 500
     }));
   });
-  await assertFails(updateDoc(doc(customerDb("admin-1"), "orders", "accepted-api-order"), {
+  await assertFails(updateDoc(doc(customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2"), "orders", "accepted-api-order"), {
     status: "rejected", reservationStatus: "released",
-    reviewedBy: "admin-1", reviewedAt: serverTimestamp(),
-    supplierManualDecision: "rejected", supplierManualReviewedBy: "admin-1"
+    reviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2", reviewedAt: serverTimestamp(),
+    supplierManualDecision: "rejected", supplierManualReviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2"
   }));
 });
 
 test("admin wallet writes enforce bounded currency maps and reject unexpected fields", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(context.firestore(), "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
   });
-  const adminDb = customerDb("admin-1");
+  const adminDb = customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2");
   const customer = customerDb();
   const validWallet = {
     walletType: "prepaid", creditLimit: 0, creditLimitCurrency: "TRY",
@@ -447,24 +459,24 @@ test("non-admins cannot create wallet ledger entries and admins must use the led
     description: "forged", createdAt: serverTimestamp(), createdBy: "customer-1"
   }));
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(context.firestore(), "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
   });
-  const adminDb = customerDb("admin-1");
+  const adminDb = customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2");
   await assertFails(setDoc(doc(adminDb, "walletTransactions", "bad-ledger"), {
     userId: "customer-1", type: "deposit", amount: 500, currency: "TRY",
-    description: "invalid extra field", createdAt: serverTimestamp(), createdBy: "admin-1",
+    description: "invalid extra field", createdAt: serverTimestamp(), createdBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2",
     secret: "not-allowed"
   }));
   await assertSucceeds(setDoc(doc(adminDb, "walletTransactions", "valid-ledger"), {
     userId: "customer-1", type: "deposit", amount: 500, currency: "TRY",
-    description: "manual deposit", createdAt: serverTimestamp(), createdBy: "admin-1"
+    description: "manual deposit", createdAt: serverTimestamp(), createdBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2"
   }));
 });
 
 test("admin can release a supplier order lock only atomically with a terminal order update", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "supplier-order-1"), {
       ...validOrder(), userId: "customer-1", status: "processing",
       reservationStatus: "held", reservedAmount: 500
@@ -473,14 +485,14 @@ test("admin can release a supplier order lock only atomically with a terminal or
       userId: "customer-1", serviceId: "service-1", activeOrderId: "supplier-order-1"
     });
   });
-  const db = customerDb("admin-1");
+  const db = customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2");
   const orderRef = doc(db, "orders", "supplier-order-1");
   const lockRef = doc(db, "supplierOrderLocks", "supplier-lock-1");
   await assertFails(deleteDoc(lockRef));
   await assertSucceeds(runTransaction(db, async tx => {
     tx.update(orderRef, {
       status: "completed", reservationStatus: "captured",
-      reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+      reviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2", reviewedAt: serverTimestamp()
     });
     tx.delete(lockRef);
   }));
@@ -657,7 +669,7 @@ test("emulator timeout and duplicate idempotency keep one reservation and one ac
 test("admin cannot change an already completed or rejected order", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "already-completed"), validOrder({
       userId: "customer-1", status: "completed", reservationStatus: "captured"
     }));
@@ -666,40 +678,40 @@ test("admin cannot change an already completed or rejected order", async () => {
     }));
   });
 
-  const adminDb = customerDb("admin-1");
+  const adminDb = customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2");
   await assertFails(updateDoc(doc(adminDb, "orders", "already-completed"), {
     status: "rejected", reservationStatus: "released",
-    reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+    reviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2", reviewedAt: serverTimestamp()
   }));
   await assertFails(updateDoc(doc(adminDb, "orders", "already-rejected"), {
     status: "completed", reservationStatus: "captured",
-    reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+    reviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2", reviewedAt: serverTimestamp()
   }));
 });
 
 test("admin cannot change a pending order; only processing orders may be finalized", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orders", "still-pending"), validOrder({
       userId: "customer-1", status: "pending", reservationStatus: "held"
     }));
   });
 
-  await assertFails(updateDoc(doc(customerDb("admin-1"), "orders", "still-pending"), {
+  await assertFails(updateDoc(doc(customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2"), "orders", "still-pending"), {
     status: "completed", reservationStatus: "captured",
-    reviewedBy: "admin-1", reviewedAt: serverTimestamp()
+    reviewedBy: "MSch8kbQtcbJd8bZwZUyMqIahcs2", reviewedAt: serverTimestamp()
   }));
 });
 
 
 test("admins can save general and per-service customer markup percentages", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), {
-      uid: "admin-1", email: "admin@example.com", role: "admin"
+    await setDoc(doc(context.firestore(), "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), {
+      uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", email: "admin@example.com", role: "admin"
     });
   });
-  const adminDb = testEnv.authenticatedContext("admin-1").firestore();
+  const adminDb = testEnv.authenticatedContext("MSch8kbQtcbJd8bZwZUyMqIahcs2").firestore();
   await assertSucceeds(updateDoc(doc(adminDb, "users", "customer-1"), {
     customMarkupPercent: 20,
     customServiceMarkupPercents: { "service-1": 15 },
@@ -716,11 +728,11 @@ test("customers cannot change their own markup settings", async () => {
 
 test("admins cannot save an out-of-range general markup percentage", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), {
-      uid: "admin-1", email: "admin@example.com", role: "admin"
+    await setDoc(doc(context.firestore(), "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), {
+      uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", email: "admin@example.com", role: "admin"
     });
   });
-  const adminDb = testEnv.authenticatedContext("admin-1").firestore();
+  const adminDb = testEnv.authenticatedContext("MSch8kbQtcbJd8bZwZUyMqIahcs2").firestore();
   await assertFails(updateDoc(doc(adminDb, "users", "customer-1"), {
     customMarkupPercent: 1001
   }));
@@ -730,7 +742,7 @@ test("admins cannot save an out-of-range general markup percentage", async () =>
 test("supplier cost and profit audit records are visible only to administrators and are server-write-only", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-1"), { uid: "admin-1", role: "admin" });
+    await setDoc(doc(db, "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), { uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin" });
     await setDoc(doc(db, "orderFinancials", "order-private-1"), {
       orderId: "order-private-1",
       supplierCostExact: "548.0015116780001",
@@ -740,7 +752,7 @@ test("supplier cost and profit audit records are visible only to administrators 
     });
   });
   const customer = customerDb();
-  const adminDb = customerDb("admin-1");
+  const adminDb = customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2");
   await assertFails(getDoc(doc(customer, "orderFinancials", "order-private-1")));
   await assertFails(getDocs(collection(customer, "orderFinancials")));
   await assertSucceeds(getDoc(doc(adminDb, "orderFinancials", "order-private-1")));
@@ -751,12 +763,12 @@ test("supplier cost and profit audit records are visible only to administrators 
 
 test("public daily stats accept the five-field schema and reject invalid values or non-admin writes", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "users", "admin-1"), {
-      uid: "admin-1", role: "admin"
+    await setDoc(doc(context.firestore(), "users", "MSch8kbQtcbJd8bZwZUyMqIahcs2"), {
+      uid: "MSch8kbQtcbJd8bZwZUyMqIahcs2", role: "admin"
     });
   });
 
-  const adminDb = customerDb("admin-1");
+  const adminDb = customerDb("MSch8kbQtcbJd8bZwZUyMqIahcs2");
   const validStats = {
     dateKey: "2026-12-24",
     deposits: 3,

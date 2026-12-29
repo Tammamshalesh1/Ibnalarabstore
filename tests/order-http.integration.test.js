@@ -169,6 +169,100 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal("supplierProductId" in publicMainProduct, false);
     assert.equal("supplierPrice" in publicMainProduct, false);
 
+    const customerAdminRead = await fetch(baseUrl + "/api/admin/ibnalarab-catalog/yaahlan", {
+      headers: { Authorization: "Bearer " + customer.idToken }
+    });
+    assert.equal(customerAdminRead.status, 403, "Customers must not read private Yaahlan catalog settings.");
+
+    const adminUser = await createAuthToken();
+    await testDb.collection("users").doc(adminUser.uid).set({
+      uid: adminUser.uid,
+      email: adminUser.uid + "@emulator.invalid",
+      displayName: "Emulator administrator",
+      role: "admin",
+      disabled: false
+    });
+    const adminHeaders = { Authorization: "Bearer " + adminUser.idToken };
+    const initialSettingsResponse = await fetch(baseUrl + "/api/admin/ibnalarab-catalog/yaahlan", {
+      headers: adminHeaders
+    });
+    const initialSettings = await initialSettingsResponse.json();
+    assert.equal(initialSettingsResponse.status, 200, "Store administrator must read Yaahlan settings.");
+    assert.equal(initialSettings.ok, true);
+    assert.equal(initialSettings.data.enabled, true);
+    assert.equal(initialSettings.data.quantityTiers[0].unitPrice, "0.105");
+    await new Promise(resolve => setTimeout(resolve, 1600));
+
+    const catalogEventsResponse = await fetch(baseUrl + "/api/store/services/events");
+    assert.equal(catalogEventsResponse.status, 200);
+    assert.match(catalogEventsResponse.headers.get("content-type") || "", /text\/event-stream/);
+    const catalogEventsReader = catalogEventsResponse.body.getReader();
+    const connectedEvent = await catalogEventsReader.read();
+    assert.match(new TextDecoder().decode(connectedEvent.value), /event: connected/);
+
+    const saveSettingsResponse = await fetch(baseUrl + "/api/admin/ibnalarab-catalog/yaahlan", {
+      method: "PUT",
+      headers: { ...adminHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify(initialSettings.data)
+    });
+    const savedSettings = await saveSettingsResponse.json();
+    assert.equal(saveSettingsResponse.status, 200, "Administrator settings save failed: " + JSON.stringify(savedSettings));
+    assert.equal(savedSettings.ok, true);
+    assert.equal(savedSettings.saved, true);
+    assert.equal(savedSettings.firestoreAccess, false);
+    assert.equal(savedSettings.data.quantityTiers[1].unitPrice, "0.100961538461538461");
+    const catalogUpdatedEvent = await catalogEventsReader.read();
+    assert.match(new TextDecoder().decode(catalogUpdatedEvent.value), /event: catalog-updated/);
+    await catalogEventsReader.cancel();
+
+    await new Promise(resolve => setTimeout(resolve, 1600));
+    const persistedSettingsResponse = await fetch(baseUrl + "/api/admin/ibnalarab-catalog/yaahlan", {
+      headers: adminHeaders
+    });
+    const persistedSettings = await persistedSettingsResponse.json();
+    assert.equal(persistedSettingsResponse.status, 200);
+    assert.equal(persistedSettings.data.quantityTiers[1].unitPrice, "0.100961538461538461",
+      "Exact decimal tier prices must survive GitHub persistence and a fresh read.");
+    const refreshedCatalogResponse = await fetch(baseUrl + "/api/store/services");
+    const refreshedCatalog = await refreshedCatalogResponse.json();
+    const publicYaahlan = refreshedCatalog.data.find(item => item.id === yaahlanServiceId);
+    assert.ok(publicYaahlan, "Yaahlan service should remain present in the public catalog.");
+    assert.equal(publicYaahlan.enabled, true);
+    assert.equal(publicYaahlan.quantityTiers[1].unitPrice, "0.100961538461538461");
+
+    await new Promise(resolve => setTimeout(resolve, 2600));
+    const disableSettingsResponse = await fetch(baseUrl + "/api/admin/ibnalarab-catalog/yaahlan", {
+      method: "PUT",
+      headers: { ...adminHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...persistedSettings.data, enabled: false })
+    });
+    assert.equal(disableSettingsResponse.status, 200, "Administrator must be able to disable Yaahlan.");
+    const disabledCatalogResponse = await fetch(baseUrl + "/api/store/services");
+    const disabledCatalog = await disabledCatalogResponse.json();
+    const disabledYaahlan = disabledCatalog.data.find(item => item.id === yaahlanServiceId);
+    assert.equal(disabledYaahlan.enabled, false, "Disabled state must be published to the storefront.");
+
+    const disabledCustomer = await createAuthToken();
+    await seedCustomer(disabledCustomer, 500);
+    const disabledRequestId = randomUUID();
+    const disabledOrderResponse = await postOrder(disabledCustomer, {
+      requestId: disabledRequestId,
+      serviceId: yaahlanServiceId,
+      quantity: 1000,
+      target: "YA-USER-DISABLED"
+    });
+    assert.equal(disabledOrderResponse.status, 409, "A disabled Yaahlan service must reject new orders.");
+    assert.equal((await testDb.collection("orders").doc(disabledRequestId).get()).exists, false,
+      "A disabled Yaahlan service must not create or reserve an order.");
+
+    await new Promise(resolve => setTimeout(resolve, 2600));
+    const enableSettingsResponse = await fetch(baseUrl + "/api/admin/ibnalarab-catalog/yaahlan", {
+      method: "PUT",
+      headers: { ...adminHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...persistedSettings.data, enabled: true })
+    });
+    assert.equal(enableSettingsResponse.status, 200, "Administrator must be able to re-enable Yaahlan.");
+
     const unauthenticated = await fetch(baseUrl + "/api/store/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

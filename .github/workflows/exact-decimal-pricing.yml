@@ -21,6 +21,8 @@ jobs:
           node-version: 24
       - name: Install backend dependencies
         run: npm install --package-lock=false --ignore-scripts
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
       - name: Check backend syntax
         run: npm run check
       - name: Run exact decimal regression tests

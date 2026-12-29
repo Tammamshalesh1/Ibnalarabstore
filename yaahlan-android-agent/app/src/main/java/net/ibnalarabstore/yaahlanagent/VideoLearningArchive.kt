@@ -74,7 +74,7 @@ object VideoLearningArchive {
      * recordings agree for the exact current screen signature. Coordinates are optional:
      * label-based Accessibility clicks remain preferred whenever the label is visible.
      */
-    fun findLearnedNavigationTarget(
+    internal fun findLearnedNavigationTarget(
         context: Context,
         currentMarkers: List<String>,
         allowedTargets: Set<String>

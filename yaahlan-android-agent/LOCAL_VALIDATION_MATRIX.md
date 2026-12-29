@@ -16,6 +16,19 @@ Status convention: **NOT RUN** means no device/build result is claimed. Do not m
 | Safe fallback and timeout | Only bounded timeout and stop-without-extra-click fallback accepted | NOT RUN |
 | Coordinate safety | Normalized bounds constrained to screen and disagreement removes coordinate replay | NOT RUN |
 
+## Mandatory original app-signing gate (not executed)
+
+| Scenario | Required result | Status |
+|---|---|---|
+| Local Debug APK with original keystore | APK is signed by alias `ibnalarabstore-yaahlan-production` and pinned official SHA-256 | NOT RUN |
+| Release APK/AAB with original keystore | APK/AAB is signed by the same original certificate | NOT RUN |
+| Missing keystore or password | Packaging task fails before producing APK/AAB | NOT RUN |
+| Wrong alias or wrong certificate | Packaging task fails on alias/fingerprint mismatch | NOT RUN |
+| Wrong key password / private key unavailable | Packaging task fails; no unsigned/debug-key fallback | NOT RUN |
+| Final APK certificate inspection | `apksigner verify --print-certs` reports the pinned SHA-256 | NOT RUN |
+
+The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:D8:41:2D:7D:1F:45:EB:04:AB:4E:71:03:30:D4:BA:2E:9C:B4:DB:9E`. Never put the keystore, private key, or passwords in the repository or chat. All APK/AAB packaging tasks are blocked unless the original local signing material is available and verified.
+
 ## Required real-device validation
 
 | Scenario | Safe procedure / expected result | Status |

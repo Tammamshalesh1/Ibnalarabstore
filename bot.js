@@ -455,7 +455,7 @@ const YAAHLAN_CATALOG_SETTINGS_PATH = "data/ibnalarab-catalog/yaahlan-service.js
 async function readYaahlanCatalogSettingsFile() {
   try {
     const file = await githubCatalogRequest(YAAHLAN_CATALOG_SETTINGS_PATH + "?ref=" + encodeURIComponent(CATALOG_GITHUB_BRANCH));
-    const encoded = String(file.content || "").replace(/\\s/g, "");
+    const encoded = String(file.content || "").replace(/\s/g, "");
     const payload = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
     if (payload?.schemaVersion !== 1 || payload.serviceId !== YAAHLAN_PHONE_SERVICE_ID) throw new Error("Invalid Yaahlan settings file.");
     return { settings: validateYaahlanCatalogSettings(payload), sha: file.sha };
@@ -481,7 +481,7 @@ async function writeYaahlanCatalogSettings(settings) {
   const payload = { schemaVersion: 1, serviceId: YAAHLAN_PHONE_SERVICE_ID, ...settings, updatedAt: new Date().toISOString() };
   const body = {
     message: "Update IbnAlArab Yaahlan service catalog settings",
-    content: Buffer.from(JSON.stringify(payload, null, 2) + "\\n", "utf8").toString("base64"),
+    content: Buffer.from(JSON.stringify(payload, null, 2) + "\n", "utf8").toString("base64"),
     branch: CATALOG_GITHUB_BRANCH,
     ...(current.sha ? { sha: current.sha } : {})
   };
@@ -492,7 +492,7 @@ async function writeYaahlanCatalogSettings(settings) {
   return payload;
 }
 function broadcastStoreCatalogUpdate(revision) {
-  const frame = "event: catalog-updated\\ndata: " + JSON.stringify({ revision: String(revision || ""), updatedAt: Date.now() }) + "\\n\\n";
+  const frame = "event: catalog-updated\ndata: " + JSON.stringify({ revision: String(revision || ""), updatedAt: Date.now() }) + "\n\n";
   for (const response of storeCatalogStreams) {
     if (response.writableEnded) { storeCatalogStreams.delete(response); continue; }
     try { response.write(frame); } catch { storeCatalogStreams.delete(response); }
@@ -623,8 +623,8 @@ app.get("/api/store/services/events", (req, res) => {
   res.setHeader("Cache-Control", "no-cache, no-transform");
   if (typeof res.flushHeaders === "function") res.flushHeaders();
   storeCatalogStreams.add(res);
-  res.write("event: connected\\ndata: {}\\n\\n");
-  const heartbeat = setInterval(() => { if (!res.writableEnded) res.write(": keep-alive\\n\\n"); }, 25000);
+  res.write("event: connected\ndata: {}\n\n");
+  const heartbeat = setInterval(() => { if (!res.writableEnded) res.write(": keep-alive\n\n"); }, 25000);
   res.on("close", () => { clearInterval(heartbeat); storeCatalogStreams.delete(res); });
 });
 
@@ -645,7 +645,7 @@ app.get("/api/store/services", async (_req, res) => {
     });
   } catch (err) {
     console.error("Approved private catalog read failed:", err.statusCode || err.name || "Error");
-    const directService = buildYaahlanServiceEntry();
+    const directService = buildYaahlanServiceEntry({ enabled: false });
     const directRevision = crypto.createHash("sha256").update(JSON.stringify(directService.publicService)).digest("hex");
     return res.status(200).json({
       ok: true, data: [directService.publicService], catalogRevision: directRevision,

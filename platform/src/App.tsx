@@ -1126,7 +1126,7 @@ export default function App() {
     };
 
     void loadPublicServices();
-    const catalogEvents = new EventSource("https://ibnalarabstore-telegram.onrender.com/api/store/services/events");
+    const catalogEvents = new EventSource((["127.0.0.1", "localhost"].includes(window.location.hostname)) ? "/__local_api/api/store/services/events" : "https://ibnalarabstore-telegram.onrender.com/api/store/services/events");
     const onCatalogUpdated = () => { pricedCatalogRevision = ""; pricedCatalogStatusSignature = ""; pricedServices = null; void loadPublicServices(); };
     catalogEvents.addEventListener("catalog-updated", onCatalogUpdated as EventListener);
     const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 60_000);

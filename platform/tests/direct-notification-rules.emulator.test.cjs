@@ -5,7 +5,8 @@ const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@fir
 const { doc, setDoc, deleteDoc, collection, getDocs, query, limit, writeBatch } = require("firebase/firestore");
 
 let env;
-test("admin can load customers and create direct messages with verified sender metadata", async () => {
+const OWNER_ADMIN_UID = "MSch8kbQtcbJd8bZwZUyMqIahcs2";
+test("only the store owner can load customers and create direct messages with verified sender metadata", async () => {
   const emulatorAddress = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
   const [emulatorHost, emulatorPort] = emulatorAddress.split(":");
   env = await initializeTestEnvironment({
@@ -14,21 +15,27 @@ test("admin can load customers and create direct messages with verified sender m
   });
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
-    await setDoc(doc(db, "users", "admin-test"), { uid: "admin-test", role: "Admin", accountNumber: 1 });
+    await setDoc(doc(db, "users", OWNER_ADMIN_UID), { uid: OWNER_ADMIN_UID, role: "Admin", accountNumber: 1 });
+    await setDoc(doc(db, "users", "other-admin"), { uid: "other-admin", role: "admin", accountNumber: 2 });
     await setDoc(doc(db, "users", "customer-one"), { uid: "customer-one", role: "customer", accountNumber: 1001, displayName: "Customer One" });
     await setDoc(doc(db, "users", "customer-two"), { uid: "customer-two", role: "customer", accountNumber: 1002, displayName: "Customer Two" });
   });
   const testRunId = Date.now().toString();
-  const adminDb = env.authenticatedContext("admin-test").firestore();
+  const adminDb = env.authenticatedContext(OWNER_ADMIN_UID).firestore();
+  const otherAdminDb = env.authenticatedContext("other-admin").firestore();
   const customerDb = env.authenticatedContext("customer-one").firestore();
   const secondCustomerDb = env.authenticatedContext("customer-two").firestore();
   const users = await assertSucceeds(getDocs(query(collection(adminDb, "users"), limit(500))));
-  assert.equal(users.size, 3);
+  assert.equal(users.size, 4);
+  await assertFails(getDocs(query(collection(otherAdminDb, "users"), limit(500))));
+  await assertFails(setDoc(doc(otherAdminDb, "announcements", "unauthorized-admin-" + testRunId), {
+    title: "رسالة مباشرة", message: "غير مصرح", createdAt: new Date(), createdBy: "other-admin"
+  }));
   await assertSucceeds(setDoc(doc(adminDb, "users", "customer-one", "notifications", "direct-1-" + testRunId), {
-    title: "رسالة مباشرة", message: "اختبار رسالة خاصة", kind: "direct", read: false, createdAt: new Date(), createdBy: "admin-test"
+    title: "رسالة مباشرة", message: "اختبار رسالة خاصة", kind: "direct", read: false, createdAt: new Date(), createdBy: OWNER_ADMIN_UID
   }));
   await assertSucceeds(setDoc(doc(adminDb, "users", "customer-one", "notifications", "system-order-" + testRunId), {
-    title: "تحديث الطلب", message: "تم تحديث حالة الطلب", kind: "order_completed", read: false, createdAt: new Date(), createdBy: "admin-test"
+    title: "تحديث الطلب", message: "تم تحديث حالة الطلب", kind: "order_completed", read: false, createdAt: new Date(), createdBy: OWNER_ADMIN_UID
   }));
   await assertFails(setDoc(doc(adminDb, "users", "customer-one", "notifications", "spoofed-" + testRunId), {
     title: "رسالة مباشرة", message: "اختبار", kind: "direct", read: false, createdAt: new Date(), createdBy: "another-admin"
@@ -37,7 +44,7 @@ test("admin can load customers and create direct messages with verified sender m
     title: "رسالة مباشرة", message: "اختبار", kind: "direct", read: false, createdAt: new Date(), createdBy: "customer-one"
   }));
   await assertSucceeds(setDoc(doc(adminDb, "announcements", "announcement-1-" + testRunId), {
-    title: "رسالة مباشرة", message: "رسالة للجميع", createdAt: new Date(), createdBy: "admin-test"
+    title: "رسالة مباشرة", message: "رسالة للجميع", createdAt: new Date(), createdBy: OWNER_ADMIN_UID
   }));
   await assertFails(setDoc(doc(customerDb, "announcements", "announcement-2-" + testRunId), {
     title: "رسالة مباشرة", message: "غير مصرح", createdAt: new Date(), createdBy: "customer-one"

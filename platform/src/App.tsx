@@ -565,7 +565,8 @@ export default function App() {
   const [supplierParamValues, setSupplierParamValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"home" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "alayhamcellCatalog" | "categories" | "store" | "walletRates" | "maintenance">("home");
+  const [catalogMenuOpen, setCatalogMenuOpen] = useState(false);
+  const [adminTab, setAdminTab] = useState<"home" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "alayhamcellCatalog" | "ibnalarabCatalog" | "categories" | "store" | "walletRates" | "maintenance">("home");
   const [maintenanceStatus, setMaintenanceStatus] = useState<{active:boolean;endsAtMs:number;serverNowMs:number}>({active:false,endsAtMs:0,serverNowMs:Date.now()});
   const [maintenanceChecked,setMaintenanceChecked]=useState(false); const [maintenanceClock,setMaintenanceClock]=useState(Date.now()); const [maintenanceOffsetMs,setMaintenanceOffsetMs]=useState(0);
   const [maintenanceDurationMinutes,setMaintenanceDurationMinutes]=useState("60"); const [maintenanceBusy,setMaintenanceBusy]=useState(false);
@@ -1001,10 +1002,15 @@ export default function App() {
     };
 
     void loadPublicServices();
+    const catalogEvents = new EventSource("https://ibnalarabstore-telegram.onrender.com/api/store/services/events");
+    const onCatalogUpdated = () => { pricedCatalogRevision = ""; pricedCatalogStatusSignature = ""; pricedServices = null; void loadPublicServices(); };
+    catalogEvents.addEventListener("catalog-updated", onCatalogUpdated as EventListener);
     const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 60_000);
     return () => {
       active = false;
       controller.abort();
+      catalogEvents.removeEventListener("catalog-updated", onCatalogUpdated as EventListener);
+      catalogEvents.close();
       window.clearInterval(refreshTimer);
     };
   }, [user, profile?.role, profile?.customMarkupPercent, JSON.stringify(profile?.customServiceMarkupPercents || {}), JSON.stringify(profile?.customPrices || {}), adminTab, customerPage, maintenanceLocked]);
@@ -2236,7 +2242,12 @@ export default function App() {
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{isAdminDashboard && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="side-menu-greeting">مرحبا بك يا {[profile?.customerName, profile?.surname].map(value => String(value || "").trim()).filter(Boolean).join(" ") || profile?.displayName || user?.email?.split("@")[0] || "عميلنا"} في متجر ابن العرب ستور | İbnalarabStore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) && !isAdminStorefront ? <>
         <button type="button" className={adminTab === "home" ? "side-menu-item admin-home-menu-item active" : "side-menu-item admin-home-menu-item"} onClick={() => {setAdminTab("home");setMenuOpen(false);}}><span>الصفحة الرئيسية</span><b>⌂</b></button>
-        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسائل مباشرة",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
+        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسائل مباشرة",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
+        <button type="button" className={catalogMenuOpen || adminTab === "alayhamcellCatalog" || adminTab === "ibnalarabCatalog" ? "side-menu-item active" : "side-menu-item"} aria-expanded={catalogMenuOpen} onClick={() => setCatalogMenuOpen(value => !value)}><span>الكتالوجات</span><b>▤</b></button>
+        {catalogMenuOpen && <div className="side-menu-subitems">
+          <button type="button" className={adminTab === "alayhamcellCatalog" ? "side-menu-item active" : "side-menu-item"} onClick={() => {setAdminTab("alayhamcellCatalog");setMenuOpen(false);}}><span>كتالوج الأيهم سيل</span><b>◇</b></button>
+          <button type="button" className={adminTab === "ibnalarabCatalog" ? "side-menu-item active" : "side-menu-item"} onClick={() => {setAdminTab("ibnalarabCatalog");setMenuOpen(false);}}><span>كتالوج ابن العرب</span><b>◇</b></button>
+        </div>}
         <button type="button" className={adminTab==="maintenance"?"side-menu-item active":"side-menu-item"} onClick={()=>{setAdminTab("maintenance");setMenuOpen(false);}}><span>قسم الصيانة</span><b>🛠️</b></button>
          <button className={adminTab==="store"?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab("store");setCustomerPage("home");setActiveCategory("");setSelected("");setMenuOpen(false);}}><span>دخول إلى المتجر</span><b>🏪</b></button>
       </> : <>
@@ -2286,7 +2297,7 @@ export default function App() {
           <div className={maintenanceStatus.active?"maintenance-admin-status active":"maintenance-admin-status"}><b>{maintenanceStatus.active?"الصيانة مفعّلة":"الصيانة غير مفعّلة حالياً"}</b>{maintenanceStatus.active&&maintenanceStatus.endsAtMs>0&&<strong>{formatMaintenanceCountdown(maintenanceRemainingMs)}</strong>}{maintenanceStatus.active&&maintenanceStatus.endsAtMs<=0&&<small>لم يتم تحديد وقت انتهاء الصيانة.</small>}</div>
           <label>مدة الصيانة بالدقائق<input type="number" min="1" max="10080" step="1" value={maintenanceDurationMinutes} onChange={e=>setMaintenanceDurationMinutes(e.target.value)}/></label>
           <div className="service-actions maintenance-admin-actions"><button type="button" disabled={maintenanceBusy||maintenanceStatus.active} onClick={()=>void updateMaintenance("start")}>تفعيل الصيانة</button><button type="button" className="secondary" disabled={maintenanceBusy||!maintenanceStatus.active} onClick={()=>void updateMaintenance("extend")}>تمديد الوقت</button><button type="button" className="danger" disabled={maintenanceBusy||!maintenanceStatus.active} onClick={()=>void updateMaintenance("stop")}>إيقاف الصيانة الآن</button></div></section>
-      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} globalSearch={globalSearch} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
+      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} globalSearch={globalSearch} /> : profile?.role === "admin" && adminTab === "ibnalarabCatalog" ? <YaahlanCatalogManagement user={user} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>
          <section className="page-card"><p className="muted">أدخل قيمة العملات مقابل دولار أمريكي واحد. مثال توضيحي فقط؛ أدخل أسعارك الفعلية قبل تفعيل التحويلات.</p>
            <form onSubmit={saveExchangeRates}>

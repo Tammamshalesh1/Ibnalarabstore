@@ -7,12 +7,15 @@ import org.junit.Test
 
 class LearnedNavigationPolicyTest {
     private val screen = "screen-home"
+    private val layout = "layout-home"
     private val profile = "screen-profile"
+    private val profileLayout = "layout-profile"
 
     private fun observation(
         recording: String,
         label: String = "أنا",
         result: String = profile,
+        resultLayout: String = profileLayout,
         verified: Boolean = true,
         left: Double? = .10,
         top: Double? = .10,
@@ -21,8 +24,10 @@ class LearnedNavigationPolicyTest {
     ) = LearnedNavigationObservation(
         recordingId = recording,
         screenKey = screen,
+        layoutKey = layout,
         targetLabel = label,
         resultScreenKey = result,
+        resultLayoutKey = resultLayout,
         resultVerified = verified,
         left = left, top = top, right = right, bottom = bottom
     )
@@ -30,21 +35,22 @@ class LearnedNavigationPolicyTest {
     @Test
     fun requiresTwoIndependentTrainingRecordings() {
         assertNull(LearnedNavigationPolicy.choose(
-            screen, setOf("أنا"), listOf(observation("video-1"))
+            screen, layout, setOf("أنا"), listOf(observation("video-1"))
         ))
     }
 
     @Test
-    fun selectsTransitionOnlyWhenIndependentRecordingsAgreeOnResult() {
+    fun selectsTransitionOnlyWhenIndependentRecordingsAgreeOnScreenAndLayout() {
         val observations = listOf(
             observation("video-1", left = .10),
             observation("video-2", left = .11, right = .21)
         )
-        val result = LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations)
+        val result = LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations)
         assertNotNull(result)
         assertEquals("أنا", result!!.label)
         assertEquals(2, result.supportingRecordings)
         assertEquals(profile, result.expectedResultScreenKey)
+        assertEquals(profileLayout, result.expectedResultLayoutKey)
         assertNotNull(result.bounds)
     }
 
@@ -54,7 +60,7 @@ class LearnedNavigationPolicyTest {
             observation("video-1", verified = false),
             observation("video-2", verified = false)
         )
-        assertNull(LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations))
+        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations))
     }
 
     @Test
@@ -63,7 +69,27 @@ class LearnedNavigationPolicyTest {
             observation("video-1", result = "screen-profile"),
             observation("video-2", result = "screen-wallet")
         )
-        assertNull(LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations))
+        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations))
+    }
+
+    @Test
+    fun refusesConflictingResultLayoutsAcrossRecordings() {
+        val observations = listOf(
+            observation("video-1", resultLayout = "profile-layout-a"),
+            observation("video-2", resultLayout = "profile-layout-b")
+        )
+        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations))
+    }
+
+    @Test
+    fun refusesOldSkillWhenSourceLayoutChangesEvenIfLabelsMatch() {
+        val observations = listOf(
+            observation("video-1"),
+            observation("video-2")
+        )
+        assertNull(LearnedNavigationPolicy.choose(
+            screen, "different-layout-same-labels", setOf("أنا"), observations
+        ))
     }
 
     @Test
@@ -74,7 +100,7 @@ class LearnedNavigationPolicyTest {
             observation("video-3", "المساعد"),
             observation("video-4", "المساعد")
         )
-        assertNull(LearnedNavigationPolicy.choose(screen, setOf("أنا", "المساعد"), observations))
+        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا", "المساعد"), observations))
     }
 
     @Test
@@ -85,7 +111,7 @@ class LearnedNavigationPolicyTest {
             observation("video-3", "شراء"),
             observation("video-4", "شراء")
         )
-        assertNull(LearnedNavigationPolicy.choose(screen, setOf("تحويل", "شراء"), observations))
+        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("تحويل", "شراء"), observations))
     }
 
     @Test
@@ -94,7 +120,7 @@ class LearnedNavigationPolicyTest {
             observation("video-1", left = .10),
             observation("video-2", left = .65, top = .70, right = .75, bottom = .80)
         )
-        val result = LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations)
+        val result = LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations)
         assertNotNull(result)
         assertEquals("أنا", result!!.label)
         assertNull(result.bounds)
@@ -106,6 +132,6 @@ class LearnedNavigationPolicyTest {
             observation("video-1").copy(screenKey = "different-screen"),
             observation("video-2").copy(screenKey = "different-screen")
         )
-        assertNull(LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations))
+        assertNull(LearnedNavigationPolicy.choose(screen, layout, setOf("أنا"), observations))
     }
 }

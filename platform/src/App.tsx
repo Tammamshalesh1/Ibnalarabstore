@@ -479,7 +479,7 @@ const phoneExecutionStatusName: Record<string, string> = {
 const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string; provider?: string }) => {
   const storedCategory = String(service.storeCategory || "").trim();
   if (storedCategory) return storedCategory;
-  const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar-u-nu-latn");
+  const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
   if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
   if (/(itunes|apple gift|app store|google play|play store|gift ?card|steam card|raz(er)? gold|riot points|nintendo|بطاقات رقمية|بطاقة هدية|بطاقات هدايا|متجر التطبيقات)/i.test(value)) return "البطاقات والمتاجر الرقمية";
@@ -1112,7 +1112,7 @@ export default function App() {
       const category = String(service.storeCategory || service.category || "").trim();
       if (category) seen.add(category);
     }
-    return Array.from(seen).sort((a, b) => a.localeCompare(b, "ar-u-nu-latn"));
+    return Array.from(seen).sort((a, b) => a.localeCompare(b, "ar"));
   }, [services]);
   const storeCategories = catalogDerivedCategories;
   const toggleFavorite = async (serviceId: string) => {
@@ -1142,7 +1142,7 @@ export default function App() {
     const prefixCounts = new Map<string, number>();
     for (const entry of names) {
       for (let length = 1; length <= entry.words.length; length++) {
-        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar-u-nu-latn");
+        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar");
         prefixCounts.set(key, (prefixCounts.get(key) || 0) + 1);
       }
     }
@@ -1150,14 +1150,14 @@ export default function App() {
     for (const entry of names) {
       let appWords = entry.words;
       for (let length = entry.words.length; length > 0; length--) {
-        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar-u-nu-latn");
+        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar");
         if ((prefixCounts.get(key) || 0) > 1) {
           appWords = entry.words.slice(0, length);
           break;
         }
       }
       const appName = appWords.join(" ") || entry.name || "تطبيق";
-      const key = appName.toLocaleLowerCase("ar-u-nu-latn");
+      const key = appName.toLocaleLowerCase("ar");
       const existing = groups.get(key);
       if (existing) existing.services.push(entry.service);
       else groups.set(key, { appName, services: [entry.service] });
@@ -1170,7 +1170,7 @@ export default function App() {
     : services.filter(service => getMainServiceCategory(service) === activeCategory && isCustomerCatalogServiceVisible(service));
 
   const adminOrdersFiltered = useMemo(() => {
-    const term = orderSearch.trim().toLocaleLowerCase("ar-u-nu-latn");
+    const term = orderSearch.trim().toLocaleLowerCase("ar");
     return orders.filter(order => {
       const day = orderDateKey(order.createdAt);
       if (orderDateFrom && day && day < orderDateFrom) return false;
@@ -1178,15 +1178,15 @@ export default function App() {
       if (orderStatusFilter !== "all" && order.status !== orderStatusFilter) return false;
       const source = order.fulfillment === "api" ? "api" : "manual";
       if (orderSourceFilter !== "all" && source !== orderSourceFilter) return false;
-      if (term && ![order.displayId, order.id, order.customerName, order.customerEmail, order.userId, order.serviceName, order.serviceId, order.target, statusName[order.status], source === "api" ? "api" : "يدوي"].some(value => String(value ?? "").toLocaleLowerCase("ar-u-nu-latn").includes(term))) return false;
+      if (term && ![order.displayId, order.id, order.customerName, order.customerEmail, order.userId, order.serviceName, order.serviceId, order.target, statusName[order.status], source === "api" ? "api" : "يدوي"].some(value => String(value ?? "").toLocaleLowerCase("ar").includes(term))) return false;
       return true;
     });
   }, [orders, orderDateFrom, orderDateTo, orderSearch, orderStatusFilter, orderSourceFilter]);
 
   const globalSearchResults = useMemo(() => {
-    const term = globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn");
+    const term = globalSearch.trim().toLocaleLowerCase("ar");
     if (!term) return [] as { kind: string; title: string; detail: string; id: string }[];
-    const matches = (value: unknown) => String(value ?? "").toLocaleLowerCase("ar-u-nu-latn").includes(term);
+    const matches = (value: unknown) => String(value ?? "").toLocaleLowerCase("ar").includes(term);
     const results: { kind: string; title: string; detail: string; id: string }[] = [];
     for (const s of services) {
       if (s.provider === "alayhamcell" && !isCustomerCatalogServiceVisible(s)) continue;
@@ -2304,8 +2304,8 @@ export default function App() {
             </div>) : <p className="muted">لا توجد نتائج مطابقة ضمن البيانات المتاحة لحسابك.</p>}
             {globalSearchResults.length === 60 && <p className="muted">تم عرض أول 60 نتيجة فقط. أضف تفاصيل أكثر لتضييق البحث.</p>}
           </> : <>
-            <p className="muted">التطبيقات المطابقة: {customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")) || group.services.some(service => service.name.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")))).length}</p>
-            {customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")) || group.services.some(service => service.name.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")))).length ? customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")) || group.services.some(service => service.name.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")))).slice(0, 40).map(group => <button type="button" className="global-search-result" key={group.appName} onClick={() => { setCustomerPage("home"); setActiveCategory("__search_app__"); setSelectedSearchApp(group.appName); setGlobalSearch(""); setSelected(""); setQuantity("1"); setOrderModalOpen(false); }}>
+            <p className="muted">التطبيقات المطابقة: {customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")) || group.services.some(service => service.name.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")))).length}</p>
+            {customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")) || group.services.some(service => service.name.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")))).length ? customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")) || group.services.some(service => service.name.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")))).slice(0, 40).map(group => <button type="button" className="global-search-result" key={group.appName} onClick={() => { setCustomerPage("home"); setActiveCategory("__search_app__"); setSelectedSearchApp(group.appName); setGlobalSearch(""); setSelected(""); setQuantity("1"); setOrderModalOpen(false); }}>
               <span className="global-search-kind">تطبيق</span><b>{group.appName}</b><p className="muted">{group.services.length} خدمة شحن متاحة · اضغط لعرض خدمات التطبيق</p>
             </button>) : <p className="muted">ما لقينا تطبيق بهذا الاسم ضمن الخدمات المعروضة.</p>}
           </>}

@@ -57,15 +57,11 @@ object HybridUiUnderstanding {
             )
         }
 
-        val profileContent = has(
-            "الملف الشخصي", "تعديل الملف", "الإعدادات الشخصية",
-            "المتابعون", "الأصدقاء", "المستوى"
-        )
-        val walletContent = has(
-            "الرصيد", "رصيد", "سجل المعاملات", "المعاملات",
-            "شحن", "تفاصيل الماسات"
-        )
-        val assistantContent = has("المحادثة", "الدعم", "المساعدة", "إرسال", "المساعد")
+        val profileContent = has("الملف الشخصي", "تعديل الملف", "الإعدادات الشخصية")
+        val walletContent = has("الرصيد", "رصيد", "سجل المعاملات", "المعاملات", "تفاصيل الماسات")
+        // The persistent «المساعد» tab exists on other pages too; it is not proof
+        // that the assistant page itself is open.
+        val assistantContent = has("المحادثة", "الدعم", "المساعدة", "إرسال")
 
         if (snapshot.packageName == YAAHLAN_PACKAGE && profileContent && clickable("محفظتي", "المحفظة")) {
             return UiUnderstandingResult(

@@ -32,7 +32,8 @@ const { startFacebookImagePublisher } = require("./facebook-image-publisher.cjs"
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const chatId = process.env.TELEGRAM_CHAT_ID;
 const serviceAccountText = process.env.FIREBASE_SERVICE_ACCOUNT;
-const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf"; // Wallet admin routes must remain bound to the store project.
+const TARGET_FIREBASE_PROJECT_ID = "ibnalarabstore-d92cf";
+const STORE_OWNER_ADMIN_UID = "MSch8kbQtcbJd8bZwZUyMqIahcs2"; // Wallet admin routes must remain bound to the store project.
 // The approved private GitHub JSON catalog is the sole source of storefront services.
 // Temporarily stop non-essential background Firestore polling while project quota is protected.
 const FIRESTORE_BACKGROUND_POLLING_PAUSED = true;
@@ -704,7 +705,7 @@ async function requireStoreAdmin(req, res, next) {
     if (!match) return res.status(401).json({ ok: false, error: "Authentication required." });
     const decoded = await admin.auth().verifyIdToken(match[1]);
     const userDoc = await db.collection("users").doc(decoded.uid).get();
-    if (!userDoc.exists || !["admin", "Admin"].includes(userDoc.get("role"))) {
+    if (decoded.uid !== STORE_OWNER_ADMIN_UID || !userDoc.exists || !["admin", "Admin"].includes(userDoc.get("role"))) {
       return res.status(403).json({ ok: false, error: "Administrator access required." });
     }
     const now = Date.now();
@@ -794,7 +795,7 @@ async function authenticateWalletAdmin(req, res) {
   try {
     const decoded = await admin.auth().verifyIdToken(match[1]);
     const profile = await db.collection("users").doc(decoded.uid).get();
-    if (!profile.exists || !["admin", "Admin"].includes(String(profile.get("role") || ""))) {
+    if (decoded.uid !== STORE_OWNER_ADMIN_UID || !profile.exists || !["admin", "Admin"].includes(String(profile.get("role") || ""))) {
       res.status(403).json({ ok: false, error: "هذه العملية متاحة للإدارة فقط." });
       return null;
     }
@@ -916,7 +917,7 @@ async function requireStoreCustomer(req, res, next) {
     }
     req.storeUid = decoded.uid;
     req.storeProfile = userSnap.data();
-    if (!["admin", "Admin"].includes(String(req.storeProfile.role || ""))) {
+    if (decoded.uid !== STORE_OWNER_ADMIN_UID || !["admin", "Admin"].includes(String(req.storeProfile.role || ""))) {
       const maintenance = await getMaintenanceStatus();
       if (maintenance.active) return res.status(423).json({ ok: false, maintenance: true, endsAtMs: maintenance.endsAtMs });
     }
@@ -1372,7 +1373,7 @@ app.post("/api/notifications/admin-credit", async (req, res) => {
   try {
     const decoded = await verifyNotificationEventToken(req);
     const adminSnap = await db.collection("users").doc(decoded.uid).get();
-    if (!adminSnap.exists || String(adminSnap.get("role") || "").toLowerCase() !== "admin") {
+    if (decoded.uid !== STORE_OWNER_ADMIN_UID || !adminSnap.exists || String(adminSnap.get("role") || "").toLowerCase() !== "admin") {
       return res.status(403).json({ ok: false, error: "Administrator access required." });
     }
     const transactionId = String(req.body?.transactionId || "");
@@ -1425,7 +1426,7 @@ app.post("/api/notifications/admin-credit", async (req, res) => {
   }
 });
 
-const adminMessageHandlers = createAdminMessageHandlers({ db, verifyNotificationEventToken, sendPushToUser, sendPushToAll });
+const adminMessageHandlers = createAdminMessageHandlers({ db, verifyNotificationEventToken, sendPushToUser, sendPushToAll, ownerAdminUid: STORE_OWNER_ADMIN_UID });
 app.post("/api/notifications/direct-message", adminMessageHandlers.directMessage);
 app.post("/api/notifications/announcement", adminMessageHandlers.announcement);
 
@@ -1433,7 +1434,7 @@ app.post("/api/notifications/order-status", async (req, res) => {
   try {
     const decoded = await verifyNotificationEventToken(req);
     const adminSnap = await db.collection("users").doc(decoded.uid).get();
-    if (!adminSnap.exists || !["admin", "Admin"].includes(String(adminSnap.get("role") || ""))) {
+    if (decoded.uid !== STORE_OWNER_ADMIN_UID || !adminSnap.exists || !["admin", "Admin"].includes(String(adminSnap.get("role") || ""))) {
       return res.status(403).json({ ok: false, error: "Administrator access required." });
     }
     const orderId = String(req.body?.orderId || "");
@@ -1472,7 +1473,7 @@ app.post("/api/notifications/deposit-status", async (req, res) => {
   try {
     const decoded = await verifyNotificationEventToken(req);
     const adminSnap = await db.collection("users").doc(decoded.uid).get();
-    if (!adminSnap.exists || !["admin", "Admin"].includes(String(adminSnap.get("role") || ""))) {
+    if (decoded.uid !== STORE_OWNER_ADMIN_UID || !adminSnap.exists || !["admin", "Admin"].includes(String(adminSnap.get("role") || ""))) {
       return res.status(403).json({ ok: false, error: "Administrator access required." });
     }
     const requestId = String(req.body?.requestId || "");
@@ -1554,7 +1555,7 @@ app.post("/api/store/prices", requireStoreCustomer, async (req, res) => {
       }
       try {
         const markup = resolveUserMarkup(req.storeProfile, entry.id);
-        if (!markup.hasPercentageMarkup && !["admin", "Admin"].includes(String(req.storeProfile.role || ""))) {
+        if (!markup.hasPercentageMarkup && !(req.storeUid === STORE_OWNER_ADMIN_UID && ["admin", "Admin"].includes(String(req.storeProfile.role || "")))) {
           unavailableServiceIds.push(entry.id);
           continue;
         }
@@ -1686,7 +1687,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
 
       const { calculateOrderPricing, resolveUserMarkup } = await pricingCorePromise;
       const markup = resolveUserMarkup(user, serviceId);
-      if (!markup.hasPercentageMarkup && !["admin", "Admin"].includes(String(user.role || ""))) {
+      if (!markup.hasPercentageMarkup && !(uid === STORE_OWNER_ADMIN_UID && ["admin", "Admin"].includes(String(user.role || "")))) {
         throw new Error("لم تحدد الإدارة نسبة ربح لهذا الحساب؛ لا يمكن عرض أو شراء خدمات المورد.");
       }
       const pricing = calculateOrderPricing({
@@ -2136,7 +2137,7 @@ async function requireAlayhamCatalogAdmin(req, res, next) {
     const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "سجّل الدخول أولاً." });
     const decoded = await admin.auth().verifyIdToken(match[1], true);
-    if (!alayhamCatalogAdminUids.has(decoded.uid)) return res.status(403).json({ ok: false, error: "ليس لديك تصريح لقراءة كتالوج المورد." });
+    if (decoded.uid !== STORE_OWNER_ADMIN_UID || !alayhamCatalogAdminUids.has(decoded.uid)) return res.status(403).json({ ok: false, error: "ليس لديك تصريح لقراءة كتالوج المورد." });
     const now = Date.now();
     // A save flow reads the approved file and then writes it immediately.
     // Throttle repeated requests of the same method/path, not GET followed by PUT.

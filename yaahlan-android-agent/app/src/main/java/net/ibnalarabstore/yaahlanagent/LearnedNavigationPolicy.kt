@@ -54,7 +54,7 @@ internal data class LearnedNavigationDecision(
 internal object LearnedNavigationPolicy {
     private val safeTargets = setOf("أنا", "المحفظة", "المساعد")
     private const val SUCCESS_CONDITION = "result_screen_and_layout_match"
-    private const val SAFE_FALLBACK = "cancel_skill_and_use_safe_navigation_policy"
+    private const val SAFE_FALLBACK = "stop_without_additional_click"
 
     fun signature(markers: List<String>): String {
         val normalized = markers.distinct().sorted()

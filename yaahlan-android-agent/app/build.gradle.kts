@@ -80,7 +80,7 @@ val verifyOriginalAppSigning = tasks.register("verifyOriginalAppSigning") {
         val storePasswordChars = requireNotNull(releaseStorePassword).toCharArray()
         val keyPasswordChars = requireNotNull(releaseKeyPassword).toCharArray()
         try {
-            val keyStore = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType())
+            val keyStore = java.security.KeyStore.getInstance("JKS")
             keystore.inputStream().use { keyStore.load(it, storePasswordChars) }
 
             val certificate = keyStore.getCertificate(officialSigningAlias)
@@ -98,8 +98,8 @@ val verifyOriginalAppSigning = tasks.register("verifyOriginalAppSigning") {
                 "APK/AAB packaging blocked. The original private signing key is unavailable or the key password is incorrect."
             }
         } finally {
-            storePasswordChars.fill('\\u0000')
-            keyPasswordChars.fill('\\u0000')
+            storePasswordChars.fill(0.toChar())
+            keyPasswordChars.fill(0.toChar())
         }
     }
 }

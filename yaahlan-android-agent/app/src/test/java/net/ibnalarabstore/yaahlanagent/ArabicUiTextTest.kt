@@ -18,12 +18,10 @@ class ArabicUiTextTest {
         assertEquals(listOf("المحفظة"), ArabicUiText.extractKnownMarkers("محفظتي", listOf("المحفظة")))
     }
 
-    @Test fun normalizesArabicAndPersianDigitsWithoutChangingLatinIdentifiers() {
-        assertEquals("user123abc", ArabicUiText.normalize("user١٢٣abc"))
-        assertEquals("user123abc", ArabicUiText.normalize("user۱۲۳abc"))
-        assertEquals("id-AB_123", "id-AB_١٢٣".map { c ->
-            if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
-        }.joinToString(""))
+    @Test fun normalizesArabicAndPersianDigitsInsideLatinIdentifiers() {
+        assertEquals("user-123_A", ArabicUiText.normalizeDigits("user-١٢٣_A"))
+        assertEquals("user-123_A", ArabicUiText.normalizeDigits("user-۱۲۳_A"))
+        assertEquals("ABC-123", ArabicUiText.normalizeDigits("ABC-123"))
     }
 
     @Test fun doesNotPromoteUnrecognizedTextIntoExecutableLabels() {

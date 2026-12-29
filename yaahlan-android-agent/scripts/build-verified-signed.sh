@@ -51,10 +51,17 @@ export YAAHLAN_PRODUCTION_KEY_ALIAS
 export YAAHLAN_PRODUCTION_STORE_PASSWORD
 export YAAHLAN_PRODUCTION_KEY_PASSWORD
 
-if [[ ! -x ./gradlew ]]; then
-  printf 'ERROR: Gradle wrapper is missing or not executable.\n' >&2
+if [[ ! -f ./gradlew ]]; then
+  printf 'ERROR: Gradle wrapper is missing.\\n' >&2
   exit 1
 fi
+gradle() {
+  if [[ -x ./gradlew ]]; then
+    ./gradlew "$@"
+  else
+    bash ./gradlew "$@"
+  fi
+}
 if ! command -v java >/dev/null 2>&1; then
   printf 'ERROR: Java is required.\n' >&2
   exit 1

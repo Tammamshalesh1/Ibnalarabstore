@@ -32,6 +32,7 @@ class LearnedNavigationPolicyTest {
         expectedText = label,
         expectedDescription = label,
         elementClassName = "android.widget.TextView",
+        safeFallback = "stop_without_additional_click",
         left = left, top = top, right = right, bottom = bottom
     )
 

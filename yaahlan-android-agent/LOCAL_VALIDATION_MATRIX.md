@@ -1,0 +1,40 @@
+# Yaahlan local intelligence — validation matrix
+
+Status convention: **NOT RUN** means no device/build result is claimed. Do not mark any item passed without attached logs or a reproducible observation.
+
+## Automated unit tests (authored, not executed)
+
+| Test | Coverage | Status |
+|---|---|---|
+| Arabic OCR text normalization | Arabic and Persian digits, Arabic diacritics, Latin identifiers | NOT RUN |
+| Training record privacy | Reject password, connection token, phone, email, arbitrary user ID, free text | NOT RUN |
+| Skill source identity | Exact screen signature and layout required | NOT RUN |
+| Element identity | Expected label/description and class must match | NOT RUN |
+| Skill independence | Two separate training recordings required | NOT RUN |
+| Skill result | Exact result screen and layout required | NOT RUN |
+| Unexpected action | Submit/transfer/purchase/confirm actions rejected as learned skills | NOT RUN |
+| Safe fallback and timeout | Only bounded timeout and stop-without-extra-click fallback accepted | NOT RUN |
+| Coordinate safety | Normalized bounds constrained to screen and disagreement removes coordinate replay | NOT RUN |
+
+## Required real-device validation
+
+| Scenario | Safe procedure / expected result | Status |
+|---|---|---|
+| Arabic OCR on real Yaahlan screen | Observe only approved navigation labels; no raw OCR text is persisted | NOT RUN |
+| Arabic/Latin digits and IDs | Compare rendered identifiers and quantities without recording actual customer values | NOT RUN |
+| Different screen sizes and densities | Re-check element class, label and normalized bounds; reject stale coordinates | NOT RUN |
+| Renamed or moved buttons | Exact label/layout mismatch rejects the learned skill | NOT RUN |
+| Unexpected ad or popup | Stop; do not click through an unknown dialog | NOT RUN |
+| Skill restore after app restart | Restore encrypted learning backup, reopen app and verify metadata/counters remain intact | NOT RUN |
+| Changed source screen | Skill is rejected before click | NOT RUN |
+| App interruption during video recording/analysis | Partial file is not registered as a complete recording; analysis lock is released | NOT RUN |
+| Storage full during video write | Stop with explicit error; no partial file is treated as a valid training video | NOT RUN |
+| Financial action isolation | A learned skill cannot invoke transfer, purchase, confirmation, amount entry, or queue claim; only the existing coordinator can execute the order | NOT RUN |
+
+## Release gate
+
+- Run the authorized local Gradle unit tests, build, and lint only; do not use GitHub Actions, CircleCI, Vercel, Replit, or cloud build services.
+- Test the installed APK on the authorized Redmi Note 8 device.
+- Attach test output and device observations before marking any scenario PASS.
+- No real transfer or customer charge is permitted during these tests. Use safe navigation-only cases and test doubles where financial workflow coverage is needed.
+- Keep production merge blocked until all required scenarios pass.

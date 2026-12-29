@@ -280,6 +280,10 @@ object PhoneOrderExecutionCoordinator {
                                 YaahlanUiBridge.matchesLabel(element.description, candidate.expectedDescription)))
                 }
             }
+            if (learnedTarget != null && learnedLabel == label && usableLearnedTarget == null) {
+                trainingService?.let { LocalSkillMemory.recordAttempt(it, learnedTarget, false) }
+                onProgress("عنصر المهارة المتعلمة أو نوعه لا يطابق العنصر الحالي؛ سجلت إخفاق التحقق وانتقلت إلى قواعد التنقل الآمنة دون استخدام الإحداثيات القديمة.")
+            }
             if (usableLearnedTarget != null) {
                 val currentMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
                 val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt

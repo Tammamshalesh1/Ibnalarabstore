@@ -716,6 +716,67 @@ export default function App() {
   const [storeGreeting, setStoreGreeting] = useState("");
   const [istanbulToday, setIstanbulToday] = useState(() => istanbulDayKey());
 
+  const navigationHistoryRef = useRef(false);
+  const lastNavigationSnapshotRef = useRef("");
+  useEffect(() => {
+    type NavigationSnapshot = {
+      customerPage: typeof customerPage;
+      adminTab: typeof adminTab;
+      activeCategory: string;
+      selected: string;
+      orderModalOpen: boolean;
+    };
+    const capture = (): NavigationSnapshot => ({
+      customerPage, adminTab, activeCategory, selected, orderModalOpen
+    });
+    const serialize = (snapshot: NavigationSnapshot) => JSON.stringify(snapshot);
+    const writeCurrentEntry = (snapshot: NavigationSnapshot, replace = false) => {
+      const state = window.history.state && typeof window.history.state === "object"
+        ? window.history.state : {};
+      const nextState = { ...state, ibnalarabStoreNavigation: snapshot };
+      if (replace) window.history.replaceState(nextState, "", window.location.href);
+      else window.history.pushState(nextState, "", window.location.href);
+    };
+    const initialSnapshot = capture();
+    lastNavigationSnapshotRef.current = serialize(initialSnapshot);
+    writeCurrentEntry(initialSnapshot, true);
+
+    const onPopState = (event: PopStateEvent) => {
+      const snapshot = event.state?.ibnalarabStoreNavigation as Partial<NavigationSnapshot> | undefined;
+      if (!snapshot || !["home", "orders", "wallet", "deposit", "account", "about", "favorites"].includes(String(snapshot.customerPage)) ||
+          !["home", "orders", "deposits", "users", "wallets", "announcements", "exchange", "alayhamcellCatalog", "ibnalarabCatalog", "categories", "store", "walletRates", "maintenance"].includes(String(snapshot.adminTab)) ||
+          typeof snapshot.activeCategory !== "string" || typeof snapshot.selected !== "string" ||
+          typeof snapshot.orderModalOpen !== "boolean") return;
+      const next = snapshot as NavigationSnapshot;
+      if (serialize(next) === lastNavigationSnapshotRef.current) return;
+      navigationHistoryRef.current = true;
+      setCustomerPage(next.customerPage);
+      setAdminTab(next.adminTab);
+      setActiveCategory(next.activeCategory);
+      setSelected(next.selected);
+      setOrderModalOpen(next.orderModalOpen);
+    };
+    window.addEventListener("popstate", onPopState);
+
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    const snapshot = { customerPage, adminTab, activeCategory, selected, orderModalOpen };
+    const serialized = JSON.stringify(snapshot);
+    if (navigationHistoryRef.current) {
+      navigationHistoryRef.current = false;
+      lastNavigationSnapshotRef.current = serialized;
+      return;
+    }
+    if (lastNavigationSnapshotRef.current && lastNavigationSnapshotRef.current !== serialized) {
+      const state = window.history.state && typeof window.history.state === "object"
+        ? window.history.state : {};
+      window.history.pushState({ ...state, ibnalarabStoreNavigation: snapshot }, "", window.location.href);
+    }
+    lastNavigationSnapshotRef.current = serialized;
+  }, [customerPage, adminTab, activeCategory, selected, orderModalOpen]);
+
   useEffect(() => {
     const refreshDay = () => setIstanbulToday(istanbulDayKey());
     refreshDay();

@@ -17,6 +17,10 @@ class ArabicUiTextTest {
             listOf("المحفظة", "الرصيد", "تحويل")
         )
         assertEquals(listOf("المحفظة", "الرصيد"), found)
+        assertEquals(
+            listOf("المحفظة"),
+            ArabicUiText.extractKnownMarkers("محفظتي", listOf("المحفظة"))
+        )
     }
 
     @Test

@@ -104,7 +104,7 @@ object VideoLearningArchive {
                     left = action.optDouble("left", Double.NaN).takeIf { it.isFinite() },
                     top = action.optDouble("top", Double.NaN).takeIf { it.isFinite() },
                     right = action.optDouble("right", Double.NaN).takeIf { it.isFinite() },
-                    bottom = action.optDouble("bottom", Double::NaN).takeIf { it.isFinite() }
+                    bottom = action.optDouble("bottom", Double.NaN).takeIf { it.isFinite() }
                 )
             }
         }

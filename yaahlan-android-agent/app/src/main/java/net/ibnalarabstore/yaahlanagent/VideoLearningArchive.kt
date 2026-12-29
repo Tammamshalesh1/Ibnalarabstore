@@ -65,6 +65,7 @@ object VideoLearningArchive {
             put("packageName", event.packageName?.toString().orEmpty())
             put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
             put("screenKey", screenSignature(screenMarkers))
+            put("layoutKey", if (markerAge in 0..2_000L) YaahlanAccessibilityService.latestLayoutFingerprint else "")
             put("screenMarkers", JSONArray(screenMarkers))
             put("resultVerified", false)
             put("resultScreenKey", "")
@@ -103,6 +104,8 @@ object VideoLearningArchive {
         val markers = visibleMarkers.distinct().sorted()
         if (markers.size < 2) return
         val resultKey = screenSignature(markers)
+        val resultLayoutKey = YaahlanAccessibilityService.latestLayoutFingerprint
+        if (resultLayoutKey.isBlank()) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
         synchronized(lock) {
@@ -111,8 +114,12 @@ object VideoLearningArchive {
             val latest = actions.optJSONObject(actions.length() - 1) ?: return
             if (latest.optBoolean("resultVerified", false)) return
             val sourceKey = latest.optString("screenKey")
-            if (sourceKey.isBlank() || sourceKey == resultKey) return
+            val sourceLayoutKey = latest.optString("layoutKey")
+            if (sourceKey.isBlank() || sourceKey == resultKey ||
+                sourceLayoutKey.isBlank() || sourceLayoutKey == resultLayoutKey
+            ) return
             latest.put("resultScreenKey", resultKey)
+            latest.put("resultLayoutKey", resultLayoutKey)
             latest.put("resultScreenMarkers", JSONArray(markers))
             latest.put("resultVerified", true)
             latest.put("resultAtMs", SystemClock.elapsedRealtime() -
@@ -132,7 +139,9 @@ object VideoLearningArchive {
         currentMarkers: List<String>,
         allowedTargets: Set<String>
     ): LearnedNavigationDecision? =
-        LocalSkillMemory.findNextNavigationSkill(context, currentMarkers, allowedTargets)
+        LocalSkillMemory.findNextNavigationSkill(
+            context, currentMarkers, YaahlanAccessibilityService.latestLayoutFingerprint, allowedTargets
+        )
 
     private fun screenSignature(markers: List<String>): String {
         if (markers.isEmpty()) return ""

@@ -255,7 +255,7 @@ class MainActivity : Activity() {
         pageIntro("إعدادات Android اللازمة ليعمل الوكيل في الخلفية ويتفاعل مع واجهة Yaahlan. كل صلاحية تُفعّل بموافقتك من إعدادات النظام.")
         permissionsSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
         pageContainer.addView(permissionsSummary)
-        pageInfo("الأذونات محدودة لما يحتاجه الوكيل فعلياً: إشعارات المراقبة، خدمة Accessibility المقيّدة بحزمة ياهلا فقط، وموافقة MediaProjection المؤقتة عند تسجيل الشاشة أو تهيئة التقاط الإثبات. استيراد الفيديو والنسخ الاحتياطية يتم عبر منتقي مستندات Android ولا يتطلب إذن قراءة كل ملفات الجهاز أو مكتبة الوسائط.")
+        pageInfo("الأذونات محدودة لما يحتاجه الوكيل فعلياً: إشعارات المراقبة، خدمة Accessibility المقيّدة بحزمة ياهلا فقط، وموافقة MediaProjection المؤقتة عند تسجيل الفيديو؛ أما إثبات الشحن فيستخدم لقطة Accessibility على Android 11+ أو MediaProjection على الإصدارات الأقدم. استيراد الفيديو والنسخ الاحتياطية يتم عبر منتقي مستندات Android ولا يتطلب إذن قراءة كل ملفات الجهاز أو مكتبة الوسائط.")
         pageButton("طلب إذن الإشعارات") { requestNotificationPermissionFromSettings() }
         pageButton("إذن إمكانية الوصول — للتحكم بواجهة ياهلا") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         pageButton("السماح بالعمل دون تحسين البطارية") { requestBatteryExemption() }
@@ -515,7 +515,7 @@ class MainActivity : Activity() {
             "• الإنترنت وحالة الشبكة: مضمّنة في التطبيق\n" +
             "• الإشعارات: ${state(notifications)}\n" +
             "• Accessibility لواجهة ياهلا المحددة: ${state(accessibility)}\n" +
-            "• تسجيل الشاشة/التقاطها: موافقة MediaProjection مؤقتة من Android عند الحاجة\n" +
+            "• تسجيل الفيديو: موافقة MediaProjection مؤقتة من Android عند البدء\n• إثبات الشحن: Accessibility screenshot على Android 11+ أو MediaProjection على الإصدارات الأقدم\n" +
             "• استثناء تحسين البطارية: ${state(battery)}\n" +
             "• اختيار فيديو أو ملف نسخة احتياطية: منتقي مستندات Android دون صلاحية تخزين شاملة"
     }

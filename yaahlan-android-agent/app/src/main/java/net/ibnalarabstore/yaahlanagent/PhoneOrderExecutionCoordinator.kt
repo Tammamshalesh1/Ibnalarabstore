@@ -259,10 +259,10 @@ object PhoneOrderExecutionCoordinator {
             .filterNot { it in alreadyReached }.toMutableList()
         while (remainingNavigationLabels.isNotEmpty()) {
             val trainingService = YaahlanAccessibilityService.activeInstance
+            val learnedScreenMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
             val learnedTarget = trainingService?.let {
                 VideoLearningArchive.findLearnedNavigationTarget(
-                    it, YaahlanAccessibilityService.latestSafeUiMarkers,
-                    setOf("أنا", "المحفظة", "المساعد")
+                    it, learnedScreenMarkers, setOf("أنا", "المحفظة", "المساعد")
                 )
             }
             val learnedLabel = when (learnedTarget?.label) {
@@ -285,6 +285,12 @@ object PhoneOrderExecutionCoordinator {
                 android.graphics.RectF(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat())
             }
             if (!visible && learnedBounds != null) {
+                val currentMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+                val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+                if (currentMarkers != learnedScreenMarkers || markerAge !in 0..1_500L) {
+                    onProgress("تغيّرت الشاشة أو أصبحت قراءة العلامات قديمة؛ ألغيت الإحداثيات المتعلّمة وأوقفت هذه الخطوة.")
+                    return null
+                }
                 val learnedClick = onMain { YaahlanUiBridge.clickNormalizedBounds(it, learnedBounds) }
                 if (!learnedClick) {
                     onProgress("فشل استخدام موضع «$label» الذي تعلّمه الوكيل؛ أوقفت التنقل دون تجربة إحداثيات بديلة.")

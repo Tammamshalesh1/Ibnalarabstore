@@ -110,8 +110,11 @@ val verifyOriginalAppSigning = tasks.register("verifyOriginalAppSigning") {
 }
 
 tasks.configureEach {
+    // Only top-level APK/AAB assembly tasks require the production key.
+    // Do not match Android resource tasks such as packageDebugResources:
+    // unit tests depend on those and must run without signing secrets.
     val isInstallablePackageTask =
-        (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("package")) &&
+        (name.startsWith("assemble") || name.startsWith("bundle")) &&
             (name.contains("Debug") || name.contains("Release"))
     if (isInstallablePackageTask) {
         dependsOn(verifyOriginalAppSigning)

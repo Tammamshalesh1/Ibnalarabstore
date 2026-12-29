@@ -1650,6 +1650,11 @@ export default function App() {
       setError("هذه العملية متاحة لحساب المدير المحدد فقط.");
       return;
     }
+    const adminEmail = user.email;
+    if (!adminEmail) {
+      setError("لا يوجد بريد إلكتروني مرتبط بحساب المدير. أضف بريدًا للحساب أولًا ثم أعد المحاولة.");
+      return;
+    }
     if (adminPassword.length < 6) { setError("كلمة المرور يجب ألا تقل عن 6 أحرف."); return; }
     if (adminPassword !== adminPasswordConfirm) { setError("تأكيد كلمة المرور غير مطابق."); return; }
     setBusy(true); setError(""); setNotice("");
@@ -1657,7 +1662,7 @@ export default function App() {
       const googleProvider = new GoogleAuthProvider();
       googleProvider.setCustomParameters({ prompt: "select_account" });
       await reauthenticateWithPopup(user, googleProvider);
-      const emailCredential = EmailAuthProvider.credential(user.email, adminPassword);
+      const emailCredential = EmailAuthProvider.credential(adminEmail, adminPassword);
       const linkedCredential = await linkWithCredential(user, emailCredential);
       setUser(linkedCredential.user);
       setAdminPassword("");

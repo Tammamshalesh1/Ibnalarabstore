@@ -73,15 +73,15 @@ jobs:
             bash scripts/circleci-signed-build.sh
       - store_test_results:
           path: yaahlan-android-agent/app/build/test-results/testDebugUnitTest
+      - run:
+          name: Record signed artifact hashes without publishing app binaries
+          command: |
+            set -euo pipefail
+            cd yaahlan-android-agent
+            sha256sum app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk app/build/outputs/bundle/release/app-release.aab | tee build-artifact-sha256.txt
       - store_artifacts:
-          path: yaahlan-android-agent/app/build/outputs/apk/debug
-          destination: signed-apk/debug
-      - store_artifacts:
-          path: yaahlan-android-agent/app/build/outputs/apk/release
-          destination: signed-apk/release
-      - store_artifacts:
-          path: yaahlan-android-agent/app/build/outputs/bundle/release
-          destination: signed-aab/release
+          path: yaahlan-android-agent/build-artifact-sha256.txt
+          destination: signed-build/build-artifact-sha256.txt
 
 workflows:
   yaahlan_android_ci:

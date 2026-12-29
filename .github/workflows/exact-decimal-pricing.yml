@@ -21,6 +21,8 @@ jobs:
           node-version: 24
       - name: Install backend dependencies
         run: npm install --package-lock=false --ignore-scripts
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
       - name: Check backend syntax
         run: npm run check
       - name: Run exact decimal regression tests
@@ -28,7 +30,7 @@ jobs:
       - name: Run catalog and wallet regression tests
         run: npm run test:catalog
       - name: Run HTTP order integration tests against Firebase emulators
-        run: npx --yes firebase-tools emulators:exec --only auth,firestore --project demo-ibnalarabstore "GCLOUD_PROJECT=demo-ibnalarabstore FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm run test:integration"
+        run: npm run test:integration
       - name: Install storefront dependencies
         working-directory: platform
         run: npm ci

@@ -272,6 +272,16 @@ object PhoneOrderExecutionCoordinator {
             val label = learnedLabel?.takeIf { it in remainingNavigationLabels }
                 ?: remainingNavigationLabels.first()
             val usableLearnedTarget = learnedTarget?.takeIf { learnedLabel == label }
+            if (usableLearnedTarget != null) {
+                val currentMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+                val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+                if (markerAge !in 0..1_500L ||
+                    LearnedNavigationPolicy.signature(currentMarkers) != LearnedNavigationPolicy.signature(learnedScreenMarkers)
+                ) {
+                    onProgress("تغيرت الواجهة قبل تنفيذ المهارة المتعلّمة أو أصبحت قراءتها قديمة؛ ألغيت المهارة دون أي نقرة.")
+                    return null
+                }
+            }
             remainingNavigationLabels.remove(label)
             onProgress(
                 if (usableLearnedTarget != null)
@@ -357,6 +367,18 @@ object PhoneOrderExecutionCoordinator {
             snapshot = inspect()
             onProgress("بعد الضغط على «$label»، قرأت الشاشة مجدداً؛ عناصر النص ${snapshot.texts.size}.")
             if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف بعد الضغط على «$label»: انتقلت الواجهة إلى تطبيق آخر."); return null }
+            if (usableLearnedTarget != null) {
+                val resultMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+                val resultAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+                val actualResultKey = LearnedNavigationPolicy.signature(resultMarkers)
+                if (resultAge !in 0..10_000L ||
+                    actualResultKey != usableLearnedTarget.expectedResultScreenKey
+                ) {
+                    onProgress("لم تطابق الشاشة الناتجة النتيجة الموثقة لهذه المهارة؛ أوقفت المسار ولم أجرّب أي نقرة متعلّمة أخرى.")
+                    return null
+                }
+                onProgress("تم التحقق من تطابق الشاشة الناتجة مع نتيجة المهارة المحفوظة.")
+            }
             snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("سبب التوقف بعد «$label»: تعذر التحقق من الشاشة بعد معالجة شاشة البداية."); return null }
             if (snapshot.isTransferScreen) { onProgress("تم تأكيد شاشة التحويل بعد «$label»."); return snapshot }
             val afterUnderstanding = HybridUiUnderstanding.local(snapshot)

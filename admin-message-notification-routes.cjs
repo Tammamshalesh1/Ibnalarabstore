@@ -1,5 +1,6 @@
-function createAdminMessageHandlers({ db, verifyNotificationEventToken, sendPushToUser, sendPushToAll, now = () => Date.now() }) {
+function createAdminMessageHandlers({ db, verifyNotificationEventToken, sendPushToUser, sendPushToAll, ownerAdminUid, now = () => Date.now() }) {
   async function requireAdmin(uid) {
+    if (!ownerAdminUid || String(uid) !== String(ownerAdminUid)) return false;
     const adminSnap = await db.collection("users").doc(String(uid)).get();
     return adminSnap.exists && ["admin", "Admin"].includes(String(adminSnap.get("role") || ""));
   }

@@ -48,8 +48,38 @@ const approvedCatalog = {
   ]
 };
 
-globalThis.fetch = async (input, init) => {
+let yaahlanSettingsContent = null;
+let yaahlanSettingsSha = "test-yaahlan-settings-sha";
+
+globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === "string" ? input : String(input?.url || input);
+  if (url.startsWith("https://api.github.com/repos/Tammamshalesh1/Ibnalarabstore/contents/data/ibnalarab-catalog/yaahlan-service.json")) {
+    if (String(init.method || "GET").toUpperCase() === "PUT") {
+      const request = JSON.parse(String(init.body || "{}"));
+      yaahlanSettingsContent = String(request.content || "");
+      yaahlanSettingsSha = "test-yaahlan-settings-saved-sha";
+      return new Response(JSON.stringify({
+        content: { sha: yaahlanSettingsSha, encoding: "base64", content: yaahlanSettingsContent }
+      }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    }
+    if (yaahlanSettingsContent !== null) {
+      return new Response(JSON.stringify({
+        sha: yaahlanSettingsSha,
+        encoding: "base64",
+        content: yaahlanSettingsContent
+      }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    }
+    return new Response(JSON.stringify({ message: "Not Found" }), {
+      status: 404,
+      headers: { "content-type": "application/json" }
+    });
+  }
   if (url.startsWith("https://api.github.com/repos/Tammamshalesh1/Ibnalarabstore/contents/data/alayham-catalog/approved-products.json")) {
     const payload = {
       sha: "test-approved-catalog-sha",

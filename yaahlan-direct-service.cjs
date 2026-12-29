@@ -10,7 +10,26 @@ const QUANTITY_TIERS = Object.freeze([
   Object.freeze({ minQuantity: 267500, maxQuantity: 10000000, unitPrice: "0.097222222222222222" })
 ]);
 
-function buildYaahlanServiceEntry() {
+function validateYaahlanCatalogSettings(input = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("إعدادات كتالوج يا أهلاً غير صالحة.");
+  const enabled = input.enabled === undefined ? true : input.enabled;
+  if (typeof enabled !== "boolean") throw new Error("حالة تشغيل الخدمة غير صالحة.");
+  const incoming = input.quantityTiers === undefined ? QUANTITY_TIERS : input.quantityTiers;
+  if (!Array.isArray(incoming) || incoming.length !== QUANTITY_TIERS.length) throw new Error("يجب الاحتفاظ بالشرائح الأربع دون حذف أو إضافة.");
+  const quantityTiers = incoming.map((tier, index) => {
+    const expected = QUANTITY_TIERS[index];
+    if (!tier || Number(tier.minQuantity) !== expected.minQuantity || Number(tier.maxQuantity) !== expected.maxQuantity) throw new Error("حدود الشرائح ثابتة ولا يمكن تغييرها.");
+    const unitPrice = String(tier.unitPrice ?? "").trim();
+    if (unitPrice.length > 40 || !/^(?:0|[1-9]\d{0,8})(?:\.\d{1,24})?$/.test(unitPrice) || !Number.isFinite(Number(unitPrice)) || Number(unitPrice) <= 0 || Number(unitPrice) > 100000000) {
+      throw new Error("أدخل سعراً موجباً وصحيحاً لكل ماسة في الشريحة رقم " + (index + 1) + ".");
+    }
+    return { minQuantity: expected.minQuantity, maxQuantity: expected.maxQuantity, unitPrice };
+  });
+  return { enabled, quantityTiers };
+}
+
+function buildYaahlanServiceEntry(settings = {}) {
+  const normalized = validateYaahlanCatalogSettings(settings);
   const privateService = {
     id: SERVICE_ID,
     internalName: INTERNAL_NAME,
@@ -23,9 +42,9 @@ function buildYaahlanServiceEntry() {
     catalogVisible: true,
     packageQuantity: 1,
     price: 0.105,
-    quantityTiers: QUANTITY_TIERS.map(tier => ({ ...tier })),
+    quantityTiers: normalized.quantityTiers.map(tier => ({ ...tier })),
     currency: "TRY",
-    enabled: true,
+    enabled: normalized.enabled,
     allowCustomAmount: false,
     minimumOrderAmount: 0,
     minQuantity: 1000,
@@ -60,4 +79,4 @@ function validateYaahlanOrder({ quantity, target } = {}) {
   return { quantity: parsedQuantity, target: userId };
 }
 
-module.exports = { INTERNAL_NAME, SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isInvalidYaahlanUserIdMessage };
+module.exports = { INTERNAL_NAME, SERVICE_ID, PROVIDER, DEFAULT_QUANTITY_TIERS: QUANTITY_TIERS, validateYaahlanCatalogSettings, buildYaahlanServiceEntry, validateYaahlanOrder, isInvalidYaahlanUserIdMessage };

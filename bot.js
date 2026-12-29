@@ -4,7 +4,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { validateCatalogPayload, catalogValidationIssues } = require("./catalog-validation");
 const { buildApprovedCatalogSnapshot } = require("./approved-catalog");
-const { SERVICE_ID: YAAHLAN_PHONE_SERVICE_ID, buildYaahlanServiceEntry } = require("./yaahlan-direct-service.cjs");
+const { SERVICE_ID: YAAHLAN_PHONE_SERVICE_ID, buildYaahlanServiceEntry, validateYaahlanCatalogSettings } = require("./yaahlan-direct-service.cjs");
 const { createYaahlanPhoneOrderHandler, registerYaahlanPhoneAgentRoutes } = require("./yaahlan-phone-queue.cjs");
 const { normalizeSupplierAvailability, findNewSupplierProducts, findSupplierPriceChanges, selectCheapestDuplicateProducts, selectBestUnitPriceDuplicateProducts, filterProductsToCategories } = require("./catalog-discovery");
 const { planApprovedCatalogPriceUpdate, supplierProductId } = require("./catalog-price-monitor");
@@ -451,6 +451,74 @@ const storeAdminReadLimits = new Map();
 
 const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null, generation: 0 };
 const approvedCatalogPricePendingIds = new Set();
+const yaahlanCatalogSettingsCache = { value: null, expiresAt: 0, pending: null, generation: 0 };
+const yaahlanCatalogWriteLimits = new Map();
+const storeCatalogStreams = new Set();
+const YAAHLAN_CATALOG_SETTINGS_PATH = "data/ibnalarab-catalog/yaahlan-service.json";
+
+async function readYaahlanCatalogSettingsFile() {
+  try {
+    const file = await githubCatalogRequest(YAAHLAN_CATALOG_SETTINGS_PATH + "?ref=" + encodeURIComponent(CATALOG_GITHUB_BRANCH));
+    const encoded = String(file.content || "").replace(/\s/g, "");
+    const payload = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
+    if (payload?.schemaVersion !== 1 || payload.serviceId !== YAAHLAN_PHONE_SERVICE_ID) throw new Error("Invalid Yaahlan settings file.");
+    return { settings: validateYaahlanCatalogSettings(payload), sha: file.sha };
+  } catch (err) {
+    if (err.statusCode === 404) return { settings: validateYaahlanCatalogSettings(), sha: null };
+    throw err;
+  }
+}
+async function getYaahlanCatalogSettings(force = false) {
+  if (!force && yaahlanCatalogSettingsCache.value && Date.now() < yaahlanCatalogSettingsCache.expiresAt) return yaahlanCatalogSettingsCache.value;
+  if (!yaahlanCatalogSettingsCache.pending) {
+    const generation = yaahlanCatalogSettingsCache.generation;
+    const pending = readYaahlanCatalogSettingsFile().then(result => {
+      // Do not let a read started before a successful save overwrite the newer cached settings.
+      if (generation !== yaahlanCatalogSettingsCache.generation) {
+        return yaahlanCatalogSettingsCache.value || result.settings;
+      }
+      yaahlanCatalogSettingsCache.value = result.settings;
+      yaahlanCatalogSettingsCache.expiresAt = Date.now() + 60000;
+      return result.settings;
+    }).catch(err => {
+      // Keep the last validated settings across a temporary GitHub outage, even after TTL expiry.
+      if (yaahlanCatalogSettingsCache.value) {
+        console.warn("Yaahlan settings read failed; using last validated cached settings:", err.statusCode || err.code || err.name || "Error");
+        return yaahlanCatalogSettingsCache.value;
+      }
+      throw err;
+    });
+    yaahlanCatalogSettingsCache.pending = pending;
+  }
+  const pending = yaahlanCatalogSettingsCache.pending;
+  try { return await pending; }
+  finally {
+    if (yaahlanCatalogSettingsCache.pending === pending) yaahlanCatalogSettingsCache.pending = null;
+  }
+}
+async function writeYaahlanCatalogSettings(settings) {
+  const current = await readYaahlanCatalogSettingsFile();
+  const payload = { schemaVersion: 1, serviceId: YAAHLAN_PHONE_SERVICE_ID, ...settings, updatedAt: new Date().toISOString() };
+  const body = {
+    message: "Update IbnAlArab Yaahlan service catalog settings",
+    content: Buffer.from(JSON.stringify(payload, null, 2) + "\n", "utf8").toString("base64"),
+    branch: CATALOG_GITHUB_BRANCH,
+    ...(current.sha ? { sha: current.sha } : {})
+  };
+  await githubCatalogRequest(YAAHLAN_CATALOG_SETTINGS_PATH, { method: "PUT", body: JSON.stringify(body) });
+  yaahlanCatalogSettingsCache.generation++;
+  yaahlanCatalogSettingsCache.value = settings;
+  yaahlanCatalogSettingsCache.expiresAt = Date.now() + 60000;
+  yaahlanCatalogSettingsCache.pending = null;
+  return payload;
+}
+function broadcastStoreCatalogUpdate(revision) {
+  const frame = "event: catalog-updated\ndata: " + JSON.stringify({ revision: String(revision || ""), updatedAt: Date.now() }) + "\n\n";
+  for (const response of storeCatalogStreams) {
+    if (response.writableEnded) { storeCatalogStreams.delete(response); continue; }
+    try { response.write(frame); } catch { storeCatalogStreams.delete(response); }
+  }
+}
 const APPROVED_CATALOG_CACHE_MS = 60 * 1000;
 function applyApprovedCatalogPriceReadiness(snapshot) {
   for (const entry of snapshot.services) {
@@ -478,9 +546,16 @@ async function getApprovedCatalogSnapshot(options = {}) {
   const generation = approvedCatalogCache.generation;
   if (!approvedCatalogCache.pending) {
     approvedCatalogCache.pending = (async () => {
-      const stored = await readCatalogFile("approved");
+      const [stored, yaahlanSettings] = await Promise.all([
+        readCatalogFile("approved"),
+        getYaahlanCatalogSettings().catch(err => {
+          // A Yaahlan settings read failure must hide only Yaahlan, not the unrelated approved Alayham catalog.
+          console.warn("Yaahlan settings unavailable; keeping only Yaahlan disabled:", err.code || err.name || "Error");
+          return validateYaahlanCatalogSettings({ enabled: false });
+        })
+      ]);
       const snapshot = applyApprovedCatalogPriceReadiness(buildApprovedCatalogSnapshot(stored.payload));
-      const directServiceEntry = buildYaahlanServiceEntry();
+      const directServiceEntry = buildYaahlanServiceEntry(yaahlanSettings);
       snapshot.services.push(directServiceEntry);
       snapshot.revision = crypto.createHash("sha256")
         .update(snapshot.revision + JSON.stringify(directServiceEntry.publicService))
@@ -566,6 +641,21 @@ app.put("/api/admin/maintenance", requireStoreAdmin, async (req, res) => {
   } catch (err) { console.error("Maintenance update failed:", err.code || err.name || "Error"); return res.status(503).json({ ok: false, error: "تعذر تحديث حالة الصيانة حالياً." }); }
 });
 
+app.get("/api/store/services/events", (req, res) => {
+  const origin = String(req.headers.origin || "");
+  if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  if (typeof res.flushHeaders === "function") res.flushHeaders();
+  storeCatalogStreams.add(res);
+  res.write("event: connected\ndata: {}\n\n");
+  const heartbeat = setInterval(() => { if (!res.writableEnded) res.write(": keep-alive\n\n"); }, 25000);
+  res.on("close", () => { clearInterval(heartbeat); storeCatalogStreams.delete(res); });
+});
+
 app.get("/api/store/services", async (_req, res) => {
   res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
   res.setHeader("Vary", "Origin");
@@ -583,7 +673,7 @@ app.get("/api/store/services", async (_req, res) => {
     });
   } catch (err) {
     console.error("Approved private catalog read failed:", err.statusCode || err.name || "Error");
-    const directService = buildYaahlanServiceEntry();
+    const directService = buildYaahlanServiceEntry({ enabled: false });
     const directRevision = crypto.createHash("sha256").update(JSON.stringify(directService.publicService)).digest("hex");
     return res.status(200).json({
       ok: true, data: [directService.publicService], catalogRevision: directRevision,
@@ -635,6 +725,49 @@ async function requireStoreAdmin(req, res, next) {
     return res.status(401).json({ ok: false, error: "Authentication failed." });
   }
 }
+
+app.use("/api/admin/ibnalarab-catalog", (req, res, next) => {
+  const origin = String(req.headers.origin || "");
+  if (origin && origin !== STORE_ORIGIN) return res.sendStatus(403);
+  res.setHeader("Access-Control-Allow-Origin", STORE_ORIGIN);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  if (!["GET", "PUT"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed." });
+  next();
+});
+app.get("/api/admin/ibnalarab-catalog/yaahlan", requireStoreAdmin, async (_req, res) => {
+  try {
+    const settings = await getYaahlanCatalogSettings(true);
+    return res.status(200).json({ ok: true, data: settings, serviceId: YAAHLAN_PHONE_SERVICE_ID });
+  } catch (err) {
+    console.warn("IbnAlArab Yaahlan catalog read failed:", err.code || err.name || "Error");
+    return res.status(err.statusCode || 502).json({ ok: false, error: "تعذر تحميل إعدادات خدمة يا أهلاً." });
+  }
+});
+app.put("/api/admin/ibnalarab-catalog/yaahlan", requireStoreAdmin, async (req, res) => {
+  const uid = req.storeAdminUid, now = Date.now();
+  if (now - (yaahlanCatalogWriteLimits.get(uid) || 0) < 2500) return res.status(429).json({ ok: false, error: "انتظر قليلاً قبل حفظ تعديلات الخدمة." });
+  let settings;
+  try { settings = validateYaahlanCatalogSettings(req.body); }
+  catch (err) { return res.status(400).json({ ok: false, error: err.message || "إعدادات الخدمة غير صالحة." }); }
+  yaahlanCatalogWriteLimits.set(uid, now);
+  try {
+    const saved = await writeYaahlanCatalogSettings(settings);
+    approvedCatalogCache.generation++;
+    approvedCatalogCache.snapshot = null;
+    approvedCatalogCache.expiresAt = 0;
+    approvedCatalogCache.pending = null;
+    const snapshot = await getApprovedCatalogSnapshot();
+    broadcastStoreCatalogUpdate(snapshot.revision);
+    return res.status(200).json({ ok: true, saved: true, data: settings, revision: snapshot.revision, updatedAt: saved.updatedAt, firestoreAccess: false });
+  } catch (err) {
+    console.warn("IbnAlArab Yaahlan catalog save failed:", err.code || err.name || "Error");
+    return res.status(err.statusCode || 503).json({ ok: false, error: "تعذر حفظ التعديلات ونشرها. لم يتم تأكيد نجاح الحفظ؛ أعد تحميل القسم للتحقق." });
+  }
+});
 
 function walletAdminCors(req, res, next) {
   const origin = String(req.headers.origin || "");
@@ -1450,7 +1583,15 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
     return res.status(400).json({ ok: false, error: "معرّف الطلب غير صالح. أعد المحاولة." });
   }
   if (!serviceId || serviceId.length > 180) return res.status(400).json({ ok: false, error: "الخدمة المحددة غير صالحة." });
-  if (serviceId === YAAHLAN_PHONE_SERVICE_ID) return createYaahlanPhoneOrder(req, res, uid, requestId);
+  if (serviceId === YAAHLAN_PHONE_SERVICE_ID) {
+    try {
+      req.yaahlanServiceSettings = await getYaahlanCatalogSettings();
+    } catch (err) {
+      console.warn("Yaahlan order settings check failed:", err.code || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر التحقق من إعدادات خدمة يا أهلاً حالياً. لم يتم إنشاء الطلب." });
+    }
+    return createYaahlanPhoneOrder(req, res, uid, requestId);
+  }
   const orderRef = db.collection("orders").doc(requestId);
   let approvedCatalogEntry = null;
   let approvedCatalogRevision = null;
@@ -2156,27 +2297,53 @@ async function githubCatalogRequest(path, options = {}) {
   if (!token) {
     const error = new Error("لم يتم إعداد GITHUB_CATALOG_TOKEN على Render بعد.");
     error.statusCode = 503;
+    error.code = "GITHUB_TOKEN_MISSING";
     throw error;
   }
+  const method = String(options.method || "GET").toUpperCase();
+  const retryableRead = method === "GET";
+  const maxAttempts = retryableRead ? 3 : 1;
   const [filePath, queryString] = path.split("?", 2);
   const apiPath = filePath.split("/").map(encodeURIComponent).join("/") + (queryString ? "?" + queryString : "");
-  const response = await fetch("https://api.github.com/repos/" + CATALOG_GITHUB_OWNER + "/" + CATALOG_GITHUB_REPO + "/contents/" + apiPath, {
-    ...options,
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: "Bearer " + token,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "Content-Type": "application/json",
-      ...(options.headers || {})
+  let lastError;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch("https://api.github.com/repos/" + CATALOG_GITHUB_OWNER + "/" + CATALOG_GITHUB_REPO + "/contents/" + apiPath, {
+        ...options,
+        signal: controller.signal,
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: "Bearer " + token,
+          "X-GitHub-Api-Version": "2022-11-28",
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(response.status === 404
+          ? "ملف القائمة غير موجود بعد."
+          : "تعذر الوصول إلى ملف القائمة في GitHub (HTTP " + response.status + ").");
+        error.statusCode = response.status;
+        error.code = "GITHUB_HTTP_" + response.status;
+        if (!retryableRead || ![408, 425, 429, 500, 502, 503, 504].includes(response.status) || attempt === maxAttempts) throw error;
+        lastError = error;
+      } else {
+        return payload;
+      }
+    } catch (err) {
+      lastError = err;
+      const retryableNetworkError = err?.name === "AbortError" || err?.name === "TypeError";
+      const retryableHttpError = [408, 425, 429, 500, 502, 503, 504].includes(Number(err?.statusCode));
+      if (!retryableRead || (!retryableNetworkError && !retryableHttpError) || attempt === maxAttempts) throw err;
+    } finally {
+      clearTimeout(timeout);
     }
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(response.status === 404 ? "ملف القائمة غير موجود بعد." : "تعذر الوصول إلى ملف القائمة في GitHub (HTTP " + response.status + ").");
-    error.statusCode = response.status === 404 ? 404 : response.status === 409 || response.status === 422 ? 409 : 502;
-    throw error;
+    await new Promise(resolve => setTimeout(resolve, 250 * attempt));
   }
-  return payload;
+  throw lastError || new Error("GitHub catalog read failed.");
 }
 async function readCatalogFile(kind) {
   const path = catalogFilePath(kind);
@@ -2451,7 +2618,7 @@ app.delete("/api/admin/alayhamcell/approved", requireAlayhamCatalogAdmin, async 
     const stored = await readCatalogFile("approved");
     const payload = { schemaVersion: 1, provider: "alayhamcell", pricing: stored.payload.pricing || { mode: "per_product" }, selectedCategories: [], excludedProductIds: [], updatedAt: new Date().toISOString(), products: [] };
     const snapshot = buildApprovedCatalogSnapshot(payload);
-    const directServiceEntry = buildYaahlanServiceEntry();
+    const directServiceEntry = buildYaahlanServiceEntry(await getYaahlanCatalogSettings());
     snapshot.services.push(directServiceEntry);
     snapshot.revision = crypto.createHash("sha256").update(snapshot.revision + JSON.stringify(directServiceEntry.publicService)).digest("hex");
     await writeCatalogFile("approved", payload, stored.sha);

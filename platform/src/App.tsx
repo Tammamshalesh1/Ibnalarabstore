@@ -491,6 +491,69 @@ const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { 
 
 function formatMaintenanceCountdown(ms: number) { const t=Math.max(0,Math.ceil(ms/1000)),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),sec=t%60; return [d?String(d).padStart(2,"0"):null,String(h).padStart(2,"0"),String(m).padStart(2,"0"),String(sec).padStart(2,"0")].filter(Boolean).join(":"); }
 
+function YaahlanCatalogManagement({ user }: { user: User | null }) {
+  const [enabled, setEnabled] = useState(true);
+  const [tiers, setTiers] = useState<Array<{ minQuantity: number; maxQuantity: number; unitPrice: string }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const endpoint = "https://ibnalarabstore-telegram.onrender.com/api/admin/ibnalarab-catalog/yaahlan";
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        if (!user) throw new Error("سجّل الدخول بحساب الإدارة أولاً.");
+        const token = await user.getIdToken();
+        const response = await fetch(endpoint, { headers: { Authorization: "Bearer " + token, Accept: "application/json" }, cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result?.ok !== true || !result.data) throw new Error(result?.error || "تعذر تحميل إعدادات الخدمة.");
+        if (active) {
+          setEnabled(result.data.enabled === true);
+          setTiers(Array.isArray(result.data.quantityTiers) ? result.data.quantityTiers.map((tier: any) => ({
+            minQuantity: Number(tier.minQuantity), maxQuantity: Number(tier.maxQuantity), unitPrice: String(tier.unitPrice)
+          })) : []);
+        }
+      } catch (err) { if (active) setError(err instanceof Error ? err.message : "تعذر تحميل إعدادات الخدمة."); }
+      finally { if (active) setLoading(false); }
+    })();
+    return () => { active = false; };
+  }, [user]);
+  const updateTierPrice = (index: number, value: string) =>
+    setTiers(current => current.map((tier, i) => i === index ? { ...tier, unitPrice: value } : tier));
+  async function saveChanges(event: any) {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    try {
+      if (!user) throw new Error("انتهت جلسة الإدارة؛ سجّل الدخول مجدداً.");
+      if (tiers.length !== 4) throw new Error("تعذر تحميل الشرائح الأربع كاملة.");
+      for (const [index, tier] of tiers.entries()) {
+        if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,24})?$/.test(tier.unitPrice.trim()) || !Number.isFinite(Number(tier.unitPrice)) || Number(tier.unitPrice) <= 0 || Number(tier.unitPrice) > 100000000) {
+          throw new Error("تحقق من سعر الماسة في الشريحة رقم " + (index + 1) + ".");
+        }
+      }
+      const token = await user.getIdToken();
+      const response = await fetch(endpoint, { method: "PUT", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ enabled, quantityTiers: tiers }), cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.ok !== true || result?.saved !== true) throw new Error(result?.error || "لم يتم تأكيد حفظ التعديلات.");
+      setNotice("تم حفظ التعديلات ونشرها للعملاء مباشرة.");
+    } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ التعديلات."); }
+    finally { setSaving(false); }
+  }
+  return <section className="page-card">
+    <h3>كتالوج ابن العرب</h3><h4>خدمة يا أهلاً</h4>
+    <p className="muted">السعر المدخل هو سعر الماسة الواحدة داخل كل شريحة.</p>
+    {error && <p className="error" role="alert">{error}</p>}{notice && <p className="notice" role="status">{notice}</p>}
+    {loading ? <p className="muted">جارٍ تحميل إعدادات الخدمة...</p> : <form onSubmit={saveChanges}>
+      <label className="service-actions"><input type="checkbox" checked={enabled} onChange={event => setEnabled(event.target.checked)} /><span>{enabled ? "الخدمة متاحة للعملاء" : "الخدمة متوقفة عن العملاء"}</span></label>
+      <div className="table-wrap"><table><thead><tr><th>الشريحة</th><th>الكمية من</th><th>الكمية إلى</th><th>سعر الماسة الواحدة (TRY)</th></tr></thead>
+      <tbody>{tiers.map((tier, index) => <tr key={tier.minQuantity}><td>{index + 1}</td><td>{tier.minQuantity.toLocaleString("en-US")}</td><td>{tier.maxQuantity.toLocaleString("en-US")}</td>
+      <td><input type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={tier.unitPrice} onChange={event => updateTierPrice(index, event.target.value)} aria-label={"سعر الماسة للشريحة " + (index + 1)} required /></td></tr>)}</tbody></table></div>
+      <p className="muted">حدود الشرائح ثابتة. يطبق السعر على كامل كمية الطلب وفق الشريحة المطابقة مع الحفاظ على الدقة العشرية.</p>
+      <div className="service-actions"><button type="submit" disabled={saving || tiers.length !== 4}>{saving ? "جارٍ حفظ التعديلات..." : "حفظ التعديلات"}</button></div>
+    </form>}
+  </section>;
+}
+
 export default function App() {
   const [theme, setTheme] = useState<"dark" | "light">(() => {
     try { return (localStorage.getItem("ibnalarabstore-theme") as "dark" | "light") || "dark"; }
@@ -565,7 +628,8 @@ export default function App() {
   const [supplierParamValues, setSupplierParamValues] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState("1");
   const [billingAmount, setBillingAmount] = useState("");
-  const [adminTab, setAdminTab] = useState<"home" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "alayhamcellCatalog" | "categories" | "store" | "walletRates" | "maintenance">("home");
+  const [catalogMenuOpen, setCatalogMenuOpen] = useState(false);
+  const [adminTab, setAdminTab] = useState<"home" | "orders" | "deposits" | "users" | "wallets" | "announcements" | "exchange" | "alayhamcellCatalog" | "ibnalarabCatalog" | "categories" | "store" | "walletRates" | "maintenance">("home");
   const [maintenanceStatus, setMaintenanceStatus] = useState<{active:boolean;endsAtMs:number;serverNowMs:number}>({active:false,endsAtMs:0,serverNowMs:Date.now()});
   const [maintenanceChecked,setMaintenanceChecked]=useState(false); const [maintenanceClock,setMaintenanceClock]=useState(Date.now()); const [maintenanceOffsetMs,setMaintenanceOffsetMs]=useState(0);
   const [maintenanceDurationMinutes,setMaintenanceDurationMinutes]=useState("60"); const [maintenanceBusy,setMaintenanceBusy]=useState(false);
@@ -651,6 +715,82 @@ export default function App() {
   });
   const [storeGreeting, setStoreGreeting] = useState("");
   const [istanbulToday, setIstanbulToday] = useState(() => istanbulDayKey());
+
+  const navigationHistoryRef = useRef(false);
+  const lastNavigationSnapshotRef = useRef("");
+  const menuOpenRef = useRef(menuOpen);
+  const catalogMenuOpenRef = useRef(catalogMenuOpen);
+  const notificationOpenRef = useRef(notificationOpen);
+  useEffect(() => { menuOpenRef.current = menuOpen; }, [menuOpen]);
+  useEffect(() => { catalogMenuOpenRef.current = catalogMenuOpen; }, [catalogMenuOpen]);
+  useEffect(() => { notificationOpenRef.current = notificationOpen; }, [notificationOpen]);
+  useEffect(() => {
+    type NavigationSnapshot = {
+      customerPage: typeof customerPage;
+      adminTab: typeof adminTab;
+      activeCategory: string;
+      selected: string;
+      orderModalOpen: boolean;
+    };
+    const capture = (): NavigationSnapshot => ({
+      customerPage, adminTab, activeCategory, selected, orderModalOpen
+    });
+    const serialize = (snapshot: NavigationSnapshot) => JSON.stringify(snapshot);
+    const writeCurrentEntry = (snapshot: NavigationSnapshot, replace = false) => {
+      const state = window.history.state && typeof window.history.state === "object"
+        ? window.history.state : {};
+      const nextState = { ...state, ibnalarabStoreNavigation: snapshot };
+      if (replace) window.history.replaceState(nextState, "", window.location.href);
+      else window.history.pushState(nextState, "", window.location.href);
+    };
+    const initialSnapshot = capture();
+    lastNavigationSnapshotRef.current = serialize(initialSnapshot);
+    writeCurrentEntry(initialSnapshot, true);
+
+    const onPopState = (event: PopStateEvent) => {
+      if (catalogMenuOpenRef.current || menuOpenRef.current || notificationOpenRef.current) {
+        const current = lastNavigationSnapshotRef.current ? JSON.parse(lastNavigationSnapshotRef.current) as NavigationSnapshot : capture();
+        const state = event.state && typeof event.state === "object" ? event.state : {};
+        window.history.pushState({ ...state, ibnalarabStoreNavigation: current }, "", window.location.href);
+        if (catalogMenuOpenRef.current) setCatalogMenuOpen(false);
+        else if (menuOpenRef.current) setMenuOpen(false);
+        else if (notificationOpenRef.current) setNotificationOpen(false);
+        return;
+      }
+      const snapshot = event.state?.ibnalarabStoreNavigation as Partial<NavigationSnapshot> | undefined;
+      if (!snapshot || !["home", "orders", "wallet", "deposit", "account", "about", "favorites"].includes(String(snapshot.customerPage)) ||
+          !["home", "orders", "deposits", "users", "wallets", "announcements", "exchange", "alayhamcellCatalog", "ibnalarabCatalog", "categories", "store", "walletRates", "maintenance"].includes(String(snapshot.adminTab)) ||
+          typeof snapshot.activeCategory !== "string" || typeof snapshot.selected !== "string" ||
+          typeof snapshot.orderModalOpen !== "boolean") return;
+      const next = snapshot as NavigationSnapshot;
+      if (serialize(next) === lastNavigationSnapshotRef.current) return;
+      navigationHistoryRef.current = true;
+      setCustomerPage(next.customerPage);
+      setAdminTab(next.adminTab);
+      setActiveCategory(next.activeCategory);
+      setSelected(next.selected);
+      setOrderModalOpen(next.orderModalOpen);
+    };
+    window.addEventListener("popstate", onPopState);
+
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    const snapshot = { customerPage, adminTab, activeCategory, selected, orderModalOpen };
+    const serialized = JSON.stringify(snapshot);
+    if (navigationHistoryRef.current) {
+      navigationHistoryRef.current = false;
+      lastNavigationSnapshotRef.current = serialized;
+      return;
+    }
+    if (lastNavigationSnapshotRef.current && lastNavigationSnapshotRef.current !== serialized) {
+      const state = window.history.state && typeof window.history.state === "object"
+        ? window.history.state : {};
+      window.history.pushState({ ...state, ibnalarabStoreNavigation: snapshot }, "", window.location.href);
+    }
+    lastNavigationSnapshotRef.current = serialized;
+  }, [customerPage, adminTab, activeCategory, selected, orderModalOpen]);
 
   useEffect(() => {
     const refreshDay = () => setIstanbulToday(istanbulDayKey());
@@ -951,6 +1091,7 @@ export default function App() {
 
     let active = true;
     let loading = false;
+    let reloadAfterCurrent = false;
     let pricedCatalogRevision = "";
     let pricedCatalogStatusSignature = "";
     let pricedServices: Service[] | null = null;
@@ -959,7 +1100,7 @@ export default function App() {
       Number.isFinite(profile?.customMarkupPercent) ||
       Object.values(profile?.customServiceMarkupPercents || {}).some(value => Number.isFinite(value));
     const loadPublicServices = async () => {
-      if (loading) return;
+      if (loading) { reloadAfterCurrent = true; return; }
       loading = true;
       try {
         const response = await fetch((["127.0.0.1", "localhost"].includes(window.location.hostname))
@@ -1028,14 +1169,23 @@ export default function App() {
         }
       } finally {
         loading = false;
+        if (active && reloadAfterCurrent) {
+          reloadAfterCurrent = false;
+          void loadPublicServices();
+        }
       }
     };
 
     void loadPublicServices();
+    const catalogEvents = new EventSource((["127.0.0.1", "localhost"].includes(window.location.hostname)) ? "/__local_api/api/store/services/events" : "https://ibnalarabstore-telegram.onrender.com/api/store/services/events");
+    const onCatalogUpdated = () => { pricedCatalogRevision = ""; pricedCatalogStatusSignature = ""; pricedServices = null; void loadPublicServices(); };
+    catalogEvents.addEventListener("catalog-updated", onCatalogUpdated as EventListener);
     const refreshTimer = window.setInterval(() => { void loadPublicServices(); }, 60_000);
     return () => {
       active = false;
       controller.abort();
+      catalogEvents.removeEventListener("catalog-updated", onCatalogUpdated as EventListener);
+      catalogEvents.close();
       window.clearInterval(refreshTimer);
     };
   }, [user, profile?.role, profile?.customMarkupPercent, JSON.stringify(profile?.customServiceMarkupPercents || {}), JSON.stringify(profile?.customPrices || {}), adminTab, customerPage, maintenanceLocked]);
@@ -2267,7 +2417,12 @@ export default function App() {
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{isAdminDashboard && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
     {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="side-menu-greeting">مرحبا بك يا {[profile?.customerName, profile?.surname].map(value => String(value || "").trim()).filter(Boolean).join(" ") || profile?.displayName || user?.email?.split("@")[0] || "عميلنا"} في متجر ابن العرب ستور | İbnalarabStore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) && !isAdminStorefront ? <>
         <button type="button" className={adminTab === "home" ? "side-menu-item admin-home-menu-item active" : "side-menu-item admin-home-menu-item"} onClick={() => {setAdminTab("home");setMenuOpen(false);}}><span>الصفحة الرئيسية</span><b>⌂</b></button>
-        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"alayhamcellCatalog",label:"كتالوج AlayhamCell",icon:"▤"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسائل مباشرة",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
+        {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسائل مباشرة",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
+        <button type="button" className={catalogMenuOpen || adminTab === "alayhamcellCatalog" || adminTab === "ibnalarabCatalog" ? "side-menu-item active" : "side-menu-item"} aria-expanded={catalogMenuOpen} onClick={() => setCatalogMenuOpen(value => !value)}><span>قسم الكتالوجات</span><b>▤</b></button>
+        {catalogMenuOpen && <div className="side-menu-subitems">
+          <button type="button" className={adminTab === "alayhamcellCatalog" ? "side-menu-item active" : "side-menu-item"} onClick={() => {setAdminTab("alayhamcellCatalog");setMenuOpen(false);}}><span>كتالوج الأيهم سيل</span><b>◇</b></button>
+          <button type="button" className={adminTab === "ibnalarabCatalog" ? "side-menu-item active" : "side-menu-item"} onClick={() => {setAdminTab("ibnalarabCatalog");setMenuOpen(false);}}><span>كتالوج ابن العرب</span><b>◇</b></button>
+        </div>}
         <button type="button" className={adminTab==="maintenance"?"side-menu-item active":"side-menu-item"} onClick={()=>{setAdminTab("maintenance");setMenuOpen(false);}}><span>قسم الصيانة</span><b>🛠️</b></button>
          <button className={adminTab==="store"?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab("store");setCustomerPage("home");setActiveCategory("");setSelected("");setMenuOpen(false);}}><span>دخول إلى المتجر</span><b>🏪</b></button>
       </> : <>
@@ -2317,7 +2472,7 @@ export default function App() {
           <div className={maintenanceStatus.active?"maintenance-admin-status active":"maintenance-admin-status"}><b>{maintenanceStatus.active?"الصيانة مفعّلة":"الصيانة غير مفعّلة حالياً"}</b>{maintenanceStatus.active&&maintenanceStatus.endsAtMs>0&&<strong>{formatMaintenanceCountdown(maintenanceRemainingMs)}</strong>}{maintenanceStatus.active&&maintenanceStatus.endsAtMs<=0&&<small>لم يتم تحديد وقت انتهاء الصيانة.</small>}</div>
           <label>مدة الصيانة بالدقائق<input type="number" min="1" max="10080" step="1" value={maintenanceDurationMinutes} onChange={e=>setMaintenanceDurationMinutes(e.target.value)}/></label>
           <div className="service-actions maintenance-admin-actions"><button type="button" disabled={maintenanceBusy||maintenanceStatus.active} onClick={()=>void updateMaintenance("start")}>تفعيل الصيانة</button><button type="button" className="secondary" disabled={maintenanceBusy||!maintenanceStatus.active} onClick={()=>void updateMaintenance("extend")}>تمديد الوقت</button><button type="button" className="danger" disabled={maintenanceBusy||!maintenanceStatus.active} onClick={()=>void updateMaintenance("stop")}>إيقاف الصيانة الآن</button></div></section>
-      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} globalSearch={globalSearch} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
+      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} globalSearch={globalSearch} /> : profile?.role === "admin" && adminTab === "ibnalarabCatalog" ? <YaahlanCatalogManagement user={user} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>
          <section className="page-card"><p className="muted">أدخل قيمة العملات مقابل دولار أمريكي واحد. مثال توضيحي فقط؛ أدخل أسعارك الفعلية قبل تفعيل التحويلات.</p>
            <form onSubmit={saveExchangeRates}>

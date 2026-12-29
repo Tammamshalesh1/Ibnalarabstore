@@ -43,6 +43,9 @@ object VideoLearningArchive {
         val label = if (rawLabel == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else rawLabel
         if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }
         val rect = Rect()
+        val elementClassName = try { source?.className?.toString().orEmpty() } catch (_: Exception) { "" }
+        val elementClickable = try { source?.isClickable ?: false } catch (_: Exception) { false }
+        val elementEnabled = try { source?.isEnabled ?: false } catch (_: Exception) { false }
         try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
         try { source?.recycle() } catch (_: Exception) { }
         val metrics = context.resources.displayMetrics
@@ -51,6 +54,10 @@ object VideoLearningArchive {
         val action = JSONObject().apply {
             put("label", label)
             put("actionType", "click")
+            put("elementClassName", elementClassName)
+            put("elementClickable", elementClickable)
+            put("elementEnabled", elementEnabled)
+            put("packageName", event.packageName?.toString().orEmpty())
             put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
             put("screenKey", screenSignature(screenMarkers))
             put("screenMarkers", JSONArray(screenMarkers))
@@ -268,8 +275,8 @@ object VideoLearningArchive {
                 "النتيجة غير موثقة؛ يمنع إعادة استخدام هذه الخطوة."
             }
             "${index + 1}. الشاشة قبل: ${source.joinToString("، ").ifBlank { "غير معروفة" }}\n" +
-                "   العنصر: ${action.optString("label", "غير معروف")}\n" +
-                "   الإجراء: ${action.optString("actionType", "غير معروف")}\n" +
+                "   العنصر: ${action.optString("label", "غير معروف")} (${action.optString("elementClassName", "نوع غير معروف")})\n" +
+                "   الإجراء: ${action.optString("actionType", "غير معروف")} — قابل للنقر: ${action.optBoolean("elementClickable", false)}\n" +
                 "   النتيجة: $outcome"
         }.joinToString("\n")
     }

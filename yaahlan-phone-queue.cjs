@@ -30,7 +30,9 @@ function createYaahlanPhoneOrderHandler(deps) {
           return { existing: true, status: existing.status, phoneExecutionStatus: existing.phoneExecutionStatus || "queued" };
         }
         if (req.yaahlanServiceSettings?.enabled === false) {
-          throw new Error("خدمة يا أهلاً متوقفة حالياً من إدارة الكتالوجات.");
+          const error = new Error("خدمة يا أهلاً متوقفة حالياً من إدارة الكتالوجات.");
+          error.statusCode = 409;
+          throw error;
         }
 
         const userRef = db.collection("users").doc(uid);
@@ -181,7 +183,8 @@ function createYaahlanPhoneOrderHandler(deps) {
       const message = String(err.message || "تعذر إنشاء طلب ياأهلان.");
       const validation = /كمية الماسات|User ID|غير مكتملة|غير سليمة|رصيدك|أسعار الصرف|عملة|محفظة|معرّف مرتبط|معرّف الطلب/.test(message);
       console.error("Yaahlan direct phone order failed:", err.code || err.name || "Error", message.slice(0, 180));
-      return res.status(validation ? 400 : 503).json({
+      const statusCode = Number(err.statusCode) || (validation ? 400 : 503);
+      return res.status(statusCode).json({
         ok: false,
         error: message.slice(0, 220)
       });

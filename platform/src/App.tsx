@@ -1060,6 +1060,7 @@ export default function App() {
 
     let active = true;
     let loading = false;
+    let reloadAfterCurrent = false;
     let pricedCatalogRevision = "";
     let pricedCatalogStatusSignature = "";
     let pricedServices: Service[] | null = null;
@@ -1068,7 +1069,7 @@ export default function App() {
       Number.isFinite(profile?.customMarkupPercent) ||
       Object.values(profile?.customServiceMarkupPercents || {}).some(value => Number.isFinite(value));
     const loadPublicServices = async () => {
-      if (loading) return;
+      if (loading) { reloadAfterCurrent = true; return; }
       loading = true;
       try {
         const response = await fetch((["127.0.0.1", "localhost"].includes(window.location.hostname))
@@ -1137,6 +1138,10 @@ export default function App() {
         }
       } finally {
         loading = false;
+        if (active && reloadAfterCurrent) {
+          reloadAfterCurrent = false;
+          void loadPublicServices();
+        }
       }
     };
 

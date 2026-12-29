@@ -1,3 +1,8 @@
+import URL
+import KeyStore
+import MessageDigest
+import PrivateKey
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -80,12 +85,12 @@ val verifyOriginalAppSigning = tasks.register("verifyOriginalAppSigning") {
         val storePasswordChars = requireNotNull(releaseStorePassword).toCharArray()
         val keyPasswordChars = requireNotNull(releaseKeyPassword).toCharArray()
         try {
-            val keyStore = java.security.KeyStore.getInstance("JKS")
+            val keyStore = KeyStore.getInstance("JKS")
             keystore.inputStream().use { keyStore.load(it, storePasswordChars) }
 
             val certificate = keyStore.getCertificate(officialSigningAlias)
                 ?: error("The original signing alias is missing from the keystore.")
-            val actualFingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            val actualFingerprint = MessageDigest.getInstance("SHA-256")
                 .digest(certificate.encoded)
                 .joinToString(":") { "%02X".format(it) }
 
@@ -94,7 +99,7 @@ val verifyOriginalAppSigning = tasks.register("verifyOriginalAppSigning") {
             }
 
             val privateKey = keyStore.getKey(officialSigningAlias, keyPasswordChars)
-            check(privateKey is java.security.PrivateKey) {
+            check(privateKey is PrivateKey) {
                 "APK/AAB packaging blocked. The original private signing key is unavailable or the key password is incorrect."
             }
         } finally {
@@ -166,7 +171,7 @@ val downloadArabicOcrModel = tasks.register("downloadArabicOcrModel") {
     doLast {
         val target = modelFile.get().asFile
         if (target.isFile && target.length() > 1_000_000L) {
-            val existingHash = java.security.MessageDigest.getInstance("SHA-256")
+            val existingHash = MessageDigest.getInstance("SHA-256")
                 .digest(target.readBytes()).joinToString("") { "%02x".format(it) }
             if (existingHash == "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729") return@doLast
             target.delete()
@@ -174,7 +179,7 @@ val downloadArabicOcrModel = tasks.register("downloadArabicOcrModel") {
         target.parentFile.mkdirs()
         val temporary = target.resolveSibling(target.name + ".part")
         try {
-            val connection = java.net.URL(
+            val connection = URL(
                 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata"
             ).openConnection().apply {
                 connectTimeout = 20_000
@@ -187,7 +192,7 @@ val downloadArabicOcrModel = tasks.register("downloadArabicOcrModel") {
             check(temporary.isFile && temporary.length() > 1_000_000L) {
                 "Downloaded Arabic Tesseract model is missing or truncated."
             }
-            val actualHash = java.security.MessageDigest.getInstance("SHA-256")
+            val actualHash = MessageDigest.getInstance("SHA-256")
                 .digest(temporary.readBytes()).joinToString("") { "%02x".format(it) }
             check(actualHash == "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729") {
                 "Arabic Tesseract model SHA-256 verification failed."

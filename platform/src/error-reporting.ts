@@ -17,6 +17,11 @@ export function reportClientError(input: {
   source?: unknown;
   line?: number;
   column?: number;
+  method?: string;
+  httpStatus?: number;
+  durationMs?: number;
+  online?: boolean | null;
+  occurredAt?: string;
 }): void {
   if (!nativeFetch) return;
   const payload = {
@@ -26,7 +31,11 @@ export function reportClientError(input: {
     source: safeText(input.source, 240),
     line: Number.isSafeInteger(input.line) ? input.line : null,
     column: Number.isSafeInteger(input.column) ? input.column : null,
-    occurredAt: new Date().toISOString()
+    method: safeText(input.method, 12),
+    httpStatus: Number.isSafeInteger(input.httpStatus) ? input.httpStatus : null,
+    durationMs: Number.isFinite(input.durationMs) && Number(input.durationMs) >= 0 ? Math.round(Number(input.durationMs)) : null,
+    online: typeof input.online === "boolean" ? input.online : (typeof navigator !== "undefined" ? navigator.onLine : null),
+    occurredAt: input.occurredAt || new Date().toISOString()
   };
   void nativeFetch(DIAGNOSTICS_ENDPOINT, {
     method: "POST",
@@ -41,6 +50,31 @@ let installed = false;
 export function installGlobalErrorReporting(): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
+  let offlineSince: number | null = null;
+
+  window.addEventListener("offline", () => {
+    offlineSince = Date.now();
+    reportClientError({
+      type: "network_offline",
+      message: "انقطع اتصال المتصفح بالشبكة.",
+      occurredAt: new Date(offlineSince).toISOString(),
+      online: false
+    });
+  });
+
+  window.addEventListener("online", () => {
+    const restoredAt = Date.now();
+    if (offlineSince !== null) {
+      reportClientError({
+        type: "network_connection_restored",
+        message: "عاد اتصال المتصفح بالشبكة بعد انقطاع.",
+        occurredAt: new Date(offlineSince).toISOString(),
+        durationMs: restoredAt - offlineSince,
+        online: true
+      });
+      offlineSince = null;
+    }
+  });
 
   window.addEventListener("error", (event) => {
     const target = event.target;
@@ -74,19 +108,30 @@ export function installGlobalErrorReporting(): void {
 
   if (nativeFetch) {
     window.fetch = (async (...args: Parameters<typeof fetch>) => {
-      const input = args[0];
+      const requestInput = args[0];
       let source = "";
+      let method = "GET";
       try {
-        const rawUrl = input instanceof Request ? input.url : String(input);
+        const rawUrl = requestInput instanceof Request ? requestInput.url : String(requestInput);
         source = new URL(rawUrl, window.location.origin).pathname;
-      } catch { source = "unknown"; }
+        method = String(args[1]?.method || (requestInput instanceof Request ? requestInput.method : "GET")).toUpperCase();
+      } catch {
+        source = "unknown";
+      }
+      // The diagnostic delivery request itself must never recursively generate diagnostics.
+      if (source === new URL(DIAGNOSTICS_ENDPOINT).pathname) return nativeFetch(...args);
+
+      const startedAt = Date.now();
       try {
         const response = await nativeFetch(...args);
-        if (response.status >= 500) {
+        if (response.status >= 400) {
           reportClientError({
-            type: "http_server_error",
-            message: "HTTP " + response.status,
-            source
+            type: response.status >= 500 ? "http_server_error" : "http_request_error",
+            message: "HTTP " + response.status + (response.statusText ? " " + response.statusText : ""),
+            source,
+            method,
+            httpStatus: response.status,
+            durationMs: Date.now() - startedAt
           });
         }
         return response;
@@ -95,7 +140,10 @@ export function installGlobalErrorReporting(): void {
           type: "network_request_error",
           message: error instanceof Error ? error.message : error,
           stack: error instanceof Error ? error.stack : "",
-          source
+          source,
+          method,
+          durationMs: Date.now() - startedAt,
+          online: typeof navigator !== "undefined" ? navigator.onLine : null
         });
         throw error;
       }

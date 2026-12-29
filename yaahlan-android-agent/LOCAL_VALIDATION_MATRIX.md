@@ -60,7 +60,7 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 - [ ] Create restricted CircleCI Context `yaahlan-production-signing` and add `YAAHLAN_CI_KEYSTORE_BASE64`, `YAAHLAN_CI_STORE_PASSWORD`, and `YAAHLAN_CI_KEY_PASSWORD`.
 - [ ] Protect `main`; restrict the signing Context to the owner/authorized maintainers and only `main` plus the approved candidate branch.
 - [ ] Approve the protected-main signing gate, run signed APK/AAB build, and verify the official SHA-256 certificate on every artifact.
-- [ ] Download and install the signed APK on Redmi Note 8, verify app update/signature continuity and local learning data preservation.
+- [ ] Configure a private, owner-only APK delivery channel (do not publish signed APK/AAB as artifacts while the repository/project is public), then install the signed APK on Redmi Note 8 and verify update/signature continuity and local learning data preservation.
 - [ ] No real purchase or top-up during CI or device validation.
 
 **Current status:** CircleCI configuration and signing adapter are committed to the candidate branch; no CircleCI project has been connected and no pipeline/build has run yet. All runtime results remain NOT RUN until supported by CircleCI evidence.

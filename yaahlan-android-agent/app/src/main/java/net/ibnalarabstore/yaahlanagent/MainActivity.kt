@@ -266,7 +266,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildLearningPage() {
-        pageIntro("يعتمد الوكيل على فهم الواجهة وقراءة النصوص والتعلّم المحلي لتحسين التنقل. لا تحذف بيانات التعلّم عند تحديث التطبيق.")
+        pageIntro("فهم واجهة ياهلا والتعلّم من النقرات يتمان محلياً على الهاتف؛ لا تُرسل صور الشاشة أو نصوصها إلى خدمة ذكاء سحابية. تُحفظ المعرفة المتراكمة ولا تُحذف عند تحديث التطبيق.")
         screenSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
         learningSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
         ocrSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
@@ -277,7 +277,7 @@ class MainActivity : Activity() {
         pageContainer.addView(learningSummary)
         pageButton("تعليم أو تصحيح الواجهة الحالية") { showUiLearningChoices() }
         pageSection("التعلّم من فيديو الشاشة")
-        pageInfo("سجّل خطواتك داخل تطبيق Yaahlan، ثم أوقف التسجيل وأرسل الفيديو للتحليل المحلي. تُحفظ كل جلسة منفصلة، وتُكتشف النسخ المكررة ببصمة الملف، ولا تُستبدل أي معرفة سابقة.")
+        pageInfo("سجّل مسار التنقل داخل تطبيق Yaahlan في تسجيلين مستقلين على الأقل، ثم أوقف كل تسجيل وحلّله محلياً. يحفظ الوكيل علامة الشاشة والزر الذي نقرته. لا يعيد استخدام خطوة متعلّمة إلا إذا تطابق توقيع الشاشة واتفق تسجيلان مستقلان على الهدف نفسه؛ ويُستخدم موضع النقر فقط إذا اتفقت إحداثيات التسجيلين، وإلا يفضّل اسم الزر عبر إمكانية الوصول. التعلّم لا يعيد تشغيل أزرار تحويل أو تأكيد أو شراء؛ تنفيذ الشحن يبقى محكوماً بالتحقق الصريح من الطلب والرصيد والنتيجة. الفيديوهات المستوردة بلا بيانات نقر لا تُعامل كمسار تنفيذ.")
         pageButton("بدء تسجيل شاشة الهاتف") { requestTrainingScreenRecording() }
         trainingRecordingStatus = trainingStatusView("لم يبدأ التسجيل بعد.")
         pageContainer.addView(trainingRecordingStatus)

@@ -7,35 +7,72 @@ import org.junit.Test
 
 class LearnedNavigationPolicyTest {
     private val screen = "screen-home"
+    private val profile = "screen-profile"
+
+    private fun observation(
+        recording: String,
+        label: String = "أنا",
+        result: String = profile,
+        verified: Boolean = true,
+        left: Double? = .10,
+        top: Double? = .10,
+        right: Double? = .20,
+        bottom: Double? = .20
+    ) = LearnedNavigationObservation(
+        recordingId = recording,
+        screenKey = screen,
+        targetLabel = label,
+        resultScreenKey = result,
+        resultVerified = verified,
+        left = left, top = top, right = right, bottom = bottom
+    )
 
     @Test
     fun requiresTwoIndependentTrainingRecordings() {
-        val oneRecording = listOf(
-            LearnedNavigationObservation("video-1", screen, "أنا", .10, .10, .20, .20)
-        )
-        assertNull(LearnedNavigationPolicy.choose(screen, setOf("أنا"), oneRecording))
+        assertNull(LearnedNavigationPolicy.choose(
+            screen, setOf("أنا"), listOf(observation("video-1"))
+        ))
     }
 
     @Test
-    fun selectsOnlyTargetConfirmedByIndependentRecordings() {
+    fun selectsTransitionOnlyWhenIndependentRecordingsAgreeOnResult() {
         val observations = listOf(
-            LearnedNavigationObservation("video-1", screen, "أنا", .10, .10, .20, .20),
-            LearnedNavigationObservation("video-2", screen, "أنا", .11, .10, .21, .20)
+            observation("video-1", left = .10),
+            observation("video-2", left = .11, right = .21)
         )
         val result = LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations)
         assertNotNull(result)
         assertEquals("أنا", result!!.label)
         assertEquals(2, result.supportingRecordings)
+        assertEquals(profile, result.expectedResultScreenKey)
         assertNotNull(result.bounds)
     }
 
     @Test
-    fun refusesAmbiguousTargetsForTheSameScreen() {
+    fun refusesActionsWithoutVerifiedResultScreen() {
         val observations = listOf(
-            LearnedNavigationObservation("video-1", screen, "أنا"),
-            LearnedNavigationObservation("video-2", screen, "أنا"),
-            LearnedNavigationObservation("video-3", screen, "المساعد"),
-            LearnedNavigationObservation("video-4", screen, "المساعد")
+            observation("video-1", verified = false),
+            observation("video-2", verified = false)
+        )
+        assertNull(LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations))
+    }
+
+    @Test
+    fun refusesConflictingResultScreensAcrossRecordings() {
+        val observations = listOf(
+            observation("video-1", result = "screen-profile"),
+            observation("video-2", result = "screen-wallet")
+        )
+        assertNull(LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations))
+    }
+
+    @Test
+    fun refusesAmbiguousTargetsForTheSameSourceScreen() {
+        val observations = listOf(
+            observation("video-1", "أنا"),
+            observation("video-2", "أنا"),
+            observation("video-3", "المساعد"),
+            observation("video-4", "المساعد")
         )
         assertNull(LearnedNavigationPolicy.choose(screen, setOf("أنا", "المساعد"), observations))
     }
@@ -43,10 +80,10 @@ class LearnedNavigationPolicyTest {
     @Test
     fun refusesUnsafeAndUnapprovedActions() {
         val observations = listOf(
-            LearnedNavigationObservation("video-1", screen, "تحويل"),
-            LearnedNavigationObservation("video-2", screen, "تحويل"),
-            LearnedNavigationObservation("video-3", screen, "شراء"),
-            LearnedNavigationObservation("video-4", screen, "شراء")
+            observation("video-1", "تحويل"),
+            observation("video-2", "تحويل"),
+            observation("video-3", "شراء"),
+            observation("video-4", "شراء")
         )
         assertNull(LearnedNavigationPolicy.choose(screen, setOf("تحويل", "شراء"), observations))
     }
@@ -54,8 +91,8 @@ class LearnedNavigationPolicyTest {
     @Test
     fun keepsLabelLearningWhenCoordinatesDisagree() {
         val observations = listOf(
-            LearnedNavigationObservation("video-1", screen, "أنا", .10, .10, .20, .20),
-            LearnedNavigationObservation("video-2", screen, "أنا", .65, .70, .75, .80)
+            observation("video-1", left = .10),
+            observation("video-2", left = .65, top = .70, right = .75, bottom = .80)
         )
         val result = LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations)
         assertNotNull(result)
@@ -66,8 +103,8 @@ class LearnedNavigationPolicyTest {
     @Test
     fun requiresExactCurrentScreenSignature() {
         val observations = listOf(
-            LearnedNavigationObservation("video-1", "different-screen", "أنا"),
-            LearnedNavigationObservation("video-2", "different-screen", "أنا")
+            observation("video-1").copy(screenKey = "different-screen"),
+            observation("video-2").copy(screenKey = "different-screen")
         )
         assertNull(LearnedNavigationPolicy.choose(screen, setOf("أنا"), observations))
     }

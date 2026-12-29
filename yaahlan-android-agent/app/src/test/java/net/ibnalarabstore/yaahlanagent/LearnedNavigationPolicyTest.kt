@@ -80,6 +80,13 @@ class LearnedNavigationPolicyTest {
         ))
     }
 
+    @Test fun rejectsDisabledElements() {
+        assertNull(choose(
+            observation("video-1").copy(elementEnabled = false),
+            observation("video-2").copy(elementEnabled = false)
+        ))
+    }
+
     @Test fun rejectsUnexpectedActionTypeAndUnsafeFallback() {
         assertNull(choose(observation("video-1").copy(actionType = "submit"), observation("video-2").copy(actionType = "submit")))
         assertNull(choose(observation("video-1").copy(safeFallback = "retry-transfer"), observation("video-2").copy(safeFallback = "retry-transfer")))

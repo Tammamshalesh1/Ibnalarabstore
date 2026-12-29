@@ -280,6 +280,7 @@ object PhoneOrderExecutionCoordinator {
                     LearnedNavigationPolicy.signature(currentMarkers) != LearnedNavigationPolicy.signature(learnedScreenMarkers) ||
                     YaahlanAccessibilityService.latestLayoutFingerprint != learnedLayoutKey
                 ) {
+                    trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, false) }
                     onProgress("تغيرت الواجهة قبل تنفيذ المهارة المتعلّمة أو أصبحت قراءتها قديمة؛ ألغيت المهارة دون أي نقرة.")
                     return null
                 }
@@ -302,11 +303,13 @@ object PhoneOrderExecutionCoordinator {
                 if (currentMarkers != learnedScreenMarkers || markerAge !in 0..1_500L ||
                     YaahlanAccessibilityService.latestLayoutFingerprint != learnedLayoutKey
                 ) {
+                    trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, false) }
                     onProgress("تغيّرت الشاشة أو أصبحت قراءة العلامات قديمة؛ ألغيت الإحداثيات المتعلّمة وأوقفت هذه الخطوة.")
                     return null
                 }
                 val learnedClick = onMain { YaahlanUiBridge.clickNormalizedBounds(it, learnedBounds) }
                 if (!learnedClick) {
+                    trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, false) }
                     onProgress("فشل استخدام موضع «$label» الذي تعلّمه الوكيل؛ أوقفت التنقل دون تجربة إحداثيات بديلة.")
                     return null
                 }
@@ -380,9 +383,11 @@ object PhoneOrderExecutionCoordinator {
                     actualResultKey != usableLearnedTarget.expectedResultScreenKey ||
                     actualResultLayoutKey != usableLearnedTarget.expectedResultLayoutKey
                 ) {
+                    trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, false) }
                     onProgress("لم تطابق الشاشة الناتجة النتيجة الموثقة لهذه المهارة؛ أوقفت المسار ولم أجرّب أي نقرة متعلّمة أخرى.")
                     return null
                 }
+                trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, true) }
                 onProgress("تم التحقق من تطابق الشاشة الناتجة مع نتيجة المهارة المحفوظة.")
             }
             snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("سبب التوقف بعد «$label»: تعذر التحقق من الشاشة بعد معالجة شاشة البداية."); return null }

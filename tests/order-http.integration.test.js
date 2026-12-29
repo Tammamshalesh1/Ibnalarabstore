@@ -8,6 +8,7 @@ const admin = require("firebase-admin");
 const { stableServiceId } = require("../approved-catalog");
 const { SERVICE_ID: yaahlanServiceId } = require("../yaahlan-direct-service.cjs");
 const phoneAgentToken = "emulator-yaahlan-phone-agent-token-with-32-plus-characters";
+const STORE_OWNER_ADMIN_UID = "MSch8kbQtcbJd8bZwZUyMqIahcs2";
 
 const serviceIds = {
   main: stableServiceId("emulator-only-product"),
@@ -31,19 +32,28 @@ let testDb;
 let testApp;
 let serverOutput = "";
 
-async function createAuthToken() {
+async function createAuthToken(fixedUid) {
+  let endpoint = "accounts:signUp";
+  let body = { returnSecureToken: true };
+  if (fixedUid) {
+    const auth = admin.auth(testApp);
+    await auth.createUser({ uid: fixedUid, email: fixedUid + "@emulator.invalid", password: "EmulatorPass123!" });
+    body = { token: await auth.createCustomToken(fixedUid), returnSecureToken: true };
+    endpoint = "accounts:signInWithCustomToken";
+  }
   const response = await fetch(
-    "http://" + authHost + "/identitytoolkit.googleapis.com/v1/accounts:signUp?key=emulator-test-key",
+    "http://" + authHost + "/identitytoolkit.googleapis.com/v1/" + endpoint + "?key=emulator-test-key",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ returnSecureToken: true })
+      body: JSON.stringify(body)
     }
   );
   const payload = await response.json();
-  assert.equal(response.ok, true, "Auth Emulator anonymous sign-up failed: " + JSON.stringify(payload));
-  assert.ok(payload.localId && payload.idToken, "Auth Emulator did not return a user and ID token.");
-  return { uid: payload.localId, idToken: payload.idToken };
+  assert.equal(response.ok, true, "Auth Emulator token exchange failed: " + JSON.stringify(payload));
+  const uid = payload.localId || fixedUid;
+  assert.ok(uid && payload.idToken, "Auth Emulator did not return a user and ID token.");
+  return { uid, idToken: payload.idToken };
 }
 
 async function seedCustomer(user, balance) {
@@ -174,15 +184,27 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     });
     assert.equal(customerAdminRead.status, 403, "Customers must not read private Yaahlan catalog settings.");
 
-    const adminUser = await createAuthToken();
+    const adminUser = await createAuthToken(STORE_OWNER_ADMIN_UID);
     await testDb.collection("users").doc(adminUser.uid).set({
       uid: adminUser.uid,
       email: adminUser.uid + "@emulator.invalid",
-      displayName: "Emulator administrator",
+      displayName: "Emulator store owner",
+      role: "admin",
+      disabled: false
+    });
+    const otherAdmin = await createAuthToken();
+    await testDb.collection("users").doc(otherAdmin.uid).set({
+      uid: otherAdmin.uid,
+      email: otherAdmin.uid + "@emulator.invalid",
+      displayName: "Non-owner emulator administrator",
       role: "admin",
       disabled: false
     });
     const adminHeaders = { Authorization: "Bearer " + adminUser.idToken };
+    const otherAdminRead = await fetch(baseUrl + "/api/admin/ibnalarab-catalog/yaahlan", {
+      headers: { Authorization: "Bearer " + otherAdmin.idToken }
+    });
+    assert.equal(otherAdminRead.status, 403, "A non-owner account with admin role must not read Yaahlan settings.");
     const initialSettingsResponse = await fetch(baseUrl + "/api/admin/ibnalarab-catalog/yaahlan", {
       headers: adminHeaders
     });

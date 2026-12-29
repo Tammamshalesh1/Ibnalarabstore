@@ -63,6 +63,8 @@ header{position:relative}
 .store-brand-title{margin:0;font-size:clamp(15px,2.4vw,23px);font-weight:900;line-height:1.4;letter-spacing:.1px;overflow-wrap:anywhere;background:linear-gradient(100deg,#7af0e2 0%,#35c4e8 48%,#9aa7ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 .menu-close{background:transparent;color:#cbd4d6;font-size:28px;padding:2px 8px}
 .side-menu-item{display:flex;align-items:center;justify-content:space-between;text-align:right;width:100%;padding:15px 16px;background:transparent;color:#f3f6f6;border-radius:12px;font-size:17px}
+.side-menu-subitems{display:flex;flex-direction:column;gap:4px;margin:0 10px 8px 0;padding-inline-start:10px;border-inline-start:2px solid #3b7d87}
+.side-menu-subitems .side-menu-item{padding:11px 14px;font-size:15px;border-radius:9px}
 .side-menu-item b{color:#43c4dc;font-size:21px}
 .side-menu-item.active{background:#465054}
 .side-menu-item.admin-home-menu-item{margin:2px 0 12px;padding:16px;border:1px solid #36bfd5;background:linear-gradient(105deg,#123b4b,#185d78 58%,#344f82);color:#f4ffff;font-weight:900;box-shadow:0 5px 16px #087fe82b}

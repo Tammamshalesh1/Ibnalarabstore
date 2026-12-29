@@ -75,13 +75,13 @@ if [[ -z "$APKSIGNER" || ! -x "$APKSIGNER" ]]; then
 fi
 
 printf '\n[1/4] Verify original signing identity and private key...\n'
-./gradlew --no-daemon :app:verifyOriginalAppSigning
+gradle --no-daemon :app:verifyOriginalAppSigning
 
 printf '\n[2/4] Run unit tests...\n'
-./gradlew --no-daemon :app:testDebugUnitTest
+gradle --no-daemon :app:testDebugUnitTest
 
 printf '\n[3/4] Build signed Debug APK, Release APK and Release AAB...\n'
-./gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:bundleRelease
+gradle --no-daemon :app:assembleDebug :app:assembleRelease :app:bundleRelease
 
 verify_apk() {
   local apk="$1"

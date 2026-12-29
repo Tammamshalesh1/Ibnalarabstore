@@ -1,7 +1,7 @@
-import URL
-import KeyStore
-import MessageDigest
-import PrivateKey
+import java.net.URL
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.PrivateKey
 
 plugins {
     id("com.android.application")

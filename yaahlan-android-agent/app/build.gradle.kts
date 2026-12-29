@@ -95,6 +95,7 @@ android.sourceSets.getByName("main").assets.srcDir(generatedArabicAssets)
 val downloadArabicOcrModel = tasks.register("downloadArabicOcrModel") {
     val modelFile = generatedArabicAssets.map { it.file("tessdata/ara.traineddata") }
     outputs.file(modelFile)
+    outputs.upToDateWhen { false }
     doLast {
         val target = modelFile.get().asFile
         if (target.isFile && target.length() > 1_000_000L) {

@@ -21,9 +21,13 @@ internal object ArabicUiText {
             .toList()
         return allowlist.filter { marker ->
             val normalizedMarker = normalize(marker)
-            normalizedMarker.isNotEmpty() && lines.any { line ->
-                line == normalizedMarker || line.startsWith(normalizedMarker) ||
-                    line.endsWith(normalizedMarker)
+            val aliases = if (marker == "المحفظة") {
+                setOf(normalizedMarker, normalize("محفظتي"))
+            } else setOf(normalizedMarker)
+            aliases.any { alias ->
+                alias.isNotEmpty() && lines.any { line ->
+                    line == alias || line.startsWith(alias) || line.endsWith(alias)
+                }
             }
         }.distinct()
     }

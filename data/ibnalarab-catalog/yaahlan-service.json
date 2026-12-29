@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "serviceId": "yaahlan_diamonds_direct_v1",
+  "enabled": true,
+  "quantityTiers": [
+    {
+      "minQuantity": 1000,
+      "maxQuantity": 25999,
+      "unitPrice": "0.105"
+    },
+    {
+      "minQuantity": 26000,
+      "maxQuantity": 51999,
+      "unitPrice": "0.100961538461538461"
+    },
+    {
+      "minQuantity": 52000,
+      "maxQuantity": 267499,
+      "unitPrice": "0.098130841121495327"
+    },
+    {
+      "minQuantity": 267500,
+      "maxQuantity": 10000000,
+      "unitPrice": "0.097222222222222222"
+    }
+  ],
+  "updatedAt": "2026-12-29T02:05:25.621Z"
+}

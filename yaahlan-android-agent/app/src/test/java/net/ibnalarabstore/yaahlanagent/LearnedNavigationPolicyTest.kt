@@ -54,6 +54,17 @@ class LearnedNavigationPolicyTest {
         assertNotNull(result.bounds)
     }
 
+    @Test fun carriesSuccessFailureAndLastVerificationCounters() {
+        val result = choose(
+            observation("video-1").copy(successCount = 2, failureCount = 1, lastVerifiedAt = 100L),
+            observation("video-2").copy(successCount = 5, failureCount = 3, lastVerifiedAt = 200L)
+        )
+        assertNotNull(result)
+        assertEquals(5, result!!.successCount)
+        assertEquals(3, result.failureCount)
+        assertEquals(200L, result.lastVerifiedAt)
+    }
+
     @Test fun refusesUnverifiedOrConflictingResults() {
         assertNull(choose(observation("video-1", verified = false), observation("video-2", verified = false)))
         assertNull(choose(observation("video-1"), observation("video-2", result = "screen-wallet")))

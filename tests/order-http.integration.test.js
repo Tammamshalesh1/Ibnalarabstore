@@ -446,17 +446,17 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
       customPrices: { [yaahlanServiceId]: 1 }
     });
     const yaahlanCatalog = await (await fetch(baseUrl + "/api/store/services")).json();
-    const publicYaahlan = yaahlanCatalog.data.find(item => item.id === yaahlanServiceId);
-    assert.ok(publicYaahlan, "the direct Yaahlan service must appear in its own storefront category");
-    assert.equal(publicYaahlan.name, "ياأهلان");
-    assert.equal(publicYaahlan.storeCategory, "ياأهلان");
-    assert.equal(publicYaahlan.provider, "yaahlan_phone");
-    assert.equal(publicYaahlan.price, 0.105);
-    assert.equal(publicYaahlan.packageQuantity, 1);
-    assert.equal(publicYaahlan.minQuantity, 1000);
-    assert.equal(publicYaahlan.maxQuantity, 10000000);
-    assert.equal("internalName" in publicYaahlan, false);
-    assert.equal("supplierProductId" in publicYaahlan, false);
+    const publicYaahlanService = yaahlanCatalog.data.find(item => item.id === yaahlanServiceId);
+    assert.ok(publicYaahlanService, "the direct Yaahlan service must appear in its own storefront category");
+    assert.equal(publicYaahlanService.name, "ياأهلان");
+    assert.equal(publicYaahlanService.storeCategory, "ياأهلان");
+    assert.equal(publicYaahlanService.provider, "yaahlan_phone");
+    assert.equal(publicYaahlanService.price, 0.105);
+    assert.equal(publicYaahlanService.packageQuantity, 1);
+    assert.equal(publicYaahlanService.minQuantity, 1000);
+    assert.equal(publicYaahlanService.maxQuantity, 10000000);
+    assert.equal("internalName" in publicYaahlanService, false);
+    assert.equal("supplierProductId" in publicYaahlanService, false);
 
     const yaahlanRequestId = randomUUID();
     const yaahlanResponse = await postOrder(yaahlanCustomer, {

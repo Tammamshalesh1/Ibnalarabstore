@@ -47,7 +47,8 @@ object VideoLearningArchive {
         try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
         try { source?.recycle() } catch (_: Exception) { }
         val metrics = context.resources.displayMetrics
-        val screenMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+        val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+        val screenMarkers = if (markerAge in 0..2_000L) YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted() else emptyList()
         val action = JSONObject().apply {
             put("label", label)
             put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
@@ -327,14 +328,12 @@ object VideoLearningArchive {
                             retriever.release()
                         }
                         val actions = item.optJSONArray("recordedActions") ?: JSONArray()
-                        val actionLabels = (0 until actions.length())
-                            .mapNotNull { actions.optJSONObject(it)?.optString("label")?.takeIf(String::isNotBlank) }
-                        if (actionLabels.isNotEmpty() && LocalUiLearningStore.observe(context, actionLabels, allowRapidUpdates = true, fromVideo = true)) {
-                            learned++
-                        }
+                        val hasRecordedActions = actions.length() > 0
+                        // Click sequences are stored separately and consumed by
+                        // LearnedNavigationPolicy; they must not be misclassified as one screen.
                         require(sampled > 0) { "لم يمكن استخراج أي إطار من الفيديو" }
                         updateRecord(context, id, "analyzed", sampled, learned,
-                            if (learned == 0 && actionLabels.isEmpty()) "لم تُكتشف تسميات واجهة مسموح بها" else "")
+                            if (learned == 0 && !hasRecordedActions) "لم تُكتشف تسميات واجهة مسموح بها" else "")
                         completed++
                     } catch (e: Exception) {
                         updateRecord(context, id, "error", sampled, learned, e.message ?: e.javaClass.simpleName)

@@ -747,25 +747,42 @@ export default function App() {
     };
     const initialSnapshot = capture();
     lastNavigationSnapshotRef.current = serialize(initialSnapshot);
+    // Keep a same-document safety entry behind the initial screen. This prevents
+    // Android/browser Back from leaving the app while the user is still at its root.
     writeCurrentEntry(initialSnapshot, true);
+    writeCurrentEntry(initialSnapshot);
 
     const onPopState = (event: PopStateEvent) => {
+      const current = lastNavigationSnapshotRef.current
+        ? JSON.parse(lastNavigationSnapshotRef.current) as NavigationSnapshot
+        : capture();
       if (catalogMenuOpenRef.current || menuOpenRef.current || notificationOpenRef.current) {
-        const current = lastNavigationSnapshotRef.current ? JSON.parse(lastNavigationSnapshotRef.current) as NavigationSnapshot : capture();
-        const state = event.state && typeof event.state === "object" ? event.state : {};
-        window.history.pushState({ ...state, ibnalarabStoreNavigation: current }, "", window.location.href);
+        writeCurrentEntry(current);
         if (catalogMenuOpenRef.current) setCatalogMenuOpen(false);
         else if (menuOpenRef.current) setMenuOpen(false);
         else if (notificationOpenRef.current) setNotificationOpen(false);
         return;
       }
-      const snapshot = event.state?.ibnalarabStoreNavigation as Partial<NavigationSnapshot> | undefined;
-      if (!snapshot || !["home", "orders", "wallet", "deposit", "account", "about", "favorites"].includes(String(snapshot.customerPage)) ||
-          !["home", "orders", "deposits", "users", "wallets", "announcements", "exchange", "alayhamcellCatalog", "ibnalarabCatalog", "categories", "store", "walletRates", "maintenance"].includes(String(snapshot.adminTab)) ||
-          typeof snapshot.activeCategory !== "string" || typeof snapshot.selected !== "string" ||
-          typeof snapshot.orderModalOpen !== "boolean") return;
+      const state = event.state && typeof event.state === "object" ? event.state : {};
+      const snapshot = (state as { ibnalarabStoreNavigation?: Partial<NavigationSnapshot> }).ibnalarabStoreNavigation;
+      const validSnapshot = !!snapshot &&
+        ["home", "orders", "wallet", "deposit", "account", "about", "favorites"].includes(String(snapshot.customerPage)) &&
+        ["home", "orders", "deposits", "users", "wallets", "announcements", "exchange", "alayhamcellCatalog", "ibnalarabCatalog", "categories", "store", "walletRates", "maintenance"].includes(String(snapshot.adminTab)) &&
+        typeof snapshot.activeCategory === "string" && typeof snapshot.selected === "string" &&
+        typeof snapshot.orderModalOpen === "boolean";
+      // Missing/foreign history state must never fall through to browser navigation.
+      // Re-arm the current app state instead of allowing an accidental app exit.
+      if (!validSnapshot) {
+        writeCurrentEntry(current);
+        return;
+      }
       const next = snapshot as NavigationSnapshot;
-      if (serialize(next) === lastNavigationSnapshotRef.current) return;
+      // At the app root, the safety entry can point to the same screen. Re-arm it
+      // so repeated Android Back presses cannot escape the storefront accidentally.
+      if (serialize(next) === lastNavigationSnapshotRef.current) {
+        writeCurrentEntry(current);
+        return;
+      }
       navigationHistoryRef.current = true;
       setCustomerPage(next.customerPage);
       setAdminTab(next.adminTab);

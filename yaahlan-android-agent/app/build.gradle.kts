@@ -67,6 +67,19 @@ android {
 // key and the certificate fingerprint before Gradle is allowed to package.
 val verifyOriginalAppSigning = tasks.register("verifyOriginalAppSigning") {
     doLast {
+        // Gradle may include packaging-related variant tasks in the dependency graph
+        // of lint/unit-test runs. Enforce the production key only when the user
+        // explicitly requested an installable APK/AAB or the aggregate build.
+        val requestedPackagingTask = gradle.startParameter.taskNames.any { requested ->
+            requested.substringAfterLast(':') in setOf(
+                "assembleDebug", "assembleRelease", "bundleDebug", "bundleRelease", "build"
+            )
+        }
+        if (!requestedPackagingTask) {
+            logger.lifecycle("Skipping production signing verification: no APK/AAB packaging task was requested.")
+            return@doLast
+        }
+
         val missing = buildList {
             if (releaseStoreFile.isNullOrBlank()) add("YAAHLAN_PRODUCTION_KEYSTORE")
             if (releaseStorePassword.isNullOrBlank()) add("YAAHLAN_PRODUCTION_STORE_PASSWORD")

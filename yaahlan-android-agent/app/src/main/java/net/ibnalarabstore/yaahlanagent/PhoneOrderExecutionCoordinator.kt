@@ -498,9 +498,8 @@ object PhoneOrderExecutionCoordinator {
             normalizeProofText(order.diamonds.toString()) in values
     }
 
-    private fun normalizeDigits(value: String): String = value.map { c ->
-        if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
-    }.joinToString("").replace(",", "").replace("٬", "").replace(" ", "")
+    private fun normalizeDigits(value: String): String =
+        ArabicUiText.normalizeDigits(value).replace(",", "").replace("٬", "").replace(" ", "")
 
     private fun normalizeProofText(value: String): String =
         normalizeDigits(value).lowercase().filter { it.isLetterOrDigit() }

@@ -47,11 +47,18 @@ object VideoLearningArchive {
         try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
         try { source?.recycle() } catch (_: Exception) { }
         val metrics = context.resources.displayMetrics
+        val screenMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
         val action = JSONObject().apply {
             put("label", label)
             put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
-            put("x", if (metrics.widthPixels > 0) rect.centerX().toDouble() / metrics.widthPixels else -1.0)
-            put("y", if (metrics.heightPixels > 0) rect.centerY().toDouble() / metrics.heightPixels else -1.0)
+            put("screenKey", screenSignature(screenMarkers))
+            put("screenMarkers", JSONArray(screenMarkers))
+            put("x", if (metrics.widthPixels > 0 && !rect.isEmpty) rect.centerX().toDouble() / metrics.widthPixels else -1.0)
+            put("y", if (metrics.heightPixels > 0 && !rect.isEmpty) rect.centerY().toDouble() / metrics.heightPixels else -1.0)
+            put("left", if (metrics.widthPixels > 0 && !rect.isEmpty) rect.left.toDouble() / metrics.widthPixels else -1.0)
+            put("top", if (metrics.heightPixels > 0 && !rect.isEmpty) rect.top.toDouble() / metrics.heightPixels else -1.0)
+            put("right", if (metrics.widthPixels > 0 && !rect.isEmpty) rect.right.toDouble() / metrics.widthPixels else -1.0)
+            put("bottom", if (metrics.heightPixels > 0 && !rect.isEmpty) rect.bottom.toDouble() / metrics.heightPixels else -1.0)
         }
         synchronized(lock) {
             val key = "actions_$session"
@@ -59,6 +66,55 @@ object VideoLearningArchive {
             if (actions.length() == 0 || actions.getJSONObject(actions.length() - 1).optString("label") != label) actions.put(action)
             prefs.edit().putString(key, actions.toString()).apply()
         }
+    }
+
+    /**
+     * Returns a learned next navigation action only when two independent, analyzed
+     * recordings agree for the exact current screen signature. Coordinates are optional:
+     * label-based Accessibility clicks remain preferred whenever the label is visible.
+     */
+    fun findLearnedNavigationTarget(
+        context: Context,
+        currentMarkers: List<String>,
+        allowedTargets: Set<String>
+    ): LearnedNavigationDecision? {
+        val markers = currentMarkers.distinct().sorted()
+        if (markers.size < 2) return null
+        val key = screenSignature(markers)
+        val records = JSONArray(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_RECORDS, "[]") ?: "[]"
+        )
+        val observations = mutableListOf<LearnedNavigationObservation>()
+        for (index in 0 until records.length()) {
+            val record = records.optJSONObject(index) ?: continue
+            if (record.optString("status") != "analyzed") continue
+            val recordId = record.optString("id")
+            if (recordId.isBlank()) continue
+            val actions = record.optJSONArray("recordedActions") ?: continue
+            for (actionIndex in 0 until actions.length()) {
+                val action = actions.optJSONObject(actionIndex) ?: continue
+                val label = action.optString("label")
+                if (action.optString("screenKey") != key) continue
+                observations += LearnedNavigationObservation(
+                    recordingId = recordId,
+                    screenKey = key,
+                    targetLabel = label,
+                    left = action.optDouble("left", Double.NaN).takeIf(Double::isFinite),
+                    top = action.optDouble("top", Double.NaN).takeIf(Double::isFinite),
+                    right = action.optDouble("right", Double.NaN).takeIf(Double::isFinite),
+                    bottom = action.optDouble("bottom", Double::NaN).takeIf(Double::isFinite)
+                )
+            }
+        }
+        return LearnedNavigationPolicy.choose(key, allowedTargets, observations)
+    }
+
+    private fun screenSignature(markers: List<String>): String {
+        if (markers.isEmpty()) return ""
+        val bytes = MessageDigest.getInstance("SHA-256")
+            .digest(markers.joinToString("|").toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
     }
 
     fun registerRecordedFile(context: Context, file: File): String = register(context, file)

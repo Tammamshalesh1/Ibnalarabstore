@@ -11,7 +11,7 @@ function contains(source, value, label) {
 
 contains(app, 'id:"walletRates"', "admin menu item");
 contains(app, 'adminTab === "walletRates"', "wallet rates screen route");
-contains(app, '["admin", "Admin"].includes(String(profile?.role || ""))', "both admin role spellings");
+contains(app, "STORE_OWNER_ADMIN_UID", "owner-only admin identity");
 for (const field of ["walletRateUsdFrom", "walletRateUsdTo", "walletRateSypFrom", "walletRateSypTo"]) {
   contains(app, field, field + " controlled input");
 }
@@ -28,7 +28,7 @@ contains(app, "setNotice(", "save and review confirmation");
 assert.doesNotMatch(app, /httpsCallable|firebase\/functions/, "frontend must not call Cloud Functions");
 assert.doesNotMatch(firebase, /getFunctions|export const functions/, "Firebase client must not initialize Functions");
 contains(server, "verifyIdToken(match[1])", "server verifies Firebase ID token");
-contains(server, '["admin", "Admin"].includes(String(profile.get("role") || ""))', "server checks admin role");
+contains(server, "decoded.uid !== STORE_OWNER_ADMIN_UID", "server checks owner UID before admin operations");
 contains(server, "admin.firestore.FieldValue.serverTimestamp()", "server audit timestamp");
 contains(server, "updatedBy: adminUid", "server audit user");
 contains(server, "reviewWalletDeposit({", "server routes approval through transactional settlement");

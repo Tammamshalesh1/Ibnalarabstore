@@ -109,7 +109,6 @@ val generatePrivateOwnerDetails = tasks.register("generatePrivateOwnerDetails") 
             project.providers.environmentVariable(key).orNull?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
         fun xmlEscape(value: String): String = value
             .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            .replace("\\", "\\\\").replace("\"", "\\\"").replace("'", "\\'")
         val ownerName = privateValue("YAAHLAN_OWNER_NAME", "غير مضمّن في نسخة المصدر العامة")
         val ownerEmail = privateValue("YAAHLAN_OWNER_EMAIL", "غير مضمّن في نسخة المصدر العامة")
         val ownerPhone = privateValue("YAAHLAN_OWNER_PHONE", "غير مضمّن في نسخة المصدر العامة")

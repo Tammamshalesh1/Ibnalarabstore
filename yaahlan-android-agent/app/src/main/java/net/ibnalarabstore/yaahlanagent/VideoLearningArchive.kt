@@ -101,10 +101,10 @@ object VideoLearningArchive {
                     recordingId = recordId,
                     screenKey = key,
                     targetLabel = label,
-                    left = action.optDouble("left", Double.NaN).takeIf(Double::isFinite),
-                    top = action.optDouble("top", Double.NaN).takeIf(Double::isFinite),
-                    right = action.optDouble("right", Double.NaN).takeIf(Double::isFinite),
-                    bottom = action.optDouble("bottom", Double::NaN).takeIf(Double::isFinite)
+                    left = action.optDouble("left", Double.NaN).takeIf { it.isFinite() },
+                    top = action.optDouble("top", Double.NaN).takeIf { it.isFinite() },
+                    right = action.optDouble("right", Double.NaN).takeIf { it.isFinite() },
+                    bottom = action.optDouble("bottom", Double::NaN).takeIf { it.isFinite() }
                 )
             }
         }

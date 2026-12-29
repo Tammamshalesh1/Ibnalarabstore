@@ -159,12 +159,14 @@ internal object LocalSkillMemory {
         )
         val recordings = linkedSetOf<String>()
         val screens = linkedSetOf<String>()
+        var verifiedCount = 0
         var successes = 0
         var failures = 0
         var lastVerifiedAt = 0L
         for (index in 0 until transitions.length()) {
             val item = transitions.optJSONObject(index) ?: continue
             if (!item.optBoolean("resultVerified", false)) continue
+            verifiedCount++
             recordings += item.optString("recordingId")
             screens += item.optString("screenKey")
             successes += item.optInt("successCount")
@@ -175,6 +177,6 @@ internal object LocalSkillMemory {
             java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
                 .format(java.util.Date(lastVerifiedAt))
         } else "لم يُتحقق بعد أثناء التشغيل"
-        return "ذاكرة المهارات المحلية: ${transitions.length()} انتقالاً موثقاً من ${recordings.size} تسجيلات، عبر ${screens.size} شاشات مصدر. نجاحات موثقة: $successes؛ إخفاقات: $failures؛ آخر تحقق: $last. لا تنفذ إلا تنقلات التبويبات الآمنة."
+        return "ذاكرة المهارات المحلية: $verifiedCount انتقالاً موثقاً من ${recordings.size} تسجيلات، عبر ${screens.size} شاشات مصدر. نجاحات موثقة: $successes؛ إخفاقات: $failures؛ آخر تحقق: $last. لا تنفذ إلا تنقلات التبويبات الآمنة."
     }
 }

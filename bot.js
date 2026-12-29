@@ -2128,16 +2128,14 @@ function handleAlayhamError(res, err) {
 }
 
 // Quota-safe supplier catalog access: explicit server-side UID allowlist; no Firestore profile reads.
-const alayhamCatalogAdminUids = new Set(String(process.env.ALAYHAMCELL_ADMIN_UIDS || "").split(",").map(value => value.trim()).filter(Boolean));
 const alayhamCatalogReadLimits = new Map();
 
 async function requireAlayhamCatalogAdmin(req, res, next) {
   try {
-    if (!alayhamCatalogAdminUids.size) return res.status(503).json({ ok: false, error: "قائمة مديري كتالوج المورد غير مضبوطة على الخادم." });
     const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ ok: false, error: "سجّل الدخول أولاً." });
     const decoded = await admin.auth().verifyIdToken(match[1], true);
-    if (decoded.uid !== STORE_OWNER_ADMIN_UID || !alayhamCatalogAdminUids.has(decoded.uid)) return res.status(403).json({ ok: false, error: "ليس لديك تصريح لقراءة كتالوج المورد." });
+    if (decoded.uid !== STORE_OWNER_ADMIN_UID) return res.status(403).json({ ok: false, error: "ليس لديك تصريح لقراءة كتالوج المورد." });
     const now = Date.now();
     // A save flow reads the approved file and then writes it immediately.
     // Throttle repeated requests of the same method/path, not GET followed by PUT.

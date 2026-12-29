@@ -1,15 +1,20 @@
 package net.ibnalarabstore.yaahlanagent
 
+import java.security.MessageDigest
+
 /**
  * A learned navigation decision is accepted only when independent training recordings
- * agree on the same safe target for the exact current UI-state signature.
- *
- * This policy intentionally excludes transfer, confirmation, purchase, and form actions.
+ * agree on source markers, exact accessibility layout, safe click target, and resulting layout.
+ * Transfer, purchase, confirmation, and form actions are never executable skills.
  */
 internal data class LearnedNavigationObservation(
     val recordingId: String,
     val screenKey: String,
+    val layoutKey: String,
     val targetLabel: String,
+    val resultScreenKey: String,
+    val resultLayoutKey: String,
+    val resultVerified: Boolean,
     val left: Double? = null,
     val top: Double? = null,
     val right: Double? = null,
@@ -26,30 +31,53 @@ internal data class LearnedNavigationBounds(
 internal data class LearnedNavigationDecision(
     val label: String,
     val bounds: LearnedNavigationBounds?,
-    val supportingRecordings: Int
+    val supportingRecordings: Int,
+    val expectedResultScreenKey: String,
+    val expectedResultLayoutKey: String
 )
 
 internal object LearnedNavigationPolicy {
     private val safeTargets = setOf("أنا", "المحفظة", "المساعد")
 
+    fun signature(markers: List<String>): String {
+        val normalized = markers.distinct().sorted()
+        if (normalized.isEmpty()) return ""
+        val bytes = MessageDigest.getInstance("SHA-256")
+            .digest(normalized.joinToString("|").toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
     fun choose(
         currentScreenKey: String,
+        currentLayoutKey: String,
         allowedTargets: Set<String>,
         observations: List<LearnedNavigationObservation>
     ): LearnedNavigationDecision? {
-        if (currentScreenKey.isBlank()) return null
+        if (currentScreenKey.isBlank() || currentLayoutKey.isBlank()) return null
         val eligible = observations.asSequence()
-            .filter { it.screenKey == currentScreenKey && it.targetLabel in safeTargets &&
-                it.targetLabel in allowedTargets && it.recordingId.isNotBlank() }
+            .filter {
+                it.screenKey == currentScreenKey &&
+                    it.layoutKey == currentLayoutKey &&
+                    it.resultVerified &&
+                    it.resultScreenKey.isNotBlank() &&
+                    it.resultScreenKey != currentScreenKey &&
+                    it.resultLayoutKey.isNotBlank() &&
+                    it.resultLayoutKey != currentLayoutKey &&
+                    it.targetLabel in safeTargets &&
+                    it.targetLabel in allowedTargets &&
+                    it.recordingId.isNotBlank()
+            }
             .groupBy { it.targetLabel }
             .mapNotNull { (label, rows) ->
                 val independent = rows.distinctBy { it.recordingId }
-                if (independent.map { it.recordingId }.distinct().size < 2) null
-                else label to independent
+                val resultKeys = independent.map { it.resultScreenKey }.distinct()
+                val resultLayouts = independent.map { it.resultLayoutKey }.distinct()
+                if (independent.size < 2 || resultKeys.size != 1 || resultLayouts.size != 1) null
+                else Triple(label, independent, resultKeys.single() to resultLayouts.single())
             }
-        // Two different learned targets for the same screen are ambiguous. Do not guess.
+        // Different targets or different result states for the same source layout are ambiguous.
         if (eligible.size != 1) return null
-        val (label, rows) = eligible.single()
+        val (label, rows, expectedResult) = eligible.single()
         val validBounds = rows.mapNotNull { row ->
             val l = row.left ?: return@mapNotNull null
             val t = row.top ?: return@mapNotNull null
@@ -73,6 +101,6 @@ internal object LearnedNavigationPolicy {
                 consistent.map { it.bottom }.average()
             ) else null
         } else null
-        return LearnedNavigationDecision(label, bounds, rows.size)
+        return LearnedNavigationDecision(label, bounds, rows.size, expectedResult.first, expectedResult.second)
     }
 }

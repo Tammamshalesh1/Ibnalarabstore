@@ -266,7 +266,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildLearningPage() {
-        pageIntro("فهم واجهة ياهلا والتعلّم من النقرات يتمان محلياً على الهاتف؛ لا تُرسل صور الشاشة أو نصوصها إلى خدمة ذكاء سحابية. تُحفظ المعرفة المتراكمة ولا تُحذف عند تحديث التطبيق.")
+        pageIntro("قراءة العربية من الشاشة، تحليل الفيديو، وبناء مهارات التنقل تعمل محلياً على الهاتف. لا تُرسل صور الشاشة أو نصوصها إلى خادم، وتُحفظ المهارات الموثقة ضمن ذاكرة التطبيق والنسخة الاحتياطية المشفّرة.")
         screenSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
         learningSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
         ocrSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
@@ -277,7 +277,7 @@ class MainActivity : Activity() {
         pageContainer.addView(learningSummary)
         pageButton("تعليم أو تصحيح الواجهة الحالية") { showUiLearningChoices() }
         pageSection("التعلّم من فيديو الشاشة")
-        pageInfo("سجّل مسار التنقل داخل تطبيق Yaahlan في تسجيلين مستقلين على الأقل، ثم أوقف كل تسجيل وحلّله محلياً. يحفظ الوكيل علامة الشاشة والزر الذي نقرته. لا يعيد استخدام خطوة متعلّمة إلا إذا تطابق توقيع الشاشة واتفق تسجيلان مستقلان على الهدف نفسه؛ ويُستخدم موضع النقر فقط إذا اتفقت إحداثيات التسجيلين، وإلا يفضّل اسم الزر عبر إمكانية الوصول. التعلّم لا يعيد تشغيل أزرار تحويل أو تأكيد أو شراء؛ تنفيذ الشحن يبقى محكوماً بالتحقق الصريح من الطلب والرصيد والنتيجة. الفيديوهات المستوردة بلا بيانات نقر لا تُعامل كمسار تنفيذ.")
+        pageInfo("لإنشاء مهارة قابلة لإعادة الاستخدام، سجّل مسار التنقل من داخل التطبيق في جلستين مستقلتين على الأقل. يوثّق الوكيل لكل نقرة: بصمة الشاشة وعلاماتها قبلها، اسم العنصر ونوعه وحدوده، إجراء النقر، ثم بصمة الشاشة الناتجة وعلاماتها. لا تُحفظ المهارة التنفيذية إلا إذا ثبت الانتقال واتفق تسجيلان مستقلان على الشاشة والزر والنتيجة. قبل كل نقرة يعيد الوكيل فحص الشاشة، وبعدها يتحقق من الشاشة الناتجة؛ أي اختلاف أو قراءة قديمة يلغي المهارة فوراً. يمكن استخدام اسم الزر عبر Accessibility، ولا تُستخدم الإحداثيات إلا عند اتفاق التسجيلات والتحقق من حداثتها. لا تُعاد مطلقاً أزرار تحويل أو تأكيد أو شراء من الذاكرة. الفيديو المستورد بلا بيانات نقر من جلسة التدريب يمكن أن يضيف ملاحظات OCR فقط، ولا يتحول وحده إلى مسار تنفيذ.")
         pageButton("بدء تسجيل شاشة الهاتف") { requestTrainingScreenRecording() }
         trainingRecordingStatus = trainingStatusView("لم يبدأ التسجيل بعد.")
         pageContainer.addView(trainingRecordingStatus)
@@ -287,7 +287,7 @@ class MainActivity : Activity() {
         pageButton("اختيار فيديو من الهاتف") { chooseTrainingVideo() }
         trainingImportStatus = trainingStatusView("لم يتم اختيار فيديو بعد.")
         pageContainer.addView(trainingImportStatus)
-        pageButton("إرسال الفيديوهات الجديدة إلى الذكاء") { analyzeTrainingVideos() }
+        pageButton("تحليل الفيديوهات محلياً واستخراج المهارات") { analyzeTrainingVideos() }
         trainingAnalysisStatus = trainingStatusView("لا يوجد تحليل جارٍ حالياً.")
         pageContainer.addView(trainingAnalysisStatus)
         trainingArchiveStatus = trainingStatusView(VideoLearningArchive.allRecordDetails(this))
@@ -495,7 +495,7 @@ class MainActivity : Activity() {
             monitorStatus.text = PhoneQueueMonitorService.lastStatus
         }
         if (::learningSummary.isInitialized) {
-            learningSummary.text = LocalUiLearningStore.currentSummary(this)
+            learningSummary.text = LocalUiLearningStore.currentSummary(this) + "\n" + LocalSkillMemory.summary(this)
         }
         if (::monitorStatus.isInitialized) {
             monitorStatus.text = PhoneQueueMonitorService.lastStatus + "\n" + backgroundPermissionSummary()

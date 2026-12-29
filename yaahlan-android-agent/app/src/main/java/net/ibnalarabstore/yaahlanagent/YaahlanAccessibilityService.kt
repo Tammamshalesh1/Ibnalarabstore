@@ -10,20 +10,14 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.Executors
 import java.io.ByteArrayOutputStream
 
 class YaahlanAccessibilityService : AccessibilityService() {
-    // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin
-    // recognizer is supplementary for Latin IDs and digits, not Arabic-language OCR.
-    private val recognizerDelegate = lazy {
-        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    }
-    private val recognizer by recognizerDelegate
     private val captureInProgress = AtomicBoolean(false)
+    private val ocrCaptureInProgress = AtomicBoolean(false)
+    private val ocrExecutor = Executors.newSingleThreadExecutor()
 
     private var lastEventAt = 0L
     private var lastCaptureAt = 0L
@@ -36,9 +30,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.packageName?.toString() != TARGET_PACKAGE) return
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-            try { VideoLearningArchive.recordClick(this, event) } catch (_: Exception) { }
+        val currentEvent = event ?: return
+        if (currentEvent.packageName?.toString() != TARGET_PACKAGE) return
+        if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            try { VideoLearningArchive.recordClick(this, currentEvent) } catch (_: Exception) { }
         }
         val now = SystemClock.elapsedRealtime()
         if (now - lastEventAt < EVENT_THROTTLE_MS) return
@@ -52,22 +47,34 @@ class YaahlanAccessibilityService : AccessibilityService() {
             root.recycle()
         }
 
-        val joined = labels.joinToString(" | ")
-        val safeMarkers = labels.map { raw ->
-            raw.trim().replace(WHITESPACE, " ").let { if (it == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else it }
-        }
-            .filter { it in SAFE_UI_MARKERS }
-            .distinct()
-            .sorted()
+        val safeMarkers = labels.mapNotNull { raw ->
+            val normalized = raw.trim().replace(WHITESPACE, " ")
+            when {
+                ArabicUiText.normalize(normalized) == ArabicUiText.normalize("محفظتي") -> "المحفظة"
+                else -> SAFE_UI_MARKERS.firstOrNull {
+                    ArabicUiText.normalize(it) == ArabicUiText.normalize(normalized)
+                }
+            }
+        }.distinct().sorted()
         latestSafeUiMarkers = safeMarkers
         latestSnapshotAt = now
         LocalUiLearningStore.observe(this, safeMarkers)
 
-        val isKnownTransferScreen = joined.contains("معرّف التحويل") &&
-            joined.contains("عدد الماسات") && joined.contains("تحويل")
         val learnedCategory = LocalUiLearningStore.categoryForCurrentScreen(this, safeMarkers)
-        val snapshot = YaahlanUiBridge.inspect(this)
-        val snapshotFingerprint = snapshot.texts.take(100).joinToString("|")
+        val rawSnapshot = YaahlanUiBridge.inspect(this)
+        val rawFingerprint = rawSnapshot.texts.take(100).joinToString("|") + "||" +
+            rawSnapshot.elements.take(160).joinToString("|") {
+                "${it.text}:${it.description}:${it.clickable}:${it.enabled}:${it.left},${it.top},${it.right},${it.bottom}"
+            }
+        if (rawFingerprint != latestAccessibilityFingerprint) {
+            latestAccessibilityFingerprint = rawFingerprint
+            latestOcrMarkers = emptyList()
+            latestOcrAt = 0L
+        }
+        val ocrAge = now - latestOcrAt
+        val ocrMarkers = if (ocrAge in 0..OCR_MARKER_MAX_AGE_MS) latestOcrMarkers else emptyList()
+        val snapshot = rawSnapshot.copy(texts = (rawSnapshot.texts + ocrMarkers).distinct())
+        val snapshotFingerprint = rawFingerprint + "||OCR:" + ocrMarkers.joinToString("|")
         if (snapshotFingerprint != latestUiFingerprint) {
             latestUiFingerprint = snapshotFingerprint
             latestSuggestedAction = "none"
@@ -75,6 +82,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
             latestUnderstandingConfidence = 0.0
             latestTargetBounds = null
         }
+        latestLayoutFingerprint = snapshotFingerprint
+        try { VideoLearningArchive.recordScreenObservation(this, currentEvent.eventType, safeMarkers) } catch (_: Exception) { }
         val localUnderstanding = HybridUiUnderstanding.local(snapshot)
         latestScreenKind = localUnderstanding.screen
         latestSuggestedAction = if (localUnderstanding.confidence >= 0.90) {
@@ -115,9 +124,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
             latestUiSummary += " — تطابق مع نمط واجهة محفوظ من فيديو تعليم محلي."
         }
 
-        // Screenshots and OCR remain on-device, rate-limited, and are not persisted.
+        // Arabic OCR supplements Accessibility when the current UI tree is sparse or
+        // inconclusive. The screenshot and recognized text remain in memory only.
         if (Build.VERSION.SDK_INT >= 30 &&
-            isKnownTransferScreen &&
+            (safeMarkers.size < 3 || localUnderstanding.confidence < 0.85) &&
             now - lastCaptureAt >= SCREENSHOT_COOLDOWN_MS
         ) {
             lastCaptureAt = now
@@ -390,43 +400,68 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
     @android.annotation.TargetApi(30)
     private fun captureForLocalOcr() {
-        if (!captureInProgress.compareAndSet(false, true)) return
+        if (captureInProgress.get() || !ocrCaptureInProgress.compareAndSet(false, true)) return
+        val sourceFingerprint = latestUiFingerprint
         try {
             takeScreenshot(0, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(result: ScreenshotResult) {
                     val buffer = result.hardwareBuffer
                     val bitmap = try {
                         Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                    } catch (_: Exception) {
+                        null
                     } finally {
                         buffer.close()
                     }
                     if (bitmap == null) {
-                        latestOcrSummary = "تعذر تجهيز لقطة الشاشة للفحص المحلي."
-                        captureInProgress.set(false)
+                        latestOcrSummary = "تعذر تجهيز لقطة الشاشة للفحص العربي المحلي."
+                        ocrCaptureInProgress.set(false)
                         return
                     }
-                    recognizer.process(InputImage.fromBitmap(bitmap, 0))
-                        .addOnSuccessListener { recognized ->
-                            latestOcrSummary = "OCR محلي مساعد: تمت قراءة " + recognized.text.length +
-                                " محرفاً لاتينياً/رقمياً. تسميات الشاشة العربية تؤخذ من Accessibility."
+                    try {
+                        ocrExecutor.execute {
+                            val markers = try {
+                                val recognizedText = ArabicOcrEngine.recognize(this@YaahlanAccessibilityService, bitmap)
+                                ArabicUiText.extractKnownMarkers(recognizedText, SAFE_UI_MARKERS)
+                            } catch (error: Exception) {
+                                emptyList()
+                            } finally {
+                                bitmap.recycle()
+                            }
+                            mainExecutor.execute {
+                                if (activeInstance === this@YaahlanAccessibilityService &&
+                                    latestUiFingerprint == sourceFingerprint &&
+                                    SystemClock.elapsedRealtime() - latestSnapshotAt in 0..OCR_MARKER_MAX_AGE_MS
+                                ) {
+                                    latestOcrMarkers = markers
+                                    latestOcrAt = SystemClock.elapsedRealtime()
+                                    latestOcrSummary = if (markers.isEmpty()) {
+                                        "اكتمل OCR العربي محلياً؛ لم تُطابق القراءة أي تسمية واجهة معتمدة."
+                                    } else {
+                                        "OCR عربي محلي: تم التعرف على " + markers.size +
+                                            " علامة واجهة: " + markers.joinToString("، ")
+                                    }
+                                } else {
+                                    latestOcrSummary = "أُهملت نتيجة OCR لأن الشاشة تغيّرت أثناء التحليل."
+                                }
+                                ocrCaptureInProgress.set(false)
+                            }
                         }
-                        .addOnFailureListener {
-                            latestOcrSummary = "تعذر إكمال OCR المحلي المساعد."
-                        }
-                        .addOnCompleteListener {
-                            bitmap.recycle()
-                            captureInProgress.set(false)
-                        }
+                    } catch (_: Exception) {
+                        bitmap.recycle()
+                        latestOcrSummary = "تعذر جدولة OCR العربي المحلي."
+                        ocrCaptureInProgress.set(false)
+                    }
                 }
 
                 override fun onFailure(errorCode: Int) {
-                    latestOcrSummary = "تعذر التقاط الشاشة للفحص المحلي (رمز " + errorCode + ")."
-                    captureInProgress.set(false)
+                    latestOcrSummary = "تعذر التقاط الشاشة للفحص العربي المحلي (رمز " + errorCode + ")."
+                    ocrCaptureInProgress.set(false)
                 }
             })
         } catch (_: Exception) {
-            latestOcrSummary = "تعذر بدء الفحص المحلي للشاشة."
-            captureInProgress.set(false)
+            latestOcrSummary = "تعذر بدء OCR العربي المحلي للشاشة."
+            ocrCaptureInProgress.set(false)
         }
     }
 
@@ -535,7 +570,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         isRunning = false
         if (activeInstance === this) activeInstance = null
-        if (recognizerDelegate.isInitialized()) recognizer.close()
+        ocrExecutor.shutdownNow()
+        ArabicOcrEngine.close()
         super.onDestroy()
     }
 
@@ -543,6 +579,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         private const val TARGET_PACKAGE = "com.immomo.biz.yaahlan"
         private const val EVENT_THROTTLE_MS = 400L
         private const val SCREENSHOT_COOLDOWN_MS = 10_000L
+        private const val OCR_MARKER_MAX_AGE_MS = 8_000L
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_TREE_NODES = 500
         private val WHITESPACE = Regex("\\s+")
@@ -564,6 +601,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
         )
 
         @Volatile private var latestUiFingerprint: String = ""
+        @Volatile private var latestAccessibilityFingerprint: String = ""
+        @Volatile var latestLayoutFingerprint: String = ""
         @Volatile var latestSafeUiMarkers: List<String> = emptyList()
         @Volatile var latestSnapshotAt: Long = 0L
         @Volatile var activeInstance: YaahlanAccessibilityService? = null
@@ -576,7 +615,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
         @Volatile var latestSuggestedTargetLabel = ""
         @Volatile var latestUnderstandingConfidence = 0.0
         @Volatile var latestTargetBounds: android.graphics.RectF? = null
-        @Volatile var latestOcrSummary = "لم يبدأ فحص OCR المحلي."
+        @Volatile var latestOcrSummary = "لم يبدأ فحص OCR العربي المحلي."
+        @Volatile var latestOcrMarkers: List<String> = emptyList()
+        @Volatile var latestOcrAt: Long = 0L
     }
 }
 

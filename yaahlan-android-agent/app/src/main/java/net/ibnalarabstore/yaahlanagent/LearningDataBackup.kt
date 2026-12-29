@@ -37,6 +37,7 @@ object LearningDataBackup {
     private const val PREF_UI = "yaahlan_local_ui_learning"
     private const val PREF_VIDEO = "yaahlan_video_learning_archive"
     private const val PREF_RECORDING = "training_recording"
+    private const val PREF_SKILLS = "yaahlan_verified_skill_memory"
     private const val MAX_ENTRIES = 5_000
     private const val MAX_TOTAL_BYTES = 2L * 1024L * 1024L * 1024L
     private const val MAX_ENCRYPTED_BYTES = MAX_TOTAL_BYTES + 64L * 1024L * 1024L
@@ -93,7 +94,8 @@ object LearningDataBackup {
                     .put("preferences", JSONObject()
                         .put(PREF_UI, encodePreferences(context.getSharedPreferences(PREF_UI, Context.MODE_PRIVATE)))
                         .put(PREF_VIDEO, encodePreferences(videoPrefs))
-                        .put(PREF_RECORDING, encodePreferences(context.getSharedPreferences(PREF_RECORDING, Context.MODE_PRIVATE))))
+                        .put(PREF_RECORDING, encodePreferences(context.getSharedPreferences(PREF_RECORDING, Context.MODE_PRIVATE)))
+                        .put(PREF_SKILLS, encodePreferences(context.getSharedPreferences(PREF_SKILLS, Context.MODE_PRIVATE))))
                     .put("videos", files)
                 val manifestBytes = manifest.toString().toByteArray(Charsets.UTF_8)
                 require(manifestBytes.size.toLong() <= MAX_MANIFEST_BYTES) {
@@ -210,8 +212,10 @@ object LearningDataBackup {
             val uiPrefs = context.getSharedPreferences(PREF_UI, Context.MODE_PRIVATE)
             val recordingPrefs = context.getSharedPreferences(PREF_RECORDING, Context.MODE_PRIVATE)
             val videoPrefs = context.getSharedPreferences(PREF_VIDEO, Context.MODE_PRIVATE)
+            val skillPrefs = context.getSharedPreferences(PREF_SKILLS, Context.MODE_PRIVATE)
             val videoDir = File(context.filesDir, "learning-videos")
             require(uiPrefs.all.isEmpty() && recordingPrefs.all.isEmpty() && videoPrefs.all.isEmpty() &&
+                skillPrefs.all.isEmpty() &&
                 (!videoDir.exists() || videoDir.listFiles().isNullOrEmpty())) {
                 "توجد بيانات تعلّم حالية على الهاتف. لن أستبدلها؛ صدّرها أولاً أو استخدم تثبيتاً نظيفاً بعد حفظ النسخة."
             }
@@ -233,12 +237,15 @@ object LearningDataBackup {
             restorePreferences(uiPrefs, PREF_UI, prefsObject.getJSONObject(PREF_UI), emptyMap())
             restorePreferences(videoPrefs, PREF_VIDEO, prefsObject.getJSONObject(PREF_VIDEO), pathMap)
             restorePreferences(recordingPrefs, PREF_RECORDING, prefsObject.getJSONObject(PREF_RECORDING), pathMap)
+            // Version-1 backups created before skill memory existed remain restorable.
+            restorePreferences(skillPrefs, PREF_SKILLS, prefsObject.optJSONObject(PREF_SKILLS) ?: JSONObject(), emptyMap())
         } catch (error: Exception) {
             installed.forEach { it.delete() }
             if (restoreStarted) {
                 context.getSharedPreferences(PREF_UI, Context.MODE_PRIVATE).edit().clear().commit()
                 context.getSharedPreferences(PREF_VIDEO, Context.MODE_PRIVATE).edit().clear().commit()
                 context.getSharedPreferences(PREF_RECORDING, Context.MODE_PRIVATE).edit().clear().commit()
+                context.getSharedPreferences(PREF_SKILLS, Context.MODE_PRIVATE).edit().clear().commit()
             }
             throw if (error is IllegalArgumentException || error is IllegalStateException) error
                 else IllegalStateException("تعذرت استعادة النسخة. لم تُستبدل أي بيانات تعلّم موجودة.", error)

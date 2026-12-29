@@ -22,7 +22,9 @@ jobs:
             fi
             export ANDROID_HOME="${ANDROID_HOME:-$(cd "$(dirname "$SDKMANAGER")/../../.." && pwd)}"
             export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+            set +o pipefail
             yes | "$SDKMANAGER" --licenses >/dev/null
+            set -o pipefail
             "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
       - run:
           name: Run unit tests and Android lint (no signing secrets)
@@ -58,7 +60,9 @@ jobs:
             fi
             export ANDROID_HOME="${ANDROID_HOME:-$(cd "$(dirname "$SDKMANAGER")/../../.." && pwd)}"
             export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+            set +o pipefail
             yes | "$SDKMANAGER" --licenses >/dev/null
+            set -o pipefail
             "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
       - run:
           name: Build and verify original production-signed APK/AAB

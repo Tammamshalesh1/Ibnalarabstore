@@ -260,6 +260,7 @@ object PhoneOrderExecutionCoordinator {
         while (remainingNavigationLabels.isNotEmpty()) {
             val trainingService = YaahlanAccessibilityService.activeInstance
             val learnedScreenMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+            val learnedLayoutKey = YaahlanAccessibilityService.latestLayoutFingerprint
             val learnedTarget = trainingService?.let {
                 VideoLearningArchive.findLearnedNavigationTarget(
                     it, learnedScreenMarkers, setOf("أنا", "المحفظة", "المساعد")
@@ -276,7 +277,8 @@ object PhoneOrderExecutionCoordinator {
                 val currentMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
                 val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
                 if (markerAge !in 0..1_500L ||
-                    LearnedNavigationPolicy.signature(currentMarkers) != LearnedNavigationPolicy.signature(learnedScreenMarkers)
+                    LearnedNavigationPolicy.signature(currentMarkers) != LearnedNavigationPolicy.signature(learnedScreenMarkers) ||
+                    YaahlanAccessibilityService.latestLayoutFingerprint != learnedLayoutKey
                 ) {
                     onProgress("تغيرت الواجهة قبل تنفيذ المهارة المتعلّمة أو أصبحت قراءتها قديمة؛ ألغيت المهارة دون أي نقرة.")
                     return null
@@ -297,7 +299,9 @@ object PhoneOrderExecutionCoordinator {
             if (!visible && learnedBounds != null) {
                 val currentMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
                 val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
-                if (currentMarkers != learnedScreenMarkers || markerAge !in 0..1_500L) {
+                if (currentMarkers != learnedScreenMarkers || markerAge !in 0..1_500L ||
+                    YaahlanAccessibilityService.latestLayoutFingerprint != learnedLayoutKey
+                ) {
                     onProgress("تغيّرت الشاشة أو أصبحت قراءة العلامات قديمة؛ ألغيت الإحداثيات المتعلّمة وأوقفت هذه الخطوة.")
                     return null
                 }
@@ -371,8 +375,10 @@ object PhoneOrderExecutionCoordinator {
                 val resultMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
                 val resultAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
                 val actualResultKey = LearnedNavigationPolicy.signature(resultMarkers)
+                val actualResultLayoutKey = YaahlanAccessibilityService.latestLayoutFingerprint
                 if (resultAge !in 0..10_000L ||
-                    actualResultKey != usableLearnedTarget.expectedResultScreenKey
+                    actualResultKey != usableLearnedTarget.expectedResultScreenKey ||
+                    actualResultLayoutKey != usableLearnedTarget.expectedResultLayoutKey
                 ) {
                     onProgress("لم تطابق الشاشة الناتجة النتيجة الموثقة لهذه المهارة؛ أوقفت المسار ولم أجرّب أي نقرة متعلّمة أخرى.")
                     return null

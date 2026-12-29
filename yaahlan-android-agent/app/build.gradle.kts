@@ -105,7 +105,7 @@ val generatePrivateOwnerDetails = tasks.register("generatePrivateOwnerDetails") 
         val target = outputFile.get().asFile
         target.parentFile.mkdirs()
         fun privateValue(key: String, fallback: String): String =
-            providers.environmentVariable(key).orNull?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
+            project.providers.environmentVariable(key).orNull?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
         val details = """
 بيانات المالك ومدير العمل المخوّل — نسخة توزيع خاصة
 الاسم: ${privateValue("YAAHLAN_OWNER_NAME", "غير مضمّن في نسخة المصدر العامة")}

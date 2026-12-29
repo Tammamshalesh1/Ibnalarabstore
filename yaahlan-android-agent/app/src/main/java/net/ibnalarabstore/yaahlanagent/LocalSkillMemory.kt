@@ -13,7 +13,7 @@ internal object LocalSkillMemory {
     private const val PREFS = "yaahlan_verified_skill_memory"
     private const val KEY_TRANSITIONS = "verified_navigation_transitions"
     private const val SUCCESS_CONDITION = "result_screen_and_layout_match"
-    private const val SAFE_FALLBACK = "cancel_skill_and_use_safe_navigation_policy"
+    private const val SAFE_FALLBACK = "stop_without_additional_click"
     private val safeTargets = setOf("أنا", "المحفظة", "المساعد")
 
     @Synchronized
@@ -65,9 +65,9 @@ internal object LocalSkillMemory {
                 put("timeoutMs", 10_000L)
                 put("safeFallback", SAFE_FALLBACK)
                 put("resultVerified", true)
-                put("successCount", 0)
+                put("successCount", 1)
                 put("failureCount", 0)
-                put("lastVerifiedAt", 0L)
+                put("lastVerifiedAt", System.currentTimeMillis())
                 put("atMs", action.optLong("atMs"))
                 put("createdAt", System.currentTimeMillis())
                 for (bound in listOf("left", "top", "right", "bottom")) {
@@ -169,6 +169,6 @@ internal object LocalSkillMemory {
             java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
                 .format(java.util.Date(lastVerifiedAt))
         } else "لم يُتحقق بعد أثناء التشغيل"
-        return "ذاكرة المهارات المحلية: ${transitions.length()} انتقالاً موثقاً من ${recordings.size} تسجيلات، عبر ${screens.size} شاشات مصدر. نجاحات إعادة الاستخدام: $successes؛ إخفاقات: $failures؛ آخر تحقق: $last. لا تنفذ إلا تنقلات التبويبات الآمنة."
+        return "ذاكرة المهارات المحلية: ${transitions.length()} انتقالاً موثقاً من ${recordings.size} تسجيلات، عبر ${screens.size} شاشات مصدر. نجاحات موثقة: $successes؛ إخفاقات: $failures؛ آخر تحقق: $last. لا تنفذ إلا تنقلات التبويبات الآمنة."
     }
 }

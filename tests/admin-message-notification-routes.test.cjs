@@ -44,7 +44,7 @@ test("direct-message route pushes only to the selected customer after admin and 
 test("direct-message route rejects non-admin senders and forged sender metadata", async () => {
   const h = harness({ notification: { kind: "direct", createdBy: "someone-else", message: "no", createdAt: recent() } });
   const denied = h.response();
-  await h.handlers.directMessage({ decoded: { uid: "admin-1" }, body: { userId: "customer-1", notificationId: "note-1" } }, denied);
+  await h.handlers.directMessage({ decoded: { uid: "customer-1" }, body: { userId: "customer-1", notificationId: "note-1" } }, denied);
   assert.equal(denied.statusCode, 403);
   const otherAdmin = h.response();
   await h.handlers.directMessage({ decoded: { uid: "admin-1" }, body: { userId: "customer-1", notificationId: "note-1" } }, otherAdmin);

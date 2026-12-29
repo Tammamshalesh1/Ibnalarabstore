@@ -28,21 +28,27 @@ internal object LocalSkillMemory {
             val action = actions.optJSONObject(index) ?: continue
             val label = action.optString("label")
             val sourceKey = action.optString("screenKey")
+            val sourceLayoutKey = action.optString("layoutKey")
             val resultKey = action.optString("resultScreenKey")
+            val resultLayoutKey = action.optString("resultLayoutKey")
             if (action.optString("packageName") != "com.immomo.biz.yaahlan" ||
                 action.optString("actionType") != "click" ||
                 label !in safeTargets ||
                 !action.optBoolean("resultVerified", false) ||
-                sourceKey.isBlank() || resultKey.isBlank() || sourceKey == resultKey
+                sourceKey.isBlank() || sourceLayoutKey.isBlank() ||
+                resultKey.isBlank() || resultLayoutKey.isBlank() ||
+                sourceKey == resultKey || sourceLayoutKey == resultLayoutKey
             ) continue
             val dedupeKey = "$recordingId|${action.optLong("atMs")}|$sourceKey"
             if (!existing.add(dedupeKey)) continue
             val skill = JSONObject().apply {
                 put("recordingId", recordingId)
                 put("screenKey", sourceKey)
+                put("layoutKey", sourceLayoutKey)
                 put("targetLabel", label)
                 put("actionType", "click")
                 put("resultScreenKey", resultKey)
+                put("resultLayoutKey", resultLayoutKey)
                 put("resultVerified", true)
                 put("atMs", action.optLong("atMs"))
                 put("createdAt", System.currentTimeMillis())
@@ -61,11 +67,12 @@ internal object LocalSkillMemory {
     fun findNextNavigationSkill(
         context: Context,
         currentMarkers: List<String>,
+        currentLayoutKey: String,
         allowedTargets: Set<String>
     ): LearnedNavigationDecision? {
         val markers = currentMarkers.distinct().sorted()
         val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
-        if (markers.size < 2 || age !in 0..1_500L) return null
+        if (markers.size < 2 || currentLayoutKey.isBlank() || age !in 0..1_500L) return null
         val currentKey = LearnedNavigationPolicy.signature(markers)
         val transitions = JSONArray(
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -78,8 +85,10 @@ internal object LocalSkillMemory {
             observations += LearnedNavigationObservation(
                 recordingId = skill.optString("recordingId"),
                 screenKey = skill.optString("screenKey"),
+                layoutKey = skill.optString("layoutKey"),
                 targetLabel = skill.optString("targetLabel"),
                 resultScreenKey = skill.optString("resultScreenKey"),
+                resultLayoutKey = skill.optString("resultLayoutKey"),
                 resultVerified = true,
                 left = skill.optDouble("left", Double.NaN).takeIf { it.isFinite() },
                 top = skill.optDouble("top", Double.NaN).takeIf { it.isFinite() },
@@ -87,7 +96,7 @@ internal object LocalSkillMemory {
                 bottom = skill.optDouble("bottom", Double.NaN).takeIf { it.isFinite() }
             )
         }
-        return LearnedNavigationPolicy.choose(currentKey, allowedTargets, observations)
+        return LearnedNavigationPolicy.choose(currentKey, currentLayoutKey, allowedTargets, observations)
     }
 
     @Synchronized

@@ -2,11 +2,6 @@ package net.ibnalarabstore.yaahlanagent
 
 import java.security.MessageDigest
 
-/**
- * A learned navigation decision is accepted only when independent training recordings
- * agree on source markers, exact accessibility layout, safe click target, and resulting layout.
- * Transfer, purchase, confirmation, and form actions are never executable skills.
- */
 internal data class LearnedNavigationObservation(
     val recordingId: String,
     val screenKey: String,
@@ -15,6 +10,16 @@ internal data class LearnedNavigationObservation(
     val resultScreenKey: String,
     val resultLayoutKey: String,
     val resultVerified: Boolean,
+    val expectedText: String = targetLabel,
+    val expectedDescription: String = "",
+    val elementClassName: String = "android.widget.TextView",
+    val actionType: String = "click",
+    val successCondition: String = "result_screen_and_layout_match",
+    val timeoutMs: Long = 10_000L,
+    val safeFallback: String = "cancel_skill_and_use_safe_navigation_policy",
+    val successCount: Int = 0,
+    val failureCount: Int = 0,
+    val lastVerifiedAt: Long = 0L,
     val left: Double? = null,
     val top: Double? = null,
     val right: Double? = null,
@@ -33,11 +38,23 @@ internal data class LearnedNavigationDecision(
     val bounds: LearnedNavigationBounds?,
     val supportingRecordings: Int,
     val expectedResultScreenKey: String,
-    val expectedResultLayoutKey: String
+    val expectedResultLayoutKey: String,
+    val sourceScreenKey: String,
+    val sourceLayoutKey: String,
+    val expectedText: String,
+    val expectedDescription: String,
+    val elementClassName: String,
+    val timeoutMs: Long,
+    val safeFallback: String,
+    val successCount: Int,
+    val failureCount: Int,
+    val lastVerifiedAt: Long
 )
 
 internal object LearnedNavigationPolicy {
     private val safeTargets = setOf("أنا", "المحفظة", "المساعد")
+    private const val SUCCESS_CONDITION = "result_screen_and_layout_match"
+    private const val SAFE_FALLBACK = "cancel_skill_and_use_safe_navigation_policy"
 
     fun signature(markers: List<String>): String {
         val normalized = markers.distinct().sorted()
@@ -65,7 +82,14 @@ internal object LearnedNavigationPolicy {
                     it.resultLayoutKey != currentLayoutKey &&
                     it.targetLabel in safeTargets &&
                     it.targetLabel in allowedTargets &&
-                    it.recordingId.isNotBlank()
+                    it.recordingId.isNotBlank() &&
+                    it.actionType == "click" &&
+                    it.expectedText == it.targetLabel &&
+                    (it.expectedDescription.isBlank() || it.expectedDescription == it.targetLabel) &&
+                    it.elementClassName.isNotBlank() &&
+                    it.successCondition == SUCCESS_CONDITION &&
+                    it.timeoutMs in 1_000L..15_000L &&
+                    it.safeFallback == SAFE_FALLBACK
             }
             .groupBy { it.targetLabel }
             .mapNotNull { (label, rows) ->
@@ -75,7 +99,6 @@ internal object LearnedNavigationPolicy {
                 if (independent.size < 2 || resultKeys.size != 1 || resultLayouts.size != 1) null
                 else Triple(label, independent, resultKeys.single() to resultLayouts.single())
             }
-        // Different targets or different result states for the same source layout are ambiguous.
         if (eligible.size != 1) return null
         val (label, rows, expectedResult) = eligible.single()
         val validBounds = rows.mapNotNull { row ->
@@ -101,6 +124,13 @@ internal object LearnedNavigationPolicy {
                 consistent.map { it.bottom }.average()
             ) else null
         } else null
-        return LearnedNavigationDecision(label, bounds, rows.size, expectedResult.first, expectedResult.second)
+        val representative = rows.maxByOrNull { it.lastVerifiedAt } ?: rows.first()
+        return LearnedNavigationDecision(
+            label, bounds, rows.size, expectedResult.first, expectedResult.second,
+            currentScreenKey, currentLayoutKey, representative.expectedText,
+            representative.expectedDescription, representative.elementClassName,
+            representative.timeoutMs, representative.safeFallback,
+            representative.successCount, representative.failureCount, representative.lastVerifiedAt
+        )
     }
 }

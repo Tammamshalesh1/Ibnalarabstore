@@ -16,6 +16,7 @@ import java.io.ByteArrayOutputStream
 
 class YaahlanAccessibilityService : AccessibilityService() {
     private val captureInProgress = AtomicBoolean(false)
+    private val ocrCaptureInProgress = AtomicBoolean(false)
     private val ocrExecutor = Executors.newSingleThreadExecutor()
 
     private var lastEventAt = 0L
@@ -395,7 +396,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
     @android.annotation.TargetApi(30)
     private fun captureForLocalOcr() {
-        if (!captureInProgress.compareAndSet(false, true)) return
+        if (captureInProgress.get() || !ocrCaptureInProgress.compareAndSet(false, true)) return
         val sourceFingerprint = latestUiFingerprint
         try {
             takeScreenshot(0, mainExecutor, object : TakeScreenshotCallback {
@@ -410,7 +411,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     }
                     if (bitmap == null) {
                         latestOcrSummary = "تعذر تجهيز لقطة الشاشة للفحص العربي المحلي."
-                        captureInProgress.set(false)
+                        ocrCaptureInProgress.set(false)
                         return
                     }
                     try {
@@ -439,24 +440,24 @@ class YaahlanAccessibilityService : AccessibilityService() {
                                 } else {
                                     latestOcrSummary = "أُهملت نتيجة OCR لأن الشاشة تغيّرت أثناء التحليل."
                                 }
-                                captureInProgress.set(false)
+                                ocrCaptureInProgress.set(false)
                             }
                         }
                     } catch (_: Exception) {
                         bitmap.recycle()
                         latestOcrSummary = "تعذر جدولة OCR العربي المحلي."
-                        captureInProgress.set(false)
+                        ocrCaptureInProgress.set(false)
                     }
                 }
 
                 override fun onFailure(errorCode: Int) {
                     latestOcrSummary = "تعذر التقاط الشاشة للفحص العربي المحلي (رمز " + errorCode + ")."
-                    captureInProgress.set(false)
+                    ocrCaptureInProgress.set(false)
                 }
             })
         } catch (_: Exception) {
             latestOcrSummary = "تعذر بدء OCR العربي المحلي للشاشة."
-            captureInProgress.set(false)
+            ocrCaptureInProgress.set(false)
         }
     }
 

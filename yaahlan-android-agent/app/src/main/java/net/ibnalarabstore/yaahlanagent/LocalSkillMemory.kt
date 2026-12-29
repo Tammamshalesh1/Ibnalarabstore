@@ -33,6 +33,8 @@ internal object LocalSkillMemory {
             val resultKey = action.optString("resultScreenKey")
             val resultLayoutKey = action.optString("resultLayoutKey")
             val elementClass = action.optString("elementClassName")
+            val elementClickable = action.optBoolean("elementClickable", false)
+            val elementEnabled = action.optBoolean("elementEnabled", false)
             val expectedText = action.optString("elementText")
             val expectedDescription = action.optString("elementDescription")
             if (action.optString("packageName") != "com.immomo.biz.yaahlan" ||
@@ -40,7 +42,7 @@ internal object LocalSkillMemory {
                 label !in safeTargets ||
                 expectedText != label ||
                 (expectedDescription.isNotBlank() && expectedDescription != label) ||
-                elementClass.isBlank() ||
+                elementClass.isBlank() || !elementEnabled ||
                 !action.optBoolean("resultVerified", false) ||
                 sourceKey.isBlank() || sourceLayoutKey.isBlank() ||
                 resultKey.isBlank() || resultLayoutKey.isBlank() ||
@@ -58,6 +60,8 @@ internal object LocalSkillMemory {
                 put("expectedText", expectedText)
                 put("expectedDescription", expectedDescription)
                 put("elementClassName", elementClass)
+                put("elementClickable", elementClickable)
+                put("elementEnabled", elementEnabled)
                 put("resultScreenKey", resultKey)
                 put("resultScreenMarkers", action.optJSONArray("resultScreenMarkers") ?: JSONArray())
                 put("resultLayoutKey", resultLayoutKey)
@@ -129,6 +133,8 @@ internal object LocalSkillMemory {
                 expectedText = skill.optString("expectedText"),
                 expectedDescription = skill.optString("expectedDescription"),
                 elementClassName = skill.optString("elementClassName"),
+                elementClickable = skill.optBoolean("elementClickable", false),
+                elementEnabled = skill.optBoolean("elementEnabled", false),
                 actionType = skill.optString("actionType"),
                 successCondition = skill.optString("successCondition"),
                 timeoutMs = skill.optLong("timeoutMs"),

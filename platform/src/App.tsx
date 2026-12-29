@@ -527,7 +527,7 @@ function YaahlanCatalogManagement({ user }: { user: User | null }) {
       if (!user) throw new Error("انتهت جلسة الإدارة؛ سجّل الدخول مجدداً.");
       if (tiers.length !== 4) throw new Error("تعذر تحميل الشرائح الأربع كاملة.");
       for (const [index, tier] of tiers.entries()) {
-        if (!/^(?:0|[1-9]\\d{0,8})(?:\\.\\d{1,24})?$/.test(tier.unitPrice.trim()) || !Number.isFinite(Number(tier.unitPrice)) || Number(tier.unitPrice) <= 0 || Number(tier.unitPrice) > 100000000) {
+        if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,24})?$/.test(tier.unitPrice.trim()) || !Number.isFinite(Number(tier.unitPrice)) || Number(tier.unitPrice) <= 0 || Number(tier.unitPrice) > 100000000) {
           throw new Error("تحقق من سعر الماسة في الشريحة رقم " + (index + 1) + ".");
         }
       }

@@ -20,7 +20,7 @@ function validateYaahlanCatalogSettings(input = {}) {
     const expected = QUANTITY_TIERS[index];
     if (!tier || Number(tier.minQuantity) !== expected.minQuantity || Number(tier.maxQuantity) !== expected.maxQuantity) throw new Error("حدود الشرائح ثابتة ولا يمكن تغييرها.");
     const unitPrice = String(tier.unitPrice ?? "").trim();
-    if (unitPrice.length > 40 || !/^(?:0|[1-9]\\d{0,8})(?:\\.\\d{1,24})?$/.test(unitPrice) || !Number.isFinite(Number(unitPrice)) || Number(unitPrice) <= 0 || Number(unitPrice) > 100000000) {
+    if (unitPrice.length > 40 || !/^(?:0|[1-9]\d{0,8})(?:\.\d{1,24})?$/.test(unitPrice) || !Number.isFinite(Number(unitPrice)) || Number(unitPrice) <= 0 || Number(unitPrice) > 100000000) {
       throw new Error("أدخل سعراً موجباً وصحيحاً لكل ماسة في الشريحة رقم " + (index + 1) + ".");
     }
     return { minQuantity: expected.minQuantity, maxQuantity: expected.maxQuantity, unitPrice };

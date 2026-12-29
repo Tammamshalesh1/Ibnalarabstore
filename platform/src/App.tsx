@@ -443,13 +443,13 @@ const istanbulDayKey = (date = new Date()) => {
   const value = (type: string) => parts.find(part => part.type === type)?.value || "00";
   return value("year") + "-" + value("month") + "-" + value("day");
 };
-const money = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 2 }).format(n) + " " + currency;
-const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar", { maximumFractionDigits: 6 }).format(n) + " " + currency;
+const money = (n: number, currency: string) => new Intl.NumberFormat("ar-u-nu-latn", { maximumFractionDigits: 2 }).format(n) + " " + currency;
+const unitMoney = (n: number, currency: string) => new Intl.NumberFormat("ar-u-nu-latn", { maximumFractionDigits: 6 }).format(n) + " " + currency;
 const formatExactMoney = (value: string, currency: string) => {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value ?? "").trim());
   if (!match) return money(Number(value) || 0, currency);
-  const integer = BigInt(match[2]).toLocaleString("ar");
-  const fraction = (match[3] || "").replace(/0+$/, "").replace(/\d/g, digit => "٠١٢٣٤٥٦٧٨٩"[Number(digit)]);
+  const integer = BigInt(match[2]).toLocaleString("ar-u-nu-latn");
+  const fraction = (match[3] || "").replace(/0+$/, "");
   return (match[1] || "") + integer + (fraction ? "." + fraction : "") + " " + currency;
 };
 const walletDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date).replace(",", "") : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
@@ -462,7 +462,7 @@ const convertWalletCurrencyAmount = (amount: number, from: string, to: string, r
   return Number.isFinite(converted) && converted > 0 ? Math.ceil((converted - 1e-9) * 100) / 100 : null;
 };
 const orderDateKey = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" }).format(date) : ""; } catch { return ""; } };
-const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
+const orderDateTime = (value: any) => { try { const date = value?.toDate ? value.toDate() : value instanceof Date ? value : value?.seconds ? new Date(value.seconds * 1000) : null; return date ? new Intl.DateTimeFormat("ar-u-nu-latn", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: true }).format(date) : "التاريخ غير متوفر"; } catch { return "التاريخ غير متوفر"; } };
 const statusName: Record<string,string> = { pending: "قيد المراجعة", processing: "قيد التنفيذ", completed: "مكتمل", rejected: "مرفوض" };
 const YAAHLAN_PHONE_SERVICE_ID = "yaahlan_diamonds_direct_v1";
 const YAAHLAN_PHONE_PROVIDER = "yaahlan_phone";
@@ -479,7 +479,7 @@ const phoneExecutionStatusName: Record<string, string> = {
 const getMainServiceCategory = (service: Pick<Service, "name" | "category"> & { storeCategory?: string; provider?: string }) => {
   const storedCategory = String(service.storeCategory || "").trim();
   if (storedCategory) return storedCategory;
-  const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar");
+  const value = (String(service.category || "") + " " + String(service.name || "")).toLocaleLowerCase("ar-u-nu-latn");
   if (/(pubg|free fire|freefire|mobile legends|mlbb|roblox|fortnite|valorant|steam wallet|playstation|xbox game|brawl stars|clash of|genshin|call of duty|\bgame\b|games|ألعاب|العاب|ببجي|بوبجي|فري فاير|شحن لعبة|شحن ألعاب)/i.test(value)) return "شحن الألعاب";
   if (/(syriatel|mtn|syr|zain|asia ?cell|asiasell|touch|alfa|mtc|turkcell|vodafone|orange|telekom|talk ?talk|mobile balance|phone balance|mobile top.?up|top.?up|recharge|رصيد هاتف|شحن رصيد|اتصالات|فواتير الكهرباء|electricity bill)/i.test(value)) return "الاتصالات وشحن الرصيد";
   if (/(itunes|apple gift|app store|google play|play store|gift ?card|steam card|raz(er)? gold|riot points|nintendo|بطاقات رقمية|بطاقة هدية|بطاقات هدايا|متجر التطبيقات)/i.test(value)) return "البطاقات والمتاجر الرقمية";
@@ -786,8 +786,39 @@ export default function App() {
 
 
   useEffect(() => {
-    let active=true; const refresh=async()=>{try{const r=await fetch(( ["127.0.0.1","localhost"].includes(window.location.hostname) ? "/__local_api/api/store/maintenance" : "https://ibnalarabstore-telegram.onrender.com/api/store/maintenance"),{headers:{Accept:"application/json"},cache:"no-store"});const v=await r.json().catch(()=>({}));if(!r.ok||v.ok!==true)throw Error();if(active){setMaintenanceStatus({active:v.active===true,endsAtMs:Number(v.endsAtMs||0),serverNowMs:Number(v.serverNowMs||Date.now())});setMaintenanceOffsetMs(Number(v.serverNowMs||Date.now())-Date.now());setMaintenanceChecked(true);if(v.active)setMode("login");}}catch{if(active){setMaintenanceStatus(current=>({...current,active:true,serverNowMs:Date.now()}));setMaintenanceChecked(true);setMode("login");}}}; void refresh(); const poll=window.setInterval(()=>void refresh(),5000),clock=window.setInterval(()=>setMaintenanceClock(Date.now()),1000);return()=>{active=false;window.clearInterval(poll);window.clearInterval(clock);};
-  },[]);
+    let active = true;
+    const refresh = async () => {
+      try {
+        const r = await fetch((["127.0.0.1", "localhost"].includes(window.location.hostname)
+          ? "/__local_api/api/store/maintenance"
+          : "https://ibnalarabstore-telegram.onrender.com/api/store/maintenance"), {
+          headers: { Accept: "application/json" },
+          cache: "no-store"
+        });
+        const v = await r.json().catch(() => ({}));
+        if (!r.ok || v.ok !== true) throw new Error("تعذر جلب حالة الصيانة.");
+        if (active) {
+          setMaintenanceStatus({
+            active: v.active === true,
+            endsAtMs: Number(v.endsAtMs || 0),
+            serverNowMs: Number(v.serverNowMs || Date.now())
+          });
+          setMaintenanceOffsetMs(Number(v.serverNowMs || Date.now()) - Date.now());
+          setMaintenanceChecked(true);
+          if (v.active) setMode("login");
+        }
+      } catch {
+        // A failed status request is a connectivity diagnostic, never proof that maintenance is active.
+        if (active) setMaintenanceChecked(true);
+      }
+    };
+    void refresh();
+    const clock = window.setInterval(() => setMaintenanceClock(Date.now()), 1000);
+    return () => {
+      active = false;
+      window.clearInterval(clock);
+    };
+  }, []);
 
   useEffect(() => onAuthStateChanged(auth, async current => {
     setUser(current); setProfile(null); setError("");
@@ -1081,7 +1112,7 @@ export default function App() {
       const category = String(service.storeCategory || service.category || "").trim();
       if (category) seen.add(category);
     }
-    return Array.from(seen).sort((a, b) => a.localeCompare(b, "ar"));
+    return Array.from(seen).sort((a, b) => a.localeCompare(b, "ar-u-nu-latn"));
   }, [services]);
   const storeCategories = catalogDerivedCategories;
   const toggleFavorite = async (serviceId: string) => {
@@ -1111,7 +1142,7 @@ export default function App() {
     const prefixCounts = new Map<string, number>();
     for (const entry of names) {
       for (let length = 1; length <= entry.words.length; length++) {
-        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar");
+        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar-u-nu-latn");
         prefixCounts.set(key, (prefixCounts.get(key) || 0) + 1);
       }
     }
@@ -1119,19 +1150,19 @@ export default function App() {
     for (const entry of names) {
       let appWords = entry.words;
       for (let length = entry.words.length; length > 0; length--) {
-        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar");
+        const key = entry.words.slice(0, length).join(" ").toLocaleLowerCase("ar-u-nu-latn");
         if ((prefixCounts.get(key) || 0) > 1) {
           appWords = entry.words.slice(0, length);
           break;
         }
       }
       const appName = appWords.join(" ") || entry.name || "تطبيق";
-      const key = appName.toLocaleLowerCase("ar");
+      const key = appName.toLocaleLowerCase("ar-u-nu-latn");
       const existing = groups.get(key);
       if (existing) existing.services.push(entry.service);
       else groups.set(key, { appName, services: [entry.service] });
     }
-    return Array.from(groups.values()).sort((a, b) => a.appName.localeCompare(b.appName, "ar"));
+    return Array.from(groups.values()).sort((a, b) => a.appName.localeCompare(b.appName, "ar-u-nu-latn"));
   }, [services]);
 
   const activeStorefrontServices = selectedSearchApp
@@ -1139,7 +1170,7 @@ export default function App() {
     : services.filter(service => getMainServiceCategory(service) === activeCategory && isCustomerCatalogServiceVisible(service));
 
   const adminOrdersFiltered = useMemo(() => {
-    const term = orderSearch.trim().toLocaleLowerCase("ar");
+    const term = orderSearch.trim().toLocaleLowerCase("ar-u-nu-latn");
     return orders.filter(order => {
       const day = orderDateKey(order.createdAt);
       if (orderDateFrom && day && day < orderDateFrom) return false;
@@ -1147,15 +1178,15 @@ export default function App() {
       if (orderStatusFilter !== "all" && order.status !== orderStatusFilter) return false;
       const source = order.fulfillment === "api" ? "api" : "manual";
       if (orderSourceFilter !== "all" && source !== orderSourceFilter) return false;
-      if (term && ![order.displayId, order.id, order.customerName, order.customerEmail, order.userId, order.serviceName, order.serviceId, order.target, statusName[order.status], source === "api" ? "api" : "يدوي"].some(value => String(value ?? "").toLocaleLowerCase("ar").includes(term))) return false;
+      if (term && ![order.displayId, order.id, order.customerName, order.customerEmail, order.userId, order.serviceName, order.serviceId, order.target, statusName[order.status], source === "api" ? "api" : "يدوي"].some(value => String(value ?? "").toLocaleLowerCase("ar-u-nu-latn").includes(term))) return false;
       return true;
     });
   }, [orders, orderDateFrom, orderDateTo, orderSearch, orderStatusFilter, orderSourceFilter]);
 
   const globalSearchResults = useMemo(() => {
-    const term = globalSearch.trim().toLocaleLowerCase("ar");
+    const term = globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn");
     if (!term) return [] as { kind: string; title: string; detail: string; id: string }[];
-    const matches = (value: unknown) => String(value ?? "").toLocaleLowerCase("ar").includes(term);
+    const matches = (value: unknown) => String(value ?? "").toLocaleLowerCase("ar-u-nu-latn").includes(term);
     const results: { kind: string; title: string; detail: string; id: string }[] = [];
     for (const s of services) {
       if (s.provider === "alayhamcell" && !isCustomerCatalogServiceVisible(s)) continue;
@@ -1197,7 +1228,7 @@ export default function App() {
     const maximum = quantityPriced ? Number(service.maxQuantity ?? 10000000) : 100000000;
     if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
       return quantityPriced
-        ? "أدخل كمية صحيحة من " + minimum.toLocaleString("ar") + " إلى " + maximum.toLocaleString("ar") + "."
+        ? "أدخل كمية صحيحة من " + minimum.toLocaleString("ar-u-nu-latn") + " إلى " + maximum.toLocaleString("ar-u-nu-latn") + "."
         : "أدخل كمية صحيحة من 1 إلى 100000000.";
     }
     if (service.provider === "alayhamcell") {
@@ -1209,8 +1240,8 @@ export default function App() {
         const min = Number(options.min ?? 1);
         const max = Number(options.max ?? min);
         if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min) {
-          if (parsed < min) return "الحد الأدنى لهذه الخدمة هو " + min.toLocaleString("ar") + ".";
-          if (parsed > max) return "الحد الأعلى لهذه الخدمة هو " + max.toLocaleString("ar") + ".";
+          if (parsed < min) return "الحد الأدنى لهذه الخدمة هو " + min.toLocaleString("ar-u-nu-latn") + ".";
+          if (parsed > max) return "الحد الأعلى لهذه الخدمة هو " + max.toLocaleString("ar-u-nu-latn") + ".";
         }
       } else if (!options && parsed !== 1) {
         return "هذه الخدمة تقبل كمية واحدة فقط.";
@@ -1566,8 +1597,8 @@ export default function App() {
         const max = Number(qtyOptions.max ?? min);
         if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min &&
             (qty < min || qty > max)) {
-          setError("الكمية غير مسموحة لهذه الخدمة. الحد الأدنى " + min.toLocaleString("ar") +
-            " والحد الأعلى " + max.toLocaleString("ar") + ".");
+          setError("الكمية غير مسموحة لهذه الخدمة. الحد الأدنى " + min.toLocaleString("ar-u-nu-latn") +
+            " والحد الأعلى " + max.toLocaleString("ar-u-nu-latn") + ".");
           return;
         }
       } else if (qty !== 1) {
@@ -2008,7 +2039,7 @@ export default function App() {
           const push = await sendNotificationEvent(user!, "announcement", { announcementId: announcementRef.id });
           if (push.noTokens) setNotice("تم نشر الرسالة لجميع المستخدمين داخل المتجر، لكن لا توجد أجهزة فعّلت الإشعارات بعد.");
           else if (push.duplicate) setNotice("تم نشر الرسالة، وإشعارها سبق إرساله.");
-          else setNotice("تم نشر الرسالة وإرسال إشعار فوري إلى " + Number(push.sent || 0).toLocaleString("ar") + " جهاز.");
+          else setNotice("تم نشر الرسالة وإرسال إشعار فوري إلى " + Number(push.sent || 0).toLocaleString("ar-u-nu-latn") + " جهاز.");
         } catch (pushError) {
           console.warn("تعذر إرسال إشعار الرسالة العامة:", pushError);
           setNotice("تم نشر الرسالة داخل المتجر، لكن تعذر إرسال إشعارات المتصفح حالياً.");
@@ -2021,7 +2052,7 @@ export default function App() {
           const push = await sendNotificationEvent(user!, "direct-message", { userId: directMessageUserId, notificationId: notificationRef.id });
           if (push.noTokens) setNotice("تم إرسال الرسالة إلى صندوق إشعارات المستخدم، لكنه لم يفعّل الإشعارات على أي جهاز.");
           else if (push.duplicate) setNotice("تم إرسال الرسالة، وإشعارها سبق إرساله.");
-          else setNotice("تم إرسال الرسالة وإشعار فوري إلى " + Number(push.sent || 0).toLocaleString("ar") + " جهاز للمستخدم المحدد.");
+          else setNotice("تم إرسال الرسالة وإشعار فوري إلى " + Number(push.sent || 0).toLocaleString("ar-u-nu-latn") + " جهاز للمستخدم المحدد.");
         } catch (pushError) {
           console.warn("تعذر إرسال إشعار الرسالة الخاصة:", pushError);
           setNotice("تم حفظ الرسالة للمستخدم المحدد، لكن تعذر إرسال إشعار المتصفح حالياً.");
@@ -2273,8 +2304,8 @@ export default function App() {
             </div>) : <p className="muted">لا توجد نتائج مطابقة ضمن البيانات المتاحة لحسابك.</p>}
             {globalSearchResults.length === 60 && <p className="muted">تم عرض أول 60 نتيجة فقط. أضف تفاصيل أكثر لتضييق البحث.</p>}
           </> : <>
-            <p className="muted">التطبيقات المطابقة: {customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")) || group.services.some(service => service.name.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")))).length}</p>
-            {customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")) || group.services.some(service => service.name.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")))).length ? customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")) || group.services.some(service => service.name.toLocaleLowerCase("ar").includes(globalSearch.trim().toLocaleLowerCase("ar")))).slice(0, 40).map(group => <button type="button" className="global-search-result" key={group.appName} onClick={() => { setCustomerPage("home"); setActiveCategory("__search_app__"); setSelectedSearchApp(group.appName); setGlobalSearch(""); setSelected(""); setQuantity("1"); setOrderModalOpen(false); }}>
+            <p className="muted">التطبيقات المطابقة: {customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")) || group.services.some(service => service.name.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")))).length}</p>
+            {customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")) || group.services.some(service => service.name.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")))).length ? customerSearchAppGroups.filter(group => group.appName.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")) || group.services.some(service => service.name.toLocaleLowerCase("ar-u-nu-latn").includes(globalSearch.trim().toLocaleLowerCase("ar-u-nu-latn")))).slice(0, 40).map(group => <button type="button" className="global-search-result" key={group.appName} onClick={() => { setCustomerPage("home"); setActiveCategory("__search_app__"); setSelectedSearchApp(group.appName); setGlobalSearch(""); setSelected(""); setQuantity("1"); setOrderModalOpen(false); }}>
               <span className="global-search-kind">تطبيق</span><b>{group.appName}</b><p className="muted">{group.services.length} خدمة شحن متاحة · اضغط لعرض خدمات التطبيق</p>
             </button>) : <p className="muted">ما لقينا تطبيق بهذا الاسم ضمن الخدمات المعروضة.</p>}
           </>}
@@ -2351,7 +2382,7 @@ export default function App() {
         <div className="admin-order-filter-row admin-order-source-row">{[["all","الكل"],["manual","يدوي"],["api","API"]].map(([value,label])=><button type="button" key={value} className={orderSourceFilter===value?"active":""} onClick={()=>setOrderSourceFilter(value)}><span>{value==="all"?orders.length:orders.filter(o=>(o.fulfillment==="api"?"api":"manual")===value).length}</span>{label}</button>)}</div>
         <div className="admin-orders-total"><strong>إجمالي المعروض: {(["TRY","USD","SYP"] as const).filter(currency=>adminOrdersFiltered.some(o=>o.currency===currency)).map(currency=>money(adminOrdersFiltered.filter(o=>o.currency===currency).reduce((sum,o)=>sum+Number(o.amount||0),0),currency)).join(" · ") || "0"}</strong><button type="button" onClick={exportOrdersCsv} disabled={!adminOrdersFiltered.length}>تصدير Excel</button></div>
         <p className="muted admin-orders-count">عرض {adminOrdersFiltered.length} من أصل {orders.length} طلب · الأوقات بتوقيت إسطنبول</p>
-        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{o.supplierProductId && <p className="muted">معرّف المنتج لدى المورد: {o.supplierProductId}</p>}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.unitPriceExact ? formatExactMoney(o.unitPriceExact,o.currency) : unitMoney(o.unitPrice ?? o.amount,o.currency)) : money(o.unitPrice ?? o.amount,o.currency))}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.amountExact ? formatExactMoney(o.amountExact,o.currency) : unitMoney(o.amount,o.currency)) : money(o.amount,o.currency))}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · معامل التحويل: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}<p className="muted">نوع التنفيذ: {o.executionChannel === YAAHLAN_PHONE_PROVIDER ? "أتمتة الهاتف المباشرة" : o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.executionChannel === YAAHLAN_PHONE_PROVIDER && <p className="muted">حالة الهاتف: {phoneExecutionStatusName[["completed", "rejected"].includes(o.status) ? o.status : o.phoneExecutionStatus || "queued"] || "قيد المتابعة"}{o.phoneExecutionDetail ? " · " + o.phoneExecutionDetail : ""}</p>}{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div>{o.status === "processing" && o.executionChannel === YAAHLAN_PHONE_PROVIDER && o.phoneExecutionStatus === "executing" ? <span className="muted">الهاتف ينفذ التحويل حالياً؛ لا تغيّر الحالة أثناء التنفيذ.</span> : o.status === "processing" ? <select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="processing">قيد التنفيذ</option>{o.executionChannel !== YAAHLAN_PHONE_PROVIDER && <option value="completed">مكتمل</option>}<option value="rejected">مرفوض</option></select> : <span className="muted" aria-label="حالة نهائية غير قابلة للتعديل">{statusName[o.status] ?? o.status} · نهائي</span>}</article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
+        {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{o.supplierProductId && <p className="muted">معرّف المنتج لدى المورد: {o.supplierProductId}</p>}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.unitPriceExact ? formatExactMoney(o.unitPriceExact,o.currency) : unitMoney(o.unitPrice ?? o.amount,o.currency)) : money(o.unitPrice ?? o.amount,o.currency))}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.amountExact ? formatExactMoney(o.amountExact,o.currency) : unitMoney(o.amount,o.currency)) : money(o.amount,o.currency))}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · معامل التحويل: {Number(o.exchangeRate || 0).toLocaleString("ar-u-nu-latn",{maximumFractionDigits:6})}</p>}<p className="muted">نوع التنفيذ: {o.executionChannel === YAAHLAN_PHONE_PROVIDER ? "أتمتة الهاتف المباشرة" : o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.executionChannel === YAAHLAN_PHONE_PROVIDER && <p className="muted">حالة الهاتف: {phoneExecutionStatusName[["completed", "rejected"].includes(o.status) ? o.status : o.phoneExecutionStatus || "queued"] || "قيد المتابعة"}{o.phoneExecutionDetail ? " · " + o.phoneExecutionDetail : ""}</p>}{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div>{o.status === "processing" && o.executionChannel === YAAHLAN_PHONE_PROVIDER && o.phoneExecutionStatus === "executing" ? <span className="muted">الهاتف ينفذ التحويل حالياً؛ لا تغيّر الحالة أثناء التنفيذ.</span> : o.status === "processing" ? <select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="processing">قيد التنفيذ</option>{o.executionChannel !== YAAHLAN_PHONE_PROVIDER && <option value="completed">مكتمل</option>}<option value="rejected">مرفوض</option></select> : <span className="muted" aria-label="حالة نهائية غير قابلة للتعديل">{statusName[o.status] ?? o.status} · نهائي</span>}</article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
       </> : profile?.role === "admin" && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p>{r.receiptImageDataUrl && <a className="deposit-receipt-link" href={r.receiptImageDataUrl} target="_blank" rel="noreferrer"><img className="deposit-receipt-thumbnail" src={r.receiptImageDataUrl} alt="Transfer receipt" />{String.fromCharCode(0x0639,0x0631,0x0636,0x0020,0x0635,0x0648,0x0631,0x0629,0x0020,0x0627,0x0644,0x0625,0x0634,0x0639,0x0627,0x0631)}</a>}<p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
@@ -2432,7 +2463,7 @@ export default function App() {
           </>}
         </>}
         {customerPage === "favorites" && <section className="page-card"><h3>خدماتي المفضلة</h3><p className="muted">الخدمات التي حفظتها للوصول السريع إليها.</p>{services.filter(service => isCustomerCatalogServiceVisible(service) && favoriteServiceIds.includes(service.id)).map(service => <div className="order-row" key={service.id}><div><b>{service.name}</b><p className="muted">{categoryLabel(getMainServiceCategory(service))} · {service.provider === "alayhamcell" && service.supplierPriceReady !== true ? "السعر قيد التحقق" : service.pricingMode === "quantity_tiers" ? "سعر متدرج حسب الكمية" : money(getEffectiveUserServicePrice(service),service.currency)}</p></div><div className="service-actions"><button type="button" className="secondary small" disabled={service.provider === "alayhamcell" && service.supplierPriceReady !== true} onClick={() => {if (service.provider === "alayhamcell" && service.supplierPriceReady !== true) return;setCustomerPage("home");setActiveCategory(getMainServiceCategory(service));setSelected(service.id);setQuantity(isQuantityPricedService(service) ? String(service.minQuantity ?? 1000) : Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.length ? String(service.supplierQtyValues[0]) : String(Number(service.supplierQtyValues?.min ?? 1)));setBillingAmount("");setTarget("");setSupplierParamValues({});setError("");setNotice("");setOrderModalOpen(true);}}>فتح الخدمة</button><button type="button" className="secondary small" onClick={() => void toggleFavorite(service.id)}>إزالة ♥</button></div></div>)}{favoriteServiceIds.length === 0 && <p className="muted">لم تضف خدمات إلى المفضلة بعد. اضغط على القلب بجانب أي خدمة لحفظها.</p>}</section>}
-        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? <><div className="customer-order-history-list">{orders.slice((customerOrdersPage - 1) * 10, customerOrdersPage * 10).map((o, index) => <div className="order-row" key={o.id}><div><b className="customer-order-number">الطلب رقم {(customerOrdersPage - 1) * 10 + index + 1}</b><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">تاريخ ووقت الطلب: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">{o.target}</p>{o.executionChannel === YAAHLAN_PHONE_PROVIDER && o.status === "rejected" && <p className="muted">{o.phoneCustomerReply || "تعذر الشحن، تحقق من الآيدي الصحيح."}</p>}{o.executionChannel === YAAHLAN_PHONE_PROVIDER && !["completed", "rejected"].includes(o.status) && <p className="muted">حالة أتمتة الهاتف: {phoneExecutionStatusName[o.phoneExecutionStatus || "queued"] || "قيد المتابعة"}{o.phoneExecutionDetail ? " · " + o.phoneExecutionDetail : ""}</p>}{o.executionChannel === YAAHLAN_PHONE_PROVIDER && o.status === "completed" && o.phoneProofAvailable === true && user && <PhoneOrderProof orderId={o.id} user={user} />}<p className="muted">الكمية: {o.quantity ?? 1} × {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.unitPriceExact ? formatExactMoney(o.unitPriceExact,o.currency) : unitMoney(o.unitPrice ?? o.amount,o.currency)) : money(o.unitPrice ?? o.amount,o.currency))}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.amountExact ? formatExactMoney(o.amountExact,o.currency) : unitMoney(o.amount,o.currency)) : money(o.amount,o.currency))}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · سعر الصرف وقت الطلب: {Number(o.exchangeRate || 0).toLocaleString("ar",{maximumFractionDigits:6})}</p>}{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && Array.isArray(o.supplierReply) && o.supplierReply.length > 0 && <p className="muted"><b>رد المورد:</b> {o.supplierReply.join(" | ")}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>)}</div>{Math.ceil(orders.length / 10) > 1 && <nav className="customer-order-pagination" aria-label="صفحات سجل الطلبات">{Array.from({ length: Math.ceil(orders.length / 10) }, (_, index) => index + 1).map(page => <button type="button" key={page} className={customerOrdersPage === page ? "active" : "secondary"} aria-current={customerOrdersPage === page ? "page" : undefined} onClick={() => setCustomerOrdersPage(page)}>{page}</button>)}</nav>}</> : <p className="muted">لا توجد طلبات بعد.</p>}</section>}{customerPage === "wallet" && <section className="wallet-card page-card">
+        {customerPage === "orders" && <section className="page-card"><h3>طلباتي</h3>{orders.length ? <><div className="customer-order-history-list">{orders.slice((customerOrdersPage - 1) * 10, customerOrdersPage * 10).map((o, index) => <div className="order-row" key={o.id}><div><b className="customer-order-number">الطلب رقم {(customerOrdersPage - 1) * 10 + index + 1}</b><b>{o.serviceName}</b><p className="muted">رقم عملية الشحن: <b>{o.supplierOrderId || o.displayId || o.id}</b></p>{o.supplierOrderId && <p className="muted">رقم الطلب الداخلي: {o.displayId || o.id}</p>}<p className="muted">تاريخ ووقت الطلب: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">{o.target}</p>{o.executionChannel === YAAHLAN_PHONE_PROVIDER && o.status === "rejected" && <p className="muted">{o.phoneCustomerReply || "تعذر الشحن، تحقق من الآيدي الصحيح."}</p>}{o.executionChannel === YAAHLAN_PHONE_PROVIDER && !["completed", "rejected"].includes(o.status) && <p className="muted">حالة أتمتة الهاتف: {phoneExecutionStatusName[o.phoneExecutionStatus || "queued"] || "قيد المتابعة"}{o.phoneExecutionDetail ? " · " + o.phoneExecutionDetail : ""}</p>}{o.executionChannel === YAAHLAN_PHONE_PROVIDER && o.status === "completed" && o.phoneProofAvailable === true && user && <PhoneOrderProof orderId={o.id} user={user} />}<p className="muted">الكمية: {o.quantity ?? 1} × {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.unitPriceExact ? formatExactMoney(o.unitPriceExact,o.currency) : unitMoney(o.unitPrice ?? o.amount,o.currency)) : money(o.unitPrice ?? o.amount,o.currency))}</p>{Number(o.serviceFee ?? 0) > 0 && <p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted">الإجمالي: {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.amountExact ? formatExactMoney(o.amountExact,o.currency) : unitMoney(o.amount,o.currency)) : money(o.amount,o.currency))}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · سعر الصرف وقت الطلب: {Number(o.exchangeRate || 0).toLocaleString("ar-u-nu-latn",{maximumFractionDigits:6})}</p>}{o.fulfillment === "api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment === "api" && o.supplierManualDecision && <p className="muted">القرار النهائي: حُسم يدوياً من الإدارة ({o.supplierManualDecision === "completed" ? "نجاح" : "فشل"})</p>}{o.fulfillment === "api" && <p className="muted">حالة المورد: {o.supplierStatus === "accept" ? "تم الشحن والإكمال تلقائياً" : o.supplierStatus === "reject" ? "رفض المورد الطلب وتم تحرير الحجز" : o.supplierStatus === "wait" ? "بانتظار نتيجة المورد" : "جارٍ التحقق من حالة المورد"}</p>}{o.fulfillment === "api" && Array.isArray(o.supplierReply) && o.supplierReply.length > 0 && <p className="muted"><b>رد المورد:</b> {o.supplierReply.join(" | ")}</p>}{o.fulfillment === "api" && o.status === "rejected" && o.supplierStatusDetail && <p className="muted">سبب الرفض: {o.supplierStatusDetail}</p>}{o.estimatedTime && <p className="muted">وقت التنفيذ المتوقع عند الطلب: {o.estimatedTime}</p>}{o.refundPolicy && <p className="muted">سياسة الاسترداد: {o.refundPolicy}</p>}{o.fulfillment === "api" && !["completed","rejected"].includes(o.status) && <button type="button" className="secondary small" disabled={orderCheckBusyId === o.id} onClick={() => void checkSupplierOrderStatus(o)}>{orderCheckBusyId === o.id ? "جارٍ فحص حالة المورد..." : "فحص حالة المورد الآن"}</button>}</div><span className="status">{statusName[o.status] ?? o.status}</span></div>)}</div>{Math.ceil(orders.length / 10) > 1 && <nav className="customer-order-pagination" aria-label="صفحات سجل الطلبات">{Array.from({ length: Math.ceil(orders.length / 10) }, (_, index) => index + 1).map(page => <button type="button" key={page} className={customerOrdersPage === page ? "active" : "secondary"} aria-current={customerOrdersPage === page ? "page" : undefined} onClick={() => setCustomerOrdersPage(page)}>{page}</button>)}</nav>}</> : <p className="muted">لا توجد طلبات بعد.</p>}</section>}{customerPage === "wallet" && <section className="wallet-card page-card">
           <div className="wallet-heading"><div><span className="eyebrow">محفظتي</span><h3>رصيدك الحالي</h3></div><span className="status">{walletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => {
             const balance = Number(walletData.balances?.[c] || 0);

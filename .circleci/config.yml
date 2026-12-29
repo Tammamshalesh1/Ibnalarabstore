@@ -31,11 +31,29 @@ jobs:
           name: Catalog and Yaahlan service tests
           command: npm run test:catalog
       - run:
+          name: Push and Facebook integration unit tests
+          command: npm run test:push && npm run test:facebook
+      - run:
           name: Exact decimal pricing tests
           command: npm run test:exact-decimals
       - run:
-          name: Auth and Firestore emulator integration tests
+          name: Public stats, maintenance, and private GitHub read tests
+          command: npm run test:public-stats-stream && npm run test:maintenance-origin && npm run test:github-read
+      - run:
+          name: Auth and Firestore emulator HTTP integration tests
           command: npm run test:integration
+      - run:
+          name: Install storefront platform dependencies
+          command: npm --prefix platform ci
+      - run:
+          name: Build storefront platform
+          command: npm --prefix platform run build
+      - run:
+          name: Firestore order security rules tests
+          command: npm --prefix platform run test:rules
+      - run:
+          name: Firestore direct-message security rules tests
+          command: npm --prefix platform run test:rules:direct-message
 
   yaahlan-android-build:
     docker:

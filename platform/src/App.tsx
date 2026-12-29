@@ -1162,7 +1162,7 @@ export default function App() {
       if (existing) existing.services.push(entry.service);
       else groups.set(key, { appName, services: [entry.service] });
     }
-    return Array.from(groups.values()).sort((a, b) => a.appName.localeCompare(b.appName, "ar-u-nu-latn"));
+    return Array.from(groups.values()).sort((a, b) => a.appName.localeCompare(b.appName, "ar"));
   }, [services]);
 
   const activeStorefrontServices = selectedSearchApp

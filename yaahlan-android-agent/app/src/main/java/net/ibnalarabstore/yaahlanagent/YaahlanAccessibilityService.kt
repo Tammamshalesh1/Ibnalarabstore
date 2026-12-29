@@ -47,12 +47,15 @@ class YaahlanAccessibilityService : AccessibilityService() {
             root.recycle()
         }
 
-        val safeMarkers = labels.map { raw ->
-            raw.trim().replace(WHITESPACE, " ").let { if (it == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else it }
-        }
-            .filter { it in SAFE_UI_MARKERS }
-            .distinct()
-            .sorted()
+        val safeMarkers = labels.mapNotNull { raw ->
+            val normalized = raw.trim().replace(WHITESPACE, " ")
+            when {
+                ArabicUiText.normalize(normalized) == ArabicUiText.normalize("محفظتي") -> "المحفظة"
+                else -> SAFE_UI_MARKERS.firstOrNull {
+                    ArabicUiText.normalize(it) == ArabicUiText.normalize(normalized)
+                }
+            }
+        }.distinct().sorted()
         latestSafeUiMarkers = safeMarkers
         latestSnapshotAt = now
         try { VideoLearningArchive.recordScreenObservation(this, currentEvent.eventType, safeMarkers) } catch (_: Exception) { }

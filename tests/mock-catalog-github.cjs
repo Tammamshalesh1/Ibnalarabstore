@@ -50,6 +50,12 @@ const approvedCatalog = {
 
 globalThis.fetch = async (input, init) => {
   const url = typeof input === "string" ? input : String(input?.url || input);
+  if (url.startsWith("https://api.github.com/repos/Tammamshalesh1/Ibnalarabstore/contents/data/ibnalarab-catalog/yaahlan-service.json")) {
+    return new Response(JSON.stringify({ message: "Not Found" }), {
+      status: 404,
+      headers: { "content-type": "application/json" }
+    });
+  }
   if (url.startsWith("https://api.github.com/repos/Tammamshalesh1/Ibnalarabstore/contents/data/alayham-catalog/approved-products.json")) {
     const payload = {
       sha: "test-approved-catalog-sha",

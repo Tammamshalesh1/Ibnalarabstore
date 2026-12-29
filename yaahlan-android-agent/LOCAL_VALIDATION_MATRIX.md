@@ -25,7 +25,7 @@ Status convention: **NOT RUN** means no device/build result is claimed. Do not m
 | Missing keystore or password | Packaging task fails before producing APK/AAB | NOT RUN |
 | Wrong alias or wrong certificate | Packaging task fails on alias/fingerprint mismatch | NOT RUN |
 | Wrong key password / private key unavailable | Packaging task fails; no unsigned/debug-key fallback | NOT RUN |
-| Final APK certificate inspection | `apksigner verify --print-certs` reports the pinned SHA-256 | NOT RUN |
+| Final APK certificate inspection | `apksigner verify --print-certs` reports the pinned SHA-256 | NOT RUN |\n| Verified build helper script | `bash scripts/build-verified-signed.sh` completes tests/build and validates APK/AAB fingerprints | NOT RUN |
 
 The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:D8:41:2D:7D:1F:45:EB:04:AB:4E:71:03:30:D4:BA:2E:9C:B4:DB:9E`. Never put the keystore, private key, or passwords in the repository or chat. All APK/AAB packaging tasks are blocked unless the original local signing material is available and verified.
 

@@ -148,7 +148,7 @@ function createYaahlanPhoneOrderHandler(deps) {
         return {
           existing: false, displayId, target, quantity, serviceName: service.name,
           customerName: String(user.displayName || user.customerName || user.email || uid),
-          amount: paymentTotal, currency: paymentCurrency, phoneExecutionStatus: "queued",
+          amount: paymentTotal, amountExact: paymentTotalExact, currency: paymentCurrency, phoneExecutionStatus: "queued",
           createdAt: createdAt.toDate().toISOString()
         };
       });
@@ -165,7 +165,7 @@ function createYaahlanPhoneOrderHandler(deps) {
           "</b>\nالعميل: " + escapeHtml(prepared.customerName) +
           "\nUser ID: <b>" + escapeHtml(prepared.target) + "</b>" +
           "\nالماسات: <b>" + Number(prepared.quantity).toLocaleString("en-US") + "</b>" +
-          "\nالقيمة: <b>" + Number(prepared.amount).toLocaleString("en-US", { maximumFractionDigits: 3 }) + " " + escapeHtml(prepared.currency) + "</b>" +
+          "\nالقيمة: <b>" + escapeHtml(prepared.amountExact) + " " + escapeHtml(prepared.currency) + "</b>" +
           "\nالتنفيذ: طابور الهاتف المباشر");
       } catch (err) {
         console.warn("Yaahlan phone order notification failed:", err.code || err.message);
@@ -334,9 +334,10 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             (item.status === "claimed" && !item.startedAt &&
               (item.leaseUntil?.toMillis?.() || 0) < now);
 
-          // Require a matching, still-processing Yaahlan phone order. Missing,
-          // rejected, completed, or differently-routed orders stay invisible.
-          if (!isAvailable || item.serviceId !== SERVICE_ID ||
+          // Require a matching, still-processing Yaahlan phone order and enforce
+          // the current quantity cap before exposing any legacy queue row to Android.
+          if (!Number.isSafeInteger(item.diamonds) || item.diamonds < 1000 || item.diamonds > 10000000 ||
+              !isAvailable || item.serviceId !== SERVICE_ID ||
               !order || order.status !== "processing" ||
               order.executionChannel !== PROVIDER || order.serviceId !== SERVICE_ID) continue;
 

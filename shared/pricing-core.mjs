@@ -38,6 +38,23 @@ function positivePrice(value, label) {
   return String(value).trim();
 }
 
+function resolveQuantityTierRate(service, quantity) {
+  const tiers = service?.quantityTiers;
+  if (!Array.isArray(tiers) || tiers.length === 0) {
+    throw new Error("شرائح تسعير الخدمة غير مكتملة.");
+  }
+  const matches = tiers.filter(tier => {
+    const minimum = Number(tier?.minQuantity);
+    const maximum = Number(tier?.maxQuantity);
+    return Number.isSafeInteger(minimum) && Number.isSafeInteger(maximum) &&
+      minimum >= 1 && maximum >= minimum && quantity >= minimum && quantity <= maximum;
+  });
+  if (matches.length !== 1) {
+    throw new Error("لم يتم العثور على شريحة سعر واحدة مطابقة للكمية المطلوبة.");
+  }
+  return positivePrice(matches[0].unitPrice, "سعر الماسة في شريحة الكمية غير صالح.");
+}
+
 /**
  * Resolves the package price used by the storefront and order creation.
  * Supplier-backed services use the private supplier cost when a customer
@@ -47,7 +64,7 @@ function positivePrice(value, label) {
 function calculateServicePackagePriceExact({ service, profile, serviceId = service?.id }) {
   if (!service || typeof service !== "object") throw new Error("بيانات الخدمة غير مكتملة.");
   const storedPrice = positivePrice(service.price, "سعر الخدمة العام في قاعدة البيانات ليس رقماً صالحاً.");
-  if (service.pricingMode === "fixed_quantity_rate") return storedPrice;
+  if (service.pricingMode === "fixed_quantity_rate" || service.pricingMode === "quantity_tiers") return storedPrice;
   const markup = resolveUserMarkup(profile, serviceId);
   if (markup.hasPercentageMarkup) {
     const supplierBacked = String(service.provider || "") === "alayhamcell";
@@ -91,12 +108,13 @@ export function calculateOrderPricing({
   if (!service || typeof service !== "object") throw new Error("بيانات الخدمة غير مكتملة.");
   const customAmount = service.allowCustomAmount === true;
   const fixedQuantityRate = service.pricingMode === "fixed_quantity_rate";
-  const packageQuantity = customAmount ? 1 : Number(service.packageQuantity ?? 1);
+  const quantityTiered = service.pricingMode === "quantity_tiers";
+  const packageQuantity = customAmount || quantityTiered ? 1 : Number(service.packageQuantity ?? 1);
   if (!Number.isSafeInteger(packageQuantity) || packageQuantity < 1) {
     throw new Error("قيمة كمية الباقة المحفوظة في الخدمة غير صحيحة.");
   }
 
-  const markup = fixedQuantityRate
+  const markup = fixedQuantityRate || quantityTiered
     ? { hasPercentageMarkup: false, percent: null }
     : resolveUserMarkup(profile, serviceId);
   const serviceFeeRaw = String(service.serviceFee ?? 0);
@@ -119,24 +137,32 @@ export function calculateOrderPricing({
   }
   const packagePrice = decimalToNumberAtLeast(packagePriceExact);
   const orderQuantity = customAmount ? 1 : Number(quantity);
-  const minimumQuantity = fixedQuantityRate ? Number(service.minQuantity ?? 1) : 1;
-  const maximumQuantity = fixedQuantityRate ? Number(service.maxQuantity ?? 1_000_000_000) : 100_000_000;
+  const minimumQuantity = fixedQuantityRate || quantityTiered ? Number(service.minQuantity ?? 1) : 1;
+  const maximumQuantity = fixedQuantityRate || quantityTiered
+    ? Number(service.maxQuantity ?? (quantityTiered ? 10_000_000 : 1_000_000_000))
+    : 100_000_000;
   if (!Number.isSafeInteger(orderQuantity) || !Number.isSafeInteger(minimumQuantity) ||
       !Number.isSafeInteger(maximumQuantity) || minimumQuantity < 1 ||
       maximumQuantity < minimumQuantity || orderQuantity < minimumQuantity || orderQuantity > maximumQuantity) {
     throw new Error("الكمية المطلوبة غير صالحة.");
   }
   const divisionPlaces = Math.max(36, (packagePriceExact.split(".")[1] || "").length + 30);
-  const unitPriceExact = customAmount ? packagePriceExact : decimalDivideToScale(packagePriceExact, packageQuantity, divisionPlaces);
+  const unitPriceExact = customAmount
+    ? packagePriceExact
+    : quantityTiered
+      ? resolveQuantityTierRate(service, orderQuantity)
+      : decimalDivideToScale(packagePriceExact, packageQuantity, divisionPlaces);
   const unitPrice = decimalToNumberAtLeast(unitPriceExact);
   const subtotalBaseExact = customAmount
     ? packagePriceExact
-    : decimalDivideToScale(decimalMultiply(packagePriceExact, orderQuantity), packageQuantity, divisionPlaces);
+    : quantityTiered
+      ? decimalMultiply(unitPriceExact, String(orderQuantity))
+      : decimalDivideToScale(decimalMultiply(packagePriceExact, orderQuantity), packageQuantity, divisionPlaces);
   const subtotalExact = decimalAdd(subtotalBaseExact, serviceFeeRaw);
   const totalExact = decimalCompare(subtotalExact, minimumOrderAmountRaw) >= 0 ? subtotalExact : minimumOrderAmountRaw;
   const subtotal = decimalToNumberAtLeast(subtotalExact);
   const total = decimalToNumberAtLeast(totalExact);
-  const maximumTotal = fixedQuantityRate ? 200_000_000 : 100_000_000;
+  const maximumTotal = fixedQuantityRate || quantityTiered ? 200_000_000 : 100_000_000;
   if (!Number.isFinite(unitPrice) || unitPrice <= 0 || !Number.isFinite(total) || total <= 0 || total > maximumTotal) {
     throw new Error("تعذر حساب إجمالي الطلب. تحقق من سعر الخدمة والكمية.");
   }

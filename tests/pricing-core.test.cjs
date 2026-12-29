@@ -175,30 +175,46 @@ test("checkout multiplies the exact package ratio before division so per-unit ro
   assert.equal(order.total, 100);
 });
 
-test("Yaahlan fixed-rate diamonds preserve the exact 0.106 TRY rate and ignore user markups", async () => {
+test("Yaahlan quantity tiers use exact per-diamond rates for the entire requested quantity", async () => {
   const pricing = await import("../shared/pricing-core.mjs");
   const service = {
     id: "yaahlan_diamonds_direct_v1",
     provider: "yaahlan_phone",
-    pricingMode: "fixed_quantity_rate",
-    price: 1060,
-    packageQuantity: 10000,
+    pricingMode: "quantity_tiers",
+    price: "0.105",
+    packageQuantity: 1,
     minQuantity: 1000,
-    maxQuantity: 1000000000,
+    maxQuantity: 10000000,
+    quantityTiers: [
+      { minQuantity: 1000, maxQuantity: 25999, unitPrice: "0.105" },
+      { minQuantity: 26000, maxQuantity: 51999, unitPrice: "0.100961538461538461" },
+      { minQuantity: 52000, maxQuantity: 267499, unitPrice: "0.098130841121495327" },
+      { minQuantity: 267500, maxQuantity: 10000000, unitPrice: "0.097222222222222222" }
+    ],
     minimumOrderAmount: 0,
     serviceFee: 0
   };
   const profile = { customMarkupPercent: 90, customPrices: { [service.id]: 1 } };
-  assert.equal(pricing.calculateServicePackagePrice({ service, profile }), 1060);
-  const minimum = pricing.calculateOrderPricing({ service, profile, quantity: 1000 });
-  const arbitrary = pricing.calculateOrderPricing({ service, profile, quantity: 1001 });
-  const packageAmount = pricing.calculateOrderPricing({ service, profile, quantity: 10000 });
-  const maximum = pricing.calculateOrderPricing({ service, profile, quantity: 1000000000 });
-  assert.equal(minimum.totalExact, "106");
-  assert.equal(arbitrary.totalExact, "106.106");
-  assert.equal(arbitrary.unitPriceExact, "0.106");
-  assert.equal(packageAmount.totalExact, "1060");
-  assert.equal(maximum.totalExact, "106000000");
+  assert.equal(pricing.calculateServicePackagePrice({ service, profile }), 0.105);
+  const cases = [
+    [1000, "0.105", "105"],
+    [25999, "0.105", "2729.895"],
+    [26000, "0.100961538461538461", "2624.999999999999986"],
+    [51999, "0.100961538461538461", "5249.899038461538433539"],
+    [52000, "0.098130841121495327", "5102.803738317757004"],
+    [267499, "0.098130841121495327", "26249.901869158878477173"],
+    [267500, "0.097222222222222222", "26006.944444444444385"],
+    [10000000, "0.097222222222222222", "972222.22222222222"],
+    [30000, "0.100961538461538461", "3028.84615384615383"],
+    [100000, "0.098130841121495327", "9813.0841121495327"],
+    [500000, "0.097222222222222222", "48611.111111111111"]
+  ];
+  for (const [quantity, unitPriceExact, totalExact] of cases) {
+    const result = pricing.calculateOrderPricing({ service, profile, quantity });
+    assert.equal(result.unitPriceExact, unitPriceExact, "unit rate at " + quantity);
+    assert.equal(result.totalExact, totalExact, "total at " + quantity);
+    assert.equal(result.hasPercentageMarkup, false);
+  }
   assert.throws(() => pricing.calculateOrderPricing({ service, profile, quantity: 999 }), /الكمية المطلوبة/);
-  assert.throws(() => pricing.calculateOrderPricing({ service, profile, quantity: 1000000001 }), /الكمية المطلوبة/);
+  assert.throws(() => pricing.calculateOrderPricing({ service, profile, quantity: 10000001 }), /الكمية المطلوبة/);
 });

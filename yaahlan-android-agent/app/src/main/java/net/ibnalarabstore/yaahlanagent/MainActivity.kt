@@ -473,7 +473,11 @@ class MainActivity : Activity() {
 
     private fun buildAboutPage() {
         pageIntro("ملف التعريف بالجهة المشغّلة ومهمة التطبيق.")
-        pageInfo(assets.open("about_ar.txt").bufferedReader(Charsets.UTF_8).use { it.readText() })
+        val publicDescription = assets.open("about_ar.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val privateOwnerDetails = runCatching {
+            assets.open("owner_contact_private.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrDefault("")
+        pageInfo(publicDescription + if (privateOwnerDetails.isBlank()) "" else "\\n\\n" + privateOwnerDetails)
     }
 
     override fun onResume() {

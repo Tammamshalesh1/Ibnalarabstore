@@ -271,16 +271,17 @@ object PhoneOrderExecutionCoordinator {
             }
             val label = learnedLabel?.takeIf { it in remainingNavigationLabels }
                 ?: remainingNavigationLabels.first()
+            val usableLearnedTarget = learnedTarget?.takeIf { learnedLabel == label }
             remainingNavigationLabels.remove(label)
             onProgress(
-                if (learnedLabel == label && learnedTarget != null)
-                    "اختار التعلّم المحلي التبويب «$label» اعتماداً على ${learnedTarget.supportingRecordings} تسجيلات مستقلة."
+                if (usableLearnedTarget != null)
+                    "اختار التعلّم المحلي التبويب «$label» اعتماداً على ${usableLearnedTarget.supportingRecordings} تسجيلات مستقلة."
                 else "بدأت مرحلة التبويب «$label» وفق مسار التنقل الآمن المعروف؛ لا يوجد تعلّم كافٍ لهذه الشاشة بعد."
             )
             var visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
             if (visible) onProgress("وجدت نص التبويب «$label» في شجرة إمكانية الوصول.")
             var clickedByVision = false
-            val learnedBounds = learnedTarget?.bounds?.let {
+            val learnedBounds = usableLearnedTarget?.bounds?.let {
                 android.graphics.RectF(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat())
             }
             if (!visible && learnedBounds != null) {

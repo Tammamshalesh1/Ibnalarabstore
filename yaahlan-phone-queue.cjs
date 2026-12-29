@@ -10,7 +10,7 @@ function createYaahlanPhoneOrderHandler(deps) {
     try {
       if (!db) return res.status(503).json({ ok: false, error: "خدمة الطلبات غير متاحة حالياً." });
       const { quantity, target } = validateYaahlanOrder(req.body || {});
-      const service = buildYaahlanServiceEntry().privateService;
+      const service = buildYaahlanServiceEntry(req.yaahlanServiceSettings || {}).privateService;
       const { calculateOrderPricing } = await pricingCorePromise;
       const { decimalCompare, decimalAddToNumberAtLeast, decimalDivideToScale } = await decimalMathPromise;
       const pricing = calculateOrderPricing({ service, profile: {}, serviceId: SERVICE_ID, quantity });
@@ -28,6 +28,9 @@ function createYaahlanPhoneOrderHandler(deps) {
             throw new Error("معرّف الطلب مستخدم لعملية مختلفة.");
           }
           return { existing: true, status: existing.status, phoneExecutionStatus: existing.phoneExecutionStatus || "queued" };
+        }
+        if (req.yaahlanServiceSettings?.enabled === false) {
+          throw new Error("خدمة يا أهلاً متوقفة حالياً من إدارة الكتالوجات.");
         }
 
         const userRef = db.collection("users").doc(uid);

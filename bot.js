@@ -1557,11 +1557,10 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
   if (!serviceId || serviceId.length > 180) return res.status(400).json({ ok: false, error: "الخدمة المحددة غير صالحة." });
   if (serviceId === YAAHLAN_PHONE_SERVICE_ID) {
     try {
-      const settings = await getYaahlanCatalogSettings();
-      if (!settings.enabled) return res.status(403).json({ ok: false, error: "خدمة يا أهلاً متوقفة حالياً من إدارة الكتالوجات." });
+      req.yaahlanServiceSettings = await getYaahlanCatalogSettings();
     } catch (err) {
-      console.warn("Yaahlan order availability check failed:", err.code || err.name || "Error");
-      return res.status(503).json({ ok: false, error: "تعذر التحقق من توفر خدمة يا أهلاً حالياً. لم يتم إنشاء الطلب." });
+      console.warn("Yaahlan order settings check failed:", err.code || err.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر التحقق من إعدادات خدمة يا أهلاً حالياً. لم يتم إنشاء الطلب." });
     }
     return createYaahlanPhoneOrder(req, res, uid, requestId);
   }

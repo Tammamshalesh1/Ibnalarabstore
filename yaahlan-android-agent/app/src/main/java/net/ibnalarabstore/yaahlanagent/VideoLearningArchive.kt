@@ -79,7 +79,8 @@ object VideoLearningArchive {
         allowedTargets: Set<String>
     ): LearnedNavigationDecision? {
         val markers = currentMarkers.distinct().sorted()
-        if (markers.size < 2) return null
+        val snapshotAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+        if (markers.size < 2 || snapshotAge !in 0..5_000L) return null
         val key = screenSignature(markers)
         val records = JSONArray(
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

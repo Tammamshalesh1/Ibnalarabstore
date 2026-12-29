@@ -4,14 +4,16 @@ import java.security.MessageDigest
 
 /**
  * A learned navigation decision is accepted only when independent training recordings
- * agree on source screen, safe click target, and the resulting screen.
+ * agree on source markers, exact accessibility layout, safe click target, and resulting layout.
  * Transfer, purchase, confirmation, and form actions are never executable skills.
  */
 internal data class LearnedNavigationObservation(
     val recordingId: String,
     val screenKey: String,
+    val layoutKey: String,
     val targetLabel: String,
     val resultScreenKey: String,
+    val resultLayoutKey: String,
     val resultVerified: Boolean,
     val left: Double? = null,
     val top: Double? = null,
@@ -30,7 +32,8 @@ internal data class LearnedNavigationDecision(
     val label: String,
     val bounds: LearnedNavigationBounds?,
     val supportingRecordings: Int,
-    val expectedResultScreenKey: String
+    val expectedResultScreenKey: String,
+    val expectedResultLayoutKey: String
 )
 
 internal object LearnedNavigationPolicy {
@@ -46,16 +49,20 @@ internal object LearnedNavigationPolicy {
 
     fun choose(
         currentScreenKey: String,
+        currentLayoutKey: String,
         allowedTargets: Set<String>,
         observations: List<LearnedNavigationObservation>
     ): LearnedNavigationDecision? {
-        if (currentScreenKey.isBlank()) return null
+        if (currentScreenKey.isBlank() || currentLayoutKey.isBlank()) return null
         val eligible = observations.asSequence()
             .filter {
                 it.screenKey == currentScreenKey &&
+                    it.layoutKey == currentLayoutKey &&
                     it.resultVerified &&
                     it.resultScreenKey.isNotBlank() &&
                     it.resultScreenKey != currentScreenKey &&
+                    it.resultLayoutKey.isNotBlank() &&
+                    it.resultLayoutKey != currentLayoutKey &&
                     it.targetLabel in safeTargets &&
                     it.targetLabel in allowedTargets &&
                     it.recordingId.isNotBlank()
@@ -64,12 +71,13 @@ internal object LearnedNavigationPolicy {
             .mapNotNull { (label, rows) ->
                 val independent = rows.distinctBy { it.recordingId }
                 val resultKeys = independent.map { it.resultScreenKey }.distinct()
-                if (independent.size < 2 || resultKeys.size != 1) null
-                else Triple(label, independent, resultKeys.single())
+                val resultLayouts = independent.map { it.resultLayoutKey }.distinct()
+                if (independent.size < 2 || resultKeys.size != 1 || resultLayouts.size != 1) null
+                else Triple(label, independent, resultKeys.single() to resultLayouts.single())
             }
-        // Different targets for the same screen are ambiguous. Do not guess.
+        // Different targets or different result states for the same source layout are ambiguous.
         if (eligible.size != 1) return null
-        val (label, rows, expectedResultScreenKey) = eligible.single()
+        val (label, rows, expectedResult) = eligible.single()
         val validBounds = rows.mapNotNull { row ->
             val l = row.left ?: return@mapNotNull null
             val t = row.top ?: return@mapNotNull null
@@ -93,6 +101,6 @@ internal object LearnedNavigationPolicy {
                 consistent.map { it.bottom }.average()
             ) else null
         } else null
-        return LearnedNavigationDecision(label, bounds, rows.size, expectedResultScreenKey)
+        return LearnedNavigationDecision(label, bounds, rows.size, expectedResult.first, expectedResult.second)
     }
 }

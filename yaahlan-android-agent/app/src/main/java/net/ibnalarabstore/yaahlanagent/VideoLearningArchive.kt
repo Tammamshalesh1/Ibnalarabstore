@@ -221,7 +221,11 @@ object VideoLearningArchive {
             val bytes = if (file.exists()) file.length() else 0L
             val state = if (!file.isFile || file.length() <= 0L) "الملف غير موجود أو فارغ" else when (item.optString("status")) {
                 "pending" -> "موجود ومحفوظ — بانتظار التحليل"
-                "analyzed" -> if (item.optInt("learnedSnapshots") > 0 || (item.optJSONArray("recordedActions")?.length() ?: 0) > 0) "تم تحليله والتعلّم منه محلياً" else "تم فحصه دون تسميات قابلة للتعلّم"
+                "analyzed" -> when {
+                    item.optInt("learnedSkills") > 0 -> "تم التحليل — مهارات تنقل موثقة: ${item.optInt("learnedSkills")}"
+                    item.optInt("learnedSnapshots") > 0 -> "تم تحليل الإطارات واستخراج ملاحظات OCR فقط؛ لا توجد مهارة تنفيذ موثقة."
+                    else -> "تم فحص الفيديو دون مهارات تنقل موثقة."
+                }
                 "duplicate" -> "نسخة مكررة — لم تُحذف"
                 "processing" -> "قيد التحليل المحلي"
                 "error" -> "تعذر التحليل: ${item.optString("error", "خطأ غير محدد")}"
@@ -243,7 +247,11 @@ object VideoLearningArchive {
             val state = if (!file.isFile || file.length() <= 0L) "الملف غير موجود أو فارغ" else when (item.optString("status")) {
                 "pending" -> "محفوظ — بانتظار التحليل"
                 "processing" -> "قيد التحليل"
-                "analyzed" -> if (item.optInt("learnedSnapshots") > 0 || (item.optJSONArray("recordedActions")?.length() ?: 0) > 0) "تم التحليل والتعلّم" else "تم فحصه دون تسميات قابلة للتعلّم"
+                "analyzed" -> when {
+                    item.optInt("learnedSkills") > 0 -> "تحليل مكتمل — مهارات موثقة: ${item.optInt("learnedSkills")}"
+                    item.optInt("learnedSnapshots") > 0 -> "ملاحظات OCR فقط — لا توجد مهارة تنفيذ"
+                    else -> "فُحص دون مهارات تنقل موثقة"
+                }
                 "duplicate" -> "مكرر"
                 "error" -> "خطأ: " + item.optString("error", "غير معروف")
                 else -> item.optString("status")

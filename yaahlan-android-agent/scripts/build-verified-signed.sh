@@ -52,7 +52,7 @@ export YAAHLAN_PRODUCTION_STORE_PASSWORD
 export YAAHLAN_PRODUCTION_KEY_PASSWORD
 
 if [[ ! -f ./gradlew ]]; then
-  printf 'ERROR: Gradle wrapper is missing.\\n' >&2
+  printf 'ERROR: Gradle wrapper is missing.\n' >&2
   exit 1
 fi
 gradle() {

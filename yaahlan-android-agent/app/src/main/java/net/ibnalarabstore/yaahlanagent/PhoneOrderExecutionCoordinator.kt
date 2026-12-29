@@ -272,7 +272,14 @@ object PhoneOrderExecutionCoordinator {
             }
             val label = learnedLabel?.takeIf { it in remainingNavigationLabels }
                 ?: remainingNavigationLabels.first()
-            val usableLearnedTarget = learnedTarget?.takeIf { learnedLabel == label }
+            val usableLearnedTarget = learnedTarget?.takeIf { candidate ->
+                learnedLabel == label && snapshot.elements.any { element ->
+                    element.className == candidate.elementClassName && element.enabled &&
+                        (YaahlanUiBridge.matchesLabel(element.text, candidate.expectedText) ||
+                            (candidate.expectedDescription.isNotBlank() &&
+                                YaahlanUiBridge.matchesLabel(element.description, candidate.expectedDescription)))
+                }
+            }
             if (usableLearnedTarget != null) {
                 val currentMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
                 val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
@@ -370,26 +377,36 @@ object PhoneOrderExecutionCoordinator {
             if (!clicked) { onProgress("سبب التوقف عند «$label»: لم يظهر التبويب محلياً ولم يصل اقتراح بصري موثوق."); return null }
             if (!clickedByVision) onProgress("تم الضغط عبر إمكانية الوصول على «$label».")
             onProgress("تم الضغط على «$label»؛ أنتظر تحديث الواجهة.")
-            Thread.sleep(WAIT_BETWEEN_NAV_MS)
-            snapshot = inspect()
-            onProgress("بعد الضغط على «$label»، قرأت الشاشة مجدداً؛ عناصر النص ${snapshot.texts.size}.")
-            if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف بعد الضغط على «$label»: انتقلت الواجهة إلى تطبيق آخر."); return null }
-            if (usableLearnedTarget != null) {
-                val resultMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
-                val resultAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
-                val actualResultKey = LearnedNavigationPolicy.signature(resultMarkers)
-                val actualResultLayoutKey = YaahlanAccessibilityService.latestLayoutFingerprint
-                if (resultAge !in 0..10_000L ||
-                    actualResultKey != usableLearnedTarget.expectedResultScreenKey ||
-                    actualResultLayoutKey != usableLearnedTarget.expectedResultLayoutKey
-                ) {
+            if (usableLearnedTarget == null) {
+                Thread.sleep(WAIT_BETWEEN_NAV_MS)
+                snapshot = inspect()
+            } else {
+                val resultDeadline = SystemClock.elapsedRealtime() + usableLearnedTarget.timeoutMs
+                var resultVerified = false
+                while (SystemClock.elapsedRealtime() < resultDeadline) {
+                    Thread.sleep(250)
+                    snapshot = inspect()
+                    if (snapshot.packageName != PACKAGE) break
+                    val resultMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+                    val resultAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+                    if (resultAge in 0..1_500L &&
+                        LearnedNavigationPolicy.signature(resultMarkers) == usableLearnedTarget.expectedResultScreenKey &&
+                        YaahlanAccessibilityService.latestLayoutFingerprint == usableLearnedTarget.expectedResultLayoutKey
+                    ) {
+                        resultVerified = true
+                        break
+                    }
+                }
+                if (!resultVerified) {
                     trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, false) }
-                    onProgress("لم تطابق الشاشة الناتجة النتيجة الموثقة لهذه المهارة؛ أوقفت المسار ولم أجرّب أي نقرة متعلّمة أخرى.")
+                    onProgress("لم تظهر نتيجة الشاشة والتخطيط المتوقعة ضمن المهلة المحددة؛ ألغيت المهارة دون تكرار النقر.")
                     return null
                 }
                 trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, true) }
-                onProgress("تم التحقق من تطابق الشاشة الناتجة مع نتيجة المهارة المحفوظة.")
+                onProgress("تم التحقق من تطابق الشاشة الناتجة والتخطيط مع شرط نجاح المهارة.")
             }
+            onProgress("بعد الضغط على «$label»، قرأت الشاشة مجدداً؛ عناصر النص ${snapshot.texts.size}.")
+            if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف بعد الضغط على «$label»: انتقلت الواجهة إلى تطبيق آخر."); return null }
             snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("سبب التوقف بعد «$label»: تعذر التحقق من الشاشة بعد معالجة شاشة البداية."); return null }
             if (snapshot.isTransferScreen) { onProgress("تم تأكيد شاشة التحويل بعد «$label»."); return snapshot }
             val afterUnderstanding = HybridUiUnderstanding.local(snapshot)

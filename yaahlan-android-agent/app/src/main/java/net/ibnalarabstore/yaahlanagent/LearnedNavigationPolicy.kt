@@ -13,6 +13,8 @@ internal data class LearnedNavigationObservation(
     val expectedText: String = targetLabel,
     val expectedDescription: String = "",
     val elementClassName: String = "android.widget.TextView",
+    val elementClickable: Boolean = false,
+    val elementEnabled: Boolean = true,
     val actionType: String = "click",
     val successCondition: String = "result_screen_and_layout_match",
     val timeoutMs: Long = 10_000L,
@@ -87,6 +89,7 @@ internal object LearnedNavigationPolicy {
                     it.expectedText == it.targetLabel &&
                     (it.expectedDescription.isBlank() || it.expectedDescription == it.targetLabel) &&
                     it.elementClassName.isNotBlank() &&
+                    it.elementEnabled &&
                     it.successCondition == SUCCESS_CONDITION &&
                     it.timeoutMs in 1_000L..15_000L &&
                     it.safeFallback == SAFE_FALLBACK

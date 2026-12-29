@@ -221,7 +221,7 @@ object VideoLearningArchive {
                 else -> item.optString("status", "غير معروف")
             }
             val created = item.optLong("createdAt", 0L).takeIf { it > 0L }?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(it)) } ?: "تاريخ غير مسجل"
-            return "الفيديو: ${file.name}\nتاريخ الإضافة: $created\nالحالة: $state\nالحجم: $bytes بايت\nإطارات مفحوصة: ${item.optInt("sampledFrames")}\nلقطات تعلّم: ${item.optInt("learnedSnapshots")}\nمعرّف السجل: $id"
+            return "الفيديو: ${file.name}\nتاريخ الإضافة: $created\nالحالة: $state\nالحجم: $bytes بايت\nإطارات مفحوصة: ${item.optInt("sampledFrames")}\nلقطات تعلّم: ${item.optInt("learnedSnapshots")}\nمهارات موثقة: ${item.optInt("learnedSkills")}\nمعرّف السجل: $id\n\n" + describeSteps(item.optJSONArray("recordedActions") ?: JSONArray())
         }
         return "لم أعثر على سجل الفيديو بعد."
     }
@@ -229,7 +229,7 @@ object VideoLearningArchive {
     fun allRecordDetails(context: Context): String {
         val records = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RECORDS, "[]") ?: "[]")
         if (records.length() == 0) return "لا توجد فيديوهات محفوظة في أرشيف التعليم بعد."
-        val lines = mutableListOf<String>()
+        val lines = mutableListOf(LocalSkillMemory.summary(context), "")
         for (i in 0 until records.length()) {
             val item = records.getJSONObject(i)
             val file = File(item.optString("file"))
@@ -246,9 +246,32 @@ object VideoLearningArchive {
                 " — " + (if (file.exists()) file.length() else 0L) + " بايت" +
                 " — إطارات: " + item.optInt("sampledFrames") +
                 " — لقطات تعلّم: " + item.optInt("learnedSnapshots") +
+                " — مهارات موثقة: " + item.optInt("learnedSkills") +
                 " — نقرات مسجلة: " + (item.optJSONArray("recordedActions")?.length() ?: 0))
         }
         return lines.joinToString("\n")
+    }
+
+    private fun describeSteps(actions: JSONArray): String {
+        if (actions.length() == 0) return "لا توجد نقرات موثقة في جلسة هذا الفيديو؛ إطارات الفيديو وحدها لا تتحول إلى خطوات تنفيذ."
+        return (0 until actions.length()).mapNotNull { index ->
+            val action = actions.optJSONObject(index) ?: return@mapNotNull null
+            val source = action.optJSONArray("screenMarkers")?.let { array ->
+                (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+            }.orEmpty()
+            val result = action.optJSONArray("resultScreenMarkers")?.let { array ->
+                (0 until array.length()).map { array.optString(it) }.filter { it.isNotBlank() }
+            }.orEmpty()
+            val outcome = if (action.optBoolean("resultVerified", false) && result.isNotEmpty()) {
+                "انتقال موثق إلى: " + result.joinToString("، ")
+            } else {
+                "النتيجة غير موثقة؛ يمنع إعادة استخدام هذه الخطوة."
+            }
+            "${index + 1}. الشاشة قبل: ${source.joinToString("، ").ifBlank { "غير معروفة" }}\n" +
+                "   العنصر: ${action.optString("label", "غير معروف")}\n" +
+                "   الإجراء: ${action.optString("actionType", "غير معروف")}\n" +
+                "   النتيجة: $outcome"
+        }.joinToString("\n")
     }
 
     fun processPending(context: Context, callback: (String) -> Unit) {
@@ -356,8 +379,9 @@ object VideoLearningArchive {
                 processing.set(false)
             }
             val message = fatalFailure ?: if (completed > 0 && errors == 0) {
-                "تم استلام الفيديوهات الجديدة وتحليلها محلياً بنجاح: " + completed +
-                    " فيديو محلل، " + duplicates + " مكرر. لم يُرفع أي فيديو إلى خادم."
+                "تم تحليل " + completed + " فيديو محلياً، " + duplicates +
+                    " مكرر. المهارات المستخرجة من النقرات الموثقة فقط: " +
+                    LocalSkillMemory.summary(context) + " لم يُرفع أي فيديو إلى خادم."
             } else {
                 "انتهى التحليل المحلي: " + completed + " محلل، " +
                     duplicates + " مكرر، " + errors + " أخطاء. لم يُرفع أي فيديو إلى خادم."

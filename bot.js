@@ -447,7 +447,7 @@ const storeAdminReadLimits = new Map();
 
 const approvedCatalogCache = { expiresAt: 0, snapshot: null, pending: null, generation: 0 };
 const approvedCatalogPricePendingIds = new Set();
-const yaahlanCatalogSettingsCache = { value: null, expiresAt: 0, pending: null };
+const yaahlanCatalogSettingsCache = { value: null, expiresAt: 0, pending: null, generation: 0 };
 const yaahlanCatalogWriteLimits = new Map();
 const storeCatalogStreams = new Set();
 const YAAHLAN_CATALOG_SETTINGS_PATH = "data/ibnalarab-catalog/yaahlan-service.json";
@@ -467,14 +467,22 @@ async function readYaahlanCatalogSettingsFile() {
 async function getYaahlanCatalogSettings(force = false) {
   if (!force && yaahlanCatalogSettingsCache.value && Date.now() < yaahlanCatalogSettingsCache.expiresAt) return yaahlanCatalogSettingsCache.value;
   if (!yaahlanCatalogSettingsCache.pending) {
-    yaahlanCatalogSettingsCache.pending = readYaahlanCatalogSettingsFile().then(result => {
-      yaahlanCatalogSettingsCache.value = result.settings;
-      yaahlanCatalogSettingsCache.expiresAt = Date.now() + 60000;
+    const generation = yaahlanCatalogSettingsCache.generation;
+    const pending = readYaahlanCatalogSettingsFile().then(result => {
+      // Do not let a read started before a successful save overwrite the newer cached settings.
+      if (generation === yaahlanCatalogSettingsCache.generation) {
+        yaahlanCatalogSettingsCache.value = result.settings;
+        yaahlanCatalogSettingsCache.expiresAt = Date.now() + 60000;
+      }
       return result.settings;
     });
+    yaahlanCatalogSettingsCache.pending = pending;
   }
-  try { return await yaahlanCatalogSettingsCache.pending; }
-  finally { yaahlanCatalogSettingsCache.pending = null; }
+  const pending = yaahlanCatalogSettingsCache.pending;
+  try { return await pending; }
+  finally {
+    if (yaahlanCatalogSettingsCache.pending === pending) yaahlanCatalogSettingsCache.pending = null;
+  }
 }
 async function writeYaahlanCatalogSettings(settings) {
   const current = await readYaahlanCatalogSettingsFile();
@@ -486,6 +494,7 @@ async function writeYaahlanCatalogSettings(settings) {
     ...(current.sha ? { sha: current.sha } : {})
   };
   await githubCatalogRequest(YAAHLAN_CATALOG_SETTINGS_PATH, { method: "PUT", body: JSON.stringify(body) });
+  yaahlanCatalogSettingsCache.generation++;
   yaahlanCatalogSettingsCache.value = settings;
   yaahlanCatalogSettingsCache.expiresAt = Date.now() + 60000;
   yaahlanCatalogSettingsCache.pending = null;

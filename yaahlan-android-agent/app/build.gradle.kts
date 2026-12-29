@@ -86,6 +86,57 @@ tasks.configureEach {
     }
 }
 
+// Package the official Tesseract Arabic LSTM model as an app asset.
+ // The model is fetched at build time, pinned by SHA-256, and copied to the app's
+ // private tessdata directory on first OCR use. No model download occurs on the phone.
+val generatedArabicAssets = layout.buildDirectory.dir("generated/arabicOcrAssets")
+android.sourceSets.getByName("main").assets.srcDir(generatedArabicAssets)
+
+val downloadArabicOcrModel = tasks.register("downloadArabicOcrModel") {
+    val modelFile = generatedArabicAssets.map { it.file("tessdata/ara.traineddata") }
+    outputs.file(modelFile)
+    doLast {
+        val target = modelFile.get().asFile
+        if (target.isFile && target.length() > 1_000_000L) {
+            val existingHash = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(target.readBytes()).joinToString("") { "%02x".format(it) }
+            if (existingHash == "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729") return@doLast
+            target.delete()
+        }
+        target.parentFile.mkdirs()
+        val temporary = target.resolveSibling(target.name + ".part")
+        try {
+            val connection = java.net.URL(
+                "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata"
+            ).openConnection().apply {
+                connectTimeout = 20_000
+                readTimeout = 90_000
+                setRequestProperty("User-Agent", "Yaahlan-Android-Build")
+            }
+            connection.getInputStream().use { input ->
+                temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+            }
+            check(temporary.isFile && temporary.length() > 1_000_000L) {
+                "Downloaded Arabic Tesseract model is missing or truncated."
+            }
+            val actualHash = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(temporary.readBytes()).joinToString("") { "%02x".format(it) }
+            check(actualHash == "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729") {
+                "Arabic Tesseract model SHA-256 verification failed."
+            }
+            check(temporary.renameTo(target)) { "Could not install verified Arabic OCR model." }
+        } catch (error: Exception) {
+            temporary.delete()
+            throw GradleException(
+                "Arabic OCR model preparation failed. The Android build must not package an incomplete OCR engine.",
+                error
+            )
+        }
+    }
+}
+
+tasks.named("preBuild").configure { dependsOn(downloadArabicOcrModel) }
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.core:core-ktx:1.15.0")

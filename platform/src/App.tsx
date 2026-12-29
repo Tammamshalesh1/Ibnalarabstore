@@ -718,6 +718,12 @@ export default function App() {
 
   const navigationHistoryRef = useRef(false);
   const lastNavigationSnapshotRef = useRef("");
+  const menuOpenRef = useRef(menuOpen);
+  const catalogMenuOpenRef = useRef(catalogMenuOpen);
+  const notificationOpenRef = useRef(notificationOpen);
+  useEffect(() => { menuOpenRef.current = menuOpen; }, [menuOpen]);
+  useEffect(() => { catalogMenuOpenRef.current = catalogMenuOpen; }, [catalogMenuOpen]);
+  useEffect(() => { notificationOpenRef.current = notificationOpen; }, [notificationOpen]);
   useEffect(() => {
     type NavigationSnapshot = {
       customerPage: typeof customerPage;
@@ -742,6 +748,15 @@ export default function App() {
     writeCurrentEntry(initialSnapshot, true);
 
     const onPopState = (event: PopStateEvent) => {
+      if (catalogMenuOpenRef.current || menuOpenRef.current || notificationOpenRef.current) {
+        const current = lastNavigationSnapshotRef.current ? JSON.parse(lastNavigationSnapshotRef.current) as NavigationSnapshot : capture();
+        const state = event.state && typeof event.state === "object" ? event.state : {};
+        window.history.pushState({ ...state, ibnalarabStoreNavigation: current }, "", window.location.href);
+        if (catalogMenuOpenRef.current) setCatalogMenuOpen(false);
+        else if (menuOpenRef.current) setMenuOpen(false);
+        else if (notificationOpenRef.current) setNotificationOpen(false);
+        return;
+      }
       const snapshot = event.state?.ibnalarabStoreNavigation as Partial<NavigationSnapshot> | undefined;
       if (!snapshot || !["home", "orders", "wallet", "deposit", "account", "about", "favorites"].includes(String(snapshot.customerPage)) ||
           !["home", "orders", "deposits", "users", "wallets", "announcements", "exchange", "alayhamcellCatalog", "ibnalarabCatalog", "categories", "store", "walletRates", "maintenance"].includes(String(snapshot.adminTab)) ||

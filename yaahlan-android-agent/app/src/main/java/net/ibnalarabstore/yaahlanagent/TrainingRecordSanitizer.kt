@@ -9,7 +9,10 @@ internal object TrainingRecordSanitizer {
     private val labels = setOf(
         "أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات",
         "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء",
-        "موافق", "التالي", "شحن", "تفاصيل الماسات", "إغلاق"
+        "موافق", "التالي", "شحن", "تفاصيل الماسات", "إغلاق",
+        // Navigation destinations used across Yaahlan's home sections.
+        "الألعاب", "ألعاب", "الغرف", "الرسائل", "المنشورات",
+        "المجموعات", "الدردشات", "المحادثات"
     )
 
     fun safeActionLabel(raw: String): String? {

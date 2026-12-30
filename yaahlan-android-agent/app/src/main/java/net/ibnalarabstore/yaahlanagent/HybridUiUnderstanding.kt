@@ -140,6 +140,7 @@ enum class UiRecoveryAction {
     CLOSE_ROOM_OVERLAY,
     LEAVE_ROOM,
     CONFIRM_ROOM_EXIT,
+    PRESS_BACK_FROM_ROOM,
     DISMISS_SAFE_OVERLAY,
     BLOCKED
 }
@@ -177,9 +178,9 @@ object AdaptiveUiRecovery {
         // automatic recovery. Do this before ad/room/overlay handling so a dialog
         // containing a payment prompt can never be dismissed as an ordinary popup.
         val financialOrSensitive = has(listOf(
-            "شراء", "دفع", "تحويل", "إرسال", "تأكيد التحويل", "تأكيد الدفع",
-            "كلمة المرور", "رمز التحقق", "معرّف المستخدم", "عدد الماسات",
-            "رصيد", "الماس"
+            "تأكيد التحويل", "تأكيد الدفع", "تأكيد الشراء", "تأكيد إرسال الماسات",
+            "أدخل كلمة المرور", "كلمة المرور", "رمز التحقق", "رمز التأكيد",
+            "رمز otp", "هل أنت متأكد من الدفع"
         ))
         if (financialOrSensitive) {
             return UiRecoveryDecision(
@@ -215,13 +216,20 @@ object AdaptiveUiRecovery {
                 exactControl(listOf("إغلاق الغرفة", "إغلاق الروم", "إغلاق")) ?: "إغلاق",
                 "الغرفة ما زالت ظاهرة بعد التصغير ويوجد زر إغلاق ضمن سياق الغرفة.")
         }
-        if (isRoom && hasControl(listOf("مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الغرفة"))) {
-            return UiRecoveryDecision(UiRecoveryAction.LEAVE_ROOM, exactControl(listOf("مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الغرفة")) ?: "مغادرة الغرفة",
-                "تم التعرف على غرفة نشطة ولا يظهر زر تصغير؛ يوجد زر مغادرة صريح.")
+        if (isRoom && hasControl(listOf(
+                "إيقاف الروم", "إيقاف الغرفة", "الخروج من الروم", "مغادرة الروم",
+                "مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الروم", "إنهاء الغرفة"
+            ))) {
+            val exitLabels = listOf(
+                "إيقاف الروم", "إيقاف الغرفة", "الخروج من الروم", "مغادرة الروم",
+                "مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الروم", "إنهاء الغرفة"
+            )
+            return UiRecoveryDecision(UiRecoveryAction.LEAVE_ROOM, exactControl(exitLabels).orEmpty(),
+                "ظهرت داخل واجهة الروم أداة خروج فعلية قابلة للنقر؛ تم اختيارها من شجرة الشاشة الحالية.")
         }
         if (isRoom) {
-            return UiRecoveryDecision(UiRecoveryAction.BLOCKED,
-                reason = "غرفة نشطة لكن لا يوجد تحكم آمن معروف للتصغير أو المغادرة.")
+            return UiRecoveryDecision(UiRecoveryAction.PRESS_BACK_FROM_ROOM,
+                reason = "لا يظهر زر تصغير أو خيار خروج فعلي؛ سأستخدم رجوع Android مرة واحدة ثم أعيد قراءة الشاشة وأزرارها.")
         }
 
         val isSafeOverlay = has(listOf("نافذة منبثقة", "إغلاق النافذة")) ||

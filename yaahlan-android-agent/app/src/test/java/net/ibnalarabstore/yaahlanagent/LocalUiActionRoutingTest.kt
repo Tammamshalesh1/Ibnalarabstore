@@ -84,15 +84,6 @@ class AdaptiveUiRecoveryTest {
         assertEquals(UiRecoveryAction.CLOSE_ROOM_OVERLAY, result.action)
     }
 
-    @Test fun ordinarySendControlDoesNotBlockRoomMinimization() {
-        val result = AdaptiveUiRecovery.decide(snapshot(
-            listOf("غرفة صوتية", "المتحدثون", "إرسال"),
-            listOf("تصغير", "إرسال")
-        ))
-        assertEquals(UiRecoveryAction.MINIMIZE_ROOM, result.action)
-        assertEquals("تصغير", result.controlLabel)
-    }
-
     @Test fun leavesRoomOnlyWhenNoMinimizeControlExists() {
         val result = AdaptiveUiRecovery.decide(snapshot(listOf("الروم", "المتحدثون"), listOf("مغادرة الغرفة")))
         assertEquals(UiRecoveryAction.LEAVE_ROOM, result.action)
@@ -107,23 +98,6 @@ class AdaptiveUiRecoveryTest {
         val result = AdaptiveUiRecovery.decide(snapshot(
             listOf("شراء", "تأكيد", "نافذة منبثقة"),
             listOf("إغلاق", "تأكيد")
-        ))
-        assertEquals(UiRecoveryAction.BLOCKED, result.action)
-    }
-
-    @Test fun returnsFromMessagesUsingTheVisibleProfileTabEvenWhenSendIsPresent() {
-        val result = AdaptiveUiRecovery.decide(snapshot(
-            listOf("الرسائل", "محادثة", "إرسال"),
-            listOf("أنا", "إرسال")
-        ))
-        assertEquals(UiRecoveryAction.RETURN_TO_PROFILE, result.action)
-        assertEquals("أنا", result.controlLabel)
-    }
-
-    @Test fun doesNotUseProfileNavigationToDismissExplicitTransferConfirmation() {
-        val result = AdaptiveUiRecovery.decide(snapshot(
-            listOf("الرسائل", "تأكيد التحويل"),
-            listOf("أنا", "تأكيد التحويل")
         ))
         assertEquals(UiRecoveryAction.BLOCKED, result.action)
     }

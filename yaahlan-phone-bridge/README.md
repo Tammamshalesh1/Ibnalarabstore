@@ -52,7 +52,7 @@ The relay must authenticate the device on connection and forward only JSON envel
 `{ "type":"command", "requestId":"...", "operation":"...", "args":{} }`.
 The bridge replies with `{ "type":"result", "requestId":"...", "ok":true|false, "data":... }`.
 
-The relay must independently authenticate the ChatGPT plugin client, authorize the same device, enforce per-user scopes/rate limits, and never expose a generic proxy or arbitrary command endpoint. Commands must be correlated with the connected device and time out quickly.
+The relay must independently authenticate the ChatGPT client through the final OAuth flow, authorize the owner and paired device, enforce scopes/rate limits, and never expose a generic proxy or arbitrary command endpoint. The current static bearer gate is temporary for development tests only. Commands must be correlated with the connected device and time out quickly.
 
 ## Important implementation status
 
@@ -60,7 +60,7 @@ The local bridge and a dedicated relay with an MCP Streamable HTTP endpoint are 
 
 ## ChatGPT tool contract
 
-`openapi.yaml` documents the restricted REST fallback contract. The relay also implements the actual MCP Streamable HTTP endpoint at `/mcp` using the official TypeScript MCP SDK. The MCP endpoint exposes six narrowly scoped tools and requires the separate plugin bearer token plus an exact `MCP_ALLOWED_HOSTS` host allowlist. Do not configure a ChatGPT connector until the dedicated relay is deployed, its endpoint is verified, and the plugin authentication flow is configured.
+`openapi.yaml` documents the restricted REST fallback contract. The relay also implements the actual MCP Streamable HTTP endpoint at `/mcp` using the official TypeScript MCP SDK. The MCP endpoint exposes six narrowly scoped tools and currently uses a separate static bearer gate plus an exact `MCP_ALLOWED_HOSTS` host allowlist for controlled development testing. This is not yet the final OAuth authorization flow for a remote ChatGPT plugin. Agent Plugins does not permit embedding bearer credentials in `mcp.json`; before creating or connecting the plugin, integrate a verified OAuth 2.1/OIDC identity provider with PKCE, protected-resource metadata, short-lived scoped tokens, and an owner-only subject allowlist. Do not configure a ChatGPT connector until that flow is deployed and verified.
 
 ## Windows 10 Pro preparation
 

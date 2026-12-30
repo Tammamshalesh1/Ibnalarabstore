@@ -98,6 +98,14 @@ object SelfLearningMemory {
     }
 
     @Synchronized
+    fun recordHomeLaunch(context: Context, succeeded: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val key = if (succeeded) "home_launch_successes" else "home_launch_failures"
+        prefs.edit().putInt(key, prefs.getInt(key, 0) + 1)
+            .putLong("home_launch_last_at", System.currentTimeMillis()).apply()
+    }
+
+    @Synchronized
     fun recordRecovery(context: Context, action: UiRecoveryAction, succeeded: Boolean) {
         if (action == UiRecoveryAction.NONE || action == UiRecoveryAction.BLOCKED) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -130,7 +138,9 @@ object SelfLearningMemory {
         val success = actions.sumOf { it.optInt("successes", 0) }
         val failure = actions.sumOf { it.optInt("failures", 0) }
         val foreground = if (prefs.getBoolean("yaahlan_foreground", false)) "ياهلا في المقدمة" else "ياهلا ليس في المقدمة حالياً"
-        return "ذاكرة التعلّم الذاتي: ${states.length()} حالة واجهة محفوظة، ${observations} ملاحظة، ${videoTransitions.length()} انتقالات مستخرجة من الفيديو، ${success} استعادة ناجحة، ${failure} إخفاقات؛ ${foreground}. الملاحظات تحدد الحالة فقط ولا تمنح إذناً لتنفيذ إجراء مالي."
+        val homeLaunches = prefs.getInt("home_launch_successes", 0)
+        val homeFailures = prefs.getInt("home_launch_failures", 0)
+        return "ذاكرة التعلّم الذاتي: ${states.length()} حالة واجهة محفوظة، ${observations} ملاحظة، ${videoTransitions.length()} انتقالات مستخرجة من الفيديو، فتح من الشاشة الرئيسية: ${homeLaunches} نجاح / ${homeFailures} إخفاق، ${success} استعادة ناجحة، ${failure} إخفاقات؛ ${foreground}. الملاحظات تحدد الحالة فقط ولا تمنح إذناً لتنفيذ إجراء مالي."
     }
 
     private fun readArray(raw: String?): JSONArray =

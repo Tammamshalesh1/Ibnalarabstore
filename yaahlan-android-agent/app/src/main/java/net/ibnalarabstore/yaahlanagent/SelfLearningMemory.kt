@@ -53,6 +53,11 @@ object SelfLearningMemory {
     }
 
 
+    @Synchronized
+    fun beginVideoSequence(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_LAST_VIDEO_SCENE).apply()
+    }
+
     /** Import video frames into screen-state memory and preserve their observed order. */
     @Synchronized
     fun observeVideoScene(context: Context, labels: List<String>) {

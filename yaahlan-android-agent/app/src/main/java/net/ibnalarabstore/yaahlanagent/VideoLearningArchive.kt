@@ -215,7 +215,7 @@ object VideoLearningArchive {
         val item = JSONObject().apply {
             put("id", id); put("sha256", hash); put("file", file.absolutePath)
             put("createdAt", System.currentTimeMillis()); put("status", if (duplicateOf.isEmpty()) "pending" else "duplicate")
-            put("duplicateOf", duplicateOf); put("sampledFrames", 0); put("learnedSnapshots", 0)
+            put("duplicateOf", duplicateOf); put("sampledFrames", 0); put("learnedSnapshots", 0); put("sceneTransitions", 0)
             put("recordedActions", actions); put("recordingSession", session)
         }
         records.put(item)
@@ -245,7 +245,7 @@ object VideoLearningArchive {
                 else -> item.optString("status", "غير معروف")
             }
             val created = item.optLong("createdAt", 0L).takeIf { it > 0L }?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(it)) } ?: "تاريخ غير مسجل"
-            return "الفيديو: ${file.name}\nتاريخ الإضافة: $created\nالحالة: $state\nالحجم: $bytes بايت\nإطارات مفحوصة: ${item.optInt("sampledFrames")}\nلقطات تعلّم: ${item.optInt("learnedSnapshots")}\nمهارات موثقة: ${item.optInt("learnedSkills")}\nمعرّف السجل: $id\n\n" + describeSteps(item.optJSONArray("recordedActions") ?: JSONArray())
+            return "الفيديو: ${file.name}\nتاريخ الإضافة: $created\nالحالة: $state\nالحجم: $bytes بايت\nإطارات مفحوصة: ${item.optInt("sampledFrames")}\nانتقالات شاشات: ${item.optInt("sceneTransitions")}\nلقطات تعلّم: ${item.optInt("learnedSnapshots")}\nمهارات موثقة: ${item.optInt("learnedSkills")}\nمعرّف السجل: $id\n\n" + describeSteps(item.optJSONArray("recordedActions") ?: JSONArray())
         }
         return "لم أعثر على سجل الفيديو بعد."
     }
@@ -273,6 +273,7 @@ object VideoLearningArchive {
             lines.add((i + 1).toString() + ". " + file.name + " — " + created + " — " + state +
                 " — " + (if (file.exists()) file.length() else 0L) + " بايت" +
                 " — إطارات: " + item.optInt("sampledFrames") +
+                " — انتقالات شاشات: " + item.optInt("sceneTransitions") +
                 " — لقطات تعلّم: " + item.optInt("learnedSnapshots") +
                 " — مهارات موثقة: " + item.optInt("learnedSkills") +
                 " — نقرات مسجلة: " + (item.optJSONArray("recordedActions")?.length() ?: 0))
@@ -327,6 +328,7 @@ object VideoLearningArchive {
                     val id = item.optString("id")
                     var sampled = 0
                     var learned = 0
+                    var sceneTransitions = 0
                     updateRecord(context, id, "processing", 0, 0, "")
                     try {
                         val file = File(item.optString("file"))
@@ -335,8 +337,10 @@ object VideoLearningArchive {
                         try {
                         retriever.setDataSource(file.absolutePath)
                         val durationMs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
-                        val stepUs = 1_500_000L
-                        val maxFrames = 80
+                        // Dense local sampling captures short-lived tabs, room overlays,
+                        // ad screens and transitions that sparse 1.5s sampling missed.
+                        val stepUs = 500_000L
+                        val maxFrames = 240
                         var lastSignature = ""
                         var timeUs = 0L
                         while (timeUs <= durationMs * 1000L && sampled < maxFrames) {
@@ -371,13 +375,13 @@ object VideoLearningArchive {
                                 }
                                 val signature = labels.distinct().sorted().joinToString("|")
                                 if (signature.isNotBlank() && signature != lastSignature) {
-                                    // LocalUiLearningStore only accepts its allowlisted UI labels; no OCR text is archived here.
-                                    if (LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true, fromVideo = true)) {
-                                        lastSignature = signature
-                                        learned++
-                                    }
+                                    if (lastSignature.isNotBlank()) sceneTransitions++
+                                    lastSignature = signature
+                                    // The video teaches screen-state signatures and their observed order.
+                                    // It does not replay unverified taps or infer financial actions.
+                                    if (LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true, fromVideo = true)) learned++
                                 }
-                                updateRecord(context, id, "processing", sampled, learned, "")
+                                updateRecord(context, id, "processing", sampled, learned, "", sceneTransitions = sceneTransitions)
                             }
                             timeUs += stepUs
                         }
@@ -392,8 +396,8 @@ object VideoLearningArchive {
                             if (learnedSkills == 0 && hasRecordedActions)
                                 "تم فحص الفيديو، لكن لم تُستخرج انتقالات تنقل موثقة؛ لن تُعاد أي نقرة قديمة."
                             else if (learned == 0 && !hasRecordedActions)
-                                "لم تُكتشف تسميات واجهة مسموح بها أو خطوات نقر مسجلة."
-                            else "", learnedSkills)
+                                "تم استخراج تسلسل الشاشات فقط؛ لا توجد نقرات موثقة تسمح بإنشاء مهارة نقر تلقائية."
+                            else "", learnedSkills, sceneTransitions)
                         completed++
                     } catch (e: Exception) {
                         updateRecord(context, id, "error", sampled, learned, e.message ?: e.javaClass.simpleName)
@@ -420,7 +424,7 @@ object VideoLearningArchive {
 
     private fun updateRecord(
         context: Context, id: String, status: String, frames: Int,
-        learned: Int, error: String, learnedSkills: Int = 0
+        learned: Int, error: String, learnedSkills: Int = 0, sceneTransitions: Int = 0
     ) = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val records = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
@@ -429,6 +433,7 @@ object VideoLearningArchive {
             if (item.optString("id") == id) {
                 item.put("status", status); item.put("sampledFrames", frames)
                 item.put("learnedSnapshots", learned); item.put("learnedSkills", learnedSkills)
+                item.put("sceneTransitions", sceneTransitions)
                 if (error.isNotEmpty()) item.put("error", error) else item.remove("error")
                 break
             }

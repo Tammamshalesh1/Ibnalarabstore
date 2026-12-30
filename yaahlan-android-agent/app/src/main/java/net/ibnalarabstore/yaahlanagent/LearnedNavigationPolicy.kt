@@ -137,12 +137,15 @@ internal object LearnedNavigationPolicy {
                 val independent = rows.distinctBy { it.recordingId }
                 val resultKeys = independent.map { it.resultScreenKey }.distinct()
                 val resultLayouts = independent.map { it.resultLayoutKey }.distinct()
-                if (independent.size < 2 || resultKeys.size != 1 || resultLayouts.size != 1) null
-                else Triple(label, independent, resultKeys.single() to resultLayouts.single())
+                val expectedTexts = independent.map { it.expectedText }.distinct()
+                val elementClasses = independent.map { it.elementClassName }.distinct()
+                if (independent.size < 2 || resultKeys.size != 1 || resultLayouts.size != 1 ||
+                    expectedTexts.size != 1 || elementClasses.size != 1
+                ) null else Triple(label, independent, resultKeys.single() to resultLayouts.single())
             }
         if (eligible.size != 1) return null
         val (label, rows, expectedResult) = eligible.single()
-        val validBounds = rows.mapNotNull { row ->
+        val validBounds = rows.distinctBy { it.recordingId }.mapNotNull { row ->
             val l = row.left ?: return@mapNotNull null
             val t = row.top ?: return@mapNotNull null
             val r = row.right ?: return@mapNotNull null
@@ -172,7 +175,7 @@ internal object LearnedNavigationPolicy {
         val representative = rows.maxByOrNull { it.lastVerifiedAt } ?: rows.first()
         return LearnedNavigationDecision(
             label, representative.packageName, representative.actionType,
-            bounds, rows.size, expectedResult.first, expectedResult.second,
+            bounds, rows.distinctBy { it.recordingId }.size, expectedResult.first, expectedResult.second,
             currentScreenKey, currentLayoutKey, representative.expectedText,
             representative.expectedDescription, representative.elementClassName,
             representative.timeoutMs, representative.safeFallback,

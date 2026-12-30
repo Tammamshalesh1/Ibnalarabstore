@@ -55,7 +55,7 @@ The six MCP tools are:
 - `scroll_phone_ui_node`
 - `phone_back`
 
-There is no generic shell, arbitrary ADB, filesystem, package-installation, contact/SMS, or general computer-access tool. Each phone command is still validated by the relay policy and the local bridge.
+There is no generic shell, arbitrary ADB, filesystem, package-installation, contact/SMS, or general computer-access tool. Each phone command is still validated by the relay policy and the local bridge. Relay logs record only request ID, allowlisted operation, outcome, timestamp, and duration; they never include command arguments, screenshots, or UI contents.
 
 The sign-in and consent pages carry the signed OAuth query through the flow. The consent page verifies that signature on the server before displaying the requested client, redirect destination, and scopes. No permission is granted without an explicit approval.
 

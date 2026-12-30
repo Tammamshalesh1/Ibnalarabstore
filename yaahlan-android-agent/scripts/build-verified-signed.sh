@@ -96,8 +96,14 @@ verify_apk() {
   local output actual
   output="$("$APKSIGNER" verify --print-certs "$apk")"
   actual="$(printf '%s\n' "$output" | awk -F': ' 'tolower($1) ~ /certificate sha-256 digest/ {gsub(/:/, "", $2); print tolower($2); exit}')"
+  if [[ -z "$actual" ]]; then
+    printf 'ERROR: Could not extract APK signer SHA-256 fingerprint: %s\\n' "$apk" >&2
+    printf 'apksigner certificate summary follows (fingerprints only):\\n%s\\n' "$output" >&2
+    return 1
+  fi
   if [[ "$actual" != "$SIGNING_SHA256_HEX" ]]; then
-    printf 'ERROR: APK signer fingerprint mismatch: %s\n' "$apk" >&2
+    printf 'ERROR: APK signer fingerprint mismatch: %s\\n' "$apk" >&2
+    printf 'Expected SHA-256: %s\\nActual SHA-256:   %s\\n' "$SIGNING_SHA256_HEX" "$actual" >&2
     return 1
   fi
   printf 'PASS: %s uses the original certificate.\n' "$apk"

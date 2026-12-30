@@ -188,7 +188,7 @@ object YaahlanUiBridge {
      * unrelated number elsewhere on the screen and report a false available balance.
      * Ambiguous layouts deliberately return null and block order execution.
      */
-    private fun parseBalance(elements: List<AgentUiElement>): Long? {
+    internal fun parseBalance(elements: List<AgentUiElement>): Long? {
         val labelText = normalizeArabicLabel("رصيد حساب التاجر")
         val labelNodes = elements.filter { element ->
             normalizeArabicLabel(element.text).contains(labelText) ||
@@ -208,8 +208,14 @@ object YaahlanUiBridge {
         }
 
         // A value embedded in the exact label node is the strongest available evidence.
-        parseInteger(label.text)?.let { return it }
-        parseInteger(label.description)?.let { return it }
+        val inlineValues = listOf(label.text, label.description).mapNotNull { raw ->
+            val remainder = normalizeArabicLabel(raw)
+                .replace(labelText, "")
+                .trim(':', '：', '-', ' ')
+            parseInteger(remainder)
+        }.distinct()
+        if (inlineValues.size == 1) return inlineValues.single()
+        if (inlineValues.size > 1) return null
 
         val labelHeight = (label.bottom - label.top).coerceAtLeast(1)
         val maxHorizontalGap = (labelHeight * 4).coerceAtLeast(48)

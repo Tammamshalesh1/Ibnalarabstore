@@ -504,6 +504,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
                             }
                             found = true
                             break
+                        } else if (!exact) {
+                            try { candidate.recycle() } catch (_: Exception) { }
                         }
                     }
                     if (found) break

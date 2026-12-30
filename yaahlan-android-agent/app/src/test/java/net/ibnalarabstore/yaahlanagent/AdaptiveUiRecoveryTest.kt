@@ -29,6 +29,11 @@ class AdaptiveUiRecoveryTest {
         assertEquals("تصغير", result.controlLabel)
     }
 
+    @Test fun closesRoomOverlayOnlyInsideRecognizedRoom() {
+        val result = AdaptiveUiRecovery.decide(snapshot(listOf("الغرفة", "الروم المصغر"), listOf("إغلاق")))
+        assertEquals(UiRecoveryAction.CLOSE_ROOM_OVERLAY, result.action)
+    }
+
     @Test fun leavesRoomOnlyWhenNoMinimizeControlExists() {
         val result = AdaptiveUiRecovery.decide(snapshot(listOf("الروم", "المتحدثون"), listOf("مغادرة الغرفة")))
         assertEquals(UiRecoveryAction.LEAVE_ROOM, result.action)

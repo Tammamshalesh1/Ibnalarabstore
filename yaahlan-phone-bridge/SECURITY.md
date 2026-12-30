@@ -1,36 +1,59 @@
 # Security model and release gate
 
 ## Trust boundaries
+
 1. Android phone ↔ USB ADB: the local bridge accepts USB transport only and requires an authorized device.
-2. Windows laptop ↔ relay: the laptop initiates WSS/TLS outbound. No inbound listener or ADB-over-network listener is configured.
-3. ChatGPT tool ↔ relay: the MCP endpoint must use OAuth 2.1 access tokens issued for this relay. The current static bearer gate is temporary development authentication only.
+2. Windows laptop ↔ relay: the laptop initiates WSS/TLS outbound. No inbound router port or ADB-over-network listener is configured.
+3. MCP client ↔ relay: `POST /mcp` requires a Better Auth-issued OAuth access token with the exact MCP resource audience and `phone:control` scope.
+4. Relay ↔ auth database: Better Auth stores users, sessions, OAuth clients, consent, authorization codes, tokens, and security records in a separate Firestore project through the Firestore adapter.
 
-## Google identity decision
+## Google owner identity
 
-Google is the sole upstream identity provider for the owner login. Use Google's OpenID Connect Authorization Code flow with only the `openid`, `email`, and `profile` scopes. Validate the returned ID token server-side with Google's maintained `google-auth-library`, checking signature, issuer, audience, expiry, and the request nonce. Use Google's immutable `sub` claim as the owner identity; email is display/contact metadata and must not be the durable account key.
+Google is the only upstream identity provider. Better Auth performs the Google OpenID Connect Authorization Code flow and validates the provider response. The application requests only `openid`, `email`, and `profile`; no Google API access is needed.
 
-The Google ID token and Google API access token are identity-provider credentials. They are NOT MCP access tokens and must never be accepted as bearer credentials by `/mcp` or `/v1/device/commands`.
+Before a user is created, linked, or signed in, Better Auth's `validateUserInfo` gate requires `source.oauth.providerId === "google"` and exact equality between the verified profile `sub` and the deployment secret `GOOGLE_ALLOWED_SUB`. Treat the Google subject as an opaque immutable string; never replace it with an email address. Email/password login is disabled and no other social provider is configured.
 
-The relay remains the OAuth authorization server for its own MCP resource. After successful Google login and explicit approval, it must issue its own short-lived access token whose audience is the exact MCP resource URL, whose scopes are limited to the six phone tools, and whose subject is the allowlisted Google `sub`. Implement authorization-code + PKCE (S256), exact redirect URI matching, state/nonce validation, authorization-server metadata, RFC 9728 protected-resource metadata, token expiry, refresh-token rotation/revocation, and the refresh capability required for `offline_access`. Use a maintained OAuth authorization-server library; do not implement cryptographic token signing or OAuth protocol parsing by hand.
+Better Auth creates its own local user record after the Google identity gate. The OAuth access token's `sub` is that local Better Auth user ID, not necessarily the raw Google `sub`. The local user can only be provisioned through the allowlisted Google identity in this service.
 
-Owner enrollment must be closed by default. Configure the expected immutable Google subject as a deployment secret (`GOOGLE_ALLOWED_SUB`) before enabling the authorization flow. Do not let the first person to visit the login page claim ownership, and do not rely on email-only matching. The Google OAuth client ID/secret and allowed subject belong only in the relay host's secret manager, never in Git.
+Google ID tokens and Google API access tokens are identity-provider credentials. They are NOT MCP bearer tokens and are never accepted by `/mcp`.
+
+## MCP authorization
+
+The relay uses the maintained Better Auth MCP OAuth provider, not hand-written OAuth or token cryptography:
+- `@better-auth/mcp` owns OAuth 2.1 authorization-code + PKCE, token issuance/refresh, authorization-server metadata, and RFC 9728 protected-resource metadata.
+- `@better-auth/cimd` supports MCP Client ID Metadata Documents. Dynamic Client Registration is not enabled.
+- The official MCP TypeScript SDK v2 serves the stateless MCP 2026-07-28 request profile; legacy session-oriented protocol requests are rejected.
+- The canonical resource is `MCP_RESOURCE_URL`, exactly `https://HOST/mcp`. The MCP verifier checks signature, issuer, audience, expiry, and the required `phone:control` scope.
+- Access tokens expire after 10 minutes. Refresh-token reuse is disabled (`refreshTokenReuseInterval: 0`).
+- The consent page verifies Better Auth's signed OAuth query before displaying the client ID, redirect destination, and requested scopes. The user must explicitly accept or deny.
+- The exact relay Host allowlist is enforced separately from OAuth authentication.
+
+The only public command interface is `POST /mcp`. The previous `/v1/device/commands` REST route and static plugin bearer token have been removed. The device WebSocket continues to require its own device-only secret. No MCP token or Google credential is accepted on the device connection.
+
+## Firestore isolation
+
+Use a new Firebase project dedicated to this bridge. The application refuses the known production store project ID `ibnalarabstore-d92cf`. Use a service account created in the dedicated project, store its credentials only in the relay host's secret manager, and deny direct client access through Firestore Security Rules. Never reuse the store service account or credentials.
+
+The Firestore adapter is a third-party MIT-licensed project, not a Firebase- or Better Auth-maintained adapter. It must be included in dependency review and tested against the pinned Better Auth version and the Firestore Emulator before deployment. Version 1.3.1 or later is required for Better Auth 1.7; do not use the known-problematic 1.3.0 release.
 
 ## Explicitly prohibited
-- Arbitrary shell commands, arbitrary ADB arguments, terminal access, filesystem browsing, file upload/download, package installation, contact/SMS access, and store production credentials.
-- Putting device, Google OAuth, or MCP secrets in Git, source code, logs, screenshots, or support messages.
+
+- Arbitrary shell commands, arbitrary ADB arguments, terminal access, filesystem browsing, file upload/download, package installation, contact/SMS access, or general computer control.
+- Putting device, Google OAuth, Better Auth, Firebase service-account, or MCP secrets in Git, source code, logs, screenshots, or support messages.
 - Sharing the relay with the production store backend or reusing its authentication tokens.
 - Accepting Google ID tokens or Google API access tokens as MCP bearer tokens.
 - Automatically enrolling the first Google account or granting access based only on an email address.
+- Exposing a direct REST command endpoint or a generic proxy to the public internet.
 
 ## Required before real use
-- Generate independent high-entropy device credentials and configure Google OAuth client credentials plus the exact owner Google subject in the relay host's secret manager.
-- Add TLS-only deployment, strict request origin policy where applicable, secret rotation/revocation, durable audit records without sensitive screen contents, and explicit pairing confirmation.
-- Replace the temporary static plugin bearer gate with the Google-backed OAuth authorization-server flow described above. Implement PKCE, protected-resource metadata, authorization-server discovery, audience-bound short-lived scoped tokens, refresh-token rotation/revocation, and owner-subject authorization. Do not put bearer credentials in a plugin manifest or `mcp.json`.
-- Restrict the device command route so only the authenticated MCP server path can dispatch commands; use a distinct relay-internal credential or an equivalent private authenticated boundary, separate from both device credentials and end-user access tokens.
-- Restrict relay ingress to authenticated plugin clients. Do not expose health details beyond minimal liveness.
-- Extend operation-aware validation to every UI result field, and add audit logging without screen contents. The relay now validates PNG signature and size, UI snapshot structure, and result correlation. Replay/expiry enforcement through OAuth tokens and per-user authorization remain pending.
-- Conduct threat-model review and automated tests for malformed messages, oversized payloads, replay, stale node IDs, disconnect races, stop-file behavior, multiple ADB devices, OAuth state/nonce/PKCE failures, token audience/scope confusion, refresh-token reuse, and owner-subject mismatch.
-- Verify Android accessibility permissions and user consent before enabling any interaction.
-- Run dependency audit and pin/lock dependencies before deployment.
 
-The MCP Streamable HTTP transport and six restricted tools are implemented. Google OIDC and the relay's OAuth authorization server are NOT implemented yet; the static bearer gate remains in place for development only. The code remains a development foundation, not a security-certified or production-ready remote-control service.
+- Create a separate Firebase project and Firestore database for the bridge; configure a dedicated service account with least privilege.
+- Configure Google OAuth Web credentials and exact redirect URI `https://HOST/api/auth/callback/google`; configure `GOOGLE_ALLOWED_SUB` from the owner's verified Google account subject.
+- Set independent device credentials, `BETTER_AUTH_SECRET`, canonical `BETTER_AUTH_URL`, `MCP_RESOURCE_URL`, and `MCP_ALLOWED_HOSTS` in the relay secret manager.
+- Run dependency audit and review the third-party Firestore adapter source and release notes.
+- Run unit tests, Firestore Emulator tests, Google OAuth state/nonce/PKCE tests, token audience/scope/expiry tests, refresh-token replay tests, consent tampering tests, and owner-subject mismatch tests.
+- Verify metadata/discovery and MCP client compatibility, including the exact ChatGPT OAuth callback and CIMD behavior, before connecting the client.
+- Add operational audit logging without screen contents, credential rotation/revocation procedures, explicit device pairing confirmation, and real-device reconnect tests.
+- Verify Android accessibility permissions and user consent before enabling interaction.
+
+This branch now contains the Better Auth/Google/Firestore integration and removes the static public command token. It remains unverified and is not production-ready until the release gates above pass.

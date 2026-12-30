@@ -18,6 +18,24 @@ function requiredEnv(name) {
   return value;
 }
 
+export function isAllowedGoogleOwner(source, allowedSub) {
+  const oauth = source && source.oauth;
+  const profile = oauth && oauth.profile;
+  return Boolean(
+    oauth &&
+    oauth.providerId === "google" &&
+    profile &&
+    typeof profile.sub === "string" &&
+    profile.sub === allowedSub
+  );
+}
+
+export function isDedicatedBridgeProject(projectId) {
+  return typeof projectId === "string" &&
+    projectId.length > 0 &&
+    projectId !== STORE_FIREBASE_PROJECT_ID;
+}
+
 function resolveAuthConfig() {
   const baseURL = requiredEnv("BETTER_AUTH_URL").replace(/\/$/, "");
   const parsedBase = new URL(baseURL);
@@ -36,7 +54,7 @@ function resolveAuthConfig() {
   }
 
   const firebaseProjectId = requiredEnv("YAH_PHONE_FIREBASE_PROJECT_ID");
-  if (firebaseProjectId === STORE_FIREBASE_PROJECT_ID) {
+  if (!isDedicatedBridgeProject(firebaseProjectId)) {
     throw new Error("The phone bridge must use a separate Firebase project, never the production store project.");
   }
 
@@ -90,11 +108,7 @@ export function initializeBridgeAuth() {
     },
     user: {
       validateUserInfo: ({ source }) => {
-        const oauth = source && source.oauth;
-        const profile = oauth && oauth.profile;
-        if (!oauth || oauth.providerId !== "google" ||
-            !profile || typeof profile.sub !== "string" ||
-            profile.sub !== config.googleAllowedSub) {
+        if (!isAllowedGoogleOwner(source, config.googleAllowedSub)) {
           return {
             error: "owner_only",
             errorDescription: "This Google account is not authorized to own this phone bridge.",

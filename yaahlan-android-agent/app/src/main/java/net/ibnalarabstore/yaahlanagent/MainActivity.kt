@@ -1072,7 +1072,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     connectionStatusView?.text = "قبل الخادم رمز الربط. جارٍ اختبار صلاحية الجلسة وقراءة الطابور..."
                 }
-                val orders = PhoneAgentApi.readPendingOrders(session.accessToken)
+                val orders = PhoneAgentApi.readPendingOrders(session.accessToken).items
                 AgentCredentialStore.saveSession(this, session)
                 runOnUiThread {
                     tokenInput.text.clear()
@@ -1103,7 +1103,7 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val token = PhoneAgentApi.ensureFreshAccessToken(this)
-                val orders = PhoneAgentApi.readPendingOrders(token)
+                val orders = PhoneAgentApi.readPendingOrders(token).items
                 runOnUiThread {
                     status.text = "الاتصال سليم. تم التحقق من جلسة الجهاز. عدد الطلبات المنتظرة: ${orders.size}. هذا العرض اليدوي لا يستلم الطلبات للتنفيذ."
                     renderOrders(orders)
@@ -1154,13 +1154,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun runQueueRead(token: String, onSuccess: (List<PendingPhoneOrder>) -> Unit) {
+    private fun runQueueRead(token: String, onSuccess: (PendingPhoneOrderPage) -> Unit) {
         status.text = "جارٍ الاتصال بالخادم عبر HTTPS..."
         queueSummary.text = "جارٍ تحديث قائمة الطلبات..."
         Thread {
             try {
-                val orders = PhoneAgentApi.readPendingOrders(token)
-                runOnUiThread { onSuccess(orders) }
+                val page = PhoneAgentApi.readPendingOrders(token)
+                runOnUiThread { onSuccess(page) }
             } catch (error: Exception) {
                 val message = error.message?.take(180) ?: "تعذر الاتصال بالخادم."
                 runOnUiThread {

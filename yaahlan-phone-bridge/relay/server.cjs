@@ -6,7 +6,7 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 const express = require("express");
 const WebSocket = require("ws");
-const { validateCommand, validateDeviceResult } = require("./policy.cjs");
+const { validateCommand, validateDeviceResult, validateOperationResult } = require("./policy.cjs");
 
 const PORT = Number(process.env.PORT || 10000);
 const DEVICE_ID = String(process.env.YAH_PHONE_DEVICE_ID || "");
@@ -62,7 +62,7 @@ function dispatchCommand(operation, args) {
       pending.delete(requestId);
       reject(Object.assign(new Error("device_command_timeout"), { status: 504 }));
     }, COMMAND_TIMEOUT_MS);
-    pending.set(requestId, { resolve, reject, timer, socket: targetSocket });
+    pending.set(requestId, { resolve, reject, timer, socket: targetSocket, operation });
     try {
       targetSocket.send(JSON.stringify({ type: "command", requestId, operation, args }), error => {
         if (!error) return;
@@ -123,8 +123,13 @@ wss.on("connection", ws => {
     if (!item) return;
     clearTimeout(item.timer);
     pending.delete(msg.requestId);
-    if (msg.ok === true) item.resolve(msg.data);
-    else item.reject(Object.assign(new Error(msg.error), { status: 502 }));
+    if (msg.ok === true) {
+      if (!validateOperationResult(item.operation, msg.data)) {
+        item.reject(Object.assign(new Error("invalid_device_result_payload"), { status: 502 }));
+      } else {
+        item.resolve(msg.data);
+      }
+    } else item.reject(Object.assign(new Error(msg.error), { status: 502 }));
   });
   ws.on("close", () => {
     if (deviceSocket === ws) deviceSocket = null;

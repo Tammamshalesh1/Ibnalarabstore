@@ -14,7 +14,7 @@ const MAX_PENDING = 4;
 const COMMAND_TIMEOUT_MS = 15000;
 const app = express();
 app.disable("x-powered-by");
-app.use(express.json({ limit: "7mb", strict: true }));
+app.use(express.json({ limit: "64kb", strict: true }));
 
 function equalSecret(a, b) {
   const left = Buffer.from(String(a || ""));

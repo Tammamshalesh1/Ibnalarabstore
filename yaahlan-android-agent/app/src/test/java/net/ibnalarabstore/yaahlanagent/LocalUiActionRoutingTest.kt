@@ -102,6 +102,23 @@ class AdaptiveUiRecoveryTest {
         assertEquals(UiRecoveryAction.BLOCKED, result.action)
     }
 
+    @Test fun returnsFromMessagesUsingTheVisibleProfileTabEvenWhenSendIsPresent() {
+        val result = AdaptiveUiRecovery.decide(snapshot(
+            listOf("الرسائل", "محادثة", "إرسال"),
+            listOf("أنا", "إرسال")
+        ))
+        assertEquals(UiRecoveryAction.RETURN_TO_PROFILE, result.action)
+        assertEquals("أنا", result.controlLabel)
+    }
+
+    @Test fun doesNotUseProfileNavigationToDismissExplicitTransferConfirmation() {
+        val result = AdaptiveUiRecovery.decide(snapshot(
+            listOf("الرسائل", "تأكيد التحويل"),
+            listOf("أنا", "تأكيد التحويل")
+        ))
+        assertEquals(UiRecoveryAction.BLOCKED, result.action)
+    }
+
     @Test fun ignoresScreensFromOtherPackages() {
         val result = AdaptiveUiRecovery.decide(
             AgentUiSnapshot("com.android.launcher", listOf("الغرفة"), emptyList(), null, false)

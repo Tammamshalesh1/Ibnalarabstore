@@ -1,42 +1,78 @@
-# Dedicated Phone Bridge Relay
+# Dedicated Yaahlan Phone Bridge Relay
 
-Deploy this directory as a separate Node web service (never as part of the store backend). It accepts one authenticated device WebSocket and exposes the restricted MCP endpoint. The temporary REST command route is for development only and must be closed behind a relay-internal authenticated boundary before real use.
+This is a separate Node.js service. It is not part of the production store backend or the existing order-fulfilment service. It accepts one authenticated USB-phone bridge WebSocket and exposes a single OAuth-protected MCP endpoint.
 
-Required device environment values:
-- `YAH_PHONE_DEVICE_ID`: UUID assigned to the paired laptop.
-- `YAH_PHONE_DEVICE_TOKEN`: random device-only secret, 32+ characters.
-- `PORT`: supplied by the hosting platform.
-- `MCP_ALLOWED_HOSTS`: exact public hostname(s), comma-separated, for the MCP endpoint.
+## Implemented authentication architecture
 
-Google-backed authorization values to configure only after the OAuth implementation is added:
-- `GOOGLE_CLIENT_ID`: Google OAuth Web client ID.
-- `GOOGLE_CLIENT_SECRET`: Google OAuth Web client secret.
-- `GOOGLE_ALLOWED_SUB`: exact immutable Google account subject (`sub`) permitted to own this bridge. Do not substitute an email address or allow first-user enrollment.
+- Google is the only upstream identity provider, through Better Auth's Google OpenID Connect Authorization Code flow.
+- The owner is admitted only when the verified Google profile's immutable `sub` exactly matches `GOOGLE_ALLOWED_SUB`. Email is not used as the owner key; email/password login is disabled.
+- Better Auth's `@better-auth/mcp` plugin is the OAuth 2.1 authorization server. It provides authorization-code + PKCE, token issuance and refresh, authorization-server discovery, and RFC 9728 protected-resource metadata.
+- `@better-auth/cimd` supplies MCP Client ID Metadata Document discovery. Dynamic Client Registration is not enabled.
+- MCP access tokens are audience-bound to the exact `MCP_RESOURCE_URL`, expire after 10 minutes, and require the `phone:control` scope. Refresh-token reuse is disabled.
+- Better Auth sessions, OAuth clients, consent, authorization codes, access tokens, refresh tokens, and related records are stored in a dedicated Firestore project through the `better-auth-firestore` adapter.
+- The OAuth token subject is Better Auth's internal user record ID, which is created only after the allowlisted Google `sub` passes the identity gate. Do not assume the MCP token's `sub` claim is the raw Google subject.
 
-Never commit secrets or real values to Git. Google login must request only `openid email profile`; no Google API access is needed for phone control.
+Google ID tokens and Google API access tokens are never accepted as MCP bearer tokens. The Google login requests only `openid email profile`; it does not request access to Gmail, Drive, or other Google APIs.
+
+## Required environment
+
+Set these values only in the dedicated relay host's secret manager. Never commit them.
+
+| Variable | Purpose |
+| --- | --- |
+| `YAH_PHONE_DEVICE_ID` | UUID assigned to the paired Windows computer |
+| `YAH_PHONE_DEVICE_TOKEN` | Device-only random secret, at least 32 characters |
+| `PORT` | Supplied by the hosting platform |
+| `MCP_ALLOWED_HOSTS` | Exact public relay hostname(s), comma-separated |
+| `BETTER_AUTH_URL` | Canonical HTTPS origin of this relay |
+| `MCP_RESOURCE_URL` | Exact MCP resource URL: `https://HOST/mcp` |
+| `BETTER_AUTH_SECRET` | Random Better Auth signing secret, at least 32 characters |
+| `GOOGLE_CLIENT_ID` | Google OAuth Web client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth Web client secret |
+| `GOOGLE_ALLOWED_SUB` | Exact immutable Google OIDC `sub` for the owner |
+| `YAH_PHONE_FIREBASE_PROJECT_ID` | ID of the new, separate bridge Firebase project |
+| `YAH_PHONE_FIREBASE_CLIENT_EMAIL` | Service-account email from that separate project |
+| `YAH_PHONE_FIREBASE_PRIVATE_KEY` | Service-account private key; preserve escaped newlines |
+
+The application explicitly refuses to use the production store Firebase project `ibnalarabstore-d92cf`. Create a separate Firebase project and a Firestore database for this bridge. Firestore security rules should deny all direct client reads and writes; the server uses Firebase Admin credentials.
+
+Google OAuth's authorized redirect URI must be:
+`https://HOST/api/auth/callback/google`
+
+Do not reuse the store's Firebase service account, phone-agent token, or any production credential.
+
+## Phone connection and MCP tools
 
 The device connects to `wss://HOST/v1/device/connect` with `Authorization: Bearer DEVICE_TOKEN` and `X-Yaahlan-Device-Id`. Only the device credential is accepted on this connection.
 
-Only the explicit operations implemented in the local bridge are accepted. The relay has bounded pending requests, a short timeout, a low command rate, one active device connection, and no generic proxy or shell route.
+The only public command interface is `POST /mcp`. It is protected by Better Auth's OAuth token verifier, exact resource audience validation, the `phone:control` scope, and the exact Host allowlist. The old `/v1/device/commands` REST route and static plugin bearer token have been removed.
 
-## Hosting caveats
+The six MCP tools are:
+- `phone_status`
+- `capture_phone_screen`
+- `inspect_phone_ui`
+- `tap_phone_ui_node`
+- `scroll_phone_ui_node`
+- `phone_back`
 
-This initial relay uses in-memory session state and supports a single service instance. A free host may sleep, restart, or drop long-lived WebSockets. It is suitable for a controlled connectivity trial, not yet a guaranteed always-on control plane. Do not scale to multiple instances or treat this as production-ready until durable session handling, reconnect tests, audit retention, origin/plugin authentication review, and abuse limits are completed.
+There is no generic shell, arbitrary ADB, filesystem, package-installation, contact/SMS, or general computer-access tool. Each phone command is still validated by the relay policy and the local bridge.
 
-## MCP Streamable HTTP endpoint
+The sign-in and consent pages carry the signed OAuth query through the flow. The consent page verifies that signature on the server before displaying the requested client, redirect destination, and scopes. No permission is granted without an explicit approval.
 
-The relay exposes a remote MCP endpoint at `POST /mcp`, implemented with the official TypeScript MCP SDK (Streamable HTTP). The six MCP tools are deliberately limited to phone status, screenshot capture, UI inspection, tapping a fresh clickable node, scrolling a fresh scrollable node, and Android Back. The MCP handlers call the same strict relay command dispatcher as the REST endpoint; they do not add shell, computer, or filesystem capabilities.
+## Operational limitations and release gate
 
-Set `MCP_ALLOWED_HOSTS` to a comma-separated list of exact public hostnames for this relay (hostnames only, no scheme or path). The MCP route rejects requests whose Host header is not on this list.
+The relay currently keeps the active device WebSocket and pending commands in process memory and supports one service instance. A free host may sleep, restart, or drop long-lived WebSockets; this is not an always-on guarantee. Do not scale to multiple instances until device-session coordination and reconnect behavior are designed and tested.
 
-## Authentication architecture (decision: Google)
-
-Google is the sole upstream identity provider. The intended flow is Google OpenID Connect Authorization Code login, validated server-side with Google's maintained Node.js auth library. The relay must identify the owner by Google's immutable `sub` claim and compare it with the configured `GOOGLE_ALLOWED_SUB` value. Email-only matching and automatic first-user enrollment are prohibited.
-
-Google ID tokens and Google API access tokens are not MCP bearer tokens. The relay must act as its own OAuth authorization server for this MCP resource: after Google login and explicit user consent, issue relay-owned access tokens with the exact MCP resource as audience, narrow phone-tool scopes, short expiry, and refresh-token rotation/revocation. Implement Authorization Code + PKCE S256, exact redirect URI validation, state and nonce checks, OAuth authorization-server metadata, RFC 9728 protected-resource metadata, and `offline_access` refresh capability. Use a maintained OAuth authorization-server library rather than hand-rolling token cryptography or protocol parsing.
-
-The current static plugin bearer token remains temporary development authentication. The Google OIDC and OAuth authorization-server flow are NOT implemented yet. Do not connect ChatGPT or expose this service for real use until the OAuth flow, owner lock, relay-internal command boundary, and tests are complete.
+The implementation is committed but has not yet been installed, run through its automated tests, connected to a real separate Firestore project, or exercised end-to-end with Google and the Windows phone bridge. Do not deploy or connect ChatGPT until those checks pass. No production service is changed by this branch.
 
 ## Local checks
 
-For local development, copy `.env.example` to `.env`, run `npm install`, then `npm run check` and `npm test`. The relay loads `.env` with dotenv; the hosting platform's injected environment values take precedence. These checks do not replace end-to-end testing against the actual Windows computer and phone.
+From this directory:
+
+```powershell
+npm install
+npm run check
+npm test
+```
+
+The checks do not replace a Google OAuth round-trip, Firestore emulator/isolated-project test, MCP authorization test, or real Windows/Android device test.

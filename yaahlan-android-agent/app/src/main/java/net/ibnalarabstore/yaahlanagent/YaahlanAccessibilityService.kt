@@ -57,18 +57,26 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
                             try { VideoLearningArchive.recordLauncherClick(this, currentEvent, homePackage) } catch (_: Exception) { }
                         }
+                        val appDrawerVisible = isLauncherAppDrawer(root)
+                        // First verify an earlier drawer-button action against this observed drawer state.
+                        try {
+                            VideoLearningArchive.recordLauncherScreenObservation(
+                                this, currentEvent.eventType, homePackage, currentLayout, appDrawerVisible
+                            )
+                        } catch (_: Exception) { }
                         if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
                             previousLayout.isNotBlank() && previousLayout != currentLayout
                         ) {
                             try {
                                 VideoLearningArchive.recordLauncherScroll(this, currentEvent, homePackage, previousLayout)
                             } catch (_: Exception) { }
+                            // The same scroll event is also the result evidence for the just-recorded scroll action.
+                            try {
+                                VideoLearningArchive.recordLauncherScreenObservation(
+                                    this, currentEvent.eventType, homePackage, currentLayout, appDrawerVisible
+                                )
+                            } catch (_: Exception) { }
                         }
-                        try {
-                            VideoLearningArchive.recordLauncherScreenObservation(
-                                this, currentEvent.eventType, homePackage, currentLayout
-                            )
-                        } catch (_: Exception) { }
                         latestLauncherPackage = homePackage
                         latestLauncherLayoutFingerprint = currentLayout
                         latestLauncherSnapshotAt = SystemClock.elapsedRealtime()
@@ -231,18 +239,86 @@ class YaahlanAccessibilityService : AccessibilityService() {
     private fun launcherScreenKey(packageName: String, layoutKey: String): String =
         LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, layoutKey))
 
-    private fun executeLearnedLauncherScroll(
+    private fun executeLearnedLauncherNavigation(
         root: AccessibilityNodeInfo,
         launcherPackage: String,
         currentLayoutKey: String
     ): Boolean? {
-        val decision = VideoLearningArchive.findLearnedLauncherScrollTarget(
+        val decision = VideoLearningArchive.findLearnedLauncherNavigationTarget(
             this, launcherPackage, currentLayoutKey, latestLauncherSnapshotAt
         ) ?: return null
         if (root.packageName?.toString() != launcherPackage ||
             decision.packageName != launcherPackage ||
             decision.sourceLayoutKey != currentLayoutKey
         ) return false
+        if (decision.actionType == "launcher_open_drawer") {
+            val expectedLabel = TrainingRecordSanitizer.safeLauncherDrawerLabel(decision.expectedText)
+                ?: run { LocalSkillMemory.recordAttempt(this, decision, false); return false }
+            val learnedBounds = decision.bounds
+                ?: run { LocalSkillMemory.recordAttempt(this, decision, false); return false }
+            fun matchesBounds(node: AccessibilityNodeInfo): Boolean {
+                val rect = Rect()
+                try { node.getBoundsInScreen(rect) } catch (_: Exception) { return false }
+                val width = resources.displayMetrics.widthPixels.toFloat()
+                val height = resources.displayMetrics.heightPixels.toFloat()
+                if (rect.isEmpty || width <= 0f || height <= 0f) return false
+                val centerX = (rect.exactCenterX() / width).toDouble()
+                val centerY = (rect.exactCenterY() / height).toDouble()
+                val nodeWidth = (rect.width() / width).toDouble()
+                val nodeHeight = (rect.height() / height).toDouble()
+                val learnedCenterX = (learnedBounds.left + learnedBounds.right) / 2.0
+                val learnedCenterY = (learnedBounds.top + learnedBounds.bottom) / 2.0
+                val learnedWidth = learnedBounds.right - learnedBounds.left
+                val learnedHeight = learnedBounds.bottom - learnedBounds.top
+                return kotlin.math.abs(centerX - learnedCenterX) <= 0.035 &&
+                    kotlin.math.abs(centerY - learnedCenterY) <= 0.035 &&
+                    kotlin.math.abs(nodeWidth - learnedWidth) <= 0.06 &&
+                    kotlin.math.abs(nodeHeight - learnedHeight) <= 0.06
+            }
+            fun clickDrawerButton(node: AccessibilityNodeInfo, depth: Int): Boolean {
+                if (depth > 20) return false
+                if (node.isVisibleToUser && node.isEnabled && node.isClickable &&
+                    node.className?.toString() == decision.elementClassName
+                ) {
+                    val labels = listOfNotNull(
+                        node.text?.toString()?.takeIf { it.isNotBlank() },
+                        node.contentDescription?.toString()?.takeIf { it.isNotBlank() }
+                    )
+                    val exactLabel = labels.any {
+                        TrainingRecordSanitizer.safeLauncherDrawerLabel(it) == expectedLabel
+                    }
+                    if (exactLabel && matchesBounds(node) &&
+                        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    ) return true
+                }
+                for (index in 0 until node.childCount) {
+                    val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                    val found = try { clickDrawerButton(child, depth + 1) }
+                        finally { try { child.recycle() } catch (_: Exception) { } }
+                    if (found) return true
+                }
+                return false
+            }
+            if (!clickDrawerButton(root, 0)) {
+                LocalSkillMemory.recordAttempt(this, decision, false)
+                return false
+            }
+            SystemClock.sleep(650L)
+            val after = rootInActiveWindow ?: run {
+                LocalSkillMemory.recordAttempt(this, decision, false)
+                return false
+            }
+            val verified = try {
+                if (after.packageName?.toString() != launcherPackage || !isLauncherAppDrawer(after)) false
+                else {
+                    val nextLayout = launcherLayoutFingerprint(after)
+                    launcherScreenKey(launcherPackage, nextLayout) == decision.expectedResultScreenKey &&
+                        nextLayout == decision.expectedResultLayoutKey
+                }
+            } finally { try { after.recycle() } catch (_: Exception) { } }
+            LocalSkillMemory.recordAttempt(this, decision, verified)
+            return verified
+        }
         fun findScrollable(node: AccessibilityNodeInfo, depth: Int): Boolean {
             if (depth > 20) return false
             if (node.isVisibleToUser && node.isEnabled && node.isScrollable &&
@@ -787,7 +863,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     latestLauncherPackage = homePackage
                     latestLauncherLayoutFingerprint = currentLayout
                     latestLauncherSnapshotAt = SystemClock.elapsedRealtime()
-                    val learnedScroll = executeLearnedLauncherScroll(root, homePackage, currentLayout)
+                    val learnedScroll = executeLearnedLauncherNavigation(root, homePackage, currentLayout)
                     when (learnedScroll) {
                         null -> {
                             // Do not guess a swipe direction on an unfamiliar Home page.

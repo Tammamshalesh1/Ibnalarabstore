@@ -282,7 +282,21 @@ object PhoneOrderExecutionCoordinator {
         }
         if (hasUnrelatedPopup(snapshot)) { onProgress("ظهرت نافذة غير متوقعة؛ أوقفت التنقل بأمان."); return null }
 
-        val initialUnderstanding = HybridUiUnderstanding.local(snapshot)
+        var initialUnderstanding = HybridUiUnderstanding.local(snapshot)
+        if (initialUnderstanding.screen == "unknown" && snapshot.elements.any { element ->
+                element.clickable && element.enabled &&
+                    (YaahlanUiBridge.matchesLabel(element.text, "أنا") ||
+                        YaahlanUiBridge.matchesLabel(element.description, "أنا"))
+            }
+        ) {
+            onProgress("الشاشة غير مصنفة، لكن تبويب «أنا» ظاهر وقابل للنقر؛ سأستخدمه للعودة إلى واجهة العمل.")
+            if (onMain { YaahlanUiBridge.clickLabel(it, "أنا") }) {
+                Thread.sleep(WAIT_BETWEEN_NAV_MS)
+                snapshot = inspect()
+                if (snapshot.packageName != PACKAGE) return null
+                initialUnderstanding = HybridUiUnderstanding.local(snapshot)
+            }
+        }
         val initialScreen = initialUnderstanding.screen
         onProgress("فهم الشاشة الأولية: $initialScreen؛ الثقة ${(initialUnderstanding.confidence * 100).toInt()}%؛ عناصر النص ${snapshot.texts.size}.")
         val alreadyReached = when (initialScreen) {

@@ -12,7 +12,7 @@ This is a separate Node.js service. It is not part of the production store backe
 - Better Auth sessions, OAuth clients, consent, authorization codes, access tokens, refresh tokens, and related records are stored in a dedicated Firestore project through the `better-auth-firestore` adapter.
 - The OAuth token subject is Better Auth's internal user record ID, which is created only after the allowlisted Google `sub` passes the identity gate. Do not assume the MCP token's `sub` claim is the raw Google subject.
 
-Google ID tokens and Google API access tokens are never accepted as MCP bearer tokens. The Google login requests only `openid email profile`; it does not request access to Gmail, Drive, or other Google APIs.
+Google ID tokens and Google API access tokens are never accepted as MCP bearer tokens. The Google login requests only `openid email profile`; it does not request access to Gmail, Drive, or other Google APIs. Google account linking is disabled, OAuth tokens are encrypted at rest, and account tokens are not refreshed or used after sign-in.
 
 ## Required environment
 

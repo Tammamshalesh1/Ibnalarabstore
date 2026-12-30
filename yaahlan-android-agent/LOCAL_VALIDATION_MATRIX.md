@@ -80,6 +80,7 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 | Launcher screen recording | During explicit MediaProjection consent, correlate actual launcher scroll events with before/after structural fingerprints | CODE ADDED — CI/device pending |
 | Imported video without event trace | Store scene/OCR observations only; never infer executable clicks or swipes from frame order alone | EXISTING RULE — not device tested |
 | Launcher/app privacy boundary | Outside Yaahlan, inspect only the resolved Home/Launcher package during explicit recording; persist hashes/structure, not raw labels or unrelated app content | CODE ADDED — privacy review pending |
+| Recording stopped or process restarted | Launcher observation immediately stops unless the live MediaProjection recorder and its active session are both present | CODE ADDED — CI/device pending |
 | Changed launcher layout or ambiguous result | Reject the learned action; require two independent recordings and matching live container class/bounds | CODE ADDED — CI/device pending |
 | End-to-end reuse after restart | Persist, reload and verify a learned launcher navigation skill using test doubles and then a real device | NOT RUN |
 
@@ -95,4 +96,4 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 | Execution | Replays Accessibility scroll actions only on a matching current container; generic scroll fallback is limited to recognized app-drawer collections | CODE ADDED — device pending |
 | Verification | A fresh launcher fingerprint must equal the recorded result layout before success is counted | CODE ADDED — CI/device pending |
 | Feedback | Success/failure counters update in the existing skill memory | CODE ADDED — CI pending |
-| Safety | Unknown packages, stale state, missing container, changed layout and unverified results stop or use the existing home-page fallback without blind replay | CODE ADDED — review pending |
+| Safety | Unknown packages, stale state, ended/stale recording session, missing container, changed layout and unverified results stop without blind replay | CODE ADDED — CI/device pending |

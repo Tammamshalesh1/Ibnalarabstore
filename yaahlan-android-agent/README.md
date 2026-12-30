@@ -181,8 +181,8 @@
 
 - `YaahlanAccessibilityService`: أحداث Android، قراءة شجرة Yaahlan، ومراقبة Launcher أثناء جلسة التدريب الصريحة، وتحديد حاويات App Drawer والتمرير وفتح التطبيق دون مسارات مفترضة.
 - `YaahlanUiBridge`: واجهة موحدة لقراءة العناصر الفعلية وتنفيذ النقر والكتابة والرجوع.
-- `HybridUiUnderstanding`: تصنيف الشاشة وسياسة التعافي من الشاشات والأقسام غير المتوقعة.
-- `VideoLearningArchive` و`LocalSkillMemory` و`LearnedNavigationPolicy`: تسجيل الملاحظات، حفظ المهارات والتحقق من تطابق المصدر والهدف.
+- `HybridUiUnderstanding`: تصنيف شاشات Yaahlan، والشاشة الرئيسية لـ Android، وقائمة التطبيقات من أدلة Accessibility البنيوية، إضافة إلى سياسة التعافي.
+- `VideoLearningArchive` و`LocalSkillMemory` و`LearnedNavigationPolicy`: ربط مشاهد الفيديو بنقرات قائمة التطبيقات وأحداث التمرير الفعلية، وحفظ المهارات والتحقق من تطابق الحزمة والمصدر والهدف والحاوية.
 - `PhoneOrderExecutionCoordinator`: دورة الطلب الإنتاجية من استلام الطلب حتى التحقق من نتيجة الشحن وإرسال الإثبات؛ يجب ألا تُنسخ هذه المسؤولية داخل مهارات التنقل.
 - اختبارات `app/src/test`: كل سلوك تنقل أو تعافٍ جديد يجب أن يصاحبه اختبار لحالة النجاح وحالة الغموض وحالة المنع.
 

@@ -197,7 +197,8 @@ test("read route skips temporarily deferred low-balance orders without starving 
 test("read route scans past stale rows so they do not hide later valid work", async () => {
   const staleDocs = Array.from({ length: 40 }, (_, index) => queueDoc("stale-" + index));
   const validDoc = queueDoc("valid-after-stale");
-  const pages = [staleDocs, [validDoc]];
+  // Firestore limit(41) returns the look-ahead row when a later page exists.
+  const pages = [[...staleDocs, validDoc], [validDoc]];
   let pageIndex = 0;
   const orderData = Object.fromEntries(staleDocs.map(doc => [doc.id, {
     status: "rejected", executionChannel: PROVIDER, serviceId: SERVICE_ID

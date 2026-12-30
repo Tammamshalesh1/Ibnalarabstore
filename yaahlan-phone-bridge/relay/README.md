@@ -34,7 +34,7 @@ Set these values only in the dedicated relay host's secret manager. Never commit
 | `YAH_PHONE_FIREBASE_CLIENT_EMAIL` | Service-account email from that separate project |
 | `YAH_PHONE_FIREBASE_PRIVATE_KEY` | Service-account private key; preserve escaped newlines |
 
-The application explicitly refuses to use the production store Firebase project `ibnalarabstore-d92cf`. Create a separate Firebase project and a Firestore database for this bridge. Firestore security rules should deny all direct client reads and writes; the server uses Firebase Admin credentials.
+The application explicitly refuses to use the production store Firebase project `ibnalarabstore-d92cf`. Create a separate Firebase project and a Firestore database for this bridge. Apply the included `firestore.rules` to that separate project so all direct client reads and writes are denied; the server uses Firebase Admin credentials.
 
 Google OAuth's authorized redirect URI must be:
 `https://HOST/api/auth/callback/google`

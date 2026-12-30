@@ -67,7 +67,7 @@ internal object LocalSkillMemory {
                 put("screenKey", sourceKey)
                 put("screenMarkers", action.optJSONArray("screenMarkers") ?: JSONArray())
                 put("layoutKey", sourceLayoutKey)
-                put("actionType", "click")
+                put("actionType", actionType)
                 put("targetLabel", label)
                 put("expectedText", expectedText)
                 put("expectedDescription", expectedDescription)

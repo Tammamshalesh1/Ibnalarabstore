@@ -46,39 +46,22 @@ npm start
 
 Before enabling remote control, verify locally that `adb devices -l` shows exactly the intended phone as `device`. The bridge refuses ambiguous/multiple devices unless an exact serial is configured.
 
-## Protocol (relay contract)
+## Protocol
 
-The relay must authenticate the device on connection and forward only JSON envelopes with:
+The relay authenticates the device on connection and forwards only the strict JSON command envelope:
 `{ "type":"command", "requestId":"...", "operation":"...", "args":{} }`.
-The bridge replies with `{ "type":"result", "requestId":"...", "ok":true|false, "data":... }`.
+The bridge replies with a correlated result envelope. The relay validates the operation and result before returning anything to the MCP client.
 
-The relay must independently authenticate the ChatGPT client through the final OAuth flow, authorize the owner and paired device, enforce scopes/rate limits, and never expose a generic proxy or arbitrary command endpoint. The current static bearer gate is temporary for development tests only. Commands must be correlated with the connected device and time out quickly.
+## Authentication and storage
 
-## Important implementation status
+The relay uses Better Auth for Google-only owner login and the OAuth 2.1 MCP provider. The owner's immutable Google `sub` is checked against `GOOGLE_ALLOWED_SUB`; Google ID tokens are not accepted as MCP tokens. MCP access tokens are audience-bound to the exact `/mcp` resource, short-lived, and restricted by the `phone:control` scope.
 
-The local bridge and a dedicated relay with an MCP Streamable HTTP endpoint are now implemented in this branch. They are not yet deployed or end-to-end verified. Pairing UX, a Windows installer/service wrapper, operational hardening, and real-device tests remain outstanding. No production service is changed or deployed by this package.
+Better Auth stores its durable session and OAuth state in a separate Firestore project using the `better-auth-firestore` adapter. The project ID is checked against the production store Firebase project ID and must never be the same. The relay exposes MCP at `POST /mcp`; the old public REST command route is removed.
 
-## ChatGPT tool contract
+See [relay README](relay/README.md) and [SECURITY.md](SECURITY.md) for environment variables, Google OAuth redirect URI, Firestore isolation, and release gates.
 
-`openapi.yaml` documents the restricted REST fallback contract. The relay also implements the actual MCP Streamable HTTP endpoint at `/mcp` using the official TypeScript MCP SDK. The MCP endpoint exposes six narrowly scoped tools and currently uses a separate static bearer gate plus an exact `MCP_ALLOWED_HOSTS` host allowlist for controlled development testing. This is not yet the final OAuth authorization flow for a remote ChatGPT plugin. Agent Plugins does not permit embedding bearer credentials in `mcp.json`; before creating or connecting the plugin, integrate a verified OAuth 2.1/OIDC identity provider with PKCE, protected-resource metadata, short-lived scoped tokens, and an owner-only subject allowlist. Do not configure a ChatGPT connector until that flow is deployed and verified.
+## Current verification status
 
-## Windows 10 Pro preparation
+The implementation is committed in a draft pull request but has not yet been installed, tested, deployed, or connected to the real Windows computer and phone. Do not connect ChatGPT or use it for real phone control until dependency installation, automated tests, Firestore Emulator checks, Google OAuth tests, MCP authorization tests, and real-device verification pass. No production service is changed or deployed by this package.
 
-Install Node.js 22.12 or later and Android Platform Tools. Connect the Redmi Note 8 by USB, enable USB debugging, and authorize this computer on the phone. From PowerShell in this directory:
-
-```powershell
-Copy-Item .env.example .env
-npm install
-npm run check
-npm test
-
-# In the relay subdirectory, install its own dependencies and run its tests:
-cd relay
-npm install
-npm run check
-npm test
-```
-
-Fill the three device settings in `.env` using the dedicated relay's pairing output. Keep the file private. Set `YAH_PHONE_ADB_SERIAL` to the exact USB serial if more than one ADB device is connected. Do not run with wireless debugging enabled as a substitute for USB pairing.
-
-To stop immediately, create `.phone-bridge.stop` in the working directory or press Ctrl+C. Remove the stop file only when intentionally restarting the bridge.
+To stop the local bridge immediately, create `.phone-bridge.stop` in the working directory or press Ctrl+C.

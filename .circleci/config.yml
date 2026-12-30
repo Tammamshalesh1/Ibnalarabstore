@@ -114,9 +114,14 @@ jobs:
               curl --fail --silent --show-error                 --header "Authorization: Bearer ${DROPBOX_ACCESS_TOKEN}"                 --header "Content-Type: application/octet-stream"                 --header "Dropbox-API-Arg: ${api_arg}"                 --data-binary "@${source}"                 https://content.dropboxapi.com/2/files/upload >/dev/null
               echo "Uploaded ${destination}"
             }
-            upload_dropbox_file app/build/outputs/apk/release/app-release.apk "/Yaahlan-Android-Releases/yaahlan-release.apk"
-            upload_dropbox_file app/build/outputs/bundle/release/app-release.aab "/Yaahlan-Android-Releases/yaahlan-release.aab"
-            upload_dropbox_file build-artifact-sha256.txt "/Yaahlan-Android-Releases/yaahlan-release-sha256.txt"
+            release_dir="/Yaahlan-Android-Releases"
+            if [ "${CIRCLE_BRANCH:-main}" != "main" ]; then
+              candidate_branch="${CIRCLE_BRANCH//\//-}"
+              release_dir="${release_dir}/candidates/${candidate_branch}"
+            fi
+            upload_dropbox_file app/build/outputs/apk/release/app-release.apk "${release_dir}/yaahlan-release.apk"
+            upload_dropbox_file app/build/outputs/bundle/release/app-release.aab "${release_dir}/yaahlan-release.aab"
+            upload_dropbox_file build-artifact-sha256.txt "${release_dir}/yaahlan-release-sha256.txt"
 
 workflows:
   yaahlan_android_ci:
@@ -134,6 +139,7 @@ workflows:
                 - main
                 - feat/yaahlan-audited-skills-private-owner-20261229
                 - fix/yaahlan-minimal-permissions-local-only-20261229
+                - feat/yaahlan-video-to-executable-skills-20261230
       - yaahlan_signed_build:
           context:
             - yaahlan-production-signing
@@ -146,3 +152,4 @@ workflows:
                 - main
                 - feat/yaahlan-audited-skills-private-owner-20261229
                 - fix/yaahlan-minimal-permissions-local-only-20261229
+                - feat/yaahlan-video-to-executable-skills-20261230

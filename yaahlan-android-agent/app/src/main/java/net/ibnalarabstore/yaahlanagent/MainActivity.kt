@@ -257,7 +257,7 @@ class MainActivity : Activity() {
         pageIntro("إعدادات Android اللازمة ليعمل الوكيل في الخلفية ويتفاعل مع واجهة Yaahlan. كل صلاحية تُفعّل بموافقتك من إعدادات النظام.")
         permissionsSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
         pageContainer.addView(permissionsSummary)
-        pageInfo("الأذونات محدودة لما يحتاجه الوكيل فعلياً: إشعارات المراقبة، خدمة Accessibility المقيّدة بحزمة ياهلا فقط، وموافقة MediaProjection المؤقتة عند تسجيل الفيديو؛ أما إثبات الشحن فيستخدم لقطة Accessibility على Android 11+ أو MediaProjection على الإصدارات الأقدم. استيراد الفيديو والنسخ الاحتياطية يتم عبر منتقي مستندات Android ولا يتطلب إذن قراءة كل ملفات الجهاز أو مكتبة الوسائط.")
+        pageInfo("ملاحظة: قد تعرض صفحة معلومات التطبيق عبارة «لم يتم منح أي أذونات» وهذا طبيعي؛ الإنترنت وWake Lock أذونات عادية، أما Accessibility والبطارية والتقاط الشاشة فتُفعّل من صفحات نظام منفصلة. لتشغيل الوكيل: افتح «إذن إمكانية الوصول»، ثم الخدمات أو التطبيقات المثبّتة، واختر «وسيط ياهلا» وفعّله. فعّل الإشعارات واستثناء البطارية عند طلبهما. التقاط الشاشة لا يُمنح إلا بموافقتك وقت التسجيل. لا يحتاج التطبيق جهات الاتصال أو الرسائل أو الموقع أو الوصول الشامل للملفات.")
         pageButton("طلب إذن الإشعارات") { requestNotificationPermissionFromSettings() }
         pageButton("إذن إمكانية الوصول — للتحكم بواجهة ياهلا") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         pageButton("السماح بالعمل دون تحسين البطارية") { requestBatteryExemption() }

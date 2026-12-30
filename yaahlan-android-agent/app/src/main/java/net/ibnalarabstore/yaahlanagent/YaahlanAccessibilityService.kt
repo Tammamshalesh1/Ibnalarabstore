@@ -242,23 +242,31 @@ class YaahlanAccessibilityService : AccessibilityService() {
             if (node.isVisibleToUser && node.isEnabled && node.isScrollable &&
                 node.className?.toString() == decision.elementClassName
             ) {
-                val learnedBounds = decision.bounds ?: return false
+                val learnedBounds = decision.bounds
                 val rect = Rect()
-                try { node.getBoundsInScreen(rect) } catch (_: Exception) { return false }
+                try { node.getBoundsInScreen(rect) } catch (_: Exception) { }
                 val width = resources.displayMetrics.widthPixels.toFloat()
                 val height = resources.displayMetrics.heightPixels.toFloat()
-                if (width <= 0f || height <= 0f) return false
-                val centerX = rect.exactCenterX() / width
-                val centerY = rect.exactCenterY() / height
-                val learnedCenterX = (learnedBounds.left + learnedBounds.right) / 2.0
-                val learnedCenterY = (learnedBounds.top + learnedBounds.bottom) / 2.0
-                if (kotlin.math.abs(centerX - learnedCenterX) > 0.035 ||
-                    kotlin.math.abs(centerY - learnedCenterY) > 0.035
-                ) return false
-                val action = if (decision.actionType == "launcher_scroll_forward")
-                    AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                if (node.performAction(action)) return true
+                if (learnedBounds != null && width > 0f && height > 0f && !rect.isEmpty) {
+                    val centerX = rect.exactCenterX() / width
+                    val centerY = rect.exactCenterY() / height
+                    val nodeWidth = rect.width() / width
+                    val nodeHeight = rect.height() / height
+                    val learnedCenterX = (learnedBounds.left + learnedBounds.right) / 2.0
+                    val learnedCenterY = (learnedBounds.top + learnedBounds.bottom) / 2.0
+                    val learnedWidth = learnedBounds.right - learnedBounds.left
+                    val learnedHeight = learnedBounds.bottom - learnedBounds.top
+                    val sameContainer = kotlin.math.abs(centerX - learnedCenterX) <= 0.035 &&
+                        kotlin.math.abs(centerY - learnedCenterY) <= 0.035 &&
+                        kotlin.math.abs(nodeWidth - learnedWidth) <= 0.06 &&
+                        kotlin.math.abs(nodeHeight - learnedHeight) <= 0.06
+                    if (sameContainer) {
+                        val action = if (decision.actionType == "launcher_scroll_forward")
+                            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                        else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                        if (node.performAction(action)) return true
+                    }
+                }
             }
             for (index in 0 until node.childCount) {
                 val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
@@ -775,7 +783,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     latestLauncherSnapshotAt = SystemClock.elapsedRealtime()
                     val learnedScroll = executeLearnedLauncherScroll(root, homePackage, currentLayout)
                     when (learnedScroll) {
-                        null -> swipeLauncherPage()
+                        null -> if (!scrollLauncherContainerForward(root)) swipeLauncherPage()
                         true -> Unit
                         false -> return false
                     }
@@ -796,6 +804,39 @@ class YaahlanAccessibilityService : AccessibilityService() {
             if (page < 6) SystemClock.sleep(450L)
         }
         return false
+    }
+
+    /** Use the launcher's own scrollable container when present; no coordinate guess is needed. */
+    private fun scrollLauncherContainerForward(root: AccessibilityNodeInfo): Boolean {
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0L
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 20) return
+            if (node.isVisibleToUser && node.isEnabled && node.isScrollable) {
+                val bounds = Rect()
+                try { node.getBoundsInScreen(bounds) } catch (_: Exception) { }
+                val area = bounds.width().toLong() * bounds.height().toLong()
+                if (!bounds.isEmpty && area > bestArea) {
+                    try { best?.recycle() } catch (_: Exception) { }
+                    best = try { AccessibilityNodeInfo.obtain(node) } catch (_: Exception) { null }
+                    bestArea = area
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                try { visit(child, depth + 1) } finally { try { child.recycle() } catch (_: Exception) { } }
+            }
+        }
+        visit(root, 0)
+        val target = best ?: return false
+        return try {
+            target.isVisibleToUser && target.isEnabled &&
+                target.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        } catch (_: Exception) {
+            false
+        } finally {
+            try { target.recycle() } catch (_: Exception) { }
+        }
     }
 
     private fun swipeLauncherPage(): Boolean {

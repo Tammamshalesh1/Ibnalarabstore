@@ -37,6 +37,8 @@ class MainActivity : Activity() {
     private lateinit var screenSummary: TextView
     private lateinit var ocrSummary: TextView
     private lateinit var tokenInput: EditText
+    private var connectionStatusView: TextView? = null
+    private var connectionButton: Button? = null
     private lateinit var queueSummary: TextView
     private lateinit var monitorStatus: TextView
     private lateinit var learningSummary: TextView
@@ -307,7 +309,25 @@ class MainActivity : Activity() {
             textSize = 14f
         }
         pageContainer.addView(tokenInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        pageButton("ربط الجهاز واختبار الاتصال وحفظ الجلسة") { testAndSaveCredential() }
+        connectionStatusView = TextView(this).apply {
+            text = "لم يبدأ الربط بعد."
+            textSize = 14f
+            setTextColor(android.graphics.Color.rgb(29, 54, 79))
+            setPadding(0, dp(10), 0, dp(10))
+            contentDescription = "حالة ربط الجهاز"
+        }
+        pageContainer.addView(connectionStatusView, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+        connectionButton = Button(this).apply {
+            text = "ربط الجهاز واختبار الاتصال وحفظ الجلسة"
+            textSize = 14f
+            isAllCaps = false
+            setOnClickListener { testAndSaveCredential() }
+        }
+        pageContainer.addView(connectionButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         pageButton("إلغاء ربط الجهاز من الخادم") { revokeDeviceConnection() }
         pageButton("مسح بيانات الاتصال من هذا الهاتف فقط") {
             AgentCredentialStore.clear(this)
@@ -1031,26 +1051,42 @@ class MainActivity : Activity() {
     private fun testAndSaveCredential() {
         val bootstrapToken = tokenInput.text.toString().trim()
         if (bootstrapToken.length < 32) {
+            connectionStatusView?.text = "أدخل رمز الربط الإداري الكامل أولاً."
             status.text = "أدخل رمز الربط الإداري الكامل أولاً."
             return
         }
+        // Keep feedback on the connection page itself; the global dashboard status
+        // is not visible while this page is open.
+        connectionButton?.isEnabled = false
+        connectionStatusView?.text = "جارٍ بدء الربط... يرجى الانتظار."
         status.text = "جارٍ ربط هذا الهاتف وإصدار رموز وصول خاصة به عبر HTTPS..."
         queueSummary.text = "يتم التحقق من رمز الربط وإنشاء جلسة آمنة للجهاز..."
         Thread {
             try {
                 val deviceId = AgentCredentialStore.getOrCreateDeviceId(this)
                 val deviceName = (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).trim()
+                runOnUiThread {
+                    connectionStatusView?.text = "تم تجهيز هوية الجهاز. جارٍ الاتصال بالخادم عبر HTTPS..."
+                }
                 val session = PhoneAgentApi.exchangeBootstrapToken(bootstrapToken, deviceId, deviceName)
+                runOnUiThread {
+                    connectionStatusView?.text = "قبل الخادم رمز الربط. جارٍ اختبار صلاحية الجلسة وقراءة الطابور..."
+                }
                 val orders = PhoneAgentApi.readPendingOrders(session.accessToken)
                 AgentCredentialStore.saveSession(this, session)
                 runOnUiThread {
                     tokenInput.text.clear()
+                    connectionStatusView?.text = "تم ربط هذا الهاتف بنجاح. حُفظت الجلسة مشفّرة. عدد الطلبات المنتظرة: ${orders.size}. لم يتم استلام أو تنفيذ أي طلب."
+                    connectionButton?.isEnabled = true
                     status.text = "تم ربط هذا الهاتف بنجاح. صُدر Access Token خاص بالجهاز وصلاحية ساعة، وحُفظ Refresh Token مشفّراً. عدد الطلبات المنتظرة: ${orders.size}. لم يتم استلام أو تنفيذ أي طلب."
                     renderOrders(orders)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    status.text = "تعذر ربط الجهاز: ${error.message?.take(180) ?: "خطأ غير معروف"}"
+                    val message = error.message?.take(180) ?: "خطأ غير معروف"
+                    connectionStatusView?.text = "تعذر ربط الجهاز: $message"
+                    connectionButton?.isEnabled = true
+                    status.text = "تعذر ربط الجهاز: $message"
                     queueSummary.text = "لم تُحفظ جلسة جديدة."
                 }
             }

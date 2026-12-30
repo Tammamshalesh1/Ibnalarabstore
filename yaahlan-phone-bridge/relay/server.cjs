@@ -143,10 +143,12 @@ function startMcpEndpoint() {
   return Promise.all([
     import("@modelcontextprotocol/server"),
     import("@modelcontextprotocol/node"),
+    import("@modelcontextprotocol/express"),
     import("zod")
-  ]).then(([mcp, nodeMcp, zod]) => {
+  ]).then(([mcp, nodeMcp, expressMcp, zod]) => {
     const { McpServer } = mcp;
-    const { NodeStreamableHTTPServerTransport, hostHeaderValidation } = nodeMcp;
+    const { NodeStreamableHTTPServerTransport } = nodeMcp;
+    const { hostHeaderValidation } = expressMcp;
     const z = zod.z;
     const allowedHosts = String(process.env.MCP_ALLOWED_HOSTS || "").split(",").map(x => x.trim()).filter(Boolean);
     if (!allowedHosts.length) throw new Error("MCP_ALLOWED_HOSTS must contain the exact relay hostname(s).");
@@ -159,12 +161,12 @@ function startMcpEndpoint() {
 
       mcpServer.registerTool("phone_status", {
         description: "Read connection status for the single paired Android phone.",
-        inputSchema: {}
+        inputSchema: z.object({})
       }, async () => textResult(await dispatchCommand("device.status", {})));
 
       mcpServer.registerTool("capture_phone_screen", {
         description: "Capture the paired Android phone screen as a PNG image.",
-        inputSchema: {}
+        inputSchema: z.object({})
       }, async () => {
         const result = await dispatchCommand("screen.capture", {});
         return { content: [{ type: "image", data: result.imageBase64, mimeType: "image/png" }] };
@@ -172,7 +174,7 @@ function startMcpEndpoint() {
 
       mcpServer.registerTool("inspect_phone_ui", {
         description: "Read the current Android accessibility UI tree and return short-lived node IDs for safe interaction.",
-        inputSchema: {}
+        inputSchema: z.object({})
       }, async () => textResult(await dispatchCommand("ui.inspect", {})));
 
       mcpServer.registerTool("tap_phone_ui_node", {
@@ -194,7 +196,7 @@ function startMcpEndpoint() {
 
       mcpServer.registerTool("phone_back", {
         description: "Send Android Back and return a fresh verification snapshot.",
-        inputSchema: {}
+        inputSchema: z.object({})
       }, async () => textResult(await dispatchCommand("nav.back", {})));
 
       try {

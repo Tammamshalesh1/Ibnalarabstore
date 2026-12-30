@@ -1,109 +1,27 @@
 openapi: 3.1.0
 info:
-  title: Yaahlan Phone Bridge API
-  version: 0.1.0
-  description: Restricted operations for one paired Android phone. No generic shell or computer access.
+  title: Yaahlan Phone Bridge Liveness Endpoint
+  version: 0.2.0
+  description: |
+    The public REST command API has been removed. Phone control is available only through the OAuth-protected MCP endpoint at /mcp.
 servers:
   - url: https://REPLACE_WITH_DEDICATED_RELAY_HOST
-security:
-  - PluginBearer: []
 paths:
   /healthz:
     get:
-      operationId: getBridgeHealth
-      summary: Check relay and paired phone connection status
+      operationId: getBridgeLiveness
+      summary: Check relay process liveness
       security: []
       responses:
         "200":
-          description: Relay health
+          description: Relay process is responding. This does not reveal device connection state.
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  ok: { type: boolean }
-                  deviceConnected: { type: boolean }
-                required: [ok, deviceConnected]
-  /v1/device/commands:
-    post:
-      operationId: executePhoneOperation
-      summary: Execute one allowlisted operation on the paired Android phone
-      description: Only device.status, screen.capture, ui.inspect, ui.tap, ui.scroll, and nav.back are accepted. Commands are serialized and time-limited.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              oneOf:
-                - type: object
-                  properties:
-                    operation: { const: device.status }
-                    args: { type: object, maxProperties: 0 }
-                  required: [operation]
-                  additionalProperties: false
-                - type: object
-                  properties:
-                    operation: { const: screen.capture }
-                    args: { type: object, maxProperties: 0 }
-                  required: [operation]
-                  additionalProperties: false
-                - type: object
-                  properties:
-                    operation: { const: ui.inspect }
-                    args: { type: object, maxProperties: 0 }
-                  required: [operation]
-                  additionalProperties: false
-                - type: object
-                  properties:
-                    operation: { const: nav.back }
-                    args: { type: object, maxProperties: 0 }
-                  required: [operation]
-                  additionalProperties: false
-                - type: object
-                  properties:
-                    operation: { const: ui.tap }
-                    args:
-                      type: object
-                      properties:
-                        snapshotId: { type: string, minLength: 1, maxLength: 80 }
-                        nodeId: { type: string, minLength: 1, maxLength: 100 }
-                      required: [snapshotId, nodeId]
-                      additionalProperties: false
-                  required: [operation, args]
-                  additionalProperties: false
-                - type: object
-                  properties:
-                    operation: { const: ui.scroll }
-                    args:
-                      type: object
-                      properties:
-                        snapshotId: { type: string, minLength: 1, maxLength: 80 }
-                        nodeId: { type: string, minLength: 1, maxLength: 100 }
-                        direction: { type: string, enum: [up, down, left, right] }
-                      required: [snapshotId, nodeId, direction]
-                      additionalProperties: false
-                  required: [operation, args]
-                  additionalProperties: false
-      responses:
-        "200":
-          description: Operation result
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  ok: { const: true }
-                  data: {}
-                required: [ok, data]
-        "400": { description: Invalid or disallowed operation }
-        "401": { description: Invalid plugin credential }
-        "429": { description: Rate limit or pending-command limit }
-        "502": { description: Device operation failed }
-        "503": { description: Paired device is offline }
-        "504": { description: Device operation timed out }
-components:
-  securitySchemes:
-    PluginBearer:
-      type: http
-      scheme: bearer
-      bearerFormat: Opaque
+                  ok:
+                    type: boolean
+                    const: true
+                required: [ok]
+                additionalProperties: false

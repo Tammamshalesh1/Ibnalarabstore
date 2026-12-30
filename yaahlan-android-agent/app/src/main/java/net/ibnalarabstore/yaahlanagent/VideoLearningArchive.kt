@@ -51,7 +51,7 @@ object VideoLearningArchive {
     ) {
         if (event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED ||
             event.packageName?.toString() != launcherPackage ||
-            sourceLayoutKey.isBlank()
+            sourceLayoutKey.isBlank() || !isRecordingSessionActive(context)
         ) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
@@ -130,7 +130,9 @@ object VideoLearningArchive {
     ) {
         // A scroll skill is verified only by the scroll event that reported the actual movement.
         // A later unrelated window/content change must never be attached to an older action.
-        if (eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED || resultLayoutKey.isBlank()) return
+        if (eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED || resultLayoutKey.isBlank() ||
+            !isRecordingSessionActive(context)
+        ) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
         val resultKey = launcherScreenKey(launcherPackage, resultLayoutKey)
@@ -236,6 +238,7 @@ object VideoLearningArchive {
 
     /** Record only an exact Yaahlan launcher-icon click on Android's resolved home screen. */
     fun recordLauncherClick(context: Context, event: AccessibilityEvent, launcherPackage: String) {
+        if (!isRecordingSessionActive(context)) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
         val appLabel = try {

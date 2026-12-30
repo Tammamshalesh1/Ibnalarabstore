@@ -34,7 +34,7 @@ object PhoneOrderExecutionCoordinator {
             onProgress("بدأ تجهيز طلب ياهلا والتحقق من شاشة التحويل.")
             val screen = openAndReachTransferScreen(onProgress)
                 ?: return PhoneExecutionReport("waiting", "توقف التنقل عند آخر مرحلة مسجلة؛ لم يتم تأكيد شاشة التحويل ولم ألمس زر التحويل.")
-            val balanceBefore = screen.merchantBalance
+            var balanceBefore = screen.merchantBalance
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
             onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
             if (balanceBefore < order.diamonds) {
@@ -126,6 +126,42 @@ object PhoneOrderExecutionCoordinator {
                 onMain { YaahlanUiBridge.clearFields(it) }
                 return PhoneExecutionReport("waiting", "لم تتطابق حقول المستلم والكمية مع الطلب؛ أزلت المدخلات ولم أبدأ التحويل.")
             }
+
+            // Re-read the merchant balance after both fields are filled and immediately
+            // before the irreversible transfer. The initial balance may have changed while
+            // Yaahlan was resolving the recipient alias.
+            val finalPreflight = inspect()
+            if (!finalPreflight.isTransferScreen ||
+                finalPreflight.fields.getOrNull(0)?.trim() != order.targetUserId ||
+                normalizeDigits(finalPreflight.fields.getOrNull(1).orEmpty()) != order.diamonds.toString()) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                return PhoneExecutionReport("waiting",
+                    "تغيرت شاشة التحويل قبل البدء؛ أزلت المدخلات ولم أضغط زر التحويل.")
+            }
+            val finalMerchantBalance = finalPreflight.merchantBalance
+            if (finalMerchantBalance == null || finalMerchantBalance < order.diamonds) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                if (finalMerchantBalance == null) {
+                    return PhoneExecutionReport("waiting",
+                        "تعذر تأكيد رصيد التاجر مباشرة قبل التحويل؛ أزلت المدخلات ولم أبدأ.")
+                }
+                try {
+                    val alert = PhoneAgentApi.reportInsufficientMerchantBalance(
+                        token, order.orderId, finalMerchantBalance, order.diamonds
+                    )
+                    onProgress(
+                        if (alert.optBoolean("notified", false))
+                            "انخفض الرصيد قبل التحويل؛ أُرسل تنبيه الإدارة وأُجّل هذا الطلب دون تعطيل بقية الطابور."
+                        else
+                            "انخفض الرصيد قبل التحويل؛ التنبيه سبق إرساله وأُجّل هذا الطلب دون تعطيل بقية الطابور."
+                    )
+                } catch (_: Exception) {
+                    onProgress("انخفض الرصيد قبل التحويل وتعذر تأكيد التنبيه؛ لم يبدأ التحويل وسيبقى الطلب معلّقاً.")
+                }
+                return PhoneExecutionReport("waiting",
+                    "الرصيد المتاح قبل التحويل $finalMerchantBalance، والمطلوب ${order.diamonds}؛ لم يبدأ التحويل.")
+            }
+            balanceBefore = finalMerchantBalance
 
             onProgress("تم التحقق من هوية المستلم والكمية؛ جارٍ بدء التحويل.")
             // From this point a network timeout may hide a committed /start;
@@ -675,21 +711,14 @@ object PhoneOrderExecutionCoordinator {
         transferStartedAt: Long
     ): String? {
         if (snapshot.packageName != PACKAGE) return null
-        // Exclude the EditText containing the search query; the ID must be present in a result row.
-        val recordTexts = snapshot.elements
-            .filterNot { it.className.contains("EditText", ignoreCase = true) }
-            .flatMap { listOf(it.text, it.description) }
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        val idIndex = recordTexts.indexOfFirst { containsExactHistoryId(it, order.targetUserId) }
-        if (idIndex < 0) return null
-
-        val rowWindow = recordTexts.drop((idIndex - 3).coerceAtLeast(0)).take(12)
-        val joined = normalizeDateDigits(rowWindow.joinToString(" "))
-        val timestamp = historyDateTimePattern.find(joined)?.value ?: return null
-        if (!isRecentHistoryTimestamp(timestamp, transferStartedAt)) return null
-        if (!historyAmountMatches(rowWindow, order)) return null
-        return timestamp
+        // Recipient, exact debit amount and recent timestamp must belong to one
+        // compact accessibility row. Adjacent/sibling rows are never combined.
+        return HistoryEvidenceMatcher.findRecentTimestamp(
+            snapshot.historyGroups,
+            order.targetUserId,
+            order.diamonds,
+            transferStartedAt
+        )
     }
 
     private fun historyAmountMatches(

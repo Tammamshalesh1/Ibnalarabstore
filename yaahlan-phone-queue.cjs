@@ -568,13 +568,11 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
 
       const items = [];
       let scanCursor = null;
+      let pageCursor = afterCreatedAt == null ? null : {
+        createdAt: admin.firestore.Timestamp.fromMillis(afterCreatedAt),
+        id: afterId
+      };
       let nextCursor = null;
-      if (afterCreatedAt != null) {
-        scanCursor = {
-          createdAt: admin.firestore.Timestamp.fromMillis(afterCreatedAt),
-          id: afterId
-        };
-      }
 
       // Each response is a bounded page. The client follows nextCursor until the
       // complete backlog is drained; Firestore ordering is stable even when many
@@ -585,7 +583,8 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           .orderBy("createdAt", "asc")
           .orderBy(admin.firestore.FieldPath.documentId(), "asc")
           .limit(40);
-        if (scanCursor) query = query.startAfter(scanCursor.createdAt, scanCursor.id);
+        if (pageCursor) query = query.startAfter(pageCursor.createdAt, pageCursor.id);
+        else if (scanCursor) query = query.startAfter(scanCursor);
         const snapshot = await query.get();
         if (snapshot.empty) break;
 
@@ -624,6 +623,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
 
         if (nextCursor) break;
         scanCursor = snapshot.docs[snapshot.docs.length - 1];
+        pageCursor = null;
         if (snapshot.size < 40) break;
       }
       return res.status(200).json({ ok: true, items, nextCursor });

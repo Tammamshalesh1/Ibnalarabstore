@@ -12,7 +12,7 @@ const ADB = process.env.YAH_PHONE_ADB_PATH || "adb.exe";
 const SERIAL = String(process.env.YAH_PHONE_ADB_SERIAL || "").trim();
 const RELAY = String(process.env.YAH_PHONE_RELAY_WSS || "");
 const DEVICE_ID = String(process.env.YAH_PHONE_DEVICE_ID || "");
-const TOKEN = String(process.env.YAH_PHONE_PAIRING_TOKEN || "");
+const TOKEN = String(process.env.YAH_PHONE_DEVICE_TOKEN || "");
 const STOP_FILE = process.env.YAH_PHONE_STOP_FILE || ".phone-bridge.stop";
 const UI_DUMP = "/sdcard/yah-phone-bridge-ui.xml";
 const MAX_NODES = 250;
@@ -24,7 +24,7 @@ let activeSocket = null;
 function assertConfig() {
   if (!RELAY.startsWith("wss://")) throw new Error("YAH_PHONE_RELAY_WSS must use wss://.");
   if (!/^[0-9a-f-]{36}$/i.test(DEVICE_ID)) throw new Error("YAH_PHONE_DEVICE_ID must be a UUID.");
-  if (TOKEN.length < 32) throw new Error("YAH_PHONE_PAIRING_TOKEN must contain at least 32 characters.");
+  if (TOKEN.length < 32) throw new Error("YAH_PHONE_DEVICE_TOKEN must contain at least 32 characters.");
 }
 
 function assertRunning() {

@@ -126,9 +126,12 @@ internal object LearnedNavigationPolicy {
             val t = row.top ?: return@mapNotNull null
             val r = row.right ?: return@mapNotNull null
             val b = row.bottom ?: return@mapNotNull null
+            val maxContainerExtent = if (row.actionType in setOf(
+                "launcher_scroll_forward", "launcher_scroll_backward"
+            )) 1.0 else 0.55
             if (!l.isFinite() || !t.isFinite() || !r.isFinite() || !b.isFinite() ||
                 l < 0.0 || t < 0.0 || r > 1.0 || b > 1.0 ||
-                r <= l || b <= t || r - l > 0.55 || b - t > 0.55
+                r <= l || b <= t || r - l > maxContainerExtent || b - t > maxContainerExtent
             ) null else LearnedNavigationBounds(l, t, r, b)
         }
         val bounds = if (validBounds.size >= 2) {

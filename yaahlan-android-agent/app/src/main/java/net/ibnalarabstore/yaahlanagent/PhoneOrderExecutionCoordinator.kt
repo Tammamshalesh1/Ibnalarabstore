@@ -258,21 +258,25 @@ object PhoneOrderExecutionCoordinator {
                 }
                 else -> {
                     onProgress("استعادة الواجهة (محاولة ${attempt + 1}): ${decision.reason}")
-                    val clicked = onMain { service -> YaahlanUiBridge.clickLabel(service, decision.controlLabel) }
-                    if (!clicked) {
-                        onProgress("لم أجد عنصر التحكم المطابق على الشاشة؛ أوقفت المحاولة دون تخمين.")
+                    val beforeTexts = snapshot.texts
+                    val actionSucceeded = if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM) {
+                        onMain { service -> YaahlanUiBridge.back(service) }
+                    } else {
+                        onMain { service -> YaahlanUiBridge.clickLabel(service, decision.controlLabel) }
+                    }
+                    if (!actionSucceeded) {
+                        onProgress("تعذر تنفيذ زر الرجوع أو عنصر التحكم الذي ظهر فعلياً؛ أوقفت المحاولة دون تخمين.")
                         return null
                     }
                     Thread.sleep(900L)
                     snapshot = inspect()
                     val afterRecovery = AdaptiveUiRecovery.decide(snapshot)
                     val recoverySucceeded = when (decision.action) {
+                        UiRecoveryAction.PRESS_BACK_FROM_ROOM ->
+                            snapshot.packageName == PACKAGE && snapshot.texts != beforeTexts
                         UiRecoveryAction.MINIMIZE_ROOM, UiRecoveryAction.CLOSE_ROOM_OVERLAY,
                         UiRecoveryAction.LEAVE_ROOM, UiRecoveryAction.CONFIRM_ROOM_EXIT ->
                             AdaptiveUiRecovery.screenKind(snapshot) != "room"
-                        UiRecoveryAction.RETURN_TO_PROFILE ->
-                            snapshot.packageName == PACKAGE &&
-                                AdaptiveUiRecovery.screenKind(snapshot) in setOf("profile", "wallet", "assistant", "home")
                         else -> afterRecovery.action != decision.action
                     }
                     onMain { service ->

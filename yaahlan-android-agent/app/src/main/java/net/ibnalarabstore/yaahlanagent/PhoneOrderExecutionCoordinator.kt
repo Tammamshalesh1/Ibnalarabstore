@@ -225,7 +225,9 @@ object PhoneOrderExecutionCoordinator {
             val selected = onMain { service.switchToYaahlanFromRecents() }
             if (!selected) {
                 onProgress("لم أجد بطاقة ياهلا في التطبيقات الأخيرة بعد البحث والتمرير؛ أفتح التطبيق المثبت باستخدام معرّف الحزمة.")
-                val launched = onMain { YaahlanUiBridge.launch(it) }
+                val launched = onMain { service ->
+                    service.launchYaahlanFromHome() || YaahlanUiBridge.launch(service)
+                }
                 if (!launched) {
                     onProgress("تعذر فتح تطبيق ياهلا المثبت؛ لم يتم إدخال أي بيانات.")
                     return null
@@ -261,6 +263,8 @@ object PhoneOrderExecutionCoordinator {
                     }
                     Thread.sleep(900L)
                     snapshot = inspect()
+                    val recoverySucceeded = AdaptiveUiRecovery.decide(snapshot).action != decision.action
+                    SelfLearningMemory.recordRecovery(this, decision.action, recoverySucceeded)
                     if (snapshot.packageName != PACKAGE) {
                         onProgress("خرجت واجهة ياهلا من المقدمة أثناء الاستعادة؛ أوقفت التنقل.")
                         return null

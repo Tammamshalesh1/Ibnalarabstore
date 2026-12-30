@@ -7,7 +7,10 @@ const { SERVICE_ID, PROVIDER } = require("../yaahlan-direct-service.cjs");
 function queueDoc(id, status = "queued", extra = {}) {
   return { id, data: () => ({
     orderId: id, serviceId: SERVICE_ID, status, targetUserId: "test-user",
-    diamonds: 1000, createdAt: { toDate: () => new Date("2026-12-25T00:00:00.000Z") }, ...extra
+    diamonds: 1000, createdAt: {
+      toDate: () => new Date("2026-12-25T00:00:00.000Z"),
+      toMillis: () => Date.parse("2026-12-25T00:00:00.000Z")
+    }, ...extra
   }) };
 }
 function orderSnapshot(data) { return data ? { exists: true, data: () => data } : { exists: false }; }
@@ -221,8 +224,15 @@ test("read route scans past stale rows so they do not hide later valid work", as
       return refs.map(ref => orderSnapshot(orderData[ref.id]));
     }
   };
-  const response = await callReadRoute(makeApp(db));
-  assert.deepEqual(response.body.items.map(item => item.orderId), ["valid-after-stale"]);
+  const route = makeApp(db);
+  const first = await callReadRoute(route);
+  assert.deepEqual(first.body.items, []);
+  assert.ok(first.body.nextCursor);
+  const second = await callReadRoute(route, {
+    afterCreatedAt: String(first.body.nextCursor.createdAtMillis),
+    afterId: first.body.nextCursor.orderId
+  });
+  assert.deepEqual(second.body.items.map(item => item.orderId), ["valid-after-stale"]);
   assert.equal(reads.length, 41);
 });
 

@@ -63,7 +63,7 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 - [ ] Configure a private, owner-only APK delivery channel (do not publish signed APK/AAB as artifacts while the repository/project is public), then install the signed APK on Redmi Note 8 and verify update/signature continuity and local learning data preservation.
 - [ ] No real purchase or top-up during CI or device validation.
 
-**Current status:** CircleCI checks have been observed on earlier candidate commits. The launcher-learning changes are awaiting a fresh unit-test/lint result. The production-signed candidate build is available only behind the CircleCI approval job and uploads to a branch-specific private Dropbox folder; it does not overwrite the production release. No signed build or phone installation has run yet.
+**Current status:** Draft PR #244 is mergeable and synced with its base. On merge commit `ccf46d6a42dd007b70d19c0518762e64e7bfa9ff`, CircleCI backend tests passed and Android unit tests remain pending. Vercel is blocked by the daily deployment limit and is not required for Android validation. The production-signed candidate build remains behind the CircleCI approval job and uploads to a branch-specific private Dropbox folder; no signed APK or phone installation has run yet.
 
 
 ## Android Launcher and App Drawer — mandatory coverage

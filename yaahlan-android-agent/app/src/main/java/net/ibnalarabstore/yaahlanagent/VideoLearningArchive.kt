@@ -339,6 +339,7 @@ object VideoLearningArchive {
                         val durationMs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
                         // Dense local sampling captures short-lived tabs, room overlays,
                         // ad screens and transitions that sparse 1.5s sampling missed.
+                        SelfLearningMemory.beginVideoSequence(context)
                         val stepUs = 500_000L
                         val maxFrames = 240
                         var lastSignature = ""

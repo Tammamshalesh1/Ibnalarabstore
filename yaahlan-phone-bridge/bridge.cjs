@@ -20,6 +20,7 @@ const MAX_SCREENSHOT = 5 * 1024 * 1024;
 let stopped = false;
 let snapshot = null;
 let activeSocket = null;
+let commandQueue = Promise.resolve();
 
 function assertConfig() {
   if (!RELAY.startsWith("wss://")) throw new Error("YAH_PHONE_RELAY_WSS must use wss://.");
@@ -125,13 +126,15 @@ async function execute(operation, args) {
       const x = Math.round((l + r) / 2), y = Math.round((t + b) / 2);
       await adb(["shell", "input", "tap", String(x), String(y)]);
       snapshot = null;
-      return { tapped: true, nodeId: node.id };
+      const verification = await inspectUi();
+      return { tapped: true, nodeId: node.id, verification };
     }
     case "ui.scroll": {
       const node = findLiveNode(args.snapshotId, args.nodeId, "scrollable");
       const [l, t, r, b] = node.bounds;
       const x = Math.round((l + r) / 2), y = Math.round((t + b) / 2);
-      const delta = Math.max(80, Math.min(260, Math.round(Math.min(r - l, b - t) * 0.35)));
+      if (r - l < 32 || b - t < 32) throw new Error("SCROLL_NODE_TOO_SMALL");
+      const delta = Math.max(20, Math.min(260, Math.round(Math.min(r - l, b - t) * 0.35)));
       const vectors = {
         up: [x, Math.min(b - 8, y + delta), x, Math.max(t + 8, y - delta)],
         down: [x, Math.max(t + 8, y - delta), x, Math.min(b - 8, y + delta)],
@@ -141,13 +144,15 @@ async function execute(operation, args) {
       if (!Object.hasOwn(vectors, args.direction)) throw new Error("INVALID_SCROLL_DIRECTION");
       await adb(["shell", "input", "swipe", ...vectors[args.direction].map(String), "350"]);
       snapshot = null;
-      return { scrolled: true, direction: args.direction, nodeId: node.id };
+      const verification = await inspectUi();
+      return { scrolled: true, direction: args.direction, nodeId: node.id, verification };
     }
     case "nav.back":
       await selectedDevice();
       await adb(["shell", "input", "keyevent", "4"]);
       snapshot = null;
-      return { navigatedBack: true };
+      const verification = await inspectUi();
+      return { navigatedBack: true, verification };
     default:
       throw new Error("OPERATION_NOT_ALLOWED");
   }
@@ -189,7 +194,9 @@ function connect() {
     maxPayload: 1024 * 1024
   });
   activeSocket = ws;
-  ws.on("message", raw => { void handleMessage(ws, raw); });
+  ws.on("message", raw => {
+    commandQueue = commandQueue.then(() => handleMessage(ws, raw)).catch(() => {});
+  });
   ws.on("error", () => {});
   ws.on("close", () => {
     if (activeSocket === ws) activeSocket = null;

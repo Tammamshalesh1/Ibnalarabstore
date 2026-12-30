@@ -9,7 +9,6 @@ const API = API_RAW.endsWith("/") ? API_RAW.slice(0, -1) : API_RAW;
 const TOKEN = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
 const PACKAGE = "com.immomo.biz.yaahlan";
 const UI_DUMP = "/sdcard/ibnalarabstore-yaahlan.xml";
-const DRY_RUN = process.argv.includes("--dry-run");
 const ONCE = process.argv.includes("--once");
 
 function adb(args, timeout = 12000) {
@@ -155,10 +154,6 @@ async function processOrder(item) {
   if (screen.fields.some(field => field.text.trim())) {
     throw new Error("حقول شاشة التحويل ليست فارغة؛ أوقف التنفيذ حتى لا تختلط بيانات طلب سابق.");
   }
-  if (DRY_RUN) {
-    console.log("DRY_RUN_READY", JSON.stringify({ orderId: item.orderId, targetUserId: target, diamonds: quantity, merchantBalance: screen.balance }));
-    return true;
-  }
 
   const claimed = await request("/api/phone-agent/orders/" + encodeURIComponent(item.orderId) + "/claim", {});
   if (claimed.alreadyTerminal) return true;
@@ -254,26 +249,21 @@ async function processOrder(item) {
 }
 
 async function main() {
-  if (!DRY_RUN && TOKEN.length < 32) throw new Error("YAAHLAN_PHONE_AGENT_TOKEN is not configured.");
-  console.log(DRY_RUN ? "Yaahlan phone agent dry-run started." : "Yaahlan phone agent started.");
+  if (TOKEN.length < 32) throw new Error("YAAHLAN_PHONE_AGENT_TOKEN is not configured.");
+  console.log("Yaahlan phone agent started.");
   do {
     try {
-      if (DRY_RUN) {
-        const screen = inspectTransferPage();
-        console.log("PHONE_SCREEN_READY", JSON.stringify({ merchantBalance: screen.balance, emptyFields: screen.fields.every(field => !field.text.trim()) }));
-      } else {
-        const result = await request("/api/phone-agent/next");
-        let processed = false;
-        for (const item of result.items || []) {
-          if (await processOrder(item)) { processed = true; break; }
-        }
-        if (!processed) await wait(10000);
+      const result = await request("/api/phone-agent/next");
+      let processed = false;
+      for (const item of result.items || []) {
+        if (await processOrder(item)) { processed = true; break; }
       }
+      if (!processed) await wait(10000);
     } catch (err) {
       console.error("PHONE_AGENT_WAIT", String(err.message || err));
       await wait(10000);
     }
-    if (ONCE || DRY_RUN) break;
+    if (ONCE) break;
   } while (true);
 }
 

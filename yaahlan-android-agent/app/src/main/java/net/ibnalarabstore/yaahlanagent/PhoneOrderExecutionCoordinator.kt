@@ -243,6 +243,37 @@ object PhoneOrderExecutionCoordinator {
         snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("سبب التوقف: تعذر تجاوز شاشة البداية بأمان."); return null }
         onProgress("اكتمل فحص شاشة البداية.")
         if (snapshot.isTransferScreen) { onProgress("تم التعرف على شاشة التحويل الحالية."); return snapshot }
+
+        repeat(4) { attempt ->
+            val decision = AdaptiveUiRecovery.decide(snapshot)
+            when (decision.action) {
+                UiRecoveryAction.NONE -> return@repeat
+                UiRecoveryAction.BLOCKED -> {
+                    onProgress("تعذر استرداد الواجهة بأمان: ${decision.reason}")
+                    return null
+                }
+                else -> {
+                    onProgress("استعادة الواجهة (محاولة ${attempt + 1}): ${decision.reason}")
+                    val clicked = onMain { service -> YaahlanUiBridge.clickLabel(service, decision.controlLabel) }
+                    if (!clicked) {
+                        onProgress("لم أجد عنصر التحكم المطابق على الشاشة؛ أوقفت المحاولة دون تخمين.")
+                        return null
+                    }
+                    Thread.sleep(900L)
+                    snapshot = inspect()
+                    if (snapshot.packageName != PACKAGE) {
+                        onProgress("خرجت واجهة ياهلا من المقدمة أثناء الاستعادة؛ أوقفت التنقل.")
+                        return null
+                    }
+                    if (snapshot.isTransferScreen) return snapshot
+                }
+            }
+        }
+        val remainingRecovery = AdaptiveUiRecovery.decide(snapshot)
+        if (remainingRecovery.action != UiRecoveryAction.NONE) {
+            onProgress("بقيت واجهة غير معالجة: ${remainingRecovery.reason}")
+            return null
+        }
         if (hasUnrelatedPopup(snapshot)) { onProgress("ظهرت نافذة غير متوقعة؛ أوقفت التنقل بأمان."); return null }
 
         val initialUnderstanding = HybridUiUnderstanding.local(snapshot)

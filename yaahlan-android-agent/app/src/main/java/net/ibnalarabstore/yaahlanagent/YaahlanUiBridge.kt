@@ -41,6 +41,13 @@ object YaahlanUiBridge {
         val fields = mutableListOf<String>()
         val elements = mutableListOf<AgentUiElement>()
         val packageName = root.packageName?.toString()
+        // The order coordinator may inspect before confirming which app is foreground.
+        // Never read another package's window here; launcher observation has its own
+        // explicit-recording path that stores only structural fingerprints and allowlisted labels.
+        if (packageName != PACKAGE) {
+            root.recycle()
+            return AgentUiSnapshot(packageName, emptyList(), emptyList(), null, false)
+        }
         try { collect(root, texts, fields, elements, 0) } finally { root.recycle() }
         val balance = parseBalance(elements)
         val normalizedTexts = texts.map(::normalizeArabicLabel)

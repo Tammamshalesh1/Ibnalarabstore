@@ -12,8 +12,10 @@ const { validateCommand, validateDeviceResult, validateOperationResult } = requi
 const PORT = Number(process.env.PORT || 10000);
 const DEVICE_ID = String(process.env.YAH_PHONE_DEVICE_ID || "");
 const DEVICE_TOKEN = String(process.env.YAH_PHONE_DEVICE_TOKEN || "");
-const MAX_PENDING = 4;
-const COMMAND_TIMEOUT_MS = 15000;
+// The local bridge serializes ADB work. Allow one in-flight command and leave
+// room for the worst-case bounded sequence of five 12-second ADB calls.
+const MAX_PENDING = 1;
+const COMMAND_TIMEOUT_MS = 75000;
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1);

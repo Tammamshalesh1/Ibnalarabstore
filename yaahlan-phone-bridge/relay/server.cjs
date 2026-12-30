@@ -41,7 +41,7 @@ function validArgs(operation, args) {
 }
 
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ noServer: true, maxPayload: 1024 * 1024 });
+const wss = new WebSocket.Server({ noServer: true, maxPayload: 8 * 1024 * 1024 });
 let deviceSocket = null;
 const pending = new Map();
 let lastCommandAt = 0;

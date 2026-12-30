@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const { createAccessToken, verifyAccessToken, hashRefreshToken, createOpaqueToken, safeEqualString } = require("./yaahlan-phone-auth.cjs");
 const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isInvalidYaahlanUserIdMessage } = require("./yaahlan-direct-service.cjs");
 
 function createYaahlanPhoneOrderHandler(deps) {
@@ -10,7 +11,7 @@ function createYaahlanPhoneOrderHandler(deps) {
     try {
       if (!db) return res.status(503).json({ ok: false, error: "خدمة الطلبات غير متاحة حالياً." });
       const { quantity, target } = validateYaahlanOrder(req.body || {});
-      const service = buildYaahlanServiceEntry(req.yaahlanServiceSettings || {}).privateService;
+      const service = buildYaahlanServiceEntry().privateService;
       const { calculateOrderPricing } = await pricingCorePromise;
       const { decimalCompare, decimalAddToNumberAtLeast, decimalDivideToScale } = await decimalMathPromise;
       const pricing = calculateOrderPricing({ service, profile: {}, serviceId: SERVICE_ID, quantity });
@@ -28,11 +29,6 @@ function createYaahlanPhoneOrderHandler(deps) {
             throw new Error("معرّف الطلب مستخدم لعملية مختلفة.");
           }
           return { existing: true, status: existing.status, phoneExecutionStatus: existing.phoneExecutionStatus || "queued" };
-        }
-        if (req.yaahlanServiceSettings?.enabled === false) {
-          const error = new Error("خدمة يا أهلاً متوقفة حالياً من إدارة الكتالوجات.");
-          error.statusCode = 409;
-          throw error;
         }
 
         const userRef = db.collection("users").doc(uid);
@@ -153,7 +149,7 @@ function createYaahlanPhoneOrderHandler(deps) {
         return {
           existing: false, displayId, target, quantity, serviceName: service.name,
           customerName: String(user.displayName || user.customerName || user.email || uid),
-          amount: paymentTotal, amountExact: paymentTotalExact, currency: paymentCurrency, phoneExecutionStatus: "queued",
+          amount: paymentTotal, currency: paymentCurrency, phoneExecutionStatus: "queued",
           createdAt: createdAt.toDate().toISOString()
         };
       });
@@ -170,7 +166,7 @@ function createYaahlanPhoneOrderHandler(deps) {
           "</b>\nالعميل: " + escapeHtml(prepared.customerName) +
           "\nUser ID: <b>" + escapeHtml(prepared.target) + "</b>" +
           "\nالماسات: <b>" + Number(prepared.quantity).toLocaleString("en-US") + "</b>" +
-          "\nالقيمة: <b>" + escapeHtml(prepared.amountExact) + " " + escapeHtml(prepared.currency) + "</b>" +
+          "\nالقيمة: <b>" + Number(prepared.amount).toLocaleString("en-US", { maximumFractionDigits: 3 }) + " " + escapeHtml(prepared.currency) + "</b>" +
           "\nالتنفيذ: طابور الهاتف المباشر");
       } catch (err) {
         console.warn("Yaahlan phone order notification failed:", err.code || err.message);
@@ -183,8 +179,7 @@ function createYaahlanPhoneOrderHandler(deps) {
       const message = String(err.message || "تعذر إنشاء طلب ياأهلان.");
       const validation = /كمية الماسات|User ID|غير مكتملة|غير سليمة|رصيدك|أسعار الصرف|عملة|محفظة|معرّف مرتبط|معرّف الطلب/.test(message);
       console.error("Yaahlan direct phone order failed:", err.code || err.name || "Error", message.slice(0, 180));
-      const statusCode = Number(err.statusCode) || (validation ? 400 : 503);
-      return res.status(statusCode).json({
+      return res.status(validation ? 400 : 503).json({
         ok: false,
         error: message.slice(0, 220)
       });
@@ -194,21 +189,272 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer, requireStoreAdmin, sendEventNotification } = deps;
+
+  const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
+  const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+  function makeDeviceTokenPair(deviceId) {
+    const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
+    const sessionId = crypto.randomUUID();
+    const refreshToken = createOpaqueToken(48);
+    const now = Date.now();
+    const access = createAccessToken({
+      deviceId, sessionId, secret, nowMs: now, ttlSeconds: ACCESS_TOKEN_TTL_SECONDS
+    });
+    return {
+      accessToken: access.token,
+      refreshToken,
+      tokenType: "Bearer",
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+      accessTokenExpiresAt: access.expiresAt,
+      refreshTokenExpiresAt: now + REFRESH_TOKEN_TTL_MS,
+      sessionId
+    };
+  }
 
   function requireAgent(req, res, next) {
-    const expected = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
     const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
-    if (expected.length < 32) return res.status(503).json({ ok: false, error: "Phone agent is not configured." });
-    const expectedBytes = Buffer.from(expected);
-    const suppliedBytes = Buffer.from(supplied);
-    if (expectedBytes.length !== suppliedBytes.length || !crypto.timingSafeEqual(expectedBytes, suppliedBytes)) {
-      return res.status(401).json({ ok: false, error: "Unauthorized phone agent." });
-    }
     res.setHeader("Cache-Control", "no-store");
-    next();
+
+    // Temporary migration path for already-installed agents. Disable with
+    // YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED=false after the new APK is paired.
+    const legacy = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
+    if (process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED !== "false" &&
+        legacy.length >= 32 && safeEqualString(supplied, legacy)) {
+      req.phoneAgent = { deviceId: "legacy", legacy: true };
+      return next();
+    }
+
+    const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
+    if (secret.length < 32) {
+      return res.status(503).json({ ok: false, error: "Phone-agent token signing is not configured." });
+    }
+    const claims = verifyAccessToken(supplied, secret);
+    if (!claims) return res.status(401).json({ ok: false, error: "Unauthorized or expired phone-agent token." });
+
+    return db.collection("phoneAgentDevices").doc(claims.sub).get().then(snapshot => {
+      const device = snapshot.exists ? snapshot.data() : null;
+      if (!device || device.active !== true || device.sessionId !== claims.sid) {
+        return res.status(401).json({ ok: false, error: "Phone-agent device is revoked or its session has changed." });
+      }
+      req.phoneAgent = claims;
+      return next();
+    }).catch(error => {
+      console.error("Phone-agent device validation failed:", error.code || error.name || "Error");
+      return res.status(503).json({ ok: false, error: "Unable to validate phone-agent device." });
+    });
   }
+
+  app.post("/api/phone-agent/auth/exchange", async (req, res) => {
+    if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+    const bootstrap = String(process.env.YAAHLAN_PHONE_AGENT_TOKEN || "");
+    const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+    const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
+    if (bootstrap.length < 32 || !safeEqualString(supplied, bootstrap)) {
+      return res.status(401).json({ ok: false, error: "Invalid pairing credential." });
+    }
+    if (secret.length < 32) {
+      return res.status(503).json({ ok: false, error: "Phone-agent token signing is not configured." });
+    }
+    const deviceId = String(req.body?.deviceId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(deviceId)) {
+      return res.status(400).json({ ok: false, error: "Invalid device ID." });
+    }
+    const deviceName = String(req.body?.deviceName || "Yaahlan Android agent")
+      .replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 80);
+    const pair = makeDeviceTokenPair(deviceId);
+    const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
+    const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
+    try {
+      await db.runTransaction(async tx => {
+        const controlSnap = await tx.get(controlRef);
+        const activeDeviceId = controlSnap.exists ? String(controlSnap.get("activeDeviceId") || "") : "";
+        if (activeDeviceId && activeDeviceId !== deviceId) {
+          throw new Error("يوجد هاتف وسيط آخر مفعّل؛ أوقف الجهاز السابق قبل ربط هاتف جديد.");
+        }
+        tx.set(controlRef, {
+          activeDeviceId: deviceId,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        tx.set(deviceRef, {
+          deviceId,
+          deviceName,
+          active: true,
+          sessionId: pair.sessionId,
+          refreshTokenHash: hashRefreshToken(pair.refreshToken),
+          refreshExpiresAtMs: pair.refreshTokenExpiresAt,
+          accessTokenExpiresAt: pair.accessTokenExpiresAt,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          lastSeenAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      });
+      const { sessionId, ...publicPair } = pair;
+      return res.status(200).json({ ok: true, deviceId, ...publicPair });
+    } catch (error) {
+      const message = String(error.message || "");
+      return res.status(message.includes("هاتف وسيط آخر") ? 409 : 503).json({
+        ok: false,
+        error: message.slice(0, 180) || "تعذر ربط جهاز الوسيط."
+      });
+    }
+  });
+
+  app.post("/api/phone-agent/auth/refresh", async (req, res) => {
+    if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+    const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
+    if (secret.length < 32) return res.status(503).json({ ok: false, error: "Phone-agent token signing is not configured." });
+    const deviceId = String(req.body?.deviceId || "");
+    const refreshToken = String(req.body?.refreshToken || "");
+    if (!/^[0-9a-f-]{36}$/i.test(deviceId) || refreshToken.length < 48 || refreshToken.length > 256) {
+      return res.status(400).json({ ok: false, error: "Invalid refresh credentials." });
+    }
+    const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
+    const pair = makeDeviceTokenPair(deviceId);
+    try {
+      await db.runTransaction(async tx => {
+        const snapshot = await tx.get(deviceRef);
+        const device = snapshot.exists ? snapshot.data() : null;
+        if (!device || device.active !== true ||
+            Number(device.refreshExpiresAtMs || 0) <= Date.now() ||
+            !safeEqualString(String(device.refreshTokenHash || ""), hashRefreshToken(refreshToken))) {
+          throw new Error("Refresh token is invalid, expired, or revoked.");
+        }
+        tx.update(deviceRef, {
+          sessionId: pair.sessionId,
+          refreshTokenHash: hashRefreshToken(pair.refreshToken),
+          refreshExpiresAtMs: pair.refreshTokenExpiresAt,
+          accessTokenExpiresAt: pair.accessTokenExpiresAt,
+          lastSeenAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      });
+      const { sessionId, ...publicPair } = pair;
+      return res.status(200).json({ ok: true, deviceId, ...publicPair });
+    } catch (error) {
+      const message = String(error.message || "");
+      const unauthorized = message.includes("Refresh token is invalid");
+      return res.status(unauthorized ? 401 : 503).json({
+        ok: false,
+        error: unauthorized ? message : "تعذر تجديد رمز اتصال الجهاز."
+      });
+    }
+  });
+
+  app.post("/api/phone-agent/auth/revoke", requireAgent, async (req, res) => {
+    if (!req.phoneAgent || req.phoneAgent.legacy) {
+      return res.status(403).json({ ok: false, error: "This operation requires a paired device session." });
+    }
+    const deviceId = req.phoneAgent.sub;
+    const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
+    const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
+    try {
+      await db.runTransaction(async tx => {
+        const [deviceSnap, controlSnap] = await Promise.all([tx.get(deviceRef), tx.get(controlRef)]);
+        if (!deviceSnap.exists || deviceSnap.get("sessionId") !== req.phoneAgent.sid) {
+          throw new Error("Device session has already changed.");
+        }
+        tx.update(deviceRef, {
+          active: false,
+          refreshTokenHash: null,
+          revokedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+        if (controlSnap.exists && controlSnap.get("activeDeviceId") === deviceId) {
+          tx.update(controlRef, { activeDeviceId: "", updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+        }
+      });
+      return res.status(200).json({ ok: true, revoked: true });
+    } catch (error) {
+      return res.status(409).json({ ok: false, error: String(error.message || "تعذر إلغاء الجهاز.").slice(0, 160) });
+    }
+  });
+
+  if (typeof requireStoreAdmin === "function") {
+    app.post("/api/phone-agent/auth/admin/revoke/:deviceId", requireStoreAdmin, async (req, res) => {
+      if (!db) return res.status(503).json({ ok: false, error: "Firebase Admin is unavailable." });
+      const deviceId = String(req.params?.deviceId || "");
+      if (!/^[0-9a-f-]{36}$/i.test(deviceId)) {
+        return res.status(400).json({ ok: false, error: "Invalid device ID." });
+      }
+      const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
+      const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
+      try {
+        const revoked = await db.runTransaction(async tx => {
+          const [deviceSnap, controlSnap] = await Promise.all([tx.get(deviceRef), tx.get(controlRef)]);
+          if (!deviceSnap.exists) return false;
+          tx.update(deviceRef, {
+            active: false,
+            refreshTokenHash: null,
+            revokedAt: admin.firestore.FieldValue.serverTimestamp(),
+            revokedBy: String(req.storeAdminUid || "store-admin"),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          if (controlSnap.exists && controlSnap.get("activeDeviceId") === deviceId) {
+            tx.update(controlRef, {
+              activeDeviceId: "",
+              updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+          }
+          return true;
+        });
+        if (!revoked) return res.status(404).json({ ok: false, error: "Phone-agent device was not found." });
+        return res.status(200).json({ ok: true, revoked: true, deviceId });
+      } catch (error) {
+        console.error("Phone-agent admin revocation failed:", error.code || error.name || "Error");
+        return res.status(503).json({ ok: false, error: "تعذر إلغاء جهاز الوسيط حالياً." });
+      }
+    });
+  }
+
+  app.post("/api/phone-agent/orders/:orderId/merchant-balance-low", requireAgent, async (req, res) => {
+    const orderId = String(req.params?.orderId || "");
+    const currentBalance = Number(req.body?.currentBalance);
+    const requiredBalance = Number(req.body?.requiredBalance);
+    if (!/^[0-9a-f-]{36}$/i.test(orderId) ||
+        !Number.isSafeInteger(currentBalance) || currentBalance < 0 ||
+        !Number.isSafeInteger(requiredBalance) || requiredBalance < 1000 || requiredBalance > 1000000000 ||
+        currentBalance >= requiredBalance) {
+      return res.status(400).json({ ok: false, error: "بيانات تنبيه رصيد التاجر غير صالحة." });
+    }
+    if (typeof sendEventNotification !== "function") {
+      return res.status(503).json({ ok: false, error: "إشعارات الإدارة غير مهيأة." });
+    }
+    try {
+      const [queueSnap, orderSnap] = await Promise.all([
+        db.collection("phoneTopupQueue").doc(orderId).get(),
+        db.collection("orders").doc(orderId).get()
+      ]);
+      if (!queueSnap.exists || !orderSnap.exists) {
+        return res.status(404).json({ ok: false, error: "الطلب غير موجود." });
+      }
+      const queue = queueSnap.data();
+      const order = orderSnap.data();
+      if (queue.serviceId !== SERVICE_ID || Number(queue.diamonds) !== requiredBalance ||
+          order.serviceId !== SERVICE_ID || order.executionChannel !== PROVIDER ||
+          order.status !== "processing" || !["queued", "claimed"].includes(queue.status)) {
+        return res.status(409).json({ ok: false, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." });
+      }
+      const shortage = requiredBalance - currentBalance;
+      const displayId = Number(order.displayId);
+      const format = value => value.toLocaleString("en-US");
+      const message = [
+        "🚨 <b>تنبيه عاجل: رصيد الماسات غير كافٍ</b>",
+        "رقم الطلب: <b>" + format(Number.isFinite(displayId) ? displayId : 0) + "</b>",
+        "الرصيد الحالي المؤكد: <b>" + format(currentBalance) + "</b> ماسة",
+        "الرصيد المطلوب: <b>" + format(requiredBalance) + "</b> ماسة",
+        "المطلوب إعادة شحنه على الأقل: <b>" + format(shortage) + "</b> ماسة",
+        "الطلب معلّق بأمان، وسيعاود الوكيل فحص الرصيد تلقائياً حتى يصبح كافياً."
+      ].join("\n");
+      const notified = await sendEventNotification("yaahlan-phone-low-balance_" + orderId, message);
+      return res.status(200).json({ ok: true, notified: Boolean(notified), shortage });
+    } catch (error) {
+      console.error("Yaahlan low-balance notification failed:", error.code || error.name || "Error");
+      return res.status(503).json({ ok: false, error: "تعذر إرسال تنبيه نقص رصيد التاجر." });
+    }
+  });
 
   app.post("/api/phone-agent/ui-understanding", requireAgent, async (req, res) => {
     const apiKey = String(process.env.GEMINI_API_KEY || "");
@@ -340,10 +586,9 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             (item.status === "claimed" && !item.startedAt &&
               (item.leaseUntil?.toMillis?.() || 0) < now);
 
-          // Require a matching, still-processing Yaahlan phone order and enforce
-          // the current quantity cap before exposing any legacy queue row to Android.
-          if (!Number.isSafeInteger(item.diamonds) || item.diamonds < 1000 || item.diamonds > 10000000 ||
-              !isAvailable || item.serviceId !== SERVICE_ID ||
+          // Require a matching, still-processing Yaahlan phone order. Missing,
+          // rejected, completed, or differently-routed orders stay invisible.
+          if (!isAvailable || item.serviceId !== SERVICE_ID ||
               !order || order.status !== "processing" ||
               order.executionChannel !== PROVIDER || order.serviceId !== SERVICE_ID) continue;
 

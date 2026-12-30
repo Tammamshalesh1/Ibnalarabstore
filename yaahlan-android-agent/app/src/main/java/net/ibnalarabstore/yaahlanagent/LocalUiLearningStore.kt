@@ -345,11 +345,6 @@ object LocalUiLearningStore {
 
 
 
-import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
-import java.security.MessageDigest
-
 /** Persistent local memory of allowlisted Yaahlan UI states and recovery outcomes. */
 object SelfLearningMemory {
     private const val PREFS = "yaahlan_self_learning_memory"

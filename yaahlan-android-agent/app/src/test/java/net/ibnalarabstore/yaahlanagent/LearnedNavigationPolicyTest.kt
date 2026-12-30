@@ -171,7 +171,18 @@ class LearnedNavigationPolicyTest {
         assertEquals(2, result.supportingRecordings)
     }
 
-    @Test fun launcherScrollSkillsCannotCrossPackagesOrUseUnverifiedContainers() {
+        @Test fun launcherScrollSkillRequiresRepeatedStableContainerBounds() {
+        val packageName = "com.android.launcher3"
+        val currentKey = LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, "home-layout"))
+        val first = launcherObservation("recording-1")
+        val second = launcherObservation("recording-2").copy(left = null, top = null, right = null, bottom = null)
+        assertNull(LearnedNavigationPolicy.choose(
+            currentKey, "home-layout", setOf("launcher_scroll_forward"),
+            listOf(first, second), packageName
+        ))
+    }
+
+@Test fun launcherScrollSkillsCannotCrossPackagesOrUseUnverifiedContainers() {
         val packageName = "com.android.launcher3"
         val currentKey = LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, "home-layout"))
         assertNull(LearnedNavigationPolicy.choose(

@@ -82,6 +82,7 @@ class TrainingScreenRecordingService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, mediaRecorder.surface, null, null
             )
             mediaRecorder.start()
+            isRecordingActive = true
             getSharedPreferences("training_recording", MODE_PRIVATE).edit()
                 .putString("state", "recording").putLong("started_at", System.currentTimeMillis()).apply()
             return START_NOT_STICKY
@@ -112,6 +113,7 @@ class TrainingScreenRecordingService : Service() {
     private fun finishRecording() {
         if (finishing) return
         finishing = true
+        isRecordingActive = false
         try { recorder?.stop() } catch (_: Exception) { }
         try { recorder?.reset(); recorder?.release() } catch (_: Exception) { }
         recorder = null
@@ -147,6 +149,9 @@ class TrainingScreenRecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        @Volatile var isRecordingActive: Boolean = false
+            private set
+
         const val ACTION_START = "net.ibnalarabstore.yaahlanagent.TRAINING_RECORD_START"
         const val ACTION_STOP = "net.ibnalarabstore.yaahlanagent.TRAINING_RECORD_STOP"
         const val EXTRA_RESULT_CODE = "training_result_code"

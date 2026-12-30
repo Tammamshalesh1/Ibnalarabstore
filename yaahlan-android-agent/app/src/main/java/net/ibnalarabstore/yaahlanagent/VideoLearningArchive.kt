@@ -377,8 +377,9 @@ object VideoLearningArchive {
                                 if (signature.isNotBlank() && signature != lastSignature) {
                                     if (lastSignature.isNotBlank()) sceneTransitions++
                                     lastSignature = signature
-                                    // The video teaches screen-state signatures and their observed order.
-                                    // It does not replay unverified taps or infer financial actions.
+                                    // Save the safe screen state and its observed order as local memory.
+                                    // Unverified taps are never replayed and no financial action is inferred.
+                                    SelfLearningMemory.observeVideoScene(context, labels)
                                     if (LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true, fromVideo = true)) learned++
                                 }
                                 updateRecord(context, id, "processing", sampled, learned, "", sceneTransitions = sceneTransitions)

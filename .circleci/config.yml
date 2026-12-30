@@ -39,6 +39,23 @@ jobs:
           path: yaahlan-android-agent/app/build/reports/lint-results-debug.html
           destination: lint/lint-results-debug.html
 
+  yaahlan_backend_tests:
+    docker:
+      - image: cimg/node:24.0
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Install backend dependencies
+          command: npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+      - run:
+          name: Validate backend and phone-agent authentication
+          command: |
+            set -euo pipefail
+            npm run security:audit
+            npm run check
+            npm run test:catalog
+
   yaahlan_signed_build:
     docker:
       - image: cimg/android:2026.12
@@ -105,10 +122,12 @@ workflows:
   yaahlan_android_ci:
     jobs:
       - yaahlan_unit_tests
+      - yaahlan_backend_tests
       - approve_production_signing:
           type: approval
           requires:
             - yaahlan_unit_tests
+            - yaahlan_backend_tests
           filters:
             branches:
               only:

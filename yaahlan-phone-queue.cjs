@@ -557,10 +557,11 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     try {
       const now = Date.now();
       const queue = db.collection("phoneTopupQueue");
-      const afterCreatedAt = req.query?.afterCreatedAt == null ? null : Number(req.query.afterCreatedAt);
+      const hasAfterCreatedAt = req.query?.afterCreatedAt != null;
+      const afterCreatedAt = hasAfterCreatedAt ? Number(req.query.afterCreatedAt) : null;
       const afterId = String(req.query?.afterId || "");
-      if ((afterCreatedAt == null) !== !afterId ||
-          (afterCreatedAt != null && (!Number.isSafeInteger(afterCreatedAt) ||
+      if (hasAfterCreatedAt !== Boolean(afterId) ||
+          (hasAfterCreatedAt && (!Number.isSafeInteger(afterCreatedAt) ||
             afterCreatedAt <= 0 || !/^[0-9a-f-]{36}$/i.test(afterId)))) {
         return res.status(400).json({ ok: false, error: "مؤشر صفحة الطابور غير صالح." });
       }
@@ -613,9 +614,10 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           if (items.length === 40) {
             const createdAtMillis = item.createdAt?.toMillis?.() ||
               (item.createdAt?.toDate?.() ? item.createdAt.toDate().getTime() : 0);
-            if (createdAtMillis > 0) {
-              nextCursor = { createdAtMillis, orderId: doc.id };
+            if (!Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0) {
+              throw new Error("A queue page reached its limit without a valid creation timestamp.");
             }
+            nextCursor = { createdAtMillis, orderId: doc.id };
             break;
           }
         }

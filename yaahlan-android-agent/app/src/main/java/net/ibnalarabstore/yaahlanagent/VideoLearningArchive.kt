@@ -145,7 +145,8 @@ object VideoLearningArchive {
                     isAppDrawer && eventType in setOf(
                         AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
                         AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
-                        AccessibilityEvent.TYPE_VIEW_SCROLLED
+                        AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                        AccessibilityEvent.TYPE_VIEW_CLICKED
                     )
                 else -> false
             }

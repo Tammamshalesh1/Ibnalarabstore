@@ -38,6 +38,17 @@ class LocalUiActionRoutingTest {
     }
 
     @Test
+    fun sharedUnderstandingDistinguishesResolvedAndroidHomeAndAppDrawer() {
+        val home = HybridUiUnderstanding.launcher("com.android.launcher3", true, false)
+        val drawer = HybridUiUnderstanding.launcher("com.android.launcher3", true, true)
+        val unrelated = HybridUiUnderstanding.launcher("com.example.other", false, true)
+        assertEquals("android_home", home.screen)
+        assertEquals("app_drawer", drawer.screen)
+        assertEquals("unknown", unrelated.screen)
+        assertEquals("accessibility_structure", drawer.source)
+    }
+
+    @Test
     fun persistentAssistantTabAloneDoesNotClassifyEveryScreenAsAssistant() {
         val snapshot = AgentUiSnapshot(
             packageName = "com.immomo.biz.yaahlan",

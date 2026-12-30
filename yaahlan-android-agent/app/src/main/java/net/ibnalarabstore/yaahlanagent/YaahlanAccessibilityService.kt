@@ -821,10 +821,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
     private fun isLauncherAppDrawer(root: AccessibilityNodeInfo): Boolean {
         fun hasAppCollection(node: AccessibilityNodeInfo, depth: Int): Boolean {
             if (depth > 20) return false
-            val className = node.className?.toString().orEmpty().lowercase()
-            val collectionClass = listOf("recyclerview", "gridview", "listview", "allapps", "appdrawer", "appslist")
-                .any { className.contains(it) }
-            if (node.isVisibleToUser && node.isEnabled && node.isScrollable && collectionClass) {
+            val className = node.className?.toString().orEmpty()
+            if (node.isVisibleToUser && node.isEnabled && node.isScrollable) {
                 var clickableCount = 0
                 fun countClickable(current: AccessibilityNodeInfo, childDepth: Int) {
                     if (childDepth > 12 || clickableCount >= 8) return
@@ -836,7 +834,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     }
                 }
                 countClickable(node, 0)
-                if (clickableCount >= 8) return true
+                if (LauncherCollectionPolicy.isAppDrawerCollection(className, node.isScrollable, clickableCount)) return true
             }
             for (index in 0 until node.childCount) {
                 val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
@@ -866,11 +864,11 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 20) return
-            val className = node.className?.toString().orEmpty().lowercase()
-            val appCollectionClass = listOf("recyclerview", "gridview", "listview", "allapps", "appdrawer", "appslist")
-                .any { className.contains(it) }
-            if (node.isVisibleToUser && node.isEnabled && node.isScrollable && appCollectionClass &&
-                clickableDescendants(node, 0) >= 8
+            val className = node.className?.toString().orEmpty()
+            if (node.isVisibleToUser && node.isEnabled &&
+                LauncherCollectionPolicy.isAppDrawerCollection(
+                    className, node.isScrollable, clickableDescendants(node, 0)
+                )
             ) {
                 val bounds = Rect()
                 try { node.getBoundsInScreen(bounds) } catch (_: Exception) { }

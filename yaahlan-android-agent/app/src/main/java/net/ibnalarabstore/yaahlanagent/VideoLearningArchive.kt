@@ -180,13 +180,17 @@ object VideoLearningArchive {
         snapshotAt: Long
     ): LearnedNavigationDecision? {
         if (launcherPackage.isBlank() || currentLayoutKey.isBlank()) return null
+        val currentMarkers = listOf("ANDROID_LAUNCHER", launcherPackage, currentLayoutKey)
+        // Prefer a directly observed App Drawer control over a generic scroll transition.
+        val drawerButton = LocalSkillMemory.findNextNavigationSkill(
+            context, currentMarkers, currentLayoutKey,
+            setOf("launcher_open_drawer"), launcherPackage, snapshotAt
+        )
+        if (drawerButton != null) return drawerButton
         return LocalSkillMemory.findNextNavigationSkill(
-            context,
-            listOf("ANDROID_LAUNCHER", launcherPackage, currentLayoutKey),
-            currentLayoutKey,
-            setOf("launcher_scroll_forward", "launcher_scroll_backward", "launcher_open_drawer"),
-            launcherPackage,
-            snapshotAt
+            context, currentMarkers, currentLayoutKey,
+            setOf("launcher_scroll_forward", "launcher_scroll_backward"),
+            launcherPackage, snapshotAt
         )
     }
 

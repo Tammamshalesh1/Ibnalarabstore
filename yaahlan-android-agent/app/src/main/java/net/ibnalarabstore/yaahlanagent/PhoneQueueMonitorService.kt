@@ -115,38 +115,31 @@ class PhoneQueueMonitorService : Service() {
                 do {
                     val page = PhoneAgentApi.readPendingOrders(token, cursor)
                     pageNumber += 1
+                    var pageProcessed = 0
+                    var pageWaiting = 0
+                    var pageFailed = 0
                     for (order in page.items) {
                         try {
                             val receipt = PhoneAgentApi.acknowledgeOrder(token, order.orderId)
                             if (!receipt.optBoolean("alreadyReceived", false)) newlyReceivedCount += 1
-                            val execution = PhoneOrderExecutionCoordinator.execute(token, order) { progress ->
-                                // Keep useful progress without flooding the main thread
-                                // or the diagnostics queue during large backlogs.
-                                if (progress.contains("خطأ", true) ||
-                                    progress.contains("تعذر", true) ||
-                                    progress.contains("رصيد", true)) {
-                                    mainHandler.post { recordStage("طلب ${order.orderId}: $progress") }
-                                }
-                            }
+                            val execution = PhoneOrderExecutionCoordinator.execute(token, order)
                             processedCount += 1
+                            pageProcessed += 1
                             if (execution.state == "waiting" || execution.state == "blocked" ||
                                 execution.state == "uncertain") {
                                 waitingCount += 1
-                                mainHandler.post {
-                                    recordStage("توقف الطلب ${order.orderId} دون تعطيل بقية الطابور: ${execution.message}")
-                                }
-                            } else {
-                                mainHandler.post {
-                                    recordStage("اكتملت دورة الطلب ${order.orderId}: ${execution.message}")
-                                }
+                                pageWaiting += 1
                             }
                         } catch (orderError: Exception) {
                             failedCount += 1
-                            mainHandler.post {
-                                recordStage("تعذر إكمال دورة الطلب ${order.orderId}: ${orderError.message ?: orderError.javaClass.simpleName}")
-                            }
+                            pageFailed += 1
                             // Continue with the next chronological order. The failed
                             // order remains server-visible for a safe retry next poll.
+                        }
+                    }
+                    if (page.items.isNotEmpty()) {
+                        mainHandler.post {
+                            recordStage("اكتملت الصفحة $pageNumber: نُفذ فحص $pageProcessed، معلّق $pageWaiting، تعذر $pageFailed.")
                         }
                     }
                     cursor = page.nextCursor

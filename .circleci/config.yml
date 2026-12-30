@@ -55,6 +55,23 @@ jobs:
             npm run security:audit
             npm run check
             npm run test:catalog
+      - run:
+          name: Install and validate isolated phone bridge relay
+          command: |
+            set -euo pipefail
+            cd yaahlan-phone-bridge/relay
+            npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+            npm run check
+            npm test
+      - run:
+          name: Report-only audit for phone bridge relay dependencies
+          command: |
+            set -euo pipefail
+            cd yaahlan-phone-bridge/relay
+            npm audit --omit=dev --json > bridge-relay-npm-audit.json || true
+      - store_artifacts:
+          path: yaahlan-phone-bridge/relay/bridge-relay-npm-audit.json
+          destination: security/bridge-relay-npm-audit.json
 
   yaahlan_signed_build:
     docker:

@@ -74,7 +74,9 @@ internal object LearnedNavigationPolicy {
         "أنا", "المحفظة", "المساعد", "شحن", "تفاصيل الماسات", "رجوع", "إغلاق",
         "الألعاب", "ألعاب", "الغرف", "الرسائل", "المنشورات",
         "المجموعات", "الدردشات", "المحادثات",
-        "launcher_scroll_forward", "launcher_scroll_backward", "launcher_open_drawer"
+        "launcher_scroll_forward", "launcher_scroll_backward",
+        "launcher_scroll_left", "launcher_scroll_right", "launcher_page_left", "launcher_page_right",
+        "launcher_open_drawer"
     )
     private val safeLauncherDrawerLabels = setOf(
         "التطبيقات", "كل التطبيقات", "قائمة التطبيقات", "Apps", "All apps", "App drawer"
@@ -121,6 +123,10 @@ internal object LearnedNavigationPolicy {
                             (
                                 (it.actionType in setOf("launcher_scroll_forward", "launcher_scroll_backward") &&
                                     it.targetLabel == it.actionType && it.elementScrollable && it.elementEnabled) ||
+                                (it.actionType in setOf(
+                                    "launcher_scroll_left", "launcher_scroll_right",
+                                    "launcher_page_left", "launcher_page_right"
+                                ) && it.targetLabel == it.actionType && it.elementEnabled) ||
                                 (it.actionType == "launcher_open_drawer" &&
                                     it.targetLabel == it.actionType &&
                                     it.expectedText in safeLauncherDrawerLabels &&

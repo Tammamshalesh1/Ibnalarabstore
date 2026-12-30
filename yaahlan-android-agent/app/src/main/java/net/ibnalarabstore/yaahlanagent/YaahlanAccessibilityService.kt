@@ -321,8 +321,21 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         fun findScrollable(node: AccessibilityNodeInfo, depth: Int): Boolean {
             if (depth > 20) return false
-            if (node.isVisibleToUser && node.isEnabled && node.isScrollable &&
-                node.className?.toString() == decision.elementClassName
+            val action = when (decision.actionType) {
+                "launcher_scroll_forward" -> AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                "launcher_scroll_backward" -> AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                "launcher_scroll_left" -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.id
+                "launcher_scroll_right" -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id
+                "launcher_page_left" -> if (android.os.Build.VERSION.SDK_INT >= 29)
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT.id else return false
+                "launcher_page_right" -> if (android.os.Build.VERSION.SDK_INT >= 29)
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.id else return false
+                else -> return false
+            }
+            if (node.isVisibleToUser && node.isEnabled &&
+                node.className?.toString() == decision.elementClassName &&
+                node.actionList.any { it.id == action } &&
+                (decision.actionType !in setOf("launcher_scroll_forward", "launcher_scroll_backward") || node.isScrollable)
             ) {
                 val learnedBounds = decision.bounds
                 val rect = Rect()
@@ -343,9 +356,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         kotlin.math.abs(nodeWidth - learnedWidth) <= 0.06 &&
                         kotlin.math.abs(nodeHeight - learnedHeight) <= 0.06
                     if (sameContainer) {
-                        val action = if (decision.actionType == "launcher_scroll_forward")
-                            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
-                        else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
                         if (node.performAction(action)) return true
                     }
                 }
@@ -946,7 +956,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 20) return
             val className = node.className?.toString().orEmpty()
-            if (node.isVisibleToUser && node.isEnabled &&
+            if (node.isVisibleToUser && node.isEnabled && node.isScrollable &&
+                node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } &&
                 LauncherCollectionPolicy.isAppDrawerCollection(
                     className, node.isScrollable, clickableDescendants(node, 0)
                 )
@@ -971,6 +982,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val beforeLayout = launcherLayoutFingerprint(root)
         val accepted = try {
             target.isVisibleToUser && target.isEnabled &&
+                target.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } &&
                 target.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         } catch (_: Exception) {
             false

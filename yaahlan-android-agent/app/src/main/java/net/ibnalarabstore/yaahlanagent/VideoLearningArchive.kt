@@ -6,6 +6,7 @@ import android.net.Uri
 import android.media.MediaMetadataRetriever
 import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.graphics.Rect
 import android.os.SystemClock
 import org.json.JSONArray
@@ -57,25 +58,42 @@ object VideoLearningArchive {
         val session = prefs.getString("active_session", null) ?: return
         val source = try { event.source } catch (_: Exception) { null } ?: return
         try {
-            if (!source.isVisibleToUser || !source.isEnabled || !source.isScrollable) return
-            var forward = false
-            var directionKnown = false
-            if (event.fromIndex >= 0 && event.toIndex >= 0 && event.fromIndex != event.toIndex) {
-                forward = event.toIndex > event.fromIndex
-                directionKnown = true
-            } else if (android.os.Build.VERSION.SDK_INT >= 28) {
+            if (!source.isVisibleToUser || !source.isEnabled) return
+            val availableActions = source.actionList.map { it.id }.toSet()
+            val actionType = if (android.os.Build.VERSION.SDK_INT >= 28) {
                 val dx = event.scrollDeltaX
                 val dy = event.scrollDeltaY
-                if (kotlin.math.abs(dy) > kotlin.math.abs(dx) && dy != 0) {
-                    forward = dy > 0
-                    directionKnown = true
-                } else if (dx != 0) {
-                    forward = dx > 0
-                    directionKnown = true
+                when {
+                    dx != 0 && kotlin.math.abs(dx) > kotlin.math.abs(dy) -> {
+                        val right = dx > 0
+                        val pageAction = if (right)
+                            AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.id
+                        else AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT.id
+                        val scrollAction = if (right)
+                            AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id
+                        else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.id
+                        when {
+                            android.os.Build.VERSION.SDK_INT >= 29 && pageAction in availableActions ->
+                                if (right) "launcher_page_right" else "launcher_page_left"
+                            scrollAction in availableActions ->
+                                if (right) "launcher_scroll_right" else "launcher_scroll_left"
+                            else -> return
+                        }
+                    }
+                    dy != 0 && kotlin.math.abs(dy) > kotlin.math.abs(dx) -> {
+                        val forward = dy > 0
+                        val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                            else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                        if (!source.isScrollable || action !in availableActions) return
+                        if (forward) "launcher_scroll_forward" else "launcher_scroll_backward"
+                    }
+                    else -> return
                 }
+            } else {
+                // API < 28 does not expose reliable per-axis scroll deltas.
+                // Do not infer a horizontal Home gesture from item indices.
+                return
             }
-            if (!directionKnown) return
-            val actionType = if (forward) "launcher_scroll_forward" else "launcher_scroll_backward"
             val className = source.className?.toString().orEmpty()
             if (className.isBlank()) return
             val bounds = Rect()
@@ -92,7 +110,7 @@ object VideoLearningArchive {
                 put("elementClassName", className)
                 put("elementClickable", false)
                 put("elementEnabled", true)
-                put("elementScrollable", true)
+                put("elementScrollable", source.isScrollable)
                 put("packageName", launcherPackage)
                 put("left", bounds.left.toDouble() / metrics.widthPixels)
                 put("top", bounds.top.toDouble() / metrics.heightPixels)
@@ -139,7 +157,9 @@ object VideoLearningArchive {
             val latest = actions.optJSONObject(actions.length() - 1) ?: return
             val actionType = latest.optString("actionType")
             val eventCanVerify = when (actionType) {
-                "launcher_scroll_forward", "launcher_scroll_backward" ->
+                "launcher_scroll_forward", "launcher_scroll_backward",
+                "launcher_scroll_left", "launcher_scroll_right",
+                "launcher_page_left", "launcher_page_right" ->
                     eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
                 "launcher_open_drawer" ->
                     isAppDrawer && eventType in setOf(
@@ -191,7 +211,11 @@ object VideoLearningArchive {
         if (drawerButton != null) return drawerButton
         return LocalSkillMemory.findNextNavigationSkill(
             context, currentMarkers, currentLayoutKey,
-            setOf("launcher_scroll_forward", "launcher_scroll_backward"),
+            setOf(
+                "launcher_scroll_forward", "launcher_scroll_backward",
+                "launcher_scroll_left", "launcher_scroll_right",
+                "launcher_page_left", "launcher_page_right"
+            ),
             launcherPackage, snapshotAt
         )
     }

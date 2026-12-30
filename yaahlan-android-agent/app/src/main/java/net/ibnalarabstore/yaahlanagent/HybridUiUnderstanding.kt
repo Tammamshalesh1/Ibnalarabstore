@@ -197,9 +197,8 @@ object AdaptiveUiRecovery {
         // automatic recovery. Do this before ad/room/overlay handling so a dialog
         // containing a payment prompt can never be dismissed as an ordinary popup.
         val financialOrSensitive = has(listOf(
-            "شراء", "دفع", "تحويل", "إرسال", "تأكيد التحويل", "تأكيد الدفع",
-            "كلمة المرور", "رمز التحقق", "معرّف المستخدم", "عدد الماسات",
-            "رصيد", "الماس"
+            "شراء", "دفع", "تحويل", "تأكيد التحويل", "تأكيد الدفع",
+            "كلمة المرور", "رمز التحقق", "عدد الماسات"
         ))
         if (financialOrSensitive) {
             return UiRecoveryDecision(

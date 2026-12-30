@@ -172,7 +172,7 @@ internal object LearnedNavigationPolicy {
             ) else null
         } else null
         if (expectedPackageName != "com.immomo.biz.yaahlan" && bounds == null) return null
-        val representative = rows.maxByOrNull { it.lastVerifiedAt } ?: rows.first()
+        val representative = rows.distinctBy { it.recordingId }.maxByOrNull { it.lastVerifiedAt } ?: return null
         return LearnedNavigationDecision(
             label, representative.packageName, representative.actionType,
             bounds, rows.distinctBy { it.recordingId }.size, expectedResult.first, expectedResult.second,

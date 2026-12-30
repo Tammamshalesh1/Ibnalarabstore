@@ -163,8 +163,14 @@ internal object LearnedNavigationPolicy {
             val verticalAction = row.actionType in setOf(
                 "launcher_scroll_forward", "launcher_scroll_backward"
             )
-            val maxWidth = if (horizontalAction) 1.0 else 0.55
-            val maxHeight = if (verticalAction) 1.0 else 0.55
+            val pageAction = row.actionType in setOf(
+                "launcher_page_left", "launcher_page_right"
+            )
+            // Launcher collections may span most of the screen in either axis.
+            // Keep ordinary directional scroll bounds constrained on the cross-axis,
+            // while allowing verified page transitions to use a full-screen container.
+            val maxWidth = if (horizontalAction || verticalAction) 1.0 else 0.55
+            val maxHeight = if (verticalAction || pageAction) 1.0 else 0.55
             if (!l.isFinite() || !t.isFinite() || !r.isFinite() || !b.isFinite() ||
                 l < 0.0 || t < 0.0 || r > 1.0 || b > 1.0 ||
                 r <= l || b <= t || r - l > maxWidth || b - t > maxHeight

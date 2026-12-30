@@ -34,7 +34,7 @@ The only public command interface is `POST /mcp`. The previous `/v1/device/comma
 
 Use a new Firebase project dedicated to this bridge. The application refuses the known production store project ID `ibnalarabstore-d92cf`. Use a service account created in the dedicated project, store its credentials only in the relay host's secret manager, and deny direct client access through Firestore Security Rules. Never reuse the store service account or credentials.
 
-The Firestore adapter is a third-party MIT-licensed project, not a Firebase- or Better Auth-maintained adapter. It must be included in dependency review and tested against the pinned Better Auth version and the Firestore Emulator before deployment. Version 1.3.1 or later is required for Better Auth 1.7; do not use the known-problematic 1.3.0 release.
+The Firestore adapter is a third-party MIT-licensed project, not a Firebase- or Better Auth-maintained adapter. It must be included in dependency review and tested against the pinned Better Auth version and the Firestore Emulator before deployment. The relay pins adapter v1.3.2 for Better Auth 1.7; do not use the known-problematic 1.3.0 release. The dedicated Firestore database must be new and empty, so no legacy account-issuer backfill should be needed.
 
 ## Explicitly prohibited
 

@@ -21,8 +21,9 @@ function requiredEnv(name) {
 function resolveAuthConfig() {
   const baseURL = requiredEnv("BETTER_AUTH_URL").replace(/\/$/, "");
   const parsedBase = new URL(baseURL);
-  if (parsedBase.protocol !== "https:" && parsedBase.hostname !== "localhost" && parsedBase.hostname !== "127.0.0.1") {
-    throw new Error("BETTER_AUTH_URL must use HTTPS outside local development.");
+  if ((parsedBase.protocol !== "https:" && parsedBase.hostname !== "localhost" && parsedBase.hostname !== "127.0.0.1") ||
+      parsedBase.pathname !== "/" || parsedBase.search || parsedBase.hash || parsedBase.username || parsedBase.password) {
+    throw new Error("BETTER_AUTH_URL must be a canonical HTTPS origin without a path, query, fragment, or credentials.");
   }
 
   const resource = requiredEnv("MCP_RESOURCE_URL");

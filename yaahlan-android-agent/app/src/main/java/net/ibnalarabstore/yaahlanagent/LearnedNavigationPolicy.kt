@@ -57,6 +57,18 @@ internal data class LearnedNavigationDecision(
     val lastVerifiedAt: Long
 )
 
+internal object LauncherCollectionPolicy {
+    private val appCollectionClassMarkers = listOf(
+        "recyclerview", "gridview", "listview", "allapps", "appdrawer", "appslist"
+    )
+
+    fun isAppDrawerCollection(className: String, scrollable: Boolean, clickableDescendantCount: Int): Boolean {
+        val normalizedClass = className.lowercase()
+        return scrollable && clickableDescendantCount >= 8 &&
+            appCollectionClassMarkers.any { normalizedClass.contains(it) }
+    }
+}
+
 internal object LearnedNavigationPolicy {
     private val safeTargets = setOf(
         "أنا", "المحفظة", "المساعد", "شحن", "تفاصيل الماسات", "رجوع", "إغلاق",

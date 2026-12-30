@@ -158,8 +158,9 @@ object VideoLearningArchive {
             val sessionAgeMs = SystemClock.elapsedRealtime() -
                 prefs.getLong("session_started", SystemClock.elapsedRealtime())
             val actionAtMs = latest.optLong("atMs", -1L)
+            val resultWindowMs = if (actionType == "launcher_open_drawer") 2_500L else MAX_CLICK_RESULT_WINDOW_MS
             if (actionAtMs < 0L || sessionAgeMs < actionAtMs ||
-                sessionAgeMs - actionAtMs > MAX_CLICK_RESULT_WINDOW_MS ||
+                sessionAgeMs - actionAtMs > resultWindowMs ||
                 sourceKey.isBlank() || sourceLayoutKey == resultLayoutKey ||
                 sourceKey == resultKey
             ) return

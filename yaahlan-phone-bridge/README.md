@@ -56,11 +56,11 @@ The relay must independently authenticate the ChatGPT plugin client, authorize t
 
 ## Important implementation status
 
-This is the local bridge foundation only. The relay service, ChatGPT plugin/OpenAPI actions, pairing UX, Windows installer/service wrapper, and end-to-end tests must be implemented and reviewed before it can be used remotely. No production service is changed or deployed by this package.
+The local bridge and a dedicated relay with an MCP Streamable HTTP endpoint are now implemented in this branch. They are not yet deployed or end-to-end verified. Pairing UX, a Windows installer/service wrapper, operational hardening, and real-device tests remain outstanding. No production service is changed or deployed by this package.
 
 ## ChatGPT tool contract
 
-`openapi.yaml` defines the restricted HTTP operations that the future ChatGPT MCP adapter/plugin will call. It is a contract only: replace the server URL with the verified dedicated relay host after deployment. Do not connect a ChatGPT plugin to an unverified or placeholder host.
+`openapi.yaml` documents the restricted REST fallback contract. The relay also implements the actual MCP Streamable HTTP endpoint at `/mcp` using the official TypeScript MCP SDK. The MCP endpoint exposes six narrowly scoped tools and requires the separate plugin bearer token plus an exact `MCP_ALLOWED_HOSTS` host allowlist. Do not configure a ChatGPT connector until the dedicated relay is deployed, its endpoint is verified, and the plugin authentication flow is configured.
 
 ## Windows 10 Pro preparation
 
@@ -68,6 +68,12 @@ Install Node.js 22.12 or later and Android Platform Tools. Connect the Redmi Not
 
 ```powershell
 Copy-Item .env.example .env
+npm install
+npm run check
+npm test
+
+# In the relay subdirectory, install its own dependencies and run its tests:
+cd relay
 npm install
 npm run check
 npm test

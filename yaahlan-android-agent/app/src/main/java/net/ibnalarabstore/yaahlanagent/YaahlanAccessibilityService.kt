@@ -920,7 +920,12 @@ class YaahlanAccessibilityService : AccessibilityService() {
             }
             return false
         }
-        return hasAppCollection(root, 0)
+        val collectionVisible = hasAppCollection(root, 0)
+        return HybridUiUnderstanding.launcher(
+            root.packageName?.toString().orEmpty(),
+            isResolvedHomePackage = true,
+            appDrawerVisible = collectionVisible
+        ).screen == "app_drawer"
     }
 
     /** Use the launcher's own scrollable container when present; no coordinate guess is needed. */

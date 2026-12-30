@@ -253,7 +253,7 @@ object VideoLearningArchive {
     fun allRecordDetails(context: Context): String {
         val records = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RECORDS, "[]") ?: "[]")
         if (records.length() == 0) return "لا توجد فيديوهات محفوظة في أرشيف التعليم بعد."
-        val lines = mutableListOf(LocalSkillMemory.summary(context), "")
+        val lines = mutableListOf(LocalSkillMemory.summary(context), SelfLearningMemory.summary(context), "")
         for (i in 0 until records.length()) {
             val item = records.getJSONObject(i)
             val file = File(item.optString("file"))

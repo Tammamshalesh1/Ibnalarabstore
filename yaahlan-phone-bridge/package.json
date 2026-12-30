@@ -5,11 +5,13 @@
   "description": "Allowlisted outbound ADB bridge for Yaahlan Android device control",
   "main": "bridge.cjs",
   "scripts": {
-    "start": "node bridge.cjs",
+    "start": "node --env-file=.env bridge.cjs",
     "check": "node --check bridge.cjs",
     "test": "node --test"
   },
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "dependencies": {
     "ws": "^8.18.3",
     "@xmldom/xmldom": "^0.8.10"

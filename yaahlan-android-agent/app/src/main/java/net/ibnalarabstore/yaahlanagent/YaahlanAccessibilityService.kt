@@ -36,8 +36,22 @@ class YaahlanAccessibilityService : AccessibilityService() {
         if (currentEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             SelfLearningMemory.recordForegroundChange(this, foregroundPackage)
         }
-        // Outside Yaahlan, record package transitions only; never inspect other app content.
-        if (foregroundPackage != TARGET_PACKAGE) return
+        // Outside Yaahlan, inspect no app content except an exact launcher-icon click
+        // on Android's resolved home package during an explicitly approved video session.
+        if (foregroundPackage != TARGET_PACKAGE) {
+            if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+                val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                    .addCategory(android.content.Intent.CATEGORY_HOME)
+                val homePackage = try {
+                    packageManager.resolveActivity(homeIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                        ?.activityInfo?.packageName
+                } catch (_: Exception) { null }
+                if (!homePackage.isNullOrBlank() && foregroundPackage == homePackage) {
+                    try { VideoLearningArchive.recordLauncherClick(this, currentEvent, homePackage) } catch (_: Exception) { }
+                }
+            }
+            return
+        }
         if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             try { VideoLearningArchive.recordClick(this, currentEvent) } catch (_: Exception) { }
         }
@@ -688,7 +702,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             "المحادثات", "المستوى", "المتابعون", "الأصدقاء", "بحث", "استعلام",
             "الحصول على الاسم المستعار", "اسم المستخدم", "معرّف المستخدم",
             "المستخدم غير موجود", "تم بنجاح", "الغرف", "الرسائل", "تصغير",
-            "مغادرة الغرفة", "الغرفة", "الروم", "غرفة صوتية", "إعلان ممول", "إغلاق الإعلان"
+            "مغادرة الغرفة", "الغرفة", "الروم", "غرفة صوتية", "المنشورات", "منشور", "بوستات", "إعلان ممول", "إغلاق الإعلان"
         )
 
         @Volatile var latestForegroundPackage: String = ""

@@ -98,6 +98,11 @@ export function initializeBridgeAuth() {
     trustedOrigins: [config.baseURL],
     disabledPaths: ["/token"],
     emailAndPassword: { enabled: false },
+    account: {
+      encryptOAuthTokens: true,
+      updateAccountOnSignIn: false,
+      accountLinking: { enabled: false },
+    },
     socialProviders: {
       google: {
         clientId: config.googleClientId,

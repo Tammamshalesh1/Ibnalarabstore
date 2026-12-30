@@ -257,7 +257,7 @@ class MainActivity : Activity() {
         pageIntro("إعدادات Android اللازمة ليعمل الوكيل في الخلفية ويتفاعل مع واجهة Yaahlan. كل صلاحية تُفعّل بموافقتك من إعدادات النظام.")
         permissionsSummary = TextView(this).apply { textSize = 14f; setPadding(0, 8, 0, 12) }
         pageContainer.addView(permissionsSummary)
-        pageInfo("ملاحظة: قد تعرض صفحة معلومات التطبيق عبارة «لم يتم منح أي أذونات» وهذا طبيعي؛ الإنترنت وWake Lock أذونات عادية، أما Accessibility والبطارية والتقاط الشاشة فتُفعّل من صفحات نظام منفصلة. لتشغيل الوكيل: افتح «إذن إمكانية الوصول»، ثم الخدمات أو التطبيقات المثبّتة، واختر «وسيط ياهلا» وفعّله. فعّل الإشعارات واستثناء البطارية عند طلبهما. التقاط الشاشة لا يُمنح إلا بموافقتك وقت التسجيل. لا يحتاج التطبيق جهات الاتصال أو الرسائل أو الموقع أو الوصول الشامل للملفات.")
+        pageInfo("ملاحظة: قد تعرض صفحة معلومات التطبيق عبارة «لم يتم منح أي أذونات» رغم أن اتصال الإنترنت وحالة الشبكة وقراءة حالة Wi‑Fi مُعلنة ومضافة في التطبيق؛ هذه أذونات عادية لا تطلب نافذة موافقة ولا تظهر كأذونات runtime ممنوحة. أما Accessibility والبطارية والإشعارات على Android 13+ والتقاط الشاشة فتحتاج موافقة أو تفعيلًا من صفحات النظام المناسبة. لتشغيل الوكيل: افتح «إذن إمكانية الوصول»، ثم الخدمات أو التطبيقات المثبّتة، واختر «وسيط ياهلا» وفعّله. فعّل الإشعارات واستثناء البطارية عند طلبهما. التقاط الشاشة لا يُمنح إلا بموافقتك وقت التسجيل. لا يحتاج التطبيق جهات الاتصال أو الرسائل أو الموقع أو الوصول الشامل للملفات.")
         pageButton("طلب إذن الإشعارات") { requestNotificationPermissionFromSettings() }
         pageButton("إذن إمكانية الوصول — للتحكم بواجهة ياهلا") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         pageButton("السماح بالعمل دون تحسين البطارية") { requestBatteryExemption() }
@@ -536,7 +536,7 @@ class MainActivity : Activity() {
             getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         fun state(ok: Boolean) = if (ok) "ممنوح" else "غير ممنوح"
         return "الأذونات الضرورية فقط\n" +
-            "• الإنترنت وحالة الشبكة: مضمّنة في التطبيق\n" +
+            "• الإنترنت وحالة الشبكة وقراءة حالة Wi‑Fi: مضافة في معلومات التطبيق (أذونات عادية)\n" +
             "• الإشعارات: ${state(notifications)}\n" +
             "• Accessibility لواجهة ياهلا المحددة: ${state(accessibility)}\n" +
             "• تسجيل الفيديو: موافقة MediaProjection مؤقتة من Android عند البدء\n• إثبات الشحن: Accessibility screenshot على Android 11+ أو MediaProjection على الإصدارات الأقدم\n" +

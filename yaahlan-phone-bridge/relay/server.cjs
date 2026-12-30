@@ -1,5 +1,7 @@
 "use strict";
 
+require("dotenv").config();
+
 const http = require("node:http");
 const crypto = require("node:crypto");
 const express = require("express");

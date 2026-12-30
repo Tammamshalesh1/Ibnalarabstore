@@ -235,7 +235,11 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
 
     const secret = String(process.env.YAAHLAN_PHONE_AGENT_JWT_SECRET || "");
     if (secret.length < 32) {
-      return res.status(503).json({ ok: false, error: "Phone-agent token signing is not configured." });
+      const bootstrapConfigured = process.env.YAAHLAN_PHONE_AGENT_LEGACY_TOKEN_ENABLED !== "false" && legacy.length >= 32;
+      return res.status(bootstrapConfigured ? 401 : 503).json({
+        ok: false,
+        error: bootstrapConfigured ? "Unauthorized phone agent." : "Phone-agent token signing is not configured."
+      });
     }
     const claims = verifyAccessToken(supplied, secret);
     if (!claims) return res.status(401).json({ ok: false, error: "Unauthorized or expired phone-agent token." });

@@ -15,6 +15,12 @@ class TrainingRecordSanitizerTest {
         assertNull(TrainingRecordSanitizer.safeActionLabel("123456789"))
     }
 
+    @Test fun navigationSectionLabelsAreRecordedAsSafeTargets() {
+        listOf("الألعاب", "ألعاب", "الغرف", "الرسائل", "المنشورات", "المجموعات", "الدردشات", "المحادثات").forEach { label ->
+            assertEquals(label, TrainingRecordSanitizer.safeActionLabel(label))
+        }
+    }
+
     @Test fun descriptionsMustRepeatOnlyTheAcceptedUiLabel() {
         assertEquals("المساعد", TrainingRecordSanitizer.safeDescription("المساعد", "المساعد"))
         assertEquals("", TrainingRecordSanitizer.safeDescription("رمز الاتصال: ABC123", "المساعد"))

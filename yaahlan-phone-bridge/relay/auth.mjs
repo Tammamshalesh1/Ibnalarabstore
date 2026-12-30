@@ -57,8 +57,8 @@ export function initializeBridgeAuth() {
   if (config.secret.length < 32) {
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
   }
-  if (!/^[0-9]+$/.test(config.googleAllowedSub)) {
-    throw new Error("GOOGLE_ALLOWED_SUB must be the immutable numeric Google OIDC sub claim.");
+  if (config.googleAllowedSub.length < 5 || config.googleAllowedSub.length > 255 || /\\s/.test(config.googleAllowedSub)) {
+    throw new Error("GOOGLE_ALLOWED_SUB must be the exact immutable Google OIDC sub claim.");
   }
 
   const firebaseApp = initializeApp({

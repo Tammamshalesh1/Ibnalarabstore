@@ -223,7 +223,7 @@ object AdaptiveUiRecovery {
 
         val isSafeOverlay = has(listOf("نافذة منبثقة", "إغلاق النافذة")) ||
             ((has(listOf("مهمة")) || has(listOf("مكافأة"))) && has(listOf("يومية")))
-        if (isSafeOverlay && !dangerous && hasControl(listOf("إغلاق", "إلغاء", "رجوع"))) {
+        if (isSafeOverlay && hasControl(listOf("إغلاق", "إلغاء", "رجوع"))) {
             val label = exactControl(listOf("إغلاق", "إلغاء", "رجوع")).orEmpty()
             return UiRecoveryDecision(UiRecoveryAction.DISMISS_SAFE_OVERLAY, label,
                 "نافذة غير مالية مع زر إغلاق/إلغاء صريح.")

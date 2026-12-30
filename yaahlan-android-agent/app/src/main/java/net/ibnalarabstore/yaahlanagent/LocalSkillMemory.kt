@@ -51,7 +51,7 @@ internal object LocalSkillMemory {
             val isLauncherScroll = packageName.isNotBlank() &&
                 packageName != "com.immomo.biz.yaahlan" &&
                 actionType in setOf("launcher_scroll_forward", "launcher_scroll_backward") &&
-                label == actionType && action.optBoolean("elementScrollable", false) &&
+                label == actionType && action.optBoolean("elementScrollable", false) && elementEnabled &&
                 elementClass.isNotBlank()
             if ((!isYaahlanClick && !isLauncherScroll) ||
                 !action.optBoolean("resultVerified", false) ||

@@ -498,7 +498,13 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         root.findAccessibilityNodeInfosByText(query)
                     } catch (_: Exception) { emptyList() }
                     for (index in matches.indices) {
-                        if (clickRecentsMatchAndRecycle(matches[index])) {
+                        val candidate = matches[index]
+                        val exact = candidate.text?.toString()?.let {
+                            YaahlanUiBridge.matchesLabel(it, query)
+                        } == true || candidate.contentDescription?.toString()?.let {
+                            YaahlanUiBridge.matchesLabel(it, query)
+                        } == true
+                        if (exact && clickRecentsMatchAndRecycle(candidate)) {
                             for (remaining in index + 1 until matches.size) {
                                 try { matches[remaining].recycle() } catch (_: Exception) { }
                             }
@@ -506,6 +512,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
                             break
                         } else if (!exact) {
                             try { candidate.recycle() } catch (_: Exception) { }
+                        } else {
+                            // The helper owns and recycles exact candidates it attempts to click.
                         }
                     }
                     if (found) break

@@ -34,31 +34,49 @@ let deviceSocket = null;
 const pending = new Map();
 let lastCommandAt = 0;
 
+function auditCommand(operation, requestId, outcome, startedAt) {
+  const allowed = ["device.status", "screen.capture", "ui.inspect", "ui.tap", "ui.scroll", "nav.back"];
+  console.log(JSON.stringify({
+    event: "phone_command",
+    at: new Date().toISOString(),
+    requestId,
+    operation: allowed.includes(operation) ? operation : "invalid",
+    outcome,
+    durationMs: Math.max(0, Date.now() - startedAt)
+  }));
+}
+
 function dispatchCommand(operation, args) {
+  const startedAt = Date.now();
+  const requestId = crypto.randomUUID();
   if (!validateCommand(operation, args)) {
+    auditCommand(operation, requestId, "rejected_invalid", startedAt);
     return Promise.reject(Object.assign(new Error("operation_not_allowed_or_invalid_arguments"), { status: 400 }));
   }
   const targetSocket = deviceSocket;
   if (!targetSocket || targetSocket.readyState !== WebSocket.OPEN) {
+    auditCommand(operation, requestId, "device_offline", startedAt);
     return Promise.reject(Object.assign(new Error("device_offline"), { status: 503 }));
   }
   if (pending.size >= MAX_PENDING) {
+    auditCommand(operation, requestId, "overloaded", startedAt);
     return Promise.reject(Object.assign(new Error("too_many_pending_commands"), { status: 429 }));
   }
   const now = Date.now();
   if (now - lastCommandAt < 350) {
+    auditCommand(operation, requestId, "rate_limited", startedAt);
     return Promise.reject(Object.assign(new Error("rate_limited"), { status: 429 }));
   }
   lastCommandAt = now;
-  const requestId = crypto.randomUUID();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       const item = pending.get(requestId);
       if (!item) return;
       pending.delete(requestId);
+      auditCommand(operation, requestId, "timeout", startedAt);
       reject(Object.assign(new Error("device_command_timeout"), { status: 504 }));
     }, COMMAND_TIMEOUT_MS);
-    pending.set(requestId, { resolve, reject, timer, socket: targetSocket, operation });
+    pending.set(requestId, { resolve, reject, timer, socket: targetSocket, operation, startedAt });
     try {
       targetSocket.send(JSON.stringify({ type: "command", requestId, operation, args }), error => {
         if (!error) return;
@@ -66,11 +84,13 @@ function dispatchCommand(operation, args) {
         if (!item) return;
         clearTimeout(item.timer);
         pending.delete(requestId);
+        auditCommand(operation, requestId, "send_failed", startedAt);
         reject(Object.assign(new Error("device_send_failed"), { status: 503 }));
       });
     } catch {
       clearTimeout(timer);
       pending.delete(requestId);
+      auditCommand(operation, requestId, "send_failed", startedAt);
       reject(Object.assign(new Error("device_send_failed"), { status: 503 }));
     }
   });
@@ -107,11 +127,16 @@ wss.on("connection", ws => {
     pending.delete(msg.requestId);
     if (msg.ok === true) {
       if (!validateOperationResult(item.operation, msg.data)) {
+        auditCommand(item.operation, msg.requestId, "invalid_device_result", item.startedAt);
         item.reject(Object.assign(new Error("invalid_device_result_payload"), { status: 502 }));
       } else {
+        auditCommand(item.operation, msg.requestId, "success", item.startedAt);
         item.resolve(msg.data);
       }
-    } else item.reject(Object.assign(new Error(msg.error), { status: 502 }));
+    } else {
+      auditCommand(item.operation, msg.requestId, "device_error", item.startedAt);
+      item.reject(Object.assign(new Error(msg.error), { status: 502 }));
+    }
   });
   ws.on("close", () => {
     if (deviceSocket === ws) deviceSocket = null;
@@ -120,6 +145,7 @@ wss.on("connection", ws => {
       if (item.socket !== ws) continue;
       clearTimeout(item.timer);
       pending.delete(id);
+      auditCommand(item.operation, id, "device_disconnected", item.startedAt);
       item.reject(Object.assign(new Error("device_disconnected"), { status: 503 }));
     }
   });

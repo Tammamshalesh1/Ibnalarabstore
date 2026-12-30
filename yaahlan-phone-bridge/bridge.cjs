@@ -41,7 +41,7 @@ async function adb(args, encoding = "utf8", maxBuffer = 1024 * 1024) {
 }
 
 async function selectedDevice() {
-  const output = await adb(["devices"]);
+  const { stdout: output } = await execFileAsync(ADB, ["devices"], { encoding: "utf8", timeout: 12000, windowsHide: true });
   const connected = output.split(/\r?\n/).slice(1)
     .filter(line => /\tdevice$/.test(line.trim()))
     .map(line => line.split("\t")[0].trim());

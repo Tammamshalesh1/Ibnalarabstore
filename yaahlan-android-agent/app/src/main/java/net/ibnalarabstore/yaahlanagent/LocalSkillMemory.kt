@@ -14,7 +14,7 @@ internal object LocalSkillMemory {
     private const val KEY_TRANSITIONS = "verified_navigation_transitions"
     private const val SUCCESS_CONDITION = "result_screen_and_layout_match"
     private const val SAFE_FALLBACK = "stop_without_additional_click"
-    private val safeTargets = setOf("أنا", "المحفظة", "المساعد")
+    private val safeTargets = setOf("أنا", "المحفظة", "المساعد", "شحن", "تفاصيل الماسات", "رجوع", "إغلاق")
 
     @Synchronized
     fun ingestRecording(context: Context, recordingId: String, actions: JSONArray): Int {

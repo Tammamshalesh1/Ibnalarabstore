@@ -4,6 +4,7 @@ import java.security.MessageDigest
 
 internal data class LearnedNavigationObservation(
     val recordingId: String,
+    val packageName: String = "com.immomo.biz.yaahlan",
     val screenKey: String,
     val layoutKey: String,
     val targetLabel: String,
@@ -15,6 +16,7 @@ internal data class LearnedNavigationObservation(
     val elementClassName: String = "android.widget.TextView",
     val elementClickable: Boolean = false,
     val elementEnabled: Boolean = true,
+    val elementScrollable: Boolean = false,
     val actionType: String = "click",
     val successCondition: String = "result_screen_and_layout_match",
     val timeoutMs: Long = 10_000L,
@@ -37,6 +39,8 @@ internal data class LearnedNavigationBounds(
 
 internal data class LearnedNavigationDecision(
     val label: String,
+    val packageName: String,
+    val actionType: String,
     val bounds: LearnedNavigationBounds?,
     val supportingRecordings: Int,
     val expectedResultScreenKey: String,
@@ -57,7 +61,8 @@ internal object LearnedNavigationPolicy {
     private val safeTargets = setOf(
         "أنا", "المحفظة", "المساعد", "شحن", "تفاصيل الماسات", "رجوع", "إغلاق",
         "الألعاب", "ألعاب", "الغرف", "الرسائل", "المنشورات",
-        "المجموعات", "الدردشات", "المحادثات"
+        "المجموعات", "الدردشات", "المحادثات",
+        "launcher_scroll_forward", "launcher_scroll_backward"
     )
     private const val SUCCESS_CONDITION = "result_screen_and_layout_match"
     private const val SAFE_FALLBACK = "stop_without_additional_click"
@@ -74,12 +79,14 @@ internal object LearnedNavigationPolicy {
         currentScreenKey: String,
         currentLayoutKey: String,
         allowedTargets: Set<String>,
-        observations: List<LearnedNavigationObservation>
+        observations: List<LearnedNavigationObservation>,
+        expectedPackageName: String = "com.immomo.biz.yaahlan"
     ): LearnedNavigationDecision? {
         if (currentScreenKey.isBlank() || currentLayoutKey.isBlank()) return null
         val eligible = observations.asSequence()
             .filter {
-                it.screenKey == currentScreenKey &&
+                it.packageName == expectedPackageName &&
+                    it.screenKey == currentScreenKey &&
                     it.layoutKey == currentLayoutKey &&
                     it.resultVerified &&
                     it.resultScreenKey.isNotBlank() &&
@@ -89,12 +96,17 @@ internal object LearnedNavigationPolicy {
                     it.targetLabel in safeTargets &&
                     it.targetLabel in allowedTargets &&
                     it.recordingId.isNotBlank() &&
-                    it.actionType == "click" &&
-                    it.expectedText == it.targetLabel &&
-                    (it.expectedDescription.isBlank() || it.expectedDescription == it.targetLabel) &&
+                    (
+                        (expectedPackageName == "com.immomo.biz.yaahlan" &&
+                            it.actionType == "click" &&
+                            it.expectedText == it.targetLabel &&
+                            (it.expectedDescription.isBlank() || it.expectedDescription == it.targetLabel) &&
+                            it.elementClickable && it.elementEnabled) ||
+                        (expectedPackageName != "com.immomo.biz.yaahlan" &&
+                            it.actionType in setOf("launcher_scroll_forward", "launcher_scroll_backward") &&
+                            it.targetLabel == it.actionType && it.elementScrollable)
+                    ) &&
                     it.elementClassName.isNotBlank() &&
-                    it.elementClickable &&
-                    it.elementEnabled &&
                     it.successCondition == SUCCESS_CONDITION &&
                     it.timeoutMs in 1_000L..15_000L &&
                     it.safeFallback == SAFE_FALLBACK
@@ -134,7 +146,8 @@ internal object LearnedNavigationPolicy {
         } else null
         val representative = rows.maxByOrNull { it.lastVerifiedAt } ?: rows.first()
         return LearnedNavigationDecision(
-            label, bounds, rows.size, expectedResult.first, expectedResult.second,
+            label, representative.packageName, representative.actionType,
+            bounds, rows.size, expectedResult.first, expectedResult.second,
             currentScreenKey, currentLayoutKey, representative.expectedText,
             representative.expectedDescription, representative.elementClassName,
             representative.timeoutMs, representative.safeFallback,

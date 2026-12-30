@@ -41,12 +41,19 @@ internal object LocalSkillMemory {
             val elementEnabled = action.optBoolean("elementEnabled", false)
             val expectedText = action.optString("elementText")
             val expectedDescription = action.optString("elementDescription")
-            if (action.optString("packageName") != "com.immomo.biz.yaahlan" ||
-                action.optString("actionType") != "click" ||
-                label !in safeTargets ||
-                expectedText != label ||
-                (expectedDescription.isNotBlank() && expectedDescription != label) ||
-                elementClass.isBlank() || !elementClickable || !elementEnabled ||
+            val packageName = action.optString("packageName")
+            val actionType = action.optString("actionType")
+            val isYaahlanClick = packageName == "com.immomo.biz.yaahlan" &&
+                actionType == "click" && label in safeTargets &&
+                expectedText == label &&
+                (expectedDescription.isBlank() || expectedDescription == label) &&
+                elementClass.isNotBlank() && elementClickable && elementEnabled
+            val isLauncherScroll = packageName.isNotBlank() &&
+                packageName != "com.immomo.biz.yaahlan" &&
+                actionType in setOf("launcher_scroll_forward", "launcher_scroll_backward") &&
+                label == actionType && action.optBoolean("elementScrollable", false) &&
+                elementClass.isNotBlank()
+            if ((!isYaahlanClick && !isLauncherScroll) ||
                 !action.optBoolean("resultVerified", false) ||
                 sourceKey.isBlank() || sourceLayoutKey.isBlank() ||
                 resultKey.isBlank() || resultLayoutKey.isBlank() ||
@@ -56,6 +63,7 @@ internal object LocalSkillMemory {
             if (!existing.add(dedupeKey)) continue
             val skill = JSONObject().apply {
                 put("recordingId", recordingId)
+                put("packageName", packageName)
                 put("screenKey", sourceKey)
                 put("screenMarkers", action.optJSONArray("screenMarkers") ?: JSONArray())
                 put("layoutKey", sourceLayoutKey)
@@ -66,6 +74,7 @@ internal object LocalSkillMemory {
                 put("elementClassName", elementClass)
                 put("elementClickable", elementClickable)
                 put("elementEnabled", elementEnabled)
+                put("elementScrollable", action.optBoolean("elementScrollable", false))
                 put("resultScreenKey", resultKey)
                 put("resultScreenMarkers", action.optJSONArray("resultScreenMarkers") ?: JSONArray())
                 put("resultLayoutKey", resultLayoutKey)
@@ -95,7 +104,8 @@ internal object LocalSkillMemory {
         val transitions = JSONArray(prefs.getString(KEY_TRANSITIONS, "[]") ?: "[]")
         val representative = (0 until transitions.length()).mapNotNull { transitions.optJSONObject(it) }
             .firstOrNull {
-                it.optString("screenKey") == decision.sourceScreenKey &&
+                it.optString("packageName") == decision.packageName &&
+                    it.optString("screenKey") == decision.sourceScreenKey &&
                     it.optString("layoutKey") == decision.sourceLayoutKey &&
                     it.optString("targetLabel") == decision.label &&
                     it.optString("resultScreenKey") == decision.expectedResultScreenKey &&
@@ -112,10 +122,12 @@ internal object LocalSkillMemory {
         context: Context,
         currentMarkers: List<String>,
         currentLayoutKey: String,
-        allowedTargets: Set<String>
+        allowedTargets: Set<String>,
+        packageName: String = "com.immomo.biz.yaahlan",
+        snapshotAt: Long = YaahlanAccessibilityService.latestSnapshotAt
     ): LearnedNavigationDecision? {
         val markers = currentMarkers.distinct().sorted()
-        val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+        val age = SystemClock.elapsedRealtime() - snapshotAt
         if (markers.size < 2 || currentLayoutKey.isBlank() || age !in 0..1_500L) return null
         val currentKey = LearnedNavigationPolicy.signature(markers)
         val transitions = JSONArray(
@@ -125,9 +137,10 @@ internal object LocalSkillMemory {
         val observations = mutableListOf<LearnedNavigationObservation>()
         for (index in 0 until transitions.length()) {
             val skill = transitions.optJSONObject(index) ?: continue
-            if (!skill.optBoolean("resultVerified", false)) continue
+            if (!skill.optBoolean("resultVerified", false) || skill.optString("packageName") != packageName) continue
             observations += LearnedNavigationObservation(
                 recordingId = skill.optString("recordingId"),
+                packageName = skill.optString("packageName"),
                 screenKey = skill.optString("screenKey"),
                 layoutKey = skill.optString("layoutKey"),
                 targetLabel = skill.optString("targetLabel"),
@@ -139,6 +152,7 @@ internal object LocalSkillMemory {
                 elementClassName = skill.optString("elementClassName"),
                 elementClickable = skill.optBoolean("elementClickable", false),
                 elementEnabled = skill.optBoolean("elementEnabled", false),
+                elementScrollable = skill.optBoolean("elementScrollable", false),
                 actionType = skill.optString("actionType"),
                 successCondition = skill.optString("successCondition"),
                 timeoutMs = skill.optLong("timeoutMs"),
@@ -152,7 +166,7 @@ internal object LocalSkillMemory {
                 bottom = skill.optDouble("bottom", Double.NaN).takeIf { it.isFinite() }
             )
         }
-        return LearnedNavigationPolicy.choose(currentKey, currentLayoutKey, allowedTargets, observations)
+        return LearnedNavigationPolicy.choose(currentKey, currentLayoutKey, allowedTargets, observations, packageName)
     }
 
     @Synchronized
@@ -181,6 +195,6 @@ internal object LocalSkillMemory {
             java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
                 .format(java.util.Date(lastVerifiedAt))
         } else "لم يُتحقق بعد أثناء التشغيل"
-        return "ذاكرة المهارات المحلية: $verifiedCount انتقالاً موثقاً من ${recordings.size} تسجيلات، عبر ${screens.size} شاشات مصدر. نجاحات موثقة: $successes؛ إخفاقات: $failures؛ آخر تحقق: $last. لا تنفذ إلا تنقلات التبويبات الآمنة."
+        return "ذاكرة المهارات المحلية: $verifiedCount انتقالاً موثقاً من ${recordings.size} تسجيلات، عبر ${screens.size} شاشات مصدر. نجاحات موثقة: $successes؛ إخفاقات: $failures؛ آخر تحقق: $last. لا تنفذ إلا مهارات التنقل الموثقة المطابقة لهوية الحزمة والشاشة الحالية."
     }
 }

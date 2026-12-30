@@ -40,7 +40,8 @@ function dispatchCommand(operation, args) {
   if (!validateCommand(operation, args)) {
     return Promise.reject(Object.assign(new Error("operation_not_allowed_or_invalid_arguments"), { status: 400 }));
   }
-  if (!deviceSocket || deviceSocket.readyState !== WebSocket.OPEN) {
+  const targetSocket = deviceSocket;
+  if (!targetSocket || targetSocket.readyState !== WebSocket.OPEN) {
     return Promise.reject(Object.assign(new Error("device_offline"), { status: 503 }));
   }
   if (pending.size >= MAX_PENDING) {
@@ -59,9 +60,9 @@ function dispatchCommand(operation, args) {
       pending.delete(requestId);
       reject(Object.assign(new Error("device_command_timeout"), { status: 504 }));
     }, COMMAND_TIMEOUT_MS);
-    pending.set(requestId, { resolve, reject, timer });
+    pending.set(requestId, { resolve, reject, timer, socket: targetSocket });
     try {
-      deviceSocket.send(JSON.stringify({ type: "command", requestId, operation, args }), error => {
+      targetSocket.send(JSON.stringify({ type: "command", requestId, operation, args }), error => {
         if (!error) return;
         const item = pending.get(requestId);
         if (!item) return;
@@ -124,10 +125,10 @@ wss.on("connection", ws => {
     else item.reject(Object.assign(new Error(msg.error), { status: 502 }));
   });
   ws.on("close", () => {
-    // A replaced socket must never clear or fail work belonging to its successor.
-    if (deviceSocket !== ws) return;
-    deviceSocket = null;
+    if (deviceSocket === ws) deviceSocket = null;
+    // Fail only commands that were actually sent over this socket.
     for (const [id, item] of pending) {
+      if (item.socket !== ws) continue;
       clearTimeout(item.timer);
       pending.delete(id);
       item.reject(Object.assign(new Error("device_disconnected"), { status: 503 }));

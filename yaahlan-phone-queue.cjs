@@ -581,28 +581,24 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         return res.status(400).json({ ok: false, error: "مؤشر صفحة الطابور غير صالح." });
       }
 
+      let query = queue
+        .where("status", "in", ["queued", "claimed"])
+        .orderBy("createdAt", "asc")
+        .orderBy(admin.firestore.FieldPath.documentId(), "asc")
+        .limit(40);
+      if (hasAfterCreatedAt) {
+        query = query.startAfter(
+          admin.firestore.Timestamp.fromMillis(afterCreatedAt),
+          afterId
+        );
+      }
+
+      // One bounded Firestore page per HTTP request. Even 10,000 stale/deferred
+      // rows cannot turn one poll into an unbounded server-side scan.
+      const snapshot = await query.get();
       const items = [];
-      let scanCursor = null;
-      let pageCursor = afterCreatedAt == null ? null : {
-        createdAt: admin.firestore.Timestamp.fromMillis(afterCreatedAt),
-        id: afterId
-      };
-      let nextCursor = null;
-
-      // A response is bounded to 40 actionable orders. The client drains pages
-      // sequentially; Firestore document ID breaks equal-createdAt ties deterministically.
-      while (items.length < 40) {
-        let query = queue
-          .where("status", "in", ["queued", "claimed"])
-          .orderBy("createdAt", "asc")
-          .orderBy(admin.firestore.FieldPath.documentId(), "asc")
-          .limit(40);
-        if (pageCursor) query = query.startAfter(pageCursor.createdAt, pageCursor.id);
-        else if (scanCursor) query = query.startAfter(scanCursor);
-        const snapshot = await query.get();
-        if (snapshot.empty) break;
-
-        // The order document remains authoritative; queue rows are only a delivery index.
+      if (!snapshot.empty) {
+        // The order document is authoritative; queue rows are only a delivery index.
         const orderRefs = snapshot.docs.map(doc => db.collection("orders").doc(doc.id));
         const orderSnapshots = await db.getAll(...orderRefs);
 
@@ -616,7 +612,6 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             (item.status === "claimed" && !item.startedAt &&
               (item.leaseUntil?.toMillis?.() || 0) < now);
 
-          // Keep the backend's existing strict service, state and quantity guards.
           if (!Number.isSafeInteger(item.diamonds) || item.diamonds < 1000 || item.diamonds > 10000000 ||
               !isAvailable || item.serviceId !== SERVICE_ID ||
               !order || order.status !== "processing" ||
@@ -628,21 +623,18 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             diamonds: item.diamonds,
             createdAt: item.createdAt?.toDate?.().toISOString?.() || null
           });
-          if (items.length === 40) {
-            const createdAtMillis = item.createdAt?.toMillis?.() ||
-              (item.createdAt?.toDate?.() ? item.createdAt.toDate().getTime() : 0);
-            if (!Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0) {
-              throw new Error("A queue page reached its limit without a valid creation timestamp.");
-            }
-            nextCursor = { createdAtMillis, orderId: doc.id };
-            break;
-          }
         }
+      }
 
-        if (nextCursor) break;
-        scanCursor = snapshot.docs[snapshot.docs.length - 1];
-        pageCursor = null;
-        if (snapshot.size < 40) break;
+      let nextCursor = null;
+      if (snapshot.size === 40) {
+        const last = snapshot.docs[snapshot.docs.length - 1];
+        const createdAtMillis = last.data().createdAt?.toMillis?.() ||
+          (last.data().createdAt?.toDate?.() ? last.data().createdAt.toDate().getTime() : 0);
+        if (!Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0) {
+          throw new Error("A queue page ended without a valid creation timestamp.");
+        }
+        nextCursor = { createdAtMillis, orderId: last.id };
       }
       return res.status(200).json({ ok: true, items, nextCursor });
     } catch (err) {

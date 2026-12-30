@@ -26,10 +26,6 @@ function bearer(req) {
   const value = String(req.headers.authorization || "");
   return value.startsWith("Bearer ") ? value.slice(7) : "";
 }
-function pluginAuth(req, res, next) {
-  if (!equalSecret(bearer(req), PLUGIN_TOKEN)) return res.status(401).json({ error: "unauthorized" });
-  next();
-}
 
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ noServer: true, maxPayload: 8 * 1024 * 1024 });

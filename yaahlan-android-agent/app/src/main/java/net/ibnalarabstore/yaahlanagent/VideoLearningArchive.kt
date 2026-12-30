@@ -35,8 +35,9 @@ object VideoLearningArchive {
     }
 
     fun isRecordingSessionActive(context: Context): Boolean =
-        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString("active_session", null).isNullOrBlank()
+        TrainingScreenRecordingService.isRecordingActive &&
+            !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString("active_session", null).isNullOrBlank()
 
     private fun launcherScreenKey(launcherPackage: String, layoutKey: String): String =
         LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", launcherPackage, layoutKey))

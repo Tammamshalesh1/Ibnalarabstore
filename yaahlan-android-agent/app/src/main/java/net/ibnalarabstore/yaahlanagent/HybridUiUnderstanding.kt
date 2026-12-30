@@ -141,7 +141,6 @@ enum class UiRecoveryAction {
     LEAVE_ROOM,
     CONFIRM_ROOM_EXIT,
     DISMISS_SAFE_OVERLAY,
-    RETURN_TO_PROFILE,
     BLOCKED
 }
 
@@ -172,33 +171,15 @@ object AdaptiveUiRecovery {
         }
         val hasControl = { labels: List<String> -> exactControl(labels) != null }
 
-        // In the main content sections, return through the app's own profile tab.
-        // This is navigation only: never use it to dismiss an explicit transaction,
-        // credential, or confirmation dialog.
-        val isMainSection = has(listOf("الألعاب", "ألعاب", "الرسائل", "الدردشات", "المحادثات", "المنشورات", "المجموعات"))
-        val explicitSensitiveDialog = has(listOf(
-            "تأكيد التحويل", "تأكيد الدفع", "تأكيد الشراء", "أدخل كلمة المرور",
-            "كلمة المرور", "رمز التحقق", "رمز التأكيد", "هل أنت متأكد من الدفع"
-        ))
-        if (isMainSection && !explicitSensitiveDialog && !snapshot.isTransferScreen) {
-            val profileTab = exactControl(listOf("أنا", "انا", "ملفي", "صفحتي"))
-            if (profileTab != null) {
-                return UiRecoveryDecision(
-                    UiRecoveryAction.RETURN_TO_PROFILE,
-                    profileTab,
-                    "تم التعرف على قسم داخل ياهلا وزر الملف الشخصي الفعلي؛ العودة إليه عبر عنصر الواجهة المطابق."
-                )
-            }
-        }
-
         // Explicit financial/credential dialogs remain protected. Generic labels such
         // as «إرسال» are not enough: they also appear in ordinary chat screens.
         // Any financial, credential, or identity context is a hard stop for
         // automatic recovery. Do this before ad/room/overlay handling so a dialog
         // containing a payment prompt can never be dismissed as an ordinary popup.
         val financialOrSensitive = has(listOf(
-            "شراء", "دفع", "تحويل", "تأكيد التحويل", "تأكيد الدفع",
-            "كلمة المرور", "رمز التحقق", "عدد الماسات"
+            "شراء", "دفع", "تحويل", "إرسال", "تأكيد التحويل", "تأكيد الدفع",
+            "كلمة المرور", "رمز التحقق", "معرّف المستخدم", "عدد الماسات",
+            "رصيد", "الماس"
         ))
         if (financialOrSensitive) {
             return UiRecoveryDecision(

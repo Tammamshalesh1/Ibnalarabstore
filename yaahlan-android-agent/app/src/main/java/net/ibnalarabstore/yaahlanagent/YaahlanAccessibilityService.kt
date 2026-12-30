@@ -242,6 +242,19 @@ class YaahlanAccessibilityService : AccessibilityService() {
             if (node.isVisibleToUser && node.isEnabled && node.isScrollable &&
                 node.className?.toString() == decision.elementClassName
             ) {
+                val learnedBounds = decision.bounds ?: return false
+                val rect = Rect()
+                try { node.getBoundsInScreen(rect) } catch (_: Exception) { return false }
+                val width = resources.displayMetrics.widthPixels.toFloat()
+                val height = resources.displayMetrics.heightPixels.toFloat()
+                if (width <= 0f || height <= 0f) return false
+                val centerX = rect.exactCenterX() / width
+                val centerY = rect.exactCenterY() / height
+                val learnedCenterX = (learnedBounds.left + learnedBounds.right) / 2.0
+                val learnedCenterY = (learnedBounds.top + learnedBounds.bottom) / 2.0
+                if (kotlin.math.abs(centerX - learnedCenterX) > 0.035 ||
+                    kotlin.math.abs(centerY - learnedCenterY) > 0.035
+                ) return false
                 val action = if (decision.actionType == "launcher_scroll_forward")
                     AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
                 else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD

@@ -242,7 +242,8 @@ function startMcpEndpoint() {
           "<p>الاسم الذي يعلنه التطبيق (غير موثّق): <strong>" + htmlEscape(client.name || "غير محدد") + "</strong></p>" +
           "<p>موقع التطبيق الذي يعلنه (غير موثّق): <code>" + htmlEscape(client.uri || "غير محدد") + "</code></p>" +
           "<p>معرّف العميل: <code>" + htmlEscape(clientId) + "</code></p>" +
-          "<p>وجهة إعادة التوجيه: <code>" + htmlEscape(redirectTarget) + "</code></p>" +
+          "<p>مضيف إعادة التوجيه: <code>" + htmlEscape(redirectTarget) + "</code></p>" +
+          "<p>عنوان إعادة التوجيه الكامل: <code>" + htmlEscape(redirectUri) + "</code></p>" +
           "<p>الصلاحيات المطلوبة:</p>" + scopeHtml +
           "<p>لن تُمنح أي صلاحية قبل موافقتك الصريحة.</p>" +
           "<button id=\"allow\" class=\"primary\">موافقة</button><button id=\"deny\" class=\"secondary\">رفض</button><p id=\"status\" role=\"status\"></p>";

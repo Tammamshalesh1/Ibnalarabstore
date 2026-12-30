@@ -16,6 +16,7 @@ const MAX_PENDING = 4;
 const COMMAND_TIMEOUT_MS = 15000;
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 
 function equalSecret(a, b) {
   const left = Buffer.from(String(a || ""));
@@ -144,6 +145,9 @@ function pageResponse(res, title, body, script) {
     body + "</main><script nonce=\"" + nonce + "\">" + script + "</script></body></html>";
   res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-" + nonce + "'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
   res.type("html").send(html);
 }
 

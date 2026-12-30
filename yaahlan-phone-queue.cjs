@@ -437,6 +437,13 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           order.status !== "processing" || !["queued", "claimed"].includes(queue.status)) {
         return res.status(409).json({ ok: false, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." });
       }
+      // Back off this individual order after a confirmed balance shortage.
+      // This prevents a large blocked backlog from being reprocessed continuously
+      // while allowing later chronological orders to proceed immediately.
+      await db.collection("phoneTopupQueue").doc(orderId).update({
+        nextAttemptAt: admin.firestore.Timestamp.fromMillis(Date.now() + 60_000),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
       const shortage = requiredBalance - currentBalance;
       const displayId = Number(order.displayId);
       const format = value => value.toLocaleString("en-US");
@@ -596,7 +603,8 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           const item = doc.data();
           const orderSnapshot = orderSnapshots[index];
           const order = orderSnapshot?.exists ? orderSnapshot.data() : null;
-          const isAvailable = item.status === "queued" ||
+          const retryAt = item.nextAttemptAt?.toMillis?.() || 0;
+          const isAvailable = (item.status === "queued" && retryAt <= now) ||
             (item.status === "claimed" && !item.startedAt &&
               (item.leaseUntil?.toMillis?.() || 0) < now);
 

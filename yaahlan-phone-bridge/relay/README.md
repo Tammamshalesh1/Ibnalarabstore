@@ -15,3 +15,11 @@ Only the explicit operations implemented in the local bridge are accepted. The r
 ## Hosting caveats
 
 This initial relay uses in-memory session state and supports a single service instance. A free host may sleep, restart, or drop long-lived WebSockets. It is suitable for a controlled connectivity trial, not yet a guaranteed always-on control plane. Do not scale to multiple instances or treat this as production-ready until durable session handling, reconnect tests, audit retention, origin/plugin authentication review, and abuse limits are completed.
+
+## MCP Streamable HTTP endpoint
+
+The relay also exposes a remote MCP endpoint at `POST /mcp`, implemented with the official TypeScript MCP SDK (Streamable HTTP). The six MCP tools are deliberately limited to phone status, screenshot capture, UI inspection, tapping a fresh clickable node, scrolling a fresh scrollable node, and Android Back. The MCP handlers call the same strict relay command dispatcher as the REST endpoint; they do not add shell, computer, or filesystem capabilities.
+
+Set `MCP_ALLOWED_HOSTS` to a comma-separated list of exact public hostnames for this relay (hostnames only, no scheme or path). The MCP route rejects requests whose Host header is not on this list. Both MCP and REST command routes require the separate plugin bearer token. The local Windows bridge uses the independent device token.
+
+Run relay checks from this directory with `npm run check` and `npm test`. These tests cover command allowlisting and result envelope validation; they do not replace end-to-end testing against a real phone.

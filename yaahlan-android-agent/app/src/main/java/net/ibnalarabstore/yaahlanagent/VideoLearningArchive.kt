@@ -197,6 +197,7 @@ object VideoLearningArchive {
     }
 
     fun recordClick(context: Context, event: AccessibilityEvent) {
+        if (YaahlanAccessibilityService.latestForegroundPackage != "com.immomo.biz.yaahlan") return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
         val source = try { event.source } catch (_: Exception) { null }
@@ -654,8 +655,11 @@ object VideoLearningArchive {
                         // Dense local sampling captures short-lived tabs, room overlays,
                         // ad screens and transitions that sparse 1.5s sampling missed.
                         SelfLearningMemory.beginVideoSequence(context)
-                        val stepUs = 500_000L
                         val maxFrames = 240
+                        // Cover the complete video, not just its first two minutes.
+                        // Short clips retain 500ms granularity; longer clips spread the
+                        // same frame budget evenly from start to end.
+                        val stepUs = maxOf(500_000L, (durationMs * 1_000L) / (maxFrames - 1))
                         var lastSignature = ""
                         var timeUs = 0L
                         while (timeUs <= durationMs * 1000L && sampled < maxFrames) {

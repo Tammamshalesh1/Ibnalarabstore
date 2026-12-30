@@ -248,6 +248,7 @@ object PhoneOrderExecutionCoordinator {
         onProgress("اكتمل فحص شاشة البداية.")
         if (snapshot.isTransferScreen) { onProgress("تم التعرف على شاشة التحويل الحالية."); return snapshot }
 
+        var roomBackPresses = 0
         repeat(4) { attempt ->
             val decision = AdaptiveUiRecovery.decide(snapshot)
             when (decision.action) {
@@ -257,6 +258,11 @@ object PhoneOrderExecutionCoordinator {
                     return null
                 }
                 else -> {
+                    if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM && roomBackPresses >= 2) {
+                        onProgress("استخدمت الرجوع مرتين وما زالت حالة الروم غير محسومة؛ أوقفت المحاولات بدلاً من الخروج المتكرر.")
+                        return null
+                    }
+                    if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM) roomBackPresses++
                     onProgress("استعادة الواجهة (محاولة ${attempt + 1}): ${decision.reason}")
                     val beforeTexts = snapshot.texts
                     val actionSucceeded = if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM) {

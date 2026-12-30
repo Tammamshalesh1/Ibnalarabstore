@@ -75,6 +75,11 @@ class LearnedNavigationPolicyTest {
             listOf(observation("recording-1", "Install now"), observation("recording-2", "Install now")),
             packageName
         ))
+        assertNull(LearnedNavigationPolicy.choose(
+            currentKey, "home-layout", setOf("launcher_open_drawer"),
+            listOf(observation("recording-1", "Apps"), observation("recording-2", "All apps")),
+            packageName
+        ))
     }
 
     @Test fun recognizesOnlyScrollableAppCollectionsWithEnoughClickableChildren() {

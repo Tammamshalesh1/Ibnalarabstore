@@ -17,6 +17,11 @@
 
     <queries>
         <package android:name="com.immomo.biz.yaahlan" />
+        <!-- Resolve the actual default Android Home/Launcher without QUERY_ALL_PACKAGES. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application

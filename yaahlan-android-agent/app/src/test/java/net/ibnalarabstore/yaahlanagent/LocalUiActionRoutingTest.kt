@@ -38,6 +38,17 @@ class LocalUiActionRoutingTest {
     }
 
     @Test
+    fun sharedUnderstandingDistinguishesResolvedAndroidHomeAndAppDrawer() {
+        val home = HybridUiUnderstanding.launcher("com.android.launcher3", true, false)
+        val drawer = HybridUiUnderstanding.launcher("com.android.launcher3", true, true)
+        val unrelated = HybridUiUnderstanding.launcher("com.example.other", false, true)
+        assertEquals("android_home", home.screen)
+        assertEquals("app_drawer", drawer.screen)
+        assertEquals("unknown", unrelated.screen)
+        assertEquals("accessibility_structure", drawer.source)
+    }
+
+    @Test
     fun persistentAssistantTabAloneDoesNotClassifyEveryScreenAsAssistant() {
         val snapshot = AgentUiSnapshot(
             packageName = "com.immomo.biz.yaahlan",
@@ -84,14 +95,32 @@ class AdaptiveUiRecoveryTest {
         assertEquals(UiRecoveryAction.CLOSE_ROOM_OVERLAY, result.action)
     }
 
-    @Test fun leavesRoomOnlyWhenNoMinimizeControlExists() {
-        val result = AdaptiveUiRecovery.decide(snapshot(listOf("الروم", "المتحدثون"), listOf("مغادرة الغرفة")))
-        assertEquals(UiRecoveryAction.LEAVE_ROOM, result.action)
+    @Test fun pressesAndroidBackWhenRoomHasNoVisibleMinimizeOrExitControl() {
+        val result = AdaptiveUiRecovery.decide(snapshot(listOf("الروم", "المتحدثون", "إرسال"), listOf("إرسال")))
+        assertEquals(UiRecoveryAction.PRESS_BACK_FROM_ROOM, result.action)
     }
 
-    @Test fun blocksUnknownRoomWithoutSafeControl() {
-        val result = AdaptiveUiRecovery.decide(snapshot(listOf("غرفة صوتية", "المتحدثون"), emptyList()))
-        assertEquals(UiRecoveryAction.BLOCKED, result.action)
+    @Test fun usesOnlyTheVisibleRoomExitOptionAfterBackRevealsIt() {
+        val result = AdaptiveUiRecovery.decide(snapshot(listOf("الروم", "خيارات الغرفة"), listOf("إيقاف الروم", "إلغاء")))
+        assertEquals(UiRecoveryAction.LEAVE_ROOM, result.action)
+        assertEquals("إيقاف الروم", result.controlLabel)
+    }
+
+    @Test fun recognizesVisibleRoomExitConfirmationAfterBack() {
+        val result = AdaptiveUiRecovery.decide(snapshot(listOf("هل أنت متأكد من مغادرة الغرفة؟"), listOf("تأكيد المغادرة", "إلغاء")))
+        assertEquals(UiRecoveryAction.CONFIRM_ROOM_EXIT, result.action)
+        assertEquals("تأكيد المغادرة", result.controlLabel)
+    }
+
+    @Test fun recognizesStopRoomConfirmationButtonWhenItIsActuallyVisible() {
+        val result = AdaptiveUiRecovery.decide(snapshot(listOf("هل أنت متأكد من إيقاف الروم؟"), listOf("تأكيد إيقاف الروم", "إلغاء")))
+        assertEquals(UiRecoveryAction.CONFIRM_ROOM_EXIT, result.action)
+        assertEquals("تأكيد إيقاف الروم", result.controlLabel)
+    }
+
+    @Test fun blocksUnknownRoomWhenBackCannotBeSafelyClassified() {
+        val result = AdaptiveUiRecovery.decide(snapshot(listOf("غرفة صوتية"), emptyList()))
+        assertEquals(UiRecoveryAction.PRESS_BACK_FROM_ROOM, result.action)
     }
 
     @Test fun neverDismissesFinancialOrTransferDialogsAutomatically() {
@@ -99,7 +128,7 @@ class AdaptiveUiRecoveryTest {
             listOf("شراء", "تأكيد", "نافذة منبثقة"),
             listOf("إغلاق", "تأكيد")
         ))
-        assertEquals(UiRecoveryAction.NONE, result.action)
+        assertEquals(UiRecoveryAction.BLOCKED, result.action)
     }
 
     @Test fun ignoresScreensFromOtherPackages() {

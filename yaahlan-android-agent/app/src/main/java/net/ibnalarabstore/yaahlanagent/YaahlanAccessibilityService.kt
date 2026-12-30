@@ -36,8 +36,64 @@ class YaahlanAccessibilityService : AccessibilityService() {
         if (currentEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             SelfLearningMemory.recordForegroundChange(this, foregroundPackage)
         }
-        // Outside Yaahlan, record package transitions only; never inspect other app content.
-        if (foregroundPackage != TARGET_PACKAGE) return
+        // Outside Yaahlan, observe only Android's resolved HOME package during an
+        // explicitly user-started recording. Launcher text is hashed for layout matching;
+        // no raw app labels or unrelated application content are persisted.
+        if (foregroundPackage != TARGET_PACKAGE) {
+            val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME)
+            val homePackage = try {
+                packageManager.resolveActivity(homeIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                    ?.activityInfo?.packageName
+            } catch (_: Exception) { null }
+            if (!homePackage.isNullOrBlank() && foregroundPackage == homePackage &&
+                VideoLearningArchive.isRecordingSessionActive(this)
+            ) {
+                val root = rootInActiveWindow
+                try {
+                    if (root?.packageName?.toString() == homePackage) {
+                        val currentLayout = launcherLayoutFingerprint(root)
+                        val previousLayout = latestLauncherLayoutFingerprint
+                        val appDrawerVisible = isLauncherAppDrawer(root)
+                        // Verify the prior transition before a later icon click can replace the pending action.
+                        try {
+                            VideoLearningArchive.recordLauncherScreenObservation(
+                                this, currentEvent.eventType, homePackage, currentLayout, appDrawerVisible
+                            )
+                        } catch (_: Exception) { }
+                        if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+                            try { VideoLearningArchive.recordLauncherClick(this, currentEvent, homePackage) } catch (_: Exception) { }
+                        }
+                        if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+                            previousLayout.isNotBlank() && previousLayout != currentLayout
+                        ) {
+                            try {
+                                VideoLearningArchive.recordLauncherScroll(this, currentEvent, homePackage, previousLayout)
+                            } catch (_: Exception) { }
+                            // The same scroll event is also the result evidence for the just-recorded scroll action.
+                            try {
+                                VideoLearningArchive.recordLauncherScreenObservation(
+                                    this, currentEvent.eventType, homePackage, currentLayout, appDrawerVisible
+                                )
+                            } catch (_: Exception) { }
+                        }
+                        latestLauncherPackage = homePackage
+                        latestLauncherLayoutFingerprint = currentLayout
+                        latestLauncherSnapshotAt = SystemClock.elapsedRealtime()
+                    }
+                } finally {
+                    try { root?.recycle() } catch (_: Exception) { }
+                }
+            } else if (foregroundPackage != latestLauncherPackage) {
+                latestLauncherPackage = ""
+                latestLauncherLayoutFingerprint = ""
+                latestLauncherSnapshotAt = 0L
+            }
+            return
+        }
+        latestLauncherPackage = ""
+        latestLauncherLayoutFingerprint = ""
+        latestLauncherSnapshotAt = 0L
         if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             try { VideoLearningArchive.recordClick(this, currentEvent) } catch (_: Exception) { }
         }
@@ -140,6 +196,197 @@ class YaahlanAccessibilityService : AccessibilityService() {
             lastCaptureAt = now
             captureForLocalOcr()
         }
+    }
+
+    /**
+     * Fingerprints only the resolved launcher's visible node structure. Text is hashed, never
+     * persisted, so installed-app labels and other launcher content are not copied into memory.
+     */
+    private fun launcherLayoutFingerprint(root: AccessibilityNodeInfo): String {
+        val parts = mutableListOf<String>()
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 20 || parts.size >= 500) return
+            val bounds = Rect()
+            try { node.getBoundsInScreen(bounds) } catch (_: Exception) { }
+            val rawText = if (node.isClickable) {
+                listOfNotNull(
+                    node.text?.toString()?.takeIf { it.isNotBlank() },
+                    node.contentDescription?.toString()?.takeIf { it.isNotBlank() }
+                ).joinToString("|")
+            } else ""
+            val textHash = if (rawText.isBlank()) "" else
+                LearnedNavigationPolicy.signature(listOf(rawText))
+            parts += listOf(
+                node.className?.toString().orEmpty(),
+                node.isVisibleToUser.toString(),
+                node.isClickable.toString(),
+                node.isEnabled.toString(),
+                node.isScrollable.toString(),
+                node.childCount.toString(),
+                bounds.left.toString(), bounds.top.toString(),
+                bounds.right.toString(), bounds.bottom.toString(),
+                textHash
+            ).joinToString(":")
+            for (index in 0 until node.childCount) {
+                val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                try { visit(child, depth + 1) } finally { try { child.recycle() } catch (_: Exception) { } }
+            }
+        }
+        visit(root, 0)
+        return LearnedNavigationPolicy.signature(listOf(root.packageName?.toString().orEmpty()) + parts)
+    }
+
+    private fun launcherScreenKey(packageName: String, layoutKey: String): String =
+        LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, layoutKey))
+
+    private fun executeLearnedLauncherNavigation(
+        root: AccessibilityNodeInfo,
+        launcherPackage: String,
+        currentLayoutKey: String
+    ): Boolean? {
+        val decision = VideoLearningArchive.findLearnedLauncherNavigationTarget(
+            this, launcherPackage, currentLayoutKey, latestLauncherSnapshotAt
+        ) ?: return null
+        if (root.packageName?.toString() != launcherPackage ||
+            decision.packageName != launcherPackage ||
+            decision.sourceLayoutKey != currentLayoutKey
+        ) return false
+        if (decision.actionType == "launcher_open_drawer") {
+            val expectedLabel = TrainingRecordSanitizer.safeLauncherDrawerLabel(decision.expectedText)
+                ?: run { LocalSkillMemory.recordAttempt(this, decision, false); return false }
+            val learnedBounds = decision.bounds
+                ?: run { LocalSkillMemory.recordAttempt(this, decision, false); return false }
+            fun matchesBounds(node: AccessibilityNodeInfo): Boolean {
+                val rect = Rect()
+                try { node.getBoundsInScreen(rect) } catch (_: Exception) { return false }
+                val width = resources.displayMetrics.widthPixels.toFloat()
+                val height = resources.displayMetrics.heightPixels.toFloat()
+                if (rect.isEmpty || width <= 0f || height <= 0f) return false
+                val centerX = (rect.exactCenterX() / width).toDouble()
+                val centerY = (rect.exactCenterY() / height).toDouble()
+                val nodeWidth = (rect.width() / width).toDouble()
+                val nodeHeight = (rect.height() / height).toDouble()
+                val learnedCenterX = (learnedBounds.left + learnedBounds.right) / 2.0
+                val learnedCenterY = (learnedBounds.top + learnedBounds.bottom) / 2.0
+                val learnedWidth = learnedBounds.right - learnedBounds.left
+                val learnedHeight = learnedBounds.bottom - learnedBounds.top
+                return kotlin.math.abs(centerX - learnedCenterX) <= 0.035 &&
+                    kotlin.math.abs(centerY - learnedCenterY) <= 0.035 &&
+                    kotlin.math.abs(nodeWidth - learnedWidth) <= 0.06 &&
+                    kotlin.math.abs(nodeHeight - learnedHeight) <= 0.06
+            }
+            fun clickDrawerButton(node: AccessibilityNodeInfo, depth: Int): Boolean {
+                if (depth > 20) return false
+                if (node.isVisibleToUser && node.isEnabled && node.isClickable &&
+                    node.className?.toString() == decision.elementClassName
+                ) {
+                    val labels = listOfNotNull(
+                        node.text?.toString()?.takeIf { it.isNotBlank() },
+                        node.contentDescription?.toString()?.takeIf { it.isNotBlank() }
+                    )
+                    val exactLabel = labels.any {
+                        TrainingRecordSanitizer.safeLauncherDrawerLabel(it) == expectedLabel
+                    }
+                    if (exactLabel && matchesBounds(node) &&
+                        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    ) return true
+                }
+                for (index in 0 until node.childCount) {
+                    val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                    val found = try { clickDrawerButton(child, depth + 1) }
+                        finally { try { child.recycle() } catch (_: Exception) { } }
+                    if (found) return true
+                }
+                return false
+            }
+            if (!clickDrawerButton(root, 0)) {
+                LocalSkillMemory.recordAttempt(this, decision, false)
+                return false
+            }
+            SystemClock.sleep(650L)
+            val after = rootInActiveWindow ?: run {
+                LocalSkillMemory.recordAttempt(this, decision, false)
+                return false
+            }
+            val verified = try {
+                if (after.packageName?.toString() != launcherPackage || !isLauncherAppDrawer(after)) false
+                else {
+                    val nextLayout = launcherLayoutFingerprint(after)
+                    launcherScreenKey(launcherPackage, nextLayout) == decision.expectedResultScreenKey &&
+                        nextLayout == decision.expectedResultLayoutKey
+                }
+            } finally { try { after.recycle() } catch (_: Exception) { } }
+            LocalSkillMemory.recordAttempt(this, decision, verified)
+            return verified
+        }
+        fun findScrollable(node: AccessibilityNodeInfo, depth: Int): Boolean {
+            if (depth > 20) return false
+            val action = when (decision.actionType) {
+                "launcher_scroll_forward" -> AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                "launcher_scroll_backward" -> AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                "launcher_scroll_left" -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.id
+                "launcher_scroll_right" -> AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id
+                "launcher_page_left" -> if (android.os.Build.VERSION.SDK_INT >= 29)
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT.id else return false
+                "launcher_page_right" -> if (android.os.Build.VERSION.SDK_INT >= 29)
+                    AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.id else return false
+                else -> return false
+            }
+            if (node.isVisibleToUser && node.isEnabled &&
+                node.className?.toString() == decision.elementClassName &&
+                node.actionList.any { it.id == action } &&
+                (decision.actionType !in setOf("launcher_scroll_forward", "launcher_scroll_backward") || node.isScrollable)
+            ) {
+                val learnedBounds = decision.bounds
+                val rect = Rect()
+                try { node.getBoundsInScreen(rect) } catch (_: Exception) { }
+                val width = resources.displayMetrics.widthPixels.toFloat()
+                val height = resources.displayMetrics.heightPixels.toFloat()
+                if (learnedBounds != null && width > 0f && height > 0f && !rect.isEmpty) {
+                    val centerX = (rect.exactCenterX() / width).toDouble()
+                    val centerY = (rect.exactCenterY() / height).toDouble()
+                    val nodeWidth = (rect.width() / width).toDouble()
+                    val nodeHeight = (rect.height() / height).toDouble()
+                    val learnedCenterX = (learnedBounds.left + learnedBounds.right) / 2.0
+                    val learnedCenterY = (learnedBounds.top + learnedBounds.bottom) / 2.0
+                    val learnedWidth = learnedBounds.right - learnedBounds.left
+                    val learnedHeight = learnedBounds.bottom - learnedBounds.top
+                    val sameContainer = kotlin.math.abs(centerX - learnedCenterX) <= 0.035 &&
+                        kotlin.math.abs(centerY - learnedCenterY) <= 0.035 &&
+                        kotlin.math.abs(nodeWidth - learnedWidth) <= 0.06 &&
+                        kotlin.math.abs(nodeHeight - learnedHeight) <= 0.06
+                    if (sameContainer) {
+                        if (node.performAction(action)) return true
+                    }
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                val found = try { findScrollable(child, depth + 1) }
+                    finally { try { child.recycle() } catch (_: Exception) { } }
+                if (found) return true
+            }
+            return false
+        }
+        if (!findScrollable(root, 0)) {
+            LocalSkillMemory.recordAttempt(this, decision, false)
+            return false
+        }
+        SystemClock.sleep(650L)
+        val after = rootInActiveWindow ?: run {
+            LocalSkillMemory.recordAttempt(this, decision, false)
+            return false
+        }
+        val verified = try {
+            if (after.packageName?.toString() != launcherPackage) false
+            else {
+                val nextLayout = launcherLayoutFingerprint(after)
+                launcherScreenKey(launcherPackage, nextLayout) == decision.expectedResultScreenKey &&
+                    nextLayout == decision.expectedResultLayoutKey
+            }
+        } finally { try { after.recycle() } catch (_: Exception) { } }
+        LocalSkillMemory.recordAttempt(this, decision, verified)
+        return verified
     }
 
     private fun describeNavigationEvidence(labels: List<String>): String {
@@ -498,12 +745,22 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         root.findAccessibilityNodeInfosByText(query)
                     } catch (_: Exception) { emptyList() }
                     for (index in matches.indices) {
-                        if (clickRecentsMatchAndRecycle(matches[index])) {
+                        val candidate = matches[index]
+                        val exact = candidate.text?.toString()?.let {
+                            YaahlanUiBridge.matchesLabel(it, query)
+                        } == true || candidate.contentDescription?.toString()?.let {
+                            YaahlanUiBridge.matchesLabel(it, query)
+                        } == true
+                        if (exact && clickRecentsMatchAndRecycle(candidate)) {
                             for (remaining in index + 1 until matches.size) {
                                 try { matches[remaining].recycle() } catch (_: Exception) { }
                             }
                             found = true
                             break
+                        } else if (!exact) {
+                            try { candidate.recycle() } catch (_: Exception) { }
+                        } else {
+                            // The helper owns and recycles exact candidates it attempts to click.
                         }
                     }
                     if (found) break
@@ -580,16 +837,28 @@ class YaahlanAccessibilityService : AccessibilityService() {
         } catch (_: Exception) { "Yaahlan" }
         val queries = listOf(appLabel, "Yaahlan", "yaahlan", "YAAHLAN", "ياهلان", "ياهلا", "يا أهلان")
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_HOME)
+        val homePackage = try {
+            packageManager.resolveActivity(homeIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName
+        } catch (_: Exception) { null } ?: return false
         repeat(7) { page ->
             val root = rootInActiveWindow ?: return false
             var found = false
             try {
                 if (root.packageName?.toString() == TARGET_PACKAGE) return true
+                // Swipes and icon clicks are permitted only when the active accessibility
+                // root belongs to Android's resolved home launcher.
+                if (root.packageName?.toString() != homePackage) return false
                 for (query in queries) {
                     val matches = try { root.findAccessibilityNodeInfosByText(query) }
                         catch (_: Exception) { emptyList() }
                     for (index in matches.indices) {
-                        if (clickRecentsMatchAndRecycle(matches[index])) {
+                        val candidate = matches[index]
+                        val exact = candidate.text?.toString()?.let { YaahlanUiBridge.matchesLabel(it, query) } == true ||
+                            candidate.contentDescription?.toString()?.let { YaahlanUiBridge.matchesLabel(it, query) } == true
+                        if (exact && clickRecentsMatchAndRecycle(candidate)) {
                             for (remaining in index + 1 until matches.size) {
                                 try { matches[remaining].recycle() } catch (_: Exception) { }
                             }
@@ -599,7 +868,23 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     }
                     if (found) break
                 }
-                if (!found && page < 6) swipeLauncherPage()
+                if (!found && page < 6) {
+                    val currentLayout = launcherLayoutFingerprint(root)
+                    latestLauncherPackage = homePackage
+                    latestLauncherLayoutFingerprint = currentLayout
+                    latestLauncherSnapshotAt = SystemClock.elapsedRealtime()
+                    val learnedScroll = executeLearnedLauncherNavigation(root, homePackage, currentLayout)
+                    when (learnedScroll) {
+                        null -> {
+                            // Do not guess a swipe direction on an unfamiliar Home page.
+                            // The existing coordinator may use its package launch fallback,
+                            // while a human-recorded launcher skill is learned for future runs.
+                            if (!isLauncherAppDrawer(root) || !scrollLauncherContainerForward(root)) return false
+                        }
+                        true -> Unit
+                        false -> return false
+                    }
+                }
             } finally {
                 try { root.recycle() } catch (_: Exception) { }
             }
@@ -618,17 +903,101 @@ class YaahlanAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun swipeLauncherPage(): Boolean {
-        val width = resources.displayMetrics.widthPixels.toFloat()
-        val height = resources.displayMetrics.heightPixels.toFloat()
-        if (width <= 0f || height <= 0f) return false
-        val path = Path().apply {
-            moveTo(width * 0.82f, height * 0.52f)
-            lineTo(width * 0.18f, height * 0.52f)
+    /** Treat a scrollable collection as an app drawer only when its class and child structure support that interpretation. */
+    private fun isLauncherAppDrawer(root: AccessibilityNodeInfo): Boolean {
+        fun hasAppCollection(node: AccessibilityNodeInfo, depth: Int): Boolean {
+            if (depth > 20) return false
+            val className = node.className?.toString().orEmpty()
+            if (node.isVisibleToUser && node.isEnabled && node.isScrollable) {
+                var clickableCount = 0
+                fun countClickable(current: AccessibilityNodeInfo, childDepth: Int) {
+                    if (childDepth > 12 || clickableCount >= 8) return
+                    if (current.isVisibleToUser && current.isEnabled && current.isClickable) clickableCount++
+                    for (index in 0 until current.childCount) {
+                        val child = try { current.getChild(index) } catch (_: Exception) { null } ?: continue
+                        try { countClickable(child, childDepth + 1) }
+                        finally { try { child.recycle() } catch (_: Exception) { } }
+                    }
+                }
+                countClickable(node, 0)
+                if (LauncherCollectionPolicy.isAppDrawerCollection(className, node.isScrollable, clickableCount)) return true
+            }
+            for (index in 0 until node.childCount) {
+                val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                val found = try { hasAppCollection(child, depth + 1) }
+                    finally { try { child.recycle() } catch (_: Exception) { } }
+                if (found) return true
+            }
+            return false
         }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 360L)).build()
-        return try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
+        val collectionVisible = hasAppCollection(root, 0)
+        return HybridUiUnderstanding.launcher(
+            root.packageName?.toString().orEmpty(),
+            isResolvedHomePackage = true,
+            appDrawerVisible = collectionVisible
+        ).screen == "app_drawer"
+    }
+
+    /** Use the launcher's own scrollable container when present; no coordinate guess is needed. */
+    private fun scrollLauncherContainerForward(root: AccessibilityNodeInfo): Boolean {
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0L
+        fun clickableDescendants(node: AccessibilityNodeInfo, depth: Int): Int {
+            if (depth > 12) return 0
+            var count = if (node.isVisibleToUser && node.isEnabled && node.isClickable) 1 else 0
+            for (index in 0 until node.childCount) {
+                if (count >= 8) break
+                val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                count += try { clickableDescendants(child, depth + 1) }
+                    finally { try { child.recycle() } catch (_: Exception) { } }
+            }
+            return count
+        }
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 20) return
+            val className = node.className?.toString().orEmpty()
+            if (node.isVisibleToUser && node.isEnabled && node.isScrollable &&
+                node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } &&
+                LauncherCollectionPolicy.isAppDrawerCollection(
+                    className, node.isScrollable, clickableDescendants(node, 0)
+                )
+            ) {
+                val bounds = Rect()
+                try { node.getBoundsInScreen(bounds) } catch (_: Exception) { }
+                val area = bounds.width().toLong() * bounds.height().toLong()
+                if (!bounds.isEmpty && area > bestArea) {
+                    try { best?.recycle() } catch (_: Exception) { }
+                    best = try { AccessibilityNodeInfo.obtain(node) } catch (_: Exception) { null }
+                    bestArea = area
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                try { visit(child, depth + 1) } finally { try { child.recycle() } catch (_: Exception) { } }
+            }
+        }
+        visit(root, 0)
+        val target = best ?: return false
+        val beforePackage = root.packageName?.toString().orEmpty()
+        val beforeLayout = launcherLayoutFingerprint(root)
+        val accepted = try {
+            target.isVisibleToUser && target.isEnabled &&
+                target.actionList.any { it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD } &&
+                target.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        } catch (_: Exception) {
+            false
+        } finally {
+            try { target.recycle() } catch (_: Exception) { }
+        }
+        if (!accepted || beforePackage.isBlank()) return false
+        SystemClock.sleep(650L)
+        val after = rootInActiveWindow ?: return false
+        return try {
+            after.packageName?.toString() == beforePackage &&
+                launcherLayoutFingerprint(after) != beforeLayout
+        } finally {
+            try { after.recycle() } catch (_: Exception) { }
+        }
     }
 
     override fun onInterrupt() {
@@ -666,7 +1035,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             "المحادثات", "المستوى", "المتابعون", "الأصدقاء", "بحث", "استعلام",
             "الحصول على الاسم المستعار", "اسم المستخدم", "معرّف المستخدم",
             "المستخدم غير موجود", "تم بنجاح", "الغرف", "الرسائل", "تصغير",
-            "مغادرة الغرفة", "الغرفة", "الروم", "غرفة صوتية", "إعلان ممول", "إغلاق الإعلان"
+            "مغادرة الغرفة", "الغرفة", "الروم", "غرفة صوتية", "المنشورات", "منشور", "بوستات", "إعلان ممول", "إغلاق الإعلان"
         )
 
         @Volatile var latestForegroundPackage: String = ""
@@ -675,6 +1044,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
         @Volatile var latestLayoutFingerprint: String = ""
         @Volatile var latestSafeUiMarkers: List<String> = emptyList()
         @Volatile var latestSnapshotAt: Long = 0L
+        @Volatile var latestLauncherPackage: String = ""
+        @Volatile var latestLauncherLayoutFingerprint: String = ""
+        @Volatile var latestLauncherSnapshotAt: Long = 0L
         @Volatile var activeInstance: YaahlanAccessibilityService? = null
             private set
         @Volatile var isRunning = false

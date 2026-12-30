@@ -9,7 +9,10 @@ internal object TrainingRecordSanitizer {
     private val labels = setOf(
         "أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات",
         "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء",
-        "موافق", "التالي"
+        "موافق", "التالي", "شحن", "تفاصيل الماسات", "إغلاق",
+        // Navigation destinations used across Yaahlan's home sections.
+        "الألعاب", "ألعاب", "الغرف", "الرسائل", "المنشورات",
+        "المجموعات", "الدردشات", "المحادثات"
     )
 
     fun safeActionLabel(raw: String): String? {
@@ -17,6 +20,17 @@ internal object TrainingRecordSanitizer {
         if (normalized.isBlank()) return null
         return if (normalized == ArabicUiText.normalize("محفظتي")) "المحفظة"
             else labels.firstOrNull { ArabicUiText.normalize(it) == normalized }
+    }
+
+    private val launcherDrawerLabels = setOf(
+        "التطبيقات", "كل التطبيقات", "قائمة التطبيقات",
+        "Apps", "All apps", "App drawer"
+    )
+
+    fun safeLauncherDrawerLabel(raw: String): String? {
+        val normalized = ArabicUiText.normalize(raw)
+        if (normalized.isBlank()) return null
+        return launcherDrawerLabels.firstOrNull { ArabicUiText.normalize(it) == normalized }
     }
 
     fun safeDescription(raw: String, acceptedLabel: String): String {

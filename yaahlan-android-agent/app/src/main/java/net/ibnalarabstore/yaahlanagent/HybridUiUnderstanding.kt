@@ -13,11 +13,34 @@ data class UiUnderstandingResult(
 )
 
 /**
- * On-device Yaahlan screen understanding. It uses only the live Accessibility tree
- * and locally stored, user-taught UI patterns; it never uploads screen text or images.
+ * On-device understanding for Yaahlan and the explicitly observed Android launcher. It uses
+ * live Accessibility evidence and locally stored, user-taught UI patterns; it never uploads screen text or images.
  */
 object HybridUiUnderstanding {
     private const val YAAHLAN_PACKAGE = "com.immomo.biz.yaahlan"
+
+    fun launcher(
+        packageName: String,
+        isResolvedHomePackage: Boolean,
+        appDrawerVisible: Boolean
+    ): UiUnderstandingResult {
+        if (!isResolvedHomePackage || packageName.isBlank()) {
+            return UiUnderstandingResult("unknown", 0.0, "لم يتم إثبات أن الحزمة هي مشغّل Android الحالي.")
+        }
+        return if (appDrawerVisible) {
+            UiUnderstandingResult(
+                "app_drawer", .96,
+                "تم التعرف على قائمة التطبيقات من حاوية قابلة للتمرير وبنية عناصر تطبيقات متكررة.",
+                source = "accessibility_structure"
+            )
+        } else {
+            UiUnderstandingResult(
+                "android_home", .88,
+                "تم التعرف على مشغّل Android الحالي؛ لم تثبت بنية قائمة التطبيقات في هذه اللقطة.",
+                source = "accessibility_structure"
+            )
+        }
+    }
 
     fun local(snapshot: AgentUiSnapshot): UiUnderstandingResult {
         val labels = buildList {
@@ -140,6 +163,7 @@ enum class UiRecoveryAction {
     CLOSE_ROOM_OVERLAY,
     LEAVE_ROOM,
     CONFIRM_ROOM_EXIT,
+    PRESS_BACK_FROM_ROOM,
     DISMISS_SAFE_OVERLAY,
     BLOCKED
 }
@@ -170,7 +194,23 @@ object AdaptiveUiRecovery {
             }
         }
         val hasControl = { labels: List<String> -> exactControl(labels) != null }
-        val dangerous = has(listOf("شراء", "دفع", "تحويل", "إرسال", "تأكيد التحويل", "كلمة المرور", "رمز التحقق"))
+
+        // Explicit financial/credential dialogs remain protected. Generic labels such
+        // as «إرسال» are not enough: they also appear in ordinary chat screens.
+        // Any financial, credential, or identity context is a hard stop for
+        // automatic recovery. Do this before ad/room/overlay handling so a dialog
+        // containing a payment prompt can never be dismissed as an ordinary popup.
+        val financialOrSensitive = has(listOf(
+            "شراء", "دفع", "تحويل", "تأكيد التحويل", "تأكيد الدفع", "تأكيد الشراء",
+            "أدخل كلمة المرور", "كلمة المرور", "رمز التحقق", "رمز التأكيد",
+            "رمز otp", "هل أنت متأكد من الدفع"
+        ))
+        if (financialOrSensitive) {
+            return UiRecoveryDecision(
+                UiRecoveryAction.BLOCKED,
+                reason = "ظهرت مؤشرات مالية أو بيانات حساسة؛ تم إيقاف التعافي التلقائي دون إغلاق أو ضغط أي عنصر."
+            )
+        }
 
         val isAd = has(listOf("إعلان", "إعلان ممول", "ad", "sponsored"))
         if (isAd && hasControl(listOf("تخطي", "تخطي الإعلان", "Skip"))) {
@@ -184,11 +224,15 @@ object AdaptiveUiRecovery {
         }
 
         val isRoom = has(listOf("الغرفة", "الروم", "room", "غرفة صوتية", "مكالمة جماعية", "المتحدثون"))
-        if (isRoom && has(listOf("هل أنت متأكد", "مغادرة الغرفة؟", "الخروج من الغرفة؟")) &&
-            hasControl(listOf("تأكيد المغادرة", "مغادرة", "خروج", "تأكيد"))
+        val roomExitConfirmLabels = listOf(
+            "تأكيد المغادرة", "تأكيد الخروج", "تأكيد إيقاف الروم", "تأكيد إنهاء الروم",
+            "مغادرة", "خروج", "تأكيد"
+        )
+        if (isRoom && has(listOf("هل أنت متأكد", "مغادرة الغرفة؟", "الخروج من الغرفة؟", "إيقاف الروم؟")) &&
+            hasControl(roomExitConfirmLabels)
         ) {
-            return UiRecoveryDecision(UiRecoveryAction.CONFIRM_ROOM_EXIT, exactControl(listOf("تأكيد المغادرة", "مغادرة", "خروج", "تأكيد")) ?: "مغادرة",
-                "ظهرت نافذة تأكيد مرتبطة صراحة بمغادرة الغرفة.")
+            return UiRecoveryDecision(UiRecoveryAction.CONFIRM_ROOM_EXIT, exactControl(roomExitConfirmLabels).orEmpty(),
+                "ظهرت نافذة تأكيد خروج مرتبطة صراحة بالروم، وزر التأكيد ظاهر في الشاشة الحالية.")
         }
         if (isRoom && hasControl(listOf("تصغير", "تصغير الغرفة", "طي الغرفة", "إخفاء الغرفة"))) {
             return UiRecoveryDecision(UiRecoveryAction.MINIMIZE_ROOM, exactControl(listOf("تصغير", "تصغير الغرفة", "طي الغرفة", "إخفاء الغرفة")) ?: "تصغير",
@@ -199,18 +243,25 @@ object AdaptiveUiRecovery {
                 exactControl(listOf("إغلاق الغرفة", "إغلاق الروم", "إغلاق")) ?: "إغلاق",
                 "الغرفة ما زالت ظاهرة بعد التصغير ويوجد زر إغلاق ضمن سياق الغرفة.")
         }
-        if (isRoom && hasControl(listOf("مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الغرفة"))) {
-            return UiRecoveryDecision(UiRecoveryAction.LEAVE_ROOM, exactControl(listOf("مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الغرفة")) ?: "مغادرة الغرفة",
-                "تم التعرف على غرفة نشطة ولا يظهر زر تصغير؛ يوجد زر مغادرة صريح.")
+        if (isRoom && hasControl(listOf(
+                "إيقاف الروم", "إيقاف الغرفة", "الخروج من الروم", "مغادرة الروم",
+                "مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الروم", "إنهاء الغرفة"
+            ))) {
+            val exitLabels = listOf(
+                "إيقاف الروم", "إيقاف الغرفة", "الخروج من الروم", "مغادرة الروم",
+                "مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الروم", "إنهاء الغرفة"
+            )
+            return UiRecoveryDecision(UiRecoveryAction.LEAVE_ROOM, exactControl(exitLabels).orEmpty(),
+                "ظهرت داخل واجهة الروم أداة خروج فعلية قابلة للنقر؛ تم اختيارها من شجرة الشاشة الحالية.")
         }
         if (isRoom) {
-            return UiRecoveryDecision(UiRecoveryAction.BLOCKED,
-                reason = "غرفة نشطة لكن لا يوجد تحكم آمن معروف للتصغير أو المغادرة.")
+            return UiRecoveryDecision(UiRecoveryAction.PRESS_BACK_FROM_ROOM,
+                reason = "لا يظهر زر تصغير أو خيار خروج فعلي؛ سأستخدم رجوع Android مرة واحدة ثم أعيد قراءة الشاشة وأزرارها.")
         }
 
         val isSafeOverlay = has(listOf("نافذة منبثقة", "إغلاق النافذة")) ||
             ((has(listOf("مهمة")) || has(listOf("مكافأة"))) && has(listOf("يومية")))
-        if (isSafeOverlay && !dangerous && hasControl(listOf("إغلاق", "إلغاء", "رجوع"))) {
+        if (isSafeOverlay && hasControl(listOf("إغلاق", "إلغاء", "رجوع"))) {
             val label = exactControl(listOf("إغلاق", "إلغاء", "رجوع")).orEmpty()
             return UiRecoveryDecision(UiRecoveryAction.DISMISS_SAFE_OVERLAY, label,
                 "نافذة غير مالية مع زر إغلاق/إلغاء صريح.")

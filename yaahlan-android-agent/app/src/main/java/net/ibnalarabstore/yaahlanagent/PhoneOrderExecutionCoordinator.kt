@@ -248,6 +248,7 @@ object PhoneOrderExecutionCoordinator {
         onProgress("اكتمل فحص شاشة البداية.")
         if (snapshot.isTransferScreen) { onProgress("تم التعرف على شاشة التحويل الحالية."); return snapshot }
 
+        var roomBackPresses = 0
         repeat(4) { attempt ->
             val decision = AdaptiveUiRecovery.decide(snapshot)
             when (decision.action) {
@@ -257,22 +258,36 @@ object PhoneOrderExecutionCoordinator {
                     return null
                 }
                 else -> {
+                    if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM && roomBackPresses >= 2) {
+                        onProgress("استخدمت الرجوع مرتين وما زالت حالة الروم غير محسومة؛ أوقفت المحاولات بدلاً من الخروج المتكرر.")
+                        return null
+                    }
+                    if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM) roomBackPresses++
                     onProgress("استعادة الواجهة (محاولة ${attempt + 1}): ${decision.reason}")
-                    val clicked = onMain { service -> YaahlanUiBridge.clickLabel(service, decision.controlLabel) }
-                    if (!clicked) {
-                        onProgress("لم أجد عنصر التحكم المطابق على الشاشة؛ أوقفت المحاولة دون تخمين.")
+                    val beforeTexts = snapshot.texts
+                    val actionSucceeded = if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM) {
+                        onMain { service -> YaahlanUiBridge.back(service) }
+                    } else {
+                        onMain { service -> YaahlanUiBridge.clickLabel(service, decision.controlLabel) }
+                    }
+                    if (!actionSucceeded) {
+                        onProgress("تعذر تنفيذ زر الرجوع أو عنصر التحكم الذي ظهر فعلياً؛ أوقفت المحاولة دون تخمين.")
                         return null
                     }
                     Thread.sleep(900L)
                     snapshot = inspect()
                     val afterRecovery = AdaptiveUiRecovery.decide(snapshot)
                     val recoverySucceeded = when (decision.action) {
+                        UiRecoveryAction.PRESS_BACK_FROM_ROOM ->
+                            snapshot.packageName == PACKAGE && snapshot.texts != beforeTexts
                         UiRecoveryAction.MINIMIZE_ROOM, UiRecoveryAction.CLOSE_ROOM_OVERLAY,
                         UiRecoveryAction.LEAVE_ROOM, UiRecoveryAction.CONFIRM_ROOM_EXIT ->
                             AdaptiveUiRecovery.screenKind(snapshot) != "room"
                         else -> afterRecovery.action != decision.action
                     }
-                    SelfLearningMemory.recordRecovery(this, decision.action, recoverySucceeded)
+                    onMain { service ->
+                        SelfLearningMemory.recordRecovery(service, decision.action, recoverySucceeded)
+                    }
                     if (snapshot.packageName != PACKAGE) {
                         onProgress("خرجت واجهة ياهلا من المقدمة أثناء الاستعادة؛ أوقفت التنقل.")
                         return null

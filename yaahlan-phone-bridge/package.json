@@ -1,0 +1,17 @@
+{
+  "name": "yaahlan-secure-phone-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Allowlisted outbound ADB bridge for Yaahlan Android device control",
+  "main": "bridge.cjs",
+  "scripts": {
+    "start": "node bridge.cjs",
+    "check": "node --check bridge.cjs",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22.12.0" },
+  "dependencies": {
+    "ws": "^8.18.3",
+    "@xmldom/xmldom": "^0.8.10"
+  }
+}

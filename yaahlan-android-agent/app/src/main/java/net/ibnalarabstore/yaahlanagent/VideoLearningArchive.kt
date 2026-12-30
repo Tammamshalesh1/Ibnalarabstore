@@ -24,6 +24,7 @@ object VideoLearningArchive {
     private const val KEY_RECORDS = "records"
     private val lock = Any()
     private val processing = AtomicBoolean(false)
+    private const val MAX_CLICK_RESULT_WINDOW_MS = 10_000L
 
     fun beginRecordingSession(context: Context): String {
         val id = UUID.randomUUID().toString()
@@ -98,7 +99,7 @@ object VideoLearningArchive {
                 AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
                 AccessibilityEvent.TYPE_VIEW_SCROLLED,
                 AccessibilityEvent.TYPE_VIEW_SELECTED
-            )
+            ) || YaahlanAccessibilityService.latestForegroundPackage != "com.immomo.biz.yaahlan"
         ) return
         val markers = visibleMarkers.distinct().sorted()
         if (markers.size < 2) return
@@ -114,15 +115,23 @@ object VideoLearningArchive {
             if (latest.optBoolean("resultVerified", false)) return
             val sourceKey = latest.optString("screenKey")
             val sourceLayoutKey = latest.optString("layoutKey")
-            if (sourceKey.isBlank() || sourceKey == resultKey ||
+            val sessionAgeMs = SystemClock.elapsedRealtime() -
+                prefs.getLong("session_started", SystemClock.elapsedRealtime())
+            val clickAtMs = latest.optLong("atMs", -1L)
+            val resultAtMs = sessionAgeMs
+            // A transition can verify only the immediately preceding click and only
+            // within the bounded observation window. This prevents unrelated later
+            // navigation from being attached to an old tap in the same recording.
+            if (clickAtMs < 0L || resultAtMs < clickAtMs ||
+                resultAtMs - clickAtMs > MAX_CLICK_RESULT_WINDOW_MS ||
+                sourceKey.isBlank() || sourceKey == resultKey ||
                 sourceLayoutKey.isBlank() || sourceLayoutKey == resultLayoutKey
             ) return
             latest.put("resultScreenKey", resultKey)
             latest.put("resultLayoutKey", resultLayoutKey)
             latest.put("resultScreenMarkers", JSONArray(markers))
             latest.put("resultVerified", true)
-            latest.put("resultAtMs", SystemClock.elapsedRealtime() -
-                prefs.getLong("session_started", SystemClock.elapsedRealtime()))
+            latest.put("resultAtMs", resultAtMs)
             latest.put("resultEventType", eventType)
             prefs.edit().putString(key, actions.toString()).commit()
         }

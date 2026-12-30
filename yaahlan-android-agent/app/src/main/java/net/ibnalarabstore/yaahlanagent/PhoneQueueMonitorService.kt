@@ -27,7 +27,6 @@ class PhoneQueueMonitorService : Service() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pollInFlight = false
     private var cpuWakeLock: PowerManager.WakeLock? = null
-    private var previousOrderIds: Set<String>? = null
     private val diagnosticsLock = Any()
     @Volatile private var diagnosticsUploadInFlight = false
 
@@ -102,34 +101,57 @@ class PhoneQueueMonitorService : Service() {
         pollInFlight = true
         ioExecutor.execute {
             try {
-                val token = AgentCredentialStore.load(this)
-                    ?: throw IllegalStateException("رمز الوكيل غير موجود؛ افتح التطبيق وأعد حفظه.")
-                val orders = PhoneAgentApi.readPendingOrders(token)
+                val token = PhoneAgentApi.ensureFreshAccessToken(this)
                 mainHandler.post { flushDiagnostics() }
-                val previous = previousOrderIds
-                val newlyReceived = if (previous == null) orders else orders.filterNot { it.orderId in previous }
-                // Persist an idempotent server acknowledgement before notifying or
-                // allowing the coordinator to begin its existing work.
-                newlyReceived.forEach { PhoneAgentApi.acknowledgeOrder(token, it.orderId) }
-                val ids = orders.map { it.orderId }.toSet()
-                val newCount = newlyReceived.size
-                previousOrderIds = ids
-                if (newCount > 0) showQueueAlert(newCount, previous == null)
-                val execution = orders.firstOrNull()?.let { order ->
-                    mainHandler.post { recordStage("بدأ فحص طلب من الطابور") }
-                    PhoneOrderExecutionCoordinator.execute(token, order) { progress ->
-                        mainHandler.post { recordStage(progress) }
+                var cursor: PhoneQueueCursor? = null
+                var processedCount = 0
+                var newlyReceivedCount = 0
+                var waitingCount = 0
+                var failedCount = 0
+                var pageNumber = 0
+
+                // Drain every server page in chronological order. A low-balance or
+                // otherwise waiting order is isolated; it never blocks later orders.
+                do {
+                    val page = PhoneAgentApi.readPendingOrders(token, cursor)
+                    pageNumber += 1
+                    var pageProcessed = 0
+                    var pageWaiting = 0
+                    var pageFailed = 0
+                    for (order in page.items) {
+                        try {
+                            val receipt = PhoneAgentApi.acknowledgeOrder(token, order.orderId)
+                            if (!receipt.optBoolean("alreadyReceived", false)) newlyReceivedCount += 1
+                            val execution = PhoneOrderExecutionCoordinator.execute(token, order)
+                            processedCount += 1
+                            pageProcessed += 1
+                            if (execution.state == "waiting" || execution.state == "blocked" ||
+                                execution.state == "uncertain") {
+                                waitingCount += 1
+                                pageWaiting += 1
+                            }
+                        } catch (orderError: Exception) {
+                            failedCount += 1
+                            pageFailed += 1
+                            // Continue with the next chronological order. The failed
+                            // order remains server-visible for a safe retry next poll.
+                        }
                     }
+                    if (page.items.isNotEmpty()) {
+                        mainHandler.post {
+                            recordStage("اكتملت الصفحة $pageNumber: نُفذ فحص $pageProcessed، معلّق $pageWaiting، تعذر $pageFailed.")
+                        }
+                    }
+                    cursor = page.nextCursor
+                } while (cursor != null)
+
+                if (newlyReceivedCount > 0) {
+                    showQueueAlert(newlyReceivedCount, false)
                 }
                 mainHandler.post {
                     pollInFlight = false
                     val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-                    if (execution != null) recordStage("انتهى الفحص: ${execution.message}")
-                    lastStatus = if (execution == null) {
-                        "المراقبة نشطة — آخر فحص $time — لا توجد طلبات منتظرة."
-                    } else {
-                        "المراقبة نشطة — آخر فحص $time — المتبقية بالطابور: ${orders.size} — سجل المراحل يُرسل إلى الخادم."
-                    }
+                    lastStatus = "المراقبة نشطة — آخر تفريغ $time — عولج $processedCount طلباً، معلّق $waitingCount، تعذر $failedCount — صفحات $pageNumber."
                     updateForegroundNotification(lastStatus)
                     scheduleNextPoll()
                 }
@@ -169,7 +191,7 @@ class PhoneQueueMonitorService : Service() {
         }
         ioExecutor.execute {
             try {
-                val token = AgentCredentialStore.load(this) ?: return@execute
+                val token = PhoneAgentApi.ensureFreshAccessToken(this)
                 val prefs = getSharedPreferences("yaahlan_stage_diagnostics", MODE_PRIVATE)
                 val batch = synchronized(diagnosticsLock) {
                     val stored = try { JSONArray(prefs.getString("pending_upload", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
@@ -309,7 +331,7 @@ class PhoneQueueMonitorService : Service() {
         private const val ALERT_NOTIFICATION_ID = 7402
         private const val STOP_REQUEST_CODE = 7403
         private const val OPEN_REQUEST_CODE = 7404
-        private const val POLL_INTERVAL_MS = 60_000L
+        private const val POLL_INTERVAL_MS = 5_000L
         private const val WAKE_LOCK_TIMEOUT_MS = 180_000L
 
         @Volatile var isMonitoring: Boolean = false

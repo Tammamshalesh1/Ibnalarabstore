@@ -38,6 +38,19 @@ object PhoneOrderExecutionCoordinator {
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
             onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
             if (balanceBefore < order.diamonds) {
+                try {
+                    val alert = PhoneAgentApi.reportInsufficientMerchantBalance(
+                        token, order.orderId, balanceBefore, order.diamonds
+                    )
+                    onProgress(
+                        if (alert.optBoolean("notified", false))
+                            "أُرسل تنبيه عاجل للإدارة بالرصيد الحالي والمقدار المطلوب؛ سيبقى الطلب منتظراً ويُعاد فحص الرصيد تلقائياً."
+                        else
+                            "التنبيه العاجل لهذا الطلب سبق إرساله؛ سيبقى الطلب منتظراً ويُعاد فحص الرصيد تلقائياً."
+                    )
+                } catch (_: Exception) {
+                    onProgress("الرصيد غير كافٍ وتعذر تأكيد إرسال تنبيه الإدارة؛ سيبقى الطلب منتظراً دون بدء التحويل.")
+                }
                 return PhoneExecutionReport("waiting",
                     "رصيد التاجر غير كافٍ: المتاح $balanceBefore ماسة، والمطلوب ${order.diamonds}.")
             }
@@ -212,7 +225,11 @@ object PhoneOrderExecutionCoordinator {
             val selected = onMain { service.switchToYaahlanFromRecents() }
             if (!selected) {
                 onProgress("لم أجد بطاقة ياهلا في التطبيقات الأخيرة بعد البحث والتمرير؛ أفتح التطبيق المثبت باستخدام معرّف الحزمة.")
-                val launched = onMain { YaahlanUiBridge.launch(it) }
+                val launched = onMain { service ->
+                    val opened = service.launchYaahlanFromHome() || YaahlanUiBridge.launch(service)
+                    SelfLearningMemory.recordHomeLaunch(service, opened)
+                    opened
+                }
                 if (!launched) {
                     onProgress("تعذر فتح تطبيق ياهلا المثبت؛ لم يتم إدخال أي بيانات.")
                     return null
@@ -230,9 +247,77 @@ object PhoneOrderExecutionCoordinator {
         snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("سبب التوقف: تعذر تجاوز شاشة البداية بأمان."); return null }
         onProgress("اكتمل فحص شاشة البداية.")
         if (snapshot.isTransferScreen) { onProgress("تم التعرف على شاشة التحويل الحالية."); return snapshot }
+
+        var roomBackPresses = 0
+        repeat(4) { attempt ->
+            val decision = AdaptiveUiRecovery.decide(snapshot)
+            when (decision.action) {
+                UiRecoveryAction.NONE -> return@repeat
+                UiRecoveryAction.BLOCKED -> {
+                    onProgress("تعذر استرداد الواجهة بأمان: ${decision.reason}")
+                    return null
+                }
+                else -> {
+                    if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM && roomBackPresses >= 2) {
+                        onProgress("استخدمت الرجوع مرتين وما زالت حالة الروم غير محسومة؛ أوقفت المحاولات بدلاً من الخروج المتكرر.")
+                        return null
+                    }
+                    if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM) roomBackPresses++
+                    onProgress("استعادة الواجهة (محاولة ${attempt + 1}): ${decision.reason}")
+                    val beforeTexts = snapshot.texts
+                    val actionSucceeded = if (decision.action == UiRecoveryAction.PRESS_BACK_FROM_ROOM) {
+                        onMain { service -> YaahlanUiBridge.back(service) }
+                    } else {
+                        onMain { service -> YaahlanUiBridge.clickLabel(service, decision.controlLabel) }
+                    }
+                    if (!actionSucceeded) {
+                        onProgress("تعذر تنفيذ زر الرجوع أو عنصر التحكم الذي ظهر فعلياً؛ أوقفت المحاولة دون تخمين.")
+                        return null
+                    }
+                    Thread.sleep(900L)
+                    snapshot = inspect()
+                    val afterRecovery = AdaptiveUiRecovery.decide(snapshot)
+                    val recoverySucceeded = when (decision.action) {
+                        UiRecoveryAction.PRESS_BACK_FROM_ROOM ->
+                            snapshot.packageName == PACKAGE && snapshot.texts != beforeTexts
+                        UiRecoveryAction.MINIMIZE_ROOM, UiRecoveryAction.CLOSE_ROOM_OVERLAY,
+                        UiRecoveryAction.LEAVE_ROOM, UiRecoveryAction.CONFIRM_ROOM_EXIT ->
+                            AdaptiveUiRecovery.screenKind(snapshot) != "room"
+                        else -> afterRecovery.action != decision.action
+                    }
+                    onMain { service ->
+                        SelfLearningMemory.recordRecovery(service, decision.action, recoverySucceeded)
+                    }
+                    if (snapshot.packageName != PACKAGE) {
+                        onProgress("خرجت واجهة ياهلا من المقدمة أثناء الاستعادة؛ أوقفت التنقل.")
+                        return null
+                    }
+                    if (snapshot.isTransferScreen) return snapshot
+                }
+            }
+        }
+        val remainingRecovery = AdaptiveUiRecovery.decide(snapshot)
+        if (remainingRecovery.action != UiRecoveryAction.NONE) {
+            onProgress("بقيت واجهة غير معالجة: ${remainingRecovery.reason}")
+            return null
+        }
         if (hasUnrelatedPopup(snapshot)) { onProgress("ظهرت نافذة غير متوقعة؛ أوقفت التنقل بأمان."); return null }
 
-        val initialUnderstanding = HybridUiUnderstanding.local(snapshot)
+        var initialUnderstanding = HybridUiUnderstanding.local(snapshot)
+        if (initialUnderstanding.screen == "unknown" && snapshot.elements.any { element ->
+                element.clickable && element.enabled &&
+                    (YaahlanUiBridge.matchesLabel(element.text, "أنا") ||
+                        YaahlanUiBridge.matchesLabel(element.description, "أنا"))
+            }
+        ) {
+            onProgress("الشاشة غير مصنفة، لكن تبويب «أنا» ظاهر وقابل للنقر؛ سأستخدمه للعودة إلى واجهة العمل.")
+            if (onMain { YaahlanUiBridge.clickLabel(it, "أنا") }) {
+                Thread.sleep(WAIT_BETWEEN_NAV_MS)
+                snapshot = inspect()
+                if (snapshot.packageName != PACKAGE) return null
+                initialUnderstanding = HybridUiUnderstanding.local(snapshot)
+            }
+        }
         val initialScreen = initialUnderstanding.screen
         onProgress("فهم الشاشة الأولية: $initialScreen؛ الثقة ${(initialUnderstanding.confidence * 100).toInt()}%؛ عناصر النص ${snapshot.texts.size}.")
         val alreadyReached = when (initialScreen) {
@@ -242,12 +327,79 @@ object PhoneOrderExecutionCoordinator {
             else -> emptySet()
         }
         if (alreadyReached.isNotEmpty()) onProgress("تعرّف الوكيل على الشاشة الحالية ($initialScreen) وسيتجاوز التبويبات التي وصل إليها.")
-        for (label in listOf("أنا", "محفظتي", "المساعد").filterNot { it in alreadyReached }) {
-            onProgress("بدأت مرحلة التبويب «$label»: أبحث عن العنصر.")
+        val remainingNavigationLabels = listOf("أنا", "محفظتي", "المساعد")
+            .filterNot { it in alreadyReached }.toMutableList()
+        while (remainingNavigationLabels.isNotEmpty()) {
+            val trainingService = YaahlanAccessibilityService.activeInstance
+            val learnedScreenMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+            val learnedLayoutKey = YaahlanAccessibilityService.latestLayoutFingerprint
+            val learnedTarget = trainingService?.let {
+                VideoLearningArchive.findLearnedNavigationTarget(
+                    it, learnedScreenMarkers, setOf("أنا", "المحفظة", "المساعد")
+                )
+            }
+            val learnedLabel = when (learnedTarget?.label) {
+                "المحفظة" -> "محفظتي"
+                else -> learnedTarget?.label
+            }
+            val label = learnedLabel?.takeIf { it in remainingNavigationLabels }
+                ?: remainingNavigationLabels.first()
+            val usableLearnedTarget = learnedTarget?.takeIf { candidate ->
+                learnedLabel == label && snapshot.elements.any { element ->
+                    element.className == candidate.elementClassName && element.enabled &&
+                        (YaahlanUiBridge.matchesLabel(element.text, candidate.expectedText) ||
+                            (candidate.expectedDescription.isNotBlank() &&
+                                YaahlanUiBridge.matchesLabel(element.description, candidate.expectedDescription)))
+                }
+            }
+            if (learnedTarget != null && learnedLabel == label && usableLearnedTarget == null) {
+                trainingService?.let { LocalSkillMemory.recordAttempt(it, learnedTarget, false) }
+                onProgress("عنصر المهارة المتعلمة أو نوعه لا يطابق العنصر الحالي؛ سجلت إخفاق التحقق وانتقلت إلى قواعد التنقل الآمنة دون استخدام الإحداثيات القديمة.")
+            }
+            if (usableLearnedTarget != null) {
+                val currentMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+                val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+                if (markerAge !in 0..1_500L ||
+                    LearnedNavigationPolicy.signature(currentMarkers) != LearnedNavigationPolicy.signature(learnedScreenMarkers) ||
+                    YaahlanAccessibilityService.latestLayoutFingerprint != learnedLayoutKey
+                ) {
+                    trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, false) }
+                    onProgress("تغيرت الواجهة قبل تنفيذ المهارة المتعلّمة أو أصبحت قراءتها قديمة؛ ألغيت المهارة دون أي نقرة.")
+                    return null
+                }
+            }
+            remainingNavigationLabels.remove(label)
+            onProgress(
+                if (usableLearnedTarget != null)
+                    "اختار التعلّم المحلي التبويب «$label» اعتماداً على ${usableLearnedTarget.supportingRecordings} تسجيلات مستقلة."
+                else "بدأت مرحلة التبويب «$label» وفق مسار التنقل الآمن المعروف؛ لا يوجد تعلّم كافٍ لهذه الشاشة بعد."
+            )
             var visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
             if (visible) onProgress("وجدت نص التبويب «$label» في شجرة إمكانية الوصول.")
             var clickedByVision = false
-            if (!visible) {
+            val learnedBounds = usableLearnedTarget?.bounds?.let {
+                android.graphics.RectF(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat())
+            }
+            if (!visible && learnedBounds != null) {
+                val currentMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+                val markerAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+                if (currentMarkers != learnedScreenMarkers || markerAge !in 0..1_500L ||
+                    YaahlanAccessibilityService.latestLayoutFingerprint != learnedLayoutKey
+                ) {
+                    trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, false) }
+                    onProgress("تغيّرت الشاشة أو أصبحت قراءة العلامات قديمة؛ ألغيت الإحداثيات المتعلّمة وأوقفت هذه الخطوة.")
+                    return null
+                }
+                val learnedClick = onMain { YaahlanUiBridge.clickNormalizedBounds(it, learnedBounds) }
+                if (!learnedClick) {
+                    trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, false) }
+                    onProgress("فشل استخدام موضع «$label» الذي تعلّمه الوكيل؛ أوقفت التنقل دون تجربة إحداثيات بديلة.")
+                    return null
+                }
+                clickedByVision = true
+                onProgress("استخدمت موضع «$label» المتفق عليه في تسجيلين تدريبيين مستقلين.")
+            }
+            if (!visible && !clickedByVision) {
                 val deadline = SystemClock.elapsedRealtime() + 6000L
                 while (!visible && SystemClock.elapsedRealtime() < deadline) {
                     Thread.sleep(300)
@@ -260,14 +412,14 @@ object PhoneOrderExecutionCoordinator {
                         else -> "open_assistant"
                     }
                     val service = YaahlanAccessibilityService.activeInstance
-                    val cloudReady = service != null &&
+                    val localReady = service != null &&
                         YaahlanAccessibilityService.latestSuggestedAction == expectedAction &&
                         (YaahlanAccessibilityService.latestSuggestedTargetLabel.isBlank() ||
                             YaahlanUiBridge.matchesLabel(YaahlanAccessibilityService.latestSuggestedTargetLabel, label)) &&
                         YaahlanAccessibilityService.latestUnderstandingConfidence >= 0.92 &&
                         SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt < 5000L &&
                         YaahlanAccessibilityService.latestTargetBounds != null
-                    if (!visible && cloudReady) {
+                    if (!visible && localReady) {
                         val bounds = YaahlanAccessibilityService.latestTargetBounds ?: run { onProgress("سبب التوقف عند «$label»: لم تصل إحداثيات صالحة للعنصر."); return null }
                         val clicked = onMain { YaahlanUiBridge.clickNormalizedBounds(it, bounds) }
                         if (!clicked) { onProgress("سبب التوقف عند «$label»: فشل الضغط على الموضع الذي حدده الفهم البصري."); return null }
@@ -286,13 +438,13 @@ object PhoneOrderExecutionCoordinator {
                 }
                 val deadline = SystemClock.elapsedRealtime() + 5000L
                 while (!clicked && SystemClock.elapsedRealtime() < deadline) {
-                    val cloudReady = YaahlanAccessibilityService.activeInstance != null &&
+                    val localReady = YaahlanAccessibilityService.activeInstance != null &&
                         YaahlanAccessibilityService.latestSuggestedAction == expectedAction &&
                         (YaahlanAccessibilityService.latestSuggestedTargetLabel.isBlank() ||
                             YaahlanUiBridge.matchesLabel(YaahlanAccessibilityService.latestSuggestedTargetLabel, label)) &&
                         YaahlanAccessibilityService.latestUnderstandingConfidence >= 0.92 &&
                         YaahlanAccessibilityService.latestTargetBounds != null
-                    if (cloudReady) {
+                    if (localReady) {
                         val bounds = YaahlanAccessibilityService.latestTargetBounds ?: return null
                         clicked = onMain { YaahlanUiBridge.clickNormalizedBounds(it, bounds) }
                     } else Thread.sleep(250)
@@ -301,14 +453,45 @@ object PhoneOrderExecutionCoordinator {
             if (!clicked) { onProgress("سبب التوقف عند «$label»: لم يظهر التبويب محلياً ولم يصل اقتراح بصري موثوق."); return null }
             if (!clickedByVision) onProgress("تم الضغط عبر إمكانية الوصول على «$label».")
             onProgress("تم الضغط على «$label»؛ أنتظر تحديث الواجهة.")
-            Thread.sleep(WAIT_BETWEEN_NAV_MS)
-            snapshot = inspect()
+            if (usableLearnedTarget == null) {
+                Thread.sleep(WAIT_BETWEEN_NAV_MS)
+                snapshot = inspect()
+            } else {
+                val resultDeadline = SystemClock.elapsedRealtime() + usableLearnedTarget.timeoutMs
+                var resultVerified = false
+                while (SystemClock.elapsedRealtime() < resultDeadline) {
+                    Thread.sleep(250)
+                    snapshot = inspect()
+                    if (snapshot.packageName != PACKAGE) break
+                    val resultMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+                    val resultAge = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
+                    if (resultAge in 0..1_500L &&
+                        LearnedNavigationPolicy.signature(resultMarkers) == usableLearnedTarget.expectedResultScreenKey &&
+                        YaahlanAccessibilityService.latestLayoutFingerprint == usableLearnedTarget.expectedResultLayoutKey
+                    ) {
+                        resultVerified = true
+                        break
+                    }
+                }
+                if (!resultVerified) {
+                    trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, false) }
+                    onProgress("لم تظهر نتيجة الشاشة والتخطيط المتوقعة ضمن المهلة المحددة؛ ألغيت المهارة دون تكرار النقر.")
+                    return null
+                }
+                trainingService?.let { LocalSkillMemory.recordAttempt(it, usableLearnedTarget, true) }
+                onProgress("تم التحقق من تطابق الشاشة الناتجة والتخطيط مع شرط نجاح المهارة.")
+            }
             onProgress("بعد الضغط على «$label»، قرأت الشاشة مجدداً؛ عناصر النص ${snapshot.texts.size}.")
             if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف بعد الضغط على «$label»: انتقلت الواجهة إلى تطبيق آخر."); return null }
             snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("سبب التوقف بعد «$label»: تعذر التحقق من الشاشة بعد معالجة شاشة البداية."); return null }
             if (snapshot.isTransferScreen) { onProgress("تم تأكيد شاشة التحويل بعد «$label»."); return snapshot }
             val afterUnderstanding = HybridUiUnderstanding.local(snapshot)
             onProgress("تصنيف الشاشة بعد «$label»: ${afterUnderstanding.screen}؛ الثقة ${(afterUnderstanding.confidence * 100).toInt()}%.")
+            when (afterUnderstanding.screen) {
+                "profile" -> remainingNavigationLabels.remove("أنا")
+                "wallet" -> { remainingNavigationLabels.remove("أنا"); remainingNavigationLabels.remove("محفظتي") }
+                "assistant" -> remainingNavigationLabels.clear()
+            }
             if (hasUnrelatedPopup(snapshot)) { onProgress("سبب التوقف بعد «$label»: ظهرت نافذة غير متوقعة؛ أوقفت التنقل."); return null }
         }
         if (!snapshot.isTransferScreen) onProgress("سبب التوقف النهائي: انتهى مسار التنقل لكن نموذج التحويل غير مؤكد؛ لم ألمس زر التحويل.")
@@ -387,9 +570,8 @@ object PhoneOrderExecutionCoordinator {
             normalizeProofText(order.diamonds.toString()) in values
     }
 
-    private fun normalizeDigits(value: String): String = value.map { c ->
-        if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
-    }.joinToString("").replace(",", "").replace("٬", "").replace(" ", "")
+    private fun normalizeDigits(value: String): String =
+        ArabicUiText.normalizeDigits(value).replace(",", "").replace("٬", "").replace(" ", "")
 
     private fun normalizeProofText(value: String): String =
         normalizeDigits(value).lowercase().filter { it.isLetterOrDigit() }

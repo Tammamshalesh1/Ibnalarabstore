@@ -425,7 +425,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     const requiredBalance = Number(req.body?.requiredBalance);
     if (!/^[0-9a-f-]{36}$/i.test(orderId) ||
         !Number.isSafeInteger(currentBalance) || currentBalance < 0 ||
-        !Number.isSafeInteger(requiredBalance) || requiredBalance < 1000 || requiredBalance > 1000000000 ||
+        !Number.isSafeInteger(requiredBalance) || requiredBalance < 1000 || requiredBalance > 10000000 ||
         currentBalance >= requiredBalance) {
       return res.status(400).json({ ok: false, error: "بيانات تنبيه رصيد التاجر غير صالحة." });
     }
@@ -447,6 +447,11 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           order.status !== "processing" || !["queued", "claimed"].includes(queue.status)) {
         return res.status(409).json({ ok: false, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." });
       }
+      // Defer only this order; later chronological orders remain immediately eligible.
+      await db.collection("phoneTopupQueue").doc(orderId).update({
+        nextAttemptAt: admin.firestore.Timestamp.fromMillis(Date.now() + 60_000),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
       const shortage = requiredBalance - currentBalance;
       const displayId = Number(order.displayId);
       const format = value => value.toLocaleString("en-US");
@@ -563,27 +568,41 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     return res.status(200).json({ ok: true, accepted: safeEntries.length });
   });
 
-  app.get("/api/phone-agent/next", requireAgent, async (_req, res) => {
+  app.get("/api/phone-agent/next", requireAgent, async (req, res) => {
     try {
       const now = Date.now();
       const queue = db.collection("phoneTopupQueue");
-      const items = [];
-      let cursor = null;
+      const hasAfterCreatedAt = req.query?.afterCreatedAt != null;
+      const afterCreatedAt = hasAfterCreatedAt ? Number(req.query.afterCreatedAt) : null;
+      const afterId = String(req.query?.afterId || "");
+      if (hasAfterCreatedAt !== Boolean(afterId) ||
+          (hasAfterCreatedAt && (!Number.isSafeInteger(afterCreatedAt) ||
+            afterCreatedAt <= 0 || !/^[0-9a-f-]{36}$/i.test(afterId)))) {
+        return res.status(400).json({ ok: false, error: "مؤشر صفحة الطابور غير صالح." });
+      }
 
-      // Scan in creation order until 40 actionable rows are found. A page of
-      // unexpired claims must not hide queued work on later pages.
+      const items = [];
+      let scanCursor = null;
+      let pageCursor = afterCreatedAt == null ? null : {
+        createdAt: admin.firestore.Timestamp.fromMillis(afterCreatedAt),
+        id: afterId
+      };
+      let nextCursor = null;
+
+      // A response is bounded to 40 actionable orders. The client drains pages
+      // sequentially; Firestore document ID breaks equal-createdAt ties deterministically.
       while (items.length < 40) {
         let query = queue
           .where("status", "in", ["queued", "claimed"])
           .orderBy("createdAt", "asc")
+          .orderBy(admin.firestore.FieldPath.documentId(), "asc")
           .limit(40);
-        if (cursor) query = query.startAfter(cursor);
+        if (pageCursor) query = query.startAfter(pageCursor.createdAt, pageCursor.id);
+        else if (scanCursor) query = query.startAfter(scanCursor);
         const snapshot = await query.get();
         if (snapshot.empty) break;
 
-        // The queue is only a delivery index. The order document is the
-        // authoritative source for whether the phone agent may see a request.
-        // This prevents stale queued rows from resurfacing after admin rejection.
+        // The order document remains authoritative; queue rows are only a delivery index.
         const orderRefs = snapshot.docs.map(doc => db.collection("orders").doc(doc.id));
         const orderSnapshots = await db.getAll(...orderRefs);
 
@@ -592,12 +611,12 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           const item = doc.data();
           const orderSnapshot = orderSnapshots[index];
           const order = orderSnapshot?.exists ? orderSnapshot.data() : null;
-          const isAvailable = item.status === "queued" ||
+          const retryAt = item.nextAttemptAt?.toMillis?.() || 0;
+          const isAvailable = (item.status === "queued" && retryAt <= now) ||
             (item.status === "claimed" && !item.startedAt &&
               (item.leaseUntil?.toMillis?.() || 0) < now);
 
-          // Require a matching, still-processing Yaahlan phone order and enforce
-          // the current quantity cap before exposing any legacy queue row to Android.
+          // Keep the backend's existing strict service, state and quantity guards.
           if (!Number.isSafeInteger(item.diamonds) || item.diamonds < 1000 || item.diamonds > 10000000 ||
               !isAvailable || item.serviceId !== SERVICE_ID ||
               !order || order.status !== "processing" ||
@@ -609,13 +628,23 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             diamonds: item.diamonds,
             createdAt: item.createdAt?.toDate?.().toISOString?.() || null
           });
-          if (items.length === 40) break;
+          if (items.length === 40) {
+            const createdAtMillis = item.createdAt?.toMillis?.() ||
+              (item.createdAt?.toDate?.() ? item.createdAt.toDate().getTime() : 0);
+            if (!Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0) {
+              throw new Error("A queue page reached its limit without a valid creation timestamp.");
+            }
+            nextCursor = { createdAtMillis, orderId: doc.id };
+            break;
+          }
         }
 
-        cursor = snapshot.docs[snapshot.docs.length - 1];
+        if (nextCursor) break;
+        scanCursor = snapshot.docs[snapshot.docs.length - 1];
+        pageCursor = null;
         if (snapshot.size < 40) break;
       }
-      return res.status(200).json({ ok: true, items });
+      return res.status(200).json({ ok: true, items, nextCursor });
     } catch (err) {
       console.error("Yaahlan phone queue read failed:", err.code || err.name || "Error");
       return res.status(503).json({ ok: false, error: "تعذر قراءة طابور شحن الهاتف." });

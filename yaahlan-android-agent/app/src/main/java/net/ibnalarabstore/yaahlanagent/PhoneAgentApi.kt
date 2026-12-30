@@ -12,14 +12,23 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import java.util.UUID
+
+data class AgentTokenSession(
+    val accessToken: String,
+    val refreshToken: String,
+    val deviceId: String,
+    val accessTokenExpiresAt: Long
+)
 
 /**
- * Stores the shared agent credential encrypted with an AES key held by Android Keystore.
- * The credential is never written to source code, logs, or plaintext preferences.
+ * Stores device tokens encrypted with an AES key held by Android Keystore.
+ * Refresh credentials never enter source code, logs, or plaintext preferences.
  */
 object AgentCredentialStore {
     private const val PREFS = "yaahlan_agent_secure"
     private const val VALUE = "encrypted_bearer"
+    private const val DEVICE_ID = "device_id"
     private const val KEY_ALIAS = "ibnalarab_yaahlan_agent_v1"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
@@ -32,11 +41,72 @@ object AgentCredentialStore {
         val packed = cipher.iv + encrypted
         val encoded = Base64.encodeToString(packed, Base64.NO_WRAP)
         context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-            .edit().putString(VALUE, encoded).apply()
+            .edit().putString(VALUE, encoded).commit()
+    }
+
+    @Synchronized
+    fun saveSession(context: android.content.Context, session: AgentTokenSession) {
+        require(session.accessToken.length >= 32 && session.refreshToken.length >= 48)
+        require(session.deviceId.matches(Regex("^[0-9a-fA-F-]{36}$")))
+        save(context, JSONObject()
+            .put("accessToken", session.accessToken)
+            .put("refreshToken", session.refreshToken)
+            .put("deviceId", session.deviceId)
+            .put("accessTokenExpiresAt", session.accessTokenExpiresAt)
+            .toString())
     }
 
     @Synchronized
     fun load(context: android.content.Context): String? {
+        val raw = decryptStoredValue(context) ?: return null
+        return try {
+            JSONObject(raw).optString("accessToken").takeIf { it.length >= 32 }
+        } catch (_: Exception) {
+            raw.takeIf { it.length >= 32 }
+        }
+    }
+
+    @Synchronized
+    fun loadSession(context: android.content.Context): AgentTokenSession? {
+        val raw = decryptStoredValue(context) ?: return null
+        return try {
+            val json = JSONObject(raw)
+            val access = json.optString("accessToken")
+            val refresh = json.optString("refreshToken")
+            val device = json.optString("deviceId")
+            val expires = json.optLong("accessTokenExpiresAt", 0L)
+            if (access.length < 32 || refresh.length < 48 ||
+                !device.matches(Regex("^[0-9a-fA-F-]{36}$")) || expires <= 0L) null
+            else AgentTokenSession(access, refresh, device, expires)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Synchronized
+    fun getOrCreateDeviceId(context: android.content.Context): String {
+        val prefs = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        prefs.getString(DEVICE_ID, null)?.takeIf {
+            it.matches(Regex("^[0-9a-fA-F-]{36}$"))
+        }?.let { return it }
+        val generated = UUID.randomUUID().toString()
+        prefs.edit().putString(DEVICE_ID, generated).commit()
+        return generated
+    }
+
+    @Synchronized
+    fun clear(context: android.content.Context) {
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+            .edit().remove(VALUE).commit()
+        try {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                .deleteEntry(KEY_ALIAS)
+        } catch (_: Exception) {
+            // Removing the stored ciphertext is still sufficient to clear the saved session.
+        }
+    }
+
+    private fun decryptStoredValue(context: android.content.Context): String? {
         val encoded = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
             .getString(VALUE, null) ?: return null
         return try {
@@ -49,18 +119,6 @@ object AgentCredentialStore {
             String(cipher.doFinal(encrypted), Charsets.UTF_8)
         } catch (_: Exception) {
             null
-        }
-    }
-
-    @Synchronized
-    fun clear(context: android.content.Context) {
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-            .edit().remove(VALUE).commit()
-        try {
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-                .deleteEntry(KEY_ALIAS)
-        } catch (_: Exception) {
-            // Removing the stored ciphertext is still sufficient to revoke this app's saved token.
         }
     }
 
@@ -81,7 +139,6 @@ object AgentCredentialStore {
         return generator.generateKey()
     }
 }
-
 /**
  * Immutable order metadata received from the authenticated phone-agent queue.
  * State transitions and final order status remain owned by the backend.
@@ -93,6 +150,13 @@ data class PendingPhoneOrder(
     val createdAt: String?
 )
 
+data class PhoneQueueCursor(val createdAtMillis: Long, val orderId: String)
+
+data class PendingPhoneOrderPage(
+    val items: List<PendingPhoneOrder>,
+    val nextCursor: PhoneQueueCursor?
+)
+
 /**
  * Authenticated bridge for the phone-agent queue and its idempotent lifecycle:
  * acknowledge, claim, start, and report completed/rejected/uncertain outcomes.
@@ -100,15 +164,124 @@ data class PendingPhoneOrder(
  */
 object PhoneAgentApi {
     private const val BASE_URL = "https://ibnalarabstore-telegram.onrender.com"
-    private const val QUEUE_PATH = "/api/phone-agent/next"
     private const val MAX_RESPONSE_BYTES = 256 * 1024
 
-    fun readPendingOrders(token: String): List<PendingPhoneOrder> {
+    /** Exchange the manually entered bootstrap credential for a device-bound token pair. */
+    @Synchronized
+    fun exchangeBootstrapToken(bootstrapToken: String, deviceId: String, deviceName: String): AgentTokenSession {
+        require(bootstrapToken.length >= 32) { "أدخل رمز الربط الإداري الصحيح." }
+        val response = postAuthJson(
+            "/api/phone-agent/auth/exchange",
+            JSONObject().put("deviceId", deviceId).put("deviceName", deviceName.take(80)),
+            bootstrapToken
+        )
+        return parseTokenSession(response, deviceId)
+    }
+
+    fun revokeSession(context: android.content.Context): JSONObject {
+        val token = ensureFreshAccessToken(context)
+        return postAgentJson(token, "/api/phone-agent/auth/revoke", JSONObject())
+    }
+
+    @Synchronized
+    fun refreshSession(session: AgentTokenSession): AgentTokenSession {
+        val response = postAuthJson(
+            "/api/phone-agent/auth/refresh",
+            JSONObject().put("deviceId", session.deviceId).put("refreshToken", session.refreshToken),
+            null
+        )
+        return parseTokenSession(response, session.deviceId)
+    }
+
+    /** Transparently migrates the former shared token, then refreshes expiring sessions. */
+    @Synchronized
+    fun ensureFreshAccessToken(context: android.content.Context): String {
+        val current = AgentCredentialStore.loadSession(context)
+        if (current == null) {
+            val legacy = AgentCredentialStore.load(context)
+                ?: throw IllegalStateException("لا يوجد رمز اتصال محفوظ؛ اربط الجهاز أولاً.")
+            val deviceId = AgentCredentialStore.getOrCreateDeviceId(context)
+            val migrated = exchangeBootstrapToken(legacy, deviceId, "Yaahlan Android agent")
+            AgentCredentialStore.saveSession(context, migrated)
+            return migrated.accessToken
+        }
+        if (current.accessTokenExpiresAt > System.currentTimeMillis() / 1000L + 120L) {
+            return current.accessToken
+        }
+        val refreshed = refreshSession(current)
+        AgentCredentialStore.saveSession(context, refreshed)
+        return refreshed.accessToken
+    }
+
+    private fun parseTokenSession(response: JSONObject, expectedDeviceId: String): AgentTokenSession {
+        val access = response.optString("accessToken")
+        val refresh = response.optString("refreshToken")
+        val device = response.optString("deviceId")
+        val expires = response.optLong("accessTokenExpiresAt", 0L)
+        if (!response.optBoolean("ok", false) || access.length < 32 || refresh.length < 48 ||
+            device != expectedDeviceId || expires <= System.currentTimeMillis() / 1000L) {
+            throw IllegalStateException(response.optString("error").ifBlank {
+                "لم يُصدر الخادم جلسة اتصال صالحة لهذا الجهاز."
+            })
+        }
+        return AgentTokenSession(access, refresh, device, expires)
+    }
+
+    private fun postAuthJson(path: String, payload: JSONObject, bearerToken: String?): JSONObject {
+        val body = payload.toString().toByteArray(Charsets.UTF_8)
+        val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 12000
+            readTimeout = 20000
+            doOutput = true
+            setFixedLengthStreamingMode(body.size)
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Cache-Control", "no-store")
+            if (!bearerToken.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $bearerToken")
+            instanceFollowRedirects = false
+        }
+        try {
+            connection.outputStream.use { it.write(body) }
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val responseText = stream?.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 64 * 1024) throw IllegalStateException("استجابة المصادقة أكبر من الحد الآمن.")
+                    output.write(buffer, 0, count)
+                }
+                output.toString(Charsets.UTF_8.name())
+            }.orEmpty()
+            val json = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
+            if (status !in 200..299 || !json.optBoolean("ok", false)) {
+                throw IllegalStateException(json.optString("error").ifBlank {
+                    "فشلت مصادقة الجهاز (HTTP $status)."
+                })
+            }
+            return json
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+
+    private const val QUEUE_PATH = "/api/phone-agent/next"
+
+    fun readPendingOrders(token: String, cursor: PhoneQueueCursor? = null): PendingPhoneOrderPage {
         require(token.length >= 32) { "أدخل رمز اتصال صالحاً." }
-        val connection = (URL(BASE_URL + QUEUE_PATH).openConnection() as HttpURLConnection).apply {
+        val cursorQuery = cursor?.let {
+            "?afterCreatedAt=${it.createdAtMillis}&afterId=${java.net.URLEncoder.encode(it.orderId, Charsets.UTF_8.name())}"
+        }.orEmpty()
+        val connection = (URL(BASE_URL + QUEUE_PATH + cursorQuery).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12000
-            readTimeout = 12000
+            readTimeout = 20000
             setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Cache-Control", "no-store")
@@ -149,9 +322,9 @@ object PhoneAgentApi {
             val items = json.optJSONArray("items")
                 ?: throw IllegalStateException("استجابة الطابور لا تحتوي على قائمة طلبات صالحة.")
             if (items.length() > 40) {
-                throw IllegalStateException("استجابة الطابور تجاوزت عدد الطلبات المتوقع.")
+                throw IllegalStateException("استجابة الطابور تجاوزت حجم الصفحة المتوقع.")
             }
-            return buildList {
+            val parsed = buildList {
                 for (index in 0 until items.length()) {
                     val item = items.optJSONObject(index)
                         ?: throw IllegalStateException("يوجد سجل غير صالح في استجابة الطابور.")
@@ -162,7 +335,6 @@ object PhoneAgentApi {
                     val validIntegerQuantity = rawDiamonds is Number &&
                         rawDiamonds.toDouble().isFinite() &&
                         rawDiamonds.toDouble() == diamonds.toDouble()
-                    // Reject malformed rows rather than silently presenting a partial queue.
                     if (!orderId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")) ||
                         target.isBlank() || target.length > 100 ||
                         !validIntegerQuantity || diamonds !in 1000L..10_000_000L) {
@@ -176,6 +348,16 @@ object PhoneAgentApi {
                     ))
                 }
             }
+            val rawCursor = json.optJSONObject("nextCursor")
+            val nextCursor = if (rawCursor == null || rawCursor.isNull("createdAtMillis") ||
+                rawCursor.optLong("createdAtMillis", 0L) <= 0L) null else {
+                val id = rawCursor.optString("orderId")
+                if (!id.matches(Regex("^[0-9a-fA-F-]{36}$"))) {
+                    throw IllegalStateException("مؤشر صفحة الطابور غير صالح.")
+                }
+                PhoneQueueCursor(rawCursor.getLong("createdAtMillis"), id)
+            }
+            return PendingPhoneOrderPage(parsed, nextCursor)
         } finally {
             connection.disconnect()
         }
@@ -277,6 +459,19 @@ object PhoneAgentApi {
         }
         return postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/result",
             JSONObject().put("claimToken", claimToken).put("outcome", "rejected").put("detail", detail))
+    }
+
+    fun reportInsufficientMerchantBalance(
+        token: String,
+        orderId: String,
+        currentBalance: Long,
+        requiredBalance: Long
+    ): JSONObject {
+        require(orderId.matches(Regex("^[0-9a-fA-F-]{36}$")))
+        require(currentBalance >= 0L && requiredBalance in 1000L..10_000_000L && currentBalance < requiredBalance)
+        return postAgentJson(token,
+            "/api/phone-agent/orders/$orderId/merchant-balance-low",
+            JSONObject().put("currentBalance", currentBalance).put("requiredBalance", requiredBalance))
     }
 
     fun submitDiagnostics(token: String, entries: List<String>): JSONObject {

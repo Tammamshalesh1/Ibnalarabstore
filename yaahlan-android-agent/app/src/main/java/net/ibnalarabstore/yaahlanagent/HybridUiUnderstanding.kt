@@ -201,11 +201,15 @@ object AdaptiveUiRecovery {
         }
 
         val isRoom = has(listOf("الغرفة", "الروم", "room", "غرفة صوتية", "مكالمة جماعية", "المتحدثون"))
-        if (isRoom && has(listOf("هل أنت متأكد", "مغادرة الغرفة؟", "الخروج من الغرفة؟")) &&
-            hasControl(listOf("تأكيد المغادرة", "مغادرة", "خروج", "تأكيد"))
+        val roomExitConfirmLabels = listOf(
+            "تأكيد المغادرة", "تأكيد الخروج", "تأكيد إيقاف الروم", "تأكيد إنهاء الروم",
+            "مغادرة", "خروج", "تأكيد"
+        )
+        if (isRoom && has(listOf("هل أنت متأكد", "مغادرة الغرفة؟", "الخروج من الغرفة؟", "إيقاف الروم؟")) &&
+            hasControl(roomExitConfirmLabels)
         ) {
-            return UiRecoveryDecision(UiRecoveryAction.CONFIRM_ROOM_EXIT, exactControl(listOf("تأكيد المغادرة", "مغادرة", "خروج", "تأكيد")) ?: "مغادرة",
-                "ظهرت نافذة تأكيد مرتبطة صراحة بمغادرة الغرفة.")
+            return UiRecoveryDecision(UiRecoveryAction.CONFIRM_ROOM_EXIT, exactControl(roomExitConfirmLabels).orEmpty(),
+                "ظهرت نافذة تأكيد خروج مرتبطة صراحة بالروم، وزر التأكيد ظاهر في الشاشة الحالية.")
         }
         if (isRoom && hasControl(listOf("تصغير", "تصغير الغرفة", "طي الغرفة", "إخفاء الغرفة"))) {
             return UiRecoveryDecision(UiRecoveryAction.MINIMIZE_ROOM, exactControl(listOf("تصغير", "تصغير الغرفة", "طي الغرفة", "إخفاء الغرفة")) ?: "تصغير",

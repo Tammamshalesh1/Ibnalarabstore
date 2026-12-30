@@ -99,7 +99,8 @@ object VideoLearningArchive {
             ).toString()
         } catch (_: Exception) { "Yaahlan" }
         val acceptedLabels = listOf(appLabel, "Yaahlan", "ياهلان", "ياهلا", "يا أهلان")
-        var current = try { event.source } catch (_: Exception) { null } ?: return
+        var current: android.view.accessibility.AccessibilityNodeInfo? =
+            try { event.source } catch (_: Exception) { null } ?: return
         var labelMatched = false
         var clickableNode: android.view.accessibility.AccessibilityNodeInfo? = null
         try {

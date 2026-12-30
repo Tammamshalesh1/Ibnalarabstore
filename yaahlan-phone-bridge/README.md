@@ -39,7 +39,7 @@ Never commit `.env`, pairing tokens, screenshots, or device dumps.
 ## Local start
 
 ```powershell
-npm ci
+npm install
 npm run check
 npm start
 ```

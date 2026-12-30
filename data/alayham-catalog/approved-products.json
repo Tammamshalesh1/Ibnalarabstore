@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-30T23:33:06.281Z",
+  "updatedAt": "2026-12-30T23:37:06.778Z",
   "products": [
     {
       "id": "5421",
@@ -2279,7 +2279,7 @@
       },
       "storeCategory": "برامج الدردشة",
       "pricePending": false,
-      "supplierAvailable": false
+      "supplierAvailable": true
     },
     {
       "id": "5681",
@@ -7368,7 +7368,7 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "FREE FIRE TR",
-      "supplierAvailable": false
+      "supplierAvailable": true
     },
     {
       "id": "6450",
@@ -7438,7 +7438,7 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "FREE FIRE TR",
-      "supplierAvailable": false
+      "supplierAvailable": true
     },
     {
       "id": "4587",
@@ -8672,7 +8672,7 @@
       "customerPrice": 451.0656072199999,
       "profitPercent": 0,
       "pricePending": false,
-      "supplierAvailable": false
+      "supplierAvailable": true
     },
     {
       "id": "4777",

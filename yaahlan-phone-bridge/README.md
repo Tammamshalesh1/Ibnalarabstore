@@ -30,7 +30,7 @@ Copy `.env.example` to `.env` and set:
 
 - `YAH_PHONE_RELAY_WSS`: relay URL beginning with `wss://`.
 - `YAH_PHONE_DEVICE_ID`: UUID assigned during pairing.
-- `YAH_PHONE_PAIRING_TOKEN`: random one-time/rotatable device secret (32+ characters).
+- `YAH_PHONE_DEVICE_TOKEN`: random one-time/rotatable device secret (32+ characters).
 - `YAH_PHONE_ADB_PATH`: optional absolute path to `adb.exe`.
 - `YAH_PHONE_ADB_SERIAL`: optional exact USB device serial; required if more than one device is attached.
 

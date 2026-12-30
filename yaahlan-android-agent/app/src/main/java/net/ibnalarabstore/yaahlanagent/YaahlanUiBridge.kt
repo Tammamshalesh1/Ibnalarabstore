@@ -14,7 +14,8 @@ data class AgentUiSnapshot(
     val fields: List<String>,
     val merchantBalance: Long?,
     val isTransferScreen: Boolean,
-    val elements: List<AgentUiElement> = emptyList()
+    val elements: List<AgentUiElement> = emptyList(),
+    val historyGroups: List<List<String>> = emptyList()
 )
 
 data class AgentUiElement(
@@ -40,6 +41,7 @@ object YaahlanUiBridge {
         val texts = mutableListOf<String>()
         val fields = mutableListOf<String>()
         val elements = mutableListOf<AgentUiElement>()
+        val historyGroups = mutableListOf<List<String>>()
         val packageName = root.packageName?.toString()
         // The order coordinator may inspect before confirming which app is foreground.
         // Never read another package's window here; launcher observation has its own
@@ -48,7 +50,12 @@ object YaahlanUiBridge {
             root.recycle()
             return AgentUiSnapshot(packageName, emptyList(), emptyList(), null, false)
         }
-        try { collect(root, texts, fields, elements, 0) } finally { root.recycle() }
+        val screenWidth = service.resources.displayMetrics.widthPixels
+        val screenHeight = service.resources.displayMetrics.heightPixels
+        try {
+            collect(root, texts, fields, elements, historyGroups, 0,
+                screenWidth, screenHeight, intArrayOf(0))
+        } finally { root.recycle() }
         val balance = parseBalance(elements)
         val normalizedTexts = texts.map(::normalizeArabicLabel)
         // Detect the transfer form from its essential structure only.
@@ -60,7 +67,7 @@ object YaahlanUiBridge {
             normalizedTexts.any { it.contains("عددالماسات") } &&
             normalizedTexts.any { it == "تحويل" || it.startsWith("تحويل") } &&
             fields.size == 2
-        return AgentUiSnapshot(packageName, texts, fields, balance, ready, elements)
+        return AgentUiSnapshot(packageName, texts, fields, balance, ready, elements, historyGroups)
     }
 
     fun matchesLabel(candidate: String, label: String): Boolean =
@@ -104,29 +111,68 @@ object YaahlanUiBridge {
     fun back(service: YaahlanAccessibilityService): Boolean =
         service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
 
-    private fun collect(node: AccessibilityNodeInfo, texts: MutableList<String>,
-                        fields: MutableList<String>, elements: MutableList<AgentUiElement>, depth: Int) {
-        if (depth > MAX_DEPTH || texts.size > MAX_NODES) return
+    private fun collect(
+        node: AccessibilityNodeInfo,
+        texts: MutableList<String>,
+        fields: MutableList<String>,
+        elements: MutableList<AgentUiElement>,
+        historyGroups: MutableList<List<String>>,
+        depth: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+        visitedNodes: IntArray
+    ): List<String> {
+        if (depth > MAX_DEPTH || visitedNodes[0]++ >= MAX_NODES) return emptyList()
         val text = node.text?.toString()?.trim().orEmpty()
         val hint = if (android.os.Build.VERSION.SDK_INT >= 26)
             node.hintText?.toString()?.trim().orEmpty() else ""
         val description = listOf(node.contentDescription?.toString()?.trim().orEmpty(), hint)
             .filter { it.isNotEmpty() }.joinToString(" ")
-        if (text.isNotEmpty()) texts.add(text)
-        if (description.isNotEmpty() && description != text) texts.add(description)
+        val ownTexts = listOf(text, description).filter { it.isNotEmpty() }.distinct()
+        texts.addAll(ownTexts)
         if (node.className?.toString() == "android.widget.EditText") fields.add(text)
+
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
         if (elements.size < 160 && node.isVisibleToUser &&
             (text.isNotEmpty() || description.isNotEmpty() || node.isClickable)) {
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
-            elements.add(AgentUiElement(text.take(100), description.take(100),
-                node.className?.toString()?.take(100).orEmpty(), node.isClickable, node.isEnabled,
-                bounds.left, bounds.top, bounds.right, bounds.bottom))
+            elements.add(AgentUiElement(
+                text.take(100), description.take(100),
+                node.className?.toString()?.take(100).orEmpty(),
+                node.isClickable, node.isEnabled,
+                bounds.left, bounds.top, bounds.right, bounds.bottom
+            ))
         }
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            try { collect(child, texts, fields, elements, depth + 1) } finally { child.recycle() }
+
+        val subtreeTexts = (if (node.isVisibleToUser) ownTexts else emptyList()).toMutableList()
+        val nestedCandidateCount = historyGroups.size
+        for (index in 0 until node.childCount) {
+            if (visitedNodes[0] >= MAX_NODES) break
+            val child = node.getChild(index) ?: continue
+            try {
+                subtreeTexts.addAll(collect(
+                    child, texts, fields, elements, historyGroups, depth + 1,
+                    screenWidth, screenHeight, visitedNodes
+                ))
+            } finally {
+                child.recycle()
+            }
         }
+
+        val className = node.className?.toString().orEmpty()
+        if (node.isVisibleToUser && node.childCount > 0 && subtreeTexts.size >= 2 &&
+            HistoryEvidenceMatcher.shouldCaptureRowContainer(
+                HistoryEvidenceMatcher.isCandidateRowContainer(
+                    className, bounds.left, bounds.top, bounds.right, bounds.bottom,
+                    screenWidth, screenHeight
+                ),
+                historyGroups.size - nestedCandidateCount
+            )
+        ) {
+            // Keep the smallest matching row container; never combine sibling rows.
+            historyGroups.add(subtreeTexts.distinct())
+        }
+        return subtreeTexts
     }
 
     private fun clickNode(node: AccessibilityNodeInfo, label: String, depth: Int): Boolean {

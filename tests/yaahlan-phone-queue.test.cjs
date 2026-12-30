@@ -168,6 +168,21 @@ test("read route keeps the existing lease rules for claimed queue entries", asyn
   assert.deepEqual(response.body.items.map(item => item.orderId), ["expired"]);
 });
 
+test("read route skips temporarily deferred low-balance orders without starving later work", async () => {
+  const now = Date.now();
+  const deferred = queueDoc("deferred", "queued", {
+    nextAttemptAt: { toMillis: () => now + 60000 }
+  });
+  const available = queueDoc("available", "queued");
+  const orders = {
+    deferred: { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID },
+    available: { status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID }
+  };
+  const response = await callReadRoute(makeApp(fakeDb([deferred, available], orders)));
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.body.items.map(item => item.orderId), ["available"]);
+});
+
 test("read route scans past stale rows so they do not hide later valid work", async () => {
   const staleDocs = Array.from({ length: 40 }, (_, index) => queueDoc("stale-" + index));
   const validDoc = queueDoc("valid-after-stale");

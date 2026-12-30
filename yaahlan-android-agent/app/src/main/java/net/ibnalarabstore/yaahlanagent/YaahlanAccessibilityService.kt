@@ -580,16 +580,28 @@ class YaahlanAccessibilityService : AccessibilityService() {
         } catch (_: Exception) { "Yaahlan" }
         val queries = listOf(appLabel, "Yaahlan", "yaahlan", "YAAHLAN", "ياهلان", "ياهلا", "يا أهلان")
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
+            .addCategory(android.content.Intent.CATEGORY_HOME)
+        val homePackage = try {
+            packageManager.resolveActivity(homeIntent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName
+        } catch (_: Exception) { null } ?: return false
         repeat(7) { page ->
             val root = rootInActiveWindow ?: return false
             var found = false
             try {
                 if (root.packageName?.toString() == TARGET_PACKAGE) return true
+                // Swipes and icon clicks are permitted only when the active accessibility
+                // root belongs to Android's resolved home launcher.
+                if (root.packageName?.toString() != homePackage) return false
                 for (query in queries) {
                     val matches = try { root.findAccessibilityNodeInfosByText(query) }
                         catch (_: Exception) { emptyList() }
                     for (index in matches.indices) {
-                        if (clickRecentsMatchAndRecycle(matches[index])) {
+                        val candidate = matches[index]
+                        val exact = candidate.text?.toString()?.let { YaahlanUiBridge.matchesLabel(it, query) } == true ||
+                            candidate.contentDescription?.toString()?.let { YaahlanUiBridge.matchesLabel(it, query) } == true
+                        if (exact && clickRecentsMatchAndRecycle(candidate)) {
                             for (remaining in index + 1 until matches.size) {
                                 try { matches[remaining].recycle() } catch (_: Exception) { }
                             }

@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-30T12:53:02.176Z",
+  "updatedAt": "2026-12-30T13:08:02.472Z",
   "products": [
     {
       "id": "5421",
@@ -1515,10 +1515,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.05430481854522319",
+      "supplierPrice": "0.04361410966419255",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.05430481854522319,
+      "customerPrice": 0.04361410966419255,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -11424,7 +11424,7 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0047040781036",
+      "supplierPrice": "0.004625030733",
       "currency": "TRY",
       "available": true,
       "productType": "amount",
@@ -11436,7 +11436,7 @@
         "min": "500",
         "max": "500000"
       },
-      "customerPrice": 0.0047040781036,
+      "customerPrice": 0.004625030733,
       "profitPercent": 0,
       "pricePending": false
     },

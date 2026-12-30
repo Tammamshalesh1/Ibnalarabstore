@@ -585,7 +585,7 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         .where("status", "in", ["queued", "claimed"])
         .orderBy("createdAt", "asc")
         .orderBy(admin.firestore.FieldPath.documentId(), "asc")
-        .limit(40);
+        .limit(41);
       if (hasAfterCreatedAt) {
         query = query.startAfter(
           admin.firestore.Timestamp.fromMillis(afterCreatedAt),
@@ -599,11 +599,12 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       const items = [];
       if (!snapshot.empty) {
         // The order document is authoritative; queue rows are only a delivery index.
-        const orderRefs = snapshot.docs.map(doc => db.collection("orders").doc(doc.id));
+        const pageDocs = snapshot.docs.slice(0, 40);
+        const orderRefs = pageDocs.map(doc => db.collection("orders").doc(doc.id));
         const orderSnapshots = await db.getAll(...orderRefs);
 
-        for (let index = 0; index < snapshot.docs.length; index++) {
-          const doc = snapshot.docs[index];
+        for (let index = 0; index < pageDocs.length; index++) {
+          const doc = pageDocs[index];
           const item = doc.data();
           const orderSnapshot = orderSnapshots[index];
           const order = orderSnapshot?.exists ? orderSnapshot.data() : null;
@@ -627,8 +628,8 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       }
 
       let nextCursor = null;
-      if (snapshot.size === 40) {
-        const last = snapshot.docs[snapshot.docs.length - 1];
+      if (snapshot.size > 40) {
+        const last = snapshot.docs[39];
         const createdAtMillis = last.data().createdAt?.toMillis?.() ||
           (last.data().createdAt?.toDate?.() ? last.data().createdAt.toDate().getTime() : 0);
         if (!Number.isSafeInteger(createdAtMillis) || createdAtMillis <= 0) {

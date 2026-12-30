@@ -63,36 +63,36 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 - [ ] Configure a private, owner-only APK delivery channel (do not publish signed APK/AAB as artifacts while the repository/project is public), then install the signed APK on Redmi Note 8 and verify update/signature continuity and local learning data preservation.
 - [ ] No real purchase or top-up during CI or device validation.
 
-**Current status:** CircleCI configuration and signing adapter are committed to the candidate branch; no CircleCI project has been connected and no pipeline/build has run yet. All runtime results remain NOT RUN until supported by CircleCI evidence.
+**Current status:** CircleCI checks have been observed on earlier candidate commits. The launcher-learning changes are awaiting a fresh unit-test/lint result. The production-signed candidate build is available only behind the CircleCI approval job and uploads to a branch-specific private Dropbox folder; it does not overwrite the production release. No signed build or phone installation has run yet.
 
 
 ## Android Launcher and App Drawer — mandatory coverage
 
 | Scenario | Required result | Status |
 |---|---|---|
-| Resolve the active Home/Launcher package | Use Android's resolved HOME activity; never assume a launcher package name | NOT RUN |
-| Read the Android home screen | Read only the resolved launcher accessibility tree during an explicit training session; record safe labels, node classes, bounds and page signature | NOT RUN |
-| Home-screen horizontal navigation | Observe a real page transition and its before/after signatures; no guessed swipe direction or stale coordinate replay | NOT RUN |
-| Open the App Drawer | Learn only from an observed, attributable action and verified resulting drawer state; OCR-only video frames cannot invent the gesture | NOT RUN |
-| Navigate App Drawer pages | Match current launcher package, source state, action type and resulting state before reusing a learned scroll/gesture | NOT RUN |
-| Locate Yaahlan in launcher or drawer | Resolve installed app label/package; locate an exact current clickable node; do not assume dock position or icon coordinates | NOT RUN |
-| Launch Yaahlan | After click, verify foreground package is exactly com.immomo.biz.yaahlan | NOT RUN |
-| Launcher screen recording | During explicit MediaProjection consent, pair video scene observations with contemporaneous Accessibility events; discard unpaired actions | NOT RUN |
-| Imported video without event trace | Store scene/OCR observations only; never infer executable clicks or swipes from frame order alone | NOT RUN |
-| Launcher/app privacy boundary | Outside Yaahlan, inspect only the resolved Home/Launcher package; never traverse unrelated app content | NOT RUN |
-| Changed launcher layout or ambiguous result | Reject the learned action and re-observe; no blind coordinate fallback | NOT RUN |
+| Resolve the active Home/Launcher package | Use Android's resolved HOME activity; never assume a launcher package name | CODE ADDED — CI/device pending |
+| Read the Android home screen | During explicit recording only, fingerprint the resolved launcher structure; hash clickable labels and do not persist raw app names | CODE ADDED — CI/device pending |
+| Home-screen horizontal navigation | Learn only from real Accessibility scroll events with a changed before/after layout; imported video frames alone cannot invent a swipe | PARTIAL — device event verification pending |
+| Open the App Drawer | Reuse a learned launcher scroll transition only after two independent recordings and exact source/container matching; gesture availability depends on launcher Accessibility events | PARTIAL — device verification pending |
+| Navigate App Drawer pages | Record verified scroll direction, source/result fingerprints and scroll-container bounds; replay only on the matching live container | CODE ADDED — CI/device pending |
+| Locate Yaahlan in launcher or drawer | Search the resolved launcher tree for the installed Yaahlan label and click only an exact visible enabled node | EXISTING CODE — device pending |
+| Launch Yaahlan | Verify foreground package is exactly com.immomo.biz.yaahlan after launch | EXISTING CODE — device pending |
+| Launcher screen recording | During explicit MediaProjection consent, correlate actual launcher scroll events with before/after structural fingerprints | CODE ADDED — CI/device pending |
+| Imported video without event trace | Store scene/OCR observations only; never infer executable clicks or swipes from frame order alone | EXISTING RULE — not device tested |
+| Launcher/app privacy boundary | Outside Yaahlan, inspect only the resolved Home/Launcher package during explicit recording; persist hashes/structure, not raw labels or unrelated app content | CODE ADDED — privacy review pending |
+| Changed launcher layout or ambiguous result | Reject the learned action; require two independent recordings and matching live container class/bounds | CODE ADDED — CI/device pending |
 | End-to-end reuse after restart | Persist, reload and verify a learned launcher navigation skill using test doubles and then a real device | NOT RUN |
 
 ## Integrated intelligence loop — mandatory regression gate
 
 | Stage | Required integration evidence | Status |
 |---|---|---|
-| Perception | Accessibility and local OCR produce a time-bound snapshot with package identity and layout fingerprint | NOT RUN |
-| Context | Screen understanding consumes the same snapshot and distinguishes Yaahlan, Launcher, App Drawer and unknown screens | NOT RUN |
-| Learning | Video observations and live interaction events are correlated by recording session, source state, action and result | NOT RUN |
-| Memory | Skills persist source package, source signature, action type, target identity, expected result and verification counters | NOT RUN |
-| Policy | Only independently verified, non-conflicting skills matching the current state are eligible | NOT RUN |
-| Execution | The executor performs the correct action type on the current matching node/container, on the main thread | NOT RUN |
-| Verification | A fresh post-action snapshot proves the expected result; dispatch acceptance alone is not success | NOT RUN |
-| Feedback | Success/failure counters update without overwriting unrelated valid learning records | NOT RUN |
-| Safety | Unknown screens, package mismatch, sensitive UI, stale state and uncertain outcomes stop without extra clicks | NOT RUN |
+| Perception | Yaahlan Accessibility/OCR plus explicit-session launcher structural fingerprint, package identity and timestamp | CODE ADDED — CI pending |
+| Context | Yaahlan understanding remains package-scoped; launcher App Drawer collections are distinguished structurally before scrolling | CODE ADDED — device pending |
+| Learning | Actual launcher scroll events are paired with changed source/result fingerprints; video-only scenes do not synthesize actions | CODE ADDED — CI/device pending |
+| Memory | Existing LocalSkillMemory stores launcher package, action type, scrollable class/bounds, source/result and counters | CODE ADDED — CI pending |
+| Policy | Two independent recordings, exact package/state/result and repeatable container bounds are required | CODE ADDED — CI pending |
+| Execution | Replays Accessibility scroll actions only on a matching current container; generic scroll fallback is limited to recognized app-drawer collections | CODE ADDED — device pending |
+| Verification | A fresh launcher fingerprint must equal the recorded result layout before success is counted | CODE ADDED — CI/device pending |
+| Feedback | Success/failure counters update in the existing skill memory | CODE ADDED — CI pending |
+| Safety | Unknown packages, stale state, missing container, changed layout and unverified results stop or use the existing home-page fallback without blind replay | CODE ADDED — review pending |

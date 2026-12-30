@@ -170,7 +170,20 @@ object AdaptiveUiRecovery {
             }
         }
         val hasControl = { labels: List<String> -> exactControl(labels) != null }
-        val dangerous = has(listOf("شراء", "دفع", "تحويل", "إرسال", "تأكيد التحويل", "كلمة المرور", "رمز التحقق"))
+        // Any financial, credential, or identity context is a hard stop for
+        // automatic recovery. Do this before ad/room/overlay handling so a dialog
+        // containing a payment prompt can never be dismissed as an ordinary popup.
+        val financialOrSensitive = has(listOf(
+            "شراء", "دفع", "تحويل", "إرسال", "تأكيد التحويل", "تأكيد الدفع",
+            "كلمة المرور", "رمز التحقق", "معرّف المستخدم", "عدد الماسات",
+            "رصيد", "الماس"
+        ))
+        if (financialOrSensitive) {
+            return UiRecoveryDecision(
+                UiRecoveryAction.BLOCKED,
+                reason = "ظهرت مؤشرات مالية أو بيانات حساسة؛ تم إيقاف التعافي التلقائي دون إغلاق أو ضغط أي عنصر."
+            )
+        }
 
         val isAd = has(listOf("إعلان", "إعلان ممول", "ad", "sponsored"))
         if (isAd && hasControl(listOf("تخطي", "تخطي الإعلان", "Skip"))) {

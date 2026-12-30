@@ -10,6 +10,8 @@ object SelfLearningMemory {
     private const val PREFS = "yaahlan_self_learning_memory"
     private const val KEY_STATES = "states"
     private const val KEY_RECOVERIES = "recoveries"
+    private const val KEY_VIDEO_TRANSITIONS = "video_transitions"
+    private const val KEY_LAST_VIDEO_SCENE = "last_video_scene"
     private const val MAX_STATES = 120
     private const val MAX_RECOVERIES = 80
     private const val TARGET_PACKAGE = "com.immomo.biz.yaahlan"
@@ -22,7 +24,7 @@ object SelfLearningMemory {
         "رصيد حساب التاجر", "الحصول على الاسم المستعار", "إلغاء", "موافق")
 
     @Synchronized
-    fun observe(context: Context, screen: String, markers: List<String>) {
+    fun observe(context: Context, screen: String, markers: List<String>, source: String = "live") {
         val safeScreen = screen.takeIf { it in allowedScreens } ?: "unknown"
         val safeMarkers = markers.filter { it in allowedMarkers }.distinct().sorted().take(24)
         if (safeMarkers.isEmpty() && safeScreen == "unknown") return
@@ -41,11 +43,50 @@ object SelfLearningMemory {
         }
         record.put("observations", record.optInt("observations") + 1)
         record.put("lastSeenAt", now)
+        if (source == "video") record.put("videoObservations", record.optInt("videoObservations") + 1)
+        else record.put("liveObservations", record.optInt("liveObservations") + 1)
         if (found == null) {
             states.put(record)
             while (states.length() > MAX_STATES) states.remove(0)
         }
         prefs.edit().putString(KEY_STATES, states.toString()).apply()
+    }
+
+
+    /** Import video frames into screen-state memory and preserve their observed order. */
+    @Synchronized
+    fun observeVideoScene(context: Context, labels: List<String>) {
+        val normalized = labels.map { normalize(it) }
+        fun containsAny(vararg values: String) = values.any { wanted ->
+            normalized.any { it.contains(normalize(wanted)) }
+        }
+        val screen = when {
+            containsAny("إعلان", "إعلان ممول") -> "ad"
+            containsAny("الغرفة", "الروم", "room", "غرفة صوتية", "المتحدثون") -> "room"
+            containsAny("معرّف التحويل", "عدد الماسات", "تحويل") -> "transfer"
+            containsAny("المحفظة", "محفظتي") -> "wallet"
+            containsAny("المساعد") -> "assistant"
+            containsAny("أنا", "الملف الشخصي") -> "profile"
+            containsAny("الألعاب", "ألعاب") -> "games"
+            containsAny("الرسائل", "الدردشات", "المحادثات") -> "messages"
+            else -> "unknown"
+        }
+        val safeMarkers = labels.filter { it in allowedMarkers }.distinct().sorted()
+        if (safeMarkers.isEmpty() && screen == "unknown") return
+        observe(context, screen, safeMarkers, source = "video")
+        val stateSignature = signature(screen, safeMarkers)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val previous = prefs.getString(KEY_LAST_VIDEO_SCENE, null)
+        if (!previous.isNullOrBlank() && previous != stateSignature) {
+            val transitions = readArray(prefs.getString(KEY_VIDEO_TRANSITIONS, "[]"))
+            transitions.put(JSONObject().put("from", previous).put("to", stateSignature)
+                .put("at", System.currentTimeMillis()))
+            while (transitions.length() > 240) transitions.remove(0)
+            prefs.edit().putString(KEY_VIDEO_TRANSITIONS, transitions.toString())
+                .putString(KEY_LAST_VIDEO_SCENE, stateSignature).apply()
+        } else if (previous.isNullOrBlank()) {
+            prefs.edit().putString(KEY_LAST_VIDEO_SCENE, stateSignature).apply()
+        }
     }
 
     @Synchronized
@@ -82,17 +123,23 @@ object SelfLearningMemory {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val states = readArray(prefs.getString(KEY_STATES, "[]"))
         val recoveries = readArray(prefs.getString(KEY_RECOVERIES, "[]"))
+        val videoTransitions = readArray(prefs.getString(KEY_VIDEO_TRANSITIONS, "[]"))
         var observations = 0
         for (index in 0 until states.length()) observations += states.optJSONObject(index)?.optInt("observations", 0) ?: 0
         val actions = (0 until recoveries.length()).mapNotNull { recoveries.optJSONObject(it) }
         val success = actions.sumOf { it.optInt("successes", 0) }
         val failure = actions.sumOf { it.optInt("failures", 0) }
         val foreground = if (prefs.getBoolean("yaahlan_foreground", false)) "ياهلا في المقدمة" else "ياهلا ليس في المقدمة حالياً"
-        return "ذاكرة التعلّم الذاتي: ${states.length()} حالة واجهة محفوظة، ${observations} ملاحظة، ${success} استعادة ناجحة، ${failure} إخفاقات؛ ${foreground}. الملاحظات تحدد الحالة فقط ولا تمنح إذناً لتنفيذ إجراء مالي."
+        return "ذاكرة التعلّم الذاتي: ${states.length()} حالة واجهة محفوظة، ${observations} ملاحظة، ${videoTransitions.length()} انتقالات مستخرجة من الفيديو، ${success} استعادة ناجحة، ${failure} إخفاقات؛ ${foreground}. الملاحظات تحدد الحالة فقط ولا تمنح إذناً لتنفيذ إجراء مالي."
     }
 
     private fun readArray(raw: String?): JSONArray =
         try { JSONArray(raw ?: "[]") } catch (_: Exception) { JSONArray() }
+
+    private fun normalize(value: String): String = value
+        .lowercase().replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
+        .replace("ـ", "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+        .replace(Regex("\\s+"), "")
 
     private fun signature(screen: String, markers: List<String>): String {
         val bytes = MessageDigest.getInstance("SHA-256")

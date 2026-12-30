@@ -27,7 +27,6 @@ class PhoneQueueMonitorService : Service() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private var pollInFlight = false
     private var cpuWakeLock: PowerManager.WakeLock? = null
-    private var previousOrderIds: Set<String>? = null
     private val diagnosticsLock = Any()
     @Volatile private var diagnosticsUploadInFlight = false
 
@@ -103,32 +102,63 @@ class PhoneQueueMonitorService : Service() {
         ioExecutor.execute {
             try {
                 val token = PhoneAgentApi.ensureFreshAccessToken(this)
-                val orders = PhoneAgentApi.readPendingOrders(token)
                 mainHandler.post { flushDiagnostics() }
-                val previous = previousOrderIds
-                val newlyReceived = if (previous == null) orders else orders.filterNot { it.orderId in previous }
-                // Persist an idempotent server acknowledgement before notifying or
-                // allowing the coordinator to begin its existing work.
-                newlyReceived.forEach { PhoneAgentApi.acknowledgeOrder(token, it.orderId) }
-                val ids = orders.map { it.orderId }.toSet()
-                val newCount = newlyReceived.size
-                previousOrderIds = ids
-                if (newCount > 0) showQueueAlert(newCount, previous == null)
-                val execution = orders.firstOrNull()?.let { order ->
-                    mainHandler.post { recordStage("بدأ فحص طلب من الطابور") }
-                    PhoneOrderExecutionCoordinator.execute(token, order) { progress ->
-                        mainHandler.post { recordStage(progress) }
+                var cursor: PhoneQueueCursor? = null
+                var processedCount = 0
+                var newlyReceivedCount = 0
+                var waitingCount = 0
+                var failedCount = 0
+                var pageNumber = 0
+
+                // Drain every server page in chronological order. A low-balance or
+                // otherwise waiting order is isolated; it never blocks later orders.
+                do {
+                    val page = PhoneAgentApi.readPendingOrders(token, cursor)
+                    pageNumber += 1
+                    for (order in page.items) {
+                        try {
+                            val receipt = PhoneAgentApi.acknowledgeOrder(token, order.orderId)
+                            if (!receipt.optBoolean("alreadyReceived", false)) newlyReceivedCount += 1
+                            val execution = PhoneOrderExecutionCoordinator.execute(token, order) { progress ->
+                                // Keep useful progress without flooding the main thread
+                                // or the diagnostics queue during large backlogs.
+                                if (progress.contains("خطأ", true) ||
+                                    progress.contains("تعذر", true) ||
+                                    progress.contains("رصيد", true)) {
+                                    mainHandler.post { recordStage("طلب ${order.orderId}: $progress") }
+                                }
+                            }
+                            processedCount += 1
+                            if (execution.state == "waiting" || execution.state == "blocked" ||
+                                execution.state == "uncertain") {
+                                waitingCount += 1
+                                mainHandler.post {
+                                    recordStage("توقف الطلب ${order.orderId} دون تعطيل بقية الطابور: ${execution.message}")
+                                }
+                            } else {
+                                mainHandler.post {
+                                    recordStage("اكتملت دورة الطلب ${order.orderId}: ${execution.message}")
+                                }
+                            }
+                        } catch (orderError: Exception) {
+                            failedCount += 1
+                            mainHandler.post {
+                                recordStage("تعذر إكمال دورة الطلب ${order.orderId}: ${orderError.message ?: orderError.javaClass.simpleName}")
+                            }
+                            // Continue with the next chronological order. The failed
+                            // order remains server-visible for a safe retry next poll.
+                        }
                     }
+                    cursor = page.nextCursor
+                } while (cursor != null)
+
+                if (newlyReceivedCount > 0) {
+                    showQueueAlert(newlyReceivedCount, false)
                 }
                 mainHandler.post {
                     pollInFlight = false
                     val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-                    if (execution != null) recordStage("انتهى الفحص: ${execution.message}")
-                    lastStatus = if (execution == null) {
-                        "المراقبة نشطة — آخر فحص $time — لا توجد طلبات منتظرة."
-                    } else {
-                        "المراقبة نشطة — آخر فحص $time — المتبقية بالطابور: ${orders.size} — سجل المراحل يُرسل إلى الخادم."
-                    }
+                    lastStatus = "المراقبة نشطة — آخر تفريغ $time — عولج $processedCount طلباً، معلّق $waitingCount، تعذر $failedCount — صفحات $pageNumber."
                     updateForegroundNotification(lastStatus)
                     scheduleNextPoll()
                 }

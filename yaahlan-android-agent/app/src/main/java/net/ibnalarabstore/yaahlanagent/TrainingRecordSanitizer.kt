@@ -9,7 +9,7 @@ internal object TrainingRecordSanitizer {
     private val labels = setOf(
         "أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات",
         "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء",
-        "موافق", "التالي"
+        "موافق", "التالي", "شحن", "تفاصيل الماسات", "إغلاق"
     )
 
     fun safeActionLabel(raw: String): String? {

@@ -42,15 +42,16 @@ async function adb(args, encoding = "utf8", maxBuffer = 1024 * 1024) {
 }
 
 async function selectedDevice() {
-  const { stdout: output } = await execFileAsync(ADB, ["devices"], { encoding: "utf8", timeout: 12000, windowsHide: true });
+  assertRunning();
+  const { stdout: output } = await execFileAsync(ADB, ["devices", "-l"], { encoding: "utf8", timeout: 12000, windowsHide: true });
   const connected = output.split(/\r?\n/).slice(1)
-    .filter(line => /\tdevice$/.test(line.trim()))
+    .filter(line => /\tdevice\s/.test(line) && /\busb:/.test(line))
     .map(line => line.split("\t")[0].trim());
   if (SERIAL) {
-    if (!connected.includes(SERIAL)) throw new Error("Configured USB device is not in ADB device state.");
+    if (!connected.includes(SERIAL)) throw new Error("Configured USB device is not in ADB USB device state.");
     return SERIAL;
   }
-  if (connected.length !== 1) throw new Error("Exactly one authorized ADB device is required; configure the exact serial when multiple devices exist.");
+  if (connected.length !== 1) throw new Error("Exactly one authorized USB ADB device is required; configure its exact serial if multiple devices are attached.");
   return connected[0];
 }
 

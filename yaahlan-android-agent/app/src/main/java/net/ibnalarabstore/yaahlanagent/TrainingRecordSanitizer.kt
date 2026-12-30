@@ -22,6 +22,17 @@ internal object TrainingRecordSanitizer {
             else labels.firstOrNull { ArabicUiText.normalize(it) == normalized }
     }
 
+    private val launcherDrawerLabels = setOf(
+        "التطبيقات", "كل التطبيقات", "قائمة التطبيقات",
+        "Apps", "All apps", "App drawer"
+    )
+
+    fun safeLauncherDrawerLabel(raw: String): String? {
+        val normalized = ArabicUiText.normalize(raw)
+        if (normalized.isBlank()) return null
+        return launcherDrawerLabels.firstOrNull { ArabicUiText.normalize(it) == normalized }
+    }
+
     fun safeDescription(raw: String, acceptedLabel: String): String {
         return if (ArabicUiText.normalize(raw) == ArabicUiText.normalize(acceptedLabel)) acceptedLabel else ""
     }

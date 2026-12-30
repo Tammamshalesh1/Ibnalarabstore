@@ -35,14 +35,15 @@ object AdaptiveUiRecovery {
         val text = snapshot.texts.map(::normalize)
         val has = { varargTerms: List<String> -> varargTerms.any { term -> text.any { it.contains(normalize(term)) } } }
         val clickable = snapshot.elements.filter { it.clickable && it.enabled && it.right > it.left && it.bottom > it.top }
-        val hasControl = { labels: List<String> ->
-            clickable.any { element ->
-                labels.any { label ->
+        val exactControl = { labels: List<String> ->
+            labels.firstOrNull { label ->
+                clickable.any { element ->
                     normalize(element.text) == normalize(label) ||
                         normalize(element.description) == normalize(label)
                 }
             }
         }
+        val hasControl = { labels: List<String> -> exactControl(labels) != null }
         val dangerous = has(listOf("شراء", "دفع", "تحويل", "إرسال", "تأكيد التحويل", "كلمة المرور", "رمز التحقق"))
 
         val isAd = has(listOf("إعلان", "إعلان ممول", "ad", "sponsored"))
@@ -50,7 +51,7 @@ object AdaptiveUiRecovery {
             return UiRecoveryDecision(UiRecoveryAction.SKIP_AD, "تخطي", "إعلان ظاهر مع زر تخطي مطابق.")
         }
         if (isAd && hasControl(listOf("إغلاق الإعلان", "إغلاق", "Close"))) {
-            return UiRecoveryDecision(UiRecoveryAction.CLOSE_AD, "إغلاق الإعلان", "إعلان ظاهر مع زر إغلاق مطابق.")
+            return UiRecoveryDecision(UiRecoveryAction.CLOSE_AD, exactControl(listOf("إغلاق الإعلان", "إغلاق", "Close")) ?: "إغلاق", "إعلان ظاهر مع زر إغلاق مطابق.")
         }
         if (isAd) {
             return UiRecoveryDecision(UiRecoveryAction.BLOCKED, reason = "إعلان ظاهر لكن لا يوجد زر إغلاق موثوق.")
@@ -60,15 +61,15 @@ object AdaptiveUiRecovery {
         if (isRoom && has(listOf("هل أنت متأكد", "مغادرة الغرفة؟", "الخروج من الغرفة؟")) &&
             hasControl(listOf("تأكيد المغادرة", "مغادرة", "خروج"))
         ) {
-            return UiRecoveryDecision(UiRecoveryAction.CONFIRM_ROOM_EXIT, "تأكيد المغادرة",
+            return UiRecoveryDecision(UiRecoveryAction.CONFIRM_ROOM_EXIT, exactControl(listOf("تأكيد المغادرة", "مغادرة", "خروج")) ?: "مغادرة",
                 "ظهرت نافذة تأكيد مرتبطة صراحة بمغادرة الغرفة.")
         }
         if (isRoom && hasControl(listOf("تصغير", "تصغير الغرفة", "طي الغرفة", "إخفاء الغرفة"))) {
-            return UiRecoveryDecision(UiRecoveryAction.MINIMIZE_ROOM, "تصغير",
+            return UiRecoveryDecision(UiRecoveryAction.MINIMIZE_ROOM, exactControl(listOf("تصغير", "تصغير الغرفة", "طي الغرفة", "إخفاء الغرفة")) ?: "تصغير",
                 "تم التعرف على غرفة نشطة وزر تصغير مطابق؛ يفضّل إبقاء الجلسة دون مقاطعتها.")
         }
         if (isRoom && hasControl(listOf("مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الغرفة"))) {
-            return UiRecoveryDecision(UiRecoveryAction.LEAVE_ROOM, "مغادرة الغرفة",
+            return UiRecoveryDecision(UiRecoveryAction.LEAVE_ROOM, exactControl(listOf("مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الغرفة")) ?: "مغادرة الغرفة",
                 "تم التعرف على غرفة نشطة ولا يظهر زر تصغير؛ يوجد زر مغادرة صريح.")
         }
         if (isRoom) {
@@ -76,14 +77,28 @@ object AdaptiveUiRecovery {
                 reason = "غرفة نشطة لكن لا يوجد تحكم آمن معروف للتصغير أو المغادرة.")
         }
 
-        val isSafeOverlay = has(listOf("نافذة منبثقة", "مهمة يومية", "مكافأة يومية", "إغلاق النافذة"))
+        val isSafeOverlay = has(listOf("نافذة منبثقة", "مهمة", "مكافأة", "يومية", "إغلاق النافذة"))
         if (isSafeOverlay && !dangerous && hasControl(listOf("إغلاق", "إلغاء", "رجوع"))) {
-            val label = listOf("إغلاق", "إلغاء", "رجوع").firstOrNull { hasControl(listOf(it)) }.orEmpty()
+            val label = exactControl(listOf("إغلاق", "إلغاء", "رجوع")).orEmpty()
             return UiRecoveryDecision(UiRecoveryAction.DISMISS_SAFE_OVERLAY, label,
                 "نافذة غير مالية مع زر إغلاق/إلغاء صريح.")
         }
 
         return UiRecoveryDecision(UiRecoveryAction.NONE, reason = "لا توجد نافذة أو غرفة معروفة تحتاج إلى معالجة.")
+    }
+
+
+    fun screenKind(snapshot: AgentUiSnapshot): String {
+        if (snapshot.isTransferScreen) return "transfer"
+        val normalized = snapshot.texts.map(::normalize)
+        fun hasAny(vararg values: String) = values.any { wanted -> normalized.any { it.contains(normalize(wanted)) } }
+        return when {
+            snapshot.packageName != TARGET_PACKAGE -> "unknown"
+            hasAny("إعلان", "إعلان ممول", "sponsored") -> "ad"
+            hasAny("الغرفة", "الروم", "room", "غرفة صوتية", "مكالمة جماعية") -> "room"
+            hasAny("مهمة يومية", "مكافأة يومية", "نافذة منبثقة") -> "popup"
+            else -> HybridUiUnderstanding.local(snapshot).screen
+        }
     }
 
     private fun normalize(value: String): String = value

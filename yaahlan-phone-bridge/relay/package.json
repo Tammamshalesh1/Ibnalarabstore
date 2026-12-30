@@ -1,0 +1,9 @@
+{
+  "name": "yaahlan-phone-bridge-relay",
+  "version": "0.1.0",
+  "private": true,
+  "main": "server.cjs",
+  "scripts": { "start": "node server.cjs", "check": "node --check server.cjs" },
+  "engines": { "node": ">=22.12.0" },
+  "dependencies": { "express": "^4.21.2", "ws": "^8.18.3" }
+}

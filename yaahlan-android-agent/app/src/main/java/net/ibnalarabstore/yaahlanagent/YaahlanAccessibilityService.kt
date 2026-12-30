@@ -33,13 +33,11 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val currentEvent = event ?: return
         val foregroundPackage = currentEvent.packageName?.toString().orEmpty()
         latestForegroundPackage = foregroundPackage
-        // Outside Yaahlan, record package transitions only; never inspect other app content.
-        if (foregroundPackage != TARGET_PACKAGE) {
-            if (currentEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-                SelfLearningMemory.recordForegroundChange(this, foregroundPackage)
-            }
-            return
+        if (currentEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            SelfLearningMemory.recordForegroundChange(this, foregroundPackage)
         }
+        // Outside Yaahlan, record package transitions only; never inspect other app content.
+        if (foregroundPackage != TARGET_PACKAGE) return
         if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             try { VideoLearningArchive.recordClick(this, currentEvent) } catch (_: Exception) { }
         }
@@ -121,7 +119,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                 target.right / width, target.bottom / height
             ) else null
         } else null
-        SelfLearningMemory.observe(this, localUnderstanding.screen, safeMarkers)
+        SelfLearningMemory.observe(this, AdaptiveUiRecovery.screenKind(snapshot), safeMarkers)
         latestUiSummary = when {
             localUnderstanding.confidence >= 0.85 ->
                 "فهم محلي على الهاتف: ${localUnderstanding.screen} — ${localUnderstanding.reason}"
@@ -667,7 +665,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
             "المساعدة", "إرسال", "الألعاب", "ألعاب", "المجموعات", "الدردشات",
             "المحادثات", "المستوى", "المتابعون", "الأصدقاء", "بحث", "استعلام",
             "الحصول على الاسم المستعار", "اسم المستخدم", "معرّف المستخدم",
-            "المستخدم غير موجود", "تم بنجاح"
+            "المستخدم غير موجود", "تم بنجاح", "الغرف", "الرسائل", "تصغير",
+            "مغادرة الغرفة", "الغرفة", "الروم", "غرفة صوتية", "إعلان ممول", "إغلاق الإعلان"
         )
 
         @Volatile var latestForegroundPackage: String = ""

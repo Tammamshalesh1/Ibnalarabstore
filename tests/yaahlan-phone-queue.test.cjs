@@ -118,7 +118,7 @@ test("read route paginates a 10,000-order backlog in stable chronological pages"
           startAfter(timestamp, id) { after = { millis: timestamp.millis, id }; return this; },
           async get() {
             const startIndex = after ? Number(after.id.slice(-12)) : 0;
-            const page = docs.slice(startIndex, startIndex + 40);
+            const page = docs.slice(startIndex, startIndex + 41);
             return { docs: page, size: page.length, empty: page.length === 0 };
           }
         };

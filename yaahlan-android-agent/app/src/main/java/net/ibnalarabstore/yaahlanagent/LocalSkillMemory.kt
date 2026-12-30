@@ -42,7 +42,7 @@ internal object LocalSkillMemory {
                 label !in safeTargets ||
                 expectedText != label ||
                 (expectedDescription.isNotBlank() && expectedDescription != label) ||
-                elementClass.isBlank() || !elementEnabled ||
+                elementClass.isBlank() || !elementClickable || !elementEnabled ||
                 !action.optBoolean("resultVerified", false) ||
                 sourceKey.isBlank() || sourceLayoutKey.isBlank() ||
                 resultKey.isBlank() || resultLayoutKey.isBlank() ||

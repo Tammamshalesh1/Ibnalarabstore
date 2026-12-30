@@ -32,6 +32,7 @@ class LearnedNavigationPolicyTest {
         expectedText = label,
         expectedDescription = label,
         elementClassName = "android.widget.TextView",
+        elementClickable = true,
         safeFallback = "stop_without_additional_click",
         left = left, top = top, right = right, bottom = bottom
     )
@@ -89,6 +90,13 @@ class LearnedNavigationPolicyTest {
         assertNull(choose(
             observation("video-1", "تحويل"), observation("video-2", "تحويل"),
             observation("video-3", "شراء"), observation("video-4", "شراء")
+        ))
+    }
+
+    @Test fun rejectsNonClickableElements() {
+        assertNull(choose(
+            observation("video-1").copy(elementClickable = false),
+            observation("video-2").copy(elementClickable = false)
         ))
     }
 

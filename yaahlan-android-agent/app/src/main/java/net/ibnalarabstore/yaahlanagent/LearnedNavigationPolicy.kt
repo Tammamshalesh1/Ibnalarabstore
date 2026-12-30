@@ -89,6 +89,7 @@ internal object LearnedNavigationPolicy {
                     it.expectedText == it.targetLabel &&
                     (it.expectedDescription.isBlank() || it.expectedDescription == it.targetLabel) &&
                     it.elementClassName.isNotBlank() &&
+                    it.elementClickable &&
                     it.elementEnabled &&
                     it.successCondition == SUCCESS_CONDITION &&
                     it.timeoutMs in 1_000L..15_000L &&

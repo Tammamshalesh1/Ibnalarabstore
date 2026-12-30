@@ -77,6 +77,10 @@ object VideoLearningArchive {
             val actionType = if (forward) "launcher_scroll_forward" else "launcher_scroll_backward"
             val className = source.className?.toString().orEmpty()
             if (className.isBlank()) return
+            val bounds = Rect()
+            try { source.getBoundsInScreen(bounds) } catch (_: Exception) { }
+            val metrics = context.resources.displayMetrics
+            if (bounds.isEmpty || metrics.widthPixels <= 0 || metrics.heightPixels <= 0) return
             val atMs = (SystemClock.elapsedRealtime() -
                 prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L)
             val action = JSONObject().apply {
@@ -89,6 +93,10 @@ object VideoLearningArchive {
                 put("elementEnabled", true)
                 put("elementScrollable", true)
                 put("packageName", launcherPackage)
+                put("left", bounds.left.toDouble() / metrics.widthPixels)
+                put("top", bounds.top.toDouble() / metrics.heightPixels)
+                put("right", bounds.right.toDouble() / metrics.widthPixels)
+                put("bottom", bounds.bottom.toDouble() / metrics.heightPixels)
                 put("atMs", atMs)
                 put("screenKey", launcherScreenKey(launcherPackage, sourceLayoutKey))
                 put("layoutKey", sourceLayoutKey)

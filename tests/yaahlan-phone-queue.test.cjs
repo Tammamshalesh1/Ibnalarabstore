@@ -76,7 +76,8 @@ test("read route returns only matching processing Yaahlan orders", async () => {
 test("read route paginates a 10,000-order backlog in stable chronological pages", async () => {
   const docs = Array.from({ length: 10000 }, (_, index) => {
     const id = "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0");
-    const millis = Date.parse("2026-12-25T00:00:00.000Z") + index * 1000;
+    // Equal timestamps exercise the document-ID tie-breaker across page boundaries.
+    const millis = Date.parse("2026-12-25T00:00:00.000Z");
     return {
       id,
       data: () => ({

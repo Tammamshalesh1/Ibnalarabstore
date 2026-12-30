@@ -40,6 +40,43 @@ class LearnedNavigationPolicyTest {
     private fun choose(vararg observations: LearnedNavigationObservation) =
         LearnedNavigationPolicy.choose(screen, layout, setOf("أنا", "المحفظة", "المساعد"), observations.toList())
 
+    @Test fun learnsAppDrawerButtonOnlyFromTwoVerifiedLauncherRecordings() {
+        val packageName = "com.android.launcher3"
+        val currentKey = LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, "home-layout"))
+        fun observation(recording: String, label: String = "Apps") = LearnedNavigationObservation(
+            recordingId = recording,
+            packageName = packageName,
+            screenKey = currentKey,
+            layoutKey = "home-layout",
+            targetLabel = "launcher_open_drawer",
+            resultScreenKey = LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, "drawer-layout")),
+            resultLayoutKey = "drawer-layout",
+            resultVerified = true,
+            expectedText = label,
+            elementClassName = "android.widget.Button",
+            elementClickable = true,
+            elementEnabled = true,
+            actionType = "launcher_open_drawer",
+            successCondition = "result_screen_and_layout_match",
+            timeoutMs = 10_000L,
+            safeFallback = "stop_without_additional_click",
+            left = .40, top = .80, right = .60, bottom = .95
+        )
+        val result = LearnedNavigationPolicy.choose(
+            currentKey, "home-layout", setOf("launcher_open_drawer"),
+            listOf(observation("recording-1"), observation("recording-2")), packageName
+        )
+        assertNotNull(result)
+        assertEquals("launcher_open_drawer", result!!.actionType)
+        assertEquals("Apps", result.expectedText)
+        assertEquals(packageName, result.packageName)
+        assertNull(LearnedNavigationPolicy.choose(
+            currentKey, "home-layout", setOf("launcher_open_drawer"),
+            listOf(observation("recording-1", "Install now"), observation("recording-2", "Install now")),
+            packageName
+        ))
+    }
+
     @Test fun recognizesOnlyScrollableAppCollectionsWithEnoughClickableChildren() {
         assertEquals(true, LauncherCollectionPolicy.isAppDrawerCollection(
             "androidx.recyclerview.widget.RecyclerView", true, 12

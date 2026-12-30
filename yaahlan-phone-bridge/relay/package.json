@@ -5,7 +5,7 @@
   "main": "server.cjs",
   "scripts": {
     "start": "node server.cjs",
-    "check": "node --check server.cjs && node --check policy.cjs",
+    "check": "node --check server.cjs && node --check policy.cjs && node --check policy.test.cjs",
     "test": "node --test"
   },
   "engines": {

@@ -13,11 +13,34 @@ data class UiUnderstandingResult(
 )
 
 /**
- * On-device Yaahlan screen understanding. It uses only the live Accessibility tree
- * and locally stored, user-taught UI patterns; it never uploads screen text or images.
+ * On-device understanding for Yaahlan and the explicitly observed Android launcher. It uses
+ * live Accessibility evidence and locally stored, user-taught UI patterns; it never uploads screen text or images.
  */
 object HybridUiUnderstanding {
     private const val YAAHLAN_PACKAGE = "com.immomo.biz.yaahlan"
+
+    fun launcher(
+        packageName: String,
+        isResolvedHomePackage: Boolean,
+        appDrawerVisible: Boolean
+    ): UiUnderstandingResult {
+        if (!isResolvedHomePackage || packageName.isBlank()) {
+            return UiUnderstandingResult("unknown", 0.0, "لم يتم إثبات أن الحزمة هي مشغّل Android الحالي.")
+        }
+        return if (appDrawerVisible) {
+            UiUnderstandingResult(
+                "app_drawer", .96,
+                "تم التعرف على قائمة التطبيقات من حاوية قابلة للتمرير وبنية عناصر تطبيقات متكررة.",
+                source = "accessibility_structure"
+            )
+        } else {
+            UiUnderstandingResult(
+                "android_home", .88,
+                "تم التعرف على مشغّل Android الحالي؛ لم تثبت بنية قائمة التطبيقات في هذه اللقطة.",
+                source = "accessibility_structure"
+            )
+        }
+    }
 
     fun local(snapshot: AgentUiSnapshot): UiUnderstandingResult {
         val labels = buildList {

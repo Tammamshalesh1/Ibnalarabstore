@@ -245,16 +245,16 @@ object VideoLearningArchive {
         }
     }
 
-    /** Record only an exact Yaahlan launcher-icon click on Android's resolved home screen. */
+    /** Record only exact allowlisted app-drawer controls or the Yaahlan icon on the resolved launcher. */
     fun recordLauncherClick(context: Context, event: AccessibilityEvent, launcherPackage: String) {
         if (!isRecordingSessionActive(context)) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
         val drawerSource = try { event.source } catch (_: Exception) { null }
         if (drawerSource != null) {
-            val rawDrawerLabel = ((event.text?.joinToString(" ") ?: "").ifBlank {
+            val rawDrawerLabel = (
                 drawerSource.text?.toString() ?: drawerSource.contentDescription?.toString().orEmpty()
-            }).trim().replace(Regex("\\s+"), " ")
+            ).trim().replace(Regex("\\s+"), " ")
             val drawerLabel = TrainingRecordSanitizer.safeLauncherDrawerLabel(rawDrawerLabel)
             if (drawerLabel != null && drawerSource.isVisibleToUser &&
                 drawerSource.isClickable && drawerSource.isEnabled

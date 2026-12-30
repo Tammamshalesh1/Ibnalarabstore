@@ -31,7 +31,15 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val currentEvent = event ?: return
-        if (currentEvent.packageName?.toString() != TARGET_PACKAGE) return
+        val foregroundPackage = currentEvent.packageName?.toString().orEmpty()
+        latestForegroundPackage = foregroundPackage
+        // Outside Yaahlan, record package transitions only; never inspect other app content.
+        if (foregroundPackage != TARGET_PACKAGE) {
+            if (currentEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                SelfLearningMemory.recordForegroundChange(this, foregroundPackage)
+            }
+            return
+        }
         if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             try { VideoLearningArchive.recordClick(this, currentEvent) } catch (_: Exception) { }
         }
@@ -113,6 +121,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                 target.right / width, target.bottom / height
             ) else null
         } else null
+        SelfLearningMemory.observe(this, localUnderstanding.screen, safeMarkers)
         latestUiSummary = when {
             localUnderstanding.confidence >= 0.85 ->
                 "فهم محلي على الهاتف: ${localUnderstanding.screen} — ${localUnderstanding.reason}"
@@ -563,6 +572,67 @@ class YaahlanAccessibilityService : AccessibilityService() {
         return try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
     }
 
+
+    /** Find and launch Yaahlan from the launcher, swiping pages only on the home screen. */
+    fun launchYaahlanFromHome(): Boolean {
+        if (!performGlobalAction(GLOBAL_ACTION_HOME)) return false
+        SystemClock.sleep(900L)
+        val appLabel = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(TARGET_PACKAGE, 0)).toString()
+        } catch (_: Exception) { "Yaahlan" }
+        val queries = listOf(appLabel, "Yaahlan", "yaahlan", "YAAHLAN", "ياهلان", "ياهلا", "يا أهلان")
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        repeat(7) { page ->
+            val root = rootInActiveWindow ?: return false
+            var found = false
+            try {
+                if (root.packageName?.toString() == TARGET_PACKAGE) return true
+                for (query in queries) {
+                    val matches = try { root.findAccessibilityNodeInfosByText(query) }
+                        catch (_: Exception) { emptyList() }
+                    for (index in matches.indices) {
+                        if (clickRecentsMatchAndRecycle(matches[index])) {
+                            for (remaining in index + 1 until matches.size) {
+                                try { matches[remaining].recycle() } catch (_: Exception) { }
+                            }
+                            found = true
+                            break
+                        }
+                    }
+                    if (found) break
+                }
+                if (!found && page < 6) swipeLauncherPage()
+            } finally {
+                try { root.recycle() } catch (_: Exception) { }
+            }
+            if (found) {
+                repeat(12) {
+                    SystemClock.sleep(350L)
+                    val active = rootInActiveWindow
+                    val activePackage = active?.packageName?.toString()
+                    try { active?.recycle() } catch (_: Exception) { }
+                    if (activePackage == TARGET_PACKAGE) return true
+                }
+                return false
+            }
+            if (page < 6) SystemClock.sleep(450L)
+        }
+        return false
+    }
+
+    private fun swipeLauncherPage(): Boolean {
+        val width = resources.displayMetrics.widthPixels.toFloat()
+        val height = resources.displayMetrics.heightPixels.toFloat()
+        if (width <= 0f || height <= 0f) return false
+        val path = Path().apply {
+            moveTo(width * 0.82f, height * 0.52f)
+            lineTo(width * 0.18f, height * 0.52f)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 360L)).build()
+        return try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
+    }
+
     override fun onInterrupt() {
         latestUiSummary = "تم إيقاف خدمة مراقبة الشاشة."
     }
@@ -600,6 +670,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             "المستخدم غير موجود", "تم بنجاح"
         )
 
+        @Volatile var latestForegroundPackage: String = ""
         @Volatile private var latestUiFingerprint: String = ""
         @Volatile private var latestAccessibilityFingerprint: String = ""
         @Volatile var latestLayoutFingerprint: String = ""

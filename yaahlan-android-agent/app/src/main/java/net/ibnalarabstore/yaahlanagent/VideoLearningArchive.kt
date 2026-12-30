@@ -34,6 +34,146 @@ object VideoLearningArchive {
         return id
     }
 
+    fun isRecordingSessionActive(context: Context): Boolean =
+        !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("active_session", null).isNullOrBlank()
+
+    private fun launcherScreenKey(launcherPackage: String, layoutKey: String): String =
+        LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", launcherPackage, layoutKey))
+
+    /** Record a real scroll event from the resolved Android launcher, never a guessed video gesture. */
+    fun recordLauncherScroll(
+        context: Context,
+        event: AccessibilityEvent,
+        launcherPackage: String,
+        sourceLayoutKey: String
+    ) {
+        if (event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED ||
+            event.packageName?.toString() != launcherPackage ||
+            sourceLayoutKey.isBlank()
+        ) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = prefs.getString("active_session", null) ?: return
+        val source = try { event.source } catch (_: Exception) { null } ?: return
+        try {
+            if (!source.isVisibleToUser || !source.isEnabled || !source.isScrollable) return
+            var forward = false
+            var directionKnown = false
+            if (event.fromIndex >= 0 && event.toIndex >= 0 && event.fromIndex != event.toIndex) {
+                forward = event.toIndex > event.fromIndex
+                directionKnown = true
+            } else if (android.os.Build.VERSION.SDK_INT >= 28) {
+                val dx = event.scrollDeltaX
+                val dy = event.scrollDeltaY
+                if (kotlin.math.abs(dy) > kotlin.math.abs(dx) && dy != 0) {
+                    forward = dy > 0
+                    directionKnown = true
+                } else if (dx != 0) {
+                    forward = dx > 0
+                    directionKnown = true
+                }
+            }
+            if (!directionKnown) return
+            val actionType = if (forward) "launcher_scroll_forward" else "launcher_scroll_backward"
+            val className = source.className?.toString().orEmpty()
+            if (className.isBlank()) return
+            val atMs = (SystemClock.elapsedRealtime() -
+                prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L)
+            val action = JSONObject().apply {
+                put("label", actionType)
+                put("elementText", actionType)
+                put("elementDescription", "")
+                put("actionType", actionType)
+                put("elementClassName", className)
+                put("elementClickable", false)
+                put("elementEnabled", true)
+                put("elementScrollable", true)
+                put("packageName", launcherPackage)
+                put("atMs", atMs)
+                put("screenKey", launcherScreenKey(launcherPackage, sourceLayoutKey))
+                put("layoutKey", sourceLayoutKey)
+                put("screenMarkers", JSONArray(listOf("ANDROID_LAUNCHER", launcherPackage)))
+                put("resultVerified", false)
+                put("resultScreenKey", "")
+                put("resultLayoutKey", "")
+                put("resultScreenMarkers", JSONArray())
+            }
+            synchronized(lock) {
+                val key = "actions_$session"
+                val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
+                val previous = actions.optJSONObject(actions.length() - 1)
+                if (previous == null || previous.optString("actionType") != actionType ||
+                    previous.optString("screenKey") != action.optString("screenKey")
+                ) actions.put(action)
+                prefs.edit().putString(key, actions.toString()).apply()
+            }
+        } finally {
+            try { source.recycle() } catch (_: Exception) { }
+        }
+    }
+
+    /** Verify a pending launcher action only after a fresh, different launcher layout appears. */
+    fun recordLauncherScreenObservation(
+        context: Context,
+        eventType: Int,
+        launcherPackage: String,
+        resultLayoutKey: String
+    ) {
+        if (eventType !in setOf(
+                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                AccessibilityEvent.TYPE_VIEW_SELECTED
+            ) || resultLayoutKey.isBlank()
+        ) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = prefs.getString("active_session", null) ?: return
+        val resultKey = launcherScreenKey(launcherPackage, resultLayoutKey)
+        synchronized(lock) {
+            val key = "actions_$session"
+            val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
+            val latest = actions.optJSONObject(actions.length() - 1) ?: return
+            if (latest.optBoolean("resultVerified", false) ||
+                latest.optString("packageName") != launcherPackage ||
+                latest.optString("actionType") !in setOf("launcher_scroll_forward", "launcher_scroll_backward")
+            ) return
+            val sourceKey = latest.optString("screenKey")
+            val sourceLayoutKey = latest.optString("layoutKey")
+            val sessionAgeMs = SystemClock.elapsedRealtime() -
+                prefs.getLong("session_started", SystemClock.elapsedRealtime())
+            val actionAtMs = latest.optLong("atMs", -1L)
+            if (actionAtMs < 0L || sessionAgeMs < actionAtMs ||
+                sessionAgeMs - actionAtMs > MAX_CLICK_RESULT_WINDOW_MS ||
+                sourceKey.isBlank() || sourceLayoutKey == resultLayoutKey ||
+                sourceKey == resultKey
+            ) return
+            latest.put("resultScreenKey", resultKey)
+            latest.put("resultLayoutKey", resultLayoutKey)
+            latest.put("resultScreenMarkers", JSONArray(listOf("ANDROID_LAUNCHER", launcherPackage)))
+            latest.put("resultVerified", true)
+            latest.put("resultAtMs", sessionAgeMs)
+            latest.put("resultEventType", eventType)
+            prefs.edit().putString(key, actions.toString()).commit()
+        }
+    }
+
+    internal fun findLearnedLauncherScrollTarget(
+        context: Context,
+        launcherPackage: String,
+        currentLayoutKey: String,
+        snapshotAt: Long
+    ): LearnedNavigationDecision? {
+        if (launcherPackage.isBlank() || currentLayoutKey.isBlank()) return null
+        return LocalSkillMemory.findNextNavigationSkill(
+            context,
+            listOf("ANDROID_LAUNCHER", launcherPackage, currentLayoutKey),
+            currentLayoutKey,
+            setOf("launcher_scroll_forward", "launcher_scroll_backward"),
+            launcherPackage,
+            snapshotAt
+        )
+    }
+
     fun recordClick(context: Context, event: AccessibilityEvent) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return

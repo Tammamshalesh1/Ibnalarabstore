@@ -54,7 +54,11 @@ internal data class LearnedNavigationDecision(
 )
 
 internal object LearnedNavigationPolicy {
-    private val safeTargets = setOf("أنا", "المحفظة", "المساعد", "شحن", "تفاصيل الماسات", "رجوع", "إغلاق")
+    private val safeTargets = setOf(
+        "أنا", "المحفظة", "المساعد", "شحن", "تفاصيل الماسات", "رجوع", "إغلاق",
+        "الألعاب", "ألعاب", "الغرف", "الرسائل", "المنشورات",
+        "المجموعات", "الدردشات", "المحادثات"
+    )
     private const val SUCCESS_CONDITION = "result_screen_and_layout_match"
     private const val SAFE_FALLBACK = "stop_without_additional_click"
 

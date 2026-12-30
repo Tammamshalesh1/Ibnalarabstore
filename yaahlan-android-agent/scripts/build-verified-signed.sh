@@ -95,7 +95,7 @@ verify_apk() {
   [[ -f "$apk" ]] || { printf 'ERROR: Expected APK not found: %s\n' "$apk" >&2; return 1; }
   local output actual
   output="$("$APKSIGNER" verify --print-certs "$apk")"
-  actual="$(printf '%s\n' "$output" | awk -F': ' 'tolower($1) ~ /certificate sha-256 digest/ {gsub(/:/, "", $2); print tolower($2); exit}')"
+  actual="$(printf '%s\n' "$output" | awk 'tolower($0) ~ /certificate sha-256 digest/ { line=$0; sub(/^.*certificate sha-256 digest:[[:space:]]*/, "", line); gsub(/[^[:xdigit:]]/, "", line); print tolower(line); exit }')"
   if [[ -z "$actual" ]]; then
     printf 'ERROR: Could not extract APK signer SHA-256 fingerprint: %s\\n' "$apk" >&2
     printf 'apksigner certificate summary follows (fingerprints only):\\n%s\\n' "$output" >&2

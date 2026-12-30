@@ -73,7 +73,7 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 | Resolve the active Home/Launcher package | Use Android's resolved HOME activity; never assume a launcher package name | CODE ADDED — CI/device pending |
 | Read the Android home screen | During explicit recording only, fingerprint the resolved launcher structure; hash clickable labels and do not persist raw app names | CODE ADDED — CI/device pending |
 | Home-screen horizontal navigation | Learn only from real Accessibility scroll events with a changed before/after layout; imported video frames alone cannot invent a swipe | PARTIAL — device event verification pending |
-| Open the App Drawer | Reuse a learned launcher scroll transition only after two independent recordings and exact source/container matching; gesture availability depends on launcher Accessibility events | PARTIAL — device verification pending |
+| Open the App Drawer | Learn an allowlisted visible drawer-button click or an attributable scroll transition; require two independent recordings, exact source/target states and live node/container matching | CODE ADDED — CI/device pending |
 | Navigate App Drawer pages | Record verified scroll direction, source/result fingerprints and scroll-container bounds; replay only on the matching live container | CODE ADDED — CI/device pending |
 | Locate Yaahlan in launcher or drawer | Search the resolved launcher tree for the installed Yaahlan label and click only an exact visible enabled node | EXISTING CODE — device pending |
 | Launch Yaahlan | Verify foreground package is exactly com.immomo.biz.yaahlan after launch | EXISTING CODE — device pending |

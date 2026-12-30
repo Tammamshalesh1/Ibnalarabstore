@@ -84,6 +84,15 @@ class AdaptiveUiRecoveryTest {
         assertEquals(UiRecoveryAction.CLOSE_ROOM_OVERLAY, result.action)
     }
 
+    @Test fun ordinarySendControlDoesNotBlockRoomMinimization() {
+        val result = AdaptiveUiRecovery.decide(snapshot(
+            listOf("غرفة صوتية", "المتحدثون", "إرسال"),
+            listOf("تصغير", "إرسال")
+        ))
+        assertEquals(UiRecoveryAction.MINIMIZE_ROOM, result.action)
+        assertEquals("تصغير", result.controlLabel)
+    }
+
     @Test fun leavesRoomOnlyWhenNoMinimizeControlExists() {
         val result = AdaptiveUiRecovery.decide(snapshot(listOf("الروم", "المتحدثون"), listOf("مغادرة الغرفة")))
         assertEquals(UiRecoveryAction.LEAVE_ROOM, result.action)

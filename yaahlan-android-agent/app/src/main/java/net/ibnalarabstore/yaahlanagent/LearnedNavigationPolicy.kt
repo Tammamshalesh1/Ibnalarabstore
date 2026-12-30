@@ -104,7 +104,7 @@ internal object LearnedNavigationPolicy {
                             it.elementClickable && it.elementEnabled) ||
                         (expectedPackageName != "com.immomo.biz.yaahlan" &&
                             it.actionType in setOf("launcher_scroll_forward", "launcher_scroll_backward") &&
-                            it.targetLabel == it.actionType && it.elementScrollable)
+                            it.targetLabel == it.actionType && it.elementScrollable && it.elementEnabled)
                     ) &&
                     it.elementClassName.isNotBlank() &&
                     it.successCondition == SUCCESS_CONDITION &&
@@ -144,6 +144,7 @@ internal object LearnedNavigationPolicy {
                 consistent.map { it.bottom }.average()
             ) else null
         } else null
+        if (expectedPackageName != "com.immomo.biz.yaahlan" && bounds == null) return null
         val representative = rows.maxByOrNull { it.lastVerifiedAt } ?: rows.first()
         return LearnedNavigationDecision(
             label, representative.packageName, representative.actionType,

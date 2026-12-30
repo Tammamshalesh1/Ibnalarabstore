@@ -42,7 +42,7 @@ object YaahlanUiBridge {
         val elements = mutableListOf<AgentUiElement>()
         val packageName = root.packageName?.toString()
         try { collect(root, texts, fields, elements, 0) } finally { root.recycle() }
-        val balance = parseBalance(texts)
+        val balance = parseBalance(elements)
         val normalizedTexts = texts.map(::normalizeArabicLabel)
         // Detect the transfer form from its essential structure only.
         // Optional controls (alias lookup / merchant balance labels) may be omitted
@@ -182,22 +182,57 @@ object YaahlanUiBridge {
         .replace(Regex("\\s+"), "")
         .trim()
 
-    private fun parseBalance(texts: List<String>): Long? {
-        val label = texts.indexOfFirst {
-            normalizeArabicLabel(it).contains(normalizeArabicLabel("رصيد حساب التاجر"))
+    /**
+     * Read the merchant balance only when its number is structurally adjacent to the exact
+     * merchant-balance label. The former "next seven text nodes" heuristic could consume an
+     * unrelated number elsewhere on the screen and report a false available balance.
+     * Ambiguous layouts deliberately return null and block order execution.
+     */
+    private fun parseBalance(elements: List<AgentUiElement>): Long? {
+        val labelText = normalizeArabicLabel("رصيد حساب التاجر")
+        val labelNodes = elements.filter { element ->
+            normalizeArabicLabel(element.text).contains(labelText) ||
+                normalizeArabicLabel(element.description).contains(labelText)
+        }.distinctBy { listOf(it.left, it.top, it.right, it.bottom) }
+        if (labelNodes.size != 1) return null
+        val label = labelNodes.single()
+
+        fun parseInteger(raw: String): Long? {
+            val normalized = raw.trim()
+                .replace('٠', '0').replace('١', '1').replace('٢', '2')
+                .replace('٣', '3').replace('٤', '4').replace('٥', '5')
+                .replace('٦', '6').replace('٧', '7').replace('٨', '8').replace('٩', '9')
+                .replace("ماسة", "").replace("ماسات", "").trim()
+            if (!normalized.matches(Regex("(?:[0-9]{1,12}|[0-9]{1,3}(?:[,٬][0-9]{3})+)"))) return null
+            return normalized.replace(",", "").replace("٬", "").toLongOrNull()
         }
-        if (label < 0) return null
-        val candidates = listOf(texts[label]) + texts.drop(label + 1).take(7)
-        for (raw in candidates) {
-            val match = Regex("[0-9٠-٩][0-9٠-٩.,٬٫]*").find(raw) ?: continue
-            val mapped = match.value.map { c ->
-                if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
-            }.joinToString("")
-            val groups = mapped.split(Regex("[.,٬٫]"))
-            if (groups.size > 1 && groups.drop(1).any { it.length != 3 }) continue
-            val digits = mapped.filter { it in '0'..'9' }
-            if (digits.isNotEmpty()) return digits.toLongOrNull()
-        }
-        return null
+
+        // A value embedded in the exact label node is the strongest available evidence.
+        parseInteger(label.text)?.let { return it }
+        parseInteger(label.description)?.let { return it }
+
+        val labelHeight = (label.bottom - label.top).coerceAtLeast(1)
+        val maxHorizontalGap = (labelHeight * 4).coerceAtLeast(48)
+        val candidates = elements.mapNotNull { element ->
+            if (element === label) return@mapNotNull null
+            val raw = element.text.ifBlank { element.description }
+            val value = parseInteger(raw) ?: return@mapNotNull null
+            val elementHeight = (element.bottom - element.top).coerceAtLeast(1)
+            val verticalDelta = kotlin.math.abs(
+                (element.top + element.bottom) - (label.top + label.bottom)
+            ) / 2
+            if (verticalDelta > maxOf(labelHeight, elementHeight)) return@mapNotNull null
+
+            val horizontalGap = when {
+                element.right < label.left -> label.left - element.right
+                label.right < element.left -> element.left - label.right
+                else -> 0
+            }
+            if (horizontalGap > maxHorizontalGap) return@mapNotNull null
+            value
+        }.distinct()
+
+        // Zero or multiple nearby values are both unverified. Never guess which number is balance.
+        return candidates.singleOrNull()
     }
 }

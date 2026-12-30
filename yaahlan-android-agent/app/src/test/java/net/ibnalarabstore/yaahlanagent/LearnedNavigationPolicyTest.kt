@@ -124,4 +124,65 @@ class LearnedNavigationPolicyTest {
         assertNotNull(invalid)
         assertNull(invalid!!.bounds)
     }
+
+    private fun recoverySnapshot(texts: List<String>, controls: List<String>, packageName: String = "com.immomo.biz.yaahlan") =
+        AgentUiSnapshot(
+            packageName = packageName,
+            texts = texts,
+            fields = emptyList(),
+            merchantBalance = null,
+            isTransferScreen = false,
+            elements = controls.map {
+                AgentUiElement(it, "", "android.widget.Button", true, true, 0, 0, 120, 44)
+            }
+        )
+
+    @Test fun adaptiveRecoveryPrefersMinimizingAnActiveRoom() {
+        val result = AdaptiveUiRecovery.decide(
+            recoverySnapshot(listOf("الغرفة", "المتحدثون"), listOf("تصغير", "مغادرة الغرفة"))
+        )
+        assertEquals(UiRecoveryAction.MINIMIZE_ROOM, result.action)
+        assertEquals("تصغير", result.controlLabel)
+    }
+
+    @Test fun adaptiveRecoveryLeavesRoomOnlyWhenNoMinimizeControlExists() {
+        val result = AdaptiveUiRecovery.decide(
+            recoverySnapshot(listOf("الروم", "المتحدثون"), listOf("مغادرة الغرفة"))
+        )
+        assertEquals(UiRecoveryAction.LEAVE_ROOM, result.action)
+    }
+
+    @Test fun adaptiveRecoveryBlocksUnknownRoomAndOtherPackages() {
+        assertEquals(
+            UiRecoveryAction.BLOCKED,
+            AdaptiveUiRecovery.decide(recoverySnapshot(listOf("غرفة صوتية"), emptyList())).action
+        )
+        assertEquals(
+            UiRecoveryAction.BLOCKED,
+            AdaptiveUiRecovery.decide(recoverySnapshot(listOf("الغرفة"), listOf("تصغير"), "com.android.launcher")).action
+        )
+    }
+
+    @Test fun adaptiveRecoveryNeverDismissesFinancialDialogs() {
+        val result = AdaptiveUiRecovery.decide(
+            recoverySnapshot(listOf("شراء", "تأكيد الدفع", "نافذة منبثقة"), listOf("إغلاق", "تأكيد"))
+        )
+        assertEquals(UiRecoveryAction.BLOCKED, result.action)
+    }
+
+    @Test fun merchantBalanceParserRequiresAdjacentUniqueNumber() {
+        val label = AgentUiElement("رصيد حساب التاجر", "", "android.widget.TextView", false, true, 10, 100, 210, 140)
+        val actual = AgentUiElement("2", "", "android.widget.TextView", false, true, 220, 100, 250, 140)
+        val unrelated = AgentUiElement("18", "", "android.widget.TextView", false, true, 10, 300, 50, 340)
+        assertEquals(2L, YaahlanUiBridge.parseBalance(listOf(label, actual)))
+        assertNull(YaahlanUiBridge.parseBalance(listOf(label, unrelated)))
+    }
+
+    @Test fun merchantBalanceParserRejectsMultipleNearbyNumbers() {
+        val label = AgentUiElement("رصيد حساب التاجر", "", "android.widget.TextView", false, true, 10, 100, 210, 140)
+        val first = AgentUiElement("2", "", "android.widget.TextView", false, true, 220, 100, 250, 140)
+        val second = AgentUiElement("18", "", "android.widget.TextView", false, true, 260, 100, 300, 140)
+        assertNull(YaahlanUiBridge.parseBalance(listOf(label, first, second)))
+    }
+
 }

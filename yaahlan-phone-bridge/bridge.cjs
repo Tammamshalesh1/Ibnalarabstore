@@ -10,6 +10,7 @@ const { DOMParser } = require("@xmldom/xmldom");
 const execFileAsync = promisify(execFile);
 const ADB = process.env.YAH_PHONE_ADB_PATH || "adb.exe";
 const SERIAL = String(process.env.YAH_PHONE_ADB_SERIAL || "").trim();
+let selectedSerial = SERIAL;
 const RELAY = String(process.env.YAH_PHONE_RELAY_WSS || "");
 const DEVICE_ID = String(process.env.YAH_PHONE_DEVICE_ID || "");
 const TOKEN = String(process.env.YAH_PHONE_DEVICE_TOKEN || "");
@@ -34,7 +35,7 @@ function assertRunning() {
 
 async function adb(args, encoding = "utf8", maxBuffer = 1024 * 1024) {
   assertRunning();
-  const prefix = SERIAL ? ["-s", SERIAL] : [];
+  const prefix = selectedSerial ? ["-s", selectedSerial] : [];
   const result = await execFileAsync(ADB, [...prefix, ...args], {
     encoding, timeout: 12000, windowsHide: true, maxBuffer
   });
@@ -49,10 +50,12 @@ async function selectedDevice() {
     .map(line => line.split("\t")[0].trim());
   if (SERIAL) {
     if (!connected.includes(SERIAL)) throw new Error("Configured USB device is not in ADB USB device state.");
+    selectedSerial = SERIAL;
     return SERIAL;
   }
   if (connected.length !== 1) throw new Error("Exactly one authorized USB ADB device is required; configure its exact serial if multiple devices are attached.");
-  return connected[0];
+  selectedSerial = connected[0];
+  return selectedSerial;
 }
 
 function readBounds(raw) {
@@ -170,8 +173,20 @@ async function handleMessage(ws, raw) {
   let msg;
   try { msg = JSON.parse(raw.toString("utf8")); } catch { return; }
   if (!msg || msg.type !== "command" || typeof msg.requestId !== "string" ||
-      msg.requestId.length > 100 || typeof msg.operation !== "string" ||
-      !msg.args || typeof msg.args !== "object" || Array.isArray(msg.args)) return;
+      msg.requestId.length < 1 || msg.requestId.length > 100 ||
+      typeof msg.operation !== "string" || !msg.args ||
+      typeof msg.args !== "object" || Array.isArray(msg.args)) return;
+  const expected = {
+    "device.status": [], "screen.capture": [], "ui.inspect": [], "nav.back": [],
+    "ui.tap": ["snapshotId", "nodeId"],
+    "ui.scroll": ["snapshotId", "nodeId", "direction"]
+  }[msg.operation];
+  if (!expected || Object.keys(msg.args).length !== expected.length ||
+      Object.keys(msg.args).some(key => !expected.includes(key))) return;
+  if (["ui.tap", "ui.scroll"].includes(msg.operation) &&
+      (typeof msg.args.snapshotId !== "string" || msg.args.snapshotId.length < 1 || msg.args.snapshotId.length > 80 ||
+       typeof msg.args.nodeId !== "string" || msg.args.nodeId.length < 1 || msg.args.nodeId.length > 100)) return;
+  if (msg.operation === "ui.scroll" && !["up", "down", "left", "right"].includes(msg.args.direction)) return;
   try {
     const data = await execute(msg.operation, msg.args);
     sendResult(ws, msg.requestId, true, data);

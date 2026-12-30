@@ -1,0 +1,27 @@
+openapi: 3.1.0
+info:
+  title: Yaahlan Phone Bridge Liveness Endpoint
+  version: 0.2.0
+  description: |
+    The public REST command API has been removed. Phone control is available only through the OAuth-protected MCP endpoint at /mcp.
+servers:
+  - url: https://REPLACE_WITH_DEDICATED_RELAY_HOST
+paths:
+  /healthz:
+    get:
+      operationId: getBridgeLiveness
+      summary: Check relay process liveness
+      security: []
+      responses:
+        "200":
+          description: Relay process is responding. This does not reveal device connection state.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required: [ok]
+                additionalProperties: false

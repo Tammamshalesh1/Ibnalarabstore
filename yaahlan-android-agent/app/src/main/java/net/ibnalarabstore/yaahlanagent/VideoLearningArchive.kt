@@ -66,14 +66,15 @@ object VideoLearningArchive {
                 when {
                     dx != 0 && kotlin.math.abs(dx) > kotlin.math.abs(dy) -> {
                         val right = dx > 0
-                        val pageAction = if (right)
-                            AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.id
-                        else AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT.id
+                        val pageAction = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            if (right) AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_RIGHT.id
+                            else AccessibilityNodeInfo.AccessibilityAction.ACTION_PAGE_LEFT.id
+                        } else -1
                         val scrollAction = if (right)
                             AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT.id
                         else AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_LEFT.id
                         when {
-                            android.os.Build.VERSION.SDK_INT >= 29 && pageAction in availableActions ->
+                            pageAction >= 0 && pageAction in availableActions ->
                                 if (right) "launcher_page_right" else "launcher_page_left"
                             scrollAction in availableActions ->
                                 if (right) "launcher_scroll_right" else "launcher_scroll_left"

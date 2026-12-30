@@ -89,6 +89,85 @@ object VideoLearningArchive {
         }
     }
 
+    /** Record only an exact Yaahlan launcher-icon click on Android's resolved home screen. */
+    fun recordLauncherClick(context: Context, event: AccessibilityEvent, launcherPackage: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val session = prefs.getString("active_session", null) ?: return
+        val appLabel = try {
+            context.packageManager.getApplicationLabel(
+                context.packageManager.getApplicationInfo("com.immomo.biz.yaahlan", 0)
+            ).toString()
+        } catch (_: Exception) { "Yaahlan" }
+        val acceptedLabels = listOf(appLabel, "Yaahlan", "ياهلان", "ياهلا", "يا أهلان")
+        var current = try { event.source } catch (_: Exception) { null } ?: return
+        var labelMatched = false
+        var clickableNode: android.view.accessibility.AccessibilityNodeInfo? = null
+        try {
+            for (depth in 0..7) {
+                val node = current ?: break
+                val nodeLabels = listOf(node.text?.toString().orEmpty(), node.contentDescription?.toString().orEmpty())
+                    .filter { it.isNotBlank() }
+                if (nodeLabels.any { raw -> acceptedLabels.any { YaahlanUiBridge.matchesLabel(raw, it) } }) {
+                    labelMatched = true
+                }
+                if (labelMatched && node.isClickable && node.isEnabled) {
+                    clickableNode = node
+                    current = null
+                    break
+                }
+                val parent = try { node.parent } catch (_: Exception) { null }
+                try { node.recycle() } catch (_: Exception) { }
+                current = parent
+            }
+            val target = clickableNode ?: return
+            val rect = android.graphics.Rect()
+            target.getBoundsInScreen(rect)
+            val metrics = context.resources.displayMetrics
+            if (!target.isEnabled || !target.isClickable || rect.isEmpty ||
+                metrics.widthPixels <= 0 || metrics.heightPixels <= 0
+            ) return
+            val markers = listOf("ANDROID_HOME", launcherPackage, "YAAHLAN_ICON")
+            val action = JSONObject().apply {
+                put("label", "Yaahlan")
+                put("elementText", "Yaahlan")
+                put("elementDescription", "")
+                put("actionType", "launch_app")
+                put("elementClassName", target.className?.toString().orEmpty())
+                put("elementClickable", true)
+                put("elementEnabled", true)
+                put("packageName", launcherPackage)
+                put("atMs", (SystemClock.elapsedRealtime() -
+                    prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
+                put("screenKey", screenSignature(markers))
+                put("layoutKey", screenSignature(markers + listOf(
+                    (rect.left.toDouble() / metrics.widthPixels).toString(),
+                    (rect.top.toDouble() / metrics.heightPixels).toString(),
+                    (rect.right.toDouble() / metrics.widthPixels).toString(),
+                    (rect.bottom.toDouble() / metrics.heightPixels).toString()
+                )))
+                put("screenMarkers", JSONArray(markers))
+                put("resultVerified", false)
+                put("resultScreenKey", "")
+                put("resultScreenMarkers", JSONArray())
+                put("x", rect.centerX().toDouble() / metrics.widthPixels)
+                put("y", rect.centerY().toDouble() / metrics.heightPixels)
+                put("left", rect.left.toDouble() / metrics.widthPixels)
+                put("top", rect.top.toDouble() / metrics.heightPixels)
+                put("right", rect.right.toDouble() / metrics.widthPixels)
+                put("bottom", rect.bottom.toDouble() / metrics.heightPixels)
+            }
+            synchronized(lock) {
+                val key = "actions_$session"
+                val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
+                actions.put(action)
+                prefs.edit().putString(key, actions.toString()).apply()
+            }
+        } finally {
+            try { clickableNode?.recycle() } catch (_: Exception) { }
+            try { current?.recycle() } catch (_: Exception) { }
+        }
+    }
+
     /**
      * Attach the first subsequent, materially different UI state to the last click.
      * This turns a raw tap into a documented source -> action -> result transition.

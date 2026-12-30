@@ -853,12 +853,25 @@ class YaahlanAccessibilityService : AccessibilityService() {
     private fun scrollLauncherContainerForward(root: AccessibilityNodeInfo): Boolean {
         var best: AccessibilityNodeInfo? = null
         var bestArea = 0L
+        fun clickableDescendants(node: AccessibilityNodeInfo, depth: Int): Int {
+            if (depth > 12) return 0
+            var count = if (node.isVisibleToUser && node.isEnabled && node.isClickable) 1 else 0
+            for (index in 0 until node.childCount) {
+                if (count >= 8) break
+                val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                count += try { clickableDescendants(child, depth + 1) }
+                    finally { try { child.recycle() } catch (_: Exception) { } }
+            }
+            return count
+        }
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 20) return
             val className = node.className?.toString().orEmpty().lowercase()
             val appCollectionClass = listOf("recyclerview", "gridview", "listview", "allapps", "appdrawer", "appslist")
                 .any { className.contains(it) }
-            if (node.isVisibleToUser && node.isEnabled && node.isScrollable && appCollectionClass) {
+            if (node.isVisibleToUser && node.isEnabled && node.isScrollable && appCollectionClass &&
+                clickableDescendants(node, 0) >= 8
+            ) {
                 val bounds = Rect()
                 try { node.getBoundsInScreen(bounds) } catch (_: Exception) { }
                 val area = bounds.width().toLong() * bounds.height().toLong()

@@ -57,3 +57,22 @@ The relay must independently authenticate the ChatGPT plugin client, authorize t
 ## Important implementation status
 
 This is the local bridge foundation only. The relay service, ChatGPT plugin/OpenAPI actions, pairing UX, Windows installer/service wrapper, and end-to-end tests must be implemented and reviewed before it can be used remotely. No production service is changed or deployed by this package.
+
+## ChatGPT tool contract
+
+`openapi.yaml` defines the restricted HTTP operations that the future ChatGPT MCP adapter/plugin will call. It is a contract only: replace the server URL with the verified dedicated relay host after deployment. Do not connect a ChatGPT plugin to an unverified or placeholder host.
+
+## Windows 10 Pro preparation
+
+Install Node.js 22.12 or later and Android Platform Tools. Connect the Redmi Note 8 by USB, enable USB debugging, and authorize this computer on the phone. From PowerShell in this directory:
+
+```powershell
+Copy-Item .env.example .env
+npm install
+npm run check
+npm test
+```
+
+Fill the three device settings in `.env` using the dedicated relay's pairing output. Keep the file private. Set `YAH_PHONE_ADB_SERIAL` to the exact USB serial if more than one ADB device is connected. Do not run with wireless debugging enabled as a substitute for USB pairing.
+
+To stop immediately, create `.phone-bridge.stop` in the working directory or press Ctrl+C. Remove the stop file only when intentionally restarting the bridge.

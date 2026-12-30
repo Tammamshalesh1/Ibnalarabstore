@@ -36,8 +36,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
         if (currentEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             SelfLearningMemory.recordForegroundChange(this, foregroundPackage)
         }
-        // Outside Yaahlan, inspect no app content except an exact launcher-icon click
-        // on Android's resolved home package during an explicitly approved video session.
+        // Outside Yaahlan, observe only Android's resolved HOME package during an
+        // explicitly user-started recording. Launcher text is hashed for layout matching;
+        // no raw app labels or unrelated application content are persisted.
         if (foregroundPackage != TARGET_PACKAGE) {
             val homeIntent = android.content.Intent(android.content.Intent.ACTION_MAIN)
                 .addCategory(android.content.Intent.CATEGORY_HOME)
@@ -82,6 +83,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
             }
             return
         }
+        latestLauncherPackage = ""
+        latestLauncherLayoutFingerprint = ""
+        latestLauncherSnapshotAt = 0L
         if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             try { VideoLearningArchive.recordClick(this, currentEvent) } catch (_: Exception) { }
         }
@@ -248,10 +252,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
                 val width = resources.displayMetrics.widthPixels.toFloat()
                 val height = resources.displayMetrics.heightPixels.toFloat()
                 if (learnedBounds != null && width > 0f && height > 0f && !rect.isEmpty) {
-                    val centerX = rect.exactCenterX() / width
-                    val centerY = rect.exactCenterY() / height
-                    val nodeWidth = rect.width() / width
-                    val nodeHeight = rect.height() / height
+                    val centerX = (rect.exactCenterX() / width).toDouble()
+                    val centerY = (rect.exactCenterY() / height).toDouble()
+                    val nodeWidth = (rect.width() / width).toDouble()
+                    val nodeHeight = (rect.height() / height).toDouble()
                     val learnedCenterX = (learnedBounds.left + learnedBounds.right) / 2.0
                     val learnedCenterY = (learnedBounds.top + learnedBounds.bottom) / 2.0
                     val learnedWidth = learnedBounds.right - learnedBounds.left

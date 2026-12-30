@@ -126,13 +126,10 @@ object VideoLearningArchive {
         context: Context,
         eventType: Int,
         launcherPackage: String,
-        resultLayoutKey: String
+        resultLayoutKey: String,
+        isAppDrawer: Boolean
     ) {
-        // A scroll skill is verified only by the scroll event that reported the actual movement.
-        // A later unrelated window/content change must never be attached to an older action.
-        if (eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED || resultLayoutKey.isBlank() ||
-            !isRecordingSessionActive(context)
-        ) return
+        if (resultLayoutKey.isBlank() || !isRecordingSessionActive(context)) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
         val resultKey = launcherScreenKey(launcherPackage, resultLayoutKey)
@@ -140,9 +137,21 @@ object VideoLearningArchive {
             val key = "actions_$session"
             val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
             val latest = actions.optJSONObject(actions.length() - 1) ?: return
+            val actionType = latest.optString("actionType")
+            val eventCanVerify = when (actionType) {
+                "launcher_scroll_forward", "launcher_scroll_backward" ->
+                    eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+                "launcher_open_drawer" ->
+                    isAppDrawer && eventType in setOf(
+                        AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+                        AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                        AccessibilityEvent.TYPE_VIEW_SCROLLED
+                    )
+                else -> false
+            }
             if (latest.optBoolean("resultVerified", false) ||
                 latest.optString("packageName") != launcherPackage ||
-                latest.optString("actionType") !in setOf("launcher_scroll_forward", "launcher_scroll_backward")
+                !eventCanVerify
             ) return
             val sourceKey = latest.optString("screenKey")
             val sourceLayoutKey = latest.optString("layoutKey")
@@ -164,7 +173,7 @@ object VideoLearningArchive {
         }
     }
 
-    internal fun findLearnedLauncherScrollTarget(
+    internal fun findLearnedLauncherNavigationTarget(
         context: Context,
         launcherPackage: String,
         currentLayoutKey: String,
@@ -175,7 +184,7 @@ object VideoLearningArchive {
             context,
             listOf("ANDROID_LAUNCHER", launcherPackage, currentLayoutKey),
             currentLayoutKey,
-            setOf("launcher_scroll_forward", "launcher_scroll_backward"),
+            setOf("launcher_scroll_forward", "launcher_scroll_backward", "launcher_open_drawer"),
             launcherPackage,
             snapshotAt
         )
@@ -241,6 +250,68 @@ object VideoLearningArchive {
         if (!isRecordingSessionActive(context)) return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
+        val drawerSource = try { event.source } catch (_: Exception) { null }
+        if (drawerSource != null) {
+            val rawDrawerLabel = ((event.text?.joinToString(" ") ?: "").ifBlank {
+                drawerSource.text?.toString() ?: drawerSource.contentDescription?.toString().orEmpty()
+            }).trim().replace(Regex("\\s+"), " ")
+            val drawerLabel = TrainingRecordSanitizer.safeLauncherDrawerLabel(rawDrawerLabel)
+            if (drawerLabel != null && drawerSource.isVisibleToUser &&
+                drawerSource.isClickable && drawerSource.isEnabled
+            ) {
+                try {
+                    val rect = Rect()
+                    drawerSource.getBoundsInScreen(rect)
+                    val metrics = context.resources.displayMetrics
+                    val sourceLayoutKey = YaahlanAccessibilityService.latestLauncherLayoutFingerprint
+                    if (!rect.isEmpty && sourceLayoutKey.isNotBlank() &&
+                        metrics.widthPixels > 0 && metrics.heightPixels > 0
+                    ) {
+                        val action = JSONObject().apply {
+                            put("label", "launcher_open_drawer")
+                            put("elementText", drawerLabel)
+                            put("elementDescription", TrainingRecordSanitizer.safeLauncherDrawerLabel(
+                                drawerSource.contentDescription?.toString().orEmpty()
+                            ) ?: "")
+                            put("actionType", "launcher_open_drawer")
+                            put("elementClassName", drawerSource.className?.toString().orEmpty())
+                            put("elementClickable", true)
+                            put("elementEnabled", true)
+                            put("elementScrollable", false)
+                            put("packageName", launcherPackage)
+                            put("atMs", (SystemClock.elapsedRealtime() -
+                                prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
+                            put("screenKey", launcherScreenKey(launcherPackage, sourceLayoutKey))
+                            put("layoutKey", sourceLayoutKey)
+                            put("screenMarkers", JSONArray(listOf("ANDROID_LAUNCHER", launcherPackage)))
+                            put("resultVerified", false)
+                            put("resultScreenKey", "")
+                            put("resultLayoutKey", "")
+                            put("resultScreenMarkers", JSONArray())
+                            put("left", rect.left.toDouble() / metrics.widthPixels)
+                            put("top", rect.top.toDouble() / metrics.heightPixels)
+                            put("right", rect.right.toDouble() / metrics.widthPixels)
+                            put("bottom", rect.bottom.toDouble() / metrics.heightPixels)
+                        }
+                        synchronized(lock) {
+                            val key = "actions_$session"
+                            val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
+                            val previous = actions.optJSONObject(actions.length() - 1)
+                            if (previous == null ||
+                                previous.optString("actionType") != "launcher_open_drawer" ||
+                                previous.optString("screenKey") != action.optString("screenKey")
+                            ) actions.put(action)
+                            prefs.edit().putString(key, actions.toString()).apply()
+                        }
+                        return
+                    }
+                } finally {
+                    try { drawerSource.recycle() } catch (_: Exception) { }
+                }
+            } else {
+                try { drawerSource.recycle() } catch (_: Exception) { }
+            }
+        }
         val appLabel = try {
             context.packageManager.getApplicationLabel(
                 context.packageManager.getApplicationInfo("com.immomo.biz.yaahlan", 0)

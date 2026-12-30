@@ -150,7 +150,7 @@ class TrainingScreenRecordingService : Service() {
 
     companion object {
         @Volatile var isRecordingActive: Boolean = false
-            private set
+            internal set
 
         const val ACTION_START = "net.ibnalarabstore.yaahlanagent.TRAINING_RECORD_START"
         const val ACTION_STOP = "net.ibnalarabstore.yaahlanagent.TRAINING_RECORD_STOP"

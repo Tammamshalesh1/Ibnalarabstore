@@ -236,7 +236,8 @@ object VideoLearningArchive {
                 "pending" -> "موجود ومحفوظ — بانتظار التحليل"
                 "analyzed" -> when {
                     item.optInt("learnedSkills") > 0 -> "تم التحليل — مهارات تنقل موثقة: ${item.optInt("learnedSkills")}"
-                    item.optInt("learnedSnapshots") > 0 -> "تم تحليل الإطارات واستخراج ملاحظات OCR فقط؛ لا توجد مهارة تنفيذ موثقة."
+                    item.optInt("sceneTransitions") > 0 -> "تم تحليل تسلسل الشاشات وحفظ ${item.optInt("sceneTransitions")} تغيّراً؛ النقرات غير الموثقة لا تُعاد."
+                    item.optInt("learnedSnapshots") > 0 -> "تم تحليل الإطارات واستخراج ملاحظات واجهة فقط؛ لا توجد مهارة نقر موثقة."
                     else -> "تم فحص الفيديو دون مهارات تنقل موثقة."
                 }
                 "duplicate" -> "نسخة مكررة — لم تُحذف"
@@ -262,7 +263,8 @@ object VideoLearningArchive {
                 "processing" -> "قيد التحليل"
                 "analyzed" -> when {
                     item.optInt("learnedSkills") > 0 -> "تحليل مكتمل — مهارات موثقة: ${item.optInt("learnedSkills")}"
-                    item.optInt("learnedSnapshots") > 0 -> "ملاحظات OCR فقط — لا توجد مهارة تنفيذ"
+                    item.optInt("sceneTransitions") > 0 -> "تسلسل واجهات محفوظ — ${item.optInt("sceneTransitions")} تغيّراً؛ لا توجد إعادة نقرات غير موثقة"
+                    item.optInt("learnedSnapshots") > 0 -> "ملاحظات واجهة فقط — لا توجد مهارة نقر موثقة"
                     else -> "فُحص دون مهارات تنقل موثقة"
                 }
                 "duplicate" -> "مكرر"
@@ -282,7 +284,7 @@ object VideoLearningArchive {
     }
 
     private fun describeSteps(actions: JSONArray): String {
-        if (actions.length() == 0) return "لا توجد نقرات موثقة في جلسة هذا الفيديو؛ إطارات الفيديو وحدها لا تتحول إلى خطوات تنفيذ."
+        if (actions.length() == 0) return "حُفظ ترتيب الشاشات التي ظهرت في الفيديو داخل ذاكرة التعلّم؛ لم تُسجل نقرات موثقة، لذلك لن يخترع الوكيل ضغطات أو يعيد إحداثيات من الفيديو."
         return (0 until actions.length()).mapNotNull { index ->
             val action = actions.optJSONObject(index) ?: return@mapNotNull null
             val source = action.optJSONArray("screenMarkers")?.let { array ->

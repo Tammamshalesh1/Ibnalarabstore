@@ -90,7 +90,7 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 |---|---|---|
 | Perception | Yaahlan Accessibility/OCR plus explicit-session launcher structural fingerprint, package identity and timestamp | CODE ADDED — CI pending |
 | Context | Yaahlan understanding remains package-scoped; launcher App Drawer collections are distinguished structurally before scrolling | CODE ADDED — device pending |
-| Learning | Actual launcher scroll events are paired with changed source/result fingerprints; video-only scenes do not synthesize actions | CODE ADDED — CI/device pending |
+| Learning | Allowlisted drawer-button clicks and actual launcher scroll events are paired with changed source/result fingerprints; video-only scenes do not synthesize actions | CODE ADDED — CI/device pending |
 | Memory | Existing LocalSkillMemory stores launcher package, action type, scrollable class/bounds, source/result and counters | CODE ADDED — CI pending |
 | Policy | Two independent recordings, exact package/state/result and repeatable container bounds are required | CODE ADDED — CI pending |
 | Execution | Replays Accessibility scroll actions only on a matching current container; generic scroll fallback is limited to recognized app-drawer collections | CODE ADDED — device pending |

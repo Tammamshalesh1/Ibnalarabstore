@@ -64,3 +64,35 @@ The pinned original certificate SHA-256 is `46:62:0E:F1:4E:37:86:FD:0C:94:4E:BA:
 - [ ] No real purchase or top-up during CI or device validation.
 
 **Current status:** CircleCI configuration and signing adapter are committed to the candidate branch; no CircleCI project has been connected and no pipeline/build has run yet. All runtime results remain NOT RUN until supported by CircleCI evidence.
+
+
+## Android Launcher and App Drawer — mandatory coverage
+
+| Scenario | Required result | Status |
+|---|---|---|
+| Resolve the active Home/Launcher package | Use Android's resolved HOME activity; never assume a launcher package name | NOT RUN |
+| Read the Android home screen | Read only the resolved launcher accessibility tree during an explicit training session; record safe labels, node classes, bounds and page signature | NOT RUN |
+| Home-screen horizontal navigation | Observe a real page transition and its before/after signatures; no guessed swipe direction or stale coordinate replay | NOT RUN |
+| Open the App Drawer | Learn only from an observed, attributable action and verified resulting drawer state; OCR-only video frames cannot invent the gesture | NOT RUN |
+| Navigate App Drawer pages | Match current launcher package, source state, action type and resulting state before reusing a learned scroll/gesture | NOT RUN |
+| Locate Yaahlan in launcher or drawer | Resolve installed app label/package; locate an exact current clickable node; do not assume dock position or icon coordinates | NOT RUN |
+| Launch Yaahlan | After click, verify foreground package is exactly com.immomo.biz.yaahlan | NOT RUN |
+| Launcher screen recording | During explicit MediaProjection consent, pair video scene observations with contemporaneous Accessibility events; discard unpaired actions | NOT RUN |
+| Imported video without event trace | Store scene/OCR observations only; never infer executable clicks or swipes from frame order alone | NOT RUN |
+| Launcher/app privacy boundary | Outside Yaahlan, inspect only the resolved Home/Launcher package; never traverse unrelated app content | NOT RUN |
+| Changed launcher layout or ambiguous result | Reject the learned action and re-observe; no blind coordinate fallback | NOT RUN |
+| End-to-end reuse after restart | Persist, reload and verify a learned launcher navigation skill using test doubles and then a real device | NOT RUN |
+
+## Integrated intelligence loop — mandatory regression gate
+
+| Stage | Required integration evidence | Status |
+|---|---|---|
+| Perception | Accessibility and local OCR produce a time-bound snapshot with package identity and layout fingerprint | NOT RUN |
+| Context | Screen understanding consumes the same snapshot and distinguishes Yaahlan, Launcher, App Drawer and unknown screens | NOT RUN |
+| Learning | Video observations and live interaction events are correlated by recording session, source state, action and result | NOT RUN |
+| Memory | Skills persist source package, source signature, action type, target identity, expected result and verification counters | NOT RUN |
+| Policy | Only independently verified, non-conflicting skills matching the current state are eligible | NOT RUN |
+| Execution | The executor performs the correct action type on the current matching node/container, on the main thread | NOT RUN |
+| Verification | A fresh post-action snapshot proves the expected result; dispatch acceptance alone is not success | NOT RUN |
+| Feedback | Success/failure counters update without overwriting unrelated valid learning records | NOT RUN |
+| Safety | Unknown screens, package mismatch, sensitive UI, stale state and uncertain outcomes stop without extra clicks | NOT RUN |

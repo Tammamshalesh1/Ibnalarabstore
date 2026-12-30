@@ -789,7 +789,13 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     latestLauncherSnapshotAt = SystemClock.elapsedRealtime()
                     val learnedScroll = executeLearnedLauncherScroll(root, homePackage, currentLayout)
                     when (learnedScroll) {
-                        null -> if (!scrollLauncherContainerForward(root)) swipeLauncherPage()
+                        null -> {
+                            if (isLauncherAppDrawer(root)) {
+                                if (!scrollLauncherContainerForward(root)) return false
+                            } else {
+                                swipeLauncherPage()
+                            }
+                        }
                         true -> Unit
                         false -> return false
                     }
@@ -812,13 +818,48 @@ class YaahlanAccessibilityService : AccessibilityService() {
         return false
     }
 
+    /** Treat a scrollable collection as an app drawer only when its class and child structure support that interpretation. */
+    private fun isLauncherAppDrawer(root: AccessibilityNodeInfo): Boolean {
+        fun hasAppCollection(node: AccessibilityNodeInfo, depth: Int): Boolean {
+            if (depth > 20) return false
+            val className = node.className?.toString().orEmpty().lowercase()
+            val collectionClass = listOf("recyclerview", "gridview", "listview", "allapps", "appdrawer", "appslist")
+                .any { className.contains(it) }
+            if (node.isVisibleToUser && node.isEnabled && node.isScrollable && collectionClass) {
+                var clickableCount = 0
+                fun countClickable(current: AccessibilityNodeInfo, childDepth: Int) {
+                    if (childDepth > 12 || clickableCount >= 8) return
+                    if (current.isVisibleToUser && current.isEnabled && current.isClickable) clickableCount++
+                    for (index in 0 until current.childCount) {
+                        val child = try { current.getChild(index) } catch (_: Exception) { null } ?: continue
+                        try { countClickable(child, childDepth + 1) }
+                        finally { try { child.recycle() } catch (_: Exception) { } }
+                    }
+                }
+                countClickable(node, 0)
+                if (clickableCount >= 8) return true
+            }
+            for (index in 0 until node.childCount) {
+                val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+                val found = try { hasAppCollection(child, depth + 1) }
+                    finally { try { child.recycle() } catch (_: Exception) { } }
+                if (found) return true
+            }
+            return false
+        }
+        return hasAppCollection(root, 0)
+    }
+
     /** Use the launcher's own scrollable container when present; no coordinate guess is needed. */
     private fun scrollLauncherContainerForward(root: AccessibilityNodeInfo): Boolean {
         var best: AccessibilityNodeInfo? = null
         var bestArea = 0L
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (depth > 20) return
-            if (node.isVisibleToUser && node.isEnabled && node.isScrollable) {
+            val className = node.className?.toString().orEmpty().lowercase()
+            val appCollectionClass = listOf("recyclerview", "gridview", "listview", "allapps", "appdrawer", "appslist")
+                .any { className.contains(it) }
+            if (node.isVisibleToUser && node.isEnabled && node.isScrollable && appCollectionClass) {
                 val bounds = Rect()
                 try { node.getBoundsInScreen(bounds) } catch (_: Exception) { }
                 val area = bounds.width().toLong() * bounds.height().toLong()

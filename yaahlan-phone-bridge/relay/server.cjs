@@ -5,18 +5,17 @@ require("dotenv").config();
 const http = require("node:http");
 const crypto = require("node:crypto");
 const express = require("express");
+const { Readable } = require("node:stream");
 const WebSocket = require("ws");
 const { validateCommand, validateDeviceResult, validateOperationResult } = require("./policy.cjs");
 
 const PORT = Number(process.env.PORT || 10000);
 const DEVICE_ID = String(process.env.YAH_PHONE_DEVICE_ID || "");
 const DEVICE_TOKEN = String(process.env.YAH_PHONE_DEVICE_TOKEN || "");
-const PLUGIN_TOKEN = String(process.env.YAH_PHONE_PLUGIN_TOKEN || "");
 const MAX_PENDING = 4;
 const COMMAND_TIMEOUT_MS = 15000;
 const app = express();
 app.disable("x-powered-by");
-app.use(express.json({ limit: "64kb", strict: true }));
 
 function equalSecret(a, b) {
   const left = Buffer.from(String(a || ""));
@@ -80,21 +79,7 @@ function dispatchCommand(operation, args) {
   });
 }
 
-app.get("/healthz", (_req, res) => res.status(200).json({
-  ok: true,
-  deviceConnected: Boolean(deviceSocket && deviceSocket.readyState === WebSocket.OPEN)
-}));
-
-app.post("/v1/device/commands", pluginAuth, async (req, res) => {
-  const { operation, args = {} } = req.body || {};
-  try {
-    const data = await dispatchCommand(operation, args);
-    if (!res.headersSent && !res.writableEnded) res.status(200).json({ ok: true, data });
-  } catch (error) {
-    const status = Number(error.status) || 502;
-    if (!res.headersSent && !res.writableEnded) res.status(status).json({ ok: false, error: String(error.message || "device_operation_failed").slice(0, 240) });
-  }
-});
+app.get("/healthz", (_req, res) => res.status(200).json({ ok: true }));
 
 server.on("upgrade", (req, socket, head) => {
   const url = new URL(req.url, "http://localhost");
@@ -146,31 +131,131 @@ wss.on("connection", ws => {
   });
 });
 
+function htmlEscape(value) {
+  return String(value || "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function pageResponse(res, title, body, script) {
+  const nonce = crypto.randomBytes(18).toString("base64");
+  const html = "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">" +
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+    "<title>" + htmlEscape(title) + "</title>" +
+    "<style>body{font-family:system-ui,sans-serif;max-width:620px;margin:12vh auto;padding:24px;background:#101010;color:#f5f5f5}" +
+    "main{border:1px solid #444;border-radius:14px;padding:24px}button{padding:12px 18px;margin:8px;border:0;border-radius:8px;font-size:16px;cursor:pointer}" +
+    ".primary{background:#d5ad55;color:#111}.secondary{background:#444;color:#fff}code{overflow-wrap:anywhere}</style></head><body><main>" +
+    body + "</main><script nonce=\"" + nonce + "\">" + script + "</script></body></html>";
+  res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-" + nonce + "'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  res.setHeader("Cache-Control", "no-store");
+  res.type("html").send(html);
+}
+
 function startMcpEndpoint() {
-  // Loaded lazily so the REST relay remains independently testable.
   return Promise.all([
+    import("./auth.mjs"),
+    import("better-auth/node"),
+    import("@better-auth/mcp"),
     import("@modelcontextprotocol/server"),
-    import("@modelcontextprotocol/node"),
     import("@modelcontextprotocol/express"),
     import("zod")
-  ]).then(([mcp, nodeMcp, expressMcp, zod]) => {
-    const { McpServer } = mcp;
-    const { NodeStreamableHTTPServerTransport } = nodeMcp;
-    const { hostHeaderValidation } = expressMcp;
-    const z = zod.z;
+  ]).then(async ([authModule, authNode, betterAuthMcp, mcpSdk, expressMcp, zod]) => {
+    const { auth, resource } = authModule.initializeBridgeAuth();
+    const authHandler = authNode.toNodeHandler(auth);
+
+    // Better Auth must receive the raw request stream before express.json().
+    app.all("/api/auth/*", authHandler);
+    app.all(/^\/\.well-known\/.*/, authHandler);
+
+    app.get("/sign-in", (_req, res) => {
+      const script = [
+        'const params = new URLSearchParams(location.search);',
+        'const signedKeys = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);',
+        'const oauth_query = new URLSearchParams([...params].filter(([key]) => signedKeys.has(key))).toString();',
+        '(async () => {',
+        '  const button = document.getElementById("google-sign-in");',
+        '  button.disabled = true;',
+        '  try {',
+        '    const payload = { provider: "google", callbackURL: "/" };',
+        '    if (oauth_query) payload.oauth_query = oauth_query;',
+        '    const response = await fetch("/api/auth/sign-in/social", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify(payload) });',
+        '    const result = await response.json();',
+        '    if (!response.ok || !result.url) throw new Error("تعذر بدء تسجيل الدخول عبر Google.");',
+        '    location.assign(result.url);',
+        '  } catch (error) {',
+        '    document.getElementById("status").textContent = error.message || "فشل تسجيل الدخول.";',
+        '    button.disabled = false;',
+        '  }',
+        '})();'
+      ].join("\n");
+      pageResponse(res, "تسجيل دخول وسيط الهاتف", "<h1>تسجيل دخول المالك</h1><p>يُسمح فقط بحساب Google المصرّح به لهذا الجسر.</p><button id=\"google-sign-in\" class=\"primary\">المتابعة باستخدام Google</button><p id=\"status\" role=\"status\"></p>", script);
+    });
+
+    app.get("/consent", async (req, res) => {
+      try {
+        const requestUrl = req.protocol + "://" + req.get("host") + req.originalUrl;
+        const verified = await authModule.verifyConsentQuery(auth, requestUrl);
+        if (!verified) return res.status(400).type("text").send("طلب تفويض غير صالح أو منتهي الصلاحية.");
+
+        const clientId = verified.get("client_id") || "غير محدد";
+        const redirectUri = verified.get("redirect_uri") || "غير محدد";
+        let redirectTarget = redirectUri;
+        try {
+          const parsedRedirect = new URL(redirectUri);
+          redirectTarget = parsedRedirect.host || parsedRedirect.protocol;
+        } catch {}
+        const scopes = (verified.get("scope") || "").split(/\s+/).filter(Boolean);
+        const scopeHtml = scopes.length
+          ? "<ul>" + scopes.map(scope => "<li><code>" + htmlEscape(scope) + "</code></li>").join("") + "</ul>"
+          : "<p>لم تُطلب صلاحيات محددة.</p>";
+        const oauthQueryLiteral = JSON.stringify(verified.toString()).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+        const script = [
+          'const oauth_query = ' + oauthQueryLiteral + ';',
+          'async function submitConsent(accept) {',
+          '  const buttons = document.querySelectorAll("button");',
+          '  buttons.forEach(button => button.disabled = true);',
+          '  const status = document.getElementById("status");',
+          '  try {',
+          '    const response = await fetch("/api/auth/oauth2/consent", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ accept, oauth_query }) });',
+          '    const result = await response.json();',
+          '    if (!response.ok || !result.url) throw new Error("تعذر إكمال قرار التفويض.");',
+          '    location.assign(result.url);',
+          '  } catch (error) {',
+          '    status.textContent = error.message || "حدث خطأ.";',
+          '    buttons.forEach(button => button.disabled = false);',
+          '  }',
+          '}',
+          'document.getElementById("allow").addEventListener("click", () => submitConsent(true));',
+          'document.getElementById("deny").addEventListener("click", () => submitConsent(false));'
+        ].join("\n");
+        const body = "<h1>مراجعة صلاحيات الوصول</h1>" +
+          "<p>العميل طالب الصلاحية: <code>" + htmlEscape(clientId) + "</code></p>" +
+          "<p>وجهة إعادة التوجيه: <code>" + htmlEscape(redirectTarget) + "</code></p>" +
+          "<p>الصلاحيات المطلوبة:</p>" + scopeHtml +
+          "<p>لن تُمنح أي صلاحية قبل موافقتك الصريحة.</p>" +
+          "<button id=\"allow\" class=\"primary\">موافقة</button><button id=\"deny\" class=\"secondary\">رفض</button><p id=\"status\" role=\"status\"></p>";
+        pageResponse(res, "موافقة الوصول إلى الهاتف", body, script);
+      } catch {
+        res.status(400).type("text").send("تعذر التحقق من طلب التفويض.");
+      }
+    });
+
+    app.use(express.json({ limit: "64kb", strict: true }));
+
     const allowedHosts = String(process.env.MCP_ALLOWED_HOSTS || "").split(",").map(x => x.trim()).filter(Boolean);
     if (!allowedHosts.length) throw new Error("MCP_ALLOWED_HOSTS must contain the exact relay hostname(s).");
-    app.use("/mcp", hostHeaderValidation(allowedHosts));
+    app.use("/mcp", expressMcp.hostHeaderValidation(allowedHosts));
 
-    app.post("/mcp", pluginAuth, async (req, res) => {
-      const mcpServer = new McpServer({ name: "yaahlan-secure-phone-bridge", version: "0.1.0" });
-      const transport = new NodeStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-      const textResult = value => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
+    const { requireMcpAuth } = betterAuthMcp;
+    const { createMcpHandler, McpServer } = mcpSdk;
+    const z = zod.z;
+    const mcpHandler = createMcpHandler(() => {
+      const mcpServer = new McpServer({ name: "yaahlan-secure-phone-bridge", version: "1.0.0" });
 
       mcpServer.registerTool("phone_status", {
         description: "Read connection status for the single paired Android phone.",
         inputSchema: z.object({})
-      }, async () => textResult(await dispatchCommand("device.status", {})));
+      }, async () => ({ content: [{ type: "text", text: JSON.stringify(await dispatchCommand("device.status", {})) }] }));
 
       mcpServer.registerTool("capture_phone_screen", {
         description: "Capture the paired Android phone screen as a PNG image.",
@@ -183,7 +268,7 @@ function startMcpEndpoint() {
       mcpServer.registerTool("inspect_phone_ui", {
         description: "Read the current Android accessibility UI tree and return short-lived node IDs for safe interaction.",
         inputSchema: z.object({})
-      }, async () => textResult(await dispatchCommand("ui.inspect", {})));
+      }, async () => ({ content: [{ type: "text", text: JSON.stringify(await dispatchCommand("ui.inspect", {})) }] }));
 
       mcpServer.registerTool("tap_phone_ui_node", {
         description: "Tap only a clickable enabled node from a recent inspect_phone_ui result. Returns a fresh verification snapshot.",
@@ -191,7 +276,7 @@ function startMcpEndpoint() {
           snapshotId: z.string().min(1).max(80),
           nodeId: z.string().min(1).max(100)
         }
-      }, async args => textResult(await dispatchCommand("ui.tap", args)));
+      }, async args => ({ content: [{ type: "text", text: JSON.stringify(await dispatchCommand("ui.tap", args)) }] }));
 
       mcpServer.registerTool("scroll_phone_ui_node", {
         description: "Scroll only a scrollable enabled node from a recent inspect_phone_ui result, in one of the four cardinal directions.",
@@ -200,39 +285,54 @@ function startMcpEndpoint() {
           nodeId: z.string().min(1).max(100),
           direction: z.enum(["up", "down", "left", "right"])
         }
-      }, async args => textResult(await dispatchCommand("ui.scroll", args)));
+      }, async args => ({ content: [{ type: "text", text: JSON.stringify(await dispatchCommand("ui.scroll", args)) }] }));
 
       mcpServer.registerTool("phone_back", {
         description: "Send Android Back and return a fresh verification snapshot.",
         inputSchema: z.object({})
-      }, async () => textResult(await dispatchCommand("nav.back", {})));
+      }, async () => ({ content: [{ type: "text", text: JSON.stringify(await dispatchCommand("nav.back", {})) }] }));
 
+      return mcpServer;
+    }, { legacy: "reject" });
+
+    const protectedMcpHandler = requireMcpAuth(
+      auth,
+      request => mcpHandler.fetch(request),
+      { resource, requiredScopes: ["phone:control"] }
+    );
+
+    app.post("/mcp", async (req, res) => {
       try {
-        await mcpServer.connect(transport);
-        await transport.handleRequest(req, res, req.body);
-      } catch (error) {
-        if (!res.headersSent) res.status(500).json({ error: "mcp_request_failed" });
-      } finally {
-        // Stateless requests do not retain per-client session state.
-        if (res.writableEnded) {
-          await Promise.resolve(transport.close()).catch(() => {});
-          await Promise.resolve(mcpServer.close()).catch(() => {});
-        } else {
-          res.once("close", () => {
-            Promise.resolve(transport.close()).catch(() => {});
-            Promise.resolve(mcpServer.close()).catch(() => {});
-          });
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(req.headers)) {
+          if (["host", "content-length", "transfer-encoding", "connection"].includes(name)) continue;
+          if (typeof value === "string") headers.set(name, value);
+          else if (Array.isArray(value)) headers.set(name, value.join(", "));
         }
+        const requestUrl = new URL(req.originalUrl, req.protocol + "://" + req.get("host"));
+        const request = new Request(requestUrl, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(req.body || {})
+        });
+        const response = await protectedMcpHandler(request);
+        res.status(response.status);
+        response.headers.forEach((value, name) => res.setHeader(name, value));
+        if (!response.body) return res.end();
+        Readable.fromWeb(response.body).pipe(res);
+      } catch {
+        if (!res.headersSent) res.status(500).json({ error: "mcp_request_failed" });
+        else res.end();
       }
     });
+    app.all("/mcp", (_req, res) => res.sendStatus(405));
   });
 }
 
 async function start() {
   if (!/^[0-9a-f-]{36}$/i.test(DEVICE_ID) ||
-      DEVICE_TOKEN.length < 32 || PLUGIN_TOKEN.length < 32 ||
-      equalSecret(DEVICE_TOKEN, PLUGIN_TOKEN)) {
-    throw new Error("A UUID device ID and two distinct 32+ character secrets are required; refusing to start.");
+      DEVICE_TOKEN.length < 32) {
+    throw new Error("A UUID device ID and a 32+ character device-only secret are required; refusing to start.");
   }
   await startMcpEndpoint();
   server.listen(PORT, "0.0.0.0", () => {

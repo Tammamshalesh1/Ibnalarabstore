@@ -200,10 +200,12 @@ class YaahlanAccessibilityService : AccessibilityService() {
             if (depth > 20 || parts.size >= 500) return
             val bounds = Rect()
             try { node.getBoundsInScreen(bounds) } catch (_: Exception) { }
-            val rawText = listOfNotNull(
-                node.text?.toString()?.takeIf { it.isNotBlank() },
-                node.contentDescription?.toString()?.takeIf { it.isNotBlank() }
-            ).joinToString("|")
+            val rawText = if (node.isClickable) {
+                listOfNotNull(
+                    node.text?.toString()?.takeIf { it.isNotBlank() },
+                    node.contentDescription?.toString()?.takeIf { it.isNotBlank() }
+                ).joinToString("|")
+            } else ""
             val textHash = if (rawText.isBlank()) "" else
                 LearnedNavigationPolicy.signature(listOf(rawText))
             parts += listOf(

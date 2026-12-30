@@ -48,7 +48,7 @@ object AdaptiveUiRecovery {
 
         val isAd = has(listOf("إعلان", "إعلان ممول", "ad", "sponsored"))
         if (isAd && hasControl(listOf("تخطي", "تخطي الإعلان", "Skip"))) {
-            return UiRecoveryDecision(UiRecoveryAction.SKIP_AD, "تخطي", "إعلان ظاهر مع زر تخطي مطابق.")
+            return UiRecoveryDecision(UiRecoveryAction.SKIP_AD, exactControl(listOf("تخطي", "تخطي الإعلان", "Skip")) ?: "تخطي", "إعلان ظاهر مع زر تخطي مطابق.")
         }
         if (isAd && hasControl(listOf("إغلاق الإعلان", "إغلاق", "Close"))) {
             return UiRecoveryDecision(UiRecoveryAction.CLOSE_AD, exactControl(listOf("إغلاق الإعلان", "إغلاق", "Close")) ?: "إغلاق", "إعلان ظاهر مع زر إغلاق مطابق.")
@@ -59,9 +59,9 @@ object AdaptiveUiRecovery {
 
         val isRoom = has(listOf("الغرفة", "الروم", "room", "غرفة صوتية", "مكالمة جماعية", "المتحدثون"))
         if (isRoom && has(listOf("هل أنت متأكد", "مغادرة الغرفة؟", "الخروج من الغرفة؟")) &&
-            hasControl(listOf("تأكيد المغادرة", "مغادرة", "خروج"))
+            hasControl(listOf("تأكيد المغادرة", "مغادرة", "خروج", "تأكيد"))
         ) {
-            return UiRecoveryDecision(UiRecoveryAction.CONFIRM_ROOM_EXIT, exactControl(listOf("تأكيد المغادرة", "مغادرة", "خروج")) ?: "مغادرة",
+            return UiRecoveryDecision(UiRecoveryAction.CONFIRM_ROOM_EXIT, exactControl(listOf("تأكيد المغادرة", "مغادرة", "خروج", "تأكيد")) ?: "مغادرة",
                 "ظهرت نافذة تأكيد مرتبطة صراحة بمغادرة الغرفة.")
         }
         if (isRoom && hasControl(listOf("تصغير", "تصغير الغرفة", "طي الغرفة", "إخفاء الغرفة"))) {
@@ -77,7 +77,8 @@ object AdaptiveUiRecovery {
                 reason = "غرفة نشطة لكن لا يوجد تحكم آمن معروف للتصغير أو المغادرة.")
         }
 
-        val isSafeOverlay = has(listOf("نافذة منبثقة", "مهمة", "مكافأة", "يومية", "إغلاق النافذة"))
+        val isSafeOverlay = has(listOf("نافذة منبثقة", "إغلاق النافذة")) ||
+            ((has(listOf("مهمة")) || has(listOf("مكافأة"))) && has(listOf("يومية")))
         if (isSafeOverlay && !dangerous && hasControl(listOf("إغلاق", "إلغاء", "رجوع"))) {
             val label = exactControl(listOf("إغلاق", "إلغاء", "رجوع")).orEmpty()
             return UiRecoveryDecision(UiRecoveryAction.DISMISS_SAFE_OVERLAY, label,

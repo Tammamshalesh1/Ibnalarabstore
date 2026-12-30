@@ -104,7 +104,7 @@ internal object LocalSkillMemory {
         val transitions = JSONArray(prefs.getString(KEY_TRANSITIONS, "[]") ?: "[]")
         val representative = (0 until transitions.length()).mapNotNull { transitions.optJSONObject(it) }
             .firstOrNull {
-                it.optString("packageName") == decision.packageName &&
+                it.optString("packageName").ifBlank { "com.immomo.biz.yaahlan" } == decision.packageName &&
                     it.optString("screenKey") == decision.sourceScreenKey &&
                     it.optString("layoutKey") == decision.sourceLayoutKey &&
                     it.optString("targetLabel") == decision.label &&
@@ -137,10 +137,11 @@ internal object LocalSkillMemory {
         val observations = mutableListOf<LearnedNavigationObservation>()
         for (index in 0 until transitions.length()) {
             val skill = transitions.optJSONObject(index) ?: continue
-            if (!skill.optBoolean("resultVerified", false) || skill.optString("packageName") != packageName) continue
+            val skillPackageName = skill.optString("packageName").ifBlank { "com.immomo.biz.yaahlan" }
+            if (!skill.optBoolean("resultVerified", false) || skillPackageName != packageName) continue
             observations += LearnedNavigationObservation(
                 recordingId = skill.optString("recordingId"),
-                packageName = skill.optString("packageName"),
+                packageName = skillPackageName,
                 screenKey = skill.optString("screenKey"),
                 layoutKey = skill.optString("layoutKey"),
                 targetLabel = skill.optString("targetLabel"),

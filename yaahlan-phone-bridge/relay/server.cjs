@@ -197,7 +197,17 @@ function startMcpEndpoint() {
         const verified = await authModule.verifyConsentQuery(auth, requestUrl);
         if (!verified) return res.status(400).type("text").send("طلب تفويض غير صالح أو منتهي الصلاحية.");
 
-        const clientId = verified.get("client_id") || "غير محدد";
+        const clientId = verified.get("client_id");
+        if (!clientId) return res.status(400).type("text").send("معرّف العميل غير موجود في طلب التفويض.");
+        const requestHeaders = new Headers();
+        for (const [name, value] of Object.entries(req.headers)) {
+          if (typeof value === "string") requestHeaders.set(name, value);
+          else if (Array.isArray(value)) requestHeaders.set(name, value.join(", "));
+        }
+        const client = await auth.api.getOAuthClientPublic({
+          query: { client_id: clientId },
+          headers: requestHeaders
+        });
         const redirectUri = verified.get("redirect_uri") || "غير محدد";
         let redirectTarget = redirectUri;
         try {
@@ -229,7 +239,9 @@ function startMcpEndpoint() {
           'document.getElementById("deny").addEventListener("click", () => submitConsent(false));'
         ].join("\n");
         const body = "<h1>مراجعة صلاحيات الوصول</h1>" +
-          "<p>العميل طالب الصلاحية: <code>" + htmlEscape(clientId) + "</code></p>" +
+          "<p>الاسم الذي يعلنه التطبيق (غير موثّق): <strong>" + htmlEscape(client.name || "غير محدد") + "</strong></p>" +
+          "<p>موقع التطبيق الذي يعلنه (غير موثّق): <code>" + htmlEscape(client.uri || "غير محدد") + "</code></p>" +
+          "<p>معرّف العميل: <code>" + htmlEscape(clientId) + "</code></p>" +
           "<p>وجهة إعادة التوجيه: <code>" + htmlEscape(redirectTarget) + "</code></p>" +
           "<p>الصلاحيات المطلوبة:</p>" + scopeHtml +
           "<p>لن تُمنح أي صلاحية قبل موافقتك الصريحة.</p>" +

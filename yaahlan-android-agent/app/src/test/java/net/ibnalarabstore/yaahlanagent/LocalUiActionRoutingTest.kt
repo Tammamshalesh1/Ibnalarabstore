@@ -99,7 +99,7 @@ class AdaptiveUiRecoveryTest {
             listOf("شراء", "تأكيد", "نافذة منبثقة"),
             listOf("إغلاق", "تأكيد")
         ))
-        assertEquals(UiRecoveryAction.NONE, result.action)
+        assertEquals(UiRecoveryAction.BLOCKED, result.action)
     }
 
     @Test fun ignoresScreensFromOtherPackages() {

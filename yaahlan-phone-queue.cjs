@@ -553,27 +553,41 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     return res.status(200).json({ ok: true, accepted: safeEntries.length });
   });
 
-  app.get("/api/phone-agent/next", requireAgent, async (_req, res) => {
+  app.get("/api/phone-agent/next", requireAgent, async (req, res) => {
     try {
       const now = Date.now();
       const queue = db.collection("phoneTopupQueue");
-      const items = [];
-      let cursor = null;
+      const afterCreatedAt = req.query?.afterCreatedAt == null ? null : Number(req.query.afterCreatedAt);
+      const afterId = String(req.query?.afterId || "");
+      if ((afterCreatedAt == null) !== !afterId ||
+          (afterCreatedAt != null && (!Number.isSafeInteger(afterCreatedAt) ||
+            afterCreatedAt <= 0 || !/^[0-9a-f-]{36}$/i.test(afterId)))) {
+        return res.status(400).json({ ok: false, error: "مؤشر صفحة الطابور غير صالح." });
+      }
 
-      // Scan in creation order until 40 actionable rows are found. A page of
-      // unexpired claims must not hide queued work on later pages.
+      const items = [];
+      let scanCursor = null;
+      let nextCursor = null;
+      if (afterCreatedAt != null) {
+        scanCursor = {
+          createdAt: admin.firestore.Timestamp.fromMillis(afterCreatedAt),
+          id: afterId
+        };
+      }
+
+      // Each response is a bounded page. The client follows nextCursor until the
+      // complete backlog is drained; Firestore ordering is stable even when many
+      // orders share the same creation timestamp.
       while (items.length < 40) {
         let query = queue
           .where("status", "in", ["queued", "claimed"])
           .orderBy("createdAt", "asc")
+          .orderBy(admin.firestore.FieldPath.documentId(), "asc")
           .limit(40);
-        if (cursor) query = query.startAfter(cursor);
+        if (scanCursor) query = query.startAfter(scanCursor.createdAt, scanCursor.id);
         const snapshot = await query.get();
         if (snapshot.empty) break;
 
-        // The queue is only a delivery index. The order document is the
-        // authoritative source for whether the phone agent may see a request.
-        // This prevents stale queued rows from resurfacing after admin rejection.
         const orderRefs = snapshot.docs.map(doc => db.collection("orders").doc(doc.id));
         const orderSnapshots = await db.getAll(...orderRefs);
 
@@ -586,8 +600,6 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             (item.status === "claimed" && !item.startedAt &&
               (item.leaseUntil?.toMillis?.() || 0) < now);
 
-          // Require a matching, still-processing Yaahlan phone order. Missing,
-          // rejected, completed, or differently-routed orders stay invisible.
           if (!isAvailable || item.serviceId !== SERVICE_ID ||
               !order || order.status !== "processing" ||
               order.executionChannel !== PROVIDER || order.serviceId !== SERVICE_ID) continue;
@@ -598,13 +610,21 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             diamonds: item.diamonds,
             createdAt: item.createdAt?.toDate?.().toISOString?.() || null
           });
-          if (items.length === 40) break;
+          if (items.length === 40) {
+            const createdAtMillis = item.createdAt?.toMillis?.() ||
+              (item.createdAt?.toDate?.() ? item.createdAt.toDate().getTime() : 0);
+            if (createdAtMillis > 0) {
+              nextCursor = { createdAtMillis, orderId: doc.id };
+            }
+            break;
+          }
         }
 
-        cursor = snapshot.docs[snapshot.docs.length - 1];
+        if (nextCursor) break;
+        scanCursor = snapshot.docs[snapshot.docs.length - 1];
         if (snapshot.size < 40) break;
       }
-      return res.status(200).json({ ok: true, items });
+      return res.status(200).json({ ok: true, items, nextCursor });
     } catch (err) {
       console.error("Yaahlan phone queue read failed:", err.code || err.name || "Error");
       return res.status(503).json({ ok: false, error: "تعذر قراءة طابور شحن الهاتف." });

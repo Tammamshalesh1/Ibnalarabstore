@@ -472,8 +472,12 @@ class MainActivity : Activity() {
     }
 
     private fun buildAboutPage() {
-        pageIntro("ملف التعريف بالجهة المشغّلة ومهمة التطبيق.")
-        pageInfo(assets.open("about_ar.txt").bufferedReader(Charsets.UTF_8).use { it.readText() })
+        pageIntro(getString(R.string.app_description))
+        val publicDescription = assets.open("about_ar.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val privateOwnerDetails = runCatching {
+            assets.open("owner_contact_private.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrDefault("")
+        pageInfo(publicDescription + if (privateOwnerDetails.isBlank()) "" else "\n\n" + privateOwnerDetails)
     }
 
     override fun onResume() {
@@ -915,9 +919,16 @@ class MainActivity : Activity() {
             trainingRecordingStatus.text = "التسجيل يعمل بالفعل."
             return
         }
-        trainingRecordingStatus.text = "بانتظار موافقتك على إذن تسجيل الشاشة من Android..."
-        val manager = getSystemService(MediaProjectionManager::class.java)
-        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_TRAINING_RECORD)
+        AlertDialog.Builder(this)
+            .setTitle("تنبيه خصوصية قبل تسجيل التدريب")
+            .setMessage("ملف الفيديو الأصلي سيبقى في أرشيف التطبيق المحلي. لا تبدأ التسجيل إذا كانت الشاشة تعرض كلمات مرور أو رموز اتصال أو معرفات عملاء أو أسماء أو أرقاماً أو أي بيانات شخصية. سجل التدريب المنظم يحفظ فقط عناصر الواجهة المسموح بها.")
+            .setPositiveButton("متابعة إلى موافقة Android") { _, _ ->
+                trainingRecordingStatus.text = "بانتظار موافقتك على إذن MediaProjection من Android..."
+                val manager = getSystemService(MediaProjectionManager::class.java)
+                startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_TRAINING_RECORD)
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun stopTrainingScreenRecording() {

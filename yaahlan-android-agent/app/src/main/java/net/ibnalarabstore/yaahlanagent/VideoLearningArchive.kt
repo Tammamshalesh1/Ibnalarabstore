@@ -24,7 +24,6 @@ object VideoLearningArchive {
     private const val KEY_RECORDS = "records"
     private val lock = Any()
     private val processing = AtomicBoolean(false)
-    private val safeActionLabels = setOf("أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي")
 
     fun beginRecordingSession(context: Context): String {
         val id = UUID.randomUUID().toString()
@@ -40,15 +39,13 @@ object VideoLearningArchive {
         val source = try { event.source } catch (_: Exception) { null }
         val rawLabel = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
             .trim().replace(Regex("\\s+"), " ")
-        val normalizedRawLabel = ArabicUiText.normalize(rawLabel)
-        val label = if (normalizedRawLabel == ArabicUiText.normalize("محفظتي")) {
-            "المحفظة"
-        } else {
-            safeActionLabels.firstOrNull { ArabicUiText.normalize(it) == normalizedRawLabel } ?: rawLabel
-        }
-        if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }
+        val label = TrainingRecordSanitizer.safeActionLabel(rawLabel)
+        if (label == null) { try { source?.recycle() } catch (_: Exception) { }; return }
         val rect = Rect()
         val elementClassName = try { source?.className?.toString().orEmpty() } catch (_: Exception) { "" }
+        val elementDescription = TrainingRecordSanitizer.safeDescription(
+            try { source?.contentDescription?.toString().orEmpty() } catch (_: Exception) { "" }, label
+        )
         val elementClickable = try { source?.isClickable ?: false } catch (_: Exception) { false }
         val elementEnabled = try { source?.isEnabled ?: false } catch (_: Exception) { false }
         try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
@@ -58,6 +55,8 @@ object VideoLearningArchive {
         val screenMarkers = if (markerAge in 0..1_500L) YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted() else emptyList()
         val action = JSONObject().apply {
             put("label", label)
+            put("elementText", label)
+            put("elementDescription", elementDescription)
             put("actionType", "click")
             put("elementClassName", elementClassName)
             put("elementClickable", elementClickable)

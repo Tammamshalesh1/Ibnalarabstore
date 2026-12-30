@@ -1,0 +1,108 @@
+version: 2.1
+
+jobs:
+  yaahlan_unit_tests:
+    docker:
+      - image: cimg/android:2026.12
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Verify Android toolchain
+          command: |
+            set -euo pipefail
+            java -version
+            SDKMANAGER="$(command -v sdkmanager || true)"
+            if [ -z "$SDKMANAGER" ] && [ -n "${ANDROID_HOME:-}" ]; then
+              SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+            fi
+            if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+              echo "Android sdkmanager was not found in the CircleCI image." >&2
+              exit 1
+            fi
+            export ANDROID_HOME="${ANDROID_HOME:-$(cd "$(dirname "$SDKMANAGER")/../../.." && pwd)}"
+            export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+            set +o pipefail
+            yes | "$SDKMANAGER" --licenses >/dev/null
+            set -o pipefail
+            "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+      - run:
+          name: Run unit tests and Android lint (no signing secrets)
+          command: |
+            set -euo pipefail
+            cd yaahlan-android-agent
+            chmod +x gradlew
+            ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug
+      - store_test_results:
+          path: yaahlan-android-agent/app/build/test-results/testDebugUnitTest
+      - store_artifacts:
+          path: yaahlan-android-agent/app/build/reports/lint-results-debug.html
+          destination: lint/lint-results-debug.html
+
+  yaahlan_signed_build:
+    docker:
+      - image: cimg/android:2026.12
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Verify Android toolchain
+          command: |
+            set -euo pipefail
+            java -version
+            SDKMANAGER="$(command -v sdkmanager || true)"
+            if [ -z "$SDKMANAGER" ] && [ -n "${ANDROID_HOME:-}" ]; then
+              SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+            fi
+            if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+              echo "Android sdkmanager was not found in the CircleCI image." >&2
+              exit 1
+            fi
+            export ANDROID_HOME="${ANDROID_HOME:-$(cd "$(dirname "$SDKMANAGER")/../../.." && pwd)}"
+            export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+            set +o pipefail
+            yes | "$SDKMANAGER" --licenses >/dev/null
+            set -o pipefail
+            "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0"
+      - run:
+          name: Build and verify original production-signed APK/AAB
+          command: |
+            set -euo pipefail
+            cd yaahlan-android-agent
+            chmod +x gradlew scripts/build-verified-signed.sh scripts/circleci-signed-build.sh
+            bash scripts/circleci-signed-build.sh
+      - store_test_results:
+          path: yaahlan-android-agent/app/build/test-results/testDebugUnitTest
+      - run:
+          name: Record signed artifact hashes without publishing app binaries
+          command: |
+            set -euo pipefail
+            cd yaahlan-android-agent
+            sha256sum app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk app/build/outputs/bundle/release/app-release.aab | tee build-artifact-sha256.txt
+      - store_artifacts:
+          path: yaahlan-android-agent/build-artifact-sha256.txt
+          destination: signed-build/build-artifact-sha256.txt
+
+workflows:
+  yaahlan_android_ci:
+    jobs:
+      - yaahlan_unit_tests
+      - approve_production_signing:
+          type: approval
+          requires:
+            - yaahlan_unit_tests
+          filters:
+            branches:
+              only:
+                - main
+                - feat/yaahlan-audited-skills-private-owner-20261229
+      - yaahlan_signed_build:
+          context:
+            - yaahlan-production-signing
+          requires:
+            - approve_production_signing
+          filters:
+            branches:
+              only:
+                - main
+                - feat/yaahlan-audited-skills-private-owner-20261229

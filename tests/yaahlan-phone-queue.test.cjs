@@ -15,11 +15,16 @@ function makeApp(db) {
   const routes = new Map();
   const app = { get(path, ...handlers) { routes.set("GET " + path, handlers); }, post() {} };
   registerYaahlanPhoneAgentRoutes(app, {
-    db, admin: {}, planOrderSettlement() {}, istanbulDayKey() {}, sendPushToUser() {}, requireStoreCustomer() {}
+    db, admin: {
+      firestore: {
+        FieldPath: { documentId: () => "__name__" },
+        Timestamp: { fromMillis: millis => ({ millis }) }
+      }
+    }, planOrderSettlement() {}, istanbulDayKey() {}, sendPushToUser() {}, requireStoreCustomer() {}
   });
   return routes.get("GET /api/phone-agent/next");
 }
-async function callReadRoute(handlers) {
+async function callReadRoute(handlers, query = {}) {
   process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
   const [middleware, handler] = handlers;
   const response = {
@@ -28,7 +33,7 @@ async function callReadRoute(handlers) {
     status(code) { this.statusCode = code; return this; },
     json(body) { this.body = body; return this; }
   };
-  const request = { headers: { authorization: "Bearer test-token-that-is-long-enough-for-validation" } };
+  const request = { headers: { authorization: "Bearer test-token-that-is-long-enough-for-validation" }, query };
   await new Promise((resolve, reject) => middleware(request, response, () => handler(request, response).then(resolve, reject)));
   return response;
 }
@@ -66,6 +71,87 @@ test("read route returns only matching processing Yaahlan orders", async () => {
   assert.deepEqual(response.body.items.map(item => item.orderId), ["valid"]);
   assert.equal(db.reads.length, docs.length);
   assert.equal(response.headers["Cache-Control"], "no-store");
+});
+
+test("read route paginates a 10,000-order backlog in stable chronological pages", async () => {
+  const docs = Array.from({ length: 10000 }, (_, index) => {
+    const id = "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0");
+    const millis = Date.parse("2026-12-25T00:00:00.000Z") + index * 1000;
+    return {
+      id,
+      data: () => ({
+        orderId: id, serviceId: SERVICE_ID, status: "queued",
+        targetUserId: "test-user", diamonds: 1000,
+        createdAt: {
+          toMillis: () => millis,
+          toDate: () => new Date(millis)
+        }
+      })
+    };
+  });
+  const orderData = Object.fromEntries(docs.map(doc => [doc.id, {
+    status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID
+  }]));
+  const db = {
+    collection(name) {
+      if (name === "phoneTopupQueue") {
+        let after = null;
+        return {
+          where() { return this; },
+          orderBy() { return this; },
+          limit() { return this; },
+          startAfter(timestamp, id) { after = { millis: timestamp.millis, id }; return this; },
+          async get() {
+            const remaining = docs.filter(doc => {
+              const item = doc.data();
+              const millis = item.createdAt.toMillis();
+              return !after || millis > after.millis || (millis === after.millis && doc.id > after.id);
+            });
+            const page = remaining.slice(0, 40);
+            return { docs: page, size: page.length, empty: page.length === 0 };
+          }
+        };
+      }
+      if (name === "orders") return { doc(id) { return { id }; } };
+      throw new Error("Unexpected collection: " + name);
+    },
+    async getAll(...refs) {
+      return refs.map(ref => orderSnapshot(orderData[ref.id]));
+    }
+  };
+
+  const route = makeApp(db);
+  const first = await callReadRoute(route);
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.items.length, 40);
+  assert.equal(first.body.items[0].orderId, docs[0].id);
+  assert.equal(first.body.items[39].orderId, docs[39].id);
+  assert.deepEqual(first.body.nextCursor, {
+    createdAtMillis: docs[39].data().createdAt.toMillis(),
+    orderId: docs[39].id
+  });
+
+  const second = await callReadRoute(route, {
+    afterCreatedAt: String(first.body.nextCursor.createdAtMillis),
+    afterId: first.body.nextCursor.orderId
+  });
+  assert.equal(second.statusCode, 200);
+  assert.equal(second.body.items.length, 40);
+  assert.equal(second.body.items[0].orderId, docs[40].id);
+
+  let cursor = second.body.nextCursor;
+  let total = first.body.items.length + second.body.items.length;
+  while (cursor) {
+    const page = await callReadRoute(route, {
+      afterCreatedAt: String(cursor.createdAtMillis),
+      afterId: cursor.orderId
+    });
+    assert.equal(page.statusCode, 200);
+    assert.ok(page.body.items.length > 0 && page.body.items.length <= 40);
+    total += page.body.items.length;
+    cursor = page.body.nextCursor;
+  }
+  assert.equal(total, 10000);
 });
 
 test("read route keeps the existing lease rules for claimed queue entries", async () => {

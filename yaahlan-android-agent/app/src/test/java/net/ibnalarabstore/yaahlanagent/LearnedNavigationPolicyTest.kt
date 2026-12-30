@@ -40,6 +40,21 @@ class LearnedNavigationPolicyTest {
     private fun choose(vararg observations: LearnedNavigationObservation) =
         LearnedNavigationPolicy.choose(screen, layout, setOf("أنا", "المحفظة", "المساعد"), observations.toList())
 
+    @Test fun recognizesOnlyScrollableAppCollectionsWithEnoughClickableChildren() {
+        assertEquals(true, LauncherCollectionPolicy.isAppDrawerCollection(
+            "androidx.recyclerview.widget.RecyclerView", true, 12
+        ))
+        assertEquals(false, LauncherCollectionPolicy.isAppDrawerCollection(
+            "androidx.recyclerview.widget.RecyclerView", false, 12
+        ))
+        assertEquals(false, LauncherCollectionPolicy.isAppDrawerCollection(
+            "androidx.recyclerview.widget.RecyclerView", true, 7
+        ))
+        assertEquals(false, LauncherCollectionPolicy.isAppDrawerCollection(
+            "android.widget.LinearLayout", true, 12
+        ))
+    }
+
     @Test fun requiresTwoIndependentTrainingRecordings() { assertNull(choose(observation("video-1"))) }
 
     @Test fun acceptsOnlyExactScreenLayoutElementAndResult() {

@@ -270,6 +270,9 @@ object PhoneOrderExecutionCoordinator {
                         UiRecoveryAction.MINIMIZE_ROOM, UiRecoveryAction.CLOSE_ROOM_OVERLAY,
                         UiRecoveryAction.LEAVE_ROOM, UiRecoveryAction.CONFIRM_ROOM_EXIT ->
                             AdaptiveUiRecovery.screenKind(snapshot) != "room"
+                        UiRecoveryAction.RETURN_TO_PROFILE ->
+                            snapshot.packageName == PACKAGE &&
+                                AdaptiveUiRecovery.screenKind(snapshot) in setOf("profile", "wallet", "assistant", "home")
                         else -> afterRecovery.action != decision.action
                     }
                     onMain { service ->

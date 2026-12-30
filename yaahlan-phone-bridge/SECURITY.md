@@ -9,7 +9,7 @@
 
 ## Google owner identity
 
-Google is the only upstream identity provider. Better Auth performs the Google OpenID Connect Authorization Code flow and validates the provider response. The application requests only `openid`, `email`, and `profile`; no Google API access is needed.
+Google is the only upstream identity provider. Better Auth performs the Google OpenID Connect Authorization Code flow and validates the provider response. The application requests only `openid`, `email`, and `profile`; no Google API access is needed. Better Auth encrypts provider tokens at rest, disables account linking, and does not refresh provider tokens after sign-in because the bridge never calls Google APIs.
 
 Before a user is created, linked, or signed in, Better Auth's `validateUserInfo` gate requires `source.oauth.providerId === "google"` and exact equality between the verified profile `sub` and the deployment secret `GOOGLE_ALLOWED_SUB`. Treat the Google subject as an opaque immutable string; never replace it with an email address. Email/password login is disabled and no other social provider is configured.
 

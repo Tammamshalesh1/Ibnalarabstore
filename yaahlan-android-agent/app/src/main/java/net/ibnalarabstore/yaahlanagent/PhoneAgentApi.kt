@@ -150,6 +150,13 @@ data class PendingPhoneOrder(
     val createdAt: String?
 )
 
+data class PhoneQueueCursor(val createdAtMillis: Long, val orderId: String)
+
+data class PendingPhoneOrderPage(
+    val items: List<PendingPhoneOrder>,
+    val nextCursor: PhoneQueueCursor?
+)
+
 /**
  * Authenticated bridge for the phone-agent queue and its idempotent lifecycle:
  * acknowledge, claim, start, and report completed/rejected/uncertain outcomes.
@@ -266,12 +273,15 @@ object PhoneAgentApi {
 
     private const val QUEUE_PATH = "/api/phone-agent/next"
 
-    fun readPendingOrders(token: String): List<PendingPhoneOrder> {
+    fun readPendingOrders(token: String, cursor: PhoneQueueCursor? = null): PendingPhoneOrderPage {
         require(token.length >= 32) { "أدخل رمز اتصال صالحاً." }
-        val connection = (URL(BASE_URL + QUEUE_PATH).openConnection() as HttpURLConnection).apply {
+        val cursorQuery = cursor?.let {
+            "?afterCreatedAt=${it.createdAtMillis}&afterId=${java.net.URLEncoder.encode(it.orderId, Charsets.UTF_8.name())}"
+        }.orEmpty()
+        val connection = (URL(BASE_URL + QUEUE_PATH + cursorQuery).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12000
-            readTimeout = 12000
+            readTimeout = 20000
             setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/json")
             setRequestProperty("Cache-Control", "no-store")
@@ -312,9 +322,9 @@ object PhoneAgentApi {
             val items = json.optJSONArray("items")
                 ?: throw IllegalStateException("استجابة الطابور لا تحتوي على قائمة طلبات صالحة.")
             if (items.length() > 40) {
-                throw IllegalStateException("استجابة الطابور تجاوزت عدد الطلبات المتوقع.")
+                throw IllegalStateException("استجابة الطابور تجاوزت حجم الصفحة المتوقع.")
             }
-            return buildList {
+            val parsed = buildList {
                 for (index in 0 until items.length()) {
                     val item = items.optJSONObject(index)
                         ?: throw IllegalStateException("يوجد سجل غير صالح في استجابة الطابور.")
@@ -325,7 +335,6 @@ object PhoneAgentApi {
                     val validIntegerQuantity = rawDiamonds is Number &&
                         rawDiamonds.toDouble().isFinite() &&
                         rawDiamonds.toDouble() == diamonds.toDouble()
-                    // Reject malformed rows rather than silently presenting a partial queue.
                     if (!orderId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")) ||
                         target.isBlank() || target.length > 100 ||
                         !validIntegerQuantity || diamonds !in 1000L..1_000_000_000L) {
@@ -339,6 +348,16 @@ object PhoneAgentApi {
                     ))
                 }
             }
+            val rawCursor = json.optJSONObject("nextCursor")
+            val nextCursor = if (rawCursor == null || rawCursor.isNull("createdAtMillis") ||
+                rawCursor.optLong("createdAtMillis", 0L) <= 0L) null else {
+                val id = rawCursor.optString("orderId")
+                if (!id.matches(Regex("^[0-9a-fA-F-]{36}$"))) {
+                    throw IllegalStateException("مؤشر صفحة الطابور غير صالح.")
+                }
+                PhoneQueueCursor(rawCursor.getLong("createdAtMillis"), id)
+            }
+            return PendingPhoneOrderPage(parsed, nextCursor)
         } finally {
             connection.disconnect()
         }

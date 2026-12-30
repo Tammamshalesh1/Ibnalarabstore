@@ -149,6 +149,7 @@ class LearnedNavigationPolicyTest {
             elementClickable = false,
             elementEnabled = true,
             elementScrollable = scrollable,
+            left = .10, top = .20, right = .90, bottom = .85,
             actionType = "launcher_scroll_forward",
             successCondition = "result_screen_and_layout_match",
             timeoutMs = 10_000L,

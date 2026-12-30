@@ -962,13 +962,24 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         visit(root, 0)
         val target = best ?: return false
-        return try {
+        val beforePackage = root.packageName?.toString().orEmpty()
+        val beforeLayout = launcherLayoutFingerprint(root)
+        val accepted = try {
             target.isVisibleToUser && target.isEnabled &&
                 target.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         } catch (_: Exception) {
             false
         } finally {
             try { target.recycle() } catch (_: Exception) { }
+        }
+        if (!accepted || beforePackage.isBlank()) return false
+        SystemClock.sleep(650L)
+        val after = rootInActiveWindow ?: return false
+        return try {
+            after.packageName?.toString() == beforePackage &&
+                launcherLayoutFingerprint(after) != beforeLayout
+        } finally {
+            try { after.recycle() } catch (_: Exception) { }
         }
     }
 

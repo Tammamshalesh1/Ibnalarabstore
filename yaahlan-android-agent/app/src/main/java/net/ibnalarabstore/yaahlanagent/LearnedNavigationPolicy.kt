@@ -74,7 +74,10 @@ internal object LearnedNavigationPolicy {
         "أنا", "المحفظة", "المساعد", "شحن", "تفاصيل الماسات", "رجوع", "إغلاق",
         "الألعاب", "ألعاب", "الغرف", "الرسائل", "المنشورات",
         "المجموعات", "الدردشات", "المحادثات",
-        "launcher_scroll_forward", "launcher_scroll_backward"
+        "launcher_scroll_forward", "launcher_scroll_backward", "launcher_open_drawer"
+    )
+    private val safeLauncherDrawerLabels = setOf(
+        "التطبيقات", "كل التطبيقات", "قائمة التطبيقات", "Apps", "All apps", "App drawer"
     )
     private const val SUCCESS_CONDITION = "result_screen_and_layout_match"
     private const val SAFE_FALLBACK = "stop_without_additional_click"
@@ -115,8 +118,14 @@ internal object LearnedNavigationPolicy {
                             (it.expectedDescription.isBlank() || it.expectedDescription == it.targetLabel) &&
                             it.elementClickable && it.elementEnabled) ||
                         (expectedPackageName != "com.immomo.biz.yaahlan" &&
-                            it.actionType in setOf("launcher_scroll_forward", "launcher_scroll_backward") &&
-                            it.targetLabel == it.actionType && it.elementScrollable && it.elementEnabled)
+                            (
+                                (it.actionType in setOf("launcher_scroll_forward", "launcher_scroll_backward") &&
+                                    it.targetLabel == it.actionType && it.elementScrollable && it.elementEnabled) ||
+                                (it.actionType == "launcher_open_drawer" &&
+                                    it.targetLabel == it.actionType &&
+                                    it.expectedText in safeLauncherDrawerLabels &&
+                                    it.elementClickable && it.elementEnabled)
+                            ))
                     ) &&
                     it.elementClassName.isNotBlank() &&
                     it.successCondition == SUCCESS_CONDITION &&

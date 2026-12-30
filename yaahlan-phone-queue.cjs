@@ -11,7 +11,7 @@ function createYaahlanPhoneOrderHandler(deps) {
     try {
       if (!db) return res.status(503).json({ ok: false, error: "خدمة الطلبات غير متاحة حالياً." });
       const { quantity, target } = validateYaahlanOrder(req.body || {});
-      const service = buildYaahlanServiceEntry().privateService;
+      const service = buildYaahlanServiceEntry(req.yaahlanServiceSettings || {}).privateService;
       const { calculateOrderPricing } = await pricingCorePromise;
       const { decimalCompare, decimalAddToNumberAtLeast, decimalDivideToScale } = await decimalMathPromise;
       const pricing = calculateOrderPricing({ service, profile: {}, serviceId: SERVICE_ID, quantity });
@@ -29,6 +29,11 @@ function createYaahlanPhoneOrderHandler(deps) {
             throw new Error("معرّف الطلب مستخدم لعملية مختلفة.");
           }
           return { existing: true, status: existing.status, phoneExecutionStatus: existing.phoneExecutionStatus || "queued" };
+        }
+        if (req.yaahlanServiceSettings?.enabled === false) {
+          const error = new Error("خدمة يا أهلاً متوقفة حالياً من إدارة الكتالوجات.");
+          error.statusCode = 409;
+          throw error;
         }
 
         const userRef = db.collection("users").doc(uid);
@@ -149,7 +154,7 @@ function createYaahlanPhoneOrderHandler(deps) {
         return {
           existing: false, displayId, target, quantity, serviceName: service.name,
           customerName: String(user.displayName || user.customerName || user.email || uid),
-          amount: paymentTotal, currency: paymentCurrency, phoneExecutionStatus: "queued",
+          amount: paymentTotal, amountExact: paymentTotalExact, currency: paymentCurrency, phoneExecutionStatus: "queued",
           createdAt: createdAt.toDate().toISOString()
         };
       });
@@ -166,7 +171,7 @@ function createYaahlanPhoneOrderHandler(deps) {
           "</b>\nالعميل: " + escapeHtml(prepared.customerName) +
           "\nUser ID: <b>" + escapeHtml(prepared.target) + "</b>" +
           "\nالماسات: <b>" + Number(prepared.quantity).toLocaleString("en-US") + "</b>" +
-          "\nالقيمة: <b>" + Number(prepared.amount).toLocaleString("en-US", { maximumFractionDigits: 3 }) + " " + escapeHtml(prepared.currency) + "</b>" +
+          "\nالقيمة: <b>" + escapeHtml(prepared.amountExact) + " " + escapeHtml(prepared.currency) + "</b>" +
           "\nالتنفيذ: طابور الهاتف المباشر");
       } catch (err) {
         console.warn("Yaahlan phone order notification failed:", err.code || err.message);
@@ -179,7 +184,8 @@ function createYaahlanPhoneOrderHandler(deps) {
       const message = String(err.message || "تعذر إنشاء طلب ياأهلان.");
       const validation = /كمية الماسات|User ID|غير مكتملة|غير سليمة|رصيدك|أسعار الصرف|عملة|محفظة|معرّف مرتبط|معرّف الطلب/.test(message);
       console.error("Yaahlan direct phone order failed:", err.code || err.name || "Error", message.slice(0, 180));
-      return res.status(validation ? 400 : 503).json({
+      const statusCode = Number(err.statusCode) || (validation ? 400 : 503);
+      return res.status(statusCode).json({
         ok: false,
         error: message.slice(0, 220)
       });
@@ -586,9 +592,10 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             (item.status === "claimed" && !item.startedAt &&
               (item.leaseUntil?.toMillis?.() || 0) < now);
 
-          // Require a matching, still-processing Yaahlan phone order. Missing,
-          // rejected, completed, or differently-routed orders stay invisible.
-          if (!isAvailable || item.serviceId !== SERVICE_ID ||
+          // Require a matching, still-processing Yaahlan phone order and enforce
+          // the current quantity cap before exposing any legacy queue row to Android.
+          if (!Number.isSafeInteger(item.diamonds) || item.diamonds < 1000 || item.diamonds > 10000000 ||
+              !isAvailable || item.serviceId !== SERVICE_ID ||
               !order || order.status !== "processing" ||
               order.executionChannel !== PROVIDER || order.serviceId !== SERVICE_ID) continue;
 

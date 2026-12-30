@@ -790,11 +790,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     val learnedScroll = executeLearnedLauncherScroll(root, homePackage, currentLayout)
                     when (learnedScroll) {
                         null -> {
-                            if (isLauncherAppDrawer(root)) {
-                                if (!scrollLauncherContainerForward(root)) return false
-                            } else {
-                                swipeLauncherPage()
-                            }
+                            // Do not guess a swipe direction on an unfamiliar Home page.
+                            // The existing coordinator may use its package launch fallback,
+                            // while a human-recorded launcher skill is learned for future runs.
+                            if (!isLauncherAppDrawer(root) || !scrollLauncherContainerForward(root)) return false
                         }
                         true -> Unit
                         false -> return false
@@ -884,19 +883,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         } finally {
             try { target.recycle() } catch (_: Exception) { }
         }
-    }
-
-    private fun swipeLauncherPage(): Boolean {
-        val width = resources.displayMetrics.widthPixels.toFloat()
-        val height = resources.displayMetrics.heightPixels.toFloat()
-        if (width <= 0f || height <= 0f) return false
-        val path = Path().apply {
-            moveTo(width * 0.82f, height * 0.52f)
-            lineTo(width * 0.18f, height * 0.52f)
-        }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 360L)).build()
-        return try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
     }
 
     override fun onInterrupt() {

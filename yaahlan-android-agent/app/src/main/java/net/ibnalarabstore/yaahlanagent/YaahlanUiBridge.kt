@@ -41,6 +41,12 @@ object YaahlanUiBridge {
         val fields = mutableListOf<String>()
         val elements = mutableListOf<AgentUiElement>()
         val packageName = root.packageName?.toString()
+        // When the accessibility service observes the launcher or another package,
+        // expose only its package identity. Never read that window's text or fields.
+        if (packageName != PACKAGE) {
+            root.recycle()
+            return AgentUiSnapshot(packageName, emptyList(), emptyList(), null, false)
+        }
         try { collect(root, texts, fields, elements, 0) } finally { root.recycle() }
         val balance = parseBalance(texts)
         val normalizedTexts = texts.map(::normalizeArabicLabel)

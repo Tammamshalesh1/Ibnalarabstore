@@ -1,14 +1,25 @@
 package net.ibnalarabstore.yaahlanagent
 
 internal object ArabicUiText {
+    fun normalizeDigits(value: String): String = buildString(value.length) {
+        for (char in value) {
+            when (char.code) {
+                in 0x0660..0x0669 -> append(('0'.code + char.code - 0x0660).toChar())
+                in 0x06F0..0x06F9 -> append(('0'.code + char.code - 0x06F0).toChar())
+                else -> append(char)
+            }
+        }
+    }
+
     fun normalize(value: String): String = buildString(value.length) {
         for (char in value) {
-            when (char) {
-                in '\u064B'..'\u065F', '\u0670', '\u0640' -> Unit
-                'أ', 'إ', 'آ', 'ٱ' -> append('ا')
-                'ى' -> append('ي')
-                '٠'..'٩' -> append(('0'.code + char.code - '٠'.code).toChar())
-                '۰'..'۹' -> append(('0'.code + char.code - '۰'.code).toChar())
+            when {
+                char in ('\u064B'..'\u065F') -> Unit
+                char == '\u0670' || char == '\u0640' -> Unit
+                char == 'أ' || char == 'إ' || char == 'آ' || char == 'ٱ' -> append('ا')
+                char == 'ى' -> append('ي')
+                char in ('٠'..'٩') -> append(('0'.code + char.code - '٠'.code).toChar())
+                char in ('۰'..'۹') -> append(('0'.code + char.code - '۰'.code).toChar())
                 else -> if (char.isLetterOrDigit()) append(char.lowercaseChar())
             }
         }

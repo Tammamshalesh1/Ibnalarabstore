@@ -24,7 +24,6 @@ object VideoLearningArchive {
     private const val KEY_RECORDS = "records"
     private val lock = Any()
     private val processing = AtomicBoolean(false)
-    private val safeActionLabels = setOf("أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي")
 
     fun beginRecordingSession(context: Context): String {
         val id = UUID.randomUUID().toString()
@@ -40,15 +39,13 @@ object VideoLearningArchive {
         val source = try { event.source } catch (_: Exception) { null }
         val rawLabel = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
             .trim().replace(Regex("\\s+"), " ")
-        val normalizedRawLabel = ArabicUiText.normalize(rawLabel)
-        val label = if (normalizedRawLabel == ArabicUiText.normalize("محفظتي")) {
-            "المحفظة"
-        } else {
-            safeActionLabels.firstOrNull { ArabicUiText.normalize(it) == normalizedRawLabel } ?: rawLabel
-        }
-        if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }
+        val label = TrainingRecordSanitizer.safeActionLabel(rawLabel)
+        if (label == null) { try { source?.recycle() } catch (_: Exception) { }; return }
         val rect = Rect()
         val elementClassName = try { source?.className?.toString().orEmpty() } catch (_: Exception) { "" }
+        val elementDescription = TrainingRecordSanitizer.safeDescription(
+            try { source?.contentDescription?.toString().orEmpty() } catch (_: Exception) { "" }, label
+        )
         val elementClickable = try { source?.isClickable ?: false } catch (_: Exception) { false }
         val elementEnabled = try { source?.isEnabled ?: false } catch (_: Exception) { false }
         try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
@@ -58,6 +55,8 @@ object VideoLearningArchive {
         val screenMarkers = if (markerAge in 0..1_500L) YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted() else emptyList()
         val action = JSONObject().apply {
             put("label", label)
+            put("elementText", label)
+            put("elementDescription", elementDescription)
             put("actionType", "click")
             put("elementClassName", elementClassName)
             put("elementClickable", elementClickable)
@@ -216,7 +215,7 @@ object VideoLearningArchive {
         val item = JSONObject().apply {
             put("id", id); put("sha256", hash); put("file", file.absolutePath)
             put("createdAt", System.currentTimeMillis()); put("status", if (duplicateOf.isEmpty()) "pending" else "duplicate")
-            put("duplicateOf", duplicateOf); put("sampledFrames", 0); put("learnedSnapshots", 0)
+            put("duplicateOf", duplicateOf); put("sampledFrames", 0); put("learnedSnapshots", 0); put("sceneTransitions", 0)
             put("recordedActions", actions); put("recordingSession", session)
         }
         records.put(item)
@@ -237,7 +236,8 @@ object VideoLearningArchive {
                 "pending" -> "موجود ومحفوظ — بانتظار التحليل"
                 "analyzed" -> when {
                     item.optInt("learnedSkills") > 0 -> "تم التحليل — مهارات تنقل موثقة: ${item.optInt("learnedSkills")}"
-                    item.optInt("learnedSnapshots") > 0 -> "تم تحليل الإطارات واستخراج ملاحظات OCR فقط؛ لا توجد مهارة تنفيذ موثقة."
+                    item.optInt("sceneTransitions") > 0 -> "تم تحليل تسلسل الشاشات وحفظ ${item.optInt("sceneTransitions")} تغيّراً؛ النقرات غير الموثقة لا تُعاد."
+                    item.optInt("learnedSnapshots") > 0 -> "تم تحليل الإطارات واستخراج ملاحظات واجهة فقط؛ لا توجد مهارة نقر موثقة."
                     else -> "تم فحص الفيديو دون مهارات تنقل موثقة."
                 }
                 "duplicate" -> "نسخة مكررة — لم تُحذف"
@@ -246,7 +246,7 @@ object VideoLearningArchive {
                 else -> item.optString("status", "غير معروف")
             }
             val created = item.optLong("createdAt", 0L).takeIf { it > 0L }?.let { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(it)) } ?: "تاريخ غير مسجل"
-            return "الفيديو: ${file.name}\nتاريخ الإضافة: $created\nالحالة: $state\nالحجم: $bytes بايت\nإطارات مفحوصة: ${item.optInt("sampledFrames")}\nلقطات تعلّم: ${item.optInt("learnedSnapshots")}\nمهارات موثقة: ${item.optInt("learnedSkills")}\nمعرّف السجل: $id\n\n" + describeSteps(item.optJSONArray("recordedActions") ?: JSONArray())
+            return "الفيديو: ${file.name}\nتاريخ الإضافة: $created\nالحالة: $state\nالحجم: $bytes بايت\nإطارات مفحوصة: ${item.optInt("sampledFrames")}\nانتقالات شاشات: ${item.optInt("sceneTransitions")}\nلقطات تعلّم: ${item.optInt("learnedSnapshots")}\nمهارات موثقة: ${item.optInt("learnedSkills")}\nمعرّف السجل: $id\n\n" + describeSteps(item.optJSONArray("recordedActions") ?: JSONArray())
         }
         return "لم أعثر على سجل الفيديو بعد."
     }
@@ -254,7 +254,7 @@ object VideoLearningArchive {
     fun allRecordDetails(context: Context): String {
         val records = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_RECORDS, "[]") ?: "[]")
         if (records.length() == 0) return "لا توجد فيديوهات محفوظة في أرشيف التعليم بعد."
-        val lines = mutableListOf(LocalSkillMemory.summary(context), "")
+        val lines = mutableListOf(LocalSkillMemory.summary(context), SelfLearningMemory.summary(context), "")
         for (i in 0 until records.length()) {
             val item = records.getJSONObject(i)
             val file = File(item.optString("file"))
@@ -263,7 +263,8 @@ object VideoLearningArchive {
                 "processing" -> "قيد التحليل"
                 "analyzed" -> when {
                     item.optInt("learnedSkills") > 0 -> "تحليل مكتمل — مهارات موثقة: ${item.optInt("learnedSkills")}"
-                    item.optInt("learnedSnapshots") > 0 -> "ملاحظات OCR فقط — لا توجد مهارة تنفيذ"
+                    item.optInt("sceneTransitions") > 0 -> "تسلسل واجهات محفوظ — ${item.optInt("sceneTransitions")} تغيّراً؛ لا توجد إعادة نقرات غير موثقة"
+                    item.optInt("learnedSnapshots") > 0 -> "ملاحظات واجهة فقط — لا توجد مهارة نقر موثقة"
                     else -> "فُحص دون مهارات تنقل موثقة"
                 }
                 "duplicate" -> "مكرر"
@@ -274,6 +275,7 @@ object VideoLearningArchive {
             lines.add((i + 1).toString() + ". " + file.name + " — " + created + " — " + state +
                 " — " + (if (file.exists()) file.length() else 0L) + " بايت" +
                 " — إطارات: " + item.optInt("sampledFrames") +
+                " — انتقالات شاشات: " + item.optInt("sceneTransitions") +
                 " — لقطات تعلّم: " + item.optInt("learnedSnapshots") +
                 " — مهارات موثقة: " + item.optInt("learnedSkills") +
                 " — نقرات مسجلة: " + (item.optJSONArray("recordedActions")?.length() ?: 0))
@@ -282,7 +284,7 @@ object VideoLearningArchive {
     }
 
     private fun describeSteps(actions: JSONArray): String {
-        if (actions.length() == 0) return "لا توجد نقرات موثقة في جلسة هذا الفيديو؛ إطارات الفيديو وحدها لا تتحول إلى خطوات تنفيذ."
+        if (actions.length() == 0) return "حُفظ ترتيب الشاشات التي ظهرت في الفيديو داخل ذاكرة التعلّم؛ لم تُسجل نقرات موثقة، لذلك لن يخترع الوكيل ضغطات أو يعيد إحداثيات من الفيديو."
         return (0 until actions.length()).mapNotNull { index ->
             val action = actions.optJSONObject(index) ?: return@mapNotNull null
             val source = action.optJSONArray("screenMarkers")?.let { array ->
@@ -328,6 +330,7 @@ object VideoLearningArchive {
                     val id = item.optString("id")
                     var sampled = 0
                     var learned = 0
+                    var sceneTransitions = 0
                     updateRecord(context, id, "processing", 0, 0, "")
                     try {
                         val file = File(item.optString("file"))
@@ -336,8 +339,14 @@ object VideoLearningArchive {
                         try {
                         retriever.setDataSource(file.absolutePath)
                         val durationMs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
-                        val stepUs = 1_500_000L
-                        val maxFrames = 80
+                        // Dense local sampling captures short-lived tabs, room overlays,
+                        // ad screens and transitions that sparse 1.5s sampling missed.
+                        SelfLearningMemory.beginVideoSequence(context)
+                        val maxFrames = 240
+                        // Cover the complete video, not just its first two minutes.
+                        // Short clips retain 500ms granularity; longer clips spread the
+                        // same frame budget evenly from start to end.
+                        val stepUs = maxOf(500_000L, (durationMs * 1_000L) / (maxFrames - 1))
                         var lastSignature = ""
                         var timeUs = 0L
                         while (timeUs <= durationMs * 1000L && sampled < maxFrames) {
@@ -372,13 +381,14 @@ object VideoLearningArchive {
                                 }
                                 val signature = labels.distinct().sorted().joinToString("|")
                                 if (signature.isNotBlank() && signature != lastSignature) {
-                                    // LocalUiLearningStore only accepts its allowlisted UI labels; no OCR text is archived here.
-                                    if (LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true, fromVideo = true)) {
-                                        lastSignature = signature
-                                        learned++
-                                    }
+                                    if (lastSignature.isNotBlank()) sceneTransitions++
+                                    lastSignature = signature
+                                    // Save the safe screen state and its observed order as local memory.
+                                    // Unverified taps are never replayed and no financial action is inferred.
+                                    SelfLearningMemory.observeVideoScene(context, labels)
+                                    if (LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true, fromVideo = true)) learned++
                                 }
-                                updateRecord(context, id, "processing", sampled, learned, "")
+                                updateRecord(context, id, "processing", sampled, learned, "", sceneTransitions = sceneTransitions)
                             }
                             timeUs += stepUs
                         }
@@ -393,8 +403,8 @@ object VideoLearningArchive {
                             if (learnedSkills == 0 && hasRecordedActions)
                                 "تم فحص الفيديو، لكن لم تُستخرج انتقالات تنقل موثقة؛ لن تُعاد أي نقرة قديمة."
                             else if (learned == 0 && !hasRecordedActions)
-                                "لم تُكتشف تسميات واجهة مسموح بها أو خطوات نقر مسجلة."
-                            else "", learnedSkills)
+                                "تم استخراج تسلسل الشاشات فقط؛ لا توجد نقرات موثقة تسمح بإنشاء مهارة نقر تلقائية."
+                            else "", learnedSkills, sceneTransitions)
                         completed++
                     } catch (e: Exception) {
                         updateRecord(context, id, "error", sampled, learned, e.message ?: e.javaClass.simpleName)
@@ -421,7 +431,7 @@ object VideoLearningArchive {
 
     private fun updateRecord(
         context: Context, id: String, status: String, frames: Int,
-        learned: Int, error: String, learnedSkills: Int = 0
+        learned: Int, error: String, learnedSkills: Int = 0, sceneTransitions: Int = 0
     ) = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val records = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
@@ -430,6 +440,7 @@ object VideoLearningArchive {
             if (item.optString("id") == id) {
                 item.put("status", status); item.put("sampledFrames", frames)
                 item.put("learnedSnapshots", learned); item.put("learnedSkills", learnedSkills)
+                item.put("sceneTransitions", sceneTransitions)
                 if (error.isNotEmpty()) item.put("error", error) else item.remove("error")
                 break
             }

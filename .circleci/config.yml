@@ -221,3 +221,4 @@ workflows:
                 - feat/yaahlan-audited-skills-private-owner-20261229
                 - fix/yaahlan-minimal-permissions-local-only-20261229
                 - feat/yaahlan-video-to-executable-skills-20261230
+                - work/yaahlan-unified-development-20261231

@@ -156,12 +156,23 @@ internal object LearnedNavigationPolicy {
             val t = row.top ?: return@mapNotNull null
             val r = row.right ?: return@mapNotNull null
             val b = row.bottom ?: return@mapNotNull null
-            val maxContainerExtent = if (row.actionType in setOf(
+            val horizontalAction = row.actionType in setOf(
+                "launcher_scroll_left", "launcher_scroll_right",
+                "launcher_page_left", "launcher_page_right"
+            )
+            val verticalAction = row.actionType in setOf(
                 "launcher_scroll_forward", "launcher_scroll_backward"
-            )) 1.0 else 0.55
+            )
+            val pageAction = row.actionType in setOf(
+                "launcher_page_left", "launcher_page_right"
+            )
+            // Horizontal paging may use a wide launcher viewport; vertical paging may use a tall one.
+            // Keep the cross-axis constrained for ordinary directional scrolling.
+            val maxWidth = if (horizontalAction || verticalAction) 1.0 else 0.55
+            val maxHeight = if (verticalAction || pageAction) 1.0 else 0.55
             if (!l.isFinite() || !t.isFinite() || !r.isFinite() || !b.isFinite() ||
                 l < 0.0 || t < 0.0 || r > 1.0 || b > 1.0 ||
-                r <= l || b <= t || r - l > maxContainerExtent || b - t > maxContainerExtent
+                r <= l || b <= t || r - l > maxWidth || b - t > maxHeight
             ) null else LearnedNavigationBounds(l, t, r, b)
         }
         val bounds = if (validBounds.size >= 2) {

@@ -28,7 +28,7 @@ The relay uses the maintained Better Auth MCP OAuth provider, not hand-written O
 - The consent page verifies Better Auth's signed OAuth query before displaying the client ID, redirect destination, and requested scopes. The user must explicitly accept or deny.
 - The exact relay Host allowlist is enforced separately from OAuth authentication.
 
-The only public command interface is `POST /mcp`. The previous `/v1/device/commands` REST route and static plugin bearer token have been removed. The device WebSocket continues to require its own device-only secret. No MCP token or Google credential is accepted on the device connection.
+The only public command interface is `POST /mcp`. The previous `/v1/device/commands` REST route and static plugin bearer token have been removed. The device WebSocket continues to require its own device-only secret. No MCP token or Google credential is accepted on the device connection. Relay audit events record only the request ID, allowlisted operation, outcome, timestamp, and duration; command arguments, screenshots, and UI contents are not logged.
 
 ## Firestore isolation
 
@@ -53,7 +53,7 @@ The Firestore adapter is a third-party MIT-licensed project, not a Firebase- or 
 - Run dependency audit and review the third-party Firestore adapter source and release notes.
 - Run unit tests, Firestore Emulator tests, Google OAuth state/nonce/PKCE tests, token audience/scope/expiry tests, refresh-token replay tests, consent tampering tests, and owner-subject mismatch tests.
 - Verify metadata/discovery and MCP client compatibility, including the exact ChatGPT OAuth callback and CIMD behavior, before connecting the client.
-- Add operational audit logging without screen contents, credential rotation/revocation procedures, explicit device pairing confirmation, and real-device reconnect tests.
+- Verify log retention and access controls for the metadata-only command audit events; complete credential rotation/revocation procedures, explicit device pairing confirmation, and real-device reconnect tests.
 - Verify Android accessibility permissions and user consent before enabling interaction.
 
 This branch now contains the Better Auth/Google/Firestore integration and removes the static public command token. It remains unverified and is not production-ready until the release gates above pass.

@@ -286,9 +286,9 @@ class LearnedNavigationPolicyTest {
         assertEquals(UiRecoveryAction.LEAVE_ROOM, result.action)
     }
 
-    @Test fun adaptiveRecoveryBlocksUnknownRoomAndOtherPackages() {
+    @Test fun adaptiveRecoveryUsesOneBackForUnknownRoomAndBlocksOtherPackages() {
         assertEquals(
-            UiRecoveryAction.BLOCKED,
+            UiRecoveryAction.PRESS_BACK_FROM_ROOM,
             AdaptiveUiRecovery.decide(recoverySnapshot(listOf("غرفة صوتية"), emptyList())).action
         )
         assertEquals(

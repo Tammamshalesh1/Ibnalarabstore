@@ -12,6 +12,7 @@ enum class UiRecoveryAction {
     SKIP_AD,
     CLOSE_AD,
     MINIMIZE_ROOM,
+    CLOSE_ROOM_OVERLAY,
     LEAVE_ROOM,
     CONFIRM_ROOM_EXIT,
     DISMISS_SAFE_OVERLAY,
@@ -67,6 +68,11 @@ object AdaptiveUiRecovery {
         if (isRoom && hasControl(listOf("تصغير", "تصغير الغرفة", "طي الغرفة", "إخفاء الغرفة"))) {
             return UiRecoveryDecision(UiRecoveryAction.MINIMIZE_ROOM, exactControl(listOf("تصغير", "تصغير الغرفة", "طي الغرفة", "إخفاء الغرفة")) ?: "تصغير",
                 "تم التعرف على غرفة نشطة وزر تصغير مطابق؛ يفضّل إبقاء الجلسة دون مقاطعتها.")
+        }
+        if (isRoom && hasControl(listOf("إغلاق الغرفة", "إغلاق الروم", "إغلاق"))) {
+            return UiRecoveryDecision(UiRecoveryAction.CLOSE_ROOM_OVERLAY,
+                exactControl(listOf("إغلاق الغرفة", "إغلاق الروم", "إغلاق")) ?: "إغلاق",
+                "الغرفة ما زالت ظاهرة بعد التصغير ويوجد زر إغلاق ضمن سياق الغرفة.")
         }
         if (isRoom && hasControl(listOf("مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الغرفة"))) {
             return UiRecoveryDecision(UiRecoveryAction.LEAVE_ROOM, exactControl(listOf("مغادرة الغرفة", "الخروج من الغرفة", "إنهاء الغرفة")) ?: "مغادرة الغرفة",

@@ -76,7 +76,7 @@ export function initializeBridgeAuth() {
   if (config.secret.length < 32) {
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
   }
-  if (config.googleAllowedSub.length < 5 || config.googleAllowedSub.length > 255 || /\\s/.test(config.googleAllowedSub)) {
+  if (config.googleAllowedSub.length < 5 || config.googleAllowedSub.length > 255 || /\s/.test(config.googleAllowedSub)) {
     throw new Error("GOOGLE_ALLOWED_SUB must be the exact immutable Google OIDC sub claim.");
   }
 

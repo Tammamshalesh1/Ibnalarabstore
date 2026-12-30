@@ -54,16 +54,16 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     if (root?.packageName?.toString() == homePackage) {
                         val currentLayout = launcherLayoutFingerprint(root)
                         val previousLayout = latestLauncherLayoutFingerprint
-                        if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-                            try { VideoLearningArchive.recordLauncherClick(this, currentEvent, homePackage) } catch (_: Exception) { }
-                        }
                         val appDrawerVisible = isLauncherAppDrawer(root)
-                        // First verify an earlier drawer-button action against this observed drawer state.
+                        // Verify the prior transition before a later icon click can replace the pending action.
                         try {
                             VideoLearningArchive.recordLauncherScreenObservation(
                                 this, currentEvent.eventType, homePackage, currentLayout, appDrawerVisible
                             )
                         } catch (_: Exception) { }
+                        if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+                            try { VideoLearningArchive.recordLauncherClick(this, currentEvent, homePackage) } catch (_: Exception) { }
+                        }
                         if (currentEvent.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
                             previousLayout.isNotBlank() && previousLayout != currentLayout
                         ) {

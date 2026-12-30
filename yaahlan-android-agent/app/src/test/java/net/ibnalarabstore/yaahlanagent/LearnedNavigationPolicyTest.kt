@@ -133,6 +133,63 @@ class LearnedNavigationPolicyTest {
         assertNull(invalid!!.bounds)
     }
 
+    private fun launcherObservation(recording: String, packageName: String = "com.android.launcher3",
+                                    resultLayout: String = "drawer-layout", scrollable: Boolean = true) =
+        LearnedNavigationObservation(
+            recordingId = recording,
+            packageName = packageName,
+            screenKey = LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, "home-layout")),
+            layoutKey = "home-layout",
+            targetLabel = "launcher_scroll_forward",
+            resultScreenKey = LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, resultLayout)),
+            resultLayoutKey = resultLayout,
+            resultVerified = true,
+            expectedText = "launcher_scroll_forward",
+            elementClassName = "androidx.recyclerview.widget.RecyclerView",
+            elementClickable = false,
+            elementEnabled = true,
+            elementScrollable = scrollable,
+            actionType = "launcher_scroll_forward",
+            successCondition = "result_screen_and_layout_match",
+            timeoutMs = 10_000L,
+            safeFallback = "stop_without_additional_click"
+        )
+
+    @Test fun acceptsLauncherScrollOnlyAfterTwoIndependentVerifiedRecordings() {
+        val packageName = "com.android.launcher3"
+        val currentKey = LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, "home-layout"))
+        val result = LearnedNavigationPolicy.choose(
+            currentKey, "home-layout", setOf("launcher_scroll_forward"),
+            listOf(launcherObservation("recording-1"), launcherObservation("recording-2")),
+            packageName
+        )
+        assertNotNull(result)
+        assertEquals(packageName, result!!.packageName)
+        assertEquals("launcher_scroll_forward", result.actionType)
+        assertEquals("drawer-layout", result.expectedResultLayoutKey)
+        assertEquals(2, result.supportingRecordings)
+    }
+
+    @Test fun launcherScrollSkillsCannotCrossPackagesOrUseUnverifiedContainers() {
+        val packageName = "com.android.launcher3"
+        val currentKey = LearnedNavigationPolicy.signature(listOf("ANDROID_LAUNCHER", packageName, "home-layout"))
+        assertNull(LearnedNavigationPolicy.choose(
+            currentKey, "home-layout", setOf("launcher_scroll_forward"),
+            listOf(launcherObservation("recording-1"), launcherObservation("recording-2", packageName = "com.other.launcher")),
+            packageName
+        ))
+        assertNull(LearnedNavigationPolicy.choose(
+            currentKey, "home-layout", setOf("launcher_scroll_forward"),
+            listOf(launcherObservation("recording-1", scrollable = false), launcherObservation("recording-2", scrollable = false)),
+            packageName
+        ))
+        assertNull(LearnedNavigationPolicy.choose(
+            currentKey, "home-layout", setOf("launcher_scroll_forward"),
+            listOf(launcherObservation("recording-1"), launcherObservation("recording-2")),
+            "com.immomo.biz.yaahlan"
+        ))
+    }
+
     private fun recoverySnapshot(texts: List<String>, controls: List<String>, packageName: String = "com.immomo.biz.yaahlan") =
         AgentUiSnapshot(
             packageName = packageName,

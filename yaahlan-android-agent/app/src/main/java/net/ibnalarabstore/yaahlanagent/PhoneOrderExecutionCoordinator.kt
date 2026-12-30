@@ -272,7 +272,9 @@ object PhoneOrderExecutionCoordinator {
                             AdaptiveUiRecovery.screenKind(snapshot) != "room"
                         else -> afterRecovery.action != decision.action
                     }
-                    SelfLearningMemory.recordRecovery(this, decision.action, recoverySucceeded)
+                    onMain { service ->
+                        SelfLearningMemory.recordRecovery(service, decision.action, recoverySucceeded)
+                    }
                     if (snapshot.packageName != PACKAGE) {
                         onProgress("خرجت واجهة ياهلا من المقدمة أثناء الاستعادة؛ أوقفت التنقل.")
                         return null

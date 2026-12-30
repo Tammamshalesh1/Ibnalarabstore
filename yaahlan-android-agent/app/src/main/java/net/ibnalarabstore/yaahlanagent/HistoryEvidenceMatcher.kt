@@ -62,12 +62,25 @@ object HistoryEvidenceMatcher {
     fun isNearLearnedHistoryRegion(
         left: Int, top: Int, right: Int, bottom: Int,
         screenWidth: Int, screenHeight: Int, region: org.json.JSONObject
+    ): Boolean = isNearLearnedHistoryRegion(
+        left, top, right, bottom, screenWidth, screenHeight,
+        region.optDouble("left", Double.NaN),
+        region.optDouble("top", Double.NaN),
+        region.optDouble("right", Double.NaN),
+        region.optDouble("bottom", Double.NaN)
+    )
+
+    /**
+     * Pure coordinate matcher so local JVM tests do not depend on Android's
+     * mock org.json implementation. Production JSON input delegates here.
+     */
+    fun isNearLearnedHistoryRegion(
+        left: Int, top: Int, right: Int, bottom: Int,
+        screenWidth: Int, screenHeight: Int,
+        learnedLeft: Double, learnedTop: Double,
+        learnedRight: Double, learnedBottom: Double
     ): Boolean {
         if (screenWidth <= 0 || screenHeight <= 0 || right <= left || bottom <= top) return false
-        val learnedLeft = region.optDouble("left", Double.NaN)
-        val learnedTop = region.optDouble("top", Double.NaN)
-        val learnedRight = region.optDouble("right", Double.NaN)
-        val learnedBottom = region.optDouble("bottom", Double.NaN)
         if (!learnedLeft.isFinite() || !learnedTop.isFinite() ||
             !learnedRight.isFinite() || !learnedBottom.isFinite() ||
             learnedLeft !in 0.0..1.0 || learnedTop !in 0.0..1.0 ||

@@ -93,14 +93,13 @@ jobs:
               local source="$1"
               local destination="$2"
               local api_arg
-              api_arg="$(printf '{"path":"%s","mode":"add","autorename":false,"mute":true}' "$destination")"
+              api_arg="$(printf '{"path":"%s","mode":"overwrite","autorename":false,"mute":true}' "$destination")"
               curl --fail --silent --show-error                 --header "Authorization: Bearer ${DROPBOX_ACCESS_TOKEN}"                 --header "Content-Type: application/octet-stream"                 --header "Dropbox-API-Arg: ${api_arg}"                 --data-binary "@${source}"                 https://content.dropboxapi.com/2/files/upload >/dev/null
               echo "Uploaded ${destination}"
             }
-            VERSION="${CIRCLE_SHA1:?CircleCI commit SHA is missing}"
-            upload_dropbox_file app/build/outputs/apk/release/app-release.apk "/Yaahlan-Android-Releases/yaahlan-release-${VERSION}.apk"
-            upload_dropbox_file app/build/outputs/bundle/release/app-release.aab "/Yaahlan-Android-Releases/yaahlan-release-${VERSION}.aab"
-            upload_dropbox_file build-artifact-sha256.txt "/Yaahlan-Android-Releases/yaahlan-release-${VERSION}-sha256.txt"
+            upload_dropbox_file app/build/outputs/apk/release/app-release.apk "/Yaahlan-Android-Releases/yaahlan-release.apk"
+            upload_dropbox_file app/build/outputs/bundle/release/app-release.aab "/Yaahlan-Android-Releases/yaahlan-release.aab"
+            upload_dropbox_file build-artifact-sha256.txt "/Yaahlan-Android-Releases/yaahlan-release-sha256.txt"
 
 workflows:
   yaahlan_android_ci:

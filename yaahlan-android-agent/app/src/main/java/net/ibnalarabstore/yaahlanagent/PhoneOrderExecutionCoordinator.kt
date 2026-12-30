@@ -265,7 +265,13 @@ object PhoneOrderExecutionCoordinator {
                     }
                     Thread.sleep(900L)
                     snapshot = inspect()
-                    val recoverySucceeded = AdaptiveUiRecovery.decide(snapshot).action != decision.action
+                    val afterRecovery = AdaptiveUiRecovery.decide(snapshot)
+                    val recoverySucceeded = when (decision.action) {
+                        UiRecoveryAction.MINIMIZE_ROOM, UiRecoveryAction.CLOSE_ROOM_OVERLAY,
+                        UiRecoveryAction.LEAVE_ROOM, UiRecoveryAction.CONFIRM_ROOM_EXIT ->
+                            AdaptiveUiRecovery.screenKind(snapshot) != "room"
+                        else -> afterRecovery.action != decision.action
+                    }
                     SelfLearningMemory.recordRecovery(this, decision.action, recoverySucceeded)
                     if (snapshot.packageName != PACKAGE) {
                         onProgress("خرجت واجهة ياهلا من المقدمة أثناء الاستعادة؛ أوقفت التنقل.")

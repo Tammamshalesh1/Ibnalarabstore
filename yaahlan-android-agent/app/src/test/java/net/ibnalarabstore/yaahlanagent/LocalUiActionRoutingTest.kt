@@ -101,6 +101,12 @@ class AdaptiveUiRecoveryTest {
         assertEquals("تأكيد المغادرة", result.controlLabel)
     }
 
+    @Test fun recognizesStopRoomConfirmationButtonWhenItIsActuallyVisible() {
+        val result = AdaptiveUiRecovery.decide(snapshot(listOf("هل أنت متأكد من إيقاف الروم؟"), listOf("تأكيد إيقاف الروم", "إلغاء")))
+        assertEquals(UiRecoveryAction.CONFIRM_ROOM_EXIT, result.action)
+        assertEquals("تأكيد إيقاف الروم", result.controlLabel)
+    }
+
     @Test fun blocksUnknownRoomWhenBackCannotBeSafelyClassified() {
         val result = AdaptiveUiRecovery.decide(snapshot(listOf("غرفة صوتية"), emptyList()))
         assertEquals(UiRecoveryAction.PRESS_BACK_FROM_ROOM, result.action)

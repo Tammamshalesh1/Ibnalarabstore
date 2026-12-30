@@ -60,7 +60,8 @@ jobs:
           command: |
             set -euo pipefail
             cd yaahlan-phone-bridge/relay
-            npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            npm ci --ignore-scripts --no-audit --no-fund
             npm run check
             npm test
       - run:

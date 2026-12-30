@@ -226,7 +226,9 @@ object PhoneOrderExecutionCoordinator {
             if (!selected) {
                 onProgress("لم أجد بطاقة ياهلا في التطبيقات الأخيرة بعد البحث والتمرير؛ أفتح التطبيق المثبت باستخدام معرّف الحزمة.")
                 val launched = onMain { service ->
-                    service.launchYaahlanFromHome() || YaahlanUiBridge.launch(service)
+                    val opened = service.launchYaahlanFromHome() || YaahlanUiBridge.launch(service)
+                    SelfLearningMemory.recordHomeLaunch(service, opened)
+                    opened
                 }
                 if (!launched) {
                     onProgress("تعذر فتح تطبيق ياهلا المثبت؛ لم يتم إدخال أي بيانات.")

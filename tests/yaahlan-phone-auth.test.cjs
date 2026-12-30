@@ -200,7 +200,7 @@ function fakeFirestore() {
 }
 
 function fakeAdmin() {
-  return { firestore: { FieldValue: { serverTimestamp: () => "SERVER_TIMESTAMP" } } };
+  return { firestore: { FieldValue: { serverTimestamp: () => "SERVER_TIMESTAMP" }, Timestamp: { fromMillis: millis => ({ millis }) } } };
 }
 
 async function invokeHandler(handler, request) {

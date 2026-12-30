@@ -53,9 +53,6 @@ class LocalUiActionRoutingTest {
 
 
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
-
 class AdaptiveUiRecoveryTest {
     private fun element(text: String, clickable: Boolean = true) =
         AgentUiElement(text, "", "android.widget.Button", clickable, true, 10, 10, 200, 80)

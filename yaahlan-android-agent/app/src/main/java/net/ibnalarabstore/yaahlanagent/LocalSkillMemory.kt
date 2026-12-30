@@ -53,7 +53,12 @@ internal object LocalSkillMemory {
                 actionType in setOf("launcher_scroll_forward", "launcher_scroll_backward") &&
                 label == actionType && action.optBoolean("elementScrollable", false) && elementEnabled &&
                 elementClass.isNotBlank()
-            if ((!isYaahlanClick && !isLauncherScroll) ||
+            val isLauncherDrawerClick = packageName.isNotBlank() &&
+                packageName != "com.immomo.biz.yaahlan" &&
+                actionType == "launcher_open_drawer" && label == actionType &&
+                TrainingRecordSanitizer.safeLauncherDrawerLabel(expectedText) != null &&
+                elementClickable && elementEnabled && elementClass.isNotBlank()
+            if ((!isYaahlanClick && !isLauncherScroll && !isLauncherDrawerClick) ||
                 !action.optBoolean("resultVerified", false) ||
                 sourceKey.isBlank() || sourceLayoutKey.isBlank() ||
                 resultKey.isBlank() || resultLayoutKey.isBlank() ||

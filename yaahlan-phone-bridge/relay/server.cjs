@@ -208,12 +208,12 @@ function startMcpEndpoint() {
       } finally {
         // Stateless requests do not retain per-client session state.
         if (res.writableEnded) {
-          await transport.close().catch(() => {});
-          await mcpServer.close().catch(() => {});
+          await Promise.resolve(transport.close()).catch(() => {});
+          await Promise.resolve(mcpServer.close()).catch(() => {});
         } else {
           res.once("close", () => {
-            transport.close().catch(() => {});
-            mcpServer.close().catch(() => {});
+            Promise.resolve(transport.close()).catch(() => {});
+            Promise.resolve(mcpServer.close()).catch(() => {});
           });
         }
       }
@@ -222,8 +222,10 @@ function startMcpEndpoint() {
 }
 
 async function start() {
-  if (!DEVICE_ID || DEVICE_TOKEN.length < 32 || PLUGIN_TOKEN.length < 32) {
-    throw new Error("Missing required relay secrets or device ID; refusing to start.");
+  if (!/^[0-9a-f-]{36}$/i.test(DEVICE_ID) ||
+      DEVICE_TOKEN.length < 32 || PLUGIN_TOKEN.length < 32 ||
+      equalSecret(DEVICE_TOKEN, PLUGIN_TOKEN)) {
+    throw new Error("A UUID device ID and two distinct 32+ character secrets are required; refusing to start.");
   }
   await startMcpEndpoint();
   server.listen(PORT, "0.0.0.0", () => {

@@ -296,30 +296,6 @@ function startMcpEndpoint() {
           ? "<ul>" + scopes.map(scope => "<li><code>" + htmlEscape(scope) + "</code></li>").join("") + "</ul>"
           : "<p>لم تُطلب صلاحيات محددة.</p>";
         const oauthQueryLiteral = JSON.stringify(verified.toString()).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
-        const script = [
-          'const oauth_query = ' + oauthQueryLiteral + ';',
-          'async function submitConsent(accept) {',
-          '  const buttons = document.querySelectorAll("button");',
-          '  buttons.forEach(button => button.disabled = true);',
-          '  const status = document.getElementById("status");',
-          '  try {',
-          '    const response = await fetch("/api/auth/oauth2/consent", { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, credentials: "same-origin", body: JSON.stringify({ accept, oauth_query }) });',
-          '    const raw = await response.text();',
-          '    let result = {};',
-          '    try { result = raw ? JSON.parse(raw) : {}; } catch { throw new Error("استجابة غير مفهومة من خادم التفويض (HTTP " + response.status + ")."); }',
-          '    if (!response.ok) throw new Error(result.message || result.error_description || result.error || ("فشل التفويض (HTTP " + response.status + ")."));',
-          '    if (result.redirect !== true || typeof result.url !== "string") throw new Error("الخادم لم يُرجع عنوان متابعة التفويض.");',
-          '    const next = new URL(result.url, location.origin);',
-          '    if (!(next.protocol === "https:" || (next.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(next.hostname)))) throw new Error("رفض عنوان متابعة غير آمن.");',
-          '    location.assign(next.href);',
-          '  } catch (error) {',
-          '    status.textContent = error.message || "حدث خطأ غير معروف أثناء التفويض.";',
-          '    buttons.forEach(button => button.disabled = false);',
-          '  }',
-          '}',
-          'document.getElementById("allow").addEventListener("click", () => submitConsent(true));',
-          'document.getElementById("deny").addEventListener("click", () => submitConsent(false));'
-        ].join("\n");
         const body = "<h1>مراجعة صلاحيات الوصول</h1>" +
           "<p>الاسم الذي يعلنه التطبيق (غير موثّق): <strong>" + htmlEscape(client.name || "غير محدد") + "</strong></p>" +
           "<p>موقع التطبيق الذي يعلنه (غير موثّق): <code>" + htmlEscape(client.uri || "غير محدد") + "</code></p>" +
@@ -328,10 +304,57 @@ function startMcpEndpoint() {
           "<p>عنوان إعادة التوجيه الكامل: <code>" + htmlEscape(redirectUri) + "</code></p>" +
           "<p>الصلاحيات المطلوبة:</p>" + scopeHtml +
           "<p>لن تُمنح أي صلاحية قبل موافقتك الصريحة.</p>" +
-          "<button id=\"allow\" class=\"primary\">موافقة</button><button id=\"deny\" class=\"secondary\">رفض</button><p id=\"status\" role=\"status\"></p>";
-        pageResponse(res, "موافقة الوصول إلى الهاتف", body, script);
+          "<form method=\"post\" action=\"/consent/decision\">" +
+          "<input type=\"hidden\" name=\"oauth_query\" value=\"" + htmlEscape(verified.toString()) + "\">" +
+          "<button type=\"submit\" name=\"accept\" value=\"true\" class=\"primary\">موافقة</button>" +
+          "<button type=\"submit\" name=\"accept\" value=\"false\" class=\"secondary\">رفض</button></form>"; 
+        pageResponse(res, "موافقة الوصول إلى الهاتف", body, "");
       } catch {
         res.status(400).type("text").send("تعذر التحقق من طلب التفويض.");
+      }
+    });
+
+    // Complete consent on the server and issue a real browser redirect.
+    // This avoids a client-side fetch/redirect handoff that can leave the consent
+    // page spinning when the OAuth callback is a loopback URL.
+    app.post("/consent/decision", express.urlencoded({ extended: false, limit: "16kb" }), async (req, res) => {
+      try {
+        const accept = req.body && req.body.accept === "true";
+        const oauth_query = String((req.body && req.body.oauth_query) || "");
+        if (!oauth_query || oauth_query.length > 12000 ||
+            !(req.body.accept === "true" || req.body.accept === "false")) {
+          return res.status(400).type("text").send("طلب الموافقة غير مكتمل أو غير صالح. أعد فتح شاشة الربط من ChatGPT.");
+        }
+
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(req.headers)) {
+          if (typeof value === "string") headers.set(name, value);
+          else if (Array.isArray(value)) headers.set(name, value.join(", "));
+        }
+
+        const result = await auth.api.oauth2Consent({
+          body: { accept, oauth_query },
+          headers
+        });
+        if (!result || result.redirect !== true || typeof result.url !== "string") {
+          throw new Error("لم يُرجع خادم التفويض عنوان متابعة صالحاً.");
+        }
+
+        const next = new URL(result.url, req.protocol + "://" + req.get("host"));
+        const isLoopback = ["127.0.0.1", "localhost", "[::1]"].includes(next.hostname);
+        if (next.protocol !== "https:" && !(next.protocol === "http:" && isLoopback)) {
+          throw new Error("رفض عنوان متابعة غير آمن.");
+        }
+        return res.redirect(303, next.href);
+      } catch (error) {
+        const message = String(error && error.message || "تعذر إكمال الموافقة.");
+        console.error("OAuth consent decision failed:", message.slice(0, 300));
+        return pageResponse(
+          res,
+          "تعذر إكمال الموافقة",
+          "<h1>تعذر إكمال الموافقة</h1><p role=\"alert\">" + htmlEscape(message) + "</p><p>أعد فتح الربط من ChatGPT وحاول مرة أخرى.</p>",
+          ""
+        );
       }
     });
 

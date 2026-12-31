@@ -145,6 +145,43 @@ function makePostRoute(path, db, admin = {}, sendEventNotification = async () =>
   return routes.get(path);
 }
 
+const DELETE_FIELD = Symbol("delete-field");
+function transactionalQueueDb(orderId, queue, order) {
+  const state = {
+    phoneTopupQueue: { [orderId]: { ...queue } },
+    orders: { [orderId]: { ...order } }
+  };
+  const admin = {
+    firestore: {
+      FieldValue: {
+        serverTimestamp: () => "server-time",
+        delete: () => DELETE_FIELD
+      }
+    }
+  };
+  const db = {
+    collection(name) {
+      return { doc(id) { return { name, id }; } };
+    },
+    async runTransaction(fn) {
+      return fn({
+        async get(ref) {
+          const value = state[ref.name]?.[ref.id];
+          return value ? { exists: true, data: () => ({ ...value }) } : { exists: false };
+        },
+        update(ref, patch) {
+          const target = state[ref.name][ref.id];
+          for (const [key, value] of Object.entries(patch)) {
+            if (value === DELETE_FIELD) delete target[key];
+            else target[key] = value;
+          }
+        }
+      });
+    }
+  };
+  return { db, admin, state };
+}
+
 async function callAgentPost(handlers, params = {}, body = {}) {
   process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
   const [middleware, handler] = handlers;
@@ -240,39 +277,78 @@ test("invalid remaining merchant balance is rejected before settlement", async (
   assert.equal(transactions, 0);
 });
 
-test("merchant balance shortage sends one admin alert and leaves the order queued", async () => {
+test("merchant balance shortage sends one admin alert and leaves an unclaimed order queued", async () => {
   const orderId = "11111111-1111-4111-8111-111111111111";
-  const records = {
-    phoneTopupQueue: { serviceId: SERVICE_ID, status: "queued", diamonds: 5000 },
-    orders: { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing", displayId: 123 }
-  };
+  const { db, admin, state } = transactionalQueueDb(orderId,
+    { serviceId: SERVICE_ID, status: "queued", diamonds: 5000 },
+    { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing", displayId: 123 }
+  );
   const notifications = [];
-  const db = {
-    collection(name) {
-      return {
-        doc() {
-          return { async get() {
-            const data = records[name];
-            return data ? { exists: true, data: () => ({ ...data }) } : { exists: false };
-          } };
-        }
-      };
-    }
-  };
   const route = makePostRoute(
     "/api/phone-agent/orders/:orderId/merchant-balance-low",
     db,
-    {},
+    admin,
     async (eventKey, message) => { notifications.push({ eventKey, message }); return true; }
   );
   const response = await callAgentPost(route, { orderId }, { currentBalance: 1000, requiredBalance: 5000 });
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.notified, true);
   assert.equal(response.body.shortage, 4000);
+  assert.equal(response.body.claimReleased, false);
   assert.equal(notifications.length, 1);
   assert.match(notifications[0].message, /الرصيد الحالي المؤكد/);
   assert.match(notifications[0].message, /4,000/);
-  assert.equal(records.phoneTopupQueue.status, "queued");
+  assert.equal(state.phoneTopupQueue[orderId].status, "queued");
+});
+
+test("low-balance alert releases only the matching unstarted claim", async () => {
+  const orderId = "11111111-1111-4111-8111-111111111111";
+  const { db, admin, state } = transactionalQueueDb(orderId,
+    { serviceId: SERVICE_ID, status: "claimed", claimToken: "claim-token", claimedAt: "claimed", leaseUntil: "lease", diamonds: 5000 },
+    { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing", displayId: 124, phoneExecutionStatus: "claimed" }
+  );
+  const route = makePostRoute("/api/phone-agent/orders/:orderId/merchant-balance-low", db, admin);
+  const response = await callAgentPost(route, { orderId }, {
+    currentBalance: 1000, requiredBalance: 5000, claimToken: "claim-token"
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.claimReleased, true);
+  assert.equal(state.phoneTopupQueue[orderId].status, "queued");
+  assert.equal("claimToken" in state.phoneTopupQueue[orderId], false);
+  assert.equal("claimedAt" in state.phoneTopupQueue[orderId], false);
+  assert.equal("leaseUntil" in state.phoneTopupQueue[orderId], false);
+  assert.equal(state.orders[orderId].phoneExecutionStatus, "queued");
+  assert.equal(state.orders[orderId].phoneClaimReleaseReason, "merchant_balance_low");
+});
+
+test("low-balance alert cannot release a claim after execution has started", async () => {
+  const orderId = "11111111-1111-4111-8111-111111111111";
+  const { db, admin, state } = transactionalQueueDb(orderId,
+    { serviceId: SERVICE_ID, status: "claimed", claimToken: "claim-token", startedAt: "started", diamonds: 5000 },
+    { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing", displayId: 125, phoneExecutionStatus: "executing", phoneExecutionStartedAt: "started" }
+  );
+  const route = makePostRoute("/api/phone-agent/orders/:orderId/merchant-balance-low", db, admin);
+  const response = await callAgentPost(route, { orderId }, {
+    currentBalance: 1000, requiredBalance: 5000, claimToken: "claim-token"
+  });
+  assert.equal(response.statusCode, 409);
+  assert.equal(state.phoneTopupQueue[orderId].status, "claimed");
+  assert.equal(state.phoneTopupQueue[orderId].claimToken, "claim-token");
+});
+
+test("low-balance alert cannot release a claim with a mismatched token", async () => {
+  const orderId = "11111111-1111-4111-8111-111111111111";
+  const { db, admin, state } = transactionalQueueDb(orderId,
+    { serviceId: SERVICE_ID, status: "claimed", claimToken: "actual-token", diamonds: 5000 },
+    { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing", displayId: 126, phoneExecutionStatus: "claimed" }
+  );
+  const route = makePostRoute("/api/phone-agent/orders/:orderId/merchant-balance-low", db, admin);
+  const response = await callAgentPost(route, { orderId }, {
+    currentBalance: 1000, requiredBalance: 5000, claimToken: "different-token"
+  });
+  assert.equal(response.statusCode, 409);
+  assert.equal(state.phoneTopupQueue[orderId].status, "claimed");
+  assert.equal(state.phoneTopupQueue[orderId].claimToken, "actual-token");
 });
 
 test("acknowledge route records receipt idempotently without claiming or starting the order", async () => {

@@ -310,7 +310,7 @@ function startMcpEndpoint() {
           '    if (!response.ok) throw new Error(result.message || result.error_description || result.error || ("فشل التفويض (HTTP " + response.status + ")."));',
           '    if (result.redirect !== true || typeof result.url !== "string") throw new Error("الخادم لم يُرجع عنوان متابعة التفويض.");',
           '    const next = new URL(result.url, location.origin);',
-          '    if (next.protocol !== "https:" && next.hostname !== "127.0.0.1" && next.hostname !== "localhost") throw new Error("رفض عنوان متابعة غير آمن.");',
+          '    if (!(next.protocol === "https:" || (next.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(next.hostname)))) throw new Error("رفض عنوان متابعة غير آمن.");',
           '    location.assign(next.href);',
           '  } catch (error) {',
           '    status.textContent = error.message || "حدث خطأ غير معروف أثناء التفويض.";',

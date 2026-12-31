@@ -153,7 +153,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
 
         // Screenshots and OCR remain on-device, rate-limited, and are not persisted.
         if (Build.VERSION.SDK_INT >= 30 &&
-            isKnownTransferScreen &&
             now - lastCaptureAt >= SCREENSHOT_COOLDOWN_MS
         ) {
             lastCaptureAt = now

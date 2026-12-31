@@ -159,7 +159,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
 
         // Screenshots and OCR remain on-device, rate-limited, and are not persisted.
-        if (Build.VERSION.SDK_INT >= 30 &&
+        if ((Build.VERSION.SDK_INT >= 30 || ScreenCaptureProvider.isReady) &&
             now - lastCaptureAt >= SCREENSHOT_COOLDOWN_MS
         ) {
             lastCaptureAt = now
@@ -466,6 +466,22 @@ class YaahlanAccessibilityService : AccessibilityService() {
     @android.annotation.TargetApi(30)
     private fun captureForLocalOcr() {
         if (!captureInProgress.compareAndSet(false, true)) return
+        if (Build.VERSION.SDK_INT < 30) {
+            if (!ScreenCaptureProvider.isReady) {
+                latestOcrSummary = "يلزم تفعيل إذن تسجيل الشاشة للفحص المحلي على هذا الإصدار."
+                captureInProgress.set(false)
+                return
+            }
+            ScreenCaptureProvider.captureFullBitmap { bitmap ->
+                if (bitmap == null) {
+                    latestOcrSummary = "لم تصل لقطة شاشة حديثة للفحص المحلي."
+                    captureInProgress.set(false)
+                } else {
+                    processCapturedBitmap(bitmap)
+                }
+            }
+            return
+        }
         try {
             takeScreenshot(0, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(result: ScreenshotResult) {
@@ -480,58 +496,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         captureInProgress.set(false)
                         return
                     }
-                    try {
-                        localOcrExecutor.execute {
-                            try {
-                                val softwareBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
-                                    bitmap
-                                } else {
-                                    bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                                        ?: throw IllegalStateException("تعذر تحويل لقطة الشاشة إلى صورة محلية قابلة للقراءة.")
-                                }
-                                val localResult = try {
-                                    LocalArabicOcr.recognizeDetailed(this@YaahlanAccessibilityService, softwareBitmap)
-                                } finally {
-                                    if (softwareBitmap !== bitmap) softwareBitmap.recycle()
-                                }
-                                latestOcrText = localResult.text.take(MAX_OCR_TEXT_CHARS)
-                                latestOcrWords = localResult.words.take(MAX_OCR_WORDS)
-                                latestOcrCapturedAt = SystemClock.elapsedRealtime()
-                                latestOcrPackageName = TARGET_PACKAGE
-                                val learnedLabels = LocalUiLearningStore.extractSafeLabels(latestOcrText)
-                                if (learnedLabels.isNotEmpty()) {
-                                    latestSafeUiMarkers = (latestSafeUiMarkers + learnedLabels).distinct().sorted()
-                                    LocalUiLearningStore.observe(
-                                        this@YaahlanAccessibilityService, latestSafeUiMarkers,
-                                        allowRapidUpdates = true
-                                    )
-                                }
-                                latestOcrSummary = "OCR عربي/إنجليزي محلي: تمت قراءة " +
-                                    localResult.text.length + " محرفاً و" + localResult.words.size + " كلمة."
-                            } catch (_: Exception) {
-                                latestOcrSummary = "تعذر إكمال OCR العربي/الإنجليزي المحلي؛ بقيت قراءة Accessibility متاحة."
-                            }
-                            try {
-                                recognizer.process(InputImage.fromBitmap(bitmap, 0))
-                                    .addOnSuccessListener { recognized ->
-                                        latestOcrSummary += " OCR مساعد إضافي: " + recognized.text.length + " محرفاً."
-                                    }
-                                    .addOnFailureListener {
-                                        latestOcrSummary += " تعذر OCR المساعد الإضافي."
-                                    }
-                                    .addOnCompleteListener {
-                                        bitmap.recycle()
-                                        captureInProgress.set(false)
-                                    }
-                            } catch (_: Exception) {
-                                bitmap.recycle()
-                                captureInProgress.set(false)
-                            }
-                        }
-                    } catch (_: Exception) {
-                        bitmap.recycle()
-                        captureInProgress.set(false)
-                    }
+                    processCapturedBitmap(bitmap)
                 }
 
                 override fun onFailure(errorCode: Int) {
@@ -541,6 +506,61 @@ class YaahlanAccessibilityService : AccessibilityService() {
             })
         } catch (_: Exception) {
             latestOcrSummary = "تعذر بدء الفحص المحلي للشاشة."
+            captureInProgress.set(false)
+        }
+    }
+
+    private fun processCapturedBitmap(bitmap: Bitmap) {
+        try {
+            localOcrExecutor.execute {
+                try {
+                    val softwareBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
+                        bitmap
+                    } else {
+                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                            ?: throw IllegalStateException("تعذر تحويل لقطة الشاشة إلى صورة محلية قابلة للقراءة.")
+                    }
+                    val localResult = try {
+                        LocalArabicOcr.recognizeDetailed(this@YaahlanAccessibilityService, softwareBitmap)
+                    } finally {
+                        if (softwareBitmap !== bitmap) softwareBitmap.recycle()
+                    }
+                    latestOcrText = localResult.text.take(MAX_OCR_TEXT_CHARS)
+                    latestOcrWords = localResult.words.take(MAX_OCR_WORDS)
+                    latestOcrCapturedAt = SystemClock.elapsedRealtime()
+                    latestOcrPackageName = TARGET_PACKAGE
+                    val learnedLabels = LocalUiLearningStore.extractSafeLabels(latestOcrText)
+                    if (learnedLabels.isNotEmpty()) {
+                        latestSafeUiMarkers = (latestSafeUiMarkers + learnedLabels).distinct().sorted()
+                        LocalUiLearningStore.observe(
+                            this@YaahlanAccessibilityService, latestSafeUiMarkers,
+                            allowRapidUpdates = true
+                        )
+                    }
+                    latestOcrSummary = "OCR عربي/إنجليزي محلي: تمت قراءة " +
+                        localResult.text.length + " محرفاً و" + localResult.words.size + " كلمة."
+                } catch (_: Exception) {
+                    latestOcrSummary = "تعذر إكمال OCR العربي/الإنجليزي المحلي؛ بقيت قراءة Accessibility متاحة."
+                }
+                try {
+                    recognizer.process(InputImage.fromBitmap(bitmap, 0))
+                        .addOnSuccessListener { recognized ->
+                            latestOcrSummary += " OCR مساعد إضافي: " + recognized.text.length + " محرفاً."
+                        }
+                        .addOnFailureListener {
+                            latestOcrSummary += " تعذر OCR المساعد الإضافي."
+                        }
+                        .addOnCompleteListener {
+                            bitmap.recycle()
+                            captureInProgress.set(false)
+                        }
+                } catch (_: Exception) {
+                    bitmap.recycle()
+                    captureInProgress.set(false)
+                }
+            }
+        } catch (_: Exception) {
+            bitmap.recycle()
             captureInProgress.set(false)
         }
     }

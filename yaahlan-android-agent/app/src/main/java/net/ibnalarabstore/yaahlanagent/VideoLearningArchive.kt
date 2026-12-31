@@ -393,6 +393,72 @@ object VideoLearningArchive {
         }
     }
 
+    fun findStableTapBounds(context: Context, currentMarkers: List<String>, targetLabel: String): RectF? {
+        if (targetLabel !in safeActionLabels) return null
+        val screenKey = screenSignature(currentMarkers.distinct().sorted())
+        if (screenKey.isBlank()) return null
+        val candidates = mutableListOf<RectF>()
+        val records = JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_RECORDS, "[]") ?: "[]")
+        for (recordIndex in 0 until records.length()) {
+            val steps = records.optJSONObject(recordIndex)?.optJSONArray("learnedSteps") ?: continue
+            for (stepIndex in 0 until steps.length()) {
+                val action = steps.optJSONObject(stepIndex)?.optJSONObject("action") ?: continue
+                if (action.optString("label") != targetLabel || action.optString("screenKey") != screenKey) continue
+                val visualTap = steps.optJSONObject(stepIndex)?.optJSONObject("visualTap")
+                val confidence = visualTap?.optDouble("confidence", 0.0) ?: 0.0
+                val tapX = visualTap?.optDouble("x", Double.NaN) ?: Double.NaN
+                val tapY = visualTap?.optDouble("y", Double.NaN) ?: Double.NaN
+                val tapRadius = visualTap?.optDouble("radius", Double.NaN) ?: Double.NaN
+                val screenWidth = action.optDouble("screenWidth", 0.0)
+                val screenHeight = action.optDouble("screenHeight", 0.0)
+                val bounds = if (confidence >= 0.20 && tapX.isFinite() && tapY.isFinite() &&
+                    tapRadius.isFinite() && screenWidth > 0.0 && screenHeight > 0.0
+                ) {
+                    val minSide = minOf(screenWidth, screenHeight)
+                    val radiusX = (tapRadius * minSide / screenWidth).coerceIn(0.004, 0.08)
+                    val radiusY = (tapRadius * minSide / screenHeight).coerceIn(0.004, 0.08)
+                    RectF(
+                        (tapX - radiusX).toFloat(), (tapY - radiusY).toFloat(),
+                        (tapX + radiusX).toFloat(), (tapY + radiusY).toFloat()
+                    )
+                } else {
+                    val left = action.optDouble("left", Double.NaN).toFloat()
+                    val top = action.optDouble("top", Double.NaN).toFloat()
+                    val right = action.optDouble("right", Double.NaN).toFloat()
+                    val bottom = action.optDouble("bottom", Double.NaN).toFloat()
+                    RectF(left, top, right, bottom)
+                }
+                if (!bounds.left.isFinite() || !bounds.top.isFinite() ||
+                    !bounds.right.isFinite() || !bounds.bottom.isFinite() ||
+                    bounds.left < 0f || bounds.top < 0f || bounds.right > 1f || bounds.bottom > 1f ||
+                    bounds.width() < 0.005f || bounds.height() < 0.005f
+                ) continue
+                candidates.add(bounds)
+            }
+        }
+        if (candidates.size < 2) return null
+        val first = candidates.first()
+        val consistent = candidates.filter {
+            kotlin.math.abs(it.centerX() - first.centerX()) <= 0.025f &&
+                kotlin.math.abs(it.centerY() - first.centerY()) <= 0.025f
+        }
+        if (consistent.size < 2) return null
+        return RectF(
+            consistent.map { it.left }.average().toFloat(),
+            consistent.map { it.top }.average().toFloat(),
+            consistent.map { it.right }.average().toFloat(),
+            consistent.map { it.bottom }.average().toFloat()
+        )
+    }
+
+    private fun screenSignature(markers: List<String>): String {
+        if (markers.isEmpty()) return ""
+        val bytes = MessageDigest.getInstance("SHA-256")
+            .digest(markers.joinToString("|").toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { "%02x".format(it) }
+    }
+
     fun registerRecordedFile(context: Context, file: File): String = register(context, file)
 
     fun cancelRecordingSession(context: Context) {

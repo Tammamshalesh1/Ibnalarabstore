@@ -196,7 +196,8 @@ object PhoneAgentApi {
         token: String,
         orderId: String,
         neededDiamonds: Long,
-        availableDiamonds: Long
+        availableDiamonds: Long,
+        claimToken: String? = null
     ): JSONObject {
         require(orderId.isNotBlank() && neededDiamonds in 1_000L..10_000_000L &&
             availableDiamonds in 0 until neededDiamonds) {
@@ -205,7 +206,8 @@ object PhoneAgentApi {
         return postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/merchant-balance-low",
             JSONObject()
                 .put("currentBalance", availableDiamonds)
-                .put("requiredBalance", neededDiamonds))
+                .put("requiredBalance", neededDiamonds)
+                .apply { if (!claimToken.isNullOrBlank()) put("claimToken", claimToken) })
     }
 
     fun claimOrder(token: String, orderId: String): JSONObject =

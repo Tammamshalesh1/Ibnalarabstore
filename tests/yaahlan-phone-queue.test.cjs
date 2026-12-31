@@ -180,7 +180,7 @@ test("rejected phone results cannot release a reservation for connection or time
   assert.equal(transactions, 0);
 });
 
-test("explicit Arabic invalid User ID rejection is allowed to reach settlement", async () => {
+test("explicit Arabic user-not-found rejection is allowed to reach settlement", async () => {
   let transactions = 0;
   const db = {
     collection() { return { doc(id) { return { id }; } }; },
@@ -192,11 +192,49 @@ test("explicit Arabic invalid User ID rejection is allowed to reach settlement",
   }, {
     claimToken: "claim-token",
     outcome: "rejected",
-    detail: "المعرّف غير صحيح"
+    detail: "المستخدم غير موجود"
   });
   assert.equal(transactions, 1);
   assert.equal(response.statusCode, 409);
   assert.equal(response.body.error, "test stop before settlement");
+});
+
+test("generic invalid-ID wording cannot release a reservation without an explicit not-found result", async () => {
+  let transactions = 0;
+  const db = {
+    collection() { return { doc(id) { return { id }; } }; },
+    async runTransaction() { transactions += 1; throw new Error("transaction should not run"); }
+  };
+  const route = makePostRoute("/api/phone-agent/orders/:orderId/result", db);
+  const response = await callAgentPost(route, {
+    orderId: "11111111-1111-4111-8111-111111111111"
+  }, {
+    claimToken: "claim-token",
+    outcome: "rejected",
+    detail: "المعرّف غير صحيح"
+  });
+  assert.equal(response.statusCode, 409);
+  assert.match(response.body.error, /not found/);
+  assert.equal(transactions, 0);
+});
+
+test("invalid remaining merchant balance is rejected before settlement", async () => {
+  let transactions = 0;
+  const db = {
+    collection() { return { doc(id) { return { id }; } }; },
+    async runTransaction() { transactions += 1; throw new Error("transaction should not run"); }
+  };
+  const route = makePostRoute("/api/phone-agent/orders/:orderId/result", db);
+  const response = await callAgentPost(route, {
+    orderId: "11111111-1111-4111-8111-111111111111"
+  }, {
+    claimToken: "claim-token",
+    outcome: "completed",
+    merchantBalanceAfter: -1
+  });
+  assert.equal(response.statusCode, 400);
+  assert.match(response.body.error, /رصيد الماس المتبقي/);
+  assert.equal(transactions, 0);
 });
 
 test("acknowledge route records receipt idempotently without claiming or starting the order", async () => {

@@ -483,7 +483,17 @@ class YaahlanAccessibilityService : AccessibilityService() {
                     try {
                         localOcrExecutor.execute {
                             try {
-                                val localResult = LocalArabicOcr.recognizeDetailed(this@YaahlanAccessibilityService, bitmap)
+                                val softwareBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
+                                    bitmap
+                                } else {
+                                    bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                        ?: throw IllegalStateException("تعذر تحويل لقطة الشاشة إلى صورة محلية قابلة للقراءة.")
+                                }
+                                val localResult = try {
+                                    LocalArabicOcr.recognizeDetailed(this@YaahlanAccessibilityService, softwareBitmap)
+                                } finally {
+                                    if (softwareBitmap !== bitmap) softwareBitmap.recycle()
+                                }
                                 latestOcrText = localResult.text.take(MAX_OCR_TEXT_CHARS)
                                 latestOcrWords = localResult.words.take(MAX_OCR_WORDS)
                                 latestOcrCapturedAt = SystemClock.elapsedRealtime()

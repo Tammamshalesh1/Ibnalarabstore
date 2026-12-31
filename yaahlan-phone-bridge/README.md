@@ -64,7 +64,7 @@ See [relay README](relay/README.md) and [SECURITY.md](SECURITY.md) for environme
 
 The dedicated relay is deployed as the Render web service `yaahlan-phone-bridge` from branch `work/yaahlan-unified-development-20261231`. Its current deployment is a live infrastructure deployment, not proof that ChatGPT OAuth or phone control works end to end.
 
-The relay now runs syntax checks and unit tests automatically before startup, enforces both the allowlisted verified Google email and immutable Google `sub`, and performs a read-only Firestore connectivity preflight against the standard `(default)` database. The preflight result must be checked in Render logs after deployment.
+The relay now runs syntax checks and unit tests automatically before startup, enforces both the allowlisted verified Google email and immutable Google `sub`, and performs a read-only Firestore connectivity preflight against the existing named `default` database in the dedicated project. The preflight result must be checked in Render logs after deployment.
 
 Still unverified: actual deployment of `firestore.rules` to the dedicated Firebase project, Firestore adapter integration under real OAuth load, Google OAuth browser round-trip, ChatGPT loopback callback receipt, MCP discovery/authorization/token audience and scope, and Windows/Android device reconnection. Do not treat the service's `live` status as a successful ChatGPT connection. Keep real phone-control operations gated until those checks pass. The production store Firebase project and store backend must remain untouched.
 

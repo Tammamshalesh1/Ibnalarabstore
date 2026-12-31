@@ -42,9 +42,19 @@ class YaahlanAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.packageName?.toString() != TARGET_PACKAGE) return
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-            try { VideoLearningArchive.recordClick(this, event) } catch (_: Exception) { }
+        val activeEvent = event ?: return
+        if (activeEvent.packageName?.toString() != TARGET_PACKAGE) return
+        if (activeEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            activeEvent.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            activeEvent.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+        ) {
+            latestOcrText = ""
+            latestOcrWords = emptyList()
+            latestOcrCapturedAt = 0L
+            latestOcrPackageName = null
+        }
+        if (activeEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            try { VideoLearningArchive.recordClick(this, activeEvent) } catch (_: Exception) { }
         }
         val now = SystemClock.elapsedRealtime()
         if (now - lastEventAt < EVENT_THROTTLE_MS) return
@@ -477,6 +487,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                                 latestOcrText = localResult.text.take(MAX_OCR_TEXT_CHARS)
                                 latestOcrWords = localResult.words.take(MAX_OCR_WORDS)
                                 latestOcrCapturedAt = SystemClock.elapsedRealtime()
+                                latestOcrPackageName = TARGET_PACKAGE
                                 val learnedLabels = LocalUiLearningStore.extractSafeLabels(latestOcrText)
                                 if (learnedLabels.isNotEmpty()) {
                                     latestSafeUiMarkers = (latestSafeUiMarkers + learnedLabels).distinct().sorted()
@@ -671,6 +682,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         @Volatile var latestOcrText: String = ""
         @Volatile var latestOcrWords: List<LocalOcrWord> = emptyList()
         @Volatile var latestOcrCapturedAt: Long = 0L
+        @Volatile var latestOcrPackageName: String? = null
         @Volatile var latestOcrSummary = "لم يبدأ فحص OCR المحلي."
     }
 }

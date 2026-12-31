@@ -423,43 +423,87 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     const orderId = String(req.params?.orderId || "");
     const currentBalance = Number(req.body?.currentBalance);
     const requiredBalance = Number(req.body?.requiredBalance);
+    const claimToken = String(req.body?.claimToken || "").trim();
     if (!/^[0-9a-f-]{36}$/i.test(orderId) ||
         !Number.isSafeInteger(currentBalance) || currentBalance < 0 ||
-        !Number.isSafeInteger(requiredBalance) || requiredBalance < 1000 || requiredBalance > 1000000000 ||
+        !Number.isSafeInteger(requiredBalance) || requiredBalance < 1000 || requiredBalance > 10000000 ||
         currentBalance >= requiredBalance) {
       return res.status(400).json({ ok: false, error: "بيانات تنبيه رصيد التاجر غير صالحة." });
     }
     if (typeof sendEventNotification !== "function") {
       return res.status(503).json({ ok: false, error: "إشعارات الإدارة غير مهيأة." });
     }
+    const queueRef = db.collection("phoneTopupQueue").doc(orderId);
+    const orderRef = db.collection("orders").doc(orderId);
     try {
-      const [queueSnap, orderSnap] = await Promise.all([
-        db.collection("phoneTopupQueue").doc(orderId).get(),
-        db.collection("orders").doc(orderId).get()
-      ]);
-      if (!queueSnap.exists || !orderSnap.exists) {
-        return res.status(404).json({ ok: false, error: "الطلب غير موجود." });
-      }
-      const queue = queueSnap.data();
-      const order = orderSnap.data();
-      if (queue.serviceId !== SERVICE_ID || Number(queue.diamonds) !== requiredBalance ||
-          order.serviceId !== SERVICE_ID || order.executionChannel !== PROVIDER ||
-          order.status !== "processing" || !["queued", "claimed"].includes(queue.status)) {
-        return res.status(409).json({ ok: false, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." });
+      const outcome = await db.runTransaction(async tx => {
+        const [queueSnap, orderSnap] = await Promise.all([tx.get(queueRef), tx.get(orderRef)]);
+        if (!queueSnap.exists || !orderSnap.exists) return { status: 404, error: "الطلب غير موجود." };
+        const queue = queueSnap.data();
+        const order = orderSnap.data();
+        if (queue.serviceId !== SERVICE_ID || Number(queue.diamonds) !== requiredBalance ||
+            order.serviceId !== SERVICE_ID || order.executionChannel !== PROVIDER ||
+            order.status !== "processing") {
+          return { status: 409, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." };
+        }
+        let claimReleased = false;
+        if (queue.status === "claimed") {
+          if (!claimToken || queue.claimToken !== claimToken) {
+            return { status: 409, error: "رمز الحجز لا يطابق الحجز الحالي؛ لم يتم تحريره." };
+          }
+          if (queue.startedAt || order.phoneExecutionStartedAt ||
+              ["executing", "completed", "rejected"].includes(String(order.phoneExecutionStatus || ""))) {
+            return { status: 409, error: "بدأ تنفيذ الطلب؛ لا يمكن تحرير الحجز بسبب نقص الرصيد." };
+          }
+          const now = admin.firestore.FieldValue.serverTimestamp();
+          tx.update(queueRef, {
+            status: "queued",
+            claimToken: admin.firestore.FieldValue.delete(),
+            claimedAt: admin.firestore.FieldValue.delete(),
+            leaseUntil: admin.firestore.FieldValue.delete(),
+            balanceAlertAt: now,
+            updatedAt: now
+          });
+          tx.update(orderRef, {
+            phoneExecutionStatus: "queued",
+            phoneClaimReleasedAt: now,
+            phoneClaimReleaseReason: "merchant_balance_low",
+            updatedAt: now
+          });
+          claimReleased = true;
+        } else if (queue.status !== "queued") {
+          return { status: 409, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." };
+        }
+        return {
+          status: 200,
+          claimReleased,
+          displayId: Number(order.displayId)
+        };
+      });
+      if (outcome.status !== 200) {
+        return res.status(outcome.status).json({ ok: false, error: outcome.error });
       }
       const shortage = requiredBalance - currentBalance;
-      const displayId = Number(order.displayId);
+      const displayId = Number(outcome.displayId);
       const format = value => value.toLocaleString("en-US");
+      const releaseText = outcome.claimReleased
+        ? "تم تحرير الحجز غير المبدوء بأمان، وسيعاود الوكيل فحص الرصيد تلقائياً بعد التعبئة."
+        : "الطلب ما زال في الطابور دون بدء التنفيذ، وسيعاود الوكيل فحص الرصيد تلقائياً.";
       const message = [
         "🚨 <b>تنبيه عاجل: رصيد الماسات غير كافٍ</b>",
         "رقم الطلب: <b>" + format(Number.isFinite(displayId) ? displayId : 0) + "</b>",
         "الرصيد الحالي المؤكد: <b>" + format(currentBalance) + "</b> ماسة",
         "الرصيد المطلوب: <b>" + format(requiredBalance) + "</b> ماسة",
         "المطلوب إعادة شحنه على الأقل: <b>" + format(shortage) + "</b> ماسة",
-        "الطلب معلّق بأمان، وسيعاود الوكيل فحص الرصيد تلقائياً حتى يصبح كافياً."
+        releaseText
       ].join("\n");
       const notified = await sendEventNotification("yaahlan-phone-low-balance_" + orderId, message);
-      return res.status(200).json({ ok: true, notified: Boolean(notified), shortage });
+      return res.status(200).json({
+        ok: true,
+        notified: Boolean(notified),
+        shortage,
+        claimReleased: Boolean(outcome.claimReleased)
+      });
     } catch (error) {
       console.error("Yaahlan low-balance notification failed:", error.code || error.name || "Error");
       return res.status(503).json({ ok: false, error: "تعذر إرسال تنبيه نقص رصيد التاجر." });

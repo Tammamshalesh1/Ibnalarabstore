@@ -270,6 +270,17 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         callback(null, "تعذر تجهيز لقطة الشاشة.")
                         return
                     }
+                    val displayMetrics = resources.displayMetrics
+                    if (!HistoryEvidenceMatcher.isScreenCoordinateSpaceCompatible(
+                            displayMetrics.widthPixels, displayMetrics.heightPixels,
+                            fullBitmap.width, fullBitmap.height
+                        )
+                    ) {
+                        fullBitmap.recycle()
+                        captureInProgress.set(false)
+                        callback(null, "تغيرت أبعاد الشاشة؛ أُلغي قص الإثبات لمنع التقاط منطقة خاطئة.")
+                        return
+                    }
                     val currentEvidence = try { collectProofEvidence(targetUserId, diamonds, expectedTimestamp) }
                     catch (_: Exception) { null }
                     if (currentEvidence == null) {
@@ -286,12 +297,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         crop.top = crop.top.coerceIn(0, fullBitmap.height)
                         crop.right = crop.right.coerceIn(0, fullBitmap.width)
                         crop.bottom = crop.bottom.coerceIn(0, fullBitmap.height)
-                        val cropArea = crop.width().toLong() * crop.height().toLong()
-                        val screenArea = fullBitmap.width.toLong() * fullBitmap.height.toLong()
-                        val cropIsOverbroad = crop.width() > fullBitmap.width * 0.90f ||
-                            crop.height() > fullBitmap.height * 0.55f ||
-                            cropArea > screenArea * 0.45
-                        if (crop.width() < 2 || crop.height() < 2 || cropIsOverbroad) {
+                        val cropIsSafe = HistoryEvidenceMatcher.isSafeProofCrop(
+                            crop.width(), crop.height(), fullBitmap.width, fullBitmap.height
+                        )
+                        if (!cropIsSafe) {
                             callback(null, "منطقة إثبات الشحن واسعة أو غير صالحة؛ لم تُرسل لقطة قد تكشف بيانات إضافية.")
                             return
                         }
@@ -333,79 +342,60 @@ class YaahlanAccessibilityService : AccessibilityService() {
             root.recycle()
             return null
         }
-        val evidence = mutableListOf<Pair<String, Rect>>()
+        val groups = mutableListOf<Pair<List<String>, Rect>>()
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
         try {
-            collectProofNodes(root, evidence, 0)
+            collectProofRowGroups(root, groups, 0, screenWidth, screenHeight, intArrayOf(0))
         } finally {
             root.recycle()
         }
-        val normalizedId = normalizeProofText(targetUserId)
-        val normalizedQuantity = normalizeProofText(diamonds.toString())
-        if (normalizedId.isBlank() || normalizedQuantity.isBlank()) return null
-
-        // The history row must expose the exact recipient, exact amount token, and
-        // its date/time. Include all three bounds in the evidence crop.
-        val idBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)) == normalizedId
-        }?.second ?: evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(normalizedId)
-        }?.second ?: return null
-
-        val quantityToken = Regex("(?<![0-9])" + Regex.escape(normalizedQuantity) + "(?![0-9])")
-        val quantityBounds = evidence.firstOrNull {
-            quantityToken.containsMatchIn(normalizeProofText(normalizeProofDigits(it.first)))
-        }?.second ?: return null
-
-        val expectedParts = expectedTimestamp.trim().split(Regex("[ T,]+"))
-        val expectedDate = expectedParts.firstOrNull().orEmpty()
-        val expectedTime = expectedParts.lastOrNull().orEmpty()
-        if (expectedDate.isBlank() || expectedTime.isBlank()) return null
-        val expectedCompact = normalizeProofText(normalizeProofDigits(expectedTimestamp))
-        val dateCompact = normalizeProofText(normalizeProofDigits(expectedDate))
-        val timeCompact = normalizeProofText(normalizeProofDigits(expectedTime))
-        val timestampBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(expectedCompact)
-        }?.second
-        val dateBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(dateCompact)
-        }?.second
-        val timeBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(timeCompact)
-        }?.second
-        if (timestampBounds == null && (dateBounds == null || timeBounds == null)) return null
-
-        return Rect(idBounds).apply {
-            union(quantityBounds)
-            if (timestampBounds != null) union(timestampBounds)
-            else {
-                union(dateBounds!!)
-                union(timeBounds!!)
-            }
-        }
+        val matchedIndex = groups.indices.firstOrNull { index ->
+            HistoryEvidenceMatcher.findExactTimestampGroup(
+                listOf(groups[index].first), targetUserId, diamonds, expectedTimestamp
+            ) == 0
+        } ?: return null
+        return Rect(groups[matchedIndex].second)
     }
 
-    private fun collectProofNodes(
+    private fun collectProofRowGroups(
         node: AccessibilityNodeInfo,
-        output: MutableList<Pair<String, Rect>>,
-        depth: Int
-    ) {
-        if (depth > MAX_TREE_DEPTH || output.size >= MAX_TREE_NODES) return
-        val text = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
-            .filter { it.isNotBlank() }
-            .joinToString(" ")
-        if (text.isNotBlank()) {
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
-            if (!bounds.isEmpty) output.add(text to bounds)
-        }
+        output: MutableList<Pair<List<String>, Rect>>,
+        depth: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+        visitedNodes: IntArray
+    ): List<String> {
+        if (depth > MAX_TREE_DEPTH || visitedNodes[0]++ >= MAX_TREE_NODES) return emptyList()
+        val ownTexts = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+            .map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val subtreeTexts = (if (node.isVisibleToUser) ownTexts else emptyList()).toMutableList()
+        val nestedCandidateCount = output.size
         for (index in 0 until node.childCount) {
+            if (visitedNodes[0] >= MAX_TREE_NODES) break
             val child = node.getChild(index) ?: continue
             try {
-                collectProofNodes(child, output, depth + 1)
+                subtreeTexts.addAll(collectProofRowGroups(
+                    child, output, depth + 1, screenWidth, screenHeight, visitedNodes
+                ))
             } finally {
                 child.recycle()
             }
         }
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (node.isVisibleToUser && node.childCount > 0 && subtreeTexts.size >= 2 &&
+            HistoryEvidenceMatcher.shouldCaptureRowContainer(
+                HistoryEvidenceMatcher.isCandidateRowContainer(
+                    node.className?.toString().orEmpty(),
+                    bounds.left, bounds.top, bounds.right, bounds.bottom,
+                    screenWidth, screenHeight
+                ), output.size - nestedCandidateCount
+            )
+        ) {
+            output.add(subtreeTexts.distinct() to Rect(bounds))
+        }
+        return subtreeTexts
     }
 
     private fun normalizeProofDigits(value: String): String = value.map { c ->

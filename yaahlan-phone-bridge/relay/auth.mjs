@@ -126,8 +126,16 @@ export function initializeBridgeAuth() {
     },
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
-      mcp({
-        loginPage: "/sign-in",
+      // Firestore omits undefined optional fields. Better Auth's default
+      // unreferenced-consent lookup checks null/empty referenceId, which
+      // cannot match an omitted Firestore field. Give this single-owner
+      // bridge a stable explicit reference so consent is found after approval.
+      postLogin: {
+        page: "/sign-in",
+        shouldRedirect: async () => false,
+        consentReferenceId: () => "yaahlan-phone-bridge-owner",
+      },
+      mcp({        loginPage: "/sign-in",
         consentPage: "/consent",
         resource: config.resource,
         scopes: ["openid", "profile", "offline_access", "phone:control"],

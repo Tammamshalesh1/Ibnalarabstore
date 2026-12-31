@@ -260,11 +260,11 @@ function startMcpEndpoint() {
           '    button.disabled = false;',
           '  }',
           '});'
-        ].join("\\n");
+        ].join("\n");
         pageResponse(
           res,
           "تأكيد هوية مالك وسيط الهاتف",
-          "<h1>طلب تسجيل دخول جديد إلى وسيط الهاتف</h1><p>الحساب الحالي: <strong>" + htmlEscape(session.user.email || "حساب المالك") + "</strong></p><p>يلزم تأكيد هوية المالك عبر Google لإكمال طلب التفويض القادم من ChatGPT.</p><button id=\\"google-sign-in\\" class=\\"primary\\">تأكيد الهوية والمتابعة</button><p id=\\"status\\" role=\\"status\\"></p>",
+          "<h1>طلب تسجيل دخول جديد إلى وسيط الهاتف</h1><p>الحساب الحالي: <strong>" + htmlEscape(session.user.email || "حساب المالك") + "</strong></p><p>يلزم تأكيد هوية المالك عبر Google لإكمال طلب التفويض القادم من ChatGPT.</p><button id=\"google-sign-in\" class=\"primary\">تأكيد الهوية والمتابعة</button><p id=\"status\" role=\"status\"></p>",
           script
         );
         return;

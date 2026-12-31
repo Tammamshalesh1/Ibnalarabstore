@@ -54,6 +54,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install Firebase Functions dependencies
+        run: npm --prefix functions ci
+
+      - name: Build Firebase Functions
+        run: npm --prefix functions run build
+
       - name: Install Firebase CLI
         run: npm install -g firebase-tools
 
@@ -73,15 +79,20 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
+      # Functions must be deployed before Hosting exposes UI that calls them.
+      - name: Deploy Firebase Functions
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true) }}
+        run: firebase deploy --only functions --project ibnalarabstore-d92cf
+
       # Production Firestore rules/indexes remain manual-only.
       - name: Deploy Firestore security rules and indexes
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_production == true }}
         run: firebase deploy --only firestore:rules,firestore:indexes --project ibnalarabstore-d92cf
 
-      # A push to main deploys Hosting only, and only after emulator tests and build pass.
+      # A push to main deploys Hosting only after Functions, emulator tests, and build pass.
       - name: Deploy Firebase Hosting only
         if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && (inputs.deploy_production == true || inputs.deploy_hosting_only == true)) }}
         run: firebase deploy --only hosting --project ibnalarabstore-d92cf
 
 # Pull requests run emulator tests and build only; they never authenticate or deploy.
-# Normal main pushes deploy Hosting only. Firestore rules/indexes require explicit manual dispatch.
+# Main pushes deploy Functions first, then Hosting. Firestore rules/indexes require explicit manual dispatch.

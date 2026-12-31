@@ -19,11 +19,14 @@ function requireEmulators() {
 }
 
 async function getIdToken(uid) {
-  const customToken = await getAuth().createCustomToken(uid);
-  const response = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=demo-key`, {
+  const emailByUid = {
+    [ownerUid]: "owner@emulator.invalid",
+    [customerUid]: "customer@emulator.invalid"
+  };
+  const response = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token: customToken, returnSecureToken: true })
+    body: JSON.stringify({ email: emailByUid[uid], password: "Emulator-Only-Password-123!", returnSecureToken: true })
   });
   const body = await response.json();
   assert.equal(response.ok, true, JSON.stringify(body));

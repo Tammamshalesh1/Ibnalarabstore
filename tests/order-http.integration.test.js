@@ -727,7 +727,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(rejectedStartResponse.status, 200);
     const rejectedResultResponse = await fetch(baseUrl + "/api/phone-agent/orders/" + rejectedRequestId + "/result", {
       method: "POST", headers: agentHeaders,
-      body: JSON.stringify({ claimToken: rejectedClaim.claimToken, outcome: "rejected", detail: "explicit invalid user ID" })
+      body: JSON.stringify({ claimToken: rejectedClaim.claimToken, outcome: "rejected", detail: "user not found: recipient ID does not exist" })
     });
     assert.equal(rejectedResultResponse.status, 200);
     const [rejectedOrder, rejectedQueue, rejectedWallet] = await Promise.all([

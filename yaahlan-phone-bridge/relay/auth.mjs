@@ -18,15 +18,16 @@ function requiredEnv(name) {
   return value;
 }
 
-export function isAllowedGoogleOwner(source, allowedSub) {
+export function isAllowedGoogleOwner(source, allowedEmail) {
   const oauth = source && source.oauth;
   const profile = oauth && oauth.profile;
   return Boolean(
     oauth &&
     oauth.providerId === "google" &&
     profile &&
-    typeof profile.sub === "string" &&
-    profile.sub === allowedSub
+    typeof profile.email === "string" &&
+    profile.email.toLowerCase() === allowedEmail.toLowerCase() &&
+    profile.email_verified === true
   );
 }
 
@@ -66,7 +67,7 @@ function resolveAuthConfig() {
     firebasePrivateKey: requiredEnv("YAH_PHONE_FIREBASE_PRIVATE_KEY").replace(/\\n/g, "\n"),
     googleClientId: requiredEnv("GOOGLE_CLIENT_ID"),
     googleClientSecret: requiredEnv("GOOGLE_CLIENT_SECRET"),
-    googleAllowedSub: requiredEnv("GOOGLE_ALLOWED_SUB"),
+    googleAllowedEmail: requiredEnv("GOOGLE_ALLOWED_EMAIL").toLowerCase(),
     secret: requiredEnv("BETTER_AUTH_SECRET"),
   };
 }
@@ -76,7 +77,7 @@ export function initializeBridgeAuth() {
   if (config.secret.length < 32) {
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
   }
-  if (config.googleAllowedSub.length < 5 || config.googleAllowedSub.length > 255 || /\s/.test(config.googleAllowedSub)) {
+  if (config.googleAllowedEmail.length < 5 || config.googleAllowedSub.length > 255 || /\s/.test(config.googleAllowedSub)) {
     throw new Error("GOOGLE_ALLOWED_SUB must be the exact immutable Google OIDC sub claim.");
   }
 

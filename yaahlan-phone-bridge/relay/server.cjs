@@ -217,6 +217,40 @@ function startMcpEndpoint() {
       );
     });
 
+    // Google returns here after re-authentication. Continue the original signed
+    // OAuth authorization request instead of dropping it at the generic home page.
+    app.get("/oauth-reauth-complete", async (req, res) => {
+      try {
+        const requestUrl = req.protocol + "://" + req.get("host") + req.originalUrl;
+        const verified = await authModule.verifyConsentQuery(auth, requestUrl);
+        if (!verified) return res.status(400).type("text").send("طلب التفويض الأصلي غير صالح أو منتهي الصلاحية.");
+
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(req.headers)) {
+          if (typeof value === "string") headers.set(name, value);
+          else if (Array.isArray(value)) headers.set(name, value.join(", "));
+        }
+        const session = await auth.api.getSession({ headers });
+        const allowedEmail = String(process.env.GOOGLE_ALLOWED_EMAIL || "").trim().toLowerCase();
+        if (!session || !session.user || String(session.user.email || "").toLowerCase() !== allowedEmail) {
+          return res.status(403).type("text").send("تعذر إثبات جلسة حساب مالك الجسر بعد العودة من Google.");
+        }
+
+        const oauthQueryLiteral = JSON.stringify(verified.toString())
+          .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+        const script = [
+          'const status = document.getElementById("status");',
+          'status.textContent = "تم التحقق من Google. جارٍ استكمال طلب الربط...";',
+          'fetch("/api/auth/oauth2/continue", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ postLogin: true, oauth_query: ' + oauthQueryLiteral + ' }) })',
+          '  .then(async response => { const result = await response.json(); if (!response.ok || result.error || result.redirect !== true || !result.url) throw new Error("لم يتمكن النظام من استكمال طلب التفويض."); location.replace(result.url); })',
+          '  .catch(error => { status.textContent = error.message || "فشل استكمال طلب الربط."; });'
+        ].join("\\n");
+        pageResponse(res, "استكمال ربط وسيط الهاتف", "<h1>تم التحقق من هوية المالك</h1><p id=\"status\" role=\"status\">جارٍ استكمال طلب الربط...</p>", script);
+      } catch {
+        res.status(400).type("text").send("تعذر التحقق من جلسة المالك أو استكمال طلب الربط.");
+      }
+    });
+
     app.get("/sign-in", async (req, res) => {
       let session = null;
       try {
@@ -251,7 +285,7 @@ function startMcpEndpoint() {
           '  button.disabled = true;',
           '  document.getElementById("status").textContent = "جارٍ تأكيد هوية المالك عبر Google...";',
           '  try {',
-          '    const response = await fetch("/api/auth/sign-in/social", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ provider: "google", callbackURL: "/", oauth_query: ' + oauthQueryLiteral + ' }) });',
+          '    const response = await fetch("/api/auth/sign-in/social", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ provider: "google", callbackURL: "/oauth-reauth-complete?oauth_query=" + encodeURIComponent(' + oauthQueryLiteral + '), oauth_query: ' + oauthQueryLiteral + ' }) });',
           '    const result = await response.json();',
           '    if (!response.ok || !result.url) throw new Error("تعذر بدء تأكيد الهوية عبر Google.");',
           '    location.assign(result.url);',

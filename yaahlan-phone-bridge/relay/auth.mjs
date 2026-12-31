@@ -100,11 +100,9 @@ export function initializeBridgeAuth() {
 
   // The Firebase Console database ID is "default" (not the special "(default)")
   // so pass its exact ID instead of letting the Admin SDK select "(default)".
-  const firestore = getFirestore(firebaseApp);
-  // Diagnostic-only handle for the explicitly named database used by the
-  // previous deployment. The runtime probes it read-only before choosing a
-  // database; the auth adapter continues using the standard database above.
-  const namedDefaultFirestore = getFirestore(firebaseApp, "default");
+  // The dedicated Firebase project has a named database "default". A live
+  // read-only preflight verified it; "(default)" does not exist in this project.
+  const firestore = getFirestore(firebaseApp, "default");
   const firebaseServiceAccountProjectMatch =
     config.firebaseClientEmail.endsWith("@" + config.firebaseProjectId + ".iam.gserviceaccount.com");
   const auth = betterAuth({
@@ -167,8 +165,7 @@ export function initializeBridgeAuth() {
     auth,
     resource: config.resource,
     firestore,
-    namedDefaultFirestore,
-    firestoreDatabaseId: "(default)",
+    firestoreDatabaseId: "default",
     firebaseProjectId: config.firebaseProjectId,
     firebaseServiceAccountProjectMatch,
   };

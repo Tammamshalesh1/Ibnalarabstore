@@ -195,6 +195,17 @@ function startMcpEndpoint() {
     app.all("/api/auth/*", authHandler);
     app.all(/^\/\.well-known\/.*/, authHandler);
 
+    // Minimal OAuth consent request tracing. Never log query strings, cookies, tokens, or form bodies.
+    app.use((req, res, next) => {
+      if (req.path !== "/consent" && req.path !== "/consent/decision") return next();
+      const startedAt = Date.now();
+      console.log(JSON.stringify({ event: "oauth_consent_request", method: req.method, path: req.path, at: new Date().toISOString() }));
+      res.on("finish", () => {
+        console.log(JSON.stringify({ event: "oauth_consent_response", method: req.method, path: req.path, status: res.statusCode, durationMs: Date.now() - startedAt, at: new Date().toISOString() }));
+      });
+      next();
+    });
+
     // Google OAuth returns to callbackURL "/" after a successful sign-in.
     // Provide a real landing page instead of Express's default "Cannot GET /".
     app.get("/", (_req, res) => {

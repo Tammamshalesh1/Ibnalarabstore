@@ -205,7 +205,7 @@ function startMcpEndpoint() {
     ];
     await Promise.all(databaseProbes.map(async ({ databaseId, client }) => {
       try {
-        const probe = await client.collection("__yaahlan_bridge_health__").limit(1).get();
+        const probe = await client.collection("yaahlanBridgeHealthProbe").limit(1).get();
         console.log(JSON.stringify({
           event: "firestore_preflight",
           status: "ok",

@@ -638,7 +638,7 @@ export default function App() {
   const [desktopLayout, setDesktopLayout] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 760px)").matches);
     const isStoreOwnerAdmin = user?.uid === STORE_OWNER_ADMIN_UID && profile?.role === "admin";
   const isAdminStorefrontMode = isStoreOwnerAdmin && adminTab === "store";
-  const maintenanceLocked = !(user?.uid === STORE_OWNER_ADMIN_UID && isStoreOwnerAdmin) && (maintenanceStatus.active || (!!user && !maintenanceChecked));
+  const maintenanceLocked = !isStoreOwnerAdmin && (maintenanceStatus.active || (!!user && !maintenanceChecked));
   const maintenanceRemainingMs = Math.max(0,maintenanceStatus.endsAtMs-(maintenanceClock+maintenanceOffsetMs));
   const [orderDateFrom, setOrderDateFrom] = useState(() => istanbulDayKey());
   const [orderDateTo, setOrderDateTo] = useState(() => istanbulDayKey());
@@ -1640,7 +1640,7 @@ export default function App() {
 
 
   async function updateMaintenance(action: "start" | "extend" | "stop") {
-    if(!user||user.uid!==STORE_OWNER_ADMIN_UID||profile?.role!=="admin")return; const durationMinutes=Number(maintenanceDurationMinutes);
+    if(!isStoreOwnerAdmin)return; const durationMinutes=Number(maintenanceDurationMinutes);
     if(action!=="stop"&&(!Number.isInteger(durationMinutes)||durationMinutes<1||durationMinutes>10080)){setError("يجب أن تكون مدة الصيانة بين دقيقة و7 أيام.");return;}
     setMaintenanceBusy(true);setError("");setNotice("");try{const token=await user.getIdToken();const r=await fetch(( ["127.0.0.1","localhost"].includes(window.location.hostname) ? "/__local_api/api/admin/maintenance" : "https://ibnalarabstore-telegram.onrender.com/api/admin/maintenance"),{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action,durationMinutes})});const v=await r.json().catch(()=>({}));if(!r.ok||v.ok!==true)throw Error(v.error||"تعذر تحديث حالة الصيانة.");setMaintenanceStatus({active:v.active===true,endsAtMs:Number(v.endsAtMs||0),serverNowMs:Number(v.serverNowMs||Date.now())});setMaintenanceOffsetMs(Number(v.serverNowMs||Date.now())-Date.now());setMaintenanceChecked(true);setNotice(action==="stop"?"تم إيقاف الصيانة وإعادة فتح المتجر.":action==="extend"?"تم تمديد فترة الصيانة بنجاح.":"تم تفعيل وضع الصيانة للمدة المحددة.");}catch(e){setError(e instanceof Error?e.message:"تعذر تنفيذ طلب الصيانة.");}finally{setMaintenanceBusy(false);}
   }

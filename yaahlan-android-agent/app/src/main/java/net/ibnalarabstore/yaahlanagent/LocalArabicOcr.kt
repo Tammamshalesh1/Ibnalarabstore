@@ -36,6 +36,7 @@ object LocalArabicOcr {
 
     private val lock = Any()
     private var api: TessBaseAPI? = null
+    private var modelsVerified = false
     @Volatile private var ready = false
 
     fun isReady(context: Context): Boolean =
@@ -93,6 +94,7 @@ object LocalArabicOcr {
         try { api?.recycle() } catch (_: Exception) { }
         api = null
         ready = false
+        modelsVerified = false
     }
 
     private fun ensureModels(context: Context) {

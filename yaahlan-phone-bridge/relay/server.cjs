@@ -335,7 +335,7 @@ function startMcpEndpoint() {
         return res.redirect(303, next.href);
       } catch (error) {
         const message = String(error && error.message || "تعذر استكمال طلب التفويض.");
-        log("failed", { message: message.slice(0, 240) });
+        log("failed", { errorName: String(error && error.name || "Error").slice(0, 80) });
         return res.status(400).type("text").send("تمت العودة من Google، لكن تعذر استكمال ربط ChatGPT: " + htmlEscape(message.slice(0, 240)));
       }
     });
@@ -360,6 +360,14 @@ function startMcpEndpoint() {
       } catch {
         signedOAuthRequest = null;
       }
+
+      console.log(JSON.stringify({
+        event: "oauth_sign_in_page_state",
+        hasSession: Boolean(session && session.user),
+        hasSignedOAuthRequest: Boolean(signedOAuthRequest),
+        hasBetterAuthSessionCookie: /(?:^|;\\s*)(?:__Secure-)?better-auth\\.session_token=/i.test(String(req.headers.cookie || "")),
+        at: new Date().toISOString()
+      }));
 
       // A fresh OAuth login request can require re-authentication even when
       // the owner already has a bridge session. Never strand that request on

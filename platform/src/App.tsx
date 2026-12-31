@@ -1919,6 +1919,13 @@ export default function App() {
       if (failed.length) setError("تعذر حذف " + failed.length + " حساب: " + failed.map(item => item.uid + " — " + item.reason).join("؛ "));
       if (!deleted.length && !failed.length) setNotice("لم تُنفذ أي عملية حذف.");
     } catch (err) {
+      if (deleted.length) {
+        const removed = new Set(deleted);
+        setWalletUsers(previous => previous.filter(item => !removed.has(item.uid)));
+        setSelectedDeleteUserIds(previous => previous.filter(uid => !removed.has(uid)));
+        setNotice("تم حذف " + deleted.length + " حساب قبل تعذر إكمال بقية الدفعات.");
+        if (walletTotals) await refreshCustomerWalletTotals();
+      }
       setError(err instanceof Error ? err.message : "تعذر تنفيذ حذف الحسابات.");
     } finally {
       setDeleteAccountsBusy(false);

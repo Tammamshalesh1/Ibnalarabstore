@@ -49,7 +49,12 @@ object YaahlanUiBridge {
             collect(root, texts, fields, elements, historyGroups, 0,
                 screenWidth, screenHeight, intArrayOf(0))
         } finally { root.recycle() }
-        val allTexts = texts.distinct()
+        val freshOcrText = YaahlanAccessibilityService.latestOcrText.takeIf {
+            YaahlanAccessibilityService.latestOcrCapturedAt > 0L &&
+                android.os.SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestOcrCapturedAt in
+                0..YaahlanAccessibilityService.OCR_TEXT_MAX_AGE_MS
+        }.orEmpty()
+        val allTexts = (texts + freshOcrText).filter { it.isNotBlank() }.distinct()
         val balance = parseBalance(allTexts)
         val normalizedTexts = allTexts.map(::normalizeArabicLabel)
         // Detect the transfer form from its essential structure only.

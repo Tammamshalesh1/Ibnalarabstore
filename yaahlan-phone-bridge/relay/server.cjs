@@ -191,23 +191,78 @@ function startMcpEndpoint() {
     const { auth, resource } = authModule.initializeBridgeAuth();
     const authHandler = authNode.toNodeHandler(auth);
 
-    // Better Auth must receive the raw request stream before express.json().
-    app.all("/api/auth/*", authHandler);
-    app.all(/^\/\.well-known\/.*/, authHandler);
-
-    // Minimal OAuth consent request tracing. Never log query strings, cookies, tokens, or form bodies.
+    // Trace the complete OAuth browser round-trip BEFORE Better Auth's catch-all
+    // handler. Never record query strings, request bodies, cookies, OAuth codes,
+    // state, tokens, authorization headers, or redirect locations.
     app.use((req, res, next) => {
-      if (req.path !== "/consent" && req.path !== "/consent/decision") return next();
+      const path = req.path;
+      const isOAuthPath =
+        path === "/" ||
+        path === "/sign-in" ||
+        path === "/consent" ||
+        path === "/consent/decision" ||
+        path === "/oauth-reauth-complete" ||
+        path.startsWith("/api/auth/") ||
+        path.startsWith("/oauth2/") ||
+        path.startsWith("/.well-known/");
+      if (!isOAuthPath) return next();
+
+      const traceId = crypto.randomUUID();
       const startedAt = Date.now();
-      console.log(JSON.stringify({ event: "oauth_consent_request", method: req.method, path: req.path, at: new Date().toISOString() }));
+      const cookieHeader = typeof req.headers.cookie === "string" ? req.headers.cookie : "";
+      const hasBetterAuthSessionCookie =
+        /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=/i.test(cookieHeader);
+      const route =
+        path === "/api/auth/sign-in/social" ? "social_sign_in" :
+        path === "/api/auth/callback/google" ? "google_callback" :
+        path === "/api/auth/oauth2/continue" ? "oauth_continue" :
+        path === "/oauth2/authorize" ? "oauth_authorize" :
+        path === "/consent" ? "consent_page" :
+        path === "/consent/decision" ? "consent_decision" :
+        path === "/oauth-reauth-complete" ? "owner_reauth_complete" :
+        path === "/sign-in" ? "sign_in_page" :
+        path === "/" ? "root_callback" :
+        path.startsWith("/.well-known/") ? "oauth_discovery" :
+        "better_auth_endpoint";
+
+      console.log(JSON.stringify({
+        event: "oauth_http_request",
+        traceId,
+        route,
+        method: req.method,
+        path,
+        hasCookieHeader: Boolean(cookieHeader),
+        hasBetterAuthSessionCookie,
+        at: new Date().toISOString()
+      }));
+
       res.on("finish", () => {
-        console.log(JSON.stringify({ event: "oauth_consent_response", method: req.method, path: req.path, status: res.statusCode, durationMs: Date.now() - startedAt, at: new Date().toISOString() }));
+        const setCookie = res.getHeader("set-cookie");
+        const setCookieValues = Array.isArray(setCookie) ? setCookie : (setCookie ? [setCookie] : []);
+        const issuedBetterAuthSessionCookie = setCookieValues.some(value =>
+          /^(?:__Secure-)?better-auth\.session_token=/i.test(String(value))
+        );
+        console.log(JSON.stringify({
+          event: "oauth_http_response",
+          traceId,
+          route,
+          method: req.method,
+          path,
+          status: res.statusCode,
+          issuedBetterAuthSessionCookie,
+          durationMs: Math.max(0, Date.now() - startedAt),
+          at: new Date().toISOString()
+        }));
       });
       next();
     });
 
-    // Google OAuth returns to callbackURL "/" after a successful sign-in.
-    // Provide a real landing page instead of Express's default "Cannot GET /".
+    // Better Auth must receive the raw request stream before express.json().
+    // The tracing middleware above intentionally runs first so these routes
+    // are observable without consuming or modifying their request bodies.
+    app.all("/api/auth/*", authHandler);
+    app.all(/^\/\.well-known\/.*/, authHandler);
+
     app.get("/", (_req, res) => {
       pageResponse(
         res,

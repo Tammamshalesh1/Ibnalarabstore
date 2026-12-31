@@ -96,6 +96,10 @@ object LocalArabicOcr {
     }
 
     private fun ensureModels(context: Context) {
+        if (modelsVerified && models.all { model ->
+                val file = modelFile(context, model)
+                file.isFile && file.length() == model.size
+            }) return
         val tessdata = File(File(context.filesDir, DATA_DIR), TESSDATA_DIR)
         check(tessdata.exists() || tessdata.mkdirs()) { "تعذر إنشاء مجلد نماذج OCR المحلي." }
         for (model in models) {
@@ -126,6 +130,7 @@ object LocalArabicOcr {
                 "تعذر تثبيت نموذج OCR ${model.name} محلياً."
             }
         }
+        modelsVerified = true
     }
 
     private fun modelFile(context: Context, model: Model) =

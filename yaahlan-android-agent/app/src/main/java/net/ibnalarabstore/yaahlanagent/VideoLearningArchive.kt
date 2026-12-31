@@ -7,6 +7,7 @@ import android.media.MediaMetadataRetriever
 import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityEvent
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,7 +18,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
-import com.googlecode.tesseract.android.TessBaseAPI
 
 /** Append-only private archive. Original videos and previous learning records are never overwritten. */
 object VideoLearningArchive {
@@ -25,7 +25,321 @@ object VideoLearningArchive {
     private const val KEY_RECORDS = "records"
     private val lock = Any()
     private val processing = AtomicBoolean(false)
-    private val safeActionLabels = setOf("أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي")
+    private val safeActionLabels = setOf(
+        "أنا", "المحفظة", "محفظتي", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
+        "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي",
+        "الألعاب", "ألعاب", "القائمة", "المجموعات", "الدردشات", "المحادثات"
+    )
+
+    internal fun extractNativeHistoryRowRegion(
+        words: List<LocalOcrWord>,
+        frameWidth: Int,
+        frameHeight: Int
+    ): JSONObject? {
+        if (frameWidth <= 0 || frameHeight <= 0 || words.size < 3) return null
+        val ordered = words.filter {
+            it.confidence >= 20 && it.left >= 0 && it.top >= 0 &&
+                it.right > it.left && it.bottom > it.top &&
+                it.right <= frameWidth && it.bottom <= frameHeight
+        }.sortedBy { (it.top + it.bottom) / 2 }
+        val rows = mutableListOf<MutableList<LocalOcrWord>>()
+        for (word in ordered) {
+            val centerY = (word.top + word.bottom) / 2.0
+            val row = rows.minByOrNull { existing ->
+                kotlin.math.abs(existing.map { (it.top + it.bottom) / 2.0 }.average() - centerY)
+            }
+            if (row == null || kotlin.math.abs(
+                    row.map { (it.top + it.bottom) / 2.0 }.average() - centerY
+                ) > frameHeight * 0.035
+            ) rows.add(mutableListOf(word)) else row.add(word)
+        }
+        // OCR may split a sign, the "ID" prefix, punctuation, or timestamp
+        // components into adjacent word boxes. Keep whitespace-tolerant patterns,
+        // but never concatenate arbitrary text from different visual rows.
+        val amount = Regex("[-−]\\s*[0-9٠-٩۰-۹]{1,12}")
+        val recipient = Regex("""(?i)ID\s*[:：]?\s*[0-9٠-٩۰-۹]{4,20}""")
+        val date = Regex("[0-9٠-٩۰-۹]{4}\\s*[-/.]\\s*[0-9٠-٩۰-۹]{1,2}\\s*[-/.]\\s*[0-9٠-٩۰-۹]{1,2}")
+        val time = Regex("[0-9٠-٩۰-۹]{1,2}\\s*:\\s*[0-9٠-٩۰-۹]{2}\\s*:\\s*[0-9٠-٩۰-۹]{2}")
+        data class HistoryPair(val first: List<LocalOcrWord>, val second: List<LocalOcrWord>)
+        val match = rows.asSequence().filter { row ->
+            val line = row.sortedBy { it.left }.joinToString(" ") { it.text }
+            amount.containsMatchIn(line) && recipient.containsMatchIn(line)
+        }.flatMap { first ->
+            val firstCenter = first.map { (it.top + it.bottom) / 2.0 }.average()
+            rows.asSequence().filter { second ->
+                if (second === first) false else {
+                    val line = second.sortedBy { it.left }.joinToString(" ") { it.text }
+                    val secondCenter = second.map { (it.top + it.bottom) / 2.0 }.average()
+                    // Native Yaahlan history is two lines: debit + recipient first,
+                    // then date + time below it. Reject reversed or distant row pairs.
+                    date.containsMatchIn(line) && time.containsMatchIn(line) &&
+                        secondCenter > firstCenter &&
+                        secondCenter - firstCenter <= frameHeight * 0.18
+                }
+            }.map { second -> HistoryPair(first, second) }
+        }.firstOrNull() ?: return null
+        val matchedWords = match.first + match.second
+        val left = (matchedWords.minOf { it.left } - frameWidth * 0.012).coerceAtLeast(0.0)
+        val top = (matchedWords.minOf { it.top } - frameHeight * 0.018).coerceAtLeast(0.0)
+        val right = (matchedWords.maxOf { it.right } + frameWidth * 0.012).coerceAtMost(frameWidth.toDouble())
+        val bottom = (matchedWords.maxOf { it.bottom } + frameHeight * 0.018).coerceAtMost(frameHeight.toDouble())
+        return JSONObject()
+            .put("left", left / frameWidth).put("top", top / frameHeight)
+            .put("right", right / frameWidth).put("bottom", bottom / frameHeight)
+            .put("confidence", 1.0)
+    }
+
+    internal fun aggregateHistoryRegion(regions: List<JSONObject>): JSONObject? {
+        if (regions.isEmpty()) return null
+        fun average(key: String) = regions.map { it.optDouble(key, Double.NaN) }
+            .filter { it.isFinite() }.average()
+        val valid = regions.filter { region ->
+            val l = region.optDouble("left", Double.NaN)
+            val t = region.optDouble("top", Double.NaN)
+            val r = region.optDouble("right", Double.NaN)
+            val b = region.optDouble("bottom", Double.NaN)
+            l.isFinite() && t.isFinite() && r.isFinite() && b.isFinite() &&
+                l in 0.0..1.0 && t in 0.0..1.0 && r in 0.0..1.0 && b in 0.0..1.0 &&
+                r > l && b > t
+        }
+        if (valid.size != regions.size) return null
+        val centersX = valid.map { (it.getDouble("left") + it.getDouble("right")) / 2.0 }
+        val centersY = valid.map { (it.getDouble("top") + it.getDouble("bottom")) / 2.0 }
+        // Do not average unrelated screen locations into a plausible-looking but false target.
+        if ((centersX.maxOrNull()!! - centersX.minOrNull()!!) > 0.10 ||
+            (centersY.maxOrNull()!! - centersY.minOrNull()!!) > 0.10
+        ) return null
+        val left = average("left"); val top = average("top")
+        val right = average("right"); val bottom = average("bottom")
+        if (!left.isFinite() || !top.isFinite() || !right.isFinite() || !bottom.isFinite() ||
+            left !in 0.0..1.0 || top !in 0.0..1.0 || right !in 0.0..1.0 ||
+            bottom !in 0.0..1.0 || right <= left || bottom <= top
+        ) return null
+        return JSONObject().put("left", left).put("top", top)
+            .put("right", right).put("bottom", bottom)
+            .put("observations", regions.size)
+    }
+
+    internal fun importedVideoVisualSampleTimes(durationMs: Long): List<Long> {
+        if (durationMs <= 0L) return emptyList()
+        // Keep roughly 450 ms spacing for ordinary clips. For longer clips, spread
+        // the same 120-frame budget across the full duration instead of silently
+        // abandoning the tail after the first 54 seconds.
+        val intervalsAt450Ms = (durationMs - 1L) / 450L + 1L
+        val sampleCount = (intervalsAt450Ms + 1L).coerceAtMost(120L).toInt()
+        val intervals = (sampleCount - 1).coerceAtLeast(1)
+        return (0..intervals).map { index ->
+            durationMs * index.toLong() / intervals.toLong()
+        }.distinct()
+    }
+
+    /** OCR frames are mandatory for history-region learning; visual-only frames fill the remaining budget. */
+    internal fun importedVideoOcrSampleTimes(durationMs: Long, maxSamples: Int = 60): List<Long> {
+        if (durationMs <= 0L || maxSamples <= 0) return emptyList()
+        val desired = if (maxSamples == 1) 1 else
+            ((durationMs / 2_000L) + 1L).coerceIn(2L, maxSamples.toLong()).toInt()
+        val intervals = (desired - 1).coerceAtLeast(1)
+        return (0 until desired).map { index ->
+            durationMs * index.toLong() / intervals.toLong()
+        }.distinct()
+    }
+
+    internal fun selectVideoFrameTimes(
+        priorityOcrFrameTimes: Collection<Long>,
+        ocrFrameTimes: Collection<Long>,
+        visualFrameTimes: Collection<Long>,
+        maxFrames: Int = 120
+    ): List<Long> {
+        if (maxFrames <= 0) return emptyList()
+        fun spread(source: Collection<Long>, limit: Int): List<Long> {
+            val sorted = source.distinct().sorted()
+            if (limit <= 0 || sorted.isEmpty()) return emptyList()
+            if (sorted.size <= limit) return sorted
+            if (limit == 1) return listOf(sorted.last())
+            return (0 until limit).map { index ->
+                val sourceIndex = index.toLong() * (sorted.size - 1).toLong() /
+                    (limit - 1).toLong()
+                sorted[sourceIndex.toInt()]
+            }
+        }
+        val priority = spread(priorityOcrFrameTimes, maxFrames)
+        var remaining = maxFrames - priority.size
+        if (remaining <= 0) return priority
+        val selected = priority.toMutableList()
+        val context = spread(ocrFrameTimes.filterNot { it in selected }, remaining)
+        selected.addAll(context)
+        remaining = maxFrames - selected.size
+        if (remaining > 0) {
+            selected.addAll(spread(visualFrameTimes.filterNot { it in selected }, remaining))
+        }
+        return selected.distinct().take(maxFrames)
+    }
+
+    internal fun correlateVisualTapsWithoutActions(snapshots: List<JSONObject>): JSONArray {
+        data class TapEvidence(val frame: JSONObject, val point: JSONObject)
+        val candidates = mutableListOf<TapEvidence>()
+        for (frame in snapshots) {
+            val points = frame.optJSONArray("touchPoints") ?: continue
+            for (index in 0 until points.length()) {
+                val point = points.optJSONObject(index) ?: continue
+                val x = point.optDouble("x", Double.NaN)
+                val y = point.optDouble("y", Double.NaN)
+                val confidence = point.optDouble("confidence", 0.0)
+                if (!x.isFinite() || !y.isFinite() || x !in 0.0..1.0 || y !in 0.0..1.0 ||
+                    confidence < 0.20
+                ) continue
+                val atMs = frame.optLong("atMs", -1L)
+                if (atMs < 0L) continue
+                val duplicateIndex = candidates.indexOfFirst { existing ->
+                    val existingAt = existing.frame.optLong("atMs", -10_000L)
+                    val dx = existing.point.optDouble("x", 2.0) - x
+                    val dy = existing.point.optDouble("y", 2.0) - y
+                    kotlin.math.abs(existingAt - atMs) <= 650L && dx * dx + dy * dy <= 0.035 * 0.035
+                }
+                val evidence = TapEvidence(frame, point)
+                if (duplicateIndex < 0) candidates.add(evidence)
+                else if (confidence > candidates[duplicateIndex].point.optDouble("confidence", 0.0)) {
+                    candidates[duplicateIndex] = evidence
+                }
+            }
+        }
+
+        val learnedSteps = JSONArray()
+        for (evidence in candidates.sortedBy { it.frame.optLong("atMs") }) {
+            val frame = evidence.frame
+            val point = evidence.point
+            val atMs = frame.optLong("atMs")
+            val contextFrame = snapshots.asSequence()
+                .filter {
+                    (it.optJSONArray("labels")?.length() ?: 0) > 0 ||
+                        (it.optJSONArray("safeWordBoxes")?.length() ?: 0) > 0
+                }
+                .minByOrNull { kotlin.math.abs(it.optLong("atMs") - atMs) } ?: frame
+            val step = JSONObject()
+                .put("evidenceType", "visual_only")
+                .put("replayEligible", false)
+                .put("frameAtMs", atMs)
+                .put("contextFrameAtMs", contextFrame.optLong("atMs"))
+                .put("action", JSONObject()
+                    .put("label", "visual_tap")
+                    .put("screenKey", "")
+                    .put("atMs", atMs))
+                .put("visualTap", JSONObject(point.toString()))
+                .put("visibleSafeLabels", JSONArray(contextFrame.optJSONArray("labels")?.let { labels ->
+                    (0 until labels.length()).map { labels.optString(it) }
+                } ?: emptyList<String>()))
+            val safeWordBoxes = contextFrame.optJSONArray("safeWordBoxes") ?: JSONArray()
+            val tapX = point.optDouble("x")
+            val tapY = point.optDouble("y")
+            val nearbyWord = (0 until safeWordBoxes.length())
+                .mapNotNull { safeWordBoxes.optJSONObject(it) }
+                .minByOrNull { box ->
+                    val dx = box.optDouble("x", 2.0) - tapX
+                    val dy = box.optDouble("y", 2.0) - tapY
+                    dx * dx + dy * dy
+                }
+            if (nearbyWord != null) {
+                val dx = nearbyWord.optDouble("x", 2.0) - tapX
+                val dy = nearbyWord.optDouble("y", 2.0) - tapY
+                if (dx * dx + dy * dy <= 0.08 * 0.08 &&
+                    nearbyWord.optString("label") in safeActionLabels
+                ) step.put("nearbySafeWord", JSONObject(nearbyWord.toString()))
+            }
+            learnedSteps.put(step)
+        }
+        return learnedSteps
+    }
+
+    internal fun correlateActionsWithFrames(
+        recordedActions: JSONArray,
+        snapshots: List<JSONObject>
+    ): JSONArray {
+        val learnedSteps = JSONArray()
+        for (actionIndex in 0 until recordedActions.length()) {
+            val action = recordedActions.optJSONObject(actionIndex) ?: continue
+            val actionAt = action.optLong("atMs", -1L)
+            if (actionAt < 0L || snapshots.isEmpty()) continue
+            val nearest = snapshots.minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) } ?: continue
+            val viewLeft = action.optDouble("left", Double.NaN)
+            val viewTop = action.optDouble("top", Double.NaN)
+            val viewRight = action.optDouble("right", Double.NaN)
+            val viewBottom = action.optDouble("bottom", Double.NaN)
+            val nearestWithTap = snapshots.asSequence()
+                .filter { kotlin.math.abs(it.optLong("atMs") - actionAt) <= 650L }
+                .filter { frame ->
+                    val points = frame.optJSONArray("touchPoints") ?: JSONArray()
+                    (0 until points.length()).any { pointIndex ->
+                        val point = points.optJSONObject(pointIndex) ?: return@any false
+                        val x = point.optDouble("x", Double.NaN)
+                        val y = point.optDouble("y", Double.NaN)
+                        x.isFinite() && y.isFinite() && viewLeft.isFinite() && viewTop.isFinite() &&
+                            viewRight.isFinite() && viewBottom.isFinite() &&
+                            x >= viewLeft - 0.035 && x <= viewRight + 0.035 &&
+                            y >= viewTop - 0.035 && y <= viewBottom + 0.035
+                    }
+                }
+                .minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) }
+            val linkedFrame = nearestWithTap ?: nearest
+            val contextFrame = snapshots.asSequence()
+                .filter {
+                    (it.optJSONArray("labels")?.length() ?: 0) > 0 ||
+                        (it.optJSONArray("safeWordBoxes")?.length() ?: 0) > 0
+                }
+                .minByOrNull { kotlin.math.abs(it.optLong("atMs") - actionAt) } ?: nearest
+            val step = JSONObject()
+                .put("action", JSONObject(action.toString()))
+                .put("frameAtMs", linkedFrame.optLong("atMs"))
+                .put("contextFrameAtMs", contextFrame.optLong("atMs"))
+                .put("visibleSafeLabels", JSONArray(contextFrame.optJSONArray("labels")?.let { labels ->
+                    (0 until labels.length()).map { labels.optString(it) }
+                } ?: emptyList<String>()))
+            val touchPoints = linkedFrame.optJSONArray("touchPoints") ?: JSONArray()
+            val actionLeft = action.optDouble("left", Double.NaN)
+            val actionTop = action.optDouble("top", Double.NaN)
+            val actionRight = action.optDouble("right", Double.NaN)
+            val actionBottom = action.optDouble("bottom", Double.NaN)
+            val pointsInsideClickedView = (0 until touchPoints.length())
+                .mapNotNull { touchPoints.optJSONObject(it) }
+                .filter { point ->
+                    val x = point.optDouble("x", Double.NaN)
+                    val y = point.optDouble("y", Double.NaN)
+                    x.isFinite() && y.isFinite() &&
+                        actionLeft.isFinite() && actionTop.isFinite() &&
+                        actionRight.isFinite() && actionBottom.isFinite() &&
+                        x >= actionLeft - 0.035 && x <= actionRight + 0.035 &&
+                        y >= actionTop - 0.035 && y <= actionBottom + 0.035
+                }
+            val bestPoint = pointsInsideClickedView.maxByOrNull { it.optDouble("confidence", 0.0) }
+            if (bestPoint != null && bestPoint.optDouble("confidence", 0.0) >= 0.20 &&
+                kotlin.math.abs(linkedFrame.optLong("atMs") - actionAt) <= 650L
+            ) {
+                step.put("visualTap", JSONObject(bestPoint.toString()))
+                step.put("visualTapFrameAtMs", linkedFrame.optLong("atMs"))
+            }
+            val safeWordBoxes = contextFrame.optJSONArray("safeWordBoxes") ?: JSONArray()
+            val tapX = step.optJSONObject("visualTap")?.optDouble("x")
+                ?: action.optDouble("x", Double.NaN)
+            val tapY = step.optJSONObject("visualTap")?.optDouble("y")
+                ?: action.optDouble("y", Double.NaN)
+            val nearbyWord = (0 until safeWordBoxes.length())
+                .mapNotNull { safeWordBoxes.optJSONObject(it) }
+                .minByOrNull { box ->
+                    val dx = box.optDouble("x", 2.0) - tapX
+                    val dy = box.optDouble("y", 2.0) - tapY
+                    dx * dx + dy * dy
+                }
+            if (nearbyWord != null) {
+                step.put("nearbySafeWord", JSONObject(nearbyWord.toString()))
+                val dx = nearbyWord.optDouble("x", 2.0) - tapX
+                val dy = nearbyWord.optDouble("y", 2.0) - tapY
+                if (action.optString("label") == "tap" && dx * dx + dy * dy <= 0.06 * 0.06 &&
+                    nearbyWord.optString("label") in safeActionLabels
+                ) step.getJSONObject("action").put("label", nearbyWord.optString("label"))
+            }
+            learnedSteps.put(step)
+        }
+        return learnedSteps
+    }
 
     fun beginRecordingSession(context: Context): String {
         val id = UUID.randomUUID().toString()
@@ -39,24 +353,42 @@ object VideoLearningArchive {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
         val source = try { event.source } catch (_: Exception) { null }
-        val rawLabel = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
-            .trim().replace(Regex("\\s+"), " ")
-        val label = if (rawLabel == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else rawLabel
-        if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }
+        val rawLabel = ((event.text?.joinToString(" ") ?: "").ifBlank {
+            source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty()
+        }).trim().replace(Regex("\\s+"), " ")
+        val label = rawLabel.takeIf { it in safeActionLabels }
+            ?: LocalUiLearningStore.extractSafeLabels(rawLabel).firstOrNull()
+            ?: "tap"
         val rect = Rect()
         try { source?.getBoundsInScreen(rect) } catch (_: Exception) { }
         try { source?.recycle() } catch (_: Exception) { }
         val metrics = context.resources.displayMetrics
+        if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0 ||
+            rect.isEmpty || rect.left < 0 || rect.top < 0 ||
+            rect.right > metrics.widthPixels || rect.bottom > metrics.heightPixels
+        ) return
+        val screenMarkers = YaahlanAccessibilityService.latestSafeUiMarkers.distinct().sorted()
+        val screenKey = screenSignature(screenMarkers)
         val action = JSONObject().apply {
             put("label", label)
+            put("screenKey", screenKey)
+            put("screenMarkers", JSONArray(screenMarkers))
             put("atMs", (SystemClock.elapsedRealtime() - prefs.getLong("session_started", SystemClock.elapsedRealtime())).coerceAtLeast(0L))
-            put("x", if (metrics.widthPixels > 0) rect.centerX().toDouble() / metrics.widthPixels else -1.0)
-            put("y", if (metrics.heightPixels > 0) rect.centerY().toDouble() / metrics.heightPixels else -1.0)
+            put("x", rect.centerX().toDouble() / metrics.widthPixels)
+            put("y", rect.centerY().toDouble() / metrics.heightPixels)
+            put("screenWidth", metrics.widthPixels)
+            put("screenHeight", metrics.heightPixels)
+            put("left", rect.left.toDouble() / metrics.widthPixels)
+            put("top", rect.top.toDouble() / metrics.heightPixels)
+            put("right", rect.right.toDouble() / metrics.widthPixels)
+            put("bottom", rect.bottom.toDouble() / metrics.heightPixels)
         }
         synchronized(lock) {
             val key = "actions_$session"
             val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
-            if (actions.length() == 0 || actions.getJSONObject(actions.length() - 1).optString("label") != label) actions.put(action)
+            if (actions.length() == 0 || actions.getJSONObject(actions.length() - 1).optString("label") != label) {
+                actions.put(action)
+            }
             prefs.edit().putString(key, actions.toString()).apply()
         }
     }

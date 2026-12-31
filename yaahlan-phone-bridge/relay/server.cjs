@@ -220,10 +220,26 @@ function startMcpEndpoint() {
     // Google returns here after re-authentication. Continue the original signed
     // OAuth authorization request instead of dropping it at the generic home page.
     app.get("/oauth-reauth-complete", async (req, res) => {
+      const log = (event, details = {}) => console.log(JSON.stringify({
+        event: "oauth_owner_reauth_" + event,
+        at: new Date().toISOString(),
+        ...details,
+      }));
       try {
-        const requestUrl = req.protocol + "://" + req.get("host") + req.originalUrl;
-        const verified = await authModule.verifyConsentQuery(auth, requestUrl);
-        if (!verified) return res.status(400).type("text").send("طلب التفويض الأصلي غير صالح أو منتهي الصلاحية.");
+        // The signed authorization query is carried as this route's oauth_query
+        // parameter. Reconstruct it as the original query before verification.
+        const carriedQuery = req.query && req.query.oauth_query;
+        if (typeof carriedQuery !== "string" || !carriedQuery || carriedQuery.length > 12000) {
+          log("missing_signed_query");
+          return res.status(400).type("text").send("طلب التفويض الأصلي مفقود أو غير صالح. أعد بدء الربط من ChatGPT.");
+        }
+        const origin = req.protocol + "://" + req.get("host");
+        const verified = await authModule.verifyConsentQuery(auth, origin + "/?" + carriedQuery);
+        if (!verified) {
+          log("signed_query_rejected");
+          return res.status(400).type("text").send("انتهت صلاحية طلب التفويض الأصلي أو تعذر التحقق من توقيعه. أعد بدء الربط من ChatGPT.");
+        }
+        log("signed_query_verified");
 
         const headers = new Headers();
         for (const [name, value] of Object.entries(req.headers)) {
@@ -232,22 +248,40 @@ function startMcpEndpoint() {
         }
         const session = await auth.api.getSession({ headers });
         const allowedEmail = String(process.env.GOOGLE_ALLOWED_EMAIL || "").trim().toLowerCase();
-        if (!session || !session.user || String(session.user.email || "").toLowerCase() !== allowedEmail) {
-          return res.status(403).type("text").send("تعذر إثبات جلسة حساب مالك الجسر بعد العودة من Google.");
+        const signedInEmail = String(session && session.user && session.user.email || "").trim().toLowerCase();
+        if (!session || !session.user || signedInEmail !== allowedEmail) {
+          log("owner_session_rejected", { hasSession: Boolean(session), hasUser: Boolean(session && session.user) });
+          return res.status(403).type("text").send("لم تثبت جلسة حساب المالك بعد العودة من Google. أعد تأكيد حساب المالك.");
         }
+        log("owner_session_verified");
 
-        const oauthQueryLiteral = JSON.stringify(verified.toString())
-          .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
-        const script = [
-          'const status = document.getElementById("status");',
-          'status.textContent = "تم التحقق من Google. جارٍ استكمال طلب الربط...";',
-          'fetch("/api/auth/oauth2/continue", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ postLogin: true, oauth_query: ' + oauthQueryLiteral + ' }) })',
-          '  .then(async response => { const result = await response.json(); if (!response.ok || result.error || result.redirect !== true || !result.url) throw new Error("لم يتمكن النظام من استكمال طلب التفويض."); location.replace(result.url); })',
-          '  .catch(error => { status.textContent = error.message || "فشل استكمال طلب الربط."; });'
-        ].join("\n");
-        pageResponse(res, "استكمال ربط وسيط الهاتف", "<h1>تم التحقق من هوية المالك</h1><p id=\"status\" role=\"status\">جارٍ استكمال طلب الربط...</p>", script);
-      } catch {
-        res.status(400).type("text").send("تعذر التحقق من جلسة المالك أو استكمال طلب الربط.");
+        // Resume the exact signed authorization request on the server. This
+        // avoids losing the query or depending on a second browser-side fetch.
+        const result = await auth.api.oauth2Continue({
+          body: { postLogin: true, oauth_query: verified.toString() },
+          headers,
+        });
+        if (!result || result.redirect !== true || typeof result.url !== "string") {
+          throw new Error("لم يُرجع خادم OAuth عنوان متابعة صالحاً.");
+        }
+        const next = new URL(result.url, origin);
+        const isLoopback = ["127.0.0.1", "localhost", "[::1]"].includes(next.hostname);
+        if (next.protocol !== "https:" && !(next.protocol === "http:" && isLoopback)) {
+          throw new Error("رفض عنوان متابعة OAuth غير آمن.");
+        }
+        log("authorization_resumed", {
+          protocol: next.protocol,
+          hostname: next.hostname,
+          port: next.port || null,
+          pathname: next.pathname,
+          isLoopback,
+          status: 303,
+        });
+        return res.redirect(303, next.href);
+      } catch (error) {
+        const message = String(error && error.message || "تعذر استكمال طلب التفويض.");
+        log("failed", { message: message.slice(0, 240) });
+        return res.status(400).type("text").send("تمت العودة من Google، لكن تعذر استكمال ربط ChatGPT: " + htmlEscape(message.slice(0, 240)));
       }
     });
 

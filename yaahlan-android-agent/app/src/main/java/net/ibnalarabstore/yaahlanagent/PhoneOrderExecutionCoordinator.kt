@@ -255,7 +255,10 @@ object PhoneOrderExecutionCoordinator {
                 "تم تحرير الحجز غير المبدوء بأمان، لكن تعذر تأكيد إرسال تنبيه Telegram."
             else "تعذر تأكيد إرسال تنبيه Telegram؛ الطلب بقي معلّقاً بأمان.")
         } else if (alertResult != null) {
-            onProgress("لم يُرسل تنبيه جديد لهذا الطلب؛ بقي الطلب معلّقاً بأمان.")
+            val released = alertResult.optBoolean("claimReleased", false)
+            onProgress(if (released)
+                "تم تحرير الحجز غير المبدوء بأمان؛ لم يُرسل تنبيه جديد لهذا الطلب."
+            else "لم يُرسل تنبيه جديد لهذا الطلب؛ بقي الطلب معلّقاً بأمان.")
         }
     }
 

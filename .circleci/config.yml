@@ -81,8 +81,43 @@ jobs:
           path: yaahlan-android-agent/app/build/reports/lint-results-debug.html
           destination: yaahlan-lint-report
 
+
+
+  admin-account-functions-verify:
+    docker:
+      - image: cimg/node:22.13
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Install Java runtime for Firebase emulators
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y openjdk-21-jre-headless
+            java -version
+      - run:
+          name: Build storefront and Firebase Functions
+          command: |
+            cd platform
+            npm ci
+            npm --prefix functions ci
+            npm run build
+            npm --prefix functions run build
+            node --test functions/scripts/wallet-accounting.test.cjs
+      - run:
+          name: Verify owner-only wallet tools against isolated emulators
+          command: |
+            cd platform
+            npx --yes firebase-tools@14.22.0 emulators:exec --only auth,firestore,functions --project demo-ibnalarabstore-admin-tests "node --test functions/scripts/admin-account-functions.emulator.test.cjs"
+
 workflows:
   yaahlan-pricing-validation:
     jobs:
       - yaahlan-pricing-tests
       - yaahlan-android-build
+      - admin-account-functions-verify:
+          filters:
+            branches:
+              only:
+                - reconcile/owner-admin-only-20270101
+                - main

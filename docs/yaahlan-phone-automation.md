@@ -71,7 +71,7 @@ Observed labels and timings are not a guarantee that every future Yaahlan UI ver
 - The live accessibility tree is grouped into row-like containers. Recipient ID, debit amount, and timestamp must match within the same row; matching values scattered across different rows are not accepted.
 - Learned video history regions may narrow the search, but they never prove a transaction. Exact live row evidence remains mandatory.
 - Screenshot coordinate dimensions are checked against the active display session. Unsafe or overbroad crops are rejected.
-- Full screenshots and video frames are processed in memory and are not saved to the gallery or persistent learning records. Only a cropped proof for a confirmed successful transfer is uploaded.
+- Full screenshots and extracted video frames are processed in memory. User-initiated recordings/imports are retained as source video files in the app-private archive for local reprocessing; they are not uploaded. Raw OCR text and full screenshots are not persisted as learning records. Only a cropped proof for a confirmed successful transfer is uploaded.
 - The backend validates the PNG signature and verifies that the proof's User ID and quantity match the claimed queue item. The image is stored in the private `phoneTopupProofs/{orderId}` collection; Firestore client rules do not expose that collection.
 - The order stores only the proof-available marker and the customer completion reply `تم الشحن بنجاح`. Customers retrieve proof only through the authenticated order-owner endpoint.
 
@@ -82,7 +82,7 @@ Observed labels and timings are not a guarantee that every future Yaahlan UI ver
 - Learning records contain only allowlisted UI labels, screen signatures, normalized coordinates, confidence values, and timing metadata. Raw OCR text, customer IDs, transaction amounts, screenshots, and video frames are not stored as learning data.
 - Video learning correlates safe labels and visible tap indicators with frames. Repeated tap positions are eligible for recall only when the current screen independently contains the exact target label and the screen signature matches the learned observations.
 - Learned coordinates are navigation hints, not proof. A learned history region only narrows proof search; exact live evidence is still required.
-- Local learning is cumulative. Correcting one classification must not delete unrelated learning records.
+- Local learning is cumulative. Correcting one classification must not delete unrelated learning records. Source videos remain in app-private storage until app data is cleared or the app is uninstalled; there is not yet a dedicated per-video delete control.
 - In-app page navigation maintains a back history, so Back returns to the previous page instead of exiting the app immediately.
 
 ## Operational safety

@@ -129,7 +129,7 @@ test("read route scans past stale rows so they do not hide later valid work", as
 });
 
 
-function makePostRoute(path, db, admin = {}) {
+function makePostRoute(path, db, admin = {}, sendEventNotification = async () => false) {
   const routes = new Map();
   const app = {
     get() {},
@@ -137,7 +137,7 @@ function makePostRoute(path, db, admin = {}) {
   };
   registerYaahlanPhoneAgentRoutes(app, {
     db, admin, planOrderSettlement() {}, istanbulDayKey() {},
-    sendPushToUser() {}, requireStoreCustomer() {}
+    sendPushToUser() {}, requireStoreCustomer() {}, sendEventNotification
   });
   return routes.get(path);
 }
@@ -235,6 +235,41 @@ test("invalid remaining merchant balance is rejected before settlement", async (
   assert.equal(response.statusCode, 400);
   assert.match(response.body.error, /رصيد الماس المتبقي/);
   assert.equal(transactions, 0);
+});
+
+test("merchant balance shortage sends one admin alert and leaves the order queued", async () => {
+  const orderId = "11111111-1111-4111-8111-111111111111";
+  const records = {
+    phoneTopupQueue: { serviceId: SERVICE_ID, status: "queued", diamonds: 5000 },
+    orders: { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing", displayId: 123 }
+  };
+  const notifications = [];
+  const db = {
+    collection(name) {
+      return {
+        doc() {
+          return { async get() {
+            const data = records[name];
+            return data ? { exists: true, data: () => ({ ...data }) } : { exists: false };
+          } };
+        }
+      };
+    }
+  };
+  const route = makePostRoute(
+    "/api/phone-agent/orders/:orderId/merchant-balance-low",
+    db,
+    {},
+    async (eventKey, message) => { notifications.push({ eventKey, message }); return true; }
+  );
+  const response = await callAgentPost(route, { orderId }, { currentBalance: 1000, requiredBalance: 5000 });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.notified, true);
+  assert.equal(response.body.shortage, 4000);
+  assert.equal(notifications.length, 1);
+  assert.match(notifications[0].message, /الرصيد الحالي المؤكد/);
+  assert.match(notifications[0].message, /4,000/);
+  assert.equal(records.phoneTopupQueue.status, "queued");
 });
 
 test("acknowledge route records receipt idempotently without claiming or starting the order", async () => {

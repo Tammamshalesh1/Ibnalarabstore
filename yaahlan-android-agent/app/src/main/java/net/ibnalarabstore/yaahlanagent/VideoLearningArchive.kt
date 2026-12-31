@@ -584,6 +584,7 @@ object VideoLearningArchive {
 
                         var sampled = 0
                         var learned = 0
+                        updateRecord(context, id, "processing", 0, 0, "")
                         var lastSignature = ""
                         val snapshots = mutableListOf<JSONObject>()
                         val historyRegions = mutableListOf<JSONObject>()
@@ -598,16 +599,27 @@ object VideoLearningArchive {
                             val frameHeight = bitmap.height
                             val ocrResult: LocalOcrResult
                             val visualTaps: List<VisualTapPoint>
+                            var softwareBitmap: Bitmap? = null
                             try {
-                                // Arabic/English OCR runs on context frames; tap-circle scanning
-                                // runs on nearby video frames. Both remain entirely on-device.
+                                softwareBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
+                                    bitmap
+                                } else {
+                                    bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                        ?: throw IllegalStateException("تعذر تحويل إطار الفيديو إلى صورة ARGB_8888 قابلة للقراءة")
+                                }
+                                require(softwareBitmap!!.width > 0 && softwareBitmap!!.height > 0) {
+                                    "الإطار المستخرج أبعاده غير صالحة"
+                                }
                                 ocrResult = if (timeMs in ocrFrameTimes) {
-                                    LocalArabicOcr.recognizeDetailed(context, bitmap)
+                                    LocalArabicOcr.recognizeDetailed(context, softwareBitmap!!)
                                 } else LocalOcrResult("", emptyList())
                                 visualTaps = if (timeMs in visualFrameTimes) {
-                                    TouchIndicatorDetector.detect(bitmap)
+                                    TouchIndicatorDetector.detect(softwareBitmap!!)
                                 } else emptyList()
-                            } finally { bitmap.recycle() }
+                            } finally {
+                                if (softwareBitmap != null && softwareBitmap !== bitmap) softwareBitmap!!.recycle()
+                                bitmap.recycle()
+                            }
                             val safeLabels = LocalUiLearningStore.extractSafeLabels(ocrResult.text).distinct()
                             val safeWordBoxes = JSONArray()
                             for (word in ocrResult.words) {
@@ -677,18 +689,50 @@ object VideoLearningArchive {
         }.start()
     }
 
-    private fun updateRecord(context: Context, id: String, status: String, frames: Int, learned: Int, error: String) = synchronized(lock) {
+    private fun updateRecord(
+        context: Context,
+        id: String,
+        status: String,
+        frames: Int,
+        learned: Int,
+        error: String,
+        learnedSteps: JSONArray = JSONArray(),
+        historyRegion: JSONObject? = null
+    ) = synchronized(lock) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val records = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
         for (i in 0 until records.length()) {
             val item = records.getJSONObject(i)
             if (item.optString("id") == id) {
-                item.put("status", status); item.put("sampledFrames", frames); item.put("learnedSnapshots", learned)
+                item.put("status", status)
+                item.put("sampledFrames", frames)
+                item.put("learnedSnapshots", learned)
+                if (status == "analyzed") {
+                    item.put("learnedSteps", learnedSteps)
+                    if (historyRegion != null) item.put("learnedHistoryRegion", JSONObject(historyRegion.toString()))
+                }
                 if (error.isNotEmpty()) item.put("error", error) else item.remove("error")
                 break
             }
         }
-        prefs.edit().putString(KEY_RECORDS, records.toString()).commit()
+        check(prefs.edit().putString(KEY_RECORDS, records.toString()).commit()) {
+            "تعذر حفظ نتيجة التعلّم محلياً."
+        }
+    }
+
+    fun learnedHistoryRegion(context: Context): JSONObject? {
+        val records = JSONArray(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_RECORDS, "[]") ?: "[]"
+        )
+        val regions = mutableListOf<JSONObject>()
+        for (index in 0 until records.length()) {
+            val record = records.optJSONObject(index) ?: continue
+            if (record.optString("status") != "analyzed") continue
+            val region = record.optJSONObject("learnedHistoryRegion") ?: continue
+            if (region.optInt("observations", 0) >= 2) regions.add(region)
+        }
+        return aggregateHistoryRegion(regions)
     }
 
     fun summary(context: Context): String {

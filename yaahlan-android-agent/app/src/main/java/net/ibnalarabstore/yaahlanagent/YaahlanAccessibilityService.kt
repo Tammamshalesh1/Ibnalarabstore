@@ -656,8 +656,16 @@ class YaahlanAccessibilityService : AccessibilityService() {
             takeScreenshot(0, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(result: ScreenshotResult) {
                     val buffer = result.hardwareBuffer
+                    // Copy while the HardwareBuffer is still open. The wrapped bitmap is
+                    // hardware-backed and must not outlive its source buffer; OCR runs later
+                    // on a worker thread and therefore receives an owned software bitmap.
                     val bitmap = try {
-                        Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                        val hardwareBitmap = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                        try {
+                            hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, true)
+                        } finally {
+                            hardwareBitmap?.recycle()
+                        }
                     } catch (_: Exception) {
                         null
                     } finally {

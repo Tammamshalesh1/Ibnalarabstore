@@ -351,10 +351,19 @@ class YaahlanAccessibilityService : AccessibilityService() {
         } finally {
             root.recycle()
         }
+        // The learned video region only narrows the search. Exact recipient, debit,
+        // and timestamp evidence must still coexist in the same live accessibility row.
+        val learnedRegion = VideoLearningArchive.learnedHistoryRegion(this)
         val matchedIndex = groups.indices.firstOrNull { index ->
+            val bounds = groups[index].second
             HistoryEvidenceMatcher.findExactTimestampGroup(
                 listOf(groups[index].first), targetUserId, diamonds, expectedTimestamp
-            ) == 0
+            ) == 0 && (learnedRegion == null ||
+                HistoryEvidenceMatcher.isNearLearnedHistoryRegion(
+                    bounds.left, bounds.top, bounds.right, bounds.bottom,
+                    screenWidth, screenHeight, learnedRegion
+                )
+            )
         } ?: return null
         return Rect(groups[matchedIndex].second)
     }

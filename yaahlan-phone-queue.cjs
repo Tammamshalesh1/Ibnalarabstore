@@ -430,9 +430,6 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         currentBalance >= requiredBalance) {
       return res.status(400).json({ ok: false, error: "بيانات تنبيه رصيد التاجر غير صالحة." });
     }
-    if (typeof sendEventNotification !== "function") {
-      return res.status(503).json({ ok: false, error: "إشعارات الإدارة غير مهيأة." });
-    }
     const queueRef = db.collection("phoneTopupQueue").doc(orderId);
     const orderRef = db.collection("orders").doc(orderId);
     try {
@@ -497,10 +494,22 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         "المطلوب إعادة شحنه على الأقل: <b>" + format(shortage) + "</b> ماسة",
         releaseText
       ].join("\n");
-      const notified = await sendEventNotification("yaahlan-phone-low-balance_" + orderId, message);
+      let notified = false;
+      let notificationError = false;
+      if (typeof sendEventNotification === "function") {
+        try {
+          notified = Boolean(await sendEventNotification("yaahlan-phone-low-balance_" + orderId, message));
+        } catch (notificationFailure) {
+          notificationError = true;
+          console.error("Yaahlan low-balance notification delivery failed:", notificationFailure.code || notificationFailure.name || "Error");
+        }
+      } else {
+        notificationError = true;
+      }
       return res.status(200).json({
         ok: true,
-        notified: Boolean(notified),
+        notified,
+        notificationError,
         shortage,
         claimReleased: Boolean(outcome.claimReleased)
       });

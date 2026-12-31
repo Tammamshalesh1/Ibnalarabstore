@@ -208,12 +208,13 @@ function startMcpEndpoint() {
 
     app.get("/sign-in", (_req, res) => {
       const script = [
-        'const params = new URLSearchParams(location.search);',
-        'const signedKeys = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);',
-        'const oauth_query = new URLSearchParams([...params].filter(([key]) => signedKeys.has(key))).toString();',
-        '(async () => {',
-        '  const button = document.getElementById("google-sign-in");',
+        'const button = document.getElementById("google-sign-in");',
+        'button.addEventListener("click", async () => {',
+        '  const params = new URLSearchParams(location.search);',
+        '  const signedKeys = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);',
+        '  const oauth_query = new URLSearchParams([...params].filter(([key]) => signedKeys.has(key))).toString();',
         '  button.disabled = true;',
+        '  document.getElementById("status").textContent = "جارٍ تحويلك إلى Google...";',
         '  try {',
         '    const payload = { provider: "google", callbackURL: "/" };',
         '    if (oauth_query) payload.oauth_query = oauth_query;',
@@ -225,8 +226,8 @@ function startMcpEndpoint() {
         '    document.getElementById("status").textContent = error.message || "فشل تسجيل الدخول.";',
         '    button.disabled = false;',
         '  }',
-        '})();'
-      ].join("\n");
+        '});'
+      ].join("\\n");
       pageResponse(res, "تسجيل دخول وسيط الهاتف", "<h1>تسجيل دخول المالك</h1><p>يُسمح فقط بحساب Google المصرّح به لهذا الجسر.</p><button id=\"google-sign-in\" class=\"primary\">المتابعة باستخدام Google</button><p id=\"status\" role=\"status\"></p>", script);
     });
 

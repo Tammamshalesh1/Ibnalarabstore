@@ -386,9 +386,14 @@ object VideoLearningArchive {
         synchronized(lock) {
             val key = "actions_$session"
             val actions = JSONArray(prefs.getString(key, "[]") ?: "[]")
-            if (actions.length() == 0 || actions.getJSONObject(actions.length() - 1).optString("label") != label) {
-                actions.put(action)
-            }
+            val last = actions.optJSONObject(actions.length() - 1)
+            val elapsedSinceLast = if (last == null) Long.MAX_VALUE
+                else action.optLong("atMs") - last.optLong("atMs")
+            val sameRecentTap = last != null &&
+                last.optString("label") == label &&
+                last.optString("screenKey") == screenKey &&
+                elapsedSinceLast in 0L..250L
+            if (!sameRecentTap) actions.put(action)
             prefs.edit().putString(key, actions.toString()).apply()
         }
     }

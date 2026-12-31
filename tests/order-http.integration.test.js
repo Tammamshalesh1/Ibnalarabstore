@@ -6,7 +6,14 @@ const { spawn } = require("node:child_process");
 const { generateKeyPairSync, randomUUID, createHash } = require("node:crypto");
 const admin = require("firebase-admin");
 const { stableServiceId } = require("../approved-catalog");
-const { SERVICE_ID: yaahlanServiceId } = require("../yaahlan-direct-service.cjs");
+const { SERVICE_ID: yaahlanServiceId, isYaahlanUserNotFoundMessage } = require("../yaahlan-direct-service.cjs");
+
+assert.equal(isYaahlanUserNotFoundMessage("user ID not found"), true);
+assert.equal(isYaahlanUserNotFoundMessage("recipient not found"), true);
+assert.equal(isYaahlanUserNotFoundMessage("المستخدم غير موجود"), true);
+assert.equal(isYaahlanUserNotFoundMessage("لا يوجد مستخدم"), true);
+assert.equal(isYaahlanUserNotFoundMessage("invalid user ID"), false);
+assert.equal(isYaahlanUserNotFoundMessage("المعرّف غير صحيح"), false);
 const phoneAgentToken = "emulator-yaahlan-phone-agent-token-with-32-plus-characters";
 const STORE_OWNER_ADMIN_UID = "MSch8kbQtcbJd8bZwZUyMqIahcs2";
 

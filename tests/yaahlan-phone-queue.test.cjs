@@ -11,13 +11,16 @@ function queueDoc(id, status = "queued", extra = {}) {
   }) };
 }
 function orderSnapshot(data) { return data ? { exists: true, data: () => data } : { exists: false }; }
-function makeApp(db) {
+function makeApp(db, returnRoutes = false) {
   const routes = new Map();
-  const app = { get(path, ...handlers) { routes.set("GET " + path, handlers); }, post() {} };
+  const app = {
+    get(path, ...handlers) { routes.set("GET " + path, handlers); },
+    post(path, ...handlers) { routes.set("POST " + path, handlers); }
+  };
   registerYaahlanPhoneAgentRoutes(app, {
     db, admin: {}, planOrderSettlement() {}, istanbulDayKey() {}, sendPushToUser() {}, requireStoreCustomer() {}
   });
-  return routes.get("GET /api/phone-agent/next");
+  return returnRoutes ? routes : routes.get("GET /api/phone-agent/next");
 }
 async function callReadRoute(handlers) {
   process.env.YAAHLAN_PHONE_AGENT_TOKEN = "test-token-that-is-long-enough-for-validation";
@@ -306,20 +309,7 @@ test("acknowledge route records receipt idempotently without claiming or startin
   assert.equal(records.orders[orderId].status, "processing");
 });
 
-test("cloud reasoning returns a safe local-fallback result instead of 503 when Gemini is not configured", async () => {
-  const previousKey = process.env.GEMINI_API_KEY;
-  delete process.env.GEMINI_API_KEY;
-  const db = {};
-  const route = makePostRoute("/api/phone-agent/ui-understanding", db);
-  const response = await callAgentPost(route, {}, {
-    packageName: "com.immomo.biz.yaahlan",
-    texts: ["أنا", "الألعاب"]
-  });
-  if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
-  else process.env.GEMINI_API_KEY = previousKey;
-  assert.equal(response.statusCode, 200);
-  assert.equal(response.body.cloudAvailable, false);
-  assert.equal(response.body.screen, "unknown");
-  assert.equal(response.body.suggestedAction, "none");
-  assert.equal(response.body.targetBounds, null);
+test("phone agent does not expose a cloud screenshot-understanding endpoint", () => {
+  const routes = makeApp({}, true);
+  assert.equal(routes.has("POST /api/phone-agent/ui-understanding"), false);
 });

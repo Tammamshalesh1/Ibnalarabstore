@@ -63,11 +63,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
             latestOcrCapturedAt > 0L && now - latestOcrCapturedAt in 0..OCR_TEXT_MAX_AGE_MS
         }.orEmpty()
         val safeMarkers = (
-            labels.map { raw ->
-                raw.trim().replace(WHITESPACE, " ").let {
-                    if (it == "\\u0645\\u062D\\u0641\\u0638\\u062A\\u064A") "المحفظة" else it
-                }
-            }.filter { it in SAFE_UI_MARKERS } +
+            labels.map { raw -> raw.trim().replace(WHITESPACE, " ") }
+                .filter { it in SAFE_UI_MARKERS } +
                 LocalUiLearningStore.extractSafeLabels(joined) +
                 LocalUiLearningStore.extractSafeLabels(freshOcrText)
             ).distinct().sorted()

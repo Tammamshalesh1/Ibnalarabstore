@@ -67,12 +67,6 @@ export const adminDeleteAccounts = onCall({ region: "europe-west3", timeoutSecon
 
   for (const uid of uids) {
     try {
-      try {
-        await auth.deleteUser(uid);
-      } catch (error: any) {
-        if (error?.code !== "auth/user-not-found") throw error;
-      }
-
       const walletRef = db.collection("wallets").doc(uid);
       await db.runTransaction(async transaction => {
         const walletSnap = await transaction.get(walletRef);
@@ -111,17 +105,30 @@ export const adminDeleteAccounts = onCall({ region: "europe-west3", timeoutSecon
 
       await db.collection("depositLocks").doc(uid).delete();
       await db.recursiveDelete(db.collection("users").doc(uid));
+      const auditRef = db.collection("accountDeletionAudit").doc(uid);
+      await auditRef.set({
+        uid,
+        deletedBy: adminUid,
+        deletionStatus: "firestore_cleaned",
+        firestoreCleanedAt: FieldValue.serverTimestamp(),
+        financialHistoryRetained: true,
+        walletArchivedInPlace: true
+      }, { merge: true });
+
+      // Delete Auth only after the Firestore archive, pending-deposit handling,
+      // lock cleanup, and mandatory audit record have all succeeded. A retry is
+      // safe if Auth deletion succeeds but the final audit update is interrupted.
       try {
-        await db.collection("accountDeletionAudit").doc(uid).set({
-          uid,
-          deletedBy: adminUid,
-          deletedAt: FieldValue.serverTimestamp(),
-          financialHistoryRetained: true,
-          walletArchivedInPlace: true
-        }, { merge: true });
-      } catch (auditError) {
-        console.error("Account deletion audit write failed for UID", uid, auditError);
+        await auth.deleteUser(uid);
+      } catch (error: any) {
+        if (error?.code !== "auth/user-not-found") throw error;
       }
+
+      await auditRef.set({
+        deletionStatus: "completed",
+        authDeleted: true,
+        completedAt: FieldValue.serverTimestamp()
+      }, { merge: true });
       deleted.push(uid);
     } catch (error: any) {
       const reason = String(error?.message || "تعذر إكمال حذف الحساب.");

@@ -42,7 +42,8 @@ async function callFunction(name, data, idToken) {
     },
     body: JSON.stringify({ data })
   });
-  return { status: response.status, body: await response.json() };
+  const body = await response.json();
+  return { status: response.status, body: { ...body, data: body.data ?? body.result } };
 }
 
 test("owner-only wallet totals and account deletion work against Firebase emulators", async () => {

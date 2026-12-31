@@ -100,12 +100,18 @@ workflows:
       - android-verify:
           filters:
             branches:
-              only: feature/yaahlan-phone-android-agent
+              only:
+                - feature/yaahlan-phone-android-agent
+                - beta/admin-account-management-wallet-totals-20270101
       - yaahlan-backend-verify:
           filters:
             branches:
-              only: feature/yaahlan-phone-android-agent
+              only:
+                - feature/yaahlan-phone-android-agent
+                - beta/admin-account-management-wallet-totals-20270101
       - admin-account-functions-verify:
           filters:
             branches:
-              only: feature/yaahlan-phone-android-agent
+              only:
+                - feature/yaahlan-phone-android-agent
+                - beta/admin-account-management-wallet-totals-20270101

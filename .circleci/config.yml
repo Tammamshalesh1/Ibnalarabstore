@@ -199,12 +199,149 @@ jobs:
             : "${DROPBOX_REFRESH_TOKEN:?Set DROPBOX_REFRESH_TOKEN in CircleCI context yaahlan-dropbox-private-delivery}"
             : "${DROPBOX_APP_KEY:?Set DROPBOX_APP_KEY in CircleCI context yaahlan-dropbox-private-delivery}"
             : "${DROPBOX_APP_SECRET:?Set DROPBOX_APP_SECRET in CircleCI context yaahlan-dropbox-private-delivery}"
-            token_response="$(curl --fail --silent --show-error \
+            token_response="$(curl --silent --show-error --write-out '\\n%{http_code}' \
               --user "${DROPBOX_APP_KEY}:${DROPBOX_APP_SECRET}" \
               --data-urlencode "grant_type=refresh_token" \
               --data-urlencode "refresh_token=${DROPBOX_REFRESH_TOKEN}" \
               https://api.dropboxapi.com/oauth2/token)"
-            DROPBOX_ACCESS_TOKEN="$(printf '%s' "$token_response" | node -e '
+            token_http_status="${token_response##*
+            unset token_response
+            : "${DROPBOX_ACCESS_TOKEN:?Dropbox token refresh returned no access token}"
+            echo "Dropbox access token refreshed successfully."
+            cd yaahlan-android-agent
+            test -s app/build/outputs/apk/release/app-release.apk
+            test -s app/build/outputs/bundle/release/app-release.aab
+            test -s build-artifact-sha256.txt
+            upload_dropbox_file() {
+              local source="$1"
+              local destination="$2"
+              local api_arg
+              api_arg="$(printf '{"path":"%s","mode":"overwrite","autorename":false,"mute":true}' "$destination")"
+              curl --fail --silent --show-error                 --header "Authorization: Bearer ${DROPBOX_ACCESS_TOKEN}"                 --header "Content-Type: application/octet-stream"                 --header "Dropbox-API-Arg: ${api_arg}"                 --data-binary "@${source}"                 https://content.dropboxapi.com/2/files/upload >/dev/null
+              echo "Uploaded ${destination}"
+            }
+            release_dir="/Yaahlan-Android-Releases"
+            if [ "${CIRCLE_BRANCH:-main}" != "main" ]; then
+              candidate_branch="${CIRCLE_BRANCH//\//-}"
+              release_dir="${release_dir}/candidates/${candidate_branch}"
+            fi
+            upload_dropbox_file app/build/outputs/apk/release/app-release.apk "${release_dir}/yaahlan-release.apk"
+            upload_dropbox_file app/build/outputs/bundle/release/app-release.aab "${release_dir}/yaahlan-release.aab"
+            upload_dropbox_file build-artifact-sha256.txt "${release_dir}/yaahlan-release-sha256.txt"
+
+workflows:
+  yaahlan_android_ci:
+    jobs:
+      - yaahlan_unit_tests
+      - yaahlan_backend_tests
+      - approve_production_signing:
+          type: approval
+          requires:
+            - yaahlan_unit_tests
+            - yaahlan_backend_tests
+          filters:
+            branches:
+              only:
+                - main
+                - feat/yaahlan-audited-skills-private-owner-20261229
+                - fix/yaahlan-minimal-permissions-local-only-20261229
+                - feat/yaahlan-video-to-executable-skills-20261230
+                - work/yaahlan-unified-development-20261231
+      - yaahlan_signed_build:
+          context:
+            - yaahlan-production-signing
+            - yaahlan-dropbox-private-delivery
+          requires:
+            - approve_production_signing
+          filters:
+            branches:
+              only:
+                - main
+                - feat/yaahlan-audited-skills-private-owner-20261229
+                - fix/yaahlan-minimal-permissions-local-only-20261229
+                - feat/yaahlan-video-to-executable-skills-20261230
+                - work/yaahlan-unified-development-20261231
+\\n'}"
+            token_body="${token_response%
+            unset token_response
+            : "${DROPBOX_ACCESS_TOKEN:?Dropbox token refresh returned no access token}"
+            echo "Dropbox access token refreshed successfully."
+            cd yaahlan-android-agent
+            test -s app/build/outputs/apk/release/app-release.apk
+            test -s app/build/outputs/bundle/release/app-release.aab
+            test -s build-artifact-sha256.txt
+            upload_dropbox_file() {
+              local source="$1"
+              local destination="$2"
+              local api_arg
+              api_arg="$(printf '{"path":"%s","mode":"overwrite","autorename":false,"mute":true}' "$destination")"
+              curl --fail --silent --show-error                 --header "Authorization: Bearer ${DROPBOX_ACCESS_TOKEN}"                 --header "Content-Type: application/octet-stream"                 --header "Dropbox-API-Arg: ${api_arg}"                 --data-binary "@${source}"                 https://content.dropboxapi.com/2/files/upload >/dev/null
+              echo "Uploaded ${destination}"
+            }
+            release_dir="/Yaahlan-Android-Releases"
+            if [ "${CIRCLE_BRANCH:-main}" != "main" ]; then
+              candidate_branch="${CIRCLE_BRANCH//\//-}"
+              release_dir="${release_dir}/candidates/${candidate_branch}"
+            fi
+            upload_dropbox_file app/build/outputs/apk/release/app-release.apk "${release_dir}/yaahlan-release.apk"
+            upload_dropbox_file app/build/outputs/bundle/release/app-release.aab "${release_dir}/yaahlan-release.aab"
+            upload_dropbox_file build-artifact-sha256.txt "${release_dir}/yaahlan-release-sha256.txt"
+
+workflows:
+  yaahlan_android_ci:
+    jobs:
+      - yaahlan_unit_tests
+      - yaahlan_backend_tests
+      - approve_production_signing:
+          type: approval
+          requires:
+            - yaahlan_unit_tests
+            - yaahlan_backend_tests
+          filters:
+            branches:
+              only:
+                - main
+                - feat/yaahlan-audited-skills-private-owner-20261229
+                - fix/yaahlan-minimal-permissions-local-only-20261229
+                - feat/yaahlan-video-to-executable-skills-20261230
+                - work/yaahlan-unified-development-20261231
+      - yaahlan_signed_build:
+          context:
+            - yaahlan-production-signing
+            - yaahlan-dropbox-private-delivery
+          requires:
+            - approve_production_signing
+          filters:
+            branches:
+              only:
+                - main
+                - feat/yaahlan-audited-skills-private-owner-20261229
+                - fix/yaahlan-minimal-permissions-local-only-20261229
+                - feat/yaahlan-video-to-executable-skills-20261230
+                - work/yaahlan-unified-development-20261231
+\\n'*}"
+            if [ "$token_http_status" != "200" ]; then
+              oauth_error="$(printf '%s' "$token_body" | node -e '
+                let body = "";
+                process.stdin.setEncoding("utf8");
+                process.stdin.on("data", chunk => body += chunk);
+                process.stdin.on("end", () => {
+                  try {
+                    const parsed = JSON.parse(body);
+                    const code = typeof parsed.error === "string" ? parsed.error : "unknown_oauth_error";
+                    const detail = typeof parsed.error_description === "string" ? parsed.error_description :
+                      (typeof parsed.error_summary === "string" ? parsed.error_summary : "");
+                    process.stdout.write(detail ? code + ": " + detail : code);
+                  } catch {
+                    process.stdout.write("Dropbox returned a non-JSON error response");
+                  }
+                });
+              ' | tr '\\n\\r' '  ' | cut -c1-240)"
+              unset token_response token_body
+              echo "Dropbox OAuth token refresh failed (HTTP ${token_http_status}): ${oauth_error}" >&2
+              exit 1
+            fi
+            DROPBOX_ACCESS_TOKEN="$(printf '%s' "$token_body" | node -e '
               let body = "";
               process.stdin.setEncoding("utf8");
               process.stdin.on("data", chunk => body += chunk);
@@ -218,6 +355,7 @@ jobs:
                 }
               });
             ')"
+            unset token_response token_body token_http_status
             unset token_response
             : "${DROPBOX_ACCESS_TOKEN:?Dropbox token refresh returned no access token}"
             echo "Dropbox access token refreshed successfully."

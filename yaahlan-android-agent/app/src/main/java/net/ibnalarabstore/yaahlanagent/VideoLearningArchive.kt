@@ -743,7 +743,7 @@ object VideoLearningArchive {
                         )
                         completed++
                     } catch (e: Exception) {
-                        updateRecord(context, id, "error", 0, 0, e.javaClass.simpleName, JSONArray())
+                        updateRecord(context, id, "error", sampled, learned, e.message ?: e.javaClass.simpleName, JSONArray())
                         errors++
                     } finally {
                         try { retriever?.release() } catch (_: Exception) { }
@@ -781,6 +781,7 @@ object VideoLearningArchive {
                 if (status == "analyzed") {
                     item.put("learnedSteps", learnedSteps)
                     if (historyRegion != null) item.put("learnedHistoryRegion", JSONObject(historyRegion.toString()))
+                    else item.remove("learnedHistoryRegion")
                 }
                 if (error.isNotEmpty()) item.put("error", error) else item.remove("error")
                 break

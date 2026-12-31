@@ -230,6 +230,46 @@ function startMcpEndpoint() {
         session = null;
       }
 
+      let signedOAuthRequest = null;
+      try {
+        const requestUrl = req.protocol + "://" + req.get("host") + req.originalUrl;
+        signedOAuthRequest = await authModule.verifyConsentQuery(auth, requestUrl);
+      } catch {
+        signedOAuthRequest = null;
+      }
+
+      // A fresh OAuth login request can require re-authentication even when
+      // the owner already has a bridge session. Never strand that request on
+      // the generic "already signed in" page: ask Google to verify the owner
+      // again and pass the verified signed query through the social callback.
+      if (session && session.user && signedOAuthRequest) {
+        const oauthQueryLiteral = JSON.stringify(signedOAuthRequest.toString())
+          .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+        const script = [
+          'const button = document.getElementById("google-sign-in");',
+          'button.addEventListener("click", async () => {',
+          '  button.disabled = true;',
+          '  document.getElementById("status").textContent = "جارٍ تأكيد هوية المالك عبر Google...";',
+          '  try {',
+          '    const response = await fetch("/api/auth/sign-in/social", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ provider: "google", callbackURL: "/", oauth_query: ' + oauthQueryLiteral + ' }) });',
+          '    const result = await response.json();',
+          '    if (!response.ok || !result.url) throw new Error("تعذر بدء تأكيد الهوية عبر Google.");',
+          '    location.assign(result.url);',
+          '  } catch (error) {',
+          '    document.getElementById("status").textContent = error.message || "فشل تأكيد الهوية.";',
+          '    button.disabled = false;',
+          '  }',
+          '});'
+        ].join("\\n");
+        pageResponse(
+          res,
+          "تأكيد هوية مالك وسيط الهاتف",
+          "<h1>طلب تسجيل دخول جديد إلى وسيط الهاتف</h1><p>الحساب الحالي: <strong>" + htmlEscape(session.user.email || "حساب المالك") + "</strong></p><p>يلزم تأكيد هوية المالك عبر Google لإكمال طلب التفويض القادم من ChatGPT.</p><button id=\\"google-sign-in\\" class=\\"primary\\">تأكيد الهوية والمتابعة</button><p id=\\"status\\" role=\\"status\\"></p>",
+          script
+        );
+        return;
+      }
+
       if (session && session.user) {
         const script = [
           'document.getElementById("sign-out").addEventListener("click", async () => {',

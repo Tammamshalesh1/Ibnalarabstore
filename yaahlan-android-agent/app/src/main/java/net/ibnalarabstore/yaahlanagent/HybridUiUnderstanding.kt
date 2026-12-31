@@ -8,9 +8,6 @@ data class UiUnderstandingResult(
     val source: String = "local", val targetBounds: RectF? = null
 )
 
-class CloudUiReasoningException(val statusCode: Int) :
-    java.io.IOException("Cloud UI reasoning HTTP $statusCode")
-
 object HybridUiUnderstanding {
     private const val YAAHLAN_PACKAGE = "com.immomo.biz.yaahlan"
 
@@ -100,65 +97,5 @@ object HybridUiUnderstanding {
         return UiUnderstandingResult("unknown", 0.0, "لم تكفِ الأدلة المحلية لتحديد الشاشة.")
     }
 
-    fun remote(context: android.content.Context, snapshot: AgentUiSnapshot, screenshot: ByteArray?): UiUnderstandingResult? {
-        val token = AgentCredentialStore.load(context)?.takeIf { it.length >= 32 } ?: return null
-        val elements = org.json.JSONArray()
-        snapshot.elements.take(100).forEach { e ->
-            elements.put(org.json.JSONObject()
-                .put("text", e.text).put("description", e.description).put("className", e.className)
-                .put("clickable", e.clickable).put("enabled", e.enabled)
-                .put("bounds", org.json.JSONArray(listOf(e.left, e.top, e.right, e.bottom))))
-        }
-        val texts = org.json.JSONArray()
-        snapshot.texts.take(120).forEach { texts.put(it.take(100)) }
-        val payload = org.json.JSONObject().put("packageName", snapshot.packageName ?: "")
-            .put("texts", texts).put("elements", elements)
-        if (screenshot != null && screenshot.size <= 64 * 1024) {
-            payload.put("screenshotBase64", android.util.Base64.encodeToString(screenshot, android.util.Base64.NO_WRAP))
-        }
-        val connection = java.net.URL("https://ibnalarabstore-telegram.onrender.com/api/phone-agent/ui-understanding")
-            .openConnection() as java.net.HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = 9000
-            connection.readTimeout = 20000
-            connection.doOutput = true
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.setRequestProperty("Cache-Control", "no-store")
-            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                connection.errorStream?.close()
-                throw CloudUiReasoningException(status)
-            }
-            val raw = connection.inputStream.bufferedReader().use { it.readText().take(24000) }
-            val json = org.json.JSONObject(raw)
-            if (!json.optBoolean("ok")) return null
-            if (json.has("cloudAvailable") && !json.optBoolean("cloudAvailable", true)) {
-                throw CloudUiReasoningException(503)
-            }
-            val rawBounds = json.optJSONObject("targetBounds")
-            val bounds = rawBounds?.let {
-                val left = it.optDouble("left", -1.0).toFloat()
-                val top = it.optDouble("top", -1.0).toFloat()
-                val right = it.optDouble("right", -1.0).toFloat()
-                val bottom = it.optDouble("bottom", -1.0).toFloat()
-                if (left >= 0f && top >= 0f && right <= 1f && bottom <= 1f &&
-                    right > left && bottom > top
-                ) RectF(left, top, right, bottom) else null
-            }
-            return UiUnderstandingResult(
-                json.optString("screen", "unknown"),
-                json.optDouble("confidence", 0.0).coerceIn(0.0, 1.0),
-                json.optString("reason").take(180),
-                json.optString("suggestedAction", "none"),
-                json.optString("targetLabel").take(48),
-                "cloud",
-                bounds
-            )
-        } finally {
-            connection.disconnect()
-        }
-    }
+
 }

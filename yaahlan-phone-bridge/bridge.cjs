@@ -199,29 +199,71 @@ async function handleMessage(ws, raw) {
   }
 }
 
+let reconnectTimer = null;
+
+function scheduleReconnect() {
+  if (stopped || fs.existsSync(STOP_FILE) || reconnectTimer) return;
+  console.log("Relay reconnect scheduled in 5 seconds.");
+  // Keep this timer referenced so Node.js stays alive while waiting to reconnect.
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    try {
+      connect();
+    } catch (error) {
+      console.error("Relay reconnect attempt failed:", error.message || error);
+      scheduleReconnect();
+    }
+  }, 5000);
+}
+
 function connect() {
   assertRunning();
-  const ws = new WebSocket(RELAY, {
-    headers: {
-      Authorization: "Bearer " + TOKEN,
-      "X-Yaahlan-Device-Id": DEVICE_ID
-    },
-    handshakeTimeout: 10000,
-    maxPayload: 1024 * 1024
-  });
+  console.log("Connecting to relay:", new URL(RELAY).host);
+  let ws;
+  try {
+    ws = new WebSocket(RELAY, {
+      headers: {
+        Authorization: "Bearer " + TOKEN,
+        "X-Yaahlan-Device-Id": DEVICE_ID
+      },
+      handshakeTimeout: 10000,
+      maxPayload: 1024 * 1024
+    });
+  } catch (error) {
+    console.error("Relay connection could not start:", error.message || error);
+    scheduleReconnect();
+    return;
+  }
   activeSocket = ws;
+  ws.on("open", () => console.log("Relay WebSocket connected."));
   ws.on("message", raw => {
-    commandQueue = commandQueue.then(() => handleMessage(ws, raw)).catch(() => {});
+    commandQueue = commandQueue.then(() => handleMessage(ws, raw)).catch(error => {
+      console.error("Command processing failed:", error.message || error);
+    });
   });
-  ws.on("error", () => {});
-  ws.on("close", () => {
+  ws.on("error", error => {
+    console.error("Relay WebSocket error:", error.message || error);
+  });
+  ws.on("close", (code, reason) => {
     if (activeSocket === ws) activeSocket = null;
-    if (!stopped && !fs.existsSync(STOP_FILE)) setTimeout(connect, 5000).unref();
+    const detail = reason && reason.length ? reason.toString() : "no reason supplied";
+    console.log("Relay WebSocket closed. Code:", code, "Reason:", detail);
+    scheduleReconnect();
   });
 }
 
 assertConfig();
 console.log("Yaahlan Phone Bridge starting. Local stop: create " + STOP_FILE + " or press Ctrl+C.");
-process.on("SIGINT", () => { stopped = true; activeSocket?.close(1000, "local stop"); process.exit(0); });
-process.on("SIGTERM", () => { stopped = true; activeSocket?.close(1000, "local stop"); process.exit(0); });
+process.on("SIGINT", () => {
+  stopped = true;
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  activeSocket?.close(1000, "local stop");
+  process.exit(0);
+});
+process.on("SIGTERM", () => {
+  stopped = true;
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  activeSocket?.close(1000, "local stop");
+  process.exit(0);
+});
 connect();

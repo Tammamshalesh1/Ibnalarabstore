@@ -852,7 +852,7 @@ export default function App() {
       const data = snap.exists() ? snap.data() : {};
       setWalletDepositRates({ usdFrom: Number(data.usdFrom) > 0 ? Number(data.usdFrom) : 164, usdToTry: Number(data.usdToTry) > 0 ? Number(data.usdToTry) : 8190, sypFrom: Number(data.sypFrom) > 0 ? Number(data.sypFrom) : 30000, sypToTry: Number(data.sypToTry) > 0 ? Number(data.sypToTry) : 9080 });
     }).catch(e => console.warn("Wallet deposit rates load failed:", e.message));
-  }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
+  }, [maintenanceChecked, maintenanceStatus.active, isStoreOwnerAdmin]);
   // Render streams the public daily achievements so each browser avoids its own Firestore listener.
   useEffect(() => {
     if (!maintenanceChecked || (maintenanceStatus.active && !isStoreOwnerAdmin)) return;
@@ -908,7 +908,7 @@ export default function App() {
       }
     })();
     return () => { active = false; };
-  }, [user, profile?.role]);
+  }, [user, isStoreOwnerAdmin]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("ibnalarabstore-theme", theme); } catch {}

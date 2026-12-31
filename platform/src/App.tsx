@@ -636,7 +636,7 @@ export default function App() {
   const [maintenanceChecked,setMaintenanceChecked]=useState(false); const [maintenanceClock,setMaintenanceClock]=useState(Date.now()); const [maintenanceOffsetMs,setMaintenanceOffsetMs]=useState(0);
   const [maintenanceDurationMinutes,setMaintenanceDurationMinutes]=useState("60"); const [maintenanceBusy,setMaintenanceBusy]=useState(false);
   const [desktopLayout, setDesktopLayout] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 760px)").matches);
-    const isStoreOwnerAdmin = user?.uid === STORE_OWNER_ADMIN_UID && profile?.role === "admin";
+    const isStoreOwnerAdmin = user?.uid === STORE_OWNER_ADMIN_UID && String(profile?.role || "").toLowerCase() === "admin";
   const isAdminStorefrontMode = isStoreOwnerAdmin && adminTab === "store";
   const maintenanceLocked = !isStoreOwnerAdmin && (maintenanceStatus.active || (!!user && !maintenanceChecked));
   const maintenanceRemainingMs = Math.max(0,maintenanceStatus.endsAtMs-(maintenanceClock+maintenanceOffsetMs));

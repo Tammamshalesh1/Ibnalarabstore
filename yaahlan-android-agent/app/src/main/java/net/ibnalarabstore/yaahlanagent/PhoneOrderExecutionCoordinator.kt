@@ -472,8 +472,7 @@ object PhoneOrderExecutionCoordinator {
             .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
         return compact.contains("usernotfound") ||
             compact.contains("المستخدمغيرموجود") ||
-            (compact.contains("تعذرالشحن") && compact.contains("تحققمن") &&
-                compact.contains("الايديالصحيح"))
+            compact.contains("لايوجدمستخدم")
     }
 
     private val historyDateTimePattern = Regex(

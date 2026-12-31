@@ -100,7 +100,7 @@ export function initializeBridgeAuth() {
 
   // The Firebase Console database ID is "default" (not the special "(default)")
   // so pass its exact ID instead of letting the Admin SDK select "(default)".
-  const firestore = getFirestore(firebaseApp, "default");
+  const firestore = getFirestore(firebaseApp);
   const auth = betterAuth({
     appName: "Yaahlan Secure Phone Bridge",
     baseURL: config.baseURL,
@@ -157,7 +157,7 @@ export function initializeBridgeAuth() {
     ],
   });
 
-  return { auth, resource: config.resource, firestore, firestoreDatabaseId: "default" };
+  return { auth, resource: config.resource, firestore, firestoreDatabaseId: "(default)" };
 }
 
 export async function verifyConsentQuery(auth, requestUrl) {

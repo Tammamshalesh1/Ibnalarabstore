@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-31T16:48:07.677Z",
+  "updatedAt": "2026-12-31T17:07:07.784Z",
   "products": [
     {
       "id": "5421",
@@ -5600,7 +5600,8 @@
         "max": "5000000"
       },
       "storeCategory": "برامج الدردشة",
-      "pricePending": false
+      "pricePending": false,
+      "supplierAvailable": false
     },
     {
       "id": "5298",
@@ -9258,7 +9259,8 @@
       "customerPrice": 2390.04242414,
       "profitPercent": 0,
       "pricePending": false,
-      "storeCategory": "ببجي موبايل العالمية"
+      "storeCategory": "ببجي موبايل العالمية",
+      "supplierAvailable": false
     },
     {
       "id": "1291",

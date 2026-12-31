@@ -188,7 +188,30 @@ function startMcpEndpoint() {
     import("@modelcontextprotocol/express"),
     import("zod")
   ]).then(async ([authModule, authNode, betterAuthMcp, mcpSdk, expressMcp, zod]) => {
-    const { auth, resource } = authModule.initializeBridgeAuth();
+    const { auth, resource, firestore, firestoreDatabaseId } = authModule.initializeBridgeAuth();
+
+    // Read-only Firestore connectivity probe: it checks the configured database
+    // and service-account access without creating documents or logging data.
+    try {
+      const probe = await firestore.collection("__yaahlan_bridge_health__").limit(1).get();
+      console.log(JSON.stringify({
+        event: "firestore_preflight",
+        status: "ok",
+        databaseId: firestoreDatabaseId,
+        probeDocumentCount: probe.size,
+        at: new Date().toISOString()
+      }));
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "firestore_preflight",
+        status: "failed",
+        databaseId: firestoreDatabaseId,
+        errorCode: String(error && error.code || "unknown").slice(0, 80),
+        errorName: String(error && error.name || "Error").slice(0, 80),
+        at: new Date().toISOString()
+      }));
+    }
+
     const authHandler = authNode.toNodeHandler(auth);
 
     // Trace the complete OAuth browser round-trip BEFORE Better Auth's catch-all

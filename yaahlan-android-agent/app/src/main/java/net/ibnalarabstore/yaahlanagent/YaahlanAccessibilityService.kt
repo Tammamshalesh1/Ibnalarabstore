@@ -18,8 +18,8 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
 class YaahlanAccessibilityService : AccessibilityService() {
-    // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin
-    // recognizer is supplementary for Latin IDs and digits, not Arabic-language OCR.
+    // Accessibility and bundled offline Arabic/English OCR provide local UI evidence.
+    // ML Kit remains supplementary for Latin IDs and digits.
     private val recognizerDelegate = lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }

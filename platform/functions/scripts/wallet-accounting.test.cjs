@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { availableWalletAmounts } = require("../lib/wallet-accounting.js");
+const { calculateAvailableWalletAmounts } = require("../lib/wallet-accounting.js");
 
 test("subtracts reserved balances independently for each currency", () => {
   assert.deepEqual(

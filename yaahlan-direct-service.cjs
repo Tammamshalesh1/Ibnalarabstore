@@ -70,8 +70,8 @@ function isInvalidYaahlanUserIdMessage(value) {
 function isYaahlanUserNotFoundMessage(value) {
   const message = String(value || "").normalize("NFKC").toLowerCase()
     .replace(/[ًٌٍَُِّْـ]/g, "").replace(/[إأآ]/g, "ا")
-    .replace(/[يى]/g, "ي").replace(/[\\s،,:;.!؟?_-]+/g, " ").trim();
-  return /\\b(?:user(?: id)?|id|recipient) not found\\b|^not found$|(?:المستخدم|مستخدم) غير موجود|لا يوجد مستخدم/.test(message);
+    .replace(/[يى]/g, "ي").replace(/[\s،,:;.!؟?_-]+/g, " ").trim();
+  return /\b(?:user(?: id)?|id|recipient) not found\b|^not found$|(?:المستخدم|مستخدم) غير موجود|لا يوجد مستخدم/.test(message);
 }
 
 function validateYaahlanOrder({ quantity, target } = {}) {

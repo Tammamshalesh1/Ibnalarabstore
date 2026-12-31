@@ -105,7 +105,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         latestUnderstandingConfidence = localUnderstanding.confidence
         latestTargetBounds = localUnderstanding.targetBounds
 
-        // Screenshots and OCR remain on-device, rate-limited, and are not persisted.
+        // Full-screen capture and OCR stay on-device; only verified success-proof crops may be uploaded.
         if ((Build.VERSION.SDK_INT >= 30 || ScreenCaptureProvider.isReady) &&
             now - lastCaptureAt >= SCREENSHOT_COOLDOWN_MS
         ) {

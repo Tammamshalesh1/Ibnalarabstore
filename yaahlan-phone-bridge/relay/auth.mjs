@@ -134,7 +134,7 @@ export function initializeBridgeAuth() {
         // reference so the adapter can reliably match the saved approval.
         postLogin: {
           page: "/sign-in",
-          shouldRedirect: async () => false,
+          shouldRedirect: async ({ isContinuation }) => !isContinuation,
           consentReferenceId: () => "yaahlan-phone-bridge-owner",
         },
         scopes: ["openid", "profile", "offline_access", "phone:control"],

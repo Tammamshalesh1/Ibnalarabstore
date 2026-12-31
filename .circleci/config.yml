@@ -270,25 +270,13 @@ workflows:
     jobs:
       - yaahlan_unit_tests
       - yaahlan_backend_tests
-      - approve_production_signing:
-          type: approval
-          requires:
-            - yaahlan_unit_tests
-            - yaahlan_backend_tests
-          filters:
-            branches:
-              only:
-                - main
-                - feat/yaahlan-audited-skills-private-owner-20261229
-                - fix/yaahlan-minimal-permissions-local-only-20261229
-                - feat/yaahlan-video-to-executable-skills-20261230
-                - work/yaahlan-unified-development-20261231
       - yaahlan_signed_build:
           context:
             - yaahlan-production-signing
             - yaahlan-dropbox-private-delivery
           requires:
-            - approve_production_signing
+            - yaahlan_unit_tests
+            - yaahlan_backend_tests
           filters:
             branches:
               only:

@@ -85,6 +85,10 @@ export function initializeBridgeAuth() {
     throw new Error("GOOGLE_ALLOWED_EMAIL must be one exact valid email address.");
   }
 
+  if (config.googleAllowedSub.length > 255) {
+    throw new Error("GOOGLE_ALLOWED_SUB must be one exact Google subject no longer than 255 characters.");
+  }
+
   const firebaseApp = initializeApp({
     credential: cert({
       projectId: config.firebaseProjectId,

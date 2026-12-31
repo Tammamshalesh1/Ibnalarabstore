@@ -126,7 +126,27 @@ object PhoneOrderExecutionCoordinator {
                 return PhoneExecutionReport("waiting", "لم تتطابق حقول المستلم والكمية مع الطلب؛ أزلت المدخلات ولم أبدأ التحويل.")
             }
 
-            onProgress("تم التحقق من هوية المستلم والكمية؛ جارٍ بدء التحويل.")
+            val finalPreflight = inspect()
+            if (!finalPreflight.isTransferScreen ||
+                finalPreflight.fields.getOrNull(0)?.trim() != order.targetUserId ||
+                normalizeDigits(finalPreflight.fields.getOrNull(1).orEmpty()) != order.diamonds.toString()) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                return PhoneExecutionReport("waiting", "تغيرت شاشة التحويل قبل البدء؛ أزلت المدخلات ولم أضغط زر التحويل.")
+            }
+            val finalMerchantBalance = finalPreflight.merchantBalance
+            if (finalMerchantBalance == null || finalMerchantBalance < order.diamonds) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                if (finalMerchantBalance == null) {
+                    return PhoneExecutionReport("waiting", "تعذر تأكيد رصيد التاجر قبل التحويل؛ أزلت المدخلات ولم أبدأ.")
+                }
+                notifyInsufficientBalance(token, order, finalMerchantBalance, onProgress)
+                refreshMerchantBalance(onProgress)
+                return PhoneExecutionReport("waiting",
+                    "انخفض رصيد التاجر قبل بدء التحويل: المتاح $finalMerchantBalance ماسة، والمطلوب ${order.diamonds}. أزلت المدخلات وأبقيت الطلب معلّقاً.")
+            }
+            balanceBefore = finalMerchantBalance
+
+            onProgress("تم التحقق مجدداً من رصيد التاجر وهوية المستلم والكمية؛ جارٍ بدء التحويل.")
             // From this point a network timeout may hide a committed /start;
             // treat every ambiguous response as non-retryable to prevent duplicate transfers.
             started = true

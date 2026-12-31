@@ -206,7 +206,44 @@ function startMcpEndpoint() {
       );
     });
 
-    app.get("/sign-in", (_req, res) => {
+    app.get("/sign-in", async (req, res) => {
+      let session = null;
+      try {
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(req.headers)) {
+          if (typeof value === "string") headers.set(name, value);
+          else if (Array.isArray(value)) headers.set(name, value.join(", "));
+        }
+        session = await auth.api.getSession({ headers });
+      } catch {
+        session = null;
+      }
+
+      if (session && session.user) {
+        const script = [
+          'document.getElementById("sign-out").addEventListener("click", async () => {',
+          '  const button = document.getElementById("sign-out");',
+          '  button.disabled = true;',
+          '  document.getElementById("status").textContent = "جارٍ تسجيل الخروج...";',
+          '  try {',
+          '    const response = await fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin" });',
+          '    if (!response.ok) throw new Error("تعذر تسجيل الخروج. حاول مرة أخرى.");',
+          '    location.replace("/sign-in");',
+          '  } catch (error) {',
+          '    document.getElementById("status").textContent = error.message || "فشل تسجيل الخروج.";',
+          '    button.disabled = false;',
+          '  }',
+          '});'
+        ].join("\n");
+        pageResponse(
+          res,
+          "حساب مالك الجسر",
+          "<h1>تم تسجيل دخول المالك</h1><p>الجلسة الحالية موثّقة لهذا الجسر. يُسمح فقط بحساب Google المصرّح به.</p><button id=\"sign-out\" class=\"secondary\">تسجيل الخروج</button><p id=\"status\" role=\"status\"></p>",
+          script
+        );
+        return;
+      }
+
       const script = [
         'const button = document.getElementById("google-sign-in");',
         'button.addEventListener("click", async () => {',
@@ -227,7 +264,7 @@ function startMcpEndpoint() {
         '    button.disabled = false;',
         '  }',
         '});'
-      ].join("\\n");
+      ].join("\n");
       pageResponse(res, "تسجيل دخول وسيط الهاتف", "<h1>تسجيل دخول المالك</h1><p>يُسمح فقط بحساب Google المصرّح به لهذا الجسر.</p><button id=\"google-sign-in\" class=\"primary\">المتابعة باستخدام Google</button><p id=\"status\" role=\"status\"></p>", script);
     });
 

@@ -78,7 +78,7 @@ Observed labels and timings are not a guarantee that every future Yaahlan UI ver
 ## Offline OCR and cumulative visual learning
 
 - Arabic/English OCR models are bundled in the APK, copied to app-private storage, and checked against pinned hashes. No runtime model download is required.
-- Live OCR, video-frame OCR, touch-indicator detection, safe-label extraction, and tap/history-region analysis run locally on the phone.
+- Live OCR, video-frame OCR, touch-indicator detection, safe-label extraction, and tap/history-region analysis run locally on the phone. There is no remote UI-understanding/Gemini route; screenshot bytes are never sent for AI analysis.
 - Learning records contain only allowlisted UI labels, screen signatures, normalized coordinates, confidence values, and timing metadata. Raw OCR text, customer IDs, transaction amounts, screenshots, and video frames are not stored as learning data.
 - Video learning correlates safe labels and visible tap indicators with frames. Repeated tap positions are eligible for recall only when the current screen independently contains the exact target label and the screen signature matches the learned observations.
 - Learned coordinates are navigation hints, not proof. A learned history region only narrows proof search; exact live evidence is still required.

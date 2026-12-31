@@ -244,7 +244,7 @@ function startMcpEndpoint() {
           'fetch("/api/auth/oauth2/continue", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ postLogin: true, oauth_query: ' + oauthQueryLiteral + ' }) })',
           '  .then(async response => { const result = await response.json(); if (!response.ok || result.error || result.redirect !== true || !result.url) throw new Error("لم يتمكن النظام من استكمال طلب التفويض."); location.replace(result.url); })',
           '  .catch(error => { status.textContent = error.message || "فشل استكمال طلب الربط."; });'
-        ].join("\\n");
+        ].join("\n");
         pageResponse(res, "استكمال ربط وسيط الهاتف", "<h1>تم التحقق من هوية المالك</h1><p id=\"status\" role=\"status\">جارٍ استكمال طلب الربط...</p>", script);
       } catch {
         res.status(400).type("text").send("تعذر التحقق من جلسة المالك أو استكمال طلب الربط.");

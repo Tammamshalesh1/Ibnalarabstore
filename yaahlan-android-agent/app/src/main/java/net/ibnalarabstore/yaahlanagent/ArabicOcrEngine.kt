@@ -18,11 +18,20 @@ internal object ArabicOcrEngine {
 
     fun recognize(context: Context, bitmap: Bitmap): String = synchronized(lock) {
         val engine = api ?: create(context).also { api = it }
+        // Accessibility screenshots may wrap a HARDWARE buffer. Tesseract/Leptonica
+        // requires a mutable software ARGB_8888 bitmap, so normalize every input here.
+        val ocrBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
+            bitmap
+        } else {
+            bitmap.copy(Bitmap.Config.ARGB_8888, true)
+                ?: throw IllegalStateException("تعذر تحويل لقطة الشاشة إلى صورة ARGB_8888 قابلة للقراءة")
+        }
         try {
-            engine.setImage(bitmap)
+            engine.setImage(ocrBitmap)
             engine.getUTF8Text().orEmpty()
         } finally {
             try { engine.clear() } catch (_: Exception) { }
+            if (ocrBitmap !== bitmap) ocrBitmap.recycle()
         }
     }
 

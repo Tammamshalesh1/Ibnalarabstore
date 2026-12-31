@@ -700,7 +700,7 @@ object VideoLearningArchive {
                                     softwareBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
                                         bitmap
                                     } else {
-                                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                        bitmap.copy(Bitmap.Config.ARGB_8888, true)
                                             ?: throw IllegalStateException("تعذر تحويل إطار الفيديو إلى صورة ARGB_8888 قابلة للقراءة")
                                     }
                                     require(softwareBitmap!!.width > 0 && softwareBitmap!!.height > 0) {

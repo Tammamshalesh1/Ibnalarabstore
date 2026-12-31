@@ -248,9 +248,14 @@ object PhoneOrderExecutionCoordinator {
             null
         }
         if (alertResult?.optBoolean("notified", false) == true) {
-            onProgress("تم إرسال تنبيه نقص الرصيد إلى الإدارة؛ الطلب ما زال معلّقاً.")
+            onProgress("تم إرسال تنبيه نقص الرصيد إلى الإدارة؛ الطلب ما زال معلّقاً بأمان.")
+        } else if (alertResult != null && alertResult.optBoolean("notificationError", false)) {
+            val released = alertResult.optBoolean("claimReleased", false)
+            onProgress(if (released)
+                "تم تحرير الحجز غير المبدوء بأمان، لكن تعذر تأكيد إرسال تنبيه Telegram."
+            else "تعذر تأكيد إرسال تنبيه Telegram؛ الطلب بقي معلّقاً بأمان.")
         } else if (alertResult != null) {
-            onProgress("سبق إرسال تنبيه نقص الرصيد لهذا الطلب؛ لن يتكرر التنبيه.")
+            onProgress("لم يُرسل تنبيه جديد لهذا الطلب؛ بقي الطلب معلّقاً بأمان.")
         }
     }
 

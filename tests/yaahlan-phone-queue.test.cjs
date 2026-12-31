@@ -195,15 +195,18 @@ test("read route skips temporarily deferred low-balance orders without starving 
 });
 
 test("read route scans past stale rows so they do not hide later valid work", async () => {
-  const staleDocs = Array.from({ length: 40 }, (_, index) => queueDoc("stale-" + index));
-  const validDoc = queueDoc("valid-after-stale");
+  // Queue cursors require UUID order IDs, matching the production request validator.
+  const queueOrderId = index =>
+    "00000000-0000-4000-8000-" + String(index + 1).padStart(12, "0");
+  const staleDocs = Array.from({ length: 40 }, (_, index) => queueDoc(queueOrderId(index)));
+  const validDoc = queueDoc(queueOrderId(40));
   // Firestore limit(41) returns the look-ahead row when a later page exists.
   const pages = [[...staleDocs, validDoc], [validDoc]];
   let pageIndex = 0;
   const orderData = Object.fromEntries(staleDocs.map(doc => [doc.id, {
     status: "rejected", executionChannel: PROVIDER, serviceId: SERVICE_ID
   }]));
-  orderData["valid-after-stale"] = {
+  orderData[validDoc.id] = {
     status: "processing", executionChannel: PROVIDER, serviceId: SERVICE_ID
   };
   const reads = [];
@@ -233,7 +236,7 @@ test("read route scans past stale rows so they do not hide later valid work", as
     afterCreatedAt: String(first.body.nextCursor.createdAtMillis),
     afterId: first.body.nextCursor.orderId
   });
-  assert.deepEqual(second.body.items.map(item => item.orderId), ["valid-after-stale"]);
+  assert.deepEqual(second.body.items.map(item => item.orderId), [validDoc.id]);
   assert.equal(reads.length, 41);
 });
 

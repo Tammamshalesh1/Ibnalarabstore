@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2026-12-31T23:08:08.374Z",
+  "updatedAt": "2026-12-31T23:27:08.873Z",
   "products": [
     {
       "id": "5421",
@@ -2090,10 +2090,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.0044457816664000005",
+      "supplierPrice": "0.0044421517404",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.0044457816664000005,
+      "customerPrice": 0.0044421517404,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",

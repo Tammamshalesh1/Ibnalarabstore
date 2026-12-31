@@ -62,6 +62,10 @@ See [relay README](relay/README.md) and [SECURITY.md](SECURITY.md) for environme
 
 ## Current verification status
 
-The implementation is committed in a draft pull request but has not yet been installed, tested, deployed, or connected to the real Windows computer and phone. Do not connect ChatGPT or use it for real phone control until dependency installation, automated tests, Firestore Emulator checks, Google OAuth tests, MCP authorization tests, and real-device verification pass. No production service is changed or deployed by this package.
+The dedicated relay is deployed as the Render web service `yaahlan-phone-bridge` from branch `work/yaahlan-unified-development-20261231`. Its current deployment is a live infrastructure deployment, not proof that ChatGPT OAuth or phone control works end to end.
+
+The relay now runs syntax checks and unit tests automatically before startup, enforces both the allowlisted verified Google email and immutable Google `sub`, and performs a read-only Firestore connectivity preflight against the standard `(default)` database. The preflight result must be checked in Render logs after deployment.
+
+Still unverified: actual deployment of `firestore.rules` to the dedicated Firebase project, Firestore adapter integration under real OAuth load, Google OAuth browser round-trip, ChatGPT loopback callback receipt, MCP discovery/authorization/token audience and scope, and Windows/Android device reconnection. Do not treat the service's `live` status as a successful ChatGPT connection. Keep real phone-control operations gated until those checks pass. The production store Firebase project and store backend must remain untouched.
 
 To stop the local bridge immediately, create `.phone-bridge.stop` in the working directory or press Ctrl+C.

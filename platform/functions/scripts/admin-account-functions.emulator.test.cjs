@@ -136,7 +136,27 @@ test("owner-only wallet totals and account deletion work against Firebase emulat
   assert.equal(deposit.data().status, "rejected");
   assert.equal(lock.exists, false);
   assert.equal(audit.exists, true);
+  assert.equal(audit.data().deletionStatus, "completed");
+  assert.equal(audit.data().authDeleted, true);
+  assert.equal(audit.data().financialHistoryRetained, true);
   assert.equal(ledger.exists, true);
   assert.equal(order.exists, true);
   assert.equal((await auth.getUser(ownerUid)).uid, ownerUid);
+
+  // Retry path: Auth may already be absent after an interrupted prior attempt,
+  // while Firestore records still need to be archived and cleaned.
+  const retryUid = "emulator-auth-already-absent";
+  await db.collection("users").doc(retryUid).set({
+    uid: retryUid, role: "customer", email: "retry@emulator.invalid"
+  });
+  await db.collection("wallets").doc(retryUid).set({
+    balances: { TRY: 7, USD: 1, SYP: 70 }
+  });
+  const retry = await callFunction("adminDeleteAccounts", { uids: [retryUid] }, ownerToken);
+  assert.equal(retry.status, 200, JSON.stringify(retry.body));
+  assert.deepEqual(retry.body.data.deleted, [retryUid]);
+  const retryAudit = await db.collection("accountDeletionAudit").doc(retryUid).get();
+  assert.equal(retryAudit.data().deletionStatus, "completed");
+  assert.equal(retryAudit.data().authDeleted, true);
+  assert.equal((await db.collection("wallets").doc(retryUid).get()).data().accountDeleted, true);
 });

@@ -103,6 +103,7 @@ jobs:
             npm --prefix functions ci
             npm run build
             npm --prefix functions run build
+            node --test functions/scripts/wallet-accounting.test.cjs
       - run:
           name: Verify owner-only wallet tools against isolated emulators
           command: |

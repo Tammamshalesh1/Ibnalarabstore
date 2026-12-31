@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.cjs",
     "check": "node --check server.cjs && node --check auth.mjs && node --check auth.test.mjs && node --check policy.cjs && node --check policy.test.cjs",
-    "test": "node --test"
+    "test": "node --test",
+    "prestart": "npm run check && npm test"
   },
   "engines": {
     "node": ">=22.12.0"

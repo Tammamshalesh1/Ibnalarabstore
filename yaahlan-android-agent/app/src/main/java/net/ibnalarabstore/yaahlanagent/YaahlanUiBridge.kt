@@ -50,7 +50,8 @@ object YaahlanUiBridge {
                 screenWidth, screenHeight, intArrayOf(0))
         } finally { root.recycle() }
         val freshOcrText = YaahlanAccessibilityService.latestOcrText.takeIf {
-            YaahlanAccessibilityService.latestOcrCapturedAt > 0L &&
+            YaahlanAccessibilityService.latestOcrPackageName == packageName &&
+                YaahlanAccessibilityService.latestOcrCapturedAt > 0L &&
                 android.os.SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestOcrCapturedAt in
                 0..YaahlanAccessibilityService.OCR_TEXT_MAX_AGE_MS
         }.orEmpty()

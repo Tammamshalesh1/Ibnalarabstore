@@ -60,20 +60,42 @@ jobs:
       - image: cimg/android:2024.01.1
     working_directory: ~/project
     resource_class: large
+    environment:
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g"
     steps:
       - checkout
       - run:
-          name: Verify Android build environment
+          name: Verify Android SDK 35 and licenses
           command: |
-            cd yaahlan-android-agent
             java -version
-            ./gradlew --version
-      - run:
-          name: Build Yaahlan Android APK
-          command: |
+            echo "ANDROID_HOME=${ANDROID_HOME}"
+            set +o pipefail
+            yes | sdkmanager --licenses >/dev/null
+            license_status=${PIPESTATUS[1]}
+            set -o pipefail
+            if [ "${license_status}" -ne 0 ]; then
+              exit "${license_status}"
+            fi
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
             cd yaahlan-android-agent
             chmod +x gradlew
+            ./gradlew --version
+      - restore_cache:
+          keys:
+            - yaahlan-gradle-v2-{{ checksum "yaahlan-android-agent/gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "yaahlan-android-agent/build.gradle.kts" }}-{{ checksum "yaahlan-android-agent/app/build.gradle.kts" }}
+            - yaahlan-gradle-v2-
+      - run:
+          name: Build, lint, and test Yaahlan Android APK
+          command: |
+            cd yaahlan-android-agent
             ./gradlew --no-daemon assembleDebug lintDebug testDebugUnitTest
+      - save_cache:
+          key: yaahlan-gradle-v2-{{ checksum "yaahlan-android-agent/gradle/wrapper/gradle-wrapper.properties" }}-{{ checksum "yaahlan-android-agent/build.gradle.kts" }}-{{ checksum "yaahlan-android-agent/app/build.gradle.kts" }}
+          paths:
+            - ~/.gradle/caches
+            - ~/.gradle/wrapper
+      - store_test_results:
+          path: yaahlan-android-agent/app/build/test-results/testDebugUnitTest
       - store_artifacts:
           path: yaahlan-android-agent/app/build/outputs/apk/debug
           destination: yaahlan-debug-apk

@@ -32,14 +32,26 @@ object PhoneOrderExecutionCoordinator {
         var started = false
         try {
             onProgress("بدأ تجهيز طلب ياهلا والتحقق من شاشة التحويل.")
-            val screen = openAndReachTransferScreen(onProgress)
+            var screen = openAndReachTransferScreen(onProgress)
                 ?: return PhoneExecutionReport("waiting", "توقف التنقل عند آخر مرحلة مسجلة؛ لم يتم تأكيد شاشة التحويل ولم ألمس زر التحويل.")
-            val balanceBefore = screen.merchantBalance
+            var balanceBefore = screen.merchantBalance
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
             onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
             if (balanceBefore < order.diamonds) {
-                return PhoneExecutionReport("waiting",
-                    "رصيد التاجر غير كافٍ: المتاح $balanceBefore ماسة، والمطلوب ${order.diamonds}.")
+                onProgress("رصيد التاجر غير كافٍ؛ أرسل تنبيهاً للإدارة وأتحقق من الرصيد بعد إعادة فتح المساعد.")
+                notifyInsufficientBalance(token, order, balanceBefore, onProgress)
+                val refreshed = refreshMerchantBalance(onProgress)
+                val refreshedBalance = refreshed?.merchantBalance
+                if (refreshed == null || refreshedBalance == null ||
+                    refreshedBalance < order.diamonds || !refreshed.isTransferScreen ||
+                    refreshed.fields.any { it.isNotBlank() }) {
+                    val confirmedBalance = refreshedBalance ?: balanceBefore
+                    return PhoneExecutionReport("waiting",
+                        "رصيد التاجر غير كافٍ: المتاح $confirmedBalance ماسة، والمطلوب ${order.diamonds}. بقي الطلب معلّقاً وسيُعاد فحص الرصيد.")
+                }
+                screen = refreshed
+                balanceBefore = refreshedBalance
+                onProgress("تم رصد رصيد جديد كافٍ بعد إعادة فتح نافذة المساعد؛ أتابع التحقق من الطلب.")
             }
             if (screen.fields.any { it.isNotBlank() }) {
                 return PhoneExecutionReport("waiting", "حقول التحويل ليست فارغة؛ أوقفت التنفيذ دون تغييرها.")

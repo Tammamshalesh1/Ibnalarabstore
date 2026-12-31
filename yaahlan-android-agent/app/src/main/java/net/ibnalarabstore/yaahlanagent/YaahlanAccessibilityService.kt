@@ -18,8 +18,8 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
 class YaahlanAccessibilityService : AccessibilityService() {
-    // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin
-    // recognizer is supplementary for Latin IDs and digits, not Arabic-language OCR.
+    // Accessibility and bundled offline Arabic/English OCR provide local UI evidence.
+    // ML Kit remains supplementary for Latin IDs and digits.
     private val recognizerDelegate = lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
@@ -28,6 +28,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
     private val cloudReasoningInProgress = AtomicBoolean(false)
     @Volatile private var cloudUnavailableUntil = 0L
     private val cloudExecutor = Executors.newSingleThreadExecutor()
+    private val localOcrExecutor = Executors.newSingleThreadExecutor()
     private var lastCloudReasoningAt = 0L
 
     private var lastEventAt = 0L
@@ -41,9 +42,19 @@ class YaahlanAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.packageName?.toString() != TARGET_PACKAGE) return
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
-            try { VideoLearningArchive.recordClick(this, event) } catch (_: Exception) { }
+        val activeEvent = event ?: return
+        if (activeEvent.packageName?.toString() != TARGET_PACKAGE) return
+        if (activeEvent.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            activeEvent.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            activeEvent.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+        ) {
+            latestOcrText = ""
+            latestOcrWords = emptyList()
+            latestOcrCapturedAt = 0L
+            latestOcrPackageName = null
+        }
+        if (activeEvent.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            try { VideoLearningArchive.recordClick(this, activeEvent) } catch (_: Exception) { }
         }
         val now = SystemClock.elapsedRealtime()
         if (now - lastEventAt < EVENT_THROTTLE_MS) return
@@ -58,18 +69,19 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
 
         val joined = labels.joinToString(" | ")
-        val safeMarkers = labels.map { raw ->
-            raw.trim().replace(WHITESPACE, " ").let { if (it == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else it }
-        }
-            .filter { it in SAFE_UI_MARKERS }
-            .distinct()
-            .sorted()
+        val freshOcrText = latestOcrText.takeIf {
+            latestOcrCapturedAt > 0L && now - latestOcrCapturedAt in 0..OCR_TEXT_MAX_AGE_MS
+        }.orEmpty()
+        val safeMarkers = (
+            labels.map { raw -> raw.trim().replace(WHITESPACE, " ") }
+                .filter { it in SAFE_UI_MARKERS } +
+                LocalUiLearningStore.extractSafeLabels(joined) +
+                LocalUiLearningStore.extractSafeLabels(freshOcrText)
+            ).distinct().sorted()
         latestSafeUiMarkers = safeMarkers
         latestSnapshotAt = now
         LocalUiLearningStore.observe(this, safeMarkers)
 
-        val isKnownTransferScreen = joined.contains("معرّف التحويل") &&
-            joined.contains("عدد الماسات") && joined.contains("تحويل")
         val learnedCategory = LocalUiLearningStore.categoryForCurrentScreen(this, safeMarkers)
         val snapshot = YaahlanUiBridge.inspect(this)
         val snapshotFingerprint = snapshot.texts.take(100).joinToString("|")
@@ -147,8 +159,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
 
         // Screenshots and OCR remain on-device, rate-limited, and are not persisted.
-        if (Build.VERSION.SDK_INT >= 30 &&
-            isKnownTransferScreen &&
+        if ((Build.VERSION.SDK_INT >= 30 || ScreenCaptureProvider.isReady) &&
             now - lastCaptureAt >= SCREENSHOT_COOLDOWN_MS
         ) {
             lastCaptureAt = now
@@ -270,6 +281,17 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         callback(null, "تعذر تجهيز لقطة الشاشة.")
                         return
                     }
+                    val displayMetrics = resources.displayMetrics
+                    if (!HistoryEvidenceMatcher.isScreenCoordinateSpaceCompatible(
+                            displayMetrics.widthPixels, displayMetrics.heightPixels,
+                            fullBitmap.width, fullBitmap.height
+                        )
+                    ) {
+                        fullBitmap.recycle()
+                        captureInProgress.set(false)
+                        callback(null, "تغيرت أبعاد الشاشة؛ أُلغي قص الإثبات لمنع التقاط منطقة خاطئة.")
+                        return
+                    }
                     val currentEvidence = try { collectProofEvidence(targetUserId, diamonds, expectedTimestamp) }
                     catch (_: Exception) { null }
                     if (currentEvidence == null) {
@@ -286,12 +308,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         crop.top = crop.top.coerceIn(0, fullBitmap.height)
                         crop.right = crop.right.coerceIn(0, fullBitmap.width)
                         crop.bottom = crop.bottom.coerceIn(0, fullBitmap.height)
-                        val cropArea = crop.width().toLong() * crop.height().toLong()
-                        val screenArea = fullBitmap.width.toLong() * fullBitmap.height.toLong()
-                        val cropIsOverbroad = crop.width() > fullBitmap.width * 0.90f ||
-                            crop.height() > fullBitmap.height * 0.55f ||
-                            cropArea > screenArea * 0.45
-                        if (crop.width() < 2 || crop.height() < 2 || cropIsOverbroad) {
+                        val cropIsSafe = HistoryEvidenceMatcher.isSafeProofCrop(
+                            crop.width(), crop.height(), fullBitmap.width, fullBitmap.height
+                        )
+                        if (!cropIsSafe) {
                             callback(null, "منطقة إثبات الشحن واسعة أو غير صالحة؛ لم تُرسل لقطة قد تكشف بيانات إضافية.")
                             return
                         }
@@ -333,79 +353,69 @@ class YaahlanAccessibilityService : AccessibilityService() {
             root.recycle()
             return null
         }
-        val evidence = mutableListOf<Pair<String, Rect>>()
+        val groups = mutableListOf<Pair<List<String>, Rect>>()
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
         try {
-            collectProofNodes(root, evidence, 0)
+            collectProofRowGroups(root, groups, 0, screenWidth, screenHeight, intArrayOf(0))
         } finally {
             root.recycle()
         }
-        val normalizedId = normalizeProofText(targetUserId)
-        val normalizedQuantity = normalizeProofText(diamonds.toString())
-        if (normalizedId.isBlank() || normalizedQuantity.isBlank()) return null
-
-        // The history row must expose the exact recipient, exact amount token, and
-        // its date/time. Include all three bounds in the evidence crop.
-        val idBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)) == normalizedId
-        }?.second ?: evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(normalizedId)
-        }?.second ?: return null
-
-        val quantityToken = Regex("(?<![0-9])" + Regex.escape(normalizedQuantity) + "(?![0-9])")
-        val quantityBounds = evidence.firstOrNull {
-            quantityToken.containsMatchIn(normalizeProofText(normalizeProofDigits(it.first)))
-        }?.second ?: return null
-
-        val expectedParts = expectedTimestamp.trim().split(Regex("[ T,]+"))
-        val expectedDate = expectedParts.firstOrNull().orEmpty()
-        val expectedTime = expectedParts.lastOrNull().orEmpty()
-        if (expectedDate.isBlank() || expectedTime.isBlank()) return null
-        val expectedCompact = normalizeProofText(normalizeProofDigits(expectedTimestamp))
-        val dateCompact = normalizeProofText(normalizeProofDigits(expectedDate))
-        val timeCompact = normalizeProofText(normalizeProofDigits(expectedTime))
-        val timestampBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(expectedCompact)
-        }?.second
-        val dateBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(dateCompact)
-        }?.second
-        val timeBounds = evidence.firstOrNull {
-            normalizeProofText(normalizeProofDigits(it.first)).contains(timeCompact)
-        }?.second
-        if (timestampBounds == null && (dateBounds == null || timeBounds == null)) return null
-
-        return Rect(idBounds).apply {
-            union(quantityBounds)
-            if (timestampBounds != null) union(timestampBounds)
-            else {
-                union(dateBounds!!)
-                union(timeBounds!!)
-            }
-        }
+        // The learned video region only narrows the search. Exact recipient, debit,
+        // and timestamp evidence must still coexist in the same live accessibility row.
+        val learnedRegion = VideoLearningArchive.learnedHistoryRegion(this)
+        val matchedIndex = groups.indices.firstOrNull { index ->
+            val bounds = groups[index].second
+            HistoryEvidenceMatcher.findExactTimestampGroup(
+                listOf(groups[index].first), targetUserId, diamonds, expectedTimestamp
+            ) == 0 && (learnedRegion == null ||
+                HistoryEvidenceMatcher.isNearLearnedHistoryRegion(
+                    bounds.left, bounds.top, bounds.right, bounds.bottom,
+                    screenWidth, screenHeight, learnedRegion
+                )
+            )
+        } ?: return null
+        return Rect(groups[matchedIndex].second)
     }
 
-    private fun collectProofNodes(
+    private fun collectProofRowGroups(
         node: AccessibilityNodeInfo,
-        output: MutableList<Pair<String, Rect>>,
-        depth: Int
-    ) {
-        if (depth > MAX_TREE_DEPTH || output.size >= MAX_TREE_NODES) return
-        val text = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
-            .filter { it.isNotBlank() }
-            .joinToString(" ")
-        if (text.isNotBlank()) {
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
-            if (!bounds.isEmpty) output.add(text to bounds)
-        }
+        output: MutableList<Pair<List<String>, Rect>>,
+        depth: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+        visitedNodes: IntArray
+    ): List<String> {
+        if (depth > MAX_TREE_DEPTH || visitedNodes[0]++ >= MAX_TREE_NODES) return emptyList()
+        val ownTexts = listOfNotNull(node.text?.toString(), node.contentDescription?.toString())
+            .map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val subtreeTexts = (if (node.isVisibleToUser) ownTexts else emptyList()).toMutableList()
+        val nestedCandidateCount = output.size
         for (index in 0 until node.childCount) {
+            if (visitedNodes[0] >= MAX_TREE_NODES) break
             val child = node.getChild(index) ?: continue
             try {
-                collectProofNodes(child, output, depth + 1)
+                subtreeTexts.addAll(collectProofRowGroups(
+                    child, output, depth + 1, screenWidth, screenHeight, visitedNodes
+                ))
             } finally {
                 child.recycle()
             }
         }
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (node.isVisibleToUser && node.childCount > 0 && subtreeTexts.size >= 2 &&
+            HistoryEvidenceMatcher.shouldCaptureRowContainer(
+                HistoryEvidenceMatcher.isCandidateRowContainer(
+                    node.className?.toString().orEmpty(),
+                    bounds.left, bounds.top, bounds.right, bounds.bottom,
+                    screenWidth, screenHeight
+                ), output.size - nestedCandidateCount
+            )
+        ) {
+            output.add(subtreeTexts.distinct() to Rect(bounds))
+        }
+        return subtreeTexts
     }
 
     private fun normalizeProofDigits(value: String): String = value.map { c ->
@@ -456,6 +466,22 @@ class YaahlanAccessibilityService : AccessibilityService() {
     @android.annotation.TargetApi(30)
     private fun captureForLocalOcr() {
         if (!captureInProgress.compareAndSet(false, true)) return
+        if (Build.VERSION.SDK_INT < 30) {
+            if (!ScreenCaptureProvider.isReady) {
+                latestOcrSummary = "يلزم تفعيل إذن تسجيل الشاشة للفحص المحلي على هذا الإصدار."
+                captureInProgress.set(false)
+                return
+            }
+            ScreenCaptureProvider.captureFullBitmap { bitmap ->
+                if (bitmap == null) {
+                    latestOcrSummary = "لم تصل لقطة شاشة حديثة للفحص المحلي."
+                    captureInProgress.set(false)
+                } else {
+                    processCapturedBitmap(bitmap)
+                }
+            }
+            return
+        }
         try {
             takeScreenshot(0, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(result: ScreenshotResult) {
@@ -470,18 +496,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
                         captureInProgress.set(false)
                         return
                     }
-                    recognizer.process(InputImage.fromBitmap(bitmap, 0))
-                        .addOnSuccessListener { recognized ->
-                            latestOcrSummary = "OCR محلي مساعد: تمت قراءة " + recognized.text.length +
-                                " محرفاً لاتينياً/رقمياً. تسميات الشاشة العربية تؤخذ من Accessibility."
-                        }
-                        .addOnFailureListener {
-                            latestOcrSummary = "تعذر إكمال OCR المحلي المساعد."
-                        }
-                        .addOnCompleteListener {
-                            bitmap.recycle()
-                            captureInProgress.set(false)
-                        }
+                    processCapturedBitmap(bitmap)
                 }
 
                 override fun onFailure(errorCode: Int) {
@@ -495,10 +510,61 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
     }
 
-    /**
-     * Finds the installed Yaahlan package in Android Recents, scrolling through cards
-     * before reporting failure. It never force-stops or clears the existing app session.
-     */
+    private fun processCapturedBitmap(bitmap: Bitmap) {
+        try {
+            localOcrExecutor.execute {
+                try {
+                    val softwareBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
+                        bitmap
+                    } else {
+                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                            ?: throw IllegalStateException("تعذر تحويل لقطة الشاشة إلى صورة محلية قابلة للقراءة.")
+                    }
+                    val localResult = try {
+                        LocalArabicOcr.recognizeDetailed(this@YaahlanAccessibilityService, softwareBitmap)
+                    } finally {
+                        if (softwareBitmap !== bitmap) softwareBitmap.recycle()
+                    }
+                    latestOcrText = localResult.text.take(MAX_OCR_TEXT_CHARS)
+                    latestOcrWords = localResult.words.take(MAX_OCR_WORDS)
+                    latestOcrCapturedAt = SystemClock.elapsedRealtime()
+                    latestOcrPackageName = TARGET_PACKAGE
+                    val learnedLabels = LocalUiLearningStore.extractSafeLabels(latestOcrText)
+                    if (learnedLabels.isNotEmpty()) {
+                        latestSafeUiMarkers = (latestSafeUiMarkers + learnedLabels).distinct().sorted()
+                        LocalUiLearningStore.observe(
+                            this@YaahlanAccessibilityService, latestSafeUiMarkers,
+                            allowRapidUpdates = true
+                        )
+                    }
+                    latestOcrSummary = "OCR عربي/إنجليزي محلي: تمت قراءة " +
+                        localResult.text.length + " محرفاً و" + localResult.words.size + " كلمة."
+                } catch (_: Exception) {
+                    latestOcrSummary = "تعذر إكمال OCR العربي/الإنجليزي المحلي؛ بقيت قراءة Accessibility متاحة."
+                }
+                try {
+                    recognizer.process(InputImage.fromBitmap(bitmap, 0))
+                        .addOnSuccessListener { recognized ->
+                            latestOcrSummary += " OCR مساعد إضافي: " + recognized.text.length + " محرفاً."
+                        }
+                        .addOnFailureListener {
+                            latestOcrSummary += " تعذر OCR المساعد الإضافي."
+                        }
+                        .addOnCompleteListener {
+                            bitmap.recycle()
+                            captureInProgress.set(false)
+                        }
+                } catch (_: Exception) {
+                    bitmap.recycle()
+                    captureInProgress.set(false)
+                }
+            }
+        } catch (_: Exception) {
+            bitmap.recycle()
+            captureInProgress.set(false)
+        }
+    }
+
     fun switchToYaahlanFromRecents(): Boolean {
         if (!performGlobalAction(GLOBAL_ACTION_RECENTS)) return false
         SystemClock.sleep(900L)
@@ -602,6 +668,8 @@ class YaahlanAccessibilityService : AccessibilityService() {
         if (activeInstance === this) activeInstance = null
         if (recognizerDelegate.isInitialized()) recognizer.close()
         cloudExecutor.shutdownNow()
+        localOcrExecutor.shutdownNow()
+        LocalArabicOcr.close()
         super.onDestroy()
     }
 
@@ -611,6 +679,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
         private const val SCREENSHOT_COOLDOWN_MS = 10_000L
         private const val CLOUD_REASONING_COOLDOWN_MS = 15_000L
         private const val CLOUD_RESULT_MAX_AGE_MS = 15_000L
+        const val OCR_TEXT_MAX_AGE_MS = 12_000L
+        private const val MAX_OCR_TEXT_CHARS = 12_000
+        private const val MAX_OCR_WORDS = 700
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_TREE_NODES = 500
         private val WHITESPACE = Regex("\\s+")
@@ -638,6 +709,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
         @Volatile var latestSuggestedTargetLabel = ""
         @Volatile var latestUnderstandingConfidence = 0.0
         @Volatile var latestTargetBounds: android.graphics.RectF? = null
+        @Volatile var latestOcrText: String = ""
+        @Volatile var latestOcrWords: List<LocalOcrWord> = emptyList()
+        @Volatile var latestOcrCapturedAt: Long = 0L
+        @Volatile var latestOcrPackageName: String? = null
         @Volatile var latestOcrSummary = "لم يبدأ فحص OCR المحلي."
     }
 }

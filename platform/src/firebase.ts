@@ -2,6 +2,7 @@ import { initializeApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import { getFunctions } from "firebase/functions";
 
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -27,5 +28,6 @@ export const appCheck = appCheckSiteKey
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+export const functions = getFunctions(app, "europe-west3");
 // Public Web Push VAPID key from Firebase Console > Cloud Messaging.
 export const firebaseVapidKey = String(import.meta.env.VITE_FIREBASE_VAPID_KEY || "BP0OfPWGNSos0YvXdlQ8bNmJqLDF8NamgKflgMjj6LBV_G9QB2kyZr7GVluS40VcuNMn-X3EucbWvfUBwRdqhj4").trim();

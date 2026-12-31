@@ -77,8 +77,8 @@ export function initializeBridgeAuth() {
   if (config.secret.length < 32) {
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
   }
-  if (config.googleAllowedEmail.length < 5 || config.googleAllowedSub.length > 255 || /\s/.test(config.googleAllowedSub)) {
-    throw new Error("GOOGLE_ALLOWED_SUB must be the exact immutable Google OIDC sub claim.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.googleAllowedEmail)) {
+    throw new Error("GOOGLE_ALLOWED_EMAIL must be one exact valid email address.");
   }
 
   const firebaseApp = initializeApp({
@@ -116,7 +116,7 @@ export function initializeBridgeAuth() {
     },
     user: {
       validateUserInfo: ({ source }) => {
-        if (!isAllowedGoogleOwner(source, config.googleAllowedSub)) {
+        if (!isAllowedGoogleOwner(source, config.googleAllowedEmail)) {
           return {
             error: "owner_only",
             errorDescription: "This Google account is not authorized to own this phone bridge.",

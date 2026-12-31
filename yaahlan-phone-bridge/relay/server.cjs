@@ -356,6 +356,18 @@ function startMcpEndpoint() {
         if (next.protocol !== "https:" && !(next.protocol === "http:" && isLoopback)) {
           throw new Error("رفض عنوان متابعة غير آمن.");
         }
+        // Record only the redirect destination components needed to diagnose
+        // OAuth handoff. Never log query strings, fragments, codes, or state.
+        console.log(JSON.stringify({
+          event: "oauth_consent_redirect",
+          protocol: next.protocol,
+          hostname: next.hostname,
+          port: next.port || null,
+          pathname: next.pathname,
+          isLoopback,
+          status: 303,
+          at: new Date().toISOString()
+        }));
         return res.redirect(303, next.href);
       } catch (error) {
         const message = String(error && error.message || "تعذر إكمال الموافقة.");

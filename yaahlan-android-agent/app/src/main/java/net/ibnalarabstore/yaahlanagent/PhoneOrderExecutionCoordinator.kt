@@ -212,6 +212,46 @@ object PhoneOrderExecutionCoordinator {
         }
     }
 
+    private fun notifyInsufficientBalance(
+        token: String,
+        order: PendingPhoneOrder,
+        availableDiamonds: Long,
+        onProgress: (String) -> Unit
+    ) {
+        val alertResult = try {
+            PhoneAgentApi.notifyInsufficientMerchantBalance(
+                token, order.orderId, order.diamonds, availableDiamonds
+            )
+        } catch (_: Exception) {
+            onProgress("تعذر تأكيد إرسال تنبيه Telegram؛ سيعاد فحص التنبيه بأمان في دورة المراقبة التالية.")
+            null
+        }
+        if (alertResult?.optBoolean("notified", false) == true) {
+            onProgress("تم إرسال تنبيه نقص الرصيد إلى الإدارة؛ الطلب ما زال معلّقاً.")
+        } else if (alertResult != null) {
+            onProgress("سبق إرسال تنبيه نقص الرصيد لهذا الطلب؛ لن يتكرر التنبيه.")
+        }
+    }
+
+    private fun refreshMerchantBalance(onProgress: (String) -> Unit): AgentUiSnapshot? {
+        if (!YaahlanAccessibilityService.isRunning || inspect().packageName != PACKAGE) return null
+        onProgress("أعود خطوة من نافذة التحويل لقراءة الرصيد المتجدد.")
+        if (!onMain { it.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) }) {
+            onProgress("تعذر الرجوع داخل ياهلا؛ لم أغيّر أي حقل.")
+            return null
+        }
+        Thread.sleep(WAIT_BETWEEN_NAV_MS)
+        val afterBack = inspect()
+        if (afterBack.packageName != PACKAGE) return null
+        onProgress("أعيد فتح نافذة المساعد للتحقق من رصيد حساب التاجر.")
+        if (!onMain { YaahlanUiBridge.clickLabel(it, "المساعد") }) return null
+        Thread.sleep(WAIT_BETWEEN_NAV_MS)
+        val refreshed = inspect()
+        return refreshed.takeIf {
+            it.packageName == PACKAGE && it.isTransferScreen && it.merchantBalance != null
+        }
+    }
+
     private fun openAndReachTransferScreen(onProgress: (String) -> Unit): AgentUiSnapshot? {
         if (!YaahlanAccessibilityService.isRunning) { onProgress("خدمة إمكانية الوصول غير متصلة فعلياً."); return null }
         onProgress("تم استلام الطلب؛ أفحص تطبيق ياهلا وحالته الحالية.")

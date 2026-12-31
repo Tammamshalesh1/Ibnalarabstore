@@ -306,7 +306,7 @@ class MainActivity : Activity() {
         pageButton("اختيار فيديو من الهاتف") { chooseTrainingVideo() }
         trainingImportStatus = trainingStatusView("لم يتم اختيار فيديو بعد.")
         pageContainer.addView(trainingImportStatus)
-        pageButton("إرسال الفيديوهات الجديدة إلى الذكاء") { analyzeTrainingVideos() }
+        pageButton("تحليل الفيديوهات الجديدة محلياً على الهاتف") { analyzeTrainingVideos() }
         trainingAnalysisStatus = trainingStatusView("لا يوجد تحليل جارٍ حالياً.")
         pageContainer.addView(trainingAnalysisStatus)
         trainingArchiveStatus = trainingStatusView(VideoLearningArchive.allRecordDetails(this))

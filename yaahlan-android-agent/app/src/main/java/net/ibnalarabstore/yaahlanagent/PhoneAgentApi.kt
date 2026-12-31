@@ -192,6 +192,22 @@ object PhoneAgentApi {
         return result
     }
 
+    fun notifyInsufficientMerchantBalance(
+        token: String,
+        orderId: String,
+        neededDiamonds: Long,
+        availableDiamonds: Long
+    ): JSONObject {
+        require(orderId.isNotBlank() && neededDiamonds in 1_000L..10_000_000L &&
+            availableDiamonds in 0 until neededDiamonds) {
+            "بيانات تنبيه نقص رصيد التاجر غير صالحة."
+        }
+        return postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/merchant-balance-low",
+            JSONObject()
+                .put("currentBalance", availableDiamonds)
+                .put("requiredBalance", neededDiamonds))
+    }
+
     fun claimOrder(token: String, orderId: String): JSONObject =
         postAgentJson(token, "/api/phone-agent/orders/${encodeURIComponent(orderId)}/claim", JSONObject())
 

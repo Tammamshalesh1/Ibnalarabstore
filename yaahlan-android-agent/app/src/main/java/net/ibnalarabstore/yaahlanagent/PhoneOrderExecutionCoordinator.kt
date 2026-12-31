@@ -32,14 +32,26 @@ object PhoneOrderExecutionCoordinator {
         var started = false
         try {
             onProgress("بدأ تجهيز طلب ياهلا والتحقق من شاشة التحويل.")
-            val screen = openAndReachTransferScreen(onProgress)
+            var screen = openAndReachTransferScreen(onProgress)
                 ?: return PhoneExecutionReport("waiting", "توقف التنقل عند آخر مرحلة مسجلة؛ لم يتم تأكيد شاشة التحويل ولم ألمس زر التحويل.")
-            val balanceBefore = screen.merchantBalance
+            var balanceBefore = screen.merchantBalance
                 ?: return PhoneExecutionReport("waiting", "تعذر قراءة رصيد حساب التاجر؛ بقي الطلب في الطابور.")
             onProgress("رصيد حساب التاجر: $balanceBefore ماسة — المطلوب ${order.diamonds} ماسة.")
             if (balanceBefore < order.diamonds) {
-                return PhoneExecutionReport("waiting",
-                    "رصيد التاجر غير كافٍ: المتاح $balanceBefore ماسة، والمطلوب ${order.diamonds}.")
+                onProgress("رصيد التاجر غير كافٍ؛ أرسل تنبيهاً للإدارة وأتحقق من الرصيد بعد إعادة فتح المساعد.")
+                notifyInsufficientBalance(token, order, balanceBefore, onProgress)
+                val refreshed = refreshMerchantBalance(onProgress)
+                val refreshedBalance = refreshed?.merchantBalance
+                if (refreshed == null || refreshedBalance == null ||
+                    refreshedBalance < order.diamonds || !refreshed.isTransferScreen ||
+                    refreshed.fields.any { it.isNotBlank() }) {
+                    val confirmedBalance = refreshedBalance ?: balanceBefore
+                    return PhoneExecutionReport("waiting",
+                        "رصيد التاجر غير كافٍ: المتاح $confirmedBalance ماسة، والمطلوب ${order.diamonds}. بقي الطلب معلّقاً وسيُعاد فحص الرصيد.")
+                }
+                screen = refreshed
+                balanceBefore = refreshedBalance
+                onProgress("تم رصد رصيد جديد كافٍ بعد إعادة فتح نافذة المساعد؛ أتابع التحقق من الطلب.")
             }
             if (screen.fields.any { it.isNotBlank() }) {
                 return PhoneExecutionReport("waiting", "حقول التحويل ليست فارغة؛ أوقفت التنفيذ دون تغييرها.")
@@ -114,7 +126,27 @@ object PhoneOrderExecutionCoordinator {
                 return PhoneExecutionReport("waiting", "لم تتطابق حقول المستلم والكمية مع الطلب؛ أزلت المدخلات ولم أبدأ التحويل.")
             }
 
-            onProgress("تم التحقق من هوية المستلم والكمية؛ جارٍ بدء التحويل.")
+            val finalPreflight = inspect()
+            if (!finalPreflight.isTransferScreen ||
+                finalPreflight.fields.getOrNull(0)?.trim() != order.targetUserId ||
+                normalizeDigits(finalPreflight.fields.getOrNull(1).orEmpty()) != order.diamonds.toString()) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                return PhoneExecutionReport("waiting", "تغيرت شاشة التحويل قبل البدء؛ أزلت المدخلات ولم أضغط زر التحويل.")
+            }
+            val finalMerchantBalance = finalPreflight.merchantBalance
+            if (finalMerchantBalance == null || finalMerchantBalance < order.diamonds) {
+                onMain { YaahlanUiBridge.clearFields(it) }
+                if (finalMerchantBalance == null) {
+                    return PhoneExecutionReport("waiting", "تعذر تأكيد رصيد التاجر قبل التحويل؛ أزلت المدخلات ولم أبدأ.")
+                }
+                notifyInsufficientBalance(token, order, finalMerchantBalance, onProgress)
+                refreshMerchantBalance(onProgress)
+                return PhoneExecutionReport("waiting",
+                    "انخفض رصيد التاجر قبل بدء التحويل: المتاح $finalMerchantBalance ماسة، والمطلوب ${order.diamonds}. أزلت المدخلات وأبقيت الطلب معلّقاً.")
+            }
+            balanceBefore = finalMerchantBalance
+
+            onProgress("تم التحقق مجدداً من رصيد التاجر وهوية المستلم والكمية؛ جارٍ بدء التحويل.")
             // From this point a network timeout may hide a committed /start;
             // treat every ambiguous response as non-retryable to prevent duplicate transfers.
             started = true
@@ -197,6 +229,46 @@ object PhoneOrderExecutionCoordinator {
                     if (claimToken != null) "استُلم الطلب دون بدء التحويل؛ سيُترك القفل المؤقت ينتهي تلقائياً. $detail"
                     else "تعذر تجهيز التنفيذ؛ لم يتم استلام الطلب. $detail")
             }
+        }
+    }
+
+    private fun notifyInsufficientBalance(
+        token: String,
+        order: PendingPhoneOrder,
+        availableDiamonds: Long,
+        onProgress: (String) -> Unit
+    ) {
+        val alertResult = try {
+            PhoneAgentApi.notifyInsufficientMerchantBalance(
+                token, order.orderId, order.diamonds, availableDiamonds
+            )
+        } catch (_: Exception) {
+            onProgress("تعذر تأكيد إرسال تنبيه Telegram؛ سيعاد فحص التنبيه بأمان في دورة المراقبة التالية.")
+            null
+        }
+        if (alertResult?.optBoolean("notified", false) == true) {
+            onProgress("تم إرسال تنبيه نقص الرصيد إلى الإدارة؛ الطلب ما زال معلّقاً.")
+        } else if (alertResult != null) {
+            onProgress("سبق إرسال تنبيه نقص الرصيد لهذا الطلب؛ لن يتكرر التنبيه.")
+        }
+    }
+
+    private fun refreshMerchantBalance(onProgress: (String) -> Unit): AgentUiSnapshot? {
+        if (!YaahlanAccessibilityService.isRunning || inspect().packageName != PACKAGE) return null
+        onProgress("أعود خطوة من نافذة التحويل لقراءة الرصيد المتجدد.")
+        if (!onMain { it.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) }) {
+            onProgress("تعذر الرجوع داخل ياهلا؛ لم أغيّر أي حقل.")
+            return null
+        }
+        Thread.sleep(WAIT_BETWEEN_NAV_MS)
+        val afterBack = inspect()
+        if (afterBack.packageName != PACKAGE) return null
+        onProgress("أعيد فتح نافذة المساعد للتحقق من رصيد حساب التاجر.")
+        if (!onMain { YaahlanUiBridge.clickLabel(it, "المساعد") }) return null
+        Thread.sleep(WAIT_BETWEEN_NAV_MS)
+        val refreshed = inspect()
+        return refreshed.takeIf {
+            it.packageName == PACKAGE && it.isTransferScreen && it.merchantBalance != null
         }
     }
 
@@ -400,8 +472,7 @@ object PhoneOrderExecutionCoordinator {
             .replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
         return compact.contains("usernotfound") ||
             compact.contains("المستخدمغيرموجود") ||
-            (compact.contains("تعذرالشحن") && compact.contains("تحققمن") &&
-                compact.contains("الايديالصحيح"))
+            compact.contains("لايوجدمستخدم")
     }
 
     private val historyDateTimePattern = Regex(

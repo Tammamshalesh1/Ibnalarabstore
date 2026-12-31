@@ -73,7 +73,7 @@ jobs:
           command: |
             cd yaahlan-android-agent
             chmod +x gradlew
-            ./gradlew --no-daemon assembleDebug lintDebug
+            ./gradlew --no-daemon assembleDebug lintDebug testDebugUnitTest
       - store_artifacts:
           path: yaahlan-android-agent/app/build/outputs/apk/debug
           destination: yaahlan-debug-apk

@@ -134,8 +134,8 @@ object YaahlanUiBridge {
         val description = listOf(node.contentDescription?.toString()?.trim().orEmpty(), hint)
             .filter { it.isNotEmpty() }.joinToString(" ")
         val ownTexts = listOf(text, description).filter { it.isNotEmpty() }.distinct()
-        texts.addAll(ownTexts)
-        if (node.className?.toString() == "android.widget.EditText") fields.add(text)
+        if (node.isVisibleToUser) texts.addAll(ownTexts)
+        if (node.isVisibleToUser && node.className?.toString() == "android.widget.EditText") fields.add(text)
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
         if (elements.size < 160 && node.isVisibleToUser &&

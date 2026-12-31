@@ -74,9 +74,14 @@ object YaahlanUiBridge {
 
     fun clickLabel(service: YaahlanAccessibilityService, label: String): Boolean {
         val root = service.rootInActiveWindow ?: return false
-        return try {
+        val clicked = try {
             if (root.packageName?.toString() != PACKAGE) false else clickNode(root, label, 0)
         } finally { root.recycle() }
+        if (clicked) return true
+        val currentMarkers = YaahlanAccessibilityService.latestSafeUiMarkers
+        if (currentMarkers.none { matchesLabel(it, label) }) return false
+        val learnedBounds = VideoLearningArchive.findStableTapBounds(service, currentMarkers, label) ?: return false
+        return clickNormalizedBounds(service, learnedBounds)
     }
 
     fun clickNormalizedBounds(service: YaahlanAccessibilityService, bounds: RectF): Boolean {

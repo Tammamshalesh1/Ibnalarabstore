@@ -68,6 +68,32 @@ jobs:
             npm run test:security
             RENDER_SERVICE_ID=ci-security-audit SECURITY_AUDIT_FAIL_BUILD=true npm run security:audit
 
+  admin-account-functions-verify:
+    docker:
+      - image: cimg/node:22.13
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Install Java runtime for Firebase emulators
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y openjdk-21-jre-headless
+            java -version
+      - run:
+          name: Build store frontend and Firebase Functions
+          command: |
+            cd platform
+            npm ci
+            npm --prefix functions ci
+            npm run build
+            npm --prefix functions run build
+      - run:
+          name: Test admin wallet totals and account deletion against isolated emulators
+          command: |
+            cd platform
+            npx --yes firebase-tools@14.22.0 emulators:exec --only auth,firestore,functions --project demo-ibnalarabstore-admin-tests "node --test functions/scripts/admin-account-functions.emulator.test.cjs"
+
 workflows:
   verify-yaahlan-android:
     jobs:
@@ -76,6 +102,10 @@ workflows:
             branches:
               only: feature/yaahlan-phone-android-agent
       - yaahlan-backend-verify:
+          filters:
+            branches:
+              only: feature/yaahlan-phone-android-agent
+      - admin-account-functions-verify:
           filters:
             branches:
               only: feature/yaahlan-phone-android-agent

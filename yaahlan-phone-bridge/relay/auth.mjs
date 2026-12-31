@@ -124,21 +124,19 @@ export function initializeBridgeAuth() {
         }
       },
     },
-    // Firestore omits undefined optional fields. Better Auth's default
-    // unreferenced-consent lookup checks null/empty referenceId, which
-    // cannot match an omitted Firestore field. Give this single-owner
-    // bridge a stable explicit reference so consent is found after approval.
-    postLogin: {
-      page: "/sign-in",
-      shouldRedirect: async () => false,
-      consentReferenceId: () => "yaahlan-phone-bridge-owner",
-    },
     plugins: [
       jwt({ disableSettingJwtHeader: true }),
       mcp({
         loginPage: "/sign-in",
         consentPage: "/consent",
         resource: config.resource,
+        // Firestore omits undefined optional fields. Use a stable consent
+        // reference so the adapter can reliably match the saved approval.
+        postLogin: {
+          page: "/sign-in",
+          shouldRedirect: async () => false,
+          consentReferenceId: () => "yaahlan-phone-bridge-owner",
+        },
         scopes: ["openid", "profile", "offline_access", "phone:control"],
         accessTokenExpiresIn: 600,
         refreshTokenExpiresIn: 60 * 60 * 24 * 30,

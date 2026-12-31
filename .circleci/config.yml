@@ -196,35 +196,31 @@ jobs:
           command: |
             set -euo pipefail
             set +x
-            if [[ -n "${DROPBOX_REFRESH_TOKEN:-}" || -n "${DROPBOX_APP_KEY:-}" || -n "${DROPBOX_APP_SECRET:-}" ]]; then
-              : "${DROPBOX_REFRESH_TOKEN:?Set DROPBOX_REFRESH_TOKEN in CircleCI context yaahlan-dropbox-private-delivery}"
-              : "${DROPBOX_APP_KEY:?Set DROPBOX_APP_KEY in CircleCI context yaahlan-dropbox-private-delivery}"
-              : "${DROPBOX_APP_SECRET:?Set DROPBOX_APP_SECRET in CircleCI context yaahlan-dropbox-private-delivery}"
-              token_response="$(curl --fail --silent --show-error \
-                --user "${DROPBOX_APP_KEY}:${DROPBOX_APP_SECRET}" \
-                --data-urlencode "grant_type=refresh_token" \
-                --data-urlencode "refresh_token=${DROPBOX_REFRESH_TOKEN}" \
-                https://api.dropboxapi.com/oauth2/token)"
-              DROPBOX_ACCESS_TOKEN="$(printf '%s' "$token_response" | node -e '
-                let body = "";
-                process.stdin.setEncoding("utf8");
-                process.stdin.on("data", chunk => body += chunk);
-                process.stdin.on("end", () => {
-                  try {
-                    const parsed = JSON.parse(body);
-                    if (typeof parsed.access_token !== "string" || !parsed.access_token) process.exit(1);
-                    process.stdout.write(parsed.access_token);
-                  } catch {
-                    process.exit(1);
-                  }
-                });
-              ')"
-              unset token_response
-              : "${DROPBOX_ACCESS_TOKEN:?Dropbox token refresh returned no access token}"
-              echo "Dropbox access token refreshed successfully."
-            else
-              : "${DROPBOX_ACCESS_TOKEN:?Set DROPBOX_REFRESH_TOKEN, DROPBOX_APP_KEY and DROPBOX_APP_SECRET in CircleCI context yaahlan-dropbox-private-delivery}"
-            fi
+            : "${DROPBOX_REFRESH_TOKEN:?Set DROPBOX_REFRESH_TOKEN in CircleCI context yaahlan-dropbox-private-delivery}"
+            : "${DROPBOX_APP_KEY:?Set DROPBOX_APP_KEY in CircleCI context yaahlan-dropbox-private-delivery}"
+            : "${DROPBOX_APP_SECRET:?Set DROPBOX_APP_SECRET in CircleCI context yaahlan-dropbox-private-delivery}"
+            token_response="$(curl --fail --silent --show-error \
+              --user "${DROPBOX_APP_KEY}:${DROPBOX_APP_SECRET}" \
+              --data-urlencode "grant_type=refresh_token" \
+              --data-urlencode "refresh_token=${DROPBOX_REFRESH_TOKEN}" \
+              https://api.dropboxapi.com/oauth2/token)"
+            DROPBOX_ACCESS_TOKEN="$(printf '%s' "$token_response" | node -e '
+              let body = "";
+              process.stdin.setEncoding("utf8");
+              process.stdin.on("data", chunk => body += chunk);
+              process.stdin.on("end", () => {
+                try {
+                  const parsed = JSON.parse(body);
+                  if (typeof parsed.access_token !== "string" || !parsed.access_token) process.exit(1);
+                  process.stdout.write(parsed.access_token);
+                } catch {
+                  process.exit(1);
+                }
+              });
+            ')"
+            unset token_response
+            : "${DROPBOX_ACCESS_TOKEN:?Dropbox token refresh returned no access token}"
+            echo "Dropbox access token refreshed successfully."
             cd yaahlan-android-agent
             test -s app/build/outputs/apk/release/app-release.apk
             test -s app/build/outputs/bundle/release/app-release.aab

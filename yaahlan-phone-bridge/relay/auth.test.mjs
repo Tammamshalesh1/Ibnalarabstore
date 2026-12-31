@@ -34,7 +34,7 @@ test("rejects missing or malformed provider email", () => {
   assert.equal(isAllowedGoogleOwner({ oauth: { providerId: "google", profile: { email: 42, email_verified: true } } }, "xqxq9176@gmail.com"), false);
 });
 
-test("rejects the production store Firebase project for bridge auth storage", for bridge auth storage", () => {
+test("rejects the production store Firebase project for bridge auth storage", () => {
   assert.equal(isDedicatedBridgeProject("ibnalarabstore-d92cf"), false);
   assert.equal(isDedicatedBridgeProject(""), false);
   assert.equal(isDedicatedBridgeProject("yaahlan-bridge-auth"), true);

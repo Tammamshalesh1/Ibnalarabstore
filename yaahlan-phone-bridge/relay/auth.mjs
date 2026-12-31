@@ -18,15 +18,18 @@ function requiredEnv(name) {
   return value;
 }
 
-export function isAllowedGoogleOwner(source, allowedEmail) {
+export function isAllowedGoogleOwner(source, allowedEmail, allowedSub) {
   const oauth = source && source.oauth;
   const profile = oauth && oauth.profile;
   return Boolean(
     oauth &&
     oauth.providerId === "google" &&
     profile &&
+    typeof profile.sub === "string" &&
+    profile.sub.length > 0 &&
+    profile.sub === allowedSub &&
     typeof profile.email === "string" &&
-    profile.email.toLowerCase() === allowedEmail.toLowerCase() &&
+    profile.email.trim().toLowerCase() === allowedEmail.toLowerCase() &&
     profile.email_verified === true
   );
 }
@@ -68,6 +71,7 @@ function resolveAuthConfig() {
     googleClientId: requiredEnv("GOOGLE_CLIENT_ID"),
     googleClientSecret: requiredEnv("GOOGLE_CLIENT_SECRET"),
     googleAllowedEmail: requiredEnv("GOOGLE_ALLOWED_EMAIL").toLowerCase(),
+    googleAllowedSub: requiredEnv("GOOGLE_ALLOWED_SUB"),
     secret: requiredEnv("BETTER_AUTH_SECRET"),
   };
 }
@@ -116,7 +120,7 @@ export function initializeBridgeAuth() {
     },
     user: {
       validateUserInfo: ({ source }) => {
-        if (!isAllowedGoogleOwner(source, config.googleAllowedEmail)) {
+        if (!isAllowedGoogleOwner(source, config.googleAllowedEmail, config.googleAllowedSub)) {
           return {
             error: "owner_only",
             errorDescription: "This Google account is not authorized to own this phone bridge.",
@@ -149,7 +153,7 @@ export function initializeBridgeAuth() {
     ],
   });
 
-  return { auth, resource: config.resource };
+  return { auth, resource: config.resource, firestore, firestoreDatabaseId: "default" };
 }
 
 export async function verifyConsentQuery(auth, requestUrl) {

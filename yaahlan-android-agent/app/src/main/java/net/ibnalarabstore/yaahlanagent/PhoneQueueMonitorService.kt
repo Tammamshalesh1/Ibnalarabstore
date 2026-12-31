@@ -136,7 +136,7 @@ class PhoneQueueMonitorService : Service() {
             } catch (error: Exception) {
                 mainHandler.post {
                     pollInFlight = false
-                    lastStatus = "المراقبة مستمرة؛ تعذر الاتصال وسيُعاد الفحص بعد دقيقة."
+                    lastStatus = "المراقبة مستمرة؛ تعذر الاتصال وسيُعاد الفحص بعد 10 ثوانٍ."
                     updateForegroundNotification(lastStatus)
                     scheduleNextPoll()
                 }

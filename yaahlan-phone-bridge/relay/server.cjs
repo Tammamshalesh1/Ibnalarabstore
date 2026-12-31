@@ -195,6 +195,17 @@ function startMcpEndpoint() {
     app.all("/api/auth/*", authHandler);
     app.all(/^\/\.well-known\/.*/, authHandler);
 
+    // Google OAuth returns to callbackURL "/" after a successful sign-in.
+    // Provide a real landing page instead of Express's default "Cannot GET /".
+    app.get("/", (_req, res) => {
+      pageResponse(
+        res,
+        "وسيط يا أهلا للهاتف",
+        "<h1>وسيط يا أهلا للهاتف</h1><p>وصلت إلى الصفحة الرئيسية للجسر. يمكنك الآن متابعة إعداد ربط الهاتف.</p><p><a href=\"/sign-in\">فتح تسجيل الدخول</a></p>",
+        ""
+      );
+    });
+
     app.get("/sign-in", (_req, res) => {
       const script = [
         'const params = new URLSearchParams(location.search);',

@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node --env-file=.env bridge.cjs",
     "check": "node --check bridge.cjs",
-    "test": "node --test"
+    "test": "node --test bridge.test.cjs"
   },
   "engines": {
     "node": ">=22.12.0"

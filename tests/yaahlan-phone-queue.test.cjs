@@ -321,6 +321,24 @@ test("low-balance alert releases only the matching unstarted claim", async () =>
   assert.equal(state.orders[orderId].phoneClaimReleaseReason, "merchant_balance_low");
 });
 
+test("low-balance alert releases an unstarted claim even when Telegram delivery is unavailable", async () => {
+  const orderId = "11111111-1111-4111-8111-111111111111";
+  const { db, admin, state } = transactionalQueueDb(orderId,
+    { serviceId: SERVICE_ID, status: "claimed", claimToken: "claim-token", claimedAt: "claimed", leaseUntil: "lease", diamonds: 5000 },
+    { serviceId: SERVICE_ID, executionChannel: PROVIDER, status: "processing", displayId: 127, phoneExecutionStatus: "claimed" }
+  );
+  const route = makePostRoute("/api/phone-agent/orders/:orderId/merchant-balance-low", db, admin, null);
+  const response = await callAgentPost(route, { orderId }, {
+    currentBalance: 1000, requiredBalance: 5000, claimToken: "claim-token"
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.claimReleased, true);
+  assert.equal(response.body.notified, false);
+  assert.equal(response.body.notificationError, true);
+  assert.equal(state.phoneTopupQueue[orderId].status, "queued");
+  assert.equal("claimToken" in state.phoneTopupQueue[orderId], false);
+});
+
 test("low-balance alert cannot release a claim after execution has started", async () => {
   const orderId = "11111111-1111-4111-8111-111111111111";
   const { db, admin, state } = transactionalQueueDb(orderId,

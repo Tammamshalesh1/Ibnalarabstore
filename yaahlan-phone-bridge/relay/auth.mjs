@@ -89,7 +89,9 @@ export function initializeBridgeAuth() {
     projectId: config.firebaseProjectId,
   }, "yaahlan-phone-bridge-auth");
 
-  const firestore = getFirestore(firebaseApp);
+  // The Firebase Console database ID is "default" (not the special "(default)")
+  // so pass its exact ID instead of letting the Admin SDK select "(default)".
+  const firestore = getFirestore(firebaseApp, "default");
   const auth = betterAuth({
     appName: "Yaahlan Secure Phone Bridge",
     baseURL: config.baseURL,

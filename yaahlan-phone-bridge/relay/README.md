@@ -34,10 +34,12 @@ Set these values only in the dedicated relay host's secret manager. Never commit
 | `YAH_PHONE_FIREBASE_CLIENT_EMAIL` | Service-account email from that separate project |
 | `YAH_PHONE_FIREBASE_PRIVATE_KEY` | Service-account private key; preserve escaped newlines |
 
-The application explicitly refuses to use the production store Firebase project `ibnalarabstore-d92cf`. Create a separate Firebase project and a Firestore database for this bridge. Apply the included `firestore.rules` to that separate project so all direct client reads and writes are denied; the server uses Firebase Admin credentials.
+The application explicitly refuses to use the production store Firebase project `ibnalarabstore-d92cf`. Create a separate Firebase project with its standard Firestore database `(default)` and a dedicated service account. The relay uses `getFirestore(app)` to select that standard database; it does not use the preview named-database API. Apply the included `firestore.rules` to that separate project's `(default)` database using the `firebase.json` in this directory: `firebase deploy --config firebase.json --only firestore:rules --project "$YAH_PHONE_FIREBASE_PROJECT_ID"`. The repository-root `firebase.json` is only for the store's local emulator ports and does not deploy these bridge rules. A read-only `firestore_preflight` check runs at relay startup and records success/failure without reading document contents or writing test data.
 
 Google OAuth's authorized redirect URI must be:
 `https://HOST/api/auth/callback/google`
+
+Both `GOOGLE_ALLOWED_EMAIL` and the immutable Google `sub` in `GOOGLE_ALLOWED_SUB` are required. The runtime rejects an identity unless the provider is Google, the subject matches exactly, the email matches exactly (case-insensitive), and Google marks the email verified.
 
 Do not reuse the store's Firebase service account, phone-agent token, or any production credential.
 

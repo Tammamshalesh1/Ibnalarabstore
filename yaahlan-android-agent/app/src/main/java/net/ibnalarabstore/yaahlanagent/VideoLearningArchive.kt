@@ -516,141 +516,165 @@ object VideoLearningArchive {
     }
 
     fun processPending(context: Context, callback: (String) -> Unit) {
-        if (!processing.compareAndSet(false, true)) {
-            callback("التحليل المحلي جارٍ بالفعل؛ انتظر اكتماله.")
-            return
-        }
+        if (!processing.compareAndSet(false, true)) { callback("التحليل المحلي جارٍ بالفعل؛ انتظر اكتماله."); return }
         Thread {
             var completed = 0
             var duplicates = 0
             var errors = 0
+            var linkedActions = 0
             var fatalFailure: String? = null
-            var recognizer: TessBaseAPI? = null
             try {
-                val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                val snapshot = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
-                if ((0 until snapshot.length()).none { snapshot.getJSONObject(it).optString("status") in setOf("pending", "processing") }) {
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        callback("لا توجد فيديوهات جديدة بانتظار التحليل المحلي.")
-                    }
-                    return@Thread
-                }
-                recognizer = createArabicOcr(context)
-                for (i in 0 until snapshot.length()) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val snapshot = JSONArray(prefs.getString(KEY_RECORDS, "[]") ?: "[]")
+            if ((0 until snapshot.length()).none { snapshot.getJSONObject(it).optString("status") in setOf("pending", "processing") }) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post { callback("لا توجد فيديوهات جديدة بانتظار التحليل المحلي.") }
+                return@Thread
+            }
+            for (i in 0 until snapshot.length()) {
                     val item = snapshot.getJSONObject(i)
                     if (item.optString("status") !in setOf("pending", "processing")) continue
                     val id = item.optString("id")
-                    var sampled = 0
-                    var learned = 0
-                    updateRecord(context, id, "processing", 0, 0, "")
+                    var retriever: MediaMetadataRetriever? = null
                     try {
                         val file = File(item.optString("file"))
-                        require(file.isFile && file.length() > 0L) { "ملف الفيديو غير موجود أو فارغ" }
-                        val retriever = MediaMetadataRetriever()
-                        try {
+                        require(file.isFile && file.length() > 0L) { "ملف الفيديو غير متاح." }
+                        retriever = MediaMetadataRetriever()
                         retriever.setDataSource(file.absolutePath)
                         val durationMs = (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L).coerceAtLeast(0L)
-                        val stepUs = 1_500_000L
-                        val maxFrames = 80
-                        var lastSignature = ""
-                        var timeUs = 0L
-                        while (timeUs <= durationMs * 1000L && sampled < maxFrames) {
-                            val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
-                                ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                            if (bitmap != null) {
-                                var softwareBitmap: Bitmap? = null
-                                val labels = try {
-                                    // Some Android decoders return HARDWARE/immutable bitmaps that
-                                    // Tesseract's native Leptonica reader cannot consume.
-                                    softwareBitmap = if (bitmap.config == Bitmap.Config.ARGB_8888 && bitmap.isMutable) {
-                                        bitmap
-                                    } else {
-                                        bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                                            ?: throw IllegalStateException("تعذر تحويل إطار الفيديو إلى صورة ARGB_8888 قابلة للقراءة")
-                                    }
-                                    require(softwareBitmap!!.width > 0 && softwareBitmap!!.height > 0) {
-                                        "الإطار المستخرج أبعاده غير صالحة"
-                                    }
-                                    sampled++
-                                    recognizer!!.setImage(softwareBitmap)
-                                    recognizer!!.getUTF8Text().orEmpty()
-                                        .lineSequence().map { it.trim() }
-                                        .filter { it.isNotBlank() }.toList()
-                                } catch (frameError: Exception) {
-                                    throw IllegalStateException(
-                                        "فشل تحليل الإطار عند ${timeUs / 1000L}ms: ${frameError.message ?: frameError.javaClass.simpleName}",
-                                        frameError
-                                    )
-                                } finally {
-                                    try { recognizer!!.clear() } catch (_: Exception) { }
-                                    if (softwareBitmap != null && softwareBitmap !== bitmap) softwareBitmap!!.recycle()
-                                    bitmap.recycle()
-                                }
-                                val signature = labels.distinct().sorted().joinToString("|")
-                                if (signature.isNotBlank() && signature != lastSignature) {
-                                    // LocalUiLearningStore only accepts its allowlisted UI labels; no OCR text is archived here.
-                                    if (LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true, fromVideo = true)) {
-                                        lastSignature = signature
-                                        learned++
-                                    }
-                                }
-                                updateRecord(context, id, "processing", sampled, learned, "")
+                        val recordedActions = item.optJSONArray("recordedActions") ?: JSONArray()
+
+                        // OCR is reserved for click timestamps and periodic context frames.
+                        // Lightweight visual sampling surrounds each click to catch the
+                        // short-lived Android Show Taps circle even between OCR frames.
+                        val ocrFrameTimes = sortedSetOf<Long>()
+                        val priorityOcrFrameTimes = sortedSetOf<Long>()
+                        val visualFrameTimes = sortedSetOf<Long>()
+                        for (actionIndex in 0 until recordedActions.length()) {
+                            val atMs = recordedActions.optJSONObject(actionIndex)?.optLong("atMs", -1L) ?: -1L
+                            if (atMs !in 0..durationMs) continue
+                            ocrFrameTimes.add(atMs)
+                            priorityOcrFrameTimes.add(atMs)
+                            for (offset in listOf(-125L, 0L, 200L)) {
+                                val sampleAt = atMs + offset
+                                if (sampleAt in 0..durationMs) visualFrameTimes.add(sampleAt)
                             }
-                            timeUs += stepUs
                         }
-                        } finally {
-                            retriever.release()
+                        // Imported recordings may not carry this app's Accessibility click
+                        // metadata. In that case, scan the visible-taps overlay periodically
+                        // across the clip so touch indicators can still be learned locally.
+                        if (recordedActions.length() == 0) {
+                            // Imported clips have no click metadata: reserve distributed OCR
+                            // samples so history rows are learned alongside visible tap halos.
+                            visualFrameTimes.addAll(importedVideoVisualSampleTimes(durationMs))
+                            val importedOcrTimes = importedVideoOcrSampleTimes(durationMs)
+                            ocrFrameTimes.addAll(importedOcrTimes)
+                            priorityOcrFrameTimes.addAll(importedOcrTimes)
+                        } else {
+                            var baseTime = 0L
+                            while (baseTime <= durationMs && ocrFrameTimes.size < 120) {
+                                ocrFrameTimes.add(baseTime)
+                                baseTime += 2_000L
+                            }
                         }
-                        val actions = item.optJSONArray("recordedActions") ?: JSONArray()
-                        val actionLabels = (0 until actions.length())
-                            .mapNotNull { actions.optJSONObject(it)?.optString("label")?.takeIf(String::isNotBlank) }
-                        if (actionLabels.isNotEmpty() && LocalUiLearningStore.observe(context, actionLabels, allowRapidUpdates = true, fromVideo = true)) {
-                            learned++
+                        // Never let dense visual-tap samples consume the entire frame budget:
+                        // OCR frames come first, then visual-only frames are spread across the clip.
+                        val frameTimes = selectVideoFrameTimes(
+                            priorityOcrFrameTimes, ocrFrameTimes, visualFrameTimes
+                        )
+
+                        var sampled = 0
+                        var learned = 0
+                        var lastSignature = ""
+                        val snapshots = mutableListOf<JSONObject>()
+                        val historyRegions = mutableListOf<JSONObject>()
+                        for (timeMs in frameTimes) {
+                            if (sampled >= 120) break
+                            val bitmap = retriever.getFrameAtTime(
+                                timeMs * 1_000L,
+                                MediaMetadataRetriever.OPTION_CLOSEST
+                            ) ?: continue
+                            sampled++
+                            val frameWidth = bitmap.width
+                            val frameHeight = bitmap.height
+                            val ocrResult: LocalOcrResult
+                            val visualTaps: List<VisualTapPoint>
+                            try {
+                                // Arabic/English OCR runs on context frames; tap-circle scanning
+                                // runs on nearby video frames. Both remain entirely on-device.
+                                ocrResult = if (timeMs in ocrFrameTimes) {
+                                    LocalArabicOcr.recognizeDetailed(context, bitmap)
+                                } else LocalOcrResult("", emptyList())
+                                visualTaps = if (timeMs in visualFrameTimes) {
+                                    TouchIndicatorDetector.detect(bitmap)
+                                } else emptyList()
+                            } finally { bitmap.recycle() }
+                            val safeLabels = LocalUiLearningStore.extractSafeLabels(ocrResult.text).distinct()
+                            val safeWordBoxes = JSONArray()
+                            for (word in ocrResult.words) {
+                                val wordLabels = LocalUiLearningStore.extractSafeLabels(word.text)
+                                if (wordLabels.isEmpty()) continue
+                                safeWordBoxes.put(JSONObject()
+                                    .put("label", wordLabels.first())
+                                    .put("left", word.left.toDouble() / maxOf(1, frameWidth))
+                                    .put("top", word.top.toDouble() / maxOf(1, frameHeight))
+                                    .put("right", word.right.toDouble() / maxOf(1, frameWidth))
+                                    .put("bottom", word.bottom.toDouble() / maxOf(1, frameHeight))
+                                    .put("x", (word.left + word.right).toDouble() / (2.0 * maxOf(1, frameWidth)))
+                                    .put("y", (word.top + word.bottom).toDouble() / (2.0 * maxOf(1, frameHeight))))
+                            }
+                            val touchJson = JSONArray()
+                            visualTaps.forEach { tap ->
+                                touchJson.put(JSONObject()
+                                    .put("x", tap.x).put("y", tap.y)
+                                    .put("confidence", tap.confidence).put("radius", tap.radius))
+                            }
+                            val historyRegion = extractNativeHistoryRowRegion(
+                                ocrResult.words, frameWidth, frameHeight
+                            )
+                            if (historyRegion != null) historyRegions.add(historyRegion)
+                            val signature = safeLabels.sorted().joinToString("|")
+                            snapshots.add(JSONObject()
+                                .put("atMs", timeMs)
+                                .put("labels", JSONArray(safeLabels))
+                                .put("touchPoints", touchJson)
+                                .put("safeWordBoxes", safeWordBoxes)
+                                .put("historyRegion", historyRegion))
+                            if (signature.isNotBlank() && signature != lastSignature) {
+                                // Only allowlisted UI words are persisted; user IDs, names and
+                                // arbitrary OCR text are discarded after in-memory analysis.
+                                LocalUiLearningStore.observe(context, safeLabels, allowRapidUpdates = true)
+                                lastSignature = signature
+                                learned++
+                            }
                         }
-                        require(sampled > 0) { "لم يمكن استخراج أي إطار من الفيديو" }
-                        updateRecord(context, id, "analyzed", sampled, learned,
-                            if (learned == 0 && actionLabels.isEmpty()) "لم تُكتشف تسميات واجهة مسموح بها" else "")
+
+                        val learnedSteps = if (recordedActions.length() == 0) {
+                            correlateVisualTapsWithoutActions(snapshots)
+                        } else {
+                            correlateActionsWithFrames(recordedActions, snapshots)
+                        }
+                        linkedActions += learnedSteps.length()
+                        updateRecord(
+                            context, id, "analyzed", sampled, learned, "", learnedSteps,
+                            aggregateHistoryRegion(historyRegions)
+                        )
                         completed++
                     } catch (e: Exception) {
-                        updateRecord(context, id, "error", sampled, learned, e.message ?: e.javaClass.simpleName)
+                        updateRecord(context, id, "error", 0, 0, e.javaClass.simpleName, JSONArray())
                         errors++
+                    } finally {
+                        try { retriever?.release() } catch (_: Exception) { }
                     }
                 }
-                for (i in 0 until snapshot.length()) if (snapshot.getJSONObject(i).optString("status") == "duplicate") duplicates++
+            for (i in 0 until snapshot.length()) if (snapshot.getJSONObject(i).optString("status") == "duplicate") duplicates++
             } catch (e: Exception) {
                 fatalFailure = "تعذر تشغيل التحليل المحلي: " + (e.message ?: e.javaClass.simpleName)
             } finally {
-                recognizer?.recycle()
                 processing.set(false)
             }
-            val message = fatalFailure ?: if (completed > 0 && errors == 0) {
-                "تم استلام الفيديوهات الجديدة وتحليلها محلياً بنجاح: " + completed +
-                    " فيديو محلل، " + duplicates + " مكرر. لم يُرفع أي فيديو إلى خادم."
-            } else {
-                "انتهى التحليل المحلي: " + completed + " محلل، " +
-                    duplicates + " مكرر، " + errors + " أخطاء. لم يُرفع أي فيديو إلى خادم."
-            }
+            val message = fatalFailure ?: "اكتمل التحليل المحلي: $completed فيديو، $duplicates مكرر، $errors تعذر تحليله، وربط $linkedActions نقرة بإطارها القريب. لم تُرسل الصور أو الفيديوهات إلى أي خدمة سحابية ولم تُحذف ذاكرة سابقة."
             android.os.Handler(android.os.Looper.getMainLooper()).post { callback(message) }
         }.start()
-    }
-
-    private fun createArabicOcr(context: Context): TessBaseAPI {
-        val root = File(context.filesDir, "tesseract")
-        val data = File(root, "tessdata").apply { mkdirs() }
-        for (language in listOf("ara", "eng")) {
-            val target = File(data, "$language.traineddata")
-            if (!target.exists() || target.length() == 0L) {
-                context.assets.open("tessdata/$language.traineddata").use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
-            }
-        }
-        val api = TessBaseAPI()
-        if (!api.init(root.absolutePath, "ara+eng")) {
-            api.recycle()
-            throw IllegalStateException("تعذر تهيئة محرّك التعرّف المحلي للعربية والإنجليزية")
-        }
-        return api
     }
 
     private fun updateRecord(context: Context, id: String, status: String, frames: Int, learned: Int, error: String) = synchronized(lock) {

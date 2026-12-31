@@ -1,5 +1,7 @@
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { FieldPath, getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getAuth } from "firebase-admin/auth";
+import { calculateAvailableWalletAmounts } from "./wallet-accounting.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 
 initializeApp();
@@ -14,6 +16,121 @@ async function requireAdmin(uid?: string) {
     throw new HttpsError("permission-denied", "هذه العملية متاحة للإدارة فقط.");
   }
 }
+
+export const adminGetWalletTotals = onCall({ region: "europe-west3", timeoutSeconds: 540, memory: "512MiB" }, async (request) => {
+  await requireAdmin(request.auth?.uid);
+  const totals = { TRY: 0, USD: 0, SYP: 0 };
+  let walletCount = 0;
+  let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+  while (true) {
+    let walletQuery = db.collection("wallets").orderBy(FieldPath.documentId()).limit(1000);
+    if (cursor) walletQuery = walletQuery.startAfter(cursor);
+    const page = await walletQuery.get();
+    for (const walletDoc of page.docs) {
+      const wallet = walletDoc.data();
+      if (wallet.accountDeleted === true) continue;
+      const available = calculateAvailableWalletAmounts(wallet);
+      totals.TRY += available.TRY;
+      totals.USD += available.USD;
+      totals.SYP += available.SYP;
+      walletCount += 1;
+    }
+    if (page.size < 1000) break;
+    cursor = page.docs[page.docs.length - 1];
+  }
+  return { totals, walletCount };
+});
+
+export const adminDeleteAccounts = onCall({ region: "europe-west3", timeoutSeconds: 540, memory: "512MiB" }, async (request) => {
+  const adminUid = request.auth?.uid;
+  await requireAdmin(adminUid);
+  const rawUids = request.data?.uids;
+  if (!Array.isArray(rawUids) || rawUids.length < 1 || rawUids.length > 50 ||
+      rawUids.some((value: unknown) => typeof value !== "string" || !value.trim() || value.length > 128)) {
+    throw new HttpsError("invalid-argument", "حدد من حساب واحد إلى 50 حساباً صالحاً في كل دفعة.");
+  }
+  const uids = Array.from(new Set((rawUids as string[]).map(value => value.trim())));
+  if (uids.includes(STORE_OWNER_ADMIN_UID)) {
+    throw new HttpsError("failed-precondition", "لا يمكن حذف حساب مالك المتجر الأساسي.");
+  }
+
+  const deleted: string[] = [];
+  const failed: Array<{ uid: string; reason: string }> = [];
+  const auth = getAuth();
+
+  for (const uid of uids) {
+    try {
+      const walletRef = db.collection("wallets").doc(uid);
+      await db.runTransaction(async transaction => {
+        const walletSnap = await transaction.get(walletRef);
+        if (walletSnap.exists) {
+          transaction.set(walletRef, {
+            accountDeleted: true,
+            accountDeletedAt: FieldValue.serverTimestamp(),
+            accountDeletedBy: adminUid
+          }, { merge: true });
+        }
+      });
+
+      let depositCursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+      while (true) {
+        let depositsQuery = db.collection("depositRequests")
+          .where("userId", "==", uid)
+          .orderBy(FieldPath.documentId())
+          .limit(400);
+        if (depositCursor) depositsQuery = depositsQuery.startAfter(depositCursor);
+        const depositsPage = await depositsQuery.get();
+        const pendingDeposits = depositsPage.docs.filter(item => item.data().status === "pending");
+        for (let offset = 0; offset < pendingDeposits.length; offset += 400) {
+          const batch = db.batch();
+          pendingDeposits.slice(offset, offset + 400).forEach(item => {
+            batch.update(item.ref, {
+              status: "rejected",
+              reviewedAt: FieldValue.serverTimestamp(),
+              reviewedBy: adminUid
+            });
+          });
+          await batch.commit();
+        }
+        if (depositsPage.size < 400) break;
+        depositCursor = depositsPage.docs[depositsPage.docs.length - 1];
+      }
+
+      await db.collection("depositLocks").doc(uid).delete();
+      await db.recursiveDelete(db.collection("users").doc(uid));
+      const auditRef = db.collection("accountDeletionAudit").doc(uid);
+      await auditRef.set({
+        uid,
+        deletedBy: adminUid,
+        deletionStatus: "firestore_cleaned",
+        firestoreCleanedAt: FieldValue.serverTimestamp(),
+        financialHistoryRetained: true,
+        walletArchivedInPlace: true
+      }, { merge: true });
+
+      // Delete Auth only after the Firestore archive, pending-deposit handling,
+      // lock cleanup, and mandatory audit record have all succeeded. A retry is
+      // safe if Auth deletion succeeds but the final audit update is interrupted.
+      try {
+        await auth.deleteUser(uid);
+      } catch (error: any) {
+        if (error?.code !== "auth/user-not-found") throw error;
+      }
+
+      await auditRef.set({
+        deletionStatus: "completed",
+        authDeleted: true,
+        completedAt: FieldValue.serverTimestamp()
+      }, { merge: true });
+      deleted.push(uid);
+    } catch (error: any) {
+      const reason = String(error?.message || "تعذر إكمال حذف الحساب.");
+      failed.push({ uid, reason: reason.slice(0, 240) });
+    }
+  }
+
+  return { deleted, failed };
+});
 
 export const adminSetWalletSettings = onCall({ region: "europe-west3" }, async (request) => {
   await requireAdmin(request.auth?.uid);

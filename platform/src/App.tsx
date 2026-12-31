@@ -636,8 +636,9 @@ export default function App() {
   const [maintenanceChecked,setMaintenanceChecked]=useState(false); const [maintenanceClock,setMaintenanceClock]=useState(Date.now()); const [maintenanceOffsetMs,setMaintenanceOffsetMs]=useState(0);
   const [maintenanceDurationMinutes,setMaintenanceDurationMinutes]=useState("60"); const [maintenanceBusy,setMaintenanceBusy]=useState(false);
   const [desktopLayout, setDesktopLayout] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 760px)").matches);
-  const isAdminStorefrontMode = user?.uid === STORE_OWNER_ADMIN_UID && profile?.role === "admin" && adminTab === "store";
-  const maintenanceLocked = !(user?.uid === STORE_OWNER_ADMIN_UID && profile?.role === "admin") && (maintenanceStatus.active || (!!user && !maintenanceChecked));
+    const isStoreOwnerAdmin = user?.uid === STORE_OWNER_ADMIN_UID && String(profile?.role || "").toLowerCase() === "admin";
+  const isAdminStorefrontMode = isStoreOwnerAdmin && adminTab === "store";
+  const maintenanceLocked = !isStoreOwnerAdmin && (maintenanceStatus.active || (!!user && !maintenanceChecked));
   const maintenanceRemainingMs = Math.max(0,maintenanceStatus.endsAtMs-(maintenanceClock+maintenanceOffsetMs));
   const [orderDateFrom, setOrderDateFrom] = useState(() => istanbulDayKey());
   const [orderDateTo, setOrderDateTo] = useState(() => istanbulDayKey());
@@ -841,7 +842,7 @@ export default function App() {
   // These public, low-change documents are fetched once per page session instead
   // of holding global snapshot listeners open for every visitor.
   useEffect(() => {
-    if (!maintenanceChecked || (maintenanceStatus.active && profile?.role !== "admin")) return;
+    if (!maintenanceChecked || (maintenanceStatus.active && !isStoreOwnerAdmin)) return;
     getDoc(doc(db, "settings", "exchangeRates")).then(snap => {
       const data = snap.exists() ? snap.data() : null;
       if (data && Number(data.usdToTry) > 0 && Number(data.usdToSyp) > 0) { setExchangeRates(data as any); setRateTry(String(data.usdToTry)); setRateSyp(String(data.usdToSyp)); }
@@ -851,10 +852,10 @@ export default function App() {
       const data = snap.exists() ? snap.data() : {};
       setWalletDepositRates({ usdFrom: Number(data.usdFrom) > 0 ? Number(data.usdFrom) : 164, usdToTry: Number(data.usdToTry) > 0 ? Number(data.usdToTry) : 8190, sypFrom: Number(data.sypFrom) > 0 ? Number(data.sypFrom) : 30000, sypToTry: Number(data.sypToTry) > 0 ? Number(data.sypToTry) : 9080 });
     }).catch(e => console.warn("Wallet deposit rates load failed:", e.message));
-  }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
+  }, [maintenanceChecked, maintenanceStatus.active, isStoreOwnerAdmin]);
   // Render streams the public daily achievements so each browser avoids its own Firestore listener.
   useEffect(() => {
-    if (!maintenanceChecked || (maintenanceStatus.active && profile?.role !== "admin")) return;
+    if (!maintenanceChecked || (maintenanceStatus.active && !isStoreOwnerAdmin)) return;
     const stream = new EventSource("https://ibnalarabstore-telegram.onrender.com/api/public-stats/daily/stream");
     const handleDailyStats = (event: MessageEvent<string>) => {
       try {
@@ -887,7 +888,7 @@ export default function App() {
     };
   }, [maintenanceChecked, maintenanceStatus.active, profile?.role]);
   useEffect(() => {
-    if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return;
+    if (!user || !isStoreOwnerAdmin) return;
     let active = true;
     void (async () => {
       try {
@@ -907,7 +908,7 @@ export default function App() {
       }
     })();
     return () => { active = false; };
-  }, [user, profile?.role]);
+  }, [user, isStoreOwnerAdmin]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("ibnalarabstore-theme", theme); } catch {}
@@ -1045,7 +1046,7 @@ export default function App() {
       setServices([]); setOrders([]); setDepositRequests([]); setWalletTransactions([]);
       return;
     }
-    const isAdmin = profile.role === "admin";
+    const isAdmin = isStoreOwnerAdmin;
     if (!isAdmin && maintenanceLocked) { setFavoriteServiceIds([]); setOrders([]); setDepositRequests([]); setWalletTransactions([]); setNotifications([]); setAnnouncements([]); return; }
     const cleanups: Array<() => void> = [];
 
@@ -1102,7 +1103,7 @@ export default function App() {
   // The approved private GitHub JSON catalog is the only storefront source.
   useEffect(() => {
     if (!user || !profile) return;
-    const isAdmin = profile.role === "admin";
+    const isAdmin = isStoreOwnerAdmin;
     if (!isAdmin && maintenanceLocked) { setServices([]); return; }
     const storefrontOpen = isAdmin
       ? adminTab === "store"
@@ -1116,7 +1117,7 @@ export default function App() {
     let pricedCatalogStatusSignature = "";
     let pricedServices: Service[] | null = null;
     const controller = new AbortController();
-    const accountHasAssignedMarkup = profile?.role === "admin" ||
+    const accountHasAssignedMarkup = isStoreOwnerAdmin ||
       Number.isFinite(profile?.customMarkupPercent) ||
       Object.values(profile?.customServiceMarkupPercents || {}).some(value => Number.isFinite(value));
     const loadPublicServices = async () => {
@@ -1213,7 +1214,7 @@ export default function App() {
 
   useEffect(() => {
     // Heavy admin collections are live-loaded only while their section is open.
-    if (!user || profile?.role !== "admin") return;
+    if (!user || !isStoreOwnerAdmin) return;
     const cleanups: Array<() => void> = [];
     if (adminTab === "orders") {
       cleanups.push(onSnapshot(query(collection(db, "orders"), orderBy("createdAt", "desc"), limit(100)), snap =>
@@ -1237,7 +1238,7 @@ export default function App() {
   }, [user, profile?.role, adminTab]);
 
   useEffect(() => {
-    if (!user || profile?.role !== "admin" || adminTab !== "wallets" || !walletTarget) {
+    if (!user || !isStoreOwnerAdmin || adminTab !== "wallets" || !walletTarget) {
       setAdminWalletData({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } });
       setAdminWalletTransactions([]);
       return;
@@ -1267,7 +1268,7 @@ export default function App() {
     // A customer must have a percentage explicitly assigned in User Management:
     // either a general percentage or an override for this exact service.
     // A supplier price response alone must never make an unpriced account visible.
-    ? (profile?.role === "admin" ||
+    ? (isStoreOwnerAdmin ||
         Number.isFinite(profile?.customMarkupPercent) ||
         Number.isFinite(profile?.customServiceMarkupPercents?.[service.id])) &&
       service.catalogVisible !== false && service.supplierAvailable !== false &&
@@ -1286,7 +1287,7 @@ export default function App() {
   }, [services]);
   const storeCategories = catalogDerivedCategories;
   const toggleFavorite = async (serviceId: string) => {
-    if (!user || (profile?.role === "admin" && !isAdminStorefrontMode)) return;
+    if (!user || (isStoreOwnerAdmin && !isAdminStorefrontMode)) return;
     try {
       const ref = doc(db, "users", user.uid, "favorites", serviceId);
       if (favoriteServiceIds.includes(serviceId)) await deleteDoc(ref);
@@ -1364,7 +1365,7 @@ export default function App() {
         results.push({ kind: "خدمة / تطبيق", title: s.name, detail: "معرّف التطبيق: " + s.id + " · " + s.category, id: s.id });
       }
     }
-    const searchableProfiles = profile?.role === "admin" ? walletUsers : (profile ? [profile] : []);
+    const searchableProfiles = isStoreOwnerAdmin ? walletUsers : (profile ? [profile] : []);
     for (const u of searchableProfiles) {
       if (matches(u.accountNumber) || matches(u.applicationName) || matches(u.applicationId) || matches(u.email) || matches(u.displayName)) {
         results.push({ kind: "حساب عميل", title: u.displayName || u.email || "عميل", detail: "رقم الحساب: " + (u.accountNumber || "قيد الإنشاء") + " · أيدي التطبيق: " + (u.applicationId || "غير مسجل") + " · " + (u.email || ""), id: u.uid });
@@ -1639,14 +1640,14 @@ export default function App() {
 
 
   async function updateMaintenance(action: "start" | "extend" | "stop") {
-    if(!user||user.uid!==STORE_OWNER_ADMIN_UID||profile?.role!=="admin")return; const durationMinutes=Number(maintenanceDurationMinutes);
+    if(!isStoreOwnerAdmin)return; const durationMinutes=Number(maintenanceDurationMinutes);
     if(action!=="stop"&&(!Number.isInteger(durationMinutes)||durationMinutes<1||durationMinutes>10080)){setError("يجب أن تكون مدة الصيانة بين دقيقة و7 أيام.");return;}
     setMaintenanceBusy(true);setError("");setNotice("");try{const token=await user.getIdToken();const r=await fetch(( ["127.0.0.1","localhost"].includes(window.location.hostname) ? "/__local_api/api/admin/maintenance" : "https://ibnalarabstore-telegram.onrender.com/api/admin/maintenance"),{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action,durationMinutes})});const v=await r.json().catch(()=>({}));if(!r.ok||v.ok!==true)throw Error(v.error||"تعذر تحديث حالة الصيانة.");setMaintenanceStatus({active:v.active===true,endsAtMs:Number(v.endsAtMs||0),serverNowMs:Number(v.serverNowMs||Date.now())});setMaintenanceOffsetMs(Number(v.serverNowMs||Date.now())-Date.now());setMaintenanceChecked(true);setNotice(action==="stop"?"تم إيقاف الصيانة وإعادة فتح المتجر.":action==="extend"?"تم تمديد فترة الصيانة بنجاح.":"تم تفعيل وضع الصيانة للمدة المحددة.");}catch(e){setError(e instanceof Error?e.message:"تعذر تنفيذ طلب الصيانة.");}finally{setMaintenanceBusy(false);}
   }
 
   async function linkAdminEmailPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (!user || user.uid !== STORE_OWNER_ADMIN_UID || profile?.role !== "admin") {
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID || !isStoreOwnerAdmin) {
       setError("هذه العملية متاحة لحساب المدير المحدد فقط.");
       return;
     }
@@ -2166,7 +2167,7 @@ export default function App() {
 
     async function saveExchangeRates(e: React.FormEvent) {
     e.preventDefault();
-    if (!user || profile?.role !== "admin") { setError("تعديل أسعار الصرف متاح للإدارة فقط."); return; }
+    if (!user || !isStoreOwnerAdmin) { setError("تعديل أسعار الصرف متاح للإدارة فقط."); return; }
     const usdToTry = Number(rateTry), usdToSyp = Number(rateSyp);
     if (!Number.isFinite(usdToTry) || !Number.isFinite(usdToSyp) || usdToTry <= 0 || usdToSyp <= 0 || usdToTry > 100000000 || usdToSyp > 100000000) { setError("أدخل أسعار صرف صحيحة وأكبر من الصفر."); return; }
     setBusy(true); setError(""); setNotice("");
@@ -2179,7 +2180,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!user || profile?.role !== "admin" || adminTab !== "announcements" || announcementMode !== "single") return;
+    if (!user || !isStoreOwnerAdmin || adminTab !== "announcements" || announcementMode !== "single") return;
     let active = true;
     setDirectMessageUsersLoading(true);
     void getDocs(query(collection(db, "users"), limit(500)))
@@ -2289,7 +2290,7 @@ export default function App() {
   }
 
   async function manuallyCheckProcessingApiOrders() {
-    if (!user || profile?.role !== "admin") { setError("هذه العملية متاحة للمدير فقط."); return; }
+    if (!user || !isStoreOwnerAdmin) { setError("هذه العملية متاحة للمدير فقط."); return; }
     const candidates = orders.filter(order =>
       order.status === "processing" && order.fulfillment === "api" &&
       !["reject", "rejected"].includes(String(order.supplierStatus || ""))
@@ -2427,7 +2428,7 @@ export default function App() {
   }
 
     const isAdminStorefront = isAdminStorefrontMode;
-    const isAdminDashboard = profile?.role === "admin" && !isAdminStorefront;
+    const isAdminDashboard = isStoreOwnerAdmin && !isAdminStorefront;
     const legalPath = window.location.pathname.endsWith("/") && window.location.pathname !== "/" ? window.location.pathname.slice(0, -1) : window.location.pathname;
     if (!authReady || (user && !profile)) return <main className="shell"><p>جارٍ تحميل المنصة...</p></main>;
   if (maintenanceLocked) return <main className="shell maintenance-customer-shell" dir="rtl"><section className="maintenance-customer-card"><div className="maintenance-customer-icon">🛠️</div><span className="eyebrow">IBN-ALARAB STORE</span><h1>المتجر تحت الصيانة</h1><p>نعمل حالياً على تحسين المتجر. ستعود الخدمات تلقائياً عند انتهاء الوقت المحدد.</p><div className="maintenance-countdown"><span>{maintenanceStatus.endsAtMs>0?"الوقت المتبقي":"تم إيقاف المتجر مؤقتاً للصيانة"}</span><strong>{maintenanceStatus.endsAtMs>0?formatMaintenanceCountdown(maintenanceRemainingMs):"..."}</strong></div>{!user?<><h2>تسجيل الدخول</h2>{error&&<p className="error" role="alert">{error}</p>}<form onSubmit={submitAuth}><label>البريد الإلكتروني<input type="text" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>كلمة المرور<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy}>{busy?"جارٍ تسجيل الدخول...":"تسجيل الدخول"}</button></form></>:<button type="button" className="secondary" onClick={()=>void signOut(auth)}>تسجيل الخروج</button>}</section></main>;
@@ -2440,7 +2441,7 @@ export default function App() {
     <section className="daily-counter-strip" aria-label="إحصائيات اليوم"><div className="daily-counter-heading"><span>إنجازاتنا اليوم</span><small>تتجدد يومياً عند منتصف الليل بتوقيت إسطنبول</small></div><div className="daily-counter-grid"><article className="daily-counter-card"><span className="daily-counter-icon">↗</span><div><strong>{money(dailyCounters.dateKey === istanbulToday ? dailyCounters.depositAmountTry : 0, "TRY")}</strong><small>إجمالي مبالغ الإيداعات المعتمدة</small></div></article><article className="daily-counter-card"><span className="daily-counter-icon">✓</span><div><strong>{(dailyCounters.dateKey === istanbulToday ? (["TRY", "USD", "SYP"] as const).filter(currency => Number(dailyCounters.shipmentAmounts[currency] || 0) > 0).map(currency => money(dailyCounters.shipmentAmounts[currency], currency)).join(" · ") : "") || money(0, "TRY")}</strong><small>قيمة طلبات الشحن المكتملة</small></div></article></div></section>
     <div className="shipping-marquee" role="region" aria-label="إعلان التواصل والطلب"><div className="shipping-marquee-track"><span>وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">+905366303897</a></span><span aria-hidden="true">وكيل شحن IBN-ALARAB · شحن 105854105 · للطلب والاستعلام واتس <a href="https://wa.me/905366303897" tabIndex={-1} aria-hidden="true">+905366303897</a></span></div></div>
     {notificationOpen && user && <section className="notification-panel"><div className="notification-panel-head"><b>الإشعارات والرسائل العامة</b><button type="button" className="secondary small" onClick={() => setNotificationOpen(false)}>إغلاق</button></div><div className="push-enable-row"><button type="button" className="secondary small" disabled={busy} onClick={enablePushNotifications}>{busy ? "جارٍ التفعيل..." : "تفعيل إشعارات الهاتف 🔔"}</button>{pushStatus && <p className="muted push-status">{pushStatus}</p>}</div>{announcements.map(a => <article className="announcement-item" key={a.id}><b>{a.title}</b><p>{a.message}</p><small>رسالة من إدارة المنصة</small></article>)}{notifications.map(n => <article className={n.read ? "notification-item read" : "notification-item unread"} key={n.id} onClick={() => markNotificationRead(n)}><b>{n.title}</b><p>{n.message}</p><small>{n.read ? "تمت القراءة" : "جديد · اضغط لتحديده كمقروء"}</small></article>)}{isAdminDashboard && adminInbox.map(n => <article className="notification-item unread" key={n.id}><b>{n.title}</b><p>{n.message}</p><small>تنبيه وارد للإدارة</small></article>)}{!announcements.length && !notifications.length && !adminInbox.length && <p className="muted">لا توجد إشعارات حالياً.</p>}</section>}
-    {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="side-menu-greeting">مرحبا بك يا {[profile?.customerName, profile?.surname].map(value => String(value || "").trim()).filter(Boolean).join(" ") || profile?.displayName || user?.email?.split("@")[0] || "عميلنا"} في متجر ابن العرب ستور | İbnalarabStore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{["admin", "Admin"].includes(String(profile?.role || "")) && !isAdminStorefront ? <>
+    {menuOpen && <><button className="menu-backdrop" aria-label="إغلاق القائمة" onClick={() => setMenuOpen(false)} /><aside className="side-menu"><div className="side-menu-head"><div className="mark">I</div><div><b>{profile?.displayName || user?.email}</b><p className="side-menu-greeting">مرحبا بك يا {[profile?.customerName, profile?.surname].map(value => String(value || "").trim()).filter(Boolean).join(" ") || profile?.displayName || user?.email?.split("@")[0] || "عميلنا"} في متجر ابن العرب ستور | İbnalarabStore</p></div><button className="menu-close" onClick={() => setMenuOpen(false)}>×</button></div>{isStoreOwnerAdmin && !isAdminStorefront ? <>
         <button type="button" className={adminTab === "home" ? "side-menu-item admin-home-menu-item active" : "side-menu-item admin-home-menu-item"} onClick={() => {setAdminTab("home");setMenuOpen(false);}}><span>الصفحة الرئيسية</span><b>⌂</b></button>
         {([{id:"orders",label:"لوحة الطلبات",icon:"🛒"},{id:"deposits",label:"طلبات الإيداع",icon:"＋"},{id:"users",label:"إدارة المستخدمين",icon:"♙"},{id:"wallets",label:"إدارة المحافظ",icon:"▣"},{id:"exchange",label:"أسعار صرف العملات",icon:"⇄"},{id:"walletRates",label:"سعر صرف المحافظ",icon:"⇄"},{id:"categories",label:"إدارة الأقسام",icon:"▦"},{id:"announcements",label:"رسائل مباشرة",icon:"✉"}] as const).map(item => <button key={item.id} className={adminTab===item.id?"side-menu-item active":"side-menu-item"} onClick={() => {setAdminTab(item.id);setMenuOpen(false);}}><span>{item.label}</span><b>{item.icon}</b></button>)}
         <button type="button" className={catalogMenuOpen || adminTab === "alayhamcellCatalog" || adminTab === "ibnalarabCatalog" ? "side-menu-item active" : "side-menu-item"} aria-expanded={catalogMenuOpen} onClick={() => setCatalogMenuOpen(value => !value)}><span>قسم الكتالوجات</span><b>▤</b></button>
@@ -2492,12 +2493,12 @@ export default function App() {
         </div>}
       </section>}
       {error && <p className="error">{error}</p>}{notice && <p className="notice">{notice}</p>}
-      {profile?.role === "admin" && adminTab === "maintenance" ? <>
+      {isStoreOwnerAdmin && adminTab === "maintenance" ? <>
         <h3>قسم الصيانة</h3><section className="page-card maintenance-admin-card"><p className="muted">يمكنك تفعيل الصيانة لمدة محددة، وسيظهر للعملاء عدّاد تنازلي حتى انتهاء المدة. يمكنك تمديدها أو إيقافها في أي وقت.</p>
           <div className={maintenanceStatus.active?"maintenance-admin-status active":"maintenance-admin-status"}><b>{maintenanceStatus.active?"الصيانة مفعّلة":"الصيانة غير مفعّلة حالياً"}</b>{maintenanceStatus.active&&maintenanceStatus.endsAtMs>0&&<strong>{formatMaintenanceCountdown(maintenanceRemainingMs)}</strong>}{maintenanceStatus.active&&maintenanceStatus.endsAtMs<=0&&<small>لم يتم تحديد وقت انتهاء الصيانة.</small>}</div>
           <label>مدة الصيانة بالدقائق<input type="number" min="1" max="10080" step="1" value={maintenanceDurationMinutes} onChange={e=>setMaintenanceDurationMinutes(e.target.value)}/></label>
           <div className="service-actions maintenance-admin-actions"><button type="button" disabled={maintenanceBusy||maintenanceStatus.active} onClick={()=>void updateMaintenance("start")}>تفعيل الصيانة</button><button type="button" className="secondary" disabled={maintenanceBusy||!maintenanceStatus.active} onClick={()=>void updateMaintenance("extend")}>تمديد الوقت</button><button type="button" className="danger" disabled={maintenanceBusy||!maintenanceStatus.active} onClick={()=>void updateMaintenance("stop")}>إيقاف الصيانة الآن</button></div></section>
-      </> : profile?.role === "admin" && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} globalSearch={globalSearch} /> : profile?.role === "admin" && adminTab === "ibnalarabCatalog" ? <YaahlanCatalogManagement user={user} /> : profile?.role === "admin" && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : profile?.role === "admin" && adminTab === "exchange" ? <>
+      </> : isStoreOwnerAdmin && adminTab === "alayhamcellCatalog" ? <ApprovedAlayhamCatalog user={user} globalSearch={globalSearch} /> : isStoreOwnerAdmin && adminTab === "ibnalarabCatalog" ? <YaahlanCatalogManagement user={user} /> : isStoreOwnerAdmin && adminTab === "categories" ? <StoreCategoryManagement user={user} /> : isStoreOwnerAdmin && adminTab === "exchange" ? <>
          <h3>إدارة أسعار صرف العملات</h3>
          <section className="page-card"><p className="muted">أدخل قيمة العملات مقابل دولار أمريكي واحد. مثال توضيحي فقط؛ أدخل أسعارك الفعلية قبل تفعيل التحويلات.</p>
            <form onSubmit={saveExchangeRates}>
@@ -2508,11 +2509,11 @@ export default function App() {
              <button disabled={busy}>حفظ أسعار الصرف</button>
            </form>
          </section>
-       </> : ["admin", "Admin"].includes(String(profile?.role || "")) && adminTab === "walletRates" ? <>
+       </> : isStoreOwnerAdmin && adminTab === "walletRates" ? <>
          <h3>سعر صرف المحافظ</h3>
          <section className="page-card">
            <p className="muted">هذه الأسعار مستقلة عن أسعار صرف العملات العامة، وتُستخدم فقط عند اعتماد الإيداعات. يتم تحويل USD وSYP إلى TRY، بينما يضاف إيداع TRY كما هو.</p>
-           <form onSubmit={async e => { e.preventDefault(); if (!user || !["admin", "Admin"].includes(String(profile?.role || ""))) return; const values = [Number(walletRateUsdFrom), Number(walletRateUsdTo), Number(walletRateSypFrom), Number(walletRateSypTo)]; if (values.some(n => !Number.isFinite(n) || n <= 0 || n > 1000000000000)) { setError("أدخل قيماً موجبة وصحيحة."); return; } setBusy(true); setError(""); setNotice(""); try { const idToken = await user.getIdToken(); const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/wallet-deposit-rates", { method: "PUT", headers: { "Content-Type": "application/json", Authorization: "Bearer " + idToken }, body: JSON.stringify({ usdFrom: values[0], usdToTry: values[1], sypFrom: values[2], sypToTry: values[3] }) }); const result = await response.json().catch(() => ({})); if (!response.ok || !result.ok) throw new Error(result.error || "تعذر حفظ أسعار الصرف."); setNotice("تم حفظ أسعار صرف المحافظ، وستُطبق عند اعتماد طلبات الإيداع."); } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ الأسعار."); } finally { setBusy(false); } }}>
+           <form onSubmit={async e => { e.preventDefault(); if (!user || !isStoreOwnerAdmin) return; const values = [Number(walletRateUsdFrom), Number(walletRateUsdTo), Number(walletRateSypFrom), Number(walletRateSypTo)]; if (values.some(n => !Number.isFinite(n) || n <= 0 || n > 1000000000000)) { setError("أدخل قيماً موجبة وصحيحة."); return; } setBusy(true); setError(""); setNotice(""); try { const idToken = await user.getIdToken(); const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/wallet-deposit-rates", { method: "PUT", headers: { "Content-Type": "application/json", Authorization: "Bearer " + idToken }, body: JSON.stringify({ usdFrom: values[0], usdToTry: values[1], sypFrom: values[2], sypToTry: values[3] }) }); const result = await response.json().catch(() => ({})); if (!response.ok || !result.ok) throw new Error(result.error || "تعذر حفظ أسعار الصرف."); setNotice("تم حفظ أسعار صرف المحافظ، وستُطبق عند اعتماد طلبات الإيداع."); } catch (err) { setError(err instanceof Error ? err.message : "تعذر حفظ الأسعار."); } finally { setBusy(false); } }}>
              <h4>الدولار الأمريكي إلى الليرة التركية</h4>
              <div className="two"><label>المبلغ المرسل بالدولار<input type="number" min="0.01" step="0.01" value={walletRateUsdFrom} onChange={e => setWalletRateUsdFrom(e.target.value)} required /></label><label>المبلغ المضاف بالليرة التركية<input type="number" min="0.01" step="0.01" value={walletRateUsdTo} onChange={e => setWalletRateUsdTo(e.target.value)} required /></label></div>
              <p className="muted">معاينة التحويل: {walletRateUsdFrom || "0"} USD = {walletRateUsdTo || "0"} TRY</p>
@@ -2525,7 +2526,7 @@ export default function App() {
              <button disabled={busy}>حفظ سعر صرف المحافظ</button>
            </form>
          </section>
-       </> : profile?.role === "admin" && adminTab === "announcements" ? <>
+       </> : isStoreOwnerAdmin && adminTab === "announcements" ? <>
         <h3>رسائل مباشرة</h3>
         <section className="page-card">
           {announcementMode === "choose" ? <div className="service-actions">
@@ -2544,7 +2545,7 @@ export default function App() {
             </form>
           </>}
         </section>
-      </> : profile?.role === "admin" && adminTab === "orders" ? <>
+      </> : isStoreOwnerAdmin && adminTab === "orders" ? <>
         <h3>الطلبات</h3>
         <section className="manual-order-check-panel" aria-label="الفحص اليدوي لطلبات المورد">
           <div className="manual-order-check-copy">
@@ -2563,10 +2564,10 @@ export default function App() {
         <div className="admin-orders-total"><strong>إجمالي المعروض: {(["TRY","USD","SYP"] as const).filter(currency=>adminOrdersFiltered.some(o=>o.currency===currency)).map(currency=>money(adminOrdersFiltered.filter(o=>o.currency===currency).reduce((sum,o)=>sum+Number(o.amount||0),0),currency)).join(" · ") || "0"}</strong><button type="button" onClick={exportOrdersCsv} disabled={!adminOrdersFiltered.length}>تصدير Excel</button></div>
         <p className="muted admin-orders-count">عرض {adminOrdersFiltered.length} من أصل {orders.length} طلب · الأوقات بتوقيت إسطنبول</p>
         {adminOrdersFiltered.length ? adminOrdersFiltered.map(o => <article className="order-row admin-order-card" key={o.id}><div className="admin-order-main"><div className="admin-order-title"><b>رقم عملية الشحن {o.supplierOrderId || o.displayId || o.id}</b><span className={"admin-order-status status-"+o.status}>{statusName[o.status] ?? o.status}</span></div><p className="muted">{o.serviceName}</p>{o.supplierProductId && <p className="muted">معرّف المنتج لدى المورد: {o.supplierProductId}</p>}<p className="muted">التاريخ والوقت: <b>{orderDateTime(o.createdAt)}</b></p><p className="muted">العميل: {o.customerName || o.customerEmail || o.userId}</p><p className="muted">البريد: {o.customerEmail || "غير متوفر"}</p><p className="muted">البيان: {o.target}</p><p className="muted">الكمية: {o.quantity ?? 1} × {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.unitPriceExact ? formatExactMoney(o.unitPriceExact,o.currency) : unitMoney(o.unitPrice ?? o.amount,o.currency)) : money(o.unitPrice ?? o.amount,o.currency))}</p>{Number(o.serviceFee ?? 0)>0&&<p className="muted">رسوم الخدمة: {money(Number(o.serviceFee),o.currency)}</p>}<p className="muted admin-order-amount">الإجمالي: {(o.executionChannel === YAAHLAN_PHONE_PROVIDER ? (o.amountExact ? formatExactMoney(o.amountExact,o.currency) : unitMoney(o.amount,o.currency)) : money(o.amount,o.currency))}</p>{o.serviceCurrency && o.serviceCurrency !== o.currency && <p className="muted">سعر الخدمة الأصلي: {money(Number(o.serviceAmount || 0),o.serviceCurrency)} · معامل التحويل: {Number(o.exchangeRate || 0).toLocaleString("ar-u-nu-latn",{maximumFractionDigits:6})}</p>}<p className="muted">نوع التنفيذ: {o.executionChannel === YAAHLAN_PHONE_PROVIDER ? "أتمتة الهاتف المباشرة" : o.fulfillment==="api"?"شراء مباشر عبر API":"يدوي"}</p>{o.executionChannel === YAAHLAN_PHONE_PROVIDER && <p className="muted">حالة الهاتف: {phoneExecutionStatusName[["completed", "rejected"].includes(o.status) ? o.status : o.phoneExecutionStatus || "queued"] || "قيد المتابعة"}{o.phoneExecutionDetail ? " · " + o.phoneExecutionDetail : ""}</p>}{o.fulfillment==="api" && o.supplierOrderId && <p className="muted">رقم عملية المورد: <b>{o.supplierOrderId}</b></p>}{o.fulfillment==="api" && <p className="muted">حالة المورد: {o.supplierStatus==="accept"?"اكتمل الشحن":o.supplierStatus==="reject"?"رفض":o.supplierStatus==="wait"?"انتظار":o.supplierStatus==="dispatching"?"جارٍ الإرسال":"قيد التحقق"}</p>}</div>{o.status === "processing" && o.executionChannel === YAAHLAN_PHONE_PROVIDER && o.phoneExecutionStatus === "executing" ? <span className="muted">الهاتف ينفذ التحويل حالياً؛ لا تغيّر الحالة أثناء التنفيذ.</span> : o.status === "processing" ? <select aria-label={"تغيير حالة الطلب "+(o.displayId||o.id)} value={o.status} onChange={e=>changeStatus(o,e.target.value)}><option value="processing">قيد التنفيذ</option>{o.executionChannel !== YAAHLAN_PHONE_PROVIDER && <option value="completed">مكتمل</option>}<option value="rejected">مرفوض</option></select> : <span className="muted" aria-label="حالة نهائية غير قابلة للتعديل">{statusName[o.status] ?? o.status} · نهائي</span>}</article>) : <p className="muted">لا توجد طلبات تطابق البحث والفلاتر المحددة.</p>}
-      </> : profile?.role === "admin" && adminTab === "deposits" ? <>
+      </> : isStoreOwnerAdmin && adminTab === "deposits" ? <>
         <h3>طلبات إيداع الرصيد</h3>
         {depositRequests.length ? depositRequests.map(r => <div className="order-row" key={r.id}><div><b>رقم الإيداع: {r.displayId || r.id}</b><p className="muted">{walletUsers.find(u => u.uid === r.userId)?.email || r.userId}</p><p className="muted">المبلغ: {money(r.amount,r.currency)} · الطريقة: {r.method}</p>{r.receiptImageDataUrl && <a className="deposit-receipt-link" href={r.receiptImageDataUrl} target="_blank" rel="noreferrer"><img className="deposit-receipt-thumbnail" src={r.receiptImageDataUrl} alt="Transfer receipt" />{String.fromCharCode(0x0639,0x0631,0x0636,0x0020,0x0635,0x0648,0x0631,0x0629,0x0020,0x0627,0x0644,0x0625,0x0634,0x0639,0x0627,0x0631)}</a>}<p className="muted">المرجع: {r.reference || "لم يضف مرجعاً"} · الحالة: {r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "مقبول" : "مرفوض"}</p></div>{r.status === "pending" && <div className="service-actions"><button className="small" disabled={busy} onClick={() => reviewDeposit(r,"approved")}>اعتماد وإضافة الرصيد</button><button className="secondary small danger-button" disabled={busy} onClick={() => reviewDeposit(r,"rejected")}>رفض</button></div>}</div>) : <p className="muted">لا توجد طلبات إيداع.</p>}
-      </> : profile?.role === "admin" && adminTab === "users" ? <>
+      </> : isStoreOwnerAdmin && adminTab === "users" ? <>
         <h3>إدارة المستخدمين</h3>
         <p className="muted">عرض حسابات المسجلين في المنصة والانتقال مباشرة إلى إدارة محفظة كل مستخدم.</p>
         <label>بحث بالبريد الإلكتروني أو الاسم أو رقم الحساب<input value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="اكتب للبحث..." /></label>
@@ -2576,7 +2577,7 @@ export default function App() {
           <div className="service-actions pricing-mode-actions"><button type="button" className={pricingMode === "general" ? "" : "secondary"} aria-pressed={pricingMode === "general"} onClick={() => setPricingMode("general")}>نسبة ربح عامة %</button><button type="button" className={pricingMode === "app" ? "" : "secondary"} aria-pressed={pricingMode === "app"} onClick={() => setPricingMode("app")}>نسبة ربح لكل تطبيق %</button></div>
           {pricingMode === "general" ? <form onSubmit={saveUserGeneralMarkup}><p className="muted">تُضاف هذه النسبة إلى السعر الأساسي لجميع تطبيقات وخدمات المستخدم، ما لم تحدد نسبة خاصة لتطبيق معين.</p><label>نسبة الربح العامة %<input type="number" min="0" max="1000" step="0.000000000001" value={pricingGeneralPercent} onChange={e => setPricingGeneralPercent(e.target.value)} placeholder="مثال: 20" required /></label><p className="muted">النسبة المحفوظة حالياً: {walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent !== undefined ? Number(walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent) + "%" : "لم يتم تحديد نسبة عامة"}</p><button disabled={busy}>حفظ النسبة العامة</button></form> : <form onSubmit={saveUserAppMarkup}><p className="muted">حدد التطبيق ثم نسبة الربح. تُطبّق على جميع خدمات هذا التطبيق، وتكون لها الأولوية على النسبة العامة.</p><label>التطبيق<select value={pricingAppName} onChange={e => { setPricingAppName(e.target.value); const group = customerSearchAppGroups.find(item => item.appName === e.target.value); const u = walletUsers.find(item => item.uid === selectedPricingUser); const values = group?.services.map(service => u?.customServiceMarkupPercents?.[service.id]).filter(value => value !== undefined) ?? []; setPricingAppPercent(values.length && values.every(value => value === values[0]) ? String(values[0]) : ""); }} required><option value="">اختر التطبيق</option>{customerSearchAppGroups.map(group => <option key={group.appName} value={group.appName}>{group.appName} ({group.services.length} خدمة)</option>)}</select></label><label>نسبة ربح التطبيق %<input type="number" min="0" max="1000" step="0.000000000001" value={pricingAppPercent} onChange={e => setPricingAppPercent(e.target.value)} placeholder="مثال: 30" required /></label><div className="service-actions"><button disabled={busy || !pricingAppName}>حفظ نسبة التطبيق</button><button type="button" className="secondary" disabled={busy || !pricingAppName} onClick={resetUserAppMarkup}>إلغاء نسبة التطبيق</button></div></form>}
         </section>}
-        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + (u.accountNumber || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button type="button" className="secondary small" aria-expanded={selectedPricingUser === u.uid} onClick={() => { setSelectedPricingUser(u.uid); setPricingMode("general"); setPricingGeneralPercent(u.customMarkupPercent !== undefined ? String(u.customMarkupPercent) : ""); setPricingAppName(customerSearchAppGroups[0]?.appName || ""); setPricingAppPercent(""); }}>تحديد نسب الربح</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}      </> : profile?.role === "admin" && adminTab === "wallets" ? <>
+        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + (u.accountNumber || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button type="button" className="secondary small" aria-expanded={selectedPricingUser === u.uid} onClick={() => { setSelectedPricingUser(u.uid); setPricingMode("general"); setPricingGeneralPercent(u.customMarkupPercent !== undefined ? String(u.customMarkupPercent) : ""); setPricingAppName(customerSearchAppGroups[0]?.appName || ""); setPricingAppPercent(""); }}>تحديد نسب الربح</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}      </> : isStoreOwnerAdmin && adminTab === "wallets" ? <>
         <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته (مسبقة أو آجلة)، وتعيين الحد الائتماني أو إضافة رصيد مباشر.</p>
         <form onSubmit={saveWalletSettings}>
           <label>اختر المستخدم<select value={walletTarget} onChange={e => setWalletTarget(e.target.value)} required><option value="">اختر حساباً</option><option value={user?.uid || ""}>محفظة حساب الإدارة الحالية</option>{walletUsers.filter(u => u.uid !== user?.uid).map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
@@ -2684,7 +2685,7 @@ export default function App() {
           </section>}
       </>}
     </section>}
-    {user && (profile?.role !== "admin" || isAdminStorefront) && <nav className="bottom-nav"><button className={customerPage==="home"?"selected":""} type="button" onClick={() => {setCustomerPage("home");setActiveCategory("");setSelectedSearchApp("");setOrderModalOpen(false);setSelected("");}}>⌂<small>الرئيسية</small></button><button className={customerPage==="orders"?"selected":""} type="button" onClick={() => setCustomerPage("orders")}>🛒<small>طلباتي</small></button><button className={customerPage==="wallet"?"selected":""} type="button" onClick={() => setCustomerPage("wallet")}>▣<small>محفظتي</small></button><button className={customerPage==="account"?"selected":""} type="button" onClick={() => setCustomerPage("account")}>♙<small>حسابي</small></button></nav>}
+    {user && (!isStoreOwnerAdmin || isAdminStorefront) && <nav className="bottom-nav"><button className={customerPage==="home"?"selected":""} type="button" onClick={() => {setCustomerPage("home");setActiveCategory("");setSelectedSearchApp("");setOrderModalOpen(false);setSelected("");}}>⌂<small>الرئيسية</small></button><button className={customerPage==="orders"?"selected":""} type="button" onClick={() => setCustomerPage("orders")}>🛒<small>طلباتي</small></button><button className={customerPage==="wallet"?"selected":""} type="button" onClick={() => setCustomerPage("wallet")}>▣<small>محفظتي</small></button><button className={customerPage==="account"?"selected":""} type="button" onClick={() => setCustomerPage("account")}>♙<small>حسابي</small></button></nav>}
     <footer>© İbnalarabstore · منصة الشحن والخدمات الرقمية · <a href="/faq">الأسئلة الشائعة</a> · <a href="/terms">شروط الاستخدام</a> · <a href="/privacy-policy">سياسة الخصوصية</a> · <a href="https://wa.me/905366303897" target="_blank" rel="noreferrer">تواصل معنا</a></footer>
   </main>;
 }

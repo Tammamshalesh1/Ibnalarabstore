@@ -212,27 +212,27 @@ jobs:
             token_body="$(printf '%s' "$token_response" | sed '$d')"
             if [ "$token_http_status" != "200" ]; then
               oauth_error="$(printf '%s' "$token_body" | python3 -c '
-import json, sys
-try:
-    parsed = json.load(sys.stdin)
-    code = parsed.get("error") if isinstance(parsed.get("error"), str) else "unknown_oauth_error"
-    detail = parsed.get("error_description") if isinstance(parsed.get("error_description"), str) else parsed.get("error_summary", "")
-    print((code + (": " + detail if detail else ""))[:240])
-except Exception:
-    print("Dropbox returned a non-JSON error response")
-' | tr '\n\r' '  ' | cut -c1-240)"
+            import json, sys
+            try:
+                parsed = json.load(sys.stdin)
+                code = parsed.get("error") if isinstance(parsed.get("error"), str) else "unknown_oauth_error"
+                detail = parsed.get("error_description") if isinstance(parsed.get("error_description"), str) else parsed.get("error_summary", "")
+                print((code + (": " + detail if detail else ""))[:240])
+            except Exception:
+                print("Dropbox returned a non-JSON error response")
+            ' | tr '\n\r' '  ' | cut -c1-240)"
               unset token_response token_body
               echo "Dropbox OAuth token refresh failed (HTTP ${token_http_status}): ${oauth_error}" >&2
               exit 1
             fi
             DROPBOX_ACCESS_TOKEN="$(printf '%s' "$token_body" | python3 -c '
-import json, sys
-parsed = json.load(sys.stdin)
-token = parsed.get("access_token")
-if not isinstance(token, str) or not token:
-    raise SystemExit("Dropbox OAuth response did not contain an access token")
-sys.stdout.write(token)
-')"
+            import json, sys
+            parsed = json.load(sys.stdin)
+            token = parsed.get("access_token")
+            if not isinstance(token, str) or not token:
+                raise SystemExit("Dropbox OAuth response did not contain an access token")
+            sys.stdout.write(token)
+            ')"
             unset token_response token_body token_http_status
             : "${DROPBOX_ACCESS_TOKEN:?Dropbox token refresh returned no access token}"
             echo "Dropbox access token refreshed successfully."

@@ -5,7 +5,7 @@ This is a separate Node.js service. It is not part of the production store backe
 ## Implemented authentication architecture
 
 - Google is the only upstream identity provider, through Better Auth's Google OpenID Connect Authorization Code flow.
-- The owner is admitted only when the verified Google profile's immutable `sub` exactly matches `GOOGLE_ALLOWED_SUB`. Email is not used as the owner key; email/password login is disabled.
+- Only the exact Google email in `GOOGLE_ALLOWED_EMAIL` is admitted, and only when Google's verified profile marks `email_verified` as true. Email/password login is disabled.
 - Better Auth's `@better-auth/mcp` plugin is the OAuth 2.1 authorization server. It provides authorization-code + PKCE, token issuance and refresh, authorization-server discovery, and RFC 9728 protected-resource metadata.
 - `@better-auth/cimd` supplies MCP Client ID Metadata Document discovery. Dynamic Client Registration is not enabled.
 - MCP access tokens are audience-bound to the exact `MCP_RESOURCE_URL`, expire after 10 minutes, and require the `phone:control` scope. Refresh-token reuse is disabled.
@@ -29,7 +29,7 @@ Set these values only in the dedicated relay host's secret manager. Never commit
 | `BETTER_AUTH_SECRET` | Random Better Auth signing secret, at least 32 characters |
 | `GOOGLE_CLIENT_ID` | Google OAuth Web client ID |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth Web client secret |
-| `GOOGLE_ALLOWED_SUB` | Exact immutable Google OIDC `sub` for the owner |
+| `GOOGLE_ALLOWED_EMAIL` | Exact verified Google email allowed to sign in |
 | `YAH_PHONE_FIREBASE_PROJECT_ID` | ID of the new, separate bridge Firebase project |
 | `YAH_PHONE_FIREBASE_CLIENT_EMAIL` | Service-account email from that separate project |
 | `YAH_PHONE_FIREBASE_PRIVATE_KEY` | Service-account private key; preserve escaped newlines |

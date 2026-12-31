@@ -2,7 +2,7 @@
 
 const crypto = require("crypto");
 const { createAccessToken, verifyAccessToken, hashRefreshToken, createOpaqueToken, safeEqualString } = require("./yaahlan-phone-auth.cjs");
-const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isInvalidYaahlanUserIdMessage, isYaahlanUserNotFoundMessage } = require("./yaahlan-direct-service.cjs");
+const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isYaahlanUserNotFoundMessage } = require("./yaahlan-direct-service.cjs");
 
 function createYaahlanPhoneOrderHandler(deps) {
   const { db, admin, pricingCorePromise, decimalMathPromise, planWalletReservation, convertWalletCurrencyAmount, sendEventNotification, escapeHtml } = deps;
@@ -943,9 +943,9 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         const escape = value => String(value ?? "").replace(/[&<>"']/g, character => ({
           "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
         })[character]);
-        const message = "✅ <b>اكتمل شحن ياأهلان</b>\\nرقم الطلب: <b>" +
+        const message = "✅ <b>اكتمل شحن ياأهلان</b>\nرقم الطلب: <b>" +
           escape(applied.displayId || orderId) +
-          "</b>\\nالرصيد المتبقي في حساب الوكيل: <b>" + escape(remaining) + "</b>";
+          "</b>\nالرصيد المتبقي في حساب الوكيل: <b>" + escape(remaining) + "</b>";
         try {
           const sent = typeof sendEventNotification === "function"
             ? await sendEventNotification("yaahlan-phone-balance-" + orderId, message)

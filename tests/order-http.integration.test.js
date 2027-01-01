@@ -397,6 +397,29 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520.99111168,
       "Wallet reservation must match the exact decimal-quantity preview.");
 
+    const unsupportedAmountRequestId = randomUUID();
+    const unsupportedAmount = await postOrder(customer, {
+      requestId: unsupportedAmountRequestId,
+      serviceId: serviceIds.decimalAmount,
+      quantity: 1.93,
+      target: "SYRIATEL-TEST-INVALID"
+    });
+    assert.equal(unsupportedAmount.status, 400,
+      "Decimal amounts not listed by the supplier must still be rejected.");
+    assert.equal((await testDb.collection("orders").doc(unsupportedAmountRequestId).get()).exists, false);
+
+    const fractionalPackageRequestId = randomUUID();
+    const fractionalPackage = await postOrder(customer, {
+      requestId: fractionalPackageRequestId,
+      serviceId: serviceIds.main,
+      quantity: 1.92,
+      target: "EMULATOR-PLAYER-FRACTIONAL"
+    });
+    assert.equal(fractionalPackage.status, 400,
+      "Ordinary package products must remain integer-only.");
+    assert.equal((await testDb.collection("orders").doc(fractionalPackageRequestId).get()).exists, false);
+
+
 
     const eightPercentCustomer = await createAuthToken();
     await seedCustomer(eightPercentCustomer, 1000);

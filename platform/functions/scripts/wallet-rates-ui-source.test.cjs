@@ -34,6 +34,8 @@ contains(app, 'disabled={u.uid === STORE_OWNER_ADMIN_UID || deleteAccountsBusy}'
 contains(app, "orderBy(documentId())", "stable paginated user listing");
 contains(app, "startAfter(walletUsersCursor)", "load all user accounts in pages");
 contains(app, "walletUsersHasMore", "pagination continues until every account is available");
+contains(app, "عرض إجمالي الأرصدة المتاحة", "visible available wallet totals action");
+contains(app, "حذف الحسابات (", "visible multi-account deletion action");
 contains(firebase, 'getFunctions(app, "europe-west3")', "regional Firebase Functions client");
 contains(firebase, "export const functions", "Firebase Functions client export");
 contains(server, "verifyIdToken(match[1])", "server verifies Firebase ID token");

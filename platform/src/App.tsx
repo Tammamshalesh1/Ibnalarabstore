@@ -2142,7 +2142,7 @@ export default function App() {
       return;
     }
     const confirmed = window.confirm(
-      "تأكيد حذف " + targets.length + " حساب نهائياً من Firebase Authentication؟\\n\\n" +
+      "تأكيد حذف " + targets.length + " حساب نهائياً من Firebase Authentication؟\n\n" +
       "سيُحذف ملف الحساب وبياناته الفرعية. ستُحفظ المحفظة كسجل مؤرشف، وتبقى الطلبات والحركات المالية مرتبطة بمعرّف الحساب للتدقيق، وتُرفض طلبات الإيداع المعلقة. لا يمكن التراجع عن حذف تسجيل الدخول."
     );
     if (!confirmed) return;

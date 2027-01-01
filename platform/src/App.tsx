@@ -2033,7 +2033,7 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function addWalletBalance(  async function addWalletBalance(e: React.FormEvent) {
+  async function addWalletBalance(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(walletAddAmount);
     if (!walletTarget || walletTarget === STORE_OWNER_ADMIN_UID ||
@@ -2083,7 +2083,7 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function loadMoreAdminUsers()  async function loadMoreAdminUsers() {
+  async function loadMoreAdminUsers() {
     if (!walletUsersCursor || !walletUsersHasMore || adminUsersLoadingMore) return;
     setAdminUsersLoadingMore(true);
     try {

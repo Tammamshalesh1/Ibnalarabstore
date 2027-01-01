@@ -139,6 +139,13 @@ async function run() {
   assert.equal(result.status, 200, "Owner funding failed: " + JSON.stringify(result.body));
   ownerWallet = (await db.collection("wallets").doc(STORE_OWNER_ADMIN_UID).get()).data();
   assert.equal(ownerWallet.balances.USD, 1250, "Owner funding must credit only the owner wallet");
+  result = await callFunction("ownerFundWallet", adminToken, {
+    amount: 250, currency: "USD", operationId: fundingOperation, note: "emulator funding"
+  });
+  assert.equal(result.status, 200, "Owner funding retry should return success");
+  assert.equal(result.body.result?.duplicate ?? result.body.duplicate, true, "Owner funding retry must be recognized");
+  ownerWallet = (await db.collection("wallets").doc(STORE_OWNER_ADMIN_UID).get()).data();
+  assert.equal(ownerWallet.balances.USD, 1250, "Owner funding retry must not credit twice");
   result = await callFunction("adminAddWalletBalance", otherAdminToken, {
     uid: usdUser.uid, amount: 10, currency: "TRY", operationId: prefix + "-unauthorized"
   });
@@ -163,6 +170,12 @@ async function run() {
   assert.equal(ledger.docs.find(d => d.data().type === "deposit").data().amount, 8190);
   assert.equal(ledger.docs.find(d => d.data().type === "owner_deposit_transfer").data().amount, -8190);
   assert.equal(ledger.docs.find(d => d.data().type === "deposit").data().sourceCurrency, "USD");
+  const approvedUsdRequestId = requestId;
+  result = await callFunction("adminReviewDeposit", adminToken, { requestId: approvedUsdRequestId, decision: "approved" });
+  assert.equal(result.status, 200, "Retrying an approved deposit should return idempotent success");
+  assert.equal(result.body.result?.duplicate ?? result.body.duplicate, true, "Approved deposit retry must be recognized");
+  ownerWallet = (await db.collection("wallets").doc(STORE_OWNER_ADMIN_UID).get()).data();
+  assert.equal(ownerWallet.balances.TRY, 91310, "Approved deposit retry must not debit owner twice");
   assert.equal((await db.collection("users").doc(usdUser.uid).collection("notifications").get()).size, 1);
 
   requestId = await addDeposit(sypUser.uid, 30000, "SYP");

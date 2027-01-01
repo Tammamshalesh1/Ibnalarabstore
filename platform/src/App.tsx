@@ -1244,9 +1244,10 @@ export default function App() {
       setWalletUsersCursor(null);
       setWalletUsersHasMore(false);
       cleanups.push(onSnapshot(query(collection(db, "users"), orderBy(documentId()), limit(100)), snap => {
+        const previousFirstPageIds = walletUsersFirstPageIdsRef.current;
         const pageIds = new Set(snap.docs.map(item => item.id));
         setWalletUsers(previous => {
-          const retained = previous.filter(item => !walletUsersFirstPageIdsRef.current.has(item.uid) || pageIds.has(item.uid));
+          const retained = previous.filter(item => !previousFirstPageIds.has(item.uid) || pageIds.has(item.uid));
           const merged = new Map(retained.map(item => [item.uid, item]));
           snap.docs.forEach(item => merged.set(item.id, { ...item.data(), uid: item.id } as Profile));
           return Array.from(merged.values());

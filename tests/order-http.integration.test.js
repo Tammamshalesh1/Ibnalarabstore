@@ -377,7 +377,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     const amountCatalog = await amountCatalogResponse.json();
     const publicAmountService = amountCatalog.data.find(item => item.id === serviceIds.decimalAmount);
     assert.ok(publicAmountService, "decimal amount service must be present in the public catalog");
-    assert.equal(publicAmountService.supplierProductType, "amount");
+    assert.equal(publicAmountService.supplierProductType, "specificpackage");
     assert.deepEqual(publicAmountService.supplierQtyValues, [1.92, 2.88, 500]);
     const decimalAmountRequestId = randomUUID();
     const decimalAmountResponse = await postOrder(customer, {

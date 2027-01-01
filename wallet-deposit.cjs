@@ -6,14 +6,6 @@ const DEFAULT_WALLET_DEPOSIT_RATES = Object.freeze({
   targetCurrency: "TRY"
 });
 
-class WalletDepositError extends Error {
-  constructor(message, statusCode = 400) {
-    super(message);
-    this.name = "WalletDepositError";
-    this.statusCode = statusCode;
-  }
-}
-
 function normalizeWalletDepositRates(data = {}) {
   return {
     usdFrom: Number(data.usdFrom ?? DEFAULT_WALLET_DEPOSIT_RATES.usdFrom),

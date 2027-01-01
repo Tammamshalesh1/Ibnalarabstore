@@ -701,6 +701,9 @@ export default function App() {
   const [pricingAppPercent, setPricingAppPercent] = useState("");
   const [walletAddAmount, setWalletAddAmount] = useState("");
   const [walletAddCurrency, setWalletAddCurrency] = useState("TRY");
+  const [ownerFundingAmount, setOwnerFundingAmount] = useState("");
+  const [ownerFundingCurrency, setOwnerFundingCurrency] = useState("TRY");
+  const [ownerFundingNote, setOwnerFundingNote] = useState("");
   const [customerPage, setCustomerPage] = useState<"home" | "orders" | "wallet" | "deposit" | "account" | "about" | "favorites">("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
@@ -2011,88 +2014,76 @@ export default function App() {
   }
 
   async function reviewDeposit(r: DepositRequest, decision: "approved" | "rejected") {
-    if (!window.confirm(decision === "approved" ? "اعتماد الإيداع وإضافة المبلغ إلى المحفظة؟" : "هل تريد رفض طلب الإيداع؟")) return;
+    if (!window.confirm(decision === "approved"
+      ? "اعتماد الإيداع وخصم القيمة المحوّلة من محفظة المالك المركزية؟"
+      : "هل تريد رفض طلب الإيداع؟")) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const idToken = await user!.getIdToken();
-      const response = await fetch("https://ibnalarabstore-telegram.onrender.com/api/admin/deposits/review", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + idToken }, body: JSON.stringify({ requestId: r.id, decision }) });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.ok) throw new Error(result.error || "تعذرت مراجعة طلب الإيداع.");
+      const callable = httpsCallable(functions, "adminReviewDeposit");
+      await callable({ requestId: r.id, decision });
       try {
         await sendNotificationEvent(user!, "deposit-status", { requestId: r.id });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار حالة الإيداع إلى المتصفح:", notificationError);
       }
-      setNotice(decision === "approved" ? "تم اعتماد الإيداع وتحديث رصيد المستخدم." : "تم رفض طلب الإيداع.");
+      setNotice(decision === "approved"
+        ? "تم اعتماد الإيداع وخصم المبلغ المحوّل من محفظة المالك وتحديث محفظة المستخدم."
+        : "تم رفض طلب الإيداع دون إجراء أي خصم مالي.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت مراجعة طلب الإيداع"); }
     finally { setBusy(false); }
   }
 
-    async function addWalletBalance(e: React.FormEvent) {
+  async function addWalletBalance(  async function addWalletBalance(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(walletAddAmount);
-    if (!walletTarget || !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
-      setError("اختر مستخدماً وأدخل مبلغاً صحيحاً أكبر من الصفر."); return;
+    if (!walletTarget || walletTarget === STORE_OWNER_ADMIN_UID ||
+        !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+      setError("اختر حساب عميل وأدخل مبلغاً صحيحاً أكبر من الصفر. تمويل المالك له عملية مستقلة."); return;
     }
     setBusy(true); setError(""); setNotice("");
     try {
-      const ledgerRef = doc(collection(db, "walletTransactions"));
-      await runTransaction(db, async tx => {
-        const userRef = doc(db, "users", walletTarget);
-        const walletRef = doc(db, "wallets", walletTarget);
-        const statsRef = doc(db, "publicStats", "daily");
-        const [userSnap, walletSnap, statsSnap] = await Promise.all([
-          tx.get(userRef), tx.get(walletRef), tx.get(statsRef)
-        ]);
-        if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
-        const wallet = walletSnap.exists() ? walletSnap.data() : {};
-        const balances = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-        const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-        const balanceBefore = Number(balances[walletAddCurrency] || 0);
-        const debtBefore = Number(debts[walletAddCurrency] || 0);
-        let appliedToDebt = 0;
-        if ((wallet.walletType || "prepaid") === "postpaid") {
-          const due = Number(debts[walletAddCurrency] || 0);
-          appliedToDebt = Math.min(due, amount);
-          debts[walletAddCurrency] = due - appliedToDebt;
-        }
-        balances[walletAddCurrency] = Number(balances[walletAddCurrency] || 0) + amount - appliedToDebt;
-        tx.set(walletRef, { walletType: wallet.walletType || "prepaid", creditLimit: Number(wallet.creditLimit || 0), creditLimitCurrency: wallet.creditLimitCurrency || "TRY", balances, debts, updatedAt: serverTimestamp() }, { merge: true });
-        tx.set(ledgerRef, { userId: walletTarget, type: "admin_credit", amount, currency: walletAddCurrency, amountAppliedToDebt: appliedToDebt, description: appliedToDebt > 0 ? "قيد من الإدارة؛ سداد دين " + appliedToDebt + " " + walletAddCurrency + " وإضافة المتبقي للرصيد" : "إضافة رصيد من الإدارة", balanceBefore, balanceAfter: Number(balances[walletAddCurrency] || 0), debtBefore, debtAfter: Number(debts[walletAddCurrency] || 0), createdAt: serverTimestamp(), createdBy: user!.uid });
-
-        const usdFrom = Number(walletDepositRates.usdFrom);
-        const usdToTry = Number(walletDepositRates.usdToTry);
-        const sypFrom = Number(walletDepositRates.sypFrom);
-        const sypToTry = Number(walletDepositRates.sypToTry);
-        const amountTry = walletAddCurrency === "TRY" ? amount
-          : walletAddCurrency === "USD" && usdFrom > 0 && usdToTry > 0 ? amount * usdToTry / usdFrom
-          : walletAddCurrency === "SYP" && sypFrom > 0 && sypToTry > 0 ? amount * sypToTry / sypFrom
-          : NaN;
-        if (!Number.isFinite(amountTry) || amountTry <= 0) throw new Error("تعذر تحويل مبلغ إضافة الإدارة إلى الليرة التركية لتسجيل إحصائية اليوم.");
-        const previousStats = statsSnap.exists() ? statsSnap.data() : {};
-        const sameDay = previousStats.dateKey === istanbulDayKey();
-        tx.set(statsRef, {
-          dateKey: istanbulDayKey(),
-          deposits: (sameDay ? Number(previousStats.deposits || 0) : 0) + 1,
-          depositAmountTry: (sameDay ? Number(previousStats.depositAmountTry || 0) : 0) + Math.round((amountTry + Number.EPSILON) * 100) / 100,
-          shipments: sameDay ? Number(previousStats.shipments || 0) : 0,
-          shipmentAmounts: sameDay
-            ? { TRY: Number(previousStats.shipmentAmounts?.TRY || 0), USD: Number(previousStats.shipmentAmounts?.USD || 0), SYP: Number(previousStats.shipmentAmounts?.SYP || 0) }
-            : { TRY: 0, USD: 0, SYP: 0 }
-        }, { merge: true });
-      });
+      const operationId = doc(collection(db, "walletTransactions")).id;
+      const callable = httpsCallable(functions, "adminAddWalletBalance");
+      const response = await callable({ uid: walletTarget, amount, currency: walletAddCurrency, operationId });
+      const result = response.data as { duplicate?: boolean; amountAppliedToDebt?: number };
       try {
-        await sendNotificationEvent(user!, "admin-credit", { transactionId: ledgerRef.id });
+        await sendNotificationEvent(user!, "admin-credit", { transferId: operationId });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار إضافة رصيد المحفظة إلى تيليجرام:", notificationError);
       }
       setWalletAddAmount("");
-      setNotice("تمت إضافة الرصيد. إذا كانت المحفظة آجلة فسيُسدد الدين أولاً ثم يضاف المتبقي كرصيد متاح.");
+      setNotice(result.duplicate
+        ? "هذا التحويل مسجل مسبقاً ولم يُخصم مرة أخرى."
+        : "تم خصم المبلغ من محفظة المالك وإضافته للعميل، مع تسوية الدين أولاً إن وجد.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذرت إضافة الرصيد"); }
     finally { setBusy(false); }
   }
 
-  async function loadMoreAdminUsers() {
+  async function fundOwnerWallet(e: React.FormEvent) {
+    e.preventDefault();
+    const amount = Number(ownerFundingAmount);
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID ||
+        !Number.isFinite(amount) || amount <= 0 || amount > 100000000) {
+      setError("تمويل المحفظة المركزية متاح للمالك فقط، ويجب إدخال مبلغ صحيح أكبر من الصفر."); return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const operationId = doc(collection(db, "walletTransactions")).id;
+      const callable = httpsCallable(functions, "ownerFundWallet");
+      const response = await callable({
+        amount, currency: ownerFundingCurrency, operationId, note: ownerFundingNote.trim()
+      });
+      const result = response.data as { duplicate?: boolean };
+      setOwnerFundingAmount("");
+      setOwnerFundingNote("");
+      setNotice(result.duplicate
+        ? "عملية التمويل مسجلة مسبقاً ولم يُضف المبلغ مرة ثانية."
+        : "تم تسجيل التمويل وإضافته إلى محفظة المالك المركزية مع حفظ حركة التدقيق في Firebase.");
+    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تمويل محفظة المالك"); }
+    finally { setBusy(false); }
+  }
+
+  async function loadMoreAdminUsers()  async function loadMoreAdminUsers() {
     if (!walletUsersCursor || !walletUsersHasMore || adminUsersLoadingMore) return;
     setAdminUsersLoadingMore(true);
     try {
@@ -2710,11 +2701,21 @@ export default function App() {
           <button disabled={busy || !walletTarget}>حفظ إعدادات المحفظة</button>
         </form>
         <p className="notice">تغيير نوع المحفظة لا يضيف أموالاً. المحفظة المسبقة تعتمد على الرصيد المتاح، والآجلة تسمح بالشراء ضمن الحد الائتماني. عند إضافة رصيد لمحفظة آجلة يُسدد الدين أولاً.</p>
-        <h3>إضافة رصيد للمستخدم</h3>
-        <form onSubmit={addWalletBalance}>
-          <div className="two"><label>المبلغ<input type="number" min="0.01" max="100000000" step="0.01" value={walletAddAmount} onChange={e => setWalletAddAmount(e.target.value)} required /></label><label>العملة<select value={walletAddCurrency} onChange={e => setWalletAddCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
-          <button disabled={busy || !walletTarget}>إضافة الرصيد إلى المحفظة</button>
-        </form>
+        {walletTarget === STORE_OWNER_ADMIN_UID ? <>
+          <h3>تمويل محفظة المالك المركزية</h3>
+          <p className="muted">سجّل هنا التمويل الذي دخل فعلياً إلى حساب المالك. هذه العملية تزيد رصيد المالك فقط، ولا تنفّذ أي تحويل إلى عميل.</p>
+          <form onSubmit={fundOwnerWallet}>
+            <div className="two"><label>مبلغ التمويل<input type="number" min="0.01" max="100000000" step="0.01" value={ownerFundingAmount} onChange={e => setOwnerFundingAmount(e.target.value)} required /></label><label>العملة<select value={ownerFundingCurrency} onChange={e => setOwnerFundingCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
+            <label>مرجع أو ملاحظة التمويل<input value={ownerFundingNote} onChange={e => setOwnerFundingNote(e.target.value)} maxLength={300} placeholder="مرجع التحويل أو مصدر التمويل (اختياري)" /></label>
+            <button disabled={busy || !ownerFundingAmount}>تسجيل تمويل محفظة المالك</button>
+          </form>
+        </> : walletTarget ? <>
+          <h3>إضافة رصيد للعميل</h3>
+          <form onSubmit={addWalletBalance}>
+            <div className="two"><label>المبلغ<input type="number" min="0.01" max="100000000" step="0.01" value={walletAddAmount} onChange={e => setWalletAddAmount(e.target.value)} required /></label><label>العملة<select value={walletAddCurrency} onChange={e => setWalletAddCurrency(e.target.value)}><option>TRY</option><option>USD</option><option>SYP</option></select></label></div>
+            <button disabled={busy || !walletTarget}>خصم من محفظة المالك وإضافة الرصيد للعميل</button>
+          </form>
+        </> : null}
         {walletTarget && <section className="page-card wallet-card admin-wallet-ledger">
           <div className="wallet-heading"><div><span className="eyebrow">{walletTarget === user?.uid ? "محفظة الإدارة" : "محفظة العميل المحدد"}</span><h3>ملخص المحفظة</h3></div><span className="status">{adminWalletData.walletType === "postpaid" ? "آجلة الدفع" : "مسبقة الدفع"}</span></div>
           <div className="wallet-balances">{["TRY","USD","SYP"].map(c => <div className="wallet-balance" key={c}><small>الرصيد · {c}</small><strong>{unitMoney(Number(adminWalletData.balances?.[c] || 0),c)}</strong><small>محجوز: {unitMoney(Number(adminWalletData.reservedBalances?.[c] || 0),c)}</small><small>مدين: {unitMoney(Number(adminWalletData.debts?.[c] || 0),c)}</small></div>)}</div>

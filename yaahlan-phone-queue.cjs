@@ -276,18 +276,8 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
       .replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 80);
     const pair = makeDeviceTokenPair(deviceId);
     const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
-    const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
     try {
       await db.runTransaction(async tx => {
-        const controlSnap = await tx.get(controlRef);
-        const activeDeviceId = controlSnap.exists ? String(controlSnap.get("activeDeviceId") || "") : "";
-        if (activeDeviceId && activeDeviceId !== deviceId) {
-          throw new Error("يوجد هاتف وسيط آخر مفعّل؛ أوقف الجهاز السابق قبل ربط هاتف جديد.");
-        }
-        tx.set(controlRef, {
-          activeDeviceId: deviceId,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
         tx.set(deviceRef, {
           deviceId,
           deviceName,
@@ -359,10 +349,9 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     }
     const deviceId = req.phoneAgent.sub;
     const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
-    const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
     try {
       await db.runTransaction(async tx => {
-        const [deviceSnap, controlSnap] = await Promise.all([tx.get(deviceRef), tx.get(controlRef)]);
+        const deviceSnap = await tx.get(deviceRef);
         if (!deviceSnap.exists || deviceSnap.get("sessionId") !== req.phoneAgent.sid) {
           throw new Error("Device session has already changed.");
         }
@@ -372,9 +361,6 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
           revokedAt: admin.firestore.FieldValue.serverTimestamp(),
           updatedAt: admin.firestore.FieldValue.serverTimestamp()
         });
-        if (controlSnap.exists && controlSnap.get("activeDeviceId") === deviceId) {
-          tx.update(controlRef, { activeDeviceId: "", updatedAt: admin.firestore.FieldValue.serverTimestamp() });
-        }
       });
       return res.status(200).json({ ok: true, revoked: true });
     } catch (error) {
@@ -390,10 +376,9 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
         return res.status(400).json({ ok: false, error: "Invalid device ID." });
       }
       const deviceRef = db.collection("phoneAgentDevices").doc(deviceId);
-      const controlRef = db.collection("phoneAgentControl").doc("activeDevice");
       try {
         const revoked = await db.runTransaction(async tx => {
-          const [deviceSnap, controlSnap] = await Promise.all([tx.get(deviceRef), tx.get(controlRef)]);
+          const deviceSnap = await tx.get(deviceRef);
           if (!deviceSnap.exists) return false;
           tx.update(deviceRef, {
             active: false,
@@ -402,12 +387,6 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
             revokedBy: String(req.storeAdminUid || "store-admin"),
             updatedAt: admin.firestore.FieldValue.serverTimestamp()
           });
-          if (controlSnap.exists && controlSnap.get("activeDeviceId") === deviceId) {
-            tx.update(controlRef, {
-              activeDeviceId: "",
-              updatedAt: admin.firestore.FieldValue.serverTimestamp()
-            });
-          }
           return true;
         });
         if (!revoked) return res.status(404).json({ ok: false, error: "Phone-agent device was not found." });

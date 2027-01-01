@@ -1,3 +1,7 @@
+import java.io.FileInputStream
+import java.security.KeyStore
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -29,13 +33,13 @@ val verifyProductionReleaseSigning by tasks.registering {
         check(keystoreFile.isFile) {
             "Production keystore file is missing; refusing to create a release APK."
         }
-        val keyStore = java.security.KeyStore.getInstance("JKS")
-        java.io.FileInputStream(keystoreFile).use {
+        val keyStore = KeyStore.getInstance("JKS")
+        FileInputStream(keystoreFile).use {
             keyStore.load(it, productionStorePassword!!.toCharArray())
         }
         val certificate = keyStore.getCertificate(expectedProductionAlias)
             ?: error("Official production certificate alias is missing.")
-        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+        val fingerprint = MessageDigest.getInstance("SHA-256")
             .digest(certificate.encoded)
             .joinToString(":") { byte -> "%02X".format(byte) }
         check(fingerprint.equals(expectedProductionFingerprint, ignoreCase = true)) {

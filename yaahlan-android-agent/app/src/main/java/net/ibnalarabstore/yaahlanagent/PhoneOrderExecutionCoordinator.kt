@@ -209,7 +209,7 @@ object PhoneOrderExecutionCoordinator {
             return PhoneExecutionReport("completed",
                 if (result.optBoolean("balanceNotificationSent", true))
                     "تم تأكيد الشحن من سجل تفاصيل الماسات وإرسال الإثبات. وقت العملية: $historyTimestamp. رصيد التاجر المتبقي: $remaining."
-                else "تم تأكيد الشحن من سجل تفاصيل الماسات وحفظ الإثبات؛ تعذر إرسال إشعار الرصيد حتى الآن.")
+                else "تم تأكيد الشحن من سجل تفاصيل الماسات وحفظ الإثبات؛ تعذر تأكيد حالة إشعار الرصيد حتى الآن.")
         } catch (error: Exception) {
             val detail = (error.message ?: "حدث خطأ غير متوقع أثناء التنفيذ.").take(240)
             if (!started && claimToken != null) {

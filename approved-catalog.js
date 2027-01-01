@@ -75,7 +75,7 @@ function buildPrivateService(product) {
 const PUBLIC_FIELDS = [
   "name", "category", "storeCategory", "imageUrl", "catalogVisible", "packageQuantity", "price",
   "currency", "enabled", "allowCustomAmount", "minimumOrderAmount", "serviceFee",
-  "estimatedTime", "refundPolicy", "provider", "supplierParams", "supplierQtyValues",
+  "estimatedTime", "refundPolicy", "provider", "supplierProductType", "supplierParams", "supplierQtyValues",
   "supplierAvailable", "supplierUnavailable", "supplierOrderable", "pricePending", "supplierPriceReady"
 ];
 

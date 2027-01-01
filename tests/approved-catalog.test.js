@@ -107,7 +107,10 @@ test("enables approved amount products and preserves supplier amount bounds", ()
   assert.equal(item.privateService.supplierOrderable, true);
   assert.equal(item.privateService.supplierStatus, "available");
   assert.equal(item.publicService.enabled, true);
+  assert.equal(item.publicService.supplierProductType, "amount");
   assert.deepEqual(item.privateService.supplierQtyValues, { min: 1000, max: 500000, step: 1 });
+  assert.equal("supplierPrice" in item.publicService, false,
+    "Exposing the non-sensitive product type must not expose supplier cost.");
 });
 test("rejects amount products with invalid quantity bounds at catalog validation", () => {
   const payload = approvedPayload({ productType: "amount", qtyValues: { min: 0, max: 500000 } });

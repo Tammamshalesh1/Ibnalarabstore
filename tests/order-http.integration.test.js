@@ -22,7 +22,8 @@ const serviceIds = {
   eightPercent: stableServiceId("eight-percent-product"),
   precision: stableServiceId("precision-product"),
   underfunded: stableServiceId("underfunded-product"),
-  numericPlayer: stableServiceId("numeric-player-id-product")
+  numericPlayer: stableServiceId("numeric-player-id-product"),
+  decimalAmount: stableServiceId("decimal-amount-product")
 };
 
 const projectId = process.env.GCLOUD_PROJECT || "";
@@ -367,6 +368,81 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(appOverrideOrder.get("unitPrice"), 520, "The app-specific percentage must be calculated from supplier cost.");
     assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520);
     assert.equal((await testDb.collection("orders").get()).size, 2);
+
+    // Supplier "amount" denominations may be fractional. The public catalog
+    // must expose the non-sensitive product type so the storefront can preview
+    // the amount, and the server must calculate and reserve the exact same total.
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const amountCatalogResponse = await fetch(baseUrl + "/api/store/services");
+    const amountCatalog = await amountCatalogResponse.json();
+    const publicAmountService = amountCatalog.data.find(item => item.id === serviceIds.decimalAmount);
+    assert.ok(publicAmountService, "decimal amount service must be present in the public catalog");
+    assert.equal(publicAmountService.supplierProductType, "specificpackage");
+    assert.deepEqual(publicAmountService.supplierQtyValues, [1.92, 2.88, 500]);
+    const decimalAmountRequestId = randomUUID();
+    const decimalAmountResponse = await postOrder(customer, {
+      requestId: decimalAmountRequestId,
+      serviceId: serviceIds.decimalAmount,
+      quantity: 1.92,
+      target: "SYRIATEL-TEST-001"
+    });
+    const decimalAmountBody = await decimalAmountResponse.json();
+    assert.equal(decimalAmountResponse.status, 200,
+      "A valid decimal amount denomination must be accepted: " + JSON.stringify(decimalAmountBody) + "\\n" + serverOutput);
+    const decimalAmountOrder = await testDb.collection("orders").doc(decimalAmountRequestId).get();
+    assert.equal(decimalAmountOrder.get("quantity"), 1.92);
+    assert.equal(decimalAmountOrder.get("unitPriceExact"), "0.43017");
+    assert.equal(decimalAmountOrder.get("serviceAmountExact"), "0.8259264");
+    assert.equal(decimalAmountOrder.get("amountExact"), "0.8259264");
+    assert.equal(decimalAmountOrder.get("amount"), 0.8259264);
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520.8259264,
+      "Wallet reservation must match the exact decimal-quantity preview.");
+
+    // A 500-unit Syriatel denomination must show the payable total before
+    // checkout and reserve that same value on the server.
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const fiveHundredRequestId = randomUUID();
+    const fiveHundredResponse = await postOrder(customer, {
+      requestId: fiveHundredRequestId,
+      serviceId: serviceIds.decimalAmount,
+      quantity: 500,
+      target: "SYRIATEL-TEST-500"
+    });
+    const fiveHundredBody = await fiveHundredResponse.json();
+    assert.equal(fiveHundredResponse.status, 200,
+      "The 500-unit supplier denomination must be accepted: " + JSON.stringify(fiveHundredBody));
+    const fiveHundredOrder = await testDb.collection("orders").doc(fiveHundredRequestId).get();
+    assert.equal(fiveHundredOrder.get("unitPriceExact"), "0.43017");
+    assert.equal(fiveHundredOrder.get("serviceAmountExact"), "215.085");
+    assert.equal(fiveHundredOrder.get("amountExact"), "215.085");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1735.9109264,
+      "The 500-unit reservation must equal its exact pre-purchase total plus the earlier reservation.");
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const unsupportedAmountRequestId = randomUUID();
+    const unsupportedAmount = await postOrder(customer, {
+      requestId: unsupportedAmountRequestId,
+      serviceId: serviceIds.decimalAmount,
+      quantity: 1.93,
+      target: "SYRIATEL-TEST-INVALID"
+    });
+    assert.equal(unsupportedAmount.status, 400,
+      "Decimal amounts not listed by the supplier must still be rejected.");
+    assert.equal((await testDb.collection("orders").doc(unsupportedAmountRequestId).get()).exists, false);
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const fractionalPackageRequestId = randomUUID();
+    const fractionalPackage = await postOrder(customer, {
+      requestId: fractionalPackageRequestId,
+      serviceId: serviceIds.main,
+      quantity: 1.92,
+      target: "EMULATOR-PLAYER-FRACTIONAL"
+    });
+    assert.equal(fractionalPackage.status, 400,
+      "Ordinary package products must remain integer-only.");
+    assert.equal((await testDb.collection("orders").doc(fractionalPackageRequestId).get()).exists, false);
+
+
 
     const eightPercentCustomer = await createAuthToken();
     await seedCustomer(eightPercentCustomer, 1000);

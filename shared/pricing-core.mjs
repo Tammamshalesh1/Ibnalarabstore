@@ -137,12 +137,28 @@ export function calculateOrderPricing({
   }
   const packagePrice = decimalToNumberAtLeast(packagePriceExact);
   const orderQuantity = customAmount ? 1 : Number(quantity);
+  // Alayham "amount" products represent monetary top-up denominations and may
+  // legitimately expose decimal qtyValues (for example 1.92). All other
+  // supplier products, manual services, and quantity-tier services stay integer-only.
+  const supplierQtyValues = service.supplierQtyValues;
+  const hasFractionalSupplierOptions = Array.isArray(supplierQtyValues)
+    ? supplierQtyValues.some(value => Number.isFinite(Number(value)) && !Number.isInteger(Number(value)))
+    : !!supplierQtyValues && typeof supplierQtyValues === "object" && !Array.isArray(supplierQtyValues) &&
+      ["min", "max", "step"].some(key => supplierQtyValues[key] !== undefined &&
+        Number.isFinite(Number(supplierQtyValues[key])) && !Number.isInteger(Number(supplierQtyValues[key])));
+  const decimalSupplierAmount = service.provider === "alayhamcell" &&
+    hasFractionalSupplierOptions && !fixedQuantityRate && !quantityTiered;
   const minimumQuantity = fixedQuantityRate || quantityTiered ? Number(service.minQuantity ?? 1) : 1;
   const maximumQuantity = fixedQuantityRate || quantityTiered
     ? Number(service.maxQuantity ?? (quantityTiered ? 10_000_000 : 1_000_000_000))
     : 100_000_000;
-  if (!Number.isSafeInteger(orderQuantity) || !Number.isSafeInteger(minimumQuantity) ||
-      !Number.isSafeInteger(maximumQuantity) || minimumQuantity < 1 ||
+  const validQuantity = decimalSupplierAmount
+    ? Number.isFinite(orderQuantity) && orderQuantity > 0
+    : Number.isSafeInteger(orderQuantity);
+  const validBounds = decimalSupplierAmount
+    ? Number.isFinite(minimumQuantity) && Number.isFinite(maximumQuantity)
+    : Number.isSafeInteger(minimumQuantity) && Number.isSafeInteger(maximumQuantity);
+  if (!validQuantity || !validBounds || minimumQuantity < 1 ||
       maximumQuantity < minimumQuantity || orderQuantity < minimumQuantity || orderQuantity > maximumQuantity) {
     throw new Error("الكمية المطلوبة غير صالحة.");
   }

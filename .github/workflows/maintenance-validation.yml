@@ -86,6 +86,13 @@ jobs:
       - name: Install Firebase CLI for local emulator tests
         run: npm install --global firebase-tools@15.34.2
 
+      - name: Run existing wallet settlement and exchange-rate UI regression tests
+        working-directory: platform
+        run: node --test functions/scripts/wallet-rates-ui-source.test.cjs
+
+      - name: Run owner-backed wallet funding and deposit settlement on isolated Firebase emulators
+        run: firebase emulators:exec --only auth,firestore,functions --project demo-wallet-rates --config platform/firebase.json "node platform/functions/scripts/wallet-deposit-rates-emulator.test.cjs"
+
       - name: Install backend dependencies for HTTP integration
         run: npm install --no-save --no-package-lock --ignore-scripts
 

@@ -9,6 +9,19 @@ const db = getFirestore();
 const STORE_OWNER_ADMIN_UID = "MSch8kbQtcbJd8bZwZUyMqIahcs2";
 const allowedCurrencies = ["TRY", "USD", "SYP"] as const;
 
+function readWalletAmountMap(value: unknown, label: string): Record<string, number> {
+  const source = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const result: Record<string, number> = {};
+  for (const currency of allowedCurrencies) {
+    const amount = Number(source[currency] ?? 0);
+    if (!Number.isFinite(amount) || amount < 0) {
+      throw new HttpsError("failed-precondition", label + " يحتوي قيمة غير صالحة بعملة " + currency + ".");
+    }
+    result[currency] = amount;
+  }
+  return result;
+}
+
 async function requireAdmin(uid?: string) {
   if (!uid) throw new HttpsError("unauthenticated", "يجب تسجيل الدخول.");
   const snap = await db.collection("users").doc(uid).get();
@@ -201,19 +214,20 @@ export const ownerFundWallet = onCall({ region: "europe-west3" }, async (request
     }
 
     const wallet = walletSnap.data() || {};
-    const balances: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) };
-    const debts: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-    if (wallet.walletType === "postpaid" || Object.values(debts).some(value => Number(value) > 0)) {
+    const balances = readWalletAmountMap(wallet.balances, "أرصدة محفظة المالك");
+    const debts = readWalletAmountMap(wallet.debts, "ديون محفظة المالك");
+    const reserved = readWalletAmountMap(wallet.reservedBalances, "أرصدة المالك المحجوزة");
+    if (wallet.accountDeleted === true || wallet.walletType === "postpaid" || Object.values(debts).some(value => value > 0)) {
       throw new HttpsError("failed-precondition", "محفظة المالك المركزية يجب أن تكون مسبقة الدفع وخالية من الديون.");
     }
-    const balanceBefore = Number(balances[currency] || 0);
+    const balanceBefore = balances[currency];
     balances[currency] = balanceBefore + amount;
     tx.set(walletRef, {
       walletType: "prepaid",
       creditLimit: 0,
       creditLimitCurrency: "TRY",
       balances,
-      reservedBalances: wallet.reservedBalances || { TRY: 0, USD: 0, SYP: 0 },
+      reservedBalances: reserved,
       debts,
       updatedAt: FieldValue.serverTimestamp()
     }, { merge: true });
@@ -280,22 +294,26 @@ export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (r
     }
     if (!ownerWalletSnap.exists) throw new HttpsError("failed-precondition", "محفظة المالك المركزية غير ممولة بعد.");
     const ownerWallet = ownerWalletSnap.data() || {};
-    const ownerBalances: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(ownerWallet.balances || {}) };
-    const ownerDebts: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(ownerWallet.debts || {}) };
-    if (ownerWallet.walletType === "postpaid" || Object.values(ownerDebts).some(value => Number(value) > 0)) {
+    const ownerBalances = readWalletAmountMap(ownerWallet.balances, "أرصدة محفظة المالك");
+    const ownerDebts = readWalletAmountMap(ownerWallet.debts, "ديون محفظة المالك");
+    const ownerReserved = readWalletAmountMap(ownerWallet.reservedBalances, "أرصدة المالك المحجوزة");
+    if (ownerWallet.accountDeleted === true || ownerWallet.walletType === "postpaid" || Object.values(ownerDebts).some(value => value > 0)) {
       throw new HttpsError("failed-precondition", "محفظة المالك المركزية يجب أن تكون مسبقة الدفع وخالية من الديون.");
     }
-    const ownerAvailable = calculateAvailableWalletAmounts(ownerWallet)[currency as keyof typeof ownerBalances];
+    const ownerAvailable = Math.max(0, ownerBalances[currency] - ownerReserved[currency]);
     if (ownerAvailable < amount) {
       throw new HttpsError("failed-precondition", "رصيد المالك المتاح غير كافٍ لإتمام التحويل.");
     }
 
     const customerWallet = customerWalletSnap.data() || {};
-    const customerBalances: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(customerWallet.balances || {}) };
-    const customerDebts: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(customerWallet.debts || {}) };
-    const ownerBalanceBefore = Number(ownerBalances[currency] || 0);
-    const customerBalanceBefore = Number(customerBalances[currency] || 0);
-    const customerDebtBefore = Number(customerDebts[currency] || 0);
+    if (customerWallet.accountDeleted === true || ![undefined, "prepaid", "postpaid"].includes(customerWallet.walletType)) {
+      throw new HttpsError("failed-precondition", "نوع محفظة العميل أو حالتها غير صالحة للتحويل.");
+    }
+    const customerBalances = readWalletAmountMap(customerWallet.balances, "أرصدة محفظة العميل");
+    const customerDebts = readWalletAmountMap(customerWallet.debts, "ديون محفظة العميل");
+    const ownerBalanceBefore = ownerBalances[currency];
+    const customerBalanceBefore = customerBalances[currency];
+    const customerDebtBefore = customerDebts[currency];
     const appliedToDebt = (customerWallet.walletType || "prepaid") === "postpaid"
       ? Math.min(customerDebtBefore, amount) : 0;
     ownerBalances[currency] = ownerBalanceBefore - amount;
@@ -380,7 +398,20 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
     if (!uid || uid === STORE_OWNER_ADMIN_UID) {
       throw new HttpsError("failed-precondition", "صاحب طلب الإيداع غير صالح لعملية تحويل المحافظ.");
     }
-    if (deposit.status !== "pending") throw new HttpsError("failed-precondition", "تمت مراجعة هذا الطلب مسبقاً.");
+    if (deposit.status !== "pending") {
+      if (deposit.status === decision && decision === "rejected") {
+        return { ok: true, duplicate: true, decision, creditedAmount: 0, amountAppliedToDebt: 0, amountAddedToBalance: 0, transferId: null };
+      }
+      if (deposit.status === "approved" && decision === "approved") {
+        const priorOwnerLedgerRef = db.collection("walletTransactions").doc("deposit_" + requestId + "_owner");
+        const priorOwnerLedgerSnap = await tx.get(priorOwnerLedgerRef);
+        const priorOwnerLedger = priorOwnerLedgerSnap.data() || {};
+        if (priorOwnerLedgerSnap.exists && priorOwnerLedger.transferId === "deposit:" + requestId) {
+          return { ok: true, duplicate: true, decision, creditedAmount: Number(priorOwnerLedger.creditedAmount || Math.abs(Number(priorOwnerLedger.amount || 0))), transferId: priorOwnerLedger.transferId };
+        }
+      }
+      throw new HttpsError("failed-precondition", "تمت مراجعة هذا الطلب مسبقاً بقرار مختلف أو دون سجل تحويل مكتمل.");
+    }
 
     const lockRef = db.collection("depositLocks").doc(uid);
     const statsRef = db.collection("publicStats").doc("daily");
@@ -432,20 +463,24 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
       if (!Number.isFinite(creditedAmount) || creditedAmount <= 0) throw new HttpsError("failed-precondition", "قيمة الرصيد الناتج غير صالحة.");
 
       const ownerWallet = ownerWalletSnap.data() || {};
-      const ownerBalances: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(ownerWallet.balances || {}) };
-      const ownerDebts: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(ownerWallet.debts || {}) };
-      if (ownerWallet.walletType === "postpaid" || Object.values(ownerDebts).some(value => Number(value) > 0)) {
+        const ownerBalances = readWalletAmountMap(ownerWallet.balances, "أرصدة محفظة المالك");
+      const ownerDebts = readWalletAmountMap(ownerWallet.debts, "ديون محفظة المالك");
+      const ownerReserved = readWalletAmountMap(ownerWallet.reservedBalances, "أرصدة المالك المحجوزة");
+      if (ownerWallet.accountDeleted === true || ownerWallet.walletType === "postpaid" || Object.values(ownerDebts).some(value => value > 0)) {
         throw new HttpsError("failed-precondition", "محفظة المالك المركزية يجب أن تكون مسبقة الدفع وخالية من الديون.");
       }
-      const ownerBalanceBefore = Number(ownerBalances.TRY || 0);
-      if (calculateAvailableWalletAmounts(ownerWallet).TRY < creditedAmount) {
+      const ownerBalanceBefore = ownerBalances.TRY;
+      if (Math.max(0, ownerBalanceBefore - ownerReserved.TRY) < creditedAmount) {
         throw new HttpsError("failed-precondition", "رصيد المالك المتاح بالليرة التركية غير كافٍ لاعتماد هذا الإيداع.");
       }
       const customerWallet = customerWalletSnap.data() || {};
-      const customerBalances: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(customerWallet.balances || {}) };
-      const customerDebts: Record<string, number> = { TRY: 0, USD: 0, SYP: 0, ...(customerWallet.debts || {}) };
-      const customerBalanceBefore = Number(customerBalances.TRY || 0);
-      const debtBefore = Number(customerDebts.TRY || 0);
+      if (customerWallet.accountDeleted === true || ![undefined, "prepaid", "postpaid"].includes(customerWallet.walletType)) {
+        throw new HttpsError("failed-precondition", "نوع محفظة العميل أو حالتها غير صالحة لاعتماد الإيداع.");
+      }
+      const customerBalances = readWalletAmountMap(customerWallet.balances, "أرصدة محفظة العميل");
+      const customerDebts = readWalletAmountMap(customerWallet.debts, "ديون محفظة العميل");
+      const customerBalanceBefore = customerBalances.TRY;
+      const debtBefore = customerDebts.TRY;
       paid = (customerWallet.walletType || "prepaid") === "postpaid" ? Math.min(debtBefore, creditedAmount) : 0;
       remainder = creditedAmount - paid;
       ownerBalances.TRY = ownerBalanceBefore - creditedAmount;

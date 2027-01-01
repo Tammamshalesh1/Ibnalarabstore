@@ -175,6 +175,33 @@ test("checkout multiplies the exact package ratio before division so per-unit ro
   assert.equal(order.total, 100);
 });
 
+test("Alayham amount products price and multiply fractional denominations exactly", async () => {
+  const { calculateOrderPricing } = await import("../shared/pricing-core.mjs");
+  const service = {
+    id: "syriatel-amount",
+    provider: "alayhamcell",
+    supplierProductType: "amount",
+    supplierPrice: "0.43017",
+    price: "0.516204",
+    packageQuantity: 1,
+    minimumOrderAmount: 0,
+    serviceFee: 0
+  };
+  const result = calculateOrderPricing({
+    service,
+    profile: {},
+    quantity: 1.92
+  });
+  assert.equal(result.unitPriceExact, "0.516204");
+  assert.equal(result.totalExact, "0.99111168");
+  assert.equal(result.total, 0.99111168);
+  assert.throws(() => calculateOrderPricing({
+    service: { ...service, supplierProductType: "package" },
+    profile: {},
+    quantity: 1.92
+  }), /الكمية المطلوبة/);
+});
+
 test("Yaahlan quantity tiers use exact per-diamond rates for the entire requested quantity", async () => {
   const pricing = await import("../shared/pricing-core.mjs");
   const service = {

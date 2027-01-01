@@ -22,7 +22,7 @@ const { createYaahlanPushOutbox } = require("./yaahlan-push-outbox.cjs");
 const { createAdminMessageHandlers } = require("./admin-message-notification-routes.cjs");
 const { createPublicStatsStream } = require("./public-stats-stream.cjs");
 const { isAllowedStoreMaintenanceOrigin } = require("./store-origin-policy.cjs");
-const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates, reviewWalletDeposit } = require("./wallet-deposit.cjs");
+const { DEFAULT_WALLET_DEPOSIT_RATES, normalizeWalletDepositRates } = require("./wallet-deposit.cjs");
 const { getFacebookConfig, checkFacebookPage, getLatestFacebookPagePost, getFacebookPostCooldownMs, extractFacebookPostMessage, publishFacebookPagePost, publishFacebookPagePhotos, publishFacebookPageReel, publishFacebookPageVideo, publishFacebookPagePhotoStory, publishFacebookPageVideoStory } = require("./facebook-page.cjs");
 const { normalizeFacebookReelVideo } = require("./facebook-reel-video.cjs");
 const { exchangeFacebookPageToken } = require("./facebook-token-exchange.cjs");
@@ -838,29 +838,8 @@ app.all("/api/admin/wallet-deposit-rates", async (req, res) => {
   }
 });
 
-app.use("/api/admin/deposits", walletAdminCors);
-app.post("/api/admin/deposits/review", async (req, res) => {
-  const adminUid = await authenticateWalletAdmin(req, res);
-  if (!adminUid) return;
-  try {
-    const result = await reviewWalletDeposit({
-      db,
-      admin,
-      requestId: req.body?.requestId,
-      decision: req.body?.decision,
-      adminUid
-    });
-    return res.status(200).json(result);
-  } catch (err) {
-    const code = String(err.code || err.name || "Error").toLowerCase();
-    const status = Number(err.statusCode) || (code === "8" || code.includes("resource-exhausted") ? 503 : 500);
-    console.error("Wallet deposit review failed:", code);
-    return res.status(status).json({
-      ok: false,
-      error: err.statusCode ? err.message : code.includes("resource-exhausted") ? "بلغ المشروع حد استخدام Firebase مؤقتاً. لم يتم اعتماد الإيداع." : "تعذرت مراجعة طلب الإيداع."
-    });
-  }
-});
+// Deposit approval and all wallet mutations are handled by Firebase Callable Functions.
+// The legacy Render settlement endpoint is intentionally no longer registered.
 
 /*
  * AlayhamCell catalog/profile integration.

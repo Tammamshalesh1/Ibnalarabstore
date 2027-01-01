@@ -48,8 +48,8 @@ const approvedCatalog = {
     {
       id: "decimal-amount-product", providerProductId: "decimal-amount-product",
       name: "Decimal denomination test service", nameAr: "", category: "Integration tests",
-      storeCategory: "Integration tests", supplierPrice: "0.43017", currency: "TRY",
-      customerPrice: 0.516204, profitPercent: 20, available: true, productType: "specificpackage",
+      storeCategory: "Integration tests", supplierPrice: "0.358475", currency: "TRY",
+      customerPrice: 0.43017, profitPercent: 20, available: true, productType: "specificpackage",
       parentId: "", params: [], qtyValues: [1.92, 2.88, 500]
     }
   ]

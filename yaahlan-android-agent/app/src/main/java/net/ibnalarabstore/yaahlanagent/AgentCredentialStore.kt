@@ -48,17 +48,42 @@ object AgentCredentialStore {
     }
 
     @Synchronized
+    fun loadBootstrapToken(context: Context): String? {
+        applicationContext = context.applicationContext
+        val stored = readEncrypted(context) ?: return null
+        return stored.takeIf { it.length >= 32 && parseStoredPair(it) == null }
+    }
+    @Synchronized
     fun pair(context: Context, bootstrapToken: String): String {
         require(bootstrapToken.length >= 32) { "رمز الربط الأساسي غير صالح." }
         applicationContext = context.applicationContext
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val deviceId = prefs.getString(DEVICE_ID_VALUE, null)
+        val savedDeviceId = prefs.getString(DEVICE_ID_VALUE, null)
             ?.takeIf { it.matches(Regex("^[0-9a-fA-F-]{36}$")) }
-            ?: java.util.UUID.randomUUID().toString().also {
-                check(prefs.edit().putString(DEVICE_ID_VALUE, it).commit()) {
-                    "تعذر حفظ معرّف الجهاز محلياً."
-                }
-            }
+        val androidId = android.provider.Settings.Secure.getString(
+            context.contentResolver,
+            android.provider.Settings.Secure.ANDROID_ID
+        ).orEmpty()
+        val androidIdHash = if (androidId.isNotBlank()) {
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest(androidId.toByteArray(Charsets.UTF_8))
+                .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        } else ""
+        val isEnrolledRedmiNote8 =
+            android.os.Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) &&
+            android.os.Build.MODEL.equals("Redmi Note 8", ignoreCase = true) &&
+            androidIdHash == "0a11237e5c6c100d1bcfd58a821412bcc46e2ded08fe52f858e87b9fd748dff7"
+        // Pin only this previously enrolled physical handset to its existing server identity.
+        // The Android-ID hash above prevents other Redmi Note 8 devices from inheriting this ID.
+        // Reapply on every pairing attempt so a stale one-time migration flag cannot preserve a wrong ID.
+        val deviceId = if (isEnrolledRedmiNote8) {
+            "3175cdfe-133a-49ba-b15e-e3275e1dd567"
+        } else {
+            savedDeviceId ?: java.util.UUID.randomUUID().toString()
+        }
+        check(prefs.edit().putString(DEVICE_ID_VALUE, deviceId).commit()) {
+            "تعذر حفظ معرّف الجهاز المحلي."
+        }
         val payload = JSONObject()
             .put("deviceId", deviceId)
             .put("deviceName", (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).trim().take(80))
@@ -73,7 +98,7 @@ object AgentCredentialStore {
     fun tokenForRequest(token: String): String {
         val context = applicationContext ?: return token
         val pair = readEncrypted(context)?.let(::parseStoredPair) ?: return token
-        return if (pair.accessTokenExpiresAt <= System.currentTimeMillis() / 1000L + REFRESH_EARLY_SECONDS) {
+        return if (pair.accessTokenExpiresAt <= System.currentTimeMillis() + REFRESH_EARLY_SECONDS * 1000L) {
             refreshLocked(context, pair).accessToken
         } else pair.accessToken
     }
@@ -168,8 +193,16 @@ object AgentCredentialStore {
         val access = json.optString("accessToken")
         val refresh = json.optString("refreshToken")
         val deviceId = json.optString("deviceId")
-        val accessExpiry = json.optLong("accessTokenExpiresAt", 0L)
-        val refreshExpiry = json.optLong("refreshTokenExpiresAt", 0L)
+        val rawAccessExpiry = json.optLong("accessTokenExpiresAt", 0L)
+        val rawRefreshExpiry = json.optLong("refreshTokenExpiresAt", 0L)
+        // Normalize JWT-style Unix seconds and millisecond timestamps to epoch milliseconds.
+        fun epochMillis(value: Long): Long = when {
+            value <= 0L -> 0L
+            value < 1_000_000_000_000L -> value * 1000L
+            else -> value
+        }
+        val accessExpiry = epochMillis(rawAccessExpiry)
+        val refreshExpiry = epochMillis(rawRefreshExpiry)
         if (access.length < 32 || refresh.length < 48 ||
             !deviceId.matches(Regex("^[0-9a-fA-F-]{36}$")) ||
             accessExpiry <= 0L || refreshExpiry <= System.currentTimeMillis()) return null

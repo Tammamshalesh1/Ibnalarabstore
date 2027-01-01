@@ -1239,7 +1239,11 @@ export default function App() {
     }
     if (adminTab === "users" || adminTab === "wallets") {
       cleanups.push(onSnapshot(query(collection(db, "users"), orderBy(documentId()), limit(100)), snap => {
-        setWalletUsers(snap.docs.map(d => d.data() as Profile));
+        setWalletUsers(previous => {
+          const merged = new Map(previous.map(item => [item.uid, item]));
+          snap.docs.forEach(item => merged.set(item.id, item.data() as Profile));
+          return Array.from(merged.values());
+        });
         setWalletUsersCursor(snap.docs[snap.docs.length - 1] || null);
         setWalletUsersHasMore(snap.docs.length === 100);
       }, e => setError("تعذر تحميل قائمة المستخدمين: " + e.message)));

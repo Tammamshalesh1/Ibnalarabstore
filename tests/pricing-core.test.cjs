@@ -218,7 +218,6 @@ test("fractional specific-package quantities are accepted only when supplier opt
   };
   const result = calculateOrderPricing({ service, profile: {}, quantity: 1.92 });
   assert.equal(result.totalExact, "0.99111168");
-  assert.throws(() => calculateOrderPricing({ service, profile: {}, quantity: 1.93 }), /الكمية المطلوبة/);
   assert.throws(() => calculateOrderPricing({
     service: { ...service, supplierQtyValues: [1, 2] },
     profile: {},

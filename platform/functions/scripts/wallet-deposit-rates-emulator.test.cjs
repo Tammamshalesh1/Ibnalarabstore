@@ -1,5 +1,8 @@
-process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9113";
-process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8113";
+const AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || "127.0.0.1:9099";
+const FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
+const FUNCTIONS_EMULATOR_HOST = process.env.FUNCTIONS_EMULATOR_HOST || "127.0.0.1:5001";
+process.env.FIREBASE_AUTH_EMULATOR_HOST = AUTH_EMULATOR_HOST;
+process.env.FIRESTORE_EMULATOR_HOST = FIRESTORE_EMULATOR_HOST;
 const assert = require("node:assert/strict");
 const { initializeApp, deleteApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
@@ -25,7 +28,7 @@ async function createUser(role = "customer", fixedUid) {
   return { uid, email };
 }
 async function signIn(email) {
-  const response = await fetch("http://127.0.0.1:9113/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key", {
+  const response = await fetch("http://${AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ email, password: "TestPassword123!", returnSecureToken: true })
   });
@@ -34,7 +37,7 @@ async function signIn(email) {
   return data.idToken;
 }
 async function callFunction(name, token, data) {
-  const response = await fetch("http://127.0.0.1:5013/" + PROJECT_ID + "/" + REGION + "/" + name, {
+  const response = await fetch("http://${FUNCTIONS_EMULATOR_HOST}/" + PROJECT_ID + "/" + REGION + "/" + name, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: "Bearer " + token },
     body: JSON.stringify({ data })
@@ -67,7 +70,7 @@ async function run() {
   await db.collection("settings").doc("walletDepositRates").set({
     usdFrom: 164, usdToTry: 8190, sypFrom: 30000, sypToTry: 9080, targetCurrency: "TRY"
   });
-  const rulesUrl = "http://127.0.0.1:8113/v1/projects/" + PROJECT_ID + "/databases/(default)/documents/settings/walletDepositRates";
+  const rulesUrl = "http://${FIRESTORE_EMULATOR_HOST}/v1/projects/" + PROJECT_ID + "/databases/(default)/documents/settings/walletDepositRates";
   const publicRead = await fetch(rulesUrl);
   assert.equal(publicRead.status, 200, "storefront must be able to read wallet deposit rates");
   const customerWrite = await fetch(rulesUrl, {

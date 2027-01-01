@@ -120,4 +120,5 @@ workflows:
             branches:
               only:
                 - reconcile/owner-admin-only-20270101
+                - beta/wallet-tools-owner-ui-20270101
                 - main

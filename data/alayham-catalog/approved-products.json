@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2027-01-01T13:26:13.607Z",
+  "updatedAt": "2027-01-01T13:35:13.512Z",
   "products": [
     {
       "id": "5421",
@@ -3323,10 +3323,10 @@
       "nameAr": "",
       "category": "Chat section",
       "imageUrl": "",
-      "supplierPrice": "0.007782763886369231",
+      "supplierPrice": "0.007761826173138462",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.007782763886369231,
+      "customerPrice": 0.007761826173138462,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",
@@ -6496,7 +6496,7 @@
       "nameAr": "",
       "category": "PUBG GLOBAL",
       "imageUrl": "",
-      "supplierPrice": "49.3697025",
+      "supplierPrice": "49.91852564",
       "currency": "TRY",
       "available": true,
       "productType": "package",
@@ -6508,7 +6508,7 @@
         "min": 1,
         "max": "1"
       },
-      "customerPrice": 49.3697025,
+      "customerPrice": 49.91852564,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي موبايل العالمية"

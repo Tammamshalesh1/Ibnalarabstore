@@ -121,4 +121,5 @@ workflows:
               only:
                 - reconcile/owner-admin-only-20270101
                 - beta/wallet-tools-owner-ui-20270101
+                - fix/restore-admin-wallet-tab-20270101
                 - main

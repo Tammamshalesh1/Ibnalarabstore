@@ -31,6 +31,9 @@ contains(app, 'isStoreOwnerAdmin && adminTab === "users"', "owner-only account m
 contains(app, 'isStoreOwnerAdmin && <div className="service-actions admin-account-tools">', "owner-only account deletion and totals controls");
 contains(app, 'user.uid !== STORE_OWNER_ADMIN_UID || !isStoreOwnerAdmin', "owner UID guard in client handlers");
 contains(app, 'disabled={u.uid === STORE_OWNER_ADMIN_UID || deleteAccountsBusy}', "owner account protected from selection");
+contains(app, "orderBy(documentId())", "stable paginated user listing");
+contains(app, "startAfter(walletUsersCursor)", "load all user accounts in pages");
+contains(app, "walletUsersHasMore", "pagination continues until every account is available");
 contains(firebase, 'getFunctions(app, "europe-west3")', "regional Firebase Functions client");
 contains(firebase, "export const functions", "Firebase Functions client export");
 contains(server, "verifyIdToken(match[1])", "server verifies Firebase ID token");

@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2027-01-01T14:15:13.604Z",
+  "updatedAt": "2027-01-01T14:30:14.210Z",
   "products": [
     {
       "id": "5421",
@@ -1049,7 +1049,7 @@
       },
       "storeCategory": "برامج الدردشة",
       "pricePending": false,
-      "supplierAvailable": false
+      "supplierAvailable": true
     },
     {
       "id": "5293",

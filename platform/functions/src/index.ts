@@ -207,7 +207,7 @@ export const ownerFundWallet = onCall({ region: "europe-west3" }, async (request
     const [walletSnap, ledgerSnap] = await Promise.all([tx.get(walletRef), tx.get(ledgerRef)]);
     if (ledgerSnap.exists) {
       const prior = ledgerSnap.data() || {};
-      if (prior.transferId !== operationId || prior.userId !== STORE_OWNER_ADMIN_UID || prior.createdBy !== ownerUid) {
+      if (prior.transferId !== operationId || prior.userId !== STORE_OWNER_ADMIN_UID || prior.createdBy !== ownerUid || prior.amount !== amount || prior.currency !== currency) {
         throw new HttpsError("already-exists", "معرّف عملية التمويل مستخدم مسبقاً.");
       }
       return { ok: true, duplicate: true, transactionId: ledgerRef.id };
@@ -287,7 +287,9 @@ export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (r
       if (ownerLedgerSnap.exists && customerLedgerSnap.exists &&
           ownerEntry.transferId === operationId && customerEntry.transferId === operationId &&
           ownerEntry.createdBy === ownerUid && customerEntry.createdBy === ownerUid &&
-          customerEntry.userId === uid) {
+          ownerEntry.userId === STORE_OWNER_ADMIN_UID && customerEntry.userId === uid &&
+          ownerEntry.amount === -amount && customerEntry.amount === amount &&
+          ownerEntry.currency === currency && customerEntry.currency === currency) {
         return { ok: true, duplicate: true, transferId: operationId };
       }
       throw new HttpsError("already-exists", "معرّف التحويل موجود بسجل غير مكتمل؛ أوقف العملية واطلب مراجعة السجل.");
@@ -510,6 +512,7 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
         userId: STORE_OWNER_ADMIN_UID, type: "owner_deposit_transfer", amount: -creditedAmount, currency: "TRY",
         description: "تمويل إيداع العميل من محفظة المالك المركزية",
         sourceAmount: amount, sourceCurrency: currency, creditedAmount,
+        amountAppliedToDebt: paid, amountAddedToBalance: remainder,
         walletDepositRate: currency === "USD" ? { from: rates.usdFrom, toTry: rates.usdToTry }
           : currency === "SYP" ? { from: rates.sypFrom, toTry: rates.sypToTry } : { from: 1, toTry: 1 },
         balanceBefore: ownerBalanceBefore, balanceAfter: ownerBalances.TRY,

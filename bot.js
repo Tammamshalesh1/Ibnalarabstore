@@ -1623,10 +1623,14 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const isCustomAmount = service.allowCustomAmount === true;
       const requestedAmount = Number(req.body?.amount);
       const customerQty = isCustomAmount ? requestedAmount : Number(req.body?.quantity);
+      const decimalSupplierAmount = !isCustomAmount && productType === "amount";
+      const validCustomerQuantity = decimalSupplierAmount
+        ? Number.isFinite(customerQty) && customerQty > 0
+        : Number.isSafeInteger(customerQty);
       if (isCustomAmount) {
         if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > 100000000 ||
             requestedAmount < Number(service.minimumOrderAmount ?? 1)) throw new Error("المبلغ المطلوب غير صالح أو أقل من الحد الأدنى.");
-      } else if (!Number.isSafeInteger(customerQty) || customerQty < 1 || customerQty > 100000000) {
+      } else if (!validCustomerQuantity || customerQty < 1 || customerQty > 100000000) {
         throw new Error("الكمية المطلوبة غير صالحة.");
       }
       const qtyOptions = service.supplierQtyValues;
@@ -1645,7 +1649,7 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
         if (qtyOptions.min === undefined || qtyOptions.max === undefined) throw new Error("خيارات كمية المنتج غير مكتملة لدى المورد.");
         const min = Number(qtyOptions.min), max = Number(qtyOptions.max);
         if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min || supplierQty < min || supplierQty > max ||
-            (!isCustomAmount && (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)))) throw new Error("الكمية أو المبلغ خارج حدود المنتج.");
+            (!decimalSupplierAmount && !isCustomAmount && (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)))) throw new Error("الكمية أو المبلغ خارج حدود المنتج.");
       }
       if (!isCustomAmount && !qtyOptions && customerQty !== 1) throw new Error("هذا المنتج يقبل كمية واحدة فقط.");
 

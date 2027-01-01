@@ -372,6 +372,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     // Supplier "amount" denominations may be fractional. The public catalog
     // must expose the non-sensitive product type so the storefront can preview
     // the amount, and the server must calculate and reserve the exact same total.
+    await new Promise(resolve => setTimeout(resolve, 1000));
     const amountCatalogResponse = await fetch(baseUrl + "/api/store/services");
     const amountCatalog = await amountCatalogResponse.json();
     const publicAmountService = amountCatalog.data.find(item => item.id === serviceIds.decimalAmount);
@@ -397,6 +398,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520.99111168,
       "Wallet reservation must match the exact decimal-quantity preview.");
 
+    await new Promise(resolve => setTimeout(resolve, 1000));
     const unsupportedAmountRequestId = randomUUID();
     const unsupportedAmount = await postOrder(customer, {
       requestId: unsupportedAmountRequestId,
@@ -408,6 +410,7 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
       "Decimal amounts not listed by the supplier must still be rejected.");
     assert.equal((await testDb.collection("orders").doc(unsupportedAmountRequestId).get()).exists, false);
 
+    await new Promise(resolve => setTimeout(resolve, 1000));
     const fractionalPackageRequestId = randomUUID();
     const fractionalPackage = await postOrder(customer, {
       requestId: fractionalPackageRequestId,

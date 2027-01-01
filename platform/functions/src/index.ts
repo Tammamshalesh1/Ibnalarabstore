@@ -160,6 +160,8 @@ export const adminSetWalletSettings = onCall({ region: "europe-west3" }, async (
   const userSnap = await db.collection("users").doc(uid).get();
   if (!userSnap.exists) throw new HttpsError("not-found", "المستخدم غير موجود.");
   const walletRef = db.collection("wallets").doc(uid);
+  const effectiveCreditLimit = uid === STORE_OWNER_ADMIN_UID ? 0 : creditLimit;
+  const effectiveCreditLimitCurrency = uid === STORE_OWNER_ADMIN_UID ? "TRY" : creditLimitCurrency;
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(walletRef);
     const old = snap.data() || {};
@@ -178,7 +180,7 @@ export const adminSetWalletSettings = onCall({ region: "europe-west3" }, async (
       if (committed > creditLimit) throw new HttpsError("failed-precondition", "الحد الائتماني أقل من الديون والمبالغ المحجوزة الحالية.");
     }
     tx.set(walletRef, {
-      walletType, creditLimit, creditLimitCurrency,
+      walletType, creditLimit: effectiveCreditLimit, creditLimitCurrency: effectiveCreditLimitCurrency,
       balances: old.balances || { TRY: 0, USD: 0, SYP: 0 },
       reservedBalances: old.reservedBalances || { TRY: 0, USD: 0, SYP: 0 },
       debts: old.debts || { TRY: 0, USD: 0, SYP: 0 },
@@ -425,23 +427,30 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
     const statsRef = db.collection("publicStats").doc("daily");
     const notificationRef = db.collection("users").doc(uid).collection("notifications").doc();
     const lockSnap = await tx.get(lockRef);
+    if (lockSnap.exists && lockSnap.data()?.requestId !== requestId) {
+      throw new HttpsError("failed-precondition", "قفل الإيداع مرتبط بطلب آخر؛ أوقف المراجعة حتى تتم مطابقة السجل.");
+    }
     let creditedAmount = 0;
     let paid = 0;
     let remainder = 0;
     let transferId: string | null = null;
 
     if (decision === "approved") {
+      const userRef = db.collection("users").doc(uid);
       const customerWalletRef = db.collection("wallets").doc(uid);
       const ownerWalletRef = db.collection("wallets").doc(STORE_OWNER_ADMIN_UID);
       const ratesRef = db.collection("settings").doc("walletDepositRates");
       const ownerLedgerRef = db.collection("walletTransactions").doc("deposit_" + requestId + "_owner");
       const paymentLedgerRef = db.collection("walletTransactions").doc("deposit_" + requestId + "_payment");
       const customerLedgerRef = db.collection("walletTransactions").doc("deposit_" + requestId + "_customer");
-      const [customerWalletSnap, ownerWalletSnap, ratesSnap, statsSnap, ownerLedgerSnap, paymentLedgerSnap, customerLedgerSnap] =
+      const [userSnap, customerWalletSnap, ownerWalletSnap, ratesSnap, statsSnap, ownerLedgerSnap, paymentLedgerSnap, customerLedgerSnap] =
         await Promise.all([
-          tx.get(customerWalletRef), tx.get(ownerWalletRef), tx.get(ratesRef), tx.get(statsRef),
+          tx.get(userRef), tx.get(customerWalletRef), tx.get(ownerWalletRef), tx.get(ratesRef), tx.get(statsRef),
           tx.get(ownerLedgerRef), tx.get(paymentLedgerRef), tx.get(customerLedgerRef)
         ]);
+      if (!userSnap.exists() || userSnap.data()?.accountDeleted === true) {
+        throw new HttpsError("not-found", "حساب صاحب طلب الإيداع غير موجود أو مؤرشف.");
+      }
       if (ownerLedgerSnap.exists || paymentLedgerSnap.exists || customerLedgerSnap.exists) {
         throw new HttpsError("already-exists", "توجد حركات مرتبطة بهذا الإيداع رغم بقاء الطلب قيد المراجعة؛ أوقف العملية واطلب مراجعة السجل.");
       }

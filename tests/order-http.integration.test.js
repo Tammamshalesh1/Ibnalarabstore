@@ -398,6 +398,26 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520.99111168,
       "Wallet reservation must match the exact decimal-quantity preview.");
 
+    // A 500-unit Syriatel denomination must show the payable total before
+    // checkout and reserve that same value on the server.
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    const fiveHundredRequestId = randomUUID();
+    const fiveHundredResponse = await postOrder(customer, {
+      requestId: fiveHundredRequestId,
+      serviceId: serviceIds.decimalAmount,
+      quantity: 500,
+      target: "SYRIATEL-TEST-500"
+    });
+    const fiveHundredBody = await fiveHundredResponse.json();
+    assert.equal(fiveHundredResponse.status, 200,
+      "The 500-unit supplier denomination must be accepted: " + JSON.stringify(fiveHundredBody));
+    const fiveHundredOrder = await testDb.collection("orders").doc(fiveHundredRequestId).get();
+    assert.equal(fiveHundredOrder.get("unitPriceExact"), "0.516204");
+    assert.equal(fiveHundredOrder.get("serviceAmountExact"), "258.102");
+    assert.equal(fiveHundredOrder.get("amountExact"), "258.102");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1779.09311168,
+      "The 500-unit reservation must equal its exact pre-purchase total plus the earlier reservation.");
+
     await new Promise(resolve => setTimeout(resolve, 1000));
     const unsupportedAmountRequestId = randomUUID();
     const unsupportedAmount = await postOrder(customer, {

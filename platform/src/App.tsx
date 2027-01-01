@@ -1261,6 +1261,11 @@ export default function App() {
   }, [user, profile?.role, adminTab]);
 
   useEffect(() => {
+    if (!user || !isStoreOwnerAdmin || adminTab !== "users") setSelectedDeleteUserIds([]);
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID) setWalletTotals(null);
+  }, [user?.uid, isStoreOwnerAdmin, adminTab]);
+
+  useEffect(() => {
     if (!user || !isStoreOwnerAdmin || adminTab !== "wallets" || !walletTarget) {
       setAdminWalletData({ walletType: "prepaid", creditLimit: 0, balances: { TRY: 0, USD: 0, SYP: 0 }, debts: { TRY: 0, USD: 0, SYP: 0 } });
       setAdminWalletTransactions([]);
@@ -2221,8 +2226,15 @@ export default function App() {
       setError("حدد حساباً واحداً على الأقل للحذف.");
       return;
     }
+    const targetSummary = targets.slice(0, 10).map(uid => {
+      const item = walletUsers.find(entry => entry.uid === uid);
+      const label = item?.email || item?.displayName || [item?.customerName, item?.surname].filter(Boolean).join(" ") || uid;
+      return label + " (" + uid + ")";
+    }).join("\n");
+    const additionalTargets = targets.length > 10 ? "\n... و" + (targets.length - 10) + " حسابات أخرى" : "";
     const confirmed = window.confirm(
       "تأكيد حذف " + targets.length + " حساب نهائياً من Firebase Authentication؟\n\n" +
+      targetSummary + additionalTargets + "\n\n" +
       "سيُحذف ملف الحساب وبياناته الفرعية. ستُحفظ المحفظة كسجل مؤرشف، وتبقى الطلبات والحركات المالية مرتبطة بمعرّف الحساب للتدقيق، وتُرفض طلبات الإيداع المعلقة. لا يمكن التراجع عن حذف تسجيل الدخول."
     );
     if (!confirmed) return;

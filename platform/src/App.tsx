@@ -1511,8 +1511,6 @@ export default function App() {
       }
 
       const rawService = services.find(item => item.id === service.id) || service;
-      const decimalSupplierAmount = service.provider === "alayhamcell" &&
-        String(service.supplierProductType || "").toLowerCase() === "amount";
       // Preserve the supplier amount discriminator so the shared pricing core
       // can apply its decimal-quantity rule during the customer preview.
       const pricedService = service.provider === "alayhamcell" && !decimalSupplierAmount

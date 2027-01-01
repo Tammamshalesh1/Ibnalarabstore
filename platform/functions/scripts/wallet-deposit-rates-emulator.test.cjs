@@ -194,6 +194,9 @@ async function run() {
   ownerWallet = (await db.collection("wallets").doc(STORE_OWNER_ADMIN_UID).get()).data();
   assert.equal(ownerWallet.balances.TRY, 82130, "TRY deposit must debit the owner one-to-one");
 
+  await db.collection("wallets").doc(postpaidUser.uid).set({
+    walletType: "postpaid", balances: { TRY: 50, USD: 0, SYP: 0 }, debts: { TRY: 1000, USD: 0, SYP: 0 }
+  });
   requestId = await addDeposit(postpaidUser.uid, 164, "USD");
   result = await callFunction("adminReviewDeposit", adminToken, { requestId, decision: "approved" });
   assert.equal(result.status, 200, "Postpaid approval failed: " + JSON.stringify(result.body));

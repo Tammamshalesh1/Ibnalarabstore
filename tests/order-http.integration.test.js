@@ -391,11 +391,11 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
       "A valid decimal amount denomination must be accepted: " + JSON.stringify(decimalAmountBody) + "\\n" + serverOutput);
     const decimalAmountOrder = await testDb.collection("orders").doc(decimalAmountRequestId).get();
     assert.equal(decimalAmountOrder.get("quantity"), 1.92);
-    assert.equal(decimalAmountOrder.get("unitPriceExact"), "0.516204");
-    assert.equal(decimalAmountOrder.get("serviceAmountExact"), "0.99111168");
-    assert.equal(decimalAmountOrder.get("amountExact"), "0.99111168");
-    assert.equal(decimalAmountOrder.get("amount"), 0.99111168);
-    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520.99111168,
+    assert.equal(decimalAmountOrder.get("unitPriceExact"), "0.43017");
+    assert.equal(decimalAmountOrder.get("serviceAmountExact"), "0.8259264");
+    assert.equal(decimalAmountOrder.get("amountExact"), "0.8259264");
+    assert.equal(decimalAmountOrder.get("amount"), 0.8259264);
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520.8259264,
       "Wallet reservation must match the exact decimal-quantity preview.");
 
     // A 500-unit Syriatel denomination must show the payable total before
@@ -412,10 +412,10 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(fiveHundredResponse.status, 200,
       "The 500-unit supplier denomination must be accepted: " + JSON.stringify(fiveHundredBody));
     const fiveHundredOrder = await testDb.collection("orders").doc(fiveHundredRequestId).get();
-    assert.equal(fiveHundredOrder.get("unitPriceExact"), "0.516204");
-    assert.equal(fiveHundredOrder.get("serviceAmountExact"), "258.102");
-    assert.equal(fiveHundredOrder.get("amountExact"), "258.102");
-    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1779.09311168,
+    assert.equal(fiveHundredOrder.get("unitPriceExact"), "0.43017");
+    assert.equal(fiveHundredOrder.get("serviceAmountExact"), "215.085");
+    assert.equal(fiveHundredOrder.get("amountExact"), "215.085");
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1735.9109264,
       "The 500-unit reservation must equal its exact pre-purchase total plus the earlier reservation.");
 
     await new Promise(resolve => setTimeout(resolve, 1000));

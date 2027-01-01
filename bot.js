@@ -1623,7 +1623,10 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const isCustomAmount = service.allowCustomAmount === true;
       const requestedAmount = Number(req.body?.amount);
       const customerQty = isCustomAmount ? requestedAmount : Number(req.body?.quantity);
-      const decimalSupplierAmount = !isCustomAmount && productType === "amount";
+      const qtyOptions = service.supplierQtyValues;
+      const hasFractionalSupplierOptions = Array.isArray(qtyOptions) &&
+        qtyOptions.some(value => Number.isFinite(Number(value)) && !Number.isInteger(Number(value)));
+      const decimalSupplierAmount = !isCustomAmount && (productType === "amount" || hasFractionalSupplierOptions);
       const validCustomerQuantity = decimalSupplierAmount
         ? Number.isFinite(customerQty) && customerQty > 0
         : Number.isSafeInteger(customerQty);
@@ -1633,7 +1636,6 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       } else if (!validCustomerQuantity || customerQty < 1 || customerQty > 100000000) {
         throw new Error("الكمية المطلوبة غير صالحة.");
       }
-      const qtyOptions = service.supplierQtyValues;
       const supplierQty = customerQty;
       const { decimalMultiply, decimalMultiplyToNumberAtLeast, decimalCompare, decimalAddToNumberAtLeast, decimalSubtract } = await decimalMathPromise;
       const supplierUnitPrice = Number(service.supplierPrice);

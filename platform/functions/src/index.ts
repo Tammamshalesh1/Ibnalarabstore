@@ -41,7 +41,7 @@ export const adminGetWalletTotals = onCall({ region: "europe-west3", timeoutSeco
     const page = await walletQuery.get();
     for (const walletDoc of page.docs) {
       const wallet = walletDoc.data();
-      if (wallet.accountDeleted === true) continue;
+      if (walletDoc.id === STORE_OWNER_ADMIN_UID || wallet.accountDeleted === true) continue;
       const available = calculateAvailableWalletAmounts(wallet);
       totals.TRY += available.TRY;
       totals.USD += available.USD;
@@ -189,7 +189,7 @@ export const adminSetWalletSettings = onCall({ region: "europe-west3" }, async (
 });
 
 export const ownerFundWallet = onCall({ region: "europe-west3" }, async (request) => {
-  const ownerUid = request.auth?.uid;
+  const ownerUid = request.auth?.uid || "";
   await requireAdmin(ownerUid);
   const operationId = String(request.data?.operationId || "");
   const amount = Number(request.data?.amount);
@@ -217,7 +217,10 @@ export const ownerFundWallet = onCall({ region: "europe-west3" }, async (request
     const balances = readWalletAmountMap(wallet.balances, "أرصدة محفظة المالك");
     const debts = readWalletAmountMap(wallet.debts, "ديون محفظة المالك");
     const reserved = readWalletAmountMap(wallet.reservedBalances, "أرصدة المالك المحجوزة");
-    if (wallet.accountDeleted === true || wallet.walletType === "postpaid" || Object.values(debts).some(value => value > 0)) {
+    if (allowedCurrencies.some(currency => reserved[currency] > balances[currency])) {
+      throw new HttpsError("failed-precondition", "المبالغ المحجوزة في محفظة المالك تتجاوز الرصيد المسجل.");
+    }
+    if (wallet.accountDeleted === true || ![undefined, "prepaid"].includes(wallet.walletType) || Object.values(debts).some(value => value > 0)) {
       throw new HttpsError("failed-precondition", "محفظة المالك المركزية يجب أن تكون مسبقة الدفع وخالية من الديون.");
     }
     const balanceBefore = balances[currency];
@@ -251,7 +254,7 @@ export const ownerFundWallet = onCall({ region: "europe-west3" }, async (request
 });
 
 export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (request) => {
-  const ownerUid = request.auth?.uid;
+  const ownerUid = request.auth?.uid || "";
   await requireAdmin(ownerUid);
   const uid = String(request.data?.uid || "");
   const operationId = String(request.data?.operationId || "");
@@ -297,10 +300,13 @@ export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (r
     const ownerBalances = readWalletAmountMap(ownerWallet.balances, "أرصدة محفظة المالك");
     const ownerDebts = readWalletAmountMap(ownerWallet.debts, "ديون محفظة المالك");
     const ownerReserved = readWalletAmountMap(ownerWallet.reservedBalances, "أرصدة المالك المحجوزة");
-    if (ownerWallet.accountDeleted === true || ownerWallet.walletType === "postpaid" || Object.values(ownerDebts).some(value => value > 0)) {
+    if (ownerWallet.accountDeleted === true || ![undefined, "prepaid"].includes(ownerWallet.walletType) || Object.values(ownerDebts).some(value => value > 0)) {
       throw new HttpsError("failed-precondition", "محفظة المالك المركزية يجب أن تكون مسبقة الدفع وخالية من الديون.");
     }
-    const ownerAvailable = Math.max(0, ownerBalances[currency] - ownerReserved[currency]);
+    if (allowedCurrencies.some(item => ownerReserved[item] > ownerBalances[item])) {
+      throw new HttpsError("failed-precondition", "المبالغ المحجوزة في محفظة المالك تتجاوز الرصيد المسجل.");
+    }
+    const ownerAvailable = ownerBalances[currency] - ownerReserved[currency];
     if (ownerAvailable < amount) {
       throw new HttpsError("failed-precondition", "رصيد المالك المتاح غير كافٍ لإتمام التحويل.");
     }
@@ -381,7 +387,7 @@ export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (r
 });
 
 export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (request) => {
-  const ownerUid = request.auth?.uid;
+  const ownerUid = request.auth?.uid || "";
   await requireAdmin(ownerUid);
   const requestId = String(request.data?.requestId || "");
   const decision = request.data?.decision;
@@ -469,8 +475,11 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
       if (ownerWallet.accountDeleted === true || ownerWallet.walletType === "postpaid" || Object.values(ownerDebts).some(value => value > 0)) {
         throw new HttpsError("failed-precondition", "محفظة المالك المركزية يجب أن تكون مسبقة الدفع وخالية من الديون.");
       }
+      if (allowedCurrencies.some(item => ownerReserved[item] > ownerBalances[item])) {
+        throw new HttpsError("failed-precondition", "المبالغ المحجوزة في محفظة المالك تتجاوز الرصيد المسجل.");
+      }
       const ownerBalanceBefore = ownerBalances.TRY;
-      if (Math.max(0, ownerBalanceBefore - ownerReserved.TRY) < creditedAmount) {
+      if (ownerBalanceBefore - ownerReserved.TRY < creditedAmount) {
         throw new HttpsError("failed-precondition", "رصيد المالك المتاح بالليرة التركية غير كافٍ لاعتماد هذا الإيداع.");
       }
       const customerWallet = customerWalletSnap.data() || {};

@@ -1,4 +1,4 @@
-name: Validate Firebase wallet functions
+name: Build and deploy Firebase wallet functions
 
 on:
   push:
@@ -10,11 +10,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  validate_functions:
+  deploy_functions:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: platform/functions
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -22,7 +19,18 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: 22
-      - name: Install dependencies
+      - name: Install Functions dependencies
+        working-directory: platform/functions
         run: npm ci
       - name: Build TypeScript functions
+        working-directory: platform/functions
         run: npm run build
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Deploy Firebase Functions
+        working-directory: platform
+        run: firebase deploy --only functions --project ibnalarabstore-d92cf

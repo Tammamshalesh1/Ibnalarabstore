@@ -589,7 +589,7 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
   return result;
 });
 
-export const adminChangeOrderStatus = onCallexport const adminChangeOrderStatus = onCall({ region: "europe-west3" }, async (request) => {
+export const adminChangeOrderStatus = onCall({ region: "europe-west3" }, async (request) => {
   await requireAdmin(request.auth?.uid);
   const orderId = String(request.data?.orderId || "");
   const status = request.data?.status;

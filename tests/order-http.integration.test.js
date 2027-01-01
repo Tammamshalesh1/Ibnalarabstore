@@ -22,7 +22,8 @@ const serviceIds = {
   eightPercent: stableServiceId("eight-percent-product"),
   precision: stableServiceId("precision-product"),
   underfunded: stableServiceId("underfunded-product"),
-  numericPlayer: stableServiceId("numeric-player-id-product")
+  numericPlayer: stableServiceId("numeric-player-id-product"),
+  decimalAmount: stableServiceId("decimal-amount-product")
 };
 
 const projectId = process.env.GCLOUD_PROJECT || "";
@@ -367,6 +368,35 @@ test("HTTP order endpoint reserves once, is idempotent, and never contacts the s
     assert.equal(appOverrideOrder.get("unitPrice"), 520, "The app-specific percentage must be calculated from supplier cost.");
     assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520);
     assert.equal((await testDb.collection("orders").get()).size, 2);
+
+    // Supplier "amount" denominations may be fractional. The public catalog
+    // must expose the non-sensitive product type so the storefront can preview
+    // the amount, and the server must calculate and reserve the exact same total.
+    const amountCatalogResponse = await fetch(baseUrl + "/api/store/services");
+    const amountCatalog = await amountCatalogResponse.json();
+    const publicAmountService = amountCatalog.data.find(item => item.id === serviceIds.decimalAmount);
+    assert.ok(publicAmountService, "decimal amount service must be present in the public catalog");
+    assert.equal(publicAmountService.supplierProductType, "amount");
+    assert.deepEqual(publicAmountService.supplierQtyValues, [1.92, 2.88, 500]);
+    const decimalAmountRequestId = randomUUID();
+    const decimalAmountResponse = await postOrder(customer, {
+      requestId: decimalAmountRequestId,
+      serviceId: serviceIds.decimalAmount,
+      quantity: 1.92,
+      target: "SYRIATEL-TEST-001"
+    });
+    const decimalAmountBody = await decimalAmountResponse.json();
+    assert.equal(decimalAmountResponse.status, 200,
+      "A valid decimal amount denomination must be accepted: " + JSON.stringify(decimalAmountBody) + "\\n" + serverOutput);
+    const decimalAmountOrder = await testDb.collection("orders").doc(decimalAmountRequestId).get();
+    assert.equal(decimalAmountOrder.get("quantity"), 1.92);
+    assert.equal(decimalAmountOrder.get("unitPriceExact"), "0.516204");
+    assert.equal(decimalAmountOrder.get("serviceAmountExact"), "0.99111168");
+    assert.equal(decimalAmountOrder.get("amountExact"), "0.99111168");
+    assert.equal(decimalAmountOrder.get("amount"), 0.99111168);
+    assert.equal((await walletRef.get()).get("reservedBalances.TRY"), 1520.99111168,
+      "Wallet reservation must match the exact decimal-quantity preview.");
+
 
     const eightPercentCustomer = await createAuthToken();
     await seedCustomer(eightPercentCustomer, 1000);

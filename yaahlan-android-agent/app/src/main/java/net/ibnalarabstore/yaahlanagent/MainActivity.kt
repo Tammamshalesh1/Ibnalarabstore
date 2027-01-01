@@ -1063,17 +1063,29 @@ class MainActivity : Activity() {
     }
 
     private fun testAndSaveCredential() {
-        val token = tokenInput.text.toString().trim()
-        if (token.length < 32) {
-            status.text = "أدخل رمز الاتصال الكامل أولاً."
+        val bootstrapToken = tokenInput.text.toString().trim()
+        if (bootstrapToken.length < 32) {
+            status.text = "رمز الربط الأساسي غير صالح."
             return
         }
-        runQueueRead(token) { orders ->
-            AgentCredentialStore.save(this, token)
-            tokenInput.text.clear()
-            status.text = "نجح الاتصال وتم حفظ الرمز مشفّراً. عدد الطلبات المنتظرة: ${orders.size}. لم يتم استلام أو تنفيذ أي طلب."
-            renderOrders(orders)
-        }
+        status.text = "جارٍ ربط الهاتف وتجهيز التجديد التلقائي..."
+        Thread {
+            try {
+                val accessToken = AgentCredentialStore.pair(this, bootstrapToken)
+                val orders = PhoneAgentApi.readPendingOrders(accessToken)
+                runOnUiThread {
+                    tokenInput.text.clear()
+                    status.text = "تم ربط الهاتف وتجهيز التجديد التلقائي. الطلبات الظاهرة: " + orders.size + ". لم يتم استلام أي طلب أو بدء تنفيذه."
+                    renderOrders(orders)
+                }
+            } catch (error: Exception) {
+                val message = error.message?.take(180) ?: "تعذر ربط الهاتف."
+                runOnUiThread {
+                    status.text = "تعذر ربط الهاتف: " + message
+                    queueSummary.text = "لم يتم تغيير حالات الطلبات."
+                }
+            }
+        }.start()
     }
 
     private fun refreshQueueCount() {

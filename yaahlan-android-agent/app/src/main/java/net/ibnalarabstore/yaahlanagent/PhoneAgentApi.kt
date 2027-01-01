@@ -1,87 +1,15 @@
 package net.ibnalarabstore.yaahlanagent
 
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Stores the shared agent credential encrypted with an AES key held by Android Keystore.
  * The credential is never written to source code, logs, or plaintext preferences.
  */
-object AgentCredentialStore {
-    private const val PREFS = "yaahlan_agent_secure"
-    private const val VALUE = "encrypted_bearer"
-    private const val KEY_ALIAS = "ibnalarab_yaahlan_agent_v1"
-    private const val TRANSFORMATION = "AES/GCM/NoPadding"
-
-    @Synchronized
-    fun save(context: android.content.Context, token: String) {
-        require(token.length >= 32) { "رمز الاتصال أقصر من الحد المقبول." }
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        val encrypted = cipher.doFinal(token.toByteArray(Charsets.UTF_8))
-        val packed = cipher.iv + encrypted
-        val encoded = Base64.encodeToString(packed, Base64.NO_WRAP)
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-            .edit().putString(VALUE, encoded).apply()
-    }
-
-    @Synchronized
-    fun load(context: android.content.Context): String? {
-        val encoded = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-            .getString(VALUE, null) ?: return null
-        return try {
-            val packed = Base64.decode(encoded, Base64.NO_WRAP)
-            if (packed.size <= 12) return null
-            val iv = packed.copyOfRange(0, 12)
-            val encrypted = packed.copyOfRange(12, packed.size)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, iv))
-            String(cipher.doFinal(encrypted), Charsets.UTF_8)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    @Synchronized
-    fun clear(context: android.content.Context) {
-        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
-            .edit().remove(VALUE).commit()
-        try {
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-                .deleteEntry(KEY_ALIAS)
-        } catch (_: Exception) {
-            // Removing the stored ciphertext is still sufficient to revoke this app's saved token.
-        }
-    }
-
-    private fun getOrCreateKey(): SecretKey {
-        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true)
-                .build()
-        )
-        return generator.generateKey()
-    }
-}
-
 /**
  * Immutable order metadata received from the authenticated phone-agent queue.
  * State transitions and final order status remain owned by the backend.
@@ -103,7 +31,10 @@ object PhoneAgentApi {
     private const val QUEUE_PATH = "/api/phone-agent/next"
     private const val MAX_RESPONSE_BYTES = 256 * 1024
 
-    fun readPendingOrders(token: String): List<PendingPhoneOrder> {
+    fun readPendingOrders(token: String): List<PendingPhoneOrder> =
+        authenticated(token) { activeToken -> readPendingOrdersOnce(activeToken) }
+
+    private fun readPendingOrdersOnce(token: String): List<PendingPhoneOrder> {
         require(token.length >= 32) { "أدخل رمز اتصال صالحاً." }
         val connection = (URL(BASE_URL + QUEUE_PATH).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -142,9 +73,11 @@ object PhoneAgentApi {
             }.orEmpty()
             val json = try { JSONObject(responseText) } catch (_: Exception) { JSONObject() }
             if (status !in 200..299 || !json.optBoolean("ok", false)) {
-                throw IllegalStateException(
-                    json.optString("error").ifBlank { "فشل الاتصال بالخادم (HTTP $status)." }
-                )
+                val message = json.optString("error").ifBlank {
+                    "فشل الاتصال بالخادم (HTTP " + status + ")."
+                }
+                if (status == 401) throw AgentUnauthorizedException(message)
+                throw IllegalStateException(message)
             }
             val items = json.optJSONArray("items")
                 ?: throw IllegalStateException("استجابة الطابور لا تحتوي على قائمة طلبات صالحة.")
@@ -304,7 +237,10 @@ object PhoneAgentApi {
             JSONObject().put("entries", JSONArray(safeEntries)))
     }
 
-    private fun postAgentJson(token: String, path: String, payload: JSONObject): JSONObject {
+    private fun postAgentJson(token: String, path: String, payload: JSONObject): JSONObject =
+        authenticated(token) { activeToken -> postAgentJsonOnce(activeToken, path, payload) }
+
+    private fun postAgentJsonOnce(token: String, path: String, payload: JSONObject): JSONObject {
         require(token.length >= 32) { "أدخل رمز اتصال صالحاً." }
         val body = payload.toString().toByteArray(Charsets.UTF_8)
         val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
@@ -338,13 +274,26 @@ object PhoneAgentApi {
             }.orEmpty()
             val json = try { JSONObject(response) } catch (_: Exception) { JSONObject() }
             if (status !in 200..299 || !json.optBoolean("ok", false)) {
-                throw IllegalStateException(json.optString("error").ifBlank {
-                    "فشل إرسال نتيجة الوكيل (HTTP $status)."
-                })
+                val message = json.optString("error").ifBlank {
+                    "فشل إرسال نتيجة الوكيل (HTTP " + status + ")."
+                }
+                if (status == 401) throw AgentUnauthorizedException(message)
+                throw IllegalStateException(message)
             }
             return json
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private inline fun <T> authenticated(token: String, request: (String) -> T): T {
+        val active = AgentCredentialStore.tokenForRequest(token)
+        return try {
+            request(active)
+        } catch (error: AgentUnauthorizedException) {
+            val refreshed = AgentCredentialStore.refreshAfterUnauthorized(active)
+            if (refreshed == active) throw error
+            request(refreshed)
         }
     }
 

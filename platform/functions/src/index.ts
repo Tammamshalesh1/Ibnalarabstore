@@ -296,7 +296,7 @@ export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (r
       }
       throw new HttpsError("already-exists", "معرّف التحويل موجود بسجل غير مكتمل؛ أوقف العملية واطلب مراجعة السجل.");
     }
-    if (!userSnap.exists() || userSnap.data()?.accountDeleted === true) {
+    if (!userSnap.exists || userSnap.data()?.accountDeleted === true) {
       throw new HttpsError("not-found", "المستخدم غير موجود أو حسابه مؤرشف.");
     }
     if (!ownerWalletSnap.exists) throw new HttpsError("failed-precondition", "محفظة المالك المركزية غير ممولة بعد.");
@@ -448,7 +448,7 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
           tx.get(userRef), tx.get(customerWalletRef), tx.get(ownerWalletRef), tx.get(ratesRef), tx.get(statsRef),
           tx.get(ownerLedgerRef), tx.get(paymentLedgerRef), tx.get(customerLedgerRef)
         ]);
-      if (!userSnap.exists() || userSnap.data()?.accountDeleted === true) {
+      if (!userSnap.exists || userSnap.data()?.accountDeleted === true) {
         throw new HttpsError("not-found", "حساب صاحب طلب الإيداع غير موجود أو مؤرشف.");
       }
       if (ownerLedgerSnap.exists || paymentLedgerSnap.exists || customerLedgerSnap.exists) {

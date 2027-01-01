@@ -181,6 +181,7 @@ test("Alayham amount products price and multiply fractional denominations exactl
     id: "syriatel-amount",
     provider: "alayhamcell",
     supplierProductType: "amount",
+    supplierQtyValues: [1.92, 2.88],
     supplierPrice: "0.43017",
     price: "0.516204",
     packageQuantity: 1,
@@ -196,7 +197,7 @@ test("Alayham amount products price and multiply fractional denominations exactl
   assert.equal(result.totalExact, "0.99111168");
   assert.equal(result.total, 0.99111168);
   assert.throws(() => calculateOrderPricing({
-    service: { ...service, supplierProductType: "package" },
+    service: { ...service, supplierProductType: "package", supplierQtyValues: [1, 2] },
     profile: {},
     quantity: 1.92
   }), /الكمية المطلوبة/);

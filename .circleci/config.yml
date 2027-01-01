@@ -59,9 +59,8 @@ jobs:
     docker:
       - image: cimg/android:2024.01.1
     working_directory: ~/project
-    resource_class: large
     environment:
-      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g"
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx2g"
     steps:
       - checkout
       - run:

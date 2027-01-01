@@ -140,8 +140,10 @@ export function calculateOrderPricing({
   // Alayham "amount" products represent monetary top-up denominations and may
   // legitimately expose decimal qtyValues (for example 1.92). All other
   // supplier products, manual services, and quantity-tier services stay integer-only.
+  const hasFractionalSupplierOptions = Array.isArray(service.supplierQtyValues) &&
+    service.supplierQtyValues.some(value => Number.isFinite(Number(value)) && !Number.isInteger(Number(value)));
   const decimalSupplierAmount = service.provider === "alayhamcell" &&
-    String(service.supplierProductType || "").toLowerCase() === "amount" &&
+    (String(service.supplierProductType || "").toLowerCase() === "amount" || hasFractionalSupplierOptions) &&
     !fixedQuantityRate && !quantityTiered;
   const minimumQuantity = fixedQuantityRate || quantityTiered ? Number(service.minQuantity ?? 1) : 1;
   const maximumQuantity = fixedQuantityRate || quantityTiered

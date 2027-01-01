@@ -99,8 +99,17 @@ object HybridUiUnderstanding {
         return UiUnderstandingResult("unknown", 0.0, "لم تكفِ الأدلة المحلية لتحديد الشاشة.")
     }
 
-    fun remote(context: android.content.Context, snapshot: AgentUiSnapshot, screenshot: ByteArray?): UiUnderstandingResult? {
-        val token = AgentCredentialStore.load(context)?.takeIf { it.length >= 32 } ?: return null
+    fun remote(context: android.content.Context, snapshot: AgentUiSnapshot, screenshot: ByteArray?): UiUnderstandingResult? =
+        remote(context, snapshot, screenshot, true)
+
+    private fun remote(
+        context: android.content.Context,
+        snapshot: AgentUiSnapshot,
+        screenshot: ByteArray?,
+        allowRefreshRetry: Boolean
+    ): UiUnderstandingResult? {
+        val storedToken = AgentCredentialStore.load(context)?.takeIf { it.length >= 32 } ?: return null
+        val token = AgentCredentialStore.tokenForRequest(storedToken)
         val elements = org.json.JSONArray()
         snapshot.elements.take(100).forEach { e ->
             elements.put(org.json.JSONObject()
@@ -129,6 +138,10 @@ object HybridUiUnderstanding {
             val status = connection.responseCode
             if (status !in 200..299) {
                 connection.errorStream?.close()
+                if (status == 401 && allowRefreshRetry) {
+                    AgentCredentialStore.refreshAfterUnauthorized(token)
+                    return remote(context, snapshot, screenshot, false)
+                }
                 throw CloudUiReasoningException(status)
             }
             val raw = connection.inputStream.bufferedReader().use { it.readText().take(24000) }

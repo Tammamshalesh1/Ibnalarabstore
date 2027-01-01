@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private lateinit var screenSummary: TextView
     private lateinit var ocrSummary: TextView
     private lateinit var tokenInput: EditText
+    private lateinit var connectionStatus: TextView
     private lateinit var queueSummary: TextView
     private lateinit var monitorStatus: TextView
     private lateinit var learningSummary: TextView
@@ -297,6 +298,13 @@ class MainActivity : Activity() {
 
     private fun buildConnectionPage() {
         pageIntro("اربط هذا الهاتف بوكيل متجر ابن العرب ستور باستخدام رمز الاتصال المخصص. يُحفظ الرمز محلياً بطريقة آمنة ولا تعرضه للآخرين.")
+        connectionStatus = TextView(this).apply {
+            text = "أدخل رمز الربط ثم اضغط اختبار الاتصال."
+            textSize = 14f
+            setTextColor(android.graphics.Color.rgb(48, 61, 75))
+            setPadding(0, dp(8), 0, dp(12))
+        }
+        pageContainer.addView(connectionStatus)
         pageSection("رمز اتصال الوكيل")
         tokenInput = EditText(this).apply {
             hint = "أدخل الرمز يدوياً"
@@ -1063,19 +1071,43 @@ class MainActivity : Activity() {
     }
 
     private fun testAndSaveCredential() {
-        val token = tokenInput.text.toString().trim()
-        if (token.length < 32) {
-            status.text = "أدخل رمز الاتصال الكامل أولاً."
+        val bootstrapToken = tokenInput.text.toString().trim().ifBlank { AgentCredentialStore.loadBootstrapToken(this).orEmpty() }
+        if (bootstrapToken.length < 32) {
+            connectionStatus.text = "رمز الربط الأساسي غير صالح؛ لم يتم حفظ أي شيء."
             return
         }
-        runQueueRead(token) { orders ->
-            AgentCredentialStore.save(this, token)
-            tokenInput.text.clear()
-            status.text = "نجح الاتصال وتم حفظ الرمز مشفّراً. عدد الطلبات المنتظرة: ${orders.size}. لم يتم استلام أو تنفيذ أي طلب."
-            renderOrders(orders)
-        }
+        connectionStatus.text = "جارٍ التحقق من الرمز وربط الهاتف..."
+        Thread {
+            val accessToken = try {
+                AgentCredentialStore.pair(this, bootstrapToken)
+            } catch (error: Exception) {
+                val message = error.message?.take(180) ?: "تعذر ربط الهاتف."
+                runOnUiThread {
+                    connectionStatus.text = "فشل الربط؛ لم يتم تأكيد حفظ بيانات الاتصال. السبب: $message"
+                }
+                return@Thread
+            }
+            runOnUiThread {
+                tokenInput.text.clear()
+                connectionStatus.text = "نجح ربط الهاتف وحُفظت بيانات الاتصال المشفرة بأمان. جارٍ فحص اتصال الطابور..."
+                val confirmationToast = Toast.makeText(this, "تم ربط الهاتف وحفظ بيانات الاتصال بأمان", Toast.LENGTH_LONG)
+                confirmationToast.show()
+                android.os.Handler(mainLooper).postDelayed({ confirmationToast.cancel() }, 3000L)
+            }
+            try {
+                val orders = PhoneAgentApi.readPendingOrders(accessToken)
+                runOnUiThread {
+                    connectionStatus.text = "الاتصال والربط والحفظ الآمن ناجحة. قراءة الطابور ناجحة؛ عدد الطلبات المنتظرة: ${orders.size}. لم يتم استلام أي طلب أو بدء تنفيذه."
+                    if (::queueSummary.isInitialized) renderOrders(orders)
+                }
+            } catch (error: Exception) {
+                val message = error.message?.take(180) ?: "سبب غير معروف"
+                runOnUiThread {
+                    connectionStatus.text = "تم الربط وحفظ بيانات الاتصال المشفرة بنجاح، لكن تعذرت قراءة الطابور: $message. لم يتم استلام أي طلب أو تغيير حالته."
+                }
+            }
+        }.start()
     }
-
     private fun refreshQueueCount() {
         val token = AgentCredentialStore.load(this)
         if (token.isNullOrBlank()) {

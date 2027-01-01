@@ -202,6 +202,29 @@ test("Alayham amount products price and multiply fractional denominations exactl
   }), /الكمية المطلوبة/);
 });
 
+test("fractional specific-package quantities are accepted only when supplier options explicitly include them", async () => {
+  const { calculateOrderPricing } = await import("../shared/pricing-core.mjs");
+  const service = {
+    id: "specific-decimal",
+    provider: "alayhamcell",
+    supplierProductType: "specificpackage",
+    supplierQtyValues: [1.92, 2.88],
+    supplierPrice: "0.43017",
+    price: "0.516204",
+    packageQuantity: 1,
+    minimumOrderAmount: 0,
+    serviceFee: 0
+  };
+  const result = calculateOrderPricing({ service, profile: {}, quantity: 1.92 });
+  assert.equal(result.totalExact, "0.99111168");
+  assert.throws(() => calculateOrderPricing({ service, profile: {}, quantity: 1.93 }), /الكمية المطلوبة/);
+  assert.throws(() => calculateOrderPricing({
+    service: { ...service, supplierQtyValues: [1, 2] },
+    profile: {},
+    quantity: 1.92
+  }), /الكمية المطلوبة/);
+});
+
 test("Yaahlan quantity tiers use exact per-diamond rates for the entire requested quantity", async () => {
   const pricing = await import("../shared/pricing-core.mjs");
   const service = {

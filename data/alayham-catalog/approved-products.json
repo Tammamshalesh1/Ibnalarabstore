@@ -248,7 +248,7 @@
     "5367",
     "5365"
   ],
-  "updatedAt": "2027-01-01T16:18:51.193Z",
+  "updatedAt": "2027-01-01T16:24:30.101Z",
   "products": [
     {
       "id": "5421",
@@ -6266,10 +6266,10 @@
       "nameAr": "",
       "category": "YAAHLAN CHAT",
       "imageUrl": "",
-      "supplierPrice": "0.09630572924",
+      "supplierPrice": "0.09631114703999999",
       "basePrice": null,
       "currency": "TRY",
-      "customerPrice": 0.09630572924,
+      "customerPrice": 0.09631114703999999,
       "profitPercent": 0,
       "available": true,
       "productType": "amount",

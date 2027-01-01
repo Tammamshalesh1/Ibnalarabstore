@@ -2047,7 +2047,7 @@ export default function App() {
       const response = await callable({ uid: walletTarget, amount, currency: walletAddCurrency, operationId });
       const result = response.data as { duplicate?: boolean; amountAppliedToDebt?: number };
       try {
-        await sendNotificationEvent(user!, "admin-credit", { transferId: operationId });
+        await sendNotificationEvent(user!, "admin-credit", { transactionId: operationId + "_customer" });
       } catch (notificationError) {
         console.warn("تعذر إرسال إشعار إضافة رصيد المحفظة إلى تيليجرام:", notificationError);
       }
@@ -2239,31 +2239,23 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-    async function saveWalletSettings(e: React.FormEvent) {
+  async function saveWalletSettings(e: React.FormEvent) {
     e.preventDefault();
     const limit = Number(walletCreditLimit);
-    if (!walletTarget || !Number.isFinite(limit) || limit < 0 || limit > 100000000) { setError("اختر مستخدماً وأدخل حداً ائتمانياً صحيحاً."); return; }
+    if (!walletTarget || !Number.isFinite(limit) || limit < 0 || limit > 100000000 ||
+        (walletTarget === STORE_OWNER_ADMIN_UID && walletTypeEdit !== "prepaid")) {
+      setError("اختر مستخدماً وأدخل حداً ائتمانياً صحيحاً. يجب أن تبقى محفظة المالك المركزية مسبقة الدفع."); return;
+    }
     setBusy(true); setError(""); setNotice("");
     try {
-      await runTransaction(db, async tx => {
-        const userRef = doc(db, "users", walletTarget);
-        const walletRef = doc(db, "wallets", walletTarget);
-        const [userSnap, walletSnap] = await Promise.all([tx.get(userRef), tx.get(walletRef)]);
-        if (!userSnap.exists()) throw new Error("المستخدم غير موجود.");
-        const wallet = walletSnap.exists() ? walletSnap.data() : {};
-        const debts = { TRY: 0, USD: 0, SYP: 0, ...(wallet.debts || {}) };
-        const reserved = { TRY: 0, USD: 0, SYP: 0, ...(wallet.reservedBalances || {}) };
-        if (walletTypeEdit === "prepaid" && (Object.values(debts).some(value => Number(value) > 0) || Object.values(reserved).some(value => Number(value) > 0))) {
-          throw new Error("لا يمكن تحويل المحفظة إلى مسبقة الدفع قبل تسوية الديون وتحرير جميع المبالغ المحجوزة.");
-        }
-        if (walletTypeEdit === "postpaid") {
-          if (Object.entries(reserved).some(([currency, value]) => Number(value) > 0 && currency !== walletCreditCurrency)) throw new Error("لا يمكن تغيير عملة الحد الائتماني مع وجود طلبات محجوزة بعملة أخرى.");
-          const committed = Number(debts[walletCreditCurrency] || 0) + Number(reserved[walletCreditCurrency] || 0);
-          if (committed > limit) throw new Error("الحد الائتماني الجديد أقل من الديون والمبالغ المحجوزة الحالية.");
-        }
-        tx.set(walletRef, { walletType: walletTypeEdit, creditLimit: limit, creditLimitCurrency: walletCreditCurrency, balances: { TRY: 0, USD: 0, SYP: 0, ...(wallet.balances || {}) }, reservedBalances: reserved, debts, updatedAt: serverTimestamp() }, { merge: true });
+      const callable = httpsCallable(functions, "adminSetWalletSettings");
+      await callable({
+        uid: walletTarget,
+        walletType: walletTypeEdit,
+        creditLimit: limit,
+        creditLimitCurrency: walletCreditCurrency
       });
-      setNotice("تم حفظ إعدادات المحفظة للمستخدم.");
+      setNotice("تم حفظ إعدادات المحفظة للمستخدم عبر Firebase.");
     } catch (e) { setError(e instanceof Error ? e.message : "تعذر حفظ إعدادات المحفظة"); }
     finally { setBusy(false); }
   }

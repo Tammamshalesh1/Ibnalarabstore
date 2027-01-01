@@ -469,10 +469,10 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
       if (!Number.isFinite(creditedAmount) || creditedAmount <= 0) throw new HttpsError("failed-precondition", "قيمة الرصيد الناتج غير صالحة.");
 
       const ownerWallet = ownerWalletSnap.data() || {};
-        const ownerBalances = readWalletAmountMap(ownerWallet.balances, "أرصدة محفظة المالك");
+      const ownerBalances = readWalletAmountMap(ownerWallet.balances, "أرصدة محفظة المالك");
       const ownerDebts = readWalletAmountMap(ownerWallet.debts, "ديون محفظة المالك");
       const ownerReserved = readWalletAmountMap(ownerWallet.reservedBalances, "أرصدة المالك المحجوزة");
-      if (ownerWallet.accountDeleted === true || ownerWallet.walletType === "postpaid" || Object.values(ownerDebts).some(value => value > 0)) {
+      if (ownerWallet.accountDeleted === true || ![undefined, "prepaid"].includes(ownerWallet.walletType) || Object.values(ownerDebts).some(value => value > 0)) {
         throw new HttpsError("failed-precondition", "محفظة المالك المركزية يجب أن تكون مسبقة الدفع وخالية من الديون.");
       }
       if (allowedCurrencies.some(item => ownerReserved[item] > ownerBalances[item])) {

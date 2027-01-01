@@ -140,11 +140,14 @@ export function calculateOrderPricing({
   // Alayham "amount" products represent monetary top-up denominations and may
   // legitimately expose decimal qtyValues (for example 1.92). All other
   // supplier products, manual services, and quantity-tier services stay integer-only.
-  const hasFractionalSupplierOptions = Array.isArray(service.supplierQtyValues) &&
-    service.supplierQtyValues.some(value => Number.isFinite(Number(value)) && !Number.isInteger(Number(value)));
+  const supplierQtyValues = service.supplierQtyValues;
+  const hasFractionalSupplierOptions = Array.isArray(supplierQtyValues)
+    ? supplierQtyValues.some(value => Number.isFinite(Number(value)) && !Number.isInteger(Number(value)))
+    : !!supplierQtyValues && typeof supplierQtyValues === "object" && !Array.isArray(supplierQtyValues) &&
+      ["min", "max", "step"].some(key => supplierQtyValues[key] !== undefined &&
+        Number.isFinite(Number(supplierQtyValues[key])) && !Number.isInteger(Number(supplierQtyValues[key])));
   const decimalSupplierAmount = service.provider === "alayhamcell" &&
-    (String(service.supplierProductType || "").toLowerCase() === "amount" || hasFractionalSupplierOptions) &&
-    !fixedQuantityRate && !quantityTiered;
+    hasFractionalSupplierOptions && !fixedQuantityRate && !quantityTiered;
   const minimumQuantity = fixedQuantityRate || quantityTiered ? Number(service.minQuantity ?? 1) : 1;
   const maximumQuantity = fixedQuantityRate || quantityTiered
     ? Number(service.maxQuantity ?? (quantityTiered ? 10_000_000 : 1_000_000_000))

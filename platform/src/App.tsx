@@ -2,15 +2,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calculateOrderPricing } from "../../shared/pricing-core.mjs";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
-import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
+import { auth, db, firebaseConfig, firebaseVapidKey, functions } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
+import { httpsCallable } from "firebase/functions";
 import { getCategoryArtwork } from "./categoryArtwork";
 import LegalPage from "./LegalPage";
 import FaqPage from "./FaqPage";
 import ApprovedAlayhamCatalog from "./ApprovedAlayhamCatalog";
 import StoreCategoryManagement from "./StoreCategoryManagement";
 import {
-  addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
+  addDoc, collection, doc, documentId, getDoc, getDocs, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction
 } from "firebase/firestore";
 
@@ -662,6 +663,14 @@ export default function App() {
   const [adminWalletTransactionsCursor, setAdminWalletTransactionsCursor] = useState<any>(null);
   const [adminWalletTransactionsHasMore, setAdminWalletTransactionsHasMore] = useState(false);
   const [walletUsers, setWalletUsers] = useState<Profile[]>([]);
+  const [walletUsersCursor, setWalletUsersCursor] = useState<any>(null);
+  const [walletUsersHasMore, setWalletUsersHasMore] = useState(false);
+  const [adminUsersLoadingMore, setAdminUsersLoadingMore] = useState(false);
+  const walletUsersFirstPageIdsRef = useRef<Set<string>>(new Set());
+  const [selectedDeleteUserIds, setSelectedDeleteUserIds] = useState<string[]>([]);
+  const [deleteAccountsBusy, setDeleteAccountsBusy] = useState(false);
+  const [walletTotals, setWalletTotals] = useState<{ TRY: number; USD: number; SYP: number; walletCount: number } | null>(null);
+  const [walletTotalsBusy, setWalletTotalsBusy] = useState(false);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositCurrency, setDepositCurrency] = useState("TRY");
   const [depositMethod, setDepositMethod] = useState("تحويل يدوي");
@@ -1230,9 +1239,22 @@ export default function App() {
         e => setError("تعذر تحميل بيانات أصحاب الإيداعات: " + e.message)));
     }
     if (adminTab === "users" || adminTab === "wallets") {
-      cleanups.push(onSnapshot(query(collection(db, "users"), limit(100)), snap =>
-        setWalletUsers(snap.docs.map(d => d.data() as Profile)),
-        e => setError("تعذر تحميل قائمة المستخدمين: " + e.message)));
+      walletUsersFirstPageIdsRef.current = new Set();
+      setWalletUsers([]);
+      setWalletUsersCursor(null);
+      setWalletUsersHasMore(false);
+      cleanups.push(onSnapshot(query(collection(db, "users"), orderBy(documentId()), limit(100)), snap => {
+        const pageIds = new Set(snap.docs.map(item => item.id));
+        setWalletUsers(previous => {
+          const retained = previous.filter(item => !walletUsersFirstPageIdsRef.current.has(item.uid) || pageIds.has(item.uid));
+          const merged = new Map(retained.map(item => [item.uid, item]));
+          snap.docs.forEach(item => merged.set(item.id, { ...item.data(), uid: item.id } as Profile));
+          return Array.from(merged.values());
+        });
+        walletUsersFirstPageIdsRef.current = pageIds;
+        setWalletUsersCursor(snap.docs[snap.docs.length - 1] || null);
+        setWalletUsersHasMore(snap.docs.length === 100);
+      }, e => setError("تعذر تحميل قائمة المستخدمين: " + e.message)));
     }
     return () => cleanups.forEach(unsubscribe => unsubscribe());
   }, [user, profile?.role, adminTab]);
@@ -1353,6 +1375,15 @@ export default function App() {
       return true;
     });
   }, [orders, orderDateFrom, orderDateTo, orderSearch, orderStatusFilter, orderSourceFilter]);
+
+  const filteredAdminUsers = useMemo(() => {
+    const term = userSearch.trim().toLocaleLowerCase("ar");
+    if (!term) return walletUsers;
+    return walletUsers.filter(item =>
+      [item.email, item.displayName, item.customerName, item.surname, item.accountNumber, item.uid]
+        .some(value => String(value ?? "").toLocaleLowerCase("ar").includes(term))
+    );
+  }, [walletUsers, userSearch]);
 
   const globalSearchResults = useMemo(() => {
     const term = globalSearch.trim().toLocaleLowerCase("ar");
@@ -2136,7 +2167,101 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-    async function saveWalletSettings(e: React.FormEvent) {
+    async function loadMoreAdminUsers() {
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID || !walletUsersCursor || !walletUsersHasMore || adminUsersLoadingMore) return;
+    setAdminUsersLoadingMore(true);
+    try {
+      const snapshot = await getDocs(query(collection(db, "users"), orderBy(documentId()), startAfter(walletUsersCursor), limit(100)));
+      setWalletUsers(previous => {
+        const merged = new Map(previous.map(item => [item.uid, item]));
+        snapshot.docs.forEach(item => merged.set(item.id, { ...item.data(), uid: item.id } as Profile));
+        return Array.from(merged.values());
+      });
+      setWalletUsersCursor(snapshot.docs[snapshot.docs.length - 1] || walletUsersCursor);
+      setWalletUsersHasMore(snapshot.docs.length === 100);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تحميل بقية الحسابات.");
+    } finally {
+      setAdminUsersLoadingMore(false);
+    }
+  }
+
+  async function refreshCustomerWalletTotals() {
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID || !isStoreOwnerAdmin) {
+      setError("عرض إجمالي الأرصدة متاح لحساب المالك الإداري الأساسي فقط.");
+      return;
+    }
+    setWalletTotalsBusy(true);
+    setError("");
+    try {
+      const callable = httpsCallable(functions, "adminGetWalletTotals");
+      const response = await callable({});
+      const result = response.data as { totals: { TRY: number; USD: number; SYP: number }; walletCount: number };
+      setWalletTotals({
+        TRY: Number(result.totals?.TRY || 0),
+        USD: Number(result.totals?.USD || 0),
+        SYP: Number(result.totals?.SYP || 0),
+        walletCount: Number(result.walletCount || 0)
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تحميل إجمالي الأرصدة.");
+    } finally {
+      setWalletTotalsBusy(false);
+    }
+  }
+
+  async function deleteSelectedAccounts() {
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID || !isStoreOwnerAdmin) {
+      setError("حذف الحسابات متاح لحساب المالك الإداري الأساسي فقط.");
+      return;
+    }
+    const targets = Array.from(new Set(selectedDeleteUserIds)).filter(uid => uid && uid !== STORE_OWNER_ADMIN_UID);
+    if (!targets.length) {
+      setError("حدد حساباً واحداً على الأقل للحذف.");
+      return;
+    }
+    const confirmed = window.confirm(
+      "تأكيد حذف " + targets.length + " حساب نهائياً من Firebase Authentication؟\\n\\n" +
+      "سيُحذف ملف الحساب وبياناته الفرعية. ستُحفظ المحفظة كسجل مؤرشف، وتبقى الطلبات والحركات المالية مرتبطة بمعرّف الحساب للتدقيق، وتُرفض طلبات الإيداع المعلقة. لا يمكن التراجع عن حذف تسجيل الدخول."
+    );
+    if (!confirmed) return;
+    setDeleteAccountsBusy(true);
+    setError("");
+    setNotice("");
+    const deleted: string[] = [];
+    const failed: Array<{ uid: string; reason: string }> = [];
+    try {
+      const callable = httpsCallable(functions, "adminDeleteAccounts");
+      for (let offset = 0; offset < targets.length; offset += 50) {
+        const response = await callable({ uids: targets.slice(offset, offset + 50) });
+        const result = response.data as { deleted?: string[]; failed?: Array<{ uid: string; reason: string }> };
+        deleted.push(...(result.deleted || []));
+        failed.push(...(result.failed || []));
+      }
+      if (deleted.length) {
+        const removed = new Set(deleted);
+        setWalletUsers(previous => previous.filter(item => !removed.has(item.uid)));
+        setSelectedDeleteUserIds(previous => previous.filter(uid => !removed.has(uid)));
+        setNotice("تم حذف " + deleted.length + " حساب بنجاح، مع الاحتفاظ بسجلات الطلبات والحركات المالية.");
+        if (walletTotals) await refreshCustomerWalletTotals();
+      }
+      if (failed.length) setError("تعذر حذف " + failed.length + " حساب: " + failed.map(item => item.uid + " — " + item.reason).join("؛ "));
+      if (!deleted.length && !failed.length) setNotice("لم تُنفذ أي عملية حذف.");
+    } catch (err) {
+      if (deleted.length) {
+        const removed = new Set(deleted);
+        setWalletUsers(previous => previous.filter(item => !removed.has(item.uid)));
+        setSelectedDeleteUserIds(previous => previous.filter(uid => !removed.has(uid)));
+        setNotice("تم حذف " + deleted.length + " حساب قبل تعذر إكمال بقية الدفعات.");
+        if (walletTotals) await refreshCustomerWalletTotals();
+      }
+      setError(err instanceof Error ? err.message : "تعذر تنفيذ حذف الحسابات.");
+    } finally {
+      setDeleteAccountsBusy(false);
+    }
+  }
+
+  async function saveWalletSettings(e: React.FormEvent) {
     e.preventDefault();
     const limit = Number(walletCreditLimit);
     if (!walletTarget || !Number.isFinite(limit) || limit < 0 || limit > 100000000) { setError("اختر مستخدماً وأدخل حداً ائتمانياً صحيحاً."); return; }

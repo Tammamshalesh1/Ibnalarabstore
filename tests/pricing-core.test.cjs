@@ -182,8 +182,8 @@ test("Alayham amount products price and multiply fractional denominations exactl
     provider: "alayhamcell",
     supplierProductType: "amount",
     supplierQtyValues: [1.92, 2.88],
-    supplierPrice: "0.43017",
-    price: "0.516204",
+    supplierPrice: "0.358475",
+    price: "0.43017",
     packageQuantity: 1,
     minimumOrderAmount: 0,
     serviceFee: 0
@@ -193,9 +193,9 @@ test("Alayham amount products price and multiply fractional denominations exactl
     profile: {},
     quantity: 1.92
   });
-  assert.equal(result.unitPriceExact, "0.516204");
-  assert.equal(result.totalExact, "0.99111168");
-  assert.equal(result.total, 0.99111168);
+  assert.equal(result.unitPriceExact, "0.43017");
+  assert.equal(result.totalExact, "0.8259264");
+  assert.equal(result.total, 0.8259264);
   assert.throws(() => calculateOrderPricing({
     service: { ...service, supplierProductType: "package", supplierQtyValues: [1, 2] },
     profile: {},
@@ -210,14 +210,14 @@ test("fractional specific-package quantities are accepted only when supplier opt
     provider: "alayhamcell",
     supplierProductType: "specificpackage",
     supplierQtyValues: [1.92, 2.88],
-    supplierPrice: "0.43017",
-    price: "0.516204",
+    supplierPrice: "0.358475",
+    price: "0.43017",
     packageQuantity: 1,
     minimumOrderAmount: 0,
     serviceFee: 0
   };
   const result = calculateOrderPricing({ service, profile: {}, quantity: 1.92 });
-  assert.equal(result.totalExact, "0.99111168");
+  assert.equal(result.totalExact, "0.8259264");
   assert.throws(() => calculateOrderPricing({
     service: { ...service, supplierQtyValues: [1, 2] },
     profile: {},

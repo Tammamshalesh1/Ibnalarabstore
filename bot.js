@@ -3622,7 +3622,7 @@ async function sendEventNotification(eventId, message) {
   if (!bot || !chatId) throw new Error("Telegram bot or administrator chat ID is not configured.");
   const eventRef = db.collection("telegramNotificationEvents").doc(eventId);
   try {
-    // A single create-only write deduplicates a successfully claimed event.
+    // A create-only claim prevents duplicate sends; successful delivery is marked sent for accurate retries.
     // If Telegram rejects the message, remove the claim so a client retry can deliver it.
     await eventRef.create({
       kind: eventId.split("_", 1)[0],
@@ -3630,12 +3630,14 @@ async function sendEventNotification(eventId, message) {
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     });
   } catch (err) {
-    if (err.code === 6 || String(err.code || "").toLowerCase().includes("already-exists")) return false;
+    if (err.code === 6 || String(err.code || "").toLowerCase().includes("already-exists")) {
+      const existing = await eventRef.get();
+      return existing.exists && existing.get("status") === "sent";
+    }
     throw err;
   }
   try {
     await sendAdminMessage(message);
-    return true;
   } catch (err) {
     try { await eventRef.delete(); }
     catch (cleanupError) {
@@ -3643,6 +3645,16 @@ async function sendEventNotification(eventId, message) {
     }
     throw err;
   }
+  try {
+    await eventRef.update({
+      status: "sent",
+      sentAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  } catch (statusError) {
+    // Telegram accepted the message; retain the deduplication claim even if its status update fails.
+    console.warn("Could not mark Telegram notification as sent:", statusError.code || statusError.message);
+  }
+  return true;
 }
 async function getCustomerAccountNumber(data) {
   if (data.accountNumber !== undefined && data.accountNumber !== null && data.accountNumber !== "") {

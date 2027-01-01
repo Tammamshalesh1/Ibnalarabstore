@@ -33,6 +33,9 @@ header{position:relative}
 :root[data-theme="light"] .status{background:#e5f0fb;color:#315a83}
 @media(max-width:520px){header{gap:9px}.mark{width:46px;height:46px;flex-basis:46px;font-size:24px}.brand-copy h1{font-size:18px}.brand-copy p{font-size:11px}.theme-toggle{padding:8px 9px;font-size:11px}}
 
+.admin-account-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0}
+.admin-account-delete-select{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #30464b;border-radius:10px;color:#9eb1b5;font-size:12px;white-space:nowrap}
+.admin-account-delete-select input{width:18px;height:18px;margin:0;accent-color:#c9a45c}
 .wallet-card{margin:20px 0;padding:18px;border:1px solid #30464b;border-radius:18px;background:linear-gradient(145deg,#14282c,#111d20)}
 .wallet-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.wallet-heading h3{margin:4px 0 12px}
 .wallet-balances{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0 18px}

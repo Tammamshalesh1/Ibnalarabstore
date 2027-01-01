@@ -51,7 +51,7 @@ class YaahlanScreenCaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader?.surface, null, Handler(Looper.getMainLooper())
             )
-            ScreenCaptureProvider.attach(reader, metrics.density)
+            ScreenCaptureProvider.attach(reader, metrics.density, width, height)
         } catch (_: Exception) {
             ScreenCaptureProvider.detach()
             stopSelf()

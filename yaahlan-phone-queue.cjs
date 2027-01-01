@@ -423,131 +423,101 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     const orderId = String(req.params?.orderId || "");
     const currentBalance = Number(req.body?.currentBalance);
     const requiredBalance = Number(req.body?.requiredBalance);
+    const claimToken = String(req.body?.claimToken || "").trim();
     if (!/^[0-9a-f-]{36}$/i.test(orderId) ||
         !Number.isSafeInteger(currentBalance) || currentBalance < 0 ||
-        !Number.isSafeInteger(requiredBalance) || requiredBalance < 1000 || requiredBalance > 1000000000 ||
+        !Number.isSafeInteger(requiredBalance) || requiredBalance < 1000 || requiredBalance > 10000000 ||
         currentBalance >= requiredBalance) {
       return res.status(400).json({ ok: false, error: "بيانات تنبيه رصيد التاجر غير صالحة." });
     }
-    if (typeof sendEventNotification !== "function") {
-      return res.status(503).json({ ok: false, error: "إشعارات الإدارة غير مهيأة." });
-    }
+    const queueRef = db.collection("phoneTopupQueue").doc(orderId);
+    const orderRef = db.collection("orders").doc(orderId);
     try {
-      const [queueSnap, orderSnap] = await Promise.all([
-        db.collection("phoneTopupQueue").doc(orderId).get(),
-        db.collection("orders").doc(orderId).get()
-      ]);
-      if (!queueSnap.exists || !orderSnap.exists) {
-        return res.status(404).json({ ok: false, error: "الطلب غير موجود." });
-      }
-      const queue = queueSnap.data();
-      const order = orderSnap.data();
-      if (queue.serviceId !== SERVICE_ID || Number(queue.diamonds) !== requiredBalance ||
-          order.serviceId !== SERVICE_ID || order.executionChannel !== PROVIDER ||
-          order.status !== "processing" || !["queued", "claimed"].includes(queue.status)) {
-        return res.status(409).json({ ok: false, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." });
+      const outcome = await db.runTransaction(async tx => {
+        const [queueSnap, orderSnap] = await Promise.all([tx.get(queueRef), tx.get(orderRef)]);
+        if (!queueSnap.exists || !orderSnap.exists) return { status: 404, error: "الطلب غير موجود." };
+        const queue = queueSnap.data();
+        const order = orderSnap.data();
+        if (queue.serviceId !== SERVICE_ID || Number(queue.diamonds) !== requiredBalance ||
+            order.serviceId !== SERVICE_ID || order.executionChannel !== PROVIDER ||
+            order.status !== "processing") {
+          return { status: 409, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." };
+        }
+        let claimReleased = false;
+        if (queue.status === "claimed") {
+          if (!claimToken || queue.claimToken !== claimToken) {
+            return { status: 409, error: "رمز الحجز لا يطابق الحجز الحالي؛ لم يتم تحريره." };
+          }
+          if (queue.startedAt || order.phoneExecutionStartedAt ||
+              ["executing", "completed", "rejected"].includes(String(order.phoneExecutionStatus || ""))) {
+            return { status: 409, error: "بدأ تنفيذ الطلب؛ لا يمكن تحرير الحجز بسبب نقص الرصيد." };
+          }
+          const now = admin.firestore.FieldValue.serverTimestamp();
+          tx.update(queueRef, {
+            status: "queued",
+            claimToken: admin.firestore.FieldValue.delete(),
+            claimedAt: admin.firestore.FieldValue.delete(),
+            leaseUntil: admin.firestore.FieldValue.delete(),
+            balanceAlertAt: now,
+            updatedAt: now
+          });
+          tx.update(orderRef, {
+            phoneExecutionStatus: "queued",
+            phoneClaimReleasedAt: now,
+            phoneClaimReleaseReason: "merchant_balance_low",
+            updatedAt: now
+          });
+          claimReleased = true;
+        } else if (queue.status !== "queued") {
+          return { status: 409, error: "لم تعد حالة الطلب تسمح بتنبيه نقص الرصيد." };
+        }
+        return {
+          status: 200,
+          claimReleased,
+          displayId: Number(order.displayId)
+        };
+      });
+      if (outcome.status !== 200) {
+        return res.status(outcome.status).json({ ok: false, error: outcome.error });
       }
       const shortage = requiredBalance - currentBalance;
-      const displayId = Number(order.displayId);
+      const displayId = Number(outcome.displayId);
       const format = value => value.toLocaleString("en-US");
+      const releaseText = outcome.claimReleased
+        ? "تم تحرير الحجز غير المبدوء بأمان، وسيعاود الوكيل فحص الرصيد تلقائياً بعد التعبئة."
+        : "الطلب ما زال في الطابور دون بدء التنفيذ، وسيعاود الوكيل فحص الرصيد تلقائياً.";
       const message = [
         "🚨 <b>تنبيه عاجل: رصيد الماسات غير كافٍ</b>",
         "رقم الطلب: <b>" + format(Number.isFinite(displayId) ? displayId : 0) + "</b>",
         "الرصيد الحالي المؤكد: <b>" + format(currentBalance) + "</b> ماسة",
         "الرصيد المطلوب: <b>" + format(requiredBalance) + "</b> ماسة",
         "المطلوب إعادة شحنه على الأقل: <b>" + format(shortage) + "</b> ماسة",
-        "الطلب معلّق بأمان، وسيعاود الوكيل فحص الرصيد تلقائياً حتى يصبح كافياً."
+        releaseText
       ].join("\n");
-      const notified = await sendEventNotification("yaahlan-phone-low-balance_" + orderId, message);
-      return res.status(200).json({ ok: true, notified: Boolean(notified), shortage });
+      let notified = false;
+      let notificationError = false;
+      if (typeof sendEventNotification === "function") {
+        try {
+          notified = Boolean(await sendEventNotification("yaahlan-phone-low-balance_" + orderId, message));
+        } catch (notificationFailure) {
+          notificationError = true;
+          console.error("Yaahlan low-balance notification delivery failed:", notificationFailure.code || notificationFailure.name || "Error");
+        }
+      } else {
+        notificationError = true;
+      }
+      return res.status(200).json({
+        ok: true,
+        notified,
+        notificationError,
+        shortage,
+        claimReleased: Boolean(outcome.claimReleased)
+      });
     } catch (error) {
       console.error("Yaahlan low-balance notification failed:", error.code || error.name || "Error");
       return res.status(503).json({ ok: false, error: "تعذر إرسال تنبيه نقص رصيد التاجر." });
     }
   });
-
-  app.post("/api/phone-agent/ui-understanding", requireAgent, async (req, res) => {
-    const apiKey = String(process.env.GEMINI_API_KEY || "");
-    const body = req.body || {};
-    if (String(body.packageName || "") !== "com.immomo.biz.yaahlan") {
-      return res.status(403).json({ ok: false, error: "Unsupported screen source." });
-    }
-    const elements = Array.isArray(body.elements) ? body.elements.slice(0, 120) : [];
-    const texts = Array.isArray(body.texts) ? body.texts.slice(0, 160) : [];
-    const screenshot = typeof body.screenshotBase64 === "string" ? body.screenshotBase64 : "";
-    if (JSON.stringify({ elements, texts }).length > 48000 ||
-        (screenshot && (screenshot.length > 900000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(screenshot)))) {
-      return res.status(413).json({ ok: false, error: "UI evidence exceeds the allowed size." });
-    }
-    if (!elements.length && !texts.length && !screenshot) {
-      return res.status(400).json({ ok: false, error: "No screen evidence was supplied." });
-    }
-    if (apiKey.length < 20) {
-      return res.status(200).json({
-        ok: true, cloudAvailable: false, screen: "unknown", confidence: 0,
-        reason: "Cloud UI reasoning is not configured; use local screen understanding.",
-        suggestedAction: "none", targetLabel: "", targetBounds: null, visibleControls: []
-      });
-    }
-    const model = String(process.env.YAAHLAN_UI_GEMINI_MODEL || "gemini-2.5-flash").replace(/[^a-zA-Z0-9._-]/g, "");
-    const prompt = [
-      "You are a visual UI understanding component for an Android automation agent operating only the Yaahlan chat app.",
-      "Understand the current screen using the screenshot and accessibility evidence. Arabic text may have hamza, tashkeel, tatweel, OCR errors, or alternate spellings.",
-      "Return ONLY JSON with keys: screen, confidence, reason, suggestedAction, targetLabel, targetBounds, visibleControls.",
-      "screen must be one of: home, profile, wallet, assistant, transfer, daily_task, popup, advertisement, other, unknown.",
-      "suggestedAction must be one of: open_profile, open_wallet, open_assistant, dismiss_known_ad, none.",
-      "Never suggest purchase, recharge, transfer, confirmation, payment, typing customer data, or any irreversible action.",
-      "Only suggest a navigation action when the visible evidence clearly supports it; otherwise use none. confidence is 0..1.",
-      "targetBounds is null unless suggesting a safe navigation action; otherwise give the normalized visible button rectangle as {left,top,right,bottom}, each 0..1 relative to the screenshot. visibleControls is an array of short visible button/tab labels. Do not infer hidden controls.",
-      "Do not repeat or extract personal identifiers, account balances, or private message content in reason.",
-      "Accessibility evidence: " + JSON.stringify({ packageName: String(body.packageName || "").slice(0, 120), texts, elements })
-    ].join("\n");
-    const parts = [{ text: prompt }];
-    if (screenshot) parts.push({ inline_data: { mime_type: "image/jpeg", data: screenshot } });
-    try {
-      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" +
-        model + ":generateContent?key=" + encodeURIComponent(apiKey), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts }],
-          generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
-        }),
-        signal: AbortSignal.timeout(18000)
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        console.warn("Yaahlan UI reasoning provider rejected request:", response.status);
-        return res.status(502).json({ ok: false, error: "Cloud UI reasoning is temporarily unavailable." });
-      }
-      const raw = result.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("").trim() || "";
-      const parsed = JSON.parse(raw.replace(/^`{3}(?:json)?\s*/i, "").replace(/\s*`{3}$/, ""));
-      const allowedScreens = new Set(["home", "profile", "wallet", "assistant", "transfer", "daily_task", "popup", "advertisement", "other", "unknown"]);
-      const allowedActions = new Set(["open_profile", "open_wallet", "open_assistant", "dismiss_known_ad", "none"]);
-      const confidence = Number(parsed.confidence);
-      const rawBounds = parsed.targetBounds && typeof parsed.targetBounds === "object" ? parsed.targetBounds : null;
-      const boundValues = rawBounds ? ["left", "top", "right", "bottom"].map(key => Number(rawBounds[key])) : [];
-      const validBounds = boundValues.length === 4 && boundValues.every(value => Number.isFinite(value) && value >= 0 && value <= 1) &&
-        boundValues[2] > boundValues[0] && boundValues[3] > boundValues[1] &&
-        boundValues[2] - boundValues[0] <= 0.55 && boundValues[3] - boundValues[1] <= 0.55;
-      return res.status(200).json({
-        ok: true,
-        screen: allowedScreens.has(parsed.screen) ? parsed.screen : "unknown",
-        confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : 0,
-        reason: String(parsed.reason || "").slice(0, 220),
-        suggestedAction: allowedActions.has(parsed.suggestedAction) ? parsed.suggestedAction : "none",
-        targetLabel: String(parsed.targetLabel || "").slice(0, 48),
-        targetBounds: validBounds ? { left: boundValues[0], top: boundValues[1], right: boundValues[2], bottom: boundValues[3] } : null,
-        visibleControls: Array.isArray(parsed.visibleControls)
-          ? parsed.visibleControls.slice(0, 24).map(value => String(value).slice(0, 48))
-          : []
-      });
-    } catch (err) {
-      console.warn("Yaahlan UI reasoning failed:", err.name || "Error");
-      return res.status(502).json({ ok: false, error: "Cloud UI reasoning failed safely." });
-    }
-  });
-
 
   app.post("/api/phone-agent/diagnostics", requireAgent, (req, res) => {
     const entries = Array.isArray(req.body?.entries) ? req.body.entries.slice(0, 40) : [];

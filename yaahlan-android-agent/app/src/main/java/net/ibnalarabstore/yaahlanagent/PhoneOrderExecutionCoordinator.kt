@@ -139,7 +139,7 @@ object PhoneOrderExecutionCoordinator {
                 if (finalMerchantBalance == null) {
                     return PhoneExecutionReport("waiting", "تعذر تأكيد رصيد التاجر قبل التحويل؛ أزلت المدخلات ولم أبدأ.")
                 }
-                notifyInsufficientBalance(token, order, finalMerchantBalance, onProgress)
+                notifyInsufficientBalance(token, order, finalMerchantBalance, onProgress, claimToken)
                 refreshMerchantBalance(onProgress)
                 return PhoneExecutionReport("waiting",
                     "انخفض رصيد التاجر قبل بدء التحويل: المتاح $finalMerchantBalance ماسة، والمطلوب ${order.diamonds}. أزلت المدخلات وأبقيت الطلب معلّقاً.")
@@ -209,7 +209,7 @@ object PhoneOrderExecutionCoordinator {
             return PhoneExecutionReport("completed",
                 if (result.optBoolean("balanceNotificationSent", true))
                     "تم تأكيد الشحن من سجل تفاصيل الماسات وإرسال الإثبات. وقت العملية: $historyTimestamp. رصيد التاجر المتبقي: $remaining."
-                else "تم تأكيد الشحن من سجل تفاصيل الماسات وحفظ الإثبات؛ تعذر إرسال إشعار الرصيد حتى الآن.")
+                else "تم تأكيد الشحن من سجل تفاصيل الماسات وحفظ الإثبات؛ تعذر تأكيد حالة إشعار الرصيد حتى الآن.")
         } catch (error: Exception) {
             val detail = (error.message ?: "حدث خطأ غير متوقع أثناء التنفيذ.").take(240)
             if (!started && claimToken != null) {
@@ -236,20 +236,29 @@ object PhoneOrderExecutionCoordinator {
         token: String,
         order: PendingPhoneOrder,
         availableDiamonds: Long,
-        onProgress: (String) -> Unit
+        onProgress: (String) -> Unit,
+        claimToken: String? = null
     ) {
         val alertResult = try {
             PhoneAgentApi.notifyInsufficientMerchantBalance(
-                token, order.orderId, order.diamonds, availableDiamonds
+                token, order.orderId, order.diamonds, availableDiamonds, claimToken
             )
         } catch (_: Exception) {
             onProgress("تعذر تأكيد إرسال تنبيه Telegram؛ سيعاد فحص التنبيه بأمان في دورة المراقبة التالية.")
             null
         }
         if (alertResult?.optBoolean("notified", false) == true) {
-            onProgress("تم إرسال تنبيه نقص الرصيد إلى الإدارة؛ الطلب ما زال معلّقاً.")
+            onProgress("تم إرسال تنبيه نقص الرصيد إلى الإدارة؛ الطلب ما زال معلّقاً بأمان.")
+        } else if (alertResult != null && alertResult.optBoolean("notificationError", false)) {
+            val released = alertResult.optBoolean("claimReleased", false)
+            onProgress(if (released)
+                "تم تحرير الحجز غير المبدوء بأمان، لكن تعذر تأكيد إرسال تنبيه Telegram."
+            else "تعذر تأكيد إرسال تنبيه Telegram؛ الطلب بقي معلّقاً بأمان.")
         } else if (alertResult != null) {
-            onProgress("سبق إرسال تنبيه نقص الرصيد لهذا الطلب؛ لن يتكرر التنبيه.")
+            val released = alertResult.optBoolean("claimReleased", false)
+            onProgress(if (released)
+                "تم تحرير الحجز غير المبدوء بأمان؛ لم يُرسل تنبيه جديد لهذا الطلب."
+            else "لم يُرسل تنبيه جديد لهذا الطلب؛ بقي الطلب معلّقاً بأمان.")
         }
     }
 
@@ -564,21 +573,10 @@ object PhoneOrderExecutionCoordinator {
         transferStartedAt: Long
     ): String? {
         if (snapshot.packageName != PACKAGE) return null
-        // Exclude the EditText containing the search query; the ID must be present in a result row.
-        val recordTexts = snapshot.elements
-            .filterNot { it.className.contains("EditText", ignoreCase = true) }
-            .flatMap { listOf(it.text, it.description) }
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-        val idIndex = recordTexts.indexOfFirst { containsExactHistoryId(it, order.targetUserId) }
-        if (idIndex < 0) return null
-
-        val rowWindow = recordTexts.drop((idIndex - 3).coerceAtLeast(0)).take(12)
-        val joined = normalizeDateDigits(rowWindow.joinToString(" "))
-        val timestamp = historyDateTimePattern.find(joined)?.value ?: return null
-        if (!isRecentHistoryTimestamp(timestamp, transferStartedAt)) return null
-        if (!historyAmountMatches(rowWindow, order)) return null
-        return timestamp
+        // Recipient, debit amount and timestamp must coexist in the same row container.
+        return HistoryEvidenceMatcher.findRecentTimestamp(
+            snapshot.historyGroups, order.targetUserId, order.diamonds, transferStartedAt
+        )
     }
 
     private fun historyAmountMatches(

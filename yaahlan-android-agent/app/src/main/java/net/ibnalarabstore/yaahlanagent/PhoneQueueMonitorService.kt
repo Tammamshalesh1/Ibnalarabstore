@@ -136,7 +136,7 @@ class PhoneQueueMonitorService : Service() {
             } catch (error: Exception) {
                 mainHandler.post {
                     pollInFlight = false
-                    lastStatus = "المراقبة مستمرة؛ تعذر الاتصال وسيُعاد الفحص بعد دقيقة."
+                    lastStatus = "المراقبة مستمرة؛ تعذر الاتصال وسيُعاد الفحص بعد 10 ثوانٍ."
                     updateForegroundNotification(lastStatus)
                     scheduleNextPoll()
                 }
@@ -309,7 +309,7 @@ class PhoneQueueMonitorService : Service() {
         private const val ALERT_NOTIFICATION_ID = 7402
         private const val STOP_REQUEST_CODE = 7403
         private const val OPEN_REQUEST_CODE = 7404
-        private const val POLL_INTERVAL_MS = 60_000L
+        private const val POLL_INTERVAL_MS = 10_000L
         private const val WAKE_LOCK_TIMEOUT_MS = 180_000L
 
         @Volatile var isMonitoring: Boolean = false

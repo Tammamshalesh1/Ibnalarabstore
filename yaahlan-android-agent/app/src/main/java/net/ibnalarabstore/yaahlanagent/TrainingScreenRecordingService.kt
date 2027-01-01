@@ -56,7 +56,6 @@ class TrainingScreenRecordingService : Service() {
                     stopSelf()
                 }
             }, Handler(Looper.getMainLooper()))
-            VideoLearningArchive.beginRecordingSession(this)
             val metrics = DisplayMetrics()
             @Suppress("DEPRECATION")
             (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
@@ -82,6 +81,8 @@ class TrainingScreenRecordingService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, mediaRecorder.surface, null, null
             )
             mediaRecorder.start()
+            // Anchor click timestamps to the actual recording start, not service setup.
+            VideoLearningArchive.beginRecordingSession(this)
             getSharedPreferences("training_recording", MODE_PRIVATE).edit()
                 .putString("state", "recording").putLong("started_at", System.currentTimeMillis()).apply()
             return START_NOT_STICKY

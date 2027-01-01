@@ -2,15 +2,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { calculateOrderPricing } from "../../shared/pricing-core.mjs";
 import { createUserWithEmailAndPassword, EmailAuthProvider, getAdditionalUserInfo, GoogleAuthProvider, linkWithCredential, onAuthStateChanged, reauthenticateWithPopup, signInWithEmailAndPassword, signInWithPopup, signOut, type User } from "firebase/auth";
-import { auth, db, firebaseConfig, firebaseVapidKey } from "./firebase";
+import { auth, db, firebaseConfig, firebaseVapidKey, functions } from "./firebase";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
+import { httpsCallable } from "firebase/functions";
 import { getCategoryArtwork } from "./categoryArtwork";
 import LegalPage from "./LegalPage";
 import FaqPage from "./FaqPage";
 import ApprovedAlayhamCatalog from "./ApprovedAlayhamCatalog";
 import StoreCategoryManagement from "./StoreCategoryManagement";
 import {
-  addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
+  addDoc, collection, doc, documentId, getDoc, getDocs, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction
 } from "firebase/firestore";
 
@@ -662,6 +663,15 @@ export default function App() {
   const [adminWalletTransactionsCursor, setAdminWalletTransactionsCursor] = useState<any>(null);
   const [adminWalletTransactionsHasMore, setAdminWalletTransactionsHasMore] = useState(false);
   const [walletUsers, setWalletUsers] = useState<Profile[]>([]);
+  const [walletUsersCursor, setWalletUsersCursor] = useState<any>(null);
+  const [walletUsersHasMore, setWalletUsersHasMore] = useState(false);
+  const [adminUsersLoadingMore, setAdminUsersLoadingMore] = useState(false);
+  const walletUsersFirstPageIdsRef = useRef<Set<string>>(new Set());
+  const walletUsersLoadedPageCountRef = useRef(1);
+  const [selectedDeleteUserIds, setSelectedDeleteUserIds] = useState<string[]>([]);
+  const [deleteAccountsBusy, setDeleteAccountsBusy] = useState(false);
+  const [walletTotals, setWalletTotals] = useState<{ TRY: number; USD: number; SYP: number; walletCount: number } | null>(null);
+  const [walletTotalsBusy, setWalletTotalsBusy] = useState(false);
   const [depositAmount, setDepositAmount] = useState("");
   const [depositCurrency, setDepositCurrency] = useState("TRY");
   const [depositMethod, setDepositMethod] = useState("تحويل يدوي");
@@ -1230,12 +1240,34 @@ export default function App() {
         e => setError("تعذر تحميل بيانات أصحاب الإيداعات: " + e.message)));
     }
     if (adminTab === "users" || adminTab === "wallets") {
-      cleanups.push(onSnapshot(query(collection(db, "users"), limit(100)), snap =>
-        setWalletUsers(snap.docs.map(d => d.data() as Profile)),
-        e => setError("تعذر تحميل قائمة المستخدمين: " + e.message)));
+      walletUsersFirstPageIdsRef.current = new Set();
+      walletUsersLoadedPageCountRef.current = 1;
+      setWalletUsers([]);
+      setWalletUsersCursor(null);
+      setWalletUsersHasMore(false);
+      cleanups.push(onSnapshot(query(collection(db, "users"), orderBy(documentId()), limit(100)), snap => {
+        const previousFirstPageIds = walletUsersFirstPageIdsRef.current;
+        const pageIds = new Set(snap.docs.map(item => item.id));
+        setWalletUsers(previous => {
+          const retained = previous.filter(item => !previousFirstPageIds.has(item.uid) || pageIds.has(item.uid));
+          const merged = new Map(retained.map(item => [item.uid, item]));
+          snap.docs.forEach(item => merged.set(item.id, { ...item.data(), uid: item.id } as Profile));
+          return Array.from(merged.values());
+        });
+        walletUsersFirstPageIdsRef.current = pageIds;
+        if (walletUsersLoadedPageCountRef.current <= 1) {
+          setWalletUsersCursor(snap.docs[snap.docs.length - 1] || null);
+          setWalletUsersHasMore(snap.docs.length === 100);
+        }
+      }, e => setError("تعذر تحميل قائمة المستخدمين: " + e.message)));
     }
     return () => cleanups.forEach(unsubscribe => unsubscribe());
   }, [user, profile?.role, adminTab]);
+
+  useEffect(() => {
+    if (!user || !isStoreOwnerAdmin || adminTab !== "users") setSelectedDeleteUserIds([]);
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID) setWalletTotals(null);
+  }, [user?.uid, isStoreOwnerAdmin, adminTab]);
 
   useEffect(() => {
     if (!user || !isStoreOwnerAdmin || adminTab !== "wallets" || !walletTarget) {
@@ -1353,6 +1385,15 @@ export default function App() {
       return true;
     });
   }, [orders, orderDateFrom, orderDateTo, orderSearch, orderStatusFilter, orderSourceFilter]);
+
+  const filteredAdminUsers = useMemo(() => {
+    const term = userSearch.trim().toLocaleLowerCase("ar");
+    if (!term) return walletUsers;
+    return walletUsers.filter(item =>
+      [item.email, item.displayName, item.customerName, item.surname, item.accountNumber, item.uid]
+        .some(value => String(value ?? "").toLocaleLowerCase("ar").includes(term))
+    );
+  }, [walletUsers, userSearch]);
 
   const globalSearchResults = useMemo(() => {
     const term = globalSearch.trim().toLocaleLowerCase("ar");
@@ -2136,7 +2177,111 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-    async function saveWalletSettings(e: React.FormEvent) {
+    async function loadMoreAdminUsers() {
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID || !walletUsersCursor || !walletUsersHasMore || adminUsersLoadingMore) return;
+    setAdminUsersLoadingMore(true);
+    try {
+      const snapshot = await getDocs(query(collection(db, "users"), orderBy(documentId()), startAfter(walletUsersCursor), limit(100)));
+      setWalletUsers(previous => {
+        const merged = new Map(previous.map(item => [item.uid, item]));
+        snapshot.docs.forEach(item => merged.set(item.id, { ...item.data(), uid: item.id } as Profile));
+        return Array.from(merged.values());
+      });
+      if (snapshot.docs.length) {
+        walletUsersLoadedPageCountRef.current += 1;
+        setWalletUsersCursor(snapshot.docs[snapshot.docs.length - 1]);
+      }
+      setWalletUsersHasMore(snapshot.docs.length === 100);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تحميل بقية الحسابات.");
+    } finally {
+      setAdminUsersLoadingMore(false);
+    }
+  }
+
+  async function refreshCustomerWalletTotals() {
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID || !isStoreOwnerAdmin) {
+      setError("عرض إجمالي الأرصدة متاح لحساب المالك الإداري الأساسي فقط.");
+      return;
+    }
+    setWalletTotalsBusy(true);
+    setError("");
+    try {
+      const callable = httpsCallable(functions, "adminGetWalletTotals");
+      const response = await callable({});
+      const result = response.data as { totals: { TRY: number; USD: number; SYP: number }; walletCount: number };
+      setWalletTotals({
+        TRY: Number(result.totals?.TRY || 0),
+        USD: Number(result.totals?.USD || 0),
+        SYP: Number(result.totals?.SYP || 0),
+        walletCount: Number(result.walletCount || 0)
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تحميل إجمالي الأرصدة.");
+    } finally {
+      setWalletTotalsBusy(false);
+    }
+  }
+
+  async function deleteSelectedAccounts() {
+    if (!user || user.uid !== STORE_OWNER_ADMIN_UID || !isStoreOwnerAdmin) {
+      setError("حذف الحسابات متاح لحساب المالك الإداري الأساسي فقط.");
+      return;
+    }
+    const targets = Array.from(new Set(selectedDeleteUserIds)).filter(uid => uid && uid !== STORE_OWNER_ADMIN_UID);
+    if (!targets.length) {
+      setError("حدد حساباً واحداً على الأقل للحذف.");
+      return;
+    }
+    const targetSummary = targets.slice(0, 10).map(uid => {
+      const item = walletUsers.find(entry => entry.uid === uid);
+      const label = item?.email || item?.displayName || [item?.customerName, item?.surname].filter(Boolean).join(" ") || uid;
+      return label + " (" + uid + ")";
+    }).join("\n");
+    const additionalTargets = targets.length > 10 ? "\n... و" + (targets.length - 10) + " حسابات أخرى" : "";
+    const confirmed = window.confirm(
+      "تأكيد حذف " + targets.length + " حساب نهائياً من Firebase Authentication؟\n\n" +
+      targetSummary + additionalTargets + "\n\n" +
+      "سيُحذف ملف الحساب وبياناته الفرعية. ستُحفظ المحفظة كسجل مؤرشف، وتبقى الطلبات والحركات المالية مرتبطة بمعرّف الحساب للتدقيق، وتُرفض طلبات الإيداع المعلقة. لا يمكن التراجع عن حذف تسجيل الدخول."
+    );
+    if (!confirmed) return;
+    setDeleteAccountsBusy(true);
+    setError("");
+    setNotice("");
+    const deleted: string[] = [];
+    const failed: Array<{ uid: string; reason: string }> = [];
+    try {
+      const callable = httpsCallable(functions, "adminDeleteAccounts");
+      for (let offset = 0; offset < targets.length; offset += 50) {
+        const response = await callable({ uids: targets.slice(offset, offset + 50) });
+        const result = response.data as { deleted?: string[]; failed?: Array<{ uid: string; reason: string }> };
+        deleted.push(...(result.deleted || []));
+        failed.push(...(result.failed || []));
+      }
+      if (deleted.length) {
+        const removed = new Set(deleted);
+        setWalletUsers(previous => previous.filter(item => !removed.has(item.uid)));
+        setSelectedDeleteUserIds(previous => previous.filter(uid => !removed.has(uid)));
+        setNotice("تم حذف " + deleted.length + " حساب بنجاح، مع الاحتفاظ بسجلات الطلبات والحركات المالية.");
+        if (walletTotals) await refreshCustomerWalletTotals();
+      }
+      if (failed.length) setError("تعذر حذف " + failed.length + " حساب: " + failed.map(item => item.uid + " — " + item.reason).join("؛ "));
+      if (!deleted.length && !failed.length) setNotice("لم تُنفذ أي عملية حذف.");
+    } catch (err) {
+      if (deleted.length) {
+        const removed = new Set(deleted);
+        setWalletUsers(previous => previous.filter(item => !removed.has(item.uid)));
+        setSelectedDeleteUserIds(previous => previous.filter(uid => !removed.has(uid)));
+        setNotice("تم حذف " + deleted.length + " حساب قبل تعذر إكمال بقية الدفعات.");
+        if (walletTotals) await refreshCustomerWalletTotals();
+      }
+      setError(err instanceof Error ? err.message : "تعذر تنفيذ حذف الحسابات.");
+    } finally {
+      setDeleteAccountsBusy(false);
+    }
+  }
+
+  async function saveWalletSettings(e: React.FormEvent) {
     e.preventDefault();
     const limit = Number(walletCreditLimit);
     if (!walletTarget || !Number.isFinite(limit) || limit < 0 || limit > 100000000) { setError("اختر مستخدماً وأدخل حداً ائتمانياً صحيحاً."); return; }
@@ -2571,13 +2716,26 @@ export default function App() {
         <h3>إدارة المستخدمين</h3>
         <p className="muted">عرض حسابات المسجلين في المنصة والانتقال مباشرة إلى إدارة محفظة كل مستخدم.</p>
         <label>بحث بالبريد الإلكتروني أو الاسم أو رقم الحساب<input value={userSearch} onChange={e => setUserSearch(e.target.value)} placeholder="اكتب للبحث..." /></label>
+        {isStoreOwnerAdmin && <div className="service-actions admin-account-tools">
+          <button type="button" className="secondary small" onClick={() => void refreshCustomerWalletTotals()} disabled={walletTotalsBusy}>{walletTotalsBusy ? "جارٍ حساب الأرصدة..." : "عرض إجمالي الأرصدة المتاحة"}</button>
+          <button type="button" className="danger small" onClick={() => void deleteSelectedAccounts()} disabled={deleteAccountsBusy || selectedDeleteUserIds.length === 0}>{deleteAccountsBusy ? "جارٍ حذف الحسابات..." : "حذف الحسابات (" + selectedDeleteUserIds.length + ")"}</button>
+          <button type="button" className="secondary small" onClick={() => setSelectedDeleteUserIds(previous => Array.from(new Set([...previous, ...filteredAdminUsers.filter(item => item.uid !== STORE_OWNER_ADMIN_UID).map(item => item.uid)])))} disabled={deleteAccountsBusy || !filteredAdminUsers.some(item => item.uid !== STORE_OWNER_ADMIN_UID)}>تحديد الحسابات المعروضة</button>
+          <button type="button" className="secondary small" onClick={() => setSelectedDeleteUserIds([])} disabled={deleteAccountsBusy || selectedDeleteUserIds.length === 0}>إلغاء التحديد</button>
+        </div>}
+        {walletTotals && isStoreOwnerAdmin && <section className="page-card wallet-card">
+          <div className="wallet-heading"><div><span className="eyebrow">إجمالي الأرصدة المتاحة الحالية</span><h3>أرصدة جميع الحسابات النشطة</h3></div><span className="status">{walletTotals.walletCount} محفظة</span></div>
+          <div className="wallet-balances">{(["TRY", "USD", "SYP"] as const).map(currency => <div className="wallet-balance" key={currency}><small>المتاح · {currency}</small><strong>{unitMoney(walletTotals[currency], currency)}</strong></div>)}</div>
+          <p className="muted">المتاح = الرصيد الحالي ناقص المحجوز. لا تدخل الأرصدة المؤرشفة أو الديون أو حدود الائتمان أو مبالغ الإيداعات التاريخية في الحساب. تُعرض كل عملة مستقلة.</p>
+        </section>}
+        <p className="muted">الحسابات المحمّلة: {walletUsers.length}{walletUsersHasMore ? " · توجد حسابات أخرى يمكن تحميلها" : " · تم تحميل القائمة كاملة"}.</p>
         
         {selectedPricingUser && <section className="panel user-pricing-panel"><div className="section-heading"><h3>تحديد نسب الربح للمستخدم</h3><button type="button" className="secondary small" onClick={() => setSelectedPricingUser("")}>إغلاق</button></div>
           <label>المستخدم<select value={selectedPricingUser} onChange={e => { const nextUser = walletUsers.find(x => x.uid === e.target.value); setSelectedPricingUser(e.target.value); setPricingGeneralPercent(nextUser?.customMarkupPercent !== undefined ? String(nextUser.customMarkupPercent) : ""); setPricingAppPercent(""); }}><option value="">اختر مستخدماً</option>{walletUsers.map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>
           <div className="service-actions pricing-mode-actions"><button type="button" className={pricingMode === "general" ? "" : "secondary"} aria-pressed={pricingMode === "general"} onClick={() => setPricingMode("general")}>نسبة ربح عامة %</button><button type="button" className={pricingMode === "app" ? "" : "secondary"} aria-pressed={pricingMode === "app"} onClick={() => setPricingMode("app")}>نسبة ربح لكل تطبيق %</button></div>
           {pricingMode === "general" ? <form onSubmit={saveUserGeneralMarkup}><p className="muted">تُضاف هذه النسبة إلى السعر الأساسي لجميع تطبيقات وخدمات المستخدم، ما لم تحدد نسبة خاصة لتطبيق معين.</p><label>نسبة الربح العامة %<input type="number" min="0" max="1000" step="0.000000000001" value={pricingGeneralPercent} onChange={e => setPricingGeneralPercent(e.target.value)} placeholder="مثال: 20" required /></label><p className="muted">النسبة المحفوظة حالياً: {walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent !== undefined ? Number(walletUsers.find(u => u.uid === selectedPricingUser)?.customMarkupPercent) + "%" : "لم يتم تحديد نسبة عامة"}</p><button disabled={busy}>حفظ النسبة العامة</button></form> : <form onSubmit={saveUserAppMarkup}><p className="muted">حدد التطبيق ثم نسبة الربح. تُطبّق على جميع خدمات هذا التطبيق، وتكون لها الأولوية على النسبة العامة.</p><label>التطبيق<select value={pricingAppName} onChange={e => { setPricingAppName(e.target.value); const group = customerSearchAppGroups.find(item => item.appName === e.target.value); const u = walletUsers.find(item => item.uid === selectedPricingUser); const values = group?.services.map(service => u?.customServiceMarkupPercents?.[service.id]).filter(value => value !== undefined) ?? []; setPricingAppPercent(values.length && values.every(value => value === values[0]) ? String(values[0]) : ""); }} required><option value="">اختر التطبيق</option>{customerSearchAppGroups.map(group => <option key={group.appName} value={group.appName}>{group.appName} ({group.services.length} خدمة)</option>)}</select></label><label>نسبة ربح التطبيق %<input type="number" min="0" max="1000" step="0.000000000001" value={pricingAppPercent} onChange={e => setPricingAppPercent(e.target.value)} placeholder="مثال: 30" required /></label><div className="service-actions"><button disabled={busy || !pricingAppName}>حفظ نسبة التطبيق</button><button type="button" className="secondary" disabled={busy || !pricingAppName} onClick={resetUserAppMarkup}>إلغاء نسبة التطبيق</button></div></form>}
         </section>}
-        {walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + (u.accountNumber || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).length ? walletUsers.filter(u => ((u.email || "") + " " + (u.displayName || "") + " " + u.uid).toLowerCase().includes(userSearch.trim().toLowerCase())).map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions"><button type="button" className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button type="button" className="secondary small" aria-expanded={selectedPricingUser === u.uid} onClick={() => { setSelectedPricingUser(u.uid); setPricingMode("general"); setPricingGeneralPercent(u.customMarkupPercent !== undefined ? String(u.customMarkupPercent) : ""); setPricingAppName(customerSearchAppGroups[0]?.appName || ""); setPricingAppPercent(""); }}>تحديد نسب الربح</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}      </> : isStoreOwnerAdmin && adminTab === "wallets" ? <>
+        {filteredAdminUsers.length ? filteredAdminUsers.map(u => <div className="order-row" key={u.uid}><div><b>{u.displayName || [u.customerName, u.surname].filter(Boolean).join(" ") || "مستخدم بدون اسم"}</b><p className="muted">{u.email || "بدون بريد إلكتروني"}</p><p className="muted">رقم الحساب: {u.accountNumber || "قيد الإنشاء"}</p><span className="status">{String(u.role).toLowerCase() === "admin" ? "مدير" : "مستخدم"}</span></div><div className="service-actions">{isStoreOwnerAdmin && <label className="admin-account-delete-select"><input type="checkbox" checked={selectedDeleteUserIds.includes(u.uid)} disabled={u.uid === STORE_OWNER_ADMIN_UID || deleteAccountsBusy} onChange={e => setSelectedDeleteUserIds(previous => e.target.checked ? Array.from(new Set([...previous, u.uid])) : previous.filter(uid => uid !== u.uid))} />{u.uid === STORE_OWNER_ADMIN_UID ? "حساب المالك محمي" : "تحديد للحذف"}</label>}<button type="button" className="secondary small" onClick={() => { setWalletTarget(u.uid); setAdminTab("wallets"); }}>إدارة المحفظة</button><button type="button" className="secondary small" aria-expanded={selectedPricingUser === u.uid} onClick={() => { setSelectedPricingUser(u.uid); setPricingMode("general"); setPricingGeneralPercent(u.customMarkupPercent !== undefined ? String(u.customMarkupPercent) : ""); setPricingAppName(customerSearchAppGroups[0]?.appName || ""); setPricingAppPercent(""); }}>تحديد نسب الربح</button></div></div>) : <p className="muted">لا يوجد مستخدمون مطابقون لبحثك.</p>}
+        {walletUsersHasMore && <button type="button" className="secondary small" onClick={() => void loadMoreAdminUsers()} disabled={adminUsersLoadingMore}>{adminUsersLoadingMore ? "جارٍ تحميل الحسابات..." : "تحميل 100 حساب إضافي"}</button>}      </> : isStoreOwnerAdmin && adminTab === "wallets" ? <>
         <h3>إدارة المحافظ</h3><p className="muted">اختر المستخدم لتحديد نوع محفظته (مسبقة أو آجلة)، وتعيين الحد الائتماني أو إضافة رصيد مباشر.</p>
         <form onSubmit={saveWalletSettings}>
           <label>اختر المستخدم<select value={walletTarget} onChange={e => setWalletTarget(e.target.value)} required><option value="">اختر حساباً</option><option value={user?.uid || ""}>محفظة حساب الإدارة الحالية</option>{walletUsers.filter(u => u.uid !== user?.uid).map(u => <option key={u.uid} value={u.uid}>{u.email || u.uid}</option>)}</select></label>

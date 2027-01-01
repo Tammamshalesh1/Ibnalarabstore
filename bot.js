@@ -1624,9 +1624,12 @@ app.post("/api/store/orders", requireStoreCustomer, async (req, res) => {
       const requestedAmount = Number(req.body?.amount);
       const customerQty = isCustomAmount ? requestedAmount : Number(req.body?.quantity);
       const qtyOptions = service.supplierQtyValues;
-      const hasFractionalSupplierOptions = Array.isArray(qtyOptions) &&
-        qtyOptions.some(value => Number.isFinite(Number(value)) && !Number.isInteger(Number(value)));
-      const decimalSupplierAmount = !isCustomAmount && (productType === "amount" || hasFractionalSupplierOptions);
+      const hasFractionalSupplierOptions = Array.isArray(qtyOptions)
+        ? qtyOptions.some(value => Number.isFinite(Number(value)) && !Number.isInteger(Number(value)))
+        : !!qtyOptions && typeof qtyOptions === "object" && !Array.isArray(qtyOptions) &&
+          ["min", "max", "step"].some(key => qtyOptions[key] !== undefined &&
+            Number.isFinite(Number(qtyOptions[key])) && !Number.isInteger(Number(qtyOptions[key])));
+      const decimalSupplierAmount = !isCustomAmount && hasFractionalSupplierOptions;
       const validCustomerQuantity = decimalSupplierAmount
         ? Number.isFinite(customerQty) && customerQty > 0
         : Number.isSafeInteger(customerQty);

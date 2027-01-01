@@ -471,12 +471,15 @@ const YAAHLAN_PHONE_SERVICE_ID = "yaahlan_diamonds_direct_v1";
 const YAAHLAN_PHONE_PROVIDER = "yaahlan_phone";
 const isQuantityPricedService = (service: Service) =>
   service.pricingMode === "fixed_quantity_rate" || service.pricingMode === "quantity_tiers";
-const supportsDecimalSupplierQuantity = (service: Service) =>
-  service.provider === "alayhamcell" && (
-    String(service.supplierProductType || "").toLowerCase() === "amount" ||
-    (Array.isArray(service.supplierQtyValues) && service.supplierQtyValues.some((value: any) =>
-      Number.isFinite(Number(value)) && !Number.isInteger(Number(value))))
-  );
+const supportsDecimalSupplierQuantity = (service: Service) => {
+  const options = service.supplierQtyValues;
+  const hasFractionalOptions = Array.isArray(options)
+    ? options.some((value: any) => Number.isFinite(Number(value)) && !Number.isInteger(Number(value)))
+    : !!options && typeof options === "object" && !Array.isArray(options) &&
+      ["min", "max", "step"].some(key => options[key] !== undefined &&
+        Number.isFinite(Number(options[key])) && !Number.isInteger(Number(options[key])));
+  return service.provider === "alayhamcell" && hasFractionalOptions;
+};
 const phoneExecutionStatusName: Record<string, string> = {
   queued: "بانتظار الهاتف",
   claimed: "استلم الهاتف الطلب",

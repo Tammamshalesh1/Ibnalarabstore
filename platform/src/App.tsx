@@ -1416,12 +1416,17 @@ export default function App() {
     if (!value) return "";
     const parsed = Number(value);
     const quantityPriced = isQuantityPricedService(service);
+    const decimalSupplierAmount = service.provider === "alayhamcell" &&
+      String(service.supplierProductType || "").toLowerCase() === "amount";
     const minimum = quantityPriced ? Number(service.minQuantity ?? 1000) : 1;
     const maximum = quantityPriced ? Number(service.maxQuantity ?? 10000000) : 100000000;
-    if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+    const validQuantity = decimalSupplierAmount
+      ? Number.isFinite(parsed) && parsed > 0
+      : Number.isSafeInteger(parsed);
+    if (!validQuantity || parsed < minimum || parsed > maximum) {
       return quantityPriced
         ? "أدخل كمية صحيحة من " + minimum.toLocaleString("ar-u-nu-latn") + " إلى " + maximum.toLocaleString("ar-u-nu-latn") + "."
-        : "أدخل كمية صحيحة من 1 إلى 100000000.";
+        : decimalSupplierAmount ? "أدخل مبلغاً صالحاً أكبر من صفر وضمن حدود الخدمة." : "أدخل كمية صحيحة من 1 إلى 100000000.";
     }
     if (service.provider === "alayhamcell") {
       const options = service.supplierQtyValues;
@@ -1431,7 +1436,10 @@ export default function App() {
       if (options && typeof options === "object" && !Array.isArray(options)) {
         const min = Number(options.min ?? 1);
         const max = Number(options.max ?? min);
-        if (Number.isSafeInteger(min) && Number.isSafeInteger(max) && min >= 1 && max >= min) {
+        const validBounds = decimalSupplierAmount
+          ? Number.isFinite(min) && Number.isFinite(max)
+          : Number.isSafeInteger(min) && Number.isSafeInteger(max);
+        if (validBounds && min >= 1 && max >= min) {
           if (parsed < min) return "الحد الأدنى لهذه الخدمة هو " + min.toLocaleString("ar-u-nu-latn") + ".";
           if (parsed > max) return "الحد الأعلى لهذه الخدمة هو " + max.toLocaleString("ar-u-nu-latn") + ".";
         }
@@ -1477,9 +1485,14 @@ export default function App() {
       // invalid input to the strict pricing function from render.
       const previewQuantity = Number(quantityValue);
       const quantityPriced = isQuantityPricedService(service);
+      const decimalSupplierAmount = service.provider === "alayhamcell" &&
+        String(service.supplierProductType || "").toLowerCase() === "amount";
       const maximumQuantity = quantityPriced ? Number(service.maxQuantity ?? 10000000) : 100000000;
       const minimumQuantity = quantityPriced ? Number(service.minQuantity ?? 1000) : 1;
-      if (!Number.isSafeInteger(previewQuantity) || previewQuantity < minimumQuantity || previewQuantity > maximumQuantity) {
+      const validPreviewQuantity = decimalSupplierAmount
+        ? Number.isFinite(previewQuantity) && previewQuantity > 0
+        : Number.isSafeInteger(previewQuantity);
+      if (!validPreviewQuantity || previewQuantity < minimumQuantity || previewQuantity > maximumQuantity) {
         return fallbackTotal;
       }
       if (service.provider === "alayhamcell") {
@@ -2741,7 +2754,7 @@ export default function App() {
                     <label><span>الإجمالي</span><strong>{chosen.pricingMode === "quantity_tiers"
                       ? formatExactMoney(getOrderPreviewPricing(chosen, quantity, billingAmount)?.totalExact ?? "0", chosen.currency)
                       : (chosen.pricingMode === "fixed_quantity_rate" ? unitMoney : money)(getOrderPreviewTotal(chosen, quantity, billingAmount),chosen.currency)}</strong></label>
-                    {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??500} max="100000000" step="0.01" value={billingAmount} onChange={e=>{setBillingAmount(e.target.value);setError("");}} aria-invalid={Boolean(customAmountValidationError)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>{setQuantity(e.target.value);setError("");}} aria-invalid={Boolean(quantityValidationError)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={isQuantityPricedService(chosen) ? Number(chosen.minQuantity ?? 1000) : chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={isQuantityPricedService(chosen) ? Number(chosen.maxQuantity ?? 10000000) : chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step="1" value={quantity} onChange={e=>{setQuantity(e.target.value);setError("");}} aria-invalid={Boolean(quantityValidationError)} required /></label>}
+                    {chosen.allowCustomAmount ? <label><span>المبلغ</span><input className="modal-number" type="number" inputMode="decimal" min={chosen.minimumOrderAmount??500} max="100000000" step="0.01" value={billingAmount} onChange={e=>{setBillingAmount(e.target.value);setError("");}} aria-invalid={Boolean(customAmountValidationError)} required /></label> : Array.isArray(chosen.supplierQtyValues) && chosen.supplierQtyValues.length > 0 ? <label><span>الكمية</span><select className="modal-number" value={quantity} onChange={e=>{setQuantity(e.target.value);setError("");}} aria-invalid={Boolean(quantityValidationError)} required>{chosen.supplierQtyValues.map((value: any) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label> : <label><span>الكمية</span><input className="modal-number" type="number" inputMode="numeric" min={isQuantityPricedService(chosen) ? Number(chosen.minQuantity ?? 1000) : chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.min ?? 1) : 1} max={isQuantityPricedService(chosen) ? Number(chosen.maxQuantity ?? 10000000) : chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" ? Number(chosen.supplierQtyValues.max ?? chosen.supplierQtyValues.min ?? 1) : 1} step={chosen.provider === "alayhamcell" && String(chosen.supplierProductType || "").toLowerCase() === "amount" ? (chosen.supplierQtyValues && typeof chosen.supplierQtyValues === "object" && !Array.isArray(chosen.supplierQtyValues) ? Number(chosen.supplierQtyValues.step ?? "any") : "any") : "1"} value={quantity} onChange={e=>{setQuantity(e.target.value);setError("");}} aria-invalid={Boolean(quantityValidationError)} required /></label>}
                   </div>
                   {!chosen.allowCustomAmount && <p className="order-modal-hint">{chosen.pricingMode === "quantity_tiers"
                     ? (getOrderPreviewPricing(chosen, quantity, billingAmount)?.unitPriceExact ? "سعر الماسة في الشريحة الحالية: " + formatExactMoney(getOrderPreviewPricing(chosen, quantity, billingAmount)!.unitPriceExact, chosen.currency) : "أدخل كمية صحيحة لعرض سعر الشريحة")

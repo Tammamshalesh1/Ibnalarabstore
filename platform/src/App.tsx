@@ -667,6 +667,7 @@ export default function App() {
   const [walletUsersHasMore, setWalletUsersHasMore] = useState(false);
   const [adminUsersLoadingMore, setAdminUsersLoadingMore] = useState(false);
   const walletUsersFirstPageIdsRef = useRef<Set<string>>(new Set());
+  const walletUsersLoadedPageCountRef = useRef(1);
   const [selectedDeleteUserIds, setSelectedDeleteUserIds] = useState<string[]>([]);
   const [deleteAccountsBusy, setDeleteAccountsBusy] = useState(false);
   const [walletTotals, setWalletTotals] = useState<{ TRY: number; USD: number; SYP: number; walletCount: number } | null>(null);
@@ -1240,6 +1241,7 @@ export default function App() {
     }
     if (adminTab === "users" || adminTab === "wallets") {
       walletUsersFirstPageIdsRef.current = new Set();
+      walletUsersLoadedPageCountRef.current = 1;
       setWalletUsers([]);
       setWalletUsersCursor(null);
       setWalletUsersHasMore(false);
@@ -1253,8 +1255,10 @@ export default function App() {
           return Array.from(merged.values());
         });
         walletUsersFirstPageIdsRef.current = pageIds;
-        setWalletUsersCursor(snap.docs[snap.docs.length - 1] || null);
-        setWalletUsersHasMore(snap.docs.length === 100);
+        if (walletUsersLoadedPageCountRef.current <= 1) {
+          setWalletUsersCursor(snap.docs[snap.docs.length - 1] || null);
+          setWalletUsersHasMore(snap.docs.length === 100);
+        }
       }, e => setError("تعذر تحميل قائمة المستخدمين: " + e.message)));
     }
     return () => cleanups.forEach(unsubscribe => unsubscribe());
@@ -2183,7 +2187,10 @@ export default function App() {
         snapshot.docs.forEach(item => merged.set(item.id, { ...item.data(), uid: item.id } as Profile));
         return Array.from(merged.values());
       });
-      setWalletUsersCursor(snapshot.docs[snapshot.docs.length - 1] || walletUsersCursor);
+      if (snapshot.docs.length) {
+        walletUsersLoadedPageCountRef.current += 1;
+        setWalletUsersCursor(snapshot.docs[snapshot.docs.length - 1]);
+      }
       setWalletUsersHasMore(snapshot.docs.length === 100);
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر تحميل بقية الحسابات.");

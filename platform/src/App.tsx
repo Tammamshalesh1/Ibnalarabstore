@@ -11,7 +11,7 @@ import FaqPage from "./FaqPage";
 import ApprovedAlayhamCatalog from "./ApprovedAlayhamCatalog";
 import StoreCategoryManagement from "./StoreCategoryManagement";
 import {
-  addDoc, collection, doc, getDoc, getDocs, onSnapshot, orderBy, query,
+  addDoc, collection, doc, documentId, getDoc, getDocs, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, updateDoc, deleteDoc, where, limit, startAfter, runTransaction
 } from "firebase/firestore";
 

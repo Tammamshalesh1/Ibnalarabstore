@@ -39,7 +39,7 @@ assert.doesNotMatch(server, /reviewWalletDeposit/, "Render must not import or ca
 contains(functions, "export const ownerFundWallet", "owner central funding function");
 contains(functions, "export const adminAddWalletBalance", "owner-backed admin credit function");
 contains(functions, "export const adminReviewDeposit", "owner-backed deposit approval function");
-contains(functions, "calculateAvailableWalletAmounts(ownerWallet)", "reserved balance protected from overspend");
+contains(functions, "ownerBalances[currency] - ownerReserved[currency]", "reserved balance protected from overspend");
 contains(functions, "transferId", "linked idempotent ledger entries");
 contains(functions, "deposit.walletDepositRate", "deposit uses the rate snapshot stored with the customer request");
 contains(rateHelpers, "DEFAULT_WALLET_DEPOSIT_RATES", "Render preview rate defaults");

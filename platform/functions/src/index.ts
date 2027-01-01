@@ -451,13 +451,13 @@ export const adminReviewDeposit = onCall({ region: "europe-west3" }, async (requ
       if (!Number.isFinite(amount) || amount <= 0 || !allowedCurrencies.includes(currency as any)) {
         throw new HttpsError("failed-precondition", "بيانات طلب الإيداع غير صالحة.");
       }
-      const storedRates = deposit.walletDepositRate && typeof deposit.walletDepositRate === "object"
-        ? deposit.walletDepositRate : (ratesSnap.data() || {});
+      const hasRateSnapshot = !!deposit.walletDepositRate && typeof deposit.walletDepositRate === "object";
+      const storedRates = hasRateSnapshot ? deposit.walletDepositRate : (ratesSnap.data() || {});
       const rates = {
-        usdFrom: Number(storedRates.usdFrom ?? 164),
-        usdToTry: Number(storedRates.usdToTry ?? 8190),
-        sypFrom: Number(storedRates.sypFrom ?? 30000),
-        sypToTry: Number(storedRates.sypToTry ?? 9080)
+        usdFrom: Number(storedRates.usdFrom ?? (hasRateSnapshot ? NaN : 164)),
+        usdToTry: Number(storedRates.usdToTry ?? (hasRateSnapshot ? NaN : 8190)),
+        sypFrom: Number(storedRates.sypFrom ?? (hasRateSnapshot ? NaN : 30000)),
+        sypToTry: Number(storedRates.sypToTry ?? (hasRateSnapshot ? NaN : 9080))
       };
       creditedAmount = amount;
       if (currency === "USD") {

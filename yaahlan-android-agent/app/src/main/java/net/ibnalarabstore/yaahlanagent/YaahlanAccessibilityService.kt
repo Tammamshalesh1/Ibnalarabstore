@@ -1,7 +1,6 @@
 package net.ibnalarabstore.yaahlanagent
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.AccessibilityService.ScreenshotResult
 import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -14,8 +13,6 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.util.concurrent.atomic.AtomicBoolean
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.Executors
 
 class YaahlanAccessibilityService : AccessibilityService() {
     // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin
@@ -70,10 +67,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val snapshotFingerprint = snapshot.texts.take(100).joinToString("|")
         if (snapshotFingerprint != latestUiFingerprint) {
             latestUiFingerprint = snapshotFingerprint
-            latestSuggestedAction = "none"
-            latestSuggestedTargetLabel = ""
-            latestUnderstandingConfidence = 0.0
-            latestTargetBounds = null
         }
         val localUnderstanding = UnifiedUiIntelligence.analyze(this, snapshot, safeMarkers)
         latestScreenKind = localUnderstanding.screen
@@ -524,7 +517,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         isRunning = false
         if (activeInstance === this) activeInstance = null
         if (recognizerDelegate.isInitialized()) recognizer.close()
-        cloudExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -532,8 +524,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         private const val TARGET_PACKAGE = "com.immomo.biz.yaahlan"
         private const val EVENT_THROTTLE_MS = 400L
         private const val SCREENSHOT_COOLDOWN_MS = 10_000L
-        private const val CLOUD_REASONING_COOLDOWN_MS = 15_000L
-        private const val CLOUD_RESULT_MAX_AGE_MS = 15_000L
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_TREE_NODES = 500
         private val WHITESPACE = Regex("\\s+")
@@ -557,10 +547,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
             private set
         @Volatile var latestUiSummary = "لم يتم فحص واجهة ياهلا شات بعد."
         @Volatile var latestScreenKind = "unknown"
-        @Volatile var latestSuggestedAction = "none"
-        @Volatile var latestSuggestedTargetLabel = ""
-        @Volatile var latestUnderstandingConfidence = 0.0
-        @Volatile var latestTargetBounds: android.graphics.RectF? = null
         @Volatile var latestOcrSummary = "لم يبدأ فحص OCR المحلي."
     }
 }

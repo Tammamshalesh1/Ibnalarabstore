@@ -249,9 +249,10 @@
     "5365",
     "5400",
     "5399",
-    "5392"
+    "5392",
+    "4564"
   ],
-  "updatedAt": "2027-01-02T00:10:33.415Z",
+  "updatedAt": "2027-01-02T00:10:47.154Z",
   "products": [
     {
       "id": "5421",
@@ -10432,28 +10433,6 @@
         "max": "50000"
       },
       "customerPrice": 0.4876019999999999,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "رصيد سوري"
-    },
-    {
-      "id": "4564",
-      "providerProductId": "4564",
-      "name": "رصيد بناني",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "54.178000000000004",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "4",
-      "params": [],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 54.178000000000004,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "رصيد سوري"

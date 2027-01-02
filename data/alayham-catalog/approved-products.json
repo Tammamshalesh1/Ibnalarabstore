@@ -261,9 +261,10 @@
     "4567",
     "5415",
     "5267",
-    "6269"
+    "6269",
+    "6271"
   ],
-  "updatedAt": "2027-01-02T00:16:52.290Z",
+  "updatedAt": "2027-01-02T00:17:00.387Z",
   "products": [
     {
       "id": "5421",
@@ -13058,29 +13059,6 @@
         "max": "500000"
       },
       "customerPrice": 0.00130677336,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6271",
-      "providerProductId": "6271",
-      "name": "SYRIA PHONE",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "67.3153521891372",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1134",
-      "params": [
-        "يرجى إدخال رقم' الهاتف"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "100"
-      },
-      "customerPrice": 67.3153521891372,
       "profitPercent": 0,
       "pricePending": false
     },

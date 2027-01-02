@@ -120,6 +120,15 @@ object UnifiedUiIntelligence {
         )
     }
 
+    /** Records a verified navigation outcome through the local learning store. */
+    fun recordNavigationOutcome(
+        context: android.content.Context,
+        stepLabel: String,
+        succeeded: Boolean
+    ) {
+        LocalUiLearningStore.recordNavigationOutcome(context, stepLabel, succeeded)
+    }
+
     /**
      * Produces a conservative navigation plan from an explicit goal and current evidence.
      * Planning is separate from execution: this method never clicks, edits fields, or submits

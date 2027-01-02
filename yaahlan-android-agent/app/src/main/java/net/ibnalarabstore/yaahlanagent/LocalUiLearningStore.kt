@@ -14,7 +14,7 @@ object LocalUiLearningStore {
 
     private val navigationOnlyLabels = setOf(
         "أنا", "المحفظة", "المساعد",
-        "Game", "Room", "Msg", "Feed", "Profile",
+        "Game", "Games", "Room", "Rooms", "Msg", "Messages", "Message", "Chat", "Feed", "Profile", "My Profile", "Me",
         "الألعاب", "الغرف", "الرسائل", "الخلاصة", "الملف الشخصي"
     )
 
@@ -26,7 +26,7 @@ object LocalUiLearningStore {
         "استلام", "هدية", "تأكيد", "إعلان",
         "Game", "Room", "Msg", "Feed", "Profile",
         "الألعاب", "الغرف", "الرسائل", "الخلاصة", "الملف الشخصي",
-        "Chat", "Messages", "Friends", "Unread", "All",
+        "Chat", "Messages", "Message", "Friends", "Unread", "All", "Games", "Rooms", "My Profile", "Me",
         "Game Center", "All Games", "Mic", "Seat",
         "Feed", "Topic", "Settings", "Account", "Privacy",
         "Notifications", "Search", "Tasks", "Daily", "Reward", "Diamonds",

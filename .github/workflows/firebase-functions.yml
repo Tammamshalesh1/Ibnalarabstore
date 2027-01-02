@@ -7,10 +7,34 @@ on:
     paths:
       - "platform/functions/**"
       - ".github/workflows/firebase-functions.yml"
+  pull_request:
+    paths:
+      - "platform/functions/**"
+      - ".github/workflows/firebase-functions.yml"
   workflow_dispatch:
 
 jobs:
+  validate_functions:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: platform/functions/package-lock.json
+      - name: Install Functions dependencies
+        working-directory: platform/functions
+        run: npm ci
+      - name: Build TypeScript functions
+        working-directory: platform/functions
+        run: npm run build
+
   deploy_functions:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

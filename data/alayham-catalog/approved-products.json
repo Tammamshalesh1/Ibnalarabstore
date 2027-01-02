@@ -246,9 +246,10 @@
     "1852",
     "6377",
     "5367",
-    "5365"
+    "5365",
+    "5400"
   ],
-  "updatedAt": "2027-01-01T23:42:26.217Z",
+  "updatedAt": "2027-01-02T00:10:23.133Z",
   "products": [
     {
       "id": "5421",
@@ -6917,29 +6918,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "ببجي تركي"
-    },
-    {
-      "id": "5400",
-      "providerProductId": "5400",
-      "name": "MTN كاش",
-      "nameAr": "",
-      "category": "رصيد سوري",
-      "imageUrl": "",
-      "supplierPrice": "0.005810950088495489",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "784",
-      "params": [
-        "ادخل رقم الهاتف او كود الشريحة"
-      ],
-      "qtyValues": {
-        "min": "1000",
-        "max": "1000000"
-      },
-      "customerPrice": 0.005810950088495489,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "1933",

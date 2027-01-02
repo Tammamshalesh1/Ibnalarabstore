@@ -190,6 +190,10 @@ object UnifiedUiIntelligence {
     fun currentSummary(context: android.content.Context): String =
         LocalUiLearningStore.currentSummary(context)
 
+    /** Retains a safe ordered training sequence as a non-executable skill candidate. */
+    fun observeActionSequence(context: android.content.Context, labels: List<String>): Boolean =
+        LocalUiLearningStore.observeActionSequence(context, labels)
+
     /** Records a verified navigation outcome through the local learning store. */
     fun recordNavigationOutcome(
         context: android.content.Context,

@@ -5,13 +5,11 @@ import android.graphics.RectF
 data class UiUnderstandingResult(
     val screen: String, val confidence: Double, val reason: String,
     val suggestedAction: String = "none", val targetLabel: String = "",
-    val source: String = "local", val targetBounds: RectF? = null
+    val source: String = "local", val targetBounds: RectF? = null,
+    val learnedCategory: String? = null, val videoPatternObserved: Boolean = false
 )
 
-class CloudUiReasoningException(val statusCode: Int) :
-    java.io.IOException("Cloud UI reasoning HTTP $statusCode")
-
-object HybridUiUnderstanding {
+object UnifiedUiIntelligence {
     private const val YAAHLAN_PACKAGE = "com.immomo.biz.yaahlan"
 
     fun local(snapshot: AgentUiSnapshot): UiUnderstandingResult {
@@ -99,78 +97,64 @@ object HybridUiUnderstanding {
         return UiUnderstandingResult("unknown", 0.0, "لم تكفِ الأدلة المحلية لتحديد الشاشة.")
     }
 
-    fun remote(context: android.content.Context, snapshot: AgentUiSnapshot, screenshot: ByteArray?): UiUnderstandingResult? =
-        remote(context, snapshot, screenshot, true)
-
-    private fun remote(
+    /**
+     * Single entry point for UI understanding. Rule evidence, learned labels and video-derived
+     * evidence are fused here; storage remains a persistence adapter, not a second reasoner.
+     * Learned labels never authorize actions or override a high-confidence live classification.
+     */
+    fun analyze(
         context: android.content.Context,
         snapshot: AgentUiSnapshot,
-        screenshot: ByteArray?,
-        allowRefreshRetry: Boolean
-    ): UiUnderstandingResult? {
-        val storedToken = AgentCredentialStore.load(context)?.takeIf { it.length >= 32 } ?: return null
-        val token = AgentCredentialStore.tokenForRequest(storedToken)
-        val elements = org.json.JSONArray()
-        snapshot.elements.take(100).forEach { e ->
-            elements.put(org.json.JSONObject()
-                .put("text", e.text).put("description", e.description).put("className", e.className)
-                .put("clickable", e.clickable).put("enabled", e.enabled)
-                .put("bounds", org.json.JSONArray(listOf(e.left, e.top, e.right, e.bottom))))
+        observedLabels: List<String> = snapshot.texts
+    ): UiUnderstandingResult {
+        val live = local(snapshot)
+        val learned = LocalUiLearningStore.categoryForCurrentScreen(context, observedLabels)
+        val videoObserved = LocalUiLearningStore.matchesVideoObservedPattern(context, observedLabels)
+        val memoryNote = learned?.let { "ذاكرة مؤكدة: $it" }
+        val videoNote = if (videoObserved) "دليل إضافي من نمط فيديو تدريبي محفوظ." else null
+        val notes = listOfNotNull(live.reason, memoryNote, videoNote)
+        return live.copy(
+            reason = notes.joinToString("؛ ").take(240),
+            learnedCategory = learned,
+            videoPatternObserved = videoObserved
+        )
+    }
+
+    /**
+     * Produces a conservative navigation plan from an explicit goal and current evidence.
+     * Planning is separate from execution: this method never clicks, edits fields, or submits
+     * transactions. Unknown screens and unsupported goals return a blocked plan.
+     */
+    fun planNavigation(
+        goalLabel: String,
+        snapshot: AgentUiSnapshot
+    ): UiNavigationPlan {
+        val goal = goalLabel.trim()
+        val allowedGoals = setOf("أنا", "المحفظة", "المساعد")
+        if (snapshot.packageName != YAAHLAN_PACKAGE || goal !in allowedGoals) {
+            return UiNavigationPlan(goal, emptyList(), false, "الهدف أو التطبيق غير معتمد للتنقل.")
         }
-        val texts = org.json.JSONArray()
-        snapshot.texts.take(120).forEach { texts.put(it.take(100)) }
-        val payload = org.json.JSONObject().put("packageName", snapshot.packageName ?: "")
-            .put("texts", texts).put("elements", elements)
-        if (screenshot != null && screenshot.size <= 64 * 1024) {
-            payload.put("screenshotBase64", android.util.Base64.encodeToString(screenshot, android.util.Base64.NO_WRAP))
+        val current = local(snapshot).screen
+        val alreadyThere = when (goal) {
+            "أنا" -> current == "profile"
+            "المحفظة" -> current == "wallet"
+            else -> current == "assistant"
         }
-        val connection = java.net.URL("https://ibnalarabstore-telegram.onrender.com/api/phone-agent/ui-understanding")
-            .openConnection() as java.net.HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = 9000
-            connection.readTimeout = 20000
-            connection.doOutput = true
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            connection.setRequestProperty("Cache-Control", "no-store")
-            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                connection.errorStream?.close()
-                if (status == 401 && allowRefreshRetry) {
-                    AgentCredentialStore.refreshAfterUnauthorized(token)
-                    return remote(context, snapshot, screenshot, false)
-                }
-                throw CloudUiReasoningException(status)
-            }
-            val raw = connection.inputStream.bufferedReader().use { it.readText().take(24000) }
-            val json = org.json.JSONObject(raw)
-            if (!json.optBoolean("ok")) return null
-            if (json.has("cloudAvailable") && !json.optBoolean("cloudAvailable", true)) {
-                throw CloudUiReasoningException(503)
-            }
-            val rawBounds = json.optJSONObject("targetBounds")
-            val bounds = rawBounds?.let {
-                val left = it.optDouble("left", -1.0).toFloat()
-                val top = it.optDouble("top", -1.0).toFloat()
-                val right = it.optDouble("right", -1.0).toFloat()
-                val bottom = it.optDouble("bottom", -1.0).toFloat()
-                if (left >= 0f && top >= 0f && right <= 1f && bottom <= 1f &&
-                    right > left && bottom > top
-                ) RectF(left, top, right, bottom) else null
-            }
-            return UiUnderstandingResult(
-                json.optString("screen", "unknown"),
-                json.optDouble("confidence", 0.0).coerceIn(0.0, 1.0),
-                json.optString("reason").take(180),
-                json.optString("suggestedAction", "none"),
-                json.optString("targetLabel").take(48),
-                "cloud",
-                bounds
-            )
-        } finally {
-            connection.disconnect()
+        if (alreadyThere) return UiNavigationPlan(goal, emptyList(), true, "الهدف ظاهر بالفعل.")
+        val steps = when (goal) {
+            "أنا" -> listOf(UiNavigationStep("أنا", "open_profile"))
+            "المحفظة" -> listOf(UiNavigationStep("أنا", "open_profile"), UiNavigationStep("المحفظة", "open_wallet"))
+            else -> listOf(UiNavigationStep("أنا", "open_profile"), UiNavigationStep("المحفظة", "open_wallet"), UiNavigationStep("المساعد", "open_assistant"))
         }
+        return UiNavigationPlan(goal, steps, true, "خطة تنقل مقترحة؛ يجب التحقق من كل انتقال قبل الخطوة التالية.")
     }
 }
+
+data class UiNavigationStep(val targetLabel: String, val action: String)
+
+data class UiNavigationPlan(
+    val goalLabel: String,
+    val steps: List<UiNavigationStep>,
+    val allowed: Boolean,
+    val reason: String
+)

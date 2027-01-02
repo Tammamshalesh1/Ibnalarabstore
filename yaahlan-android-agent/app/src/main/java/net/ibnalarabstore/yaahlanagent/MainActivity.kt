@@ -498,7 +498,7 @@ class MainActivity : Activity() {
             monitorStatus.text = PhoneQueueMonitorService.lastStatus
         }
         if (::learningSummary.isInitialized) {
-            learningSummary.text = LocalUiLearningStore.currentSummary(this)
+            learningSummary.text = UnifiedUiIntelligence.currentSummary(this)
         }
         if (::monitorStatus.isInitialized) {
             monitorStatus.text = PhoneQueueMonitorService.lastStatus + "\n" + backgroundPermissionSummary()
@@ -827,7 +827,7 @@ class MainActivity : Activity() {
     }
 
     private fun saveUiLearningCategory(category: String) {
-        val saved = LocalUiLearningStore.teachCurrentScreen(this, category)
+        val saved = UnifiedUiIntelligence.teachCurrentScreen(this, category)
         if (saved) {
             status.text = "تم حفظ التصنيف محلياً. لن ينفذ الوكيل أي ضغط أو إجراء بناءً على هذا التعلم وحده."
             refreshStatus()
@@ -932,7 +932,7 @@ class MainActivity : Activity() {
                         trainingImportStatus.text = result
                         trainingArchiveStatus.text = VideoLearningArchive.allRecordDetails(this)
                         status.text = result
-                        if (::learningSummary.isInitialized) learningSummary.text = LocalUiLearningStore.currentSummary(this)
+                        if (::learningSummary.isInitialized) learningSummary.text = UnifiedUiIntelligence.currentSummary(this)
                     }
                 }.start()
             }
@@ -1025,7 +1025,7 @@ class MainActivity : Activity() {
             trainingAnalysisStatus.text = result + "\n\nتفاصيل كل فيديو:\n" + VideoLearningArchive.allRecordDetails(this)
             trainingArchiveStatus.text = VideoLearningArchive.allRecordDetails(this)
             status.text = result
-            if (::learningSummary.isInitialized) learningSummary.text = LocalUiLearningStore.currentSummary(this)
+            if (::learningSummary.isInitialized) learningSummary.text = UnifiedUiIntelligence.currentSummary(this)
         }
     }
 

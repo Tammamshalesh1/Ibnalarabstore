@@ -15,7 +15,8 @@ object LocalUiLearningStore {
     private val navigationOnlyLabels = setOf(
         "أنا", "المحفظة", "المساعد",
         "Game", "Games", "Room", "Rooms", "Msg", "Messages", "Message", "Chat", "Feed", "Profile", "My Profile", "Me",
-        "الألعاب", "الغرف", "الرسائل", "الخلاصة", "الملف الشخصي"
+        "الألعاب", "الغرف", "الرسائل", "الخلاصة", "الملف الشخصي",
+        "Oyun", "Oda", "Mesajlar", "Anlar", "Profil"
     )
 
     private val safeLabels = setOf(
@@ -31,6 +32,11 @@ object LocalUiLearningStore {
         "Feed", "Topic", "Settings", "Account", "Privacy",
         "Notifications", "Search", "Tasks", "Daily", "Reward", "Diamonds",
         "الأصدقاء", "غير مقروءة", "الكل", "مركز الألعاب", "كل الألعاب",
+        "Oyun", "Oda", "Mesajlar", "Anlar", "Profil", "Oyun Merkezi",
+        "Tüm oyunlar", "Arkadaşlar", "Okunmamış", "Tümü", "Konular",
+        "Chat History", "My wallet", "Bakiye", "Elmaslar", "Ayarlar", "Hesap",
+        "Gizlilik", "Bildirimler", "Görevler", "Günlük", "Ödüller",
+        "Hediye", "Hediyeler", "Mikrofon", "Sesli Sohbet", "Sesli oda",
         "الميكروفون", "المقعد", "المواضيع", "التعليقات", "الإعدادات",
         "الحساب", "الخصوصية", "الإشعارات", "بحث", "المهام", "يومي", "مكافأة", "الماسات"
     )

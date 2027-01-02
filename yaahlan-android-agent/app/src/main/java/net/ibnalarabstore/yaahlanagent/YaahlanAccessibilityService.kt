@@ -556,8 +556,9 @@ class YaahlanAccessibilityService : AccessibilityService() {
         private val WHITESPACE = Regex("\\s+")
 
         // Observed navigation labels; persistent tabs may appear on multiple screens.
-        private val NAVIGATION_MARKERS = listOf("أنا", "المحفظة", "المساعد")
+        private val NAVIGATION_MARKERS = listOf("الألعاب", "الغرف", "الرسائل", "المنشورات", "انا", "أنا", "المحفظة", "المساعد")
         private val SAFE_UI_MARKERS = setOf(
+            "الألعاب", "الغرف", "الرسائل", "المنشورات", "انا",
             "أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
             "تخطي", "شراء", "عرض", "إلغاء", "إغلاق", "موافق", "تم", "التالي",
             "رجوع", "رصيد", "مهمة", "مكافأة", "يومية", "السبت", "الأحد",

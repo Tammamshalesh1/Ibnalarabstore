@@ -59,7 +59,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
             .sorted()
         latestSafeUiMarkers = safeMarkers
         latestSnapshotAt = now
-        LocalUiLearningStore.observe(this, safeMarkers)
+        UnifiedUiIntelligence.observe(this, safeMarkers)
 
         val isKnownTransferScreen = joined.contains("معرّف التحويل") &&
             joined.contains("عدد الماسات") && joined.contains("تحويل")

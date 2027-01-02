@@ -2092,19 +2092,30 @@ export default function App() {
       setError("تمويل المحفظة المركزية متاح للمالك فقط، ويجب إدخال مبلغ صحيح أكبر من الصفر."); return;
     }
     setBusy(true); setError(""); setNotice("");
+    let operationId = "";
     try {
-      const operationId = doc(collection(db, "walletTransactions")).id;
+      operationId = doc(collection(db, "walletTransactions")).id;
       const callable = httpsCallable(functions, "ownerFundWallet");
       const response = await callable({
         amount, currency: ownerFundingCurrency, operationId, note: ownerFundingNote.trim()
       });
-      const result = response.data as { duplicate?: boolean };
+      const result = response.data as { duplicate?: boolean; transactionId?: string };
       setOwnerFundingAmount("");
       setOwnerFundingNote("");
-      setNotice(result.duplicate
+      setNotice((result.duplicate
         ? "عملية التمويل مسجلة مسبقاً ولم يُضف المبلغ مرة ثانية."
-        : "تم تسجيل التمويل وإضافته إلى محفظة المالك المركزية مع حفظ حركة التدقيق في Firebase.");
-    } catch (e) { setError(e instanceof Error ? e.message : "تعذر تمويل محفظة المالك"); }
+        : "تم تسجيل التمويل وإضافته إلى محفظة المالك المركزية مع حفظ حركة التدقيق في Firebase.") +
+        " رقم العملية: " + operationId);
+    } catch (e) {
+      const error = e as { code?: unknown; message?: unknown; details?: unknown };
+      const code = typeof error?.code === "string" ? error.code : "unknown";
+      const message = typeof error?.message === "string" ? error.message : "تعذر تمويل محفظة المالك";
+      const details = error?.details === undefined ? "" : " — " +
+        (typeof error.details === "string" ? error.details : JSON.stringify(error.details));
+      setError(message + details + " [رمز الخطأ: " + code + "]" +
+        (operationId ? " [رقم العملية: " + operationId + "]" : ""));
+      if (operationId) console.error("OWNER_WALLET_FUNDING_CALL_FAILED", { operationId, code, message, details: error?.details });
+    }
     finally { setBusy(false); }
   }
 

@@ -144,6 +144,8 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     showPage(name)
                     drawerPanel.visibility = android.view.View.GONE
+                    menuButton.contentDescription = "فتح القائمة الجانبية"
+                    menuButton.isSelected = false
                 }
             }
             item.addView(TextView(this).apply { text = name; textSize = 16f; setTextColor(android.graphics.Color.rgb(25, 40, 58)) })
@@ -488,6 +490,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, dp(12))
         }
         pageContainer.addView(connectionStatus)
+        refreshConnectionCredentialSummary()
         pageSection("رمز اتصال الوكيل")
         tokenInput = EditText(this).apply {
             hint = "أدخل الرمز يدوياً"
@@ -500,6 +503,7 @@ class MainActivity : Activity() {
         pageButton("مسح رمز الاتصال المحفوظ") {
             AgentCredentialStore.clear(this)
             tokenInput.text.clear()
+            refreshConnectionCredentialSummary()
             if (::status.isInitialized) status.text = "تم مسح بيانات الاتصال المحفوظة من التطبيق."
             if (::queueSummary.isInitialized) queueSummary.text = "تم إخفاء بيانات الطابور من الشاشة."
         }
@@ -727,7 +731,23 @@ class MainActivity : Activity() {
         fun settingsButton(label: String, action: String, minSdk: Int = 0, packageUri: Boolean = false) {
             root.addView(Button(this).apply {
                 text = label
-                setOnClickListener { openSpecialPermissionSettings(action, minSdk, packageUri) }
+                setOnClickListener {
+                    if (android.os.Build.VERSION.SDK_INT < minSdk) {
+                        val requiredAndroid = when {
+                            minSdk >= 34 -> "14"
+                            minSdk >= 31 -> "12"
+                            minSdk >= 30 -> "11"
+                            else -> minSdk.toString()
+                        }
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("الإعداد غير مدعوم على هذا الهاتف")
+                            .setMessage("$label يتطلب Android $requiredAndroid أو أحدث. إصدار الهاتف الحالي هو Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})، لذلك لم يتم فتح صفحة غير متوافقة ولم تتغير أي صلاحية.")
+                            .setPositiveButton("حسناً", null)
+                            .show()
+                    } else {
+                        openSpecialPermissionSettings(action, minSdk, packageUri)
+                    }
+                }
             })
         }
 
@@ -1250,6 +1270,16 @@ class MainActivity : Activity() {
             status.text = "نتيجة طلب فئة ${pendingPermissionGroupLabel}: مُنح $granted، ورُفض أو قُيّد $denied. يمكنك تغيير الأذونات المتاحة من معلومات التطبيق في Android."
             pendingPermissionGroupLabel = ""
             refreshStatus()
+        }
+    }
+
+    private fun refreshConnectionCredentialSummary() {
+        val hasAccessToken = !AgentCredentialStore.load(this).isNullOrBlank()
+        val hasBootstrapToken = !AgentCredentialStore.loadBootstrapToken(this).isNullOrBlank()
+        connectionStatus.text = when {
+            hasAccessToken -> "حالة بيانات الربط: يوجد رمز وصول محفوظ ومشفّر على هذا الهاتف. لم يُجرَ اختبار اتصال جديد عند فتح الصفحة؛ استخدم تحديث حالة الاتصال من الرئيسية للتحقق من الخادم."
+            hasBootstrapToken -> "حالة بيانات الربط: يوجد رمز ربط أولي محفوظ، ولم يكتمل تأكيد رمز الوصول بعد. استخدم اختبار الاتصال وحفظ الرمز لإتمام الربط."
+            else -> "حالة بيانات الربط: لا يوجد رمز وصول محفوظ. أدخل رمز الربط الأساسي المخصص لهذا الهاتف ثم اختبر الاتصال."
         }
     }
 

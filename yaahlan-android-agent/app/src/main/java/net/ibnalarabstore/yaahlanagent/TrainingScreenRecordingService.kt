@@ -111,6 +111,11 @@ class TrainingScreenRecordingService : Service() {
 
     private fun finishRecording() {
         if (finishing) return
+        if (recorder == null && outputFile == null && projection == null && virtualDisplay == null) {
+            finishing = true
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            return
+        }
         finishing = true
         try { recorder?.stop() } catch (_: Exception) { }
         try { recorder?.reset(); recorder?.release() } catch (_: Exception) { }

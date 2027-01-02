@@ -280,6 +280,14 @@ object UnifiedUiIntelligence {
         )
     }
 
+    /** Resolves only the five observed main-tab labels to their exact resource IDs. */
+    fun mainTabIdForGoal(goalLabel: String): String? {
+        val goal = goalLabel.trim()
+        return MAIN_TAB_GOALS.entries.firstOrNull { (_, aliases) ->
+            aliases.any { YaahlanUiBridge.matchesLabel(goal, it) }
+        }?.key
+    }
+
     /** Returns the verified active MainActivity tab ID, or null when evidence is absent. */
     fun selectedMainTabId(snapshot: AgentUiSnapshot): String? {
         if (snapshot.packageName != YAAHLAN_PACKAGE) return null
@@ -299,9 +307,8 @@ object UnifiedUiIntelligence {
         if (snapshot.packageName != YAAHLAN_PACKAGE || snapshot.isTransferScreen || snapshot.fields.isNotEmpty()) {
             return UiNavigationPlan(goal, emptyList(), false, "التطبيق أو الشاشة الحالية غير معتمدين للتنقل.")
         }
-        val targetTabId = MAIN_TAB_GOALS.entries.firstOrNull { (_, aliases) ->
-            aliases.any { YaahlanUiBridge.matchesLabel(goal, it) }
-        }?.key ?: return UiNavigationPlan(goal, emptyList(), false, "التبويب المطلوب غير موجود في قائمة التنقل المعتمدة.")
+        val targetTabId = mainTabIdForGoal(goal)
+            ?: return UiNavigationPlan(goal, emptyList(), false, "التبويب المطلوب غير موجود في قائمة التنقل المعتمدة.")
 
         val hasVerifiedMainTabBar = MAIN_TAB_RESOURCE_IDS.all { tabId ->
             snapshot.elements.any {

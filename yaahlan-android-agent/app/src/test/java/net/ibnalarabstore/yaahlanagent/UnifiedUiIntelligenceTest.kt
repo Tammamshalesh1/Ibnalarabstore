@@ -126,10 +126,12 @@ class UnifiedUiIntelligenceTest {
     @Test
     fun mainTabPlannerCreatesOnlyOneAllowlistedStep() {
         val current = snapshot(texts = emptyList(), elements = mainTabs("tab_game"))
-        val plan = UnifiedUiIntelligence.planMainTabNavigation(current, "Mesajlar")
+        val plan = UnifiedUiIntelligence.planMainTabNavigation(current, "الرسائل")
+        val turkishPlan = UnifiedUiIntelligence.planMainTabNavigation(current, "Mesajlar")
         assertEquals(true, plan.allowed)
         assertEquals(1, plan.steps.size)
         assertEquals("select_main_tab:tab_msg", plan.steps.single().action)
+        assertEquals("select_main_tab:tab_msg", turkishPlan.steps.single().action)
     }
 
     @Test
@@ -143,8 +145,16 @@ class UnifiedUiIntelligenceTest {
     @Test
     fun mainTabPlannerBlocksSensitiveGiftAndTransferScreens() {
         val gift = snapshot(texts = listOf("Hediye", "Elmaslar"), elements = mainTabs("tab_game"))
+        val voiceRoom = snapshot(texts = listOf("Oda", "Mikrofon", "Koltuk"), elements = mainTabs("tab_room"))
+        val conversation = snapshot(
+            texts = listOf("Sohbet", "Gönder"),
+            fields = listOf(""),
+            elements = mainTabs("tab_msg")
+        )
         val transfer = AgentUiSnapshot(yaahlanPackage, emptyList(), emptyList(), null, true, mainTabs("tab_game"))
         assertEquals(false, UnifiedUiIntelligence.planMainTabNavigation(gift, "Mesajlar").allowed)
+        assertEquals(false, UnifiedUiIntelligence.planMainTabNavigation(voiceRoom, "Mesajlar").allowed)
+        assertEquals(false, UnifiedUiIntelligence.planMainTabNavigation(conversation, "Mesajlar").allowed)
         assertEquals(false, UnifiedUiIntelligence.planMainTabNavigation(transfer, "Mesajlar").allowed)
     }
 

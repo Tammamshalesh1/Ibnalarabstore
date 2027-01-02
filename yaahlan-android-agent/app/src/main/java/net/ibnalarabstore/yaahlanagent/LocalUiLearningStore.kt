@@ -12,14 +12,27 @@ object LocalUiLearningStore {
     private const val PREFS = "yaahlan_local_ui_learning"
     private const val MAX_SNAPSHOT_AGE_MS = 120_000L
 
-    private val navigationOnlyLabels = setOf("أنا", "المحفظة", "المساعد")
+    private val navigationOnlyLabels = setOf(
+        "أنا", "المحفظة", "المساعد",
+        "Game", "Room", "Msg", "Feed", "Profile",
+        "الألعاب", "الغرف", "الرسائل", "الخلاصة", "الملف الشخصي"
+    )
 
     private val safeLabels = setOf(
         "أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
         "تخطي", "شراء", "عرض", "إلغاء", "إغلاق", "موافق", "تم", "التالي",
         "رجوع", "رصيد", "مهمة", "مكافأة", "يومية", "السبت", "الأحد",
         "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "إكمال",
-        "استلام", "هدية", "تأكيد", "إعلان"
+        "استلام", "هدية", "تأكيد", "إعلان",
+        "Game", "Room", "Msg", "Feed", "Profile",
+        "الألعاب", "الغرف", "الرسائل", "الخلاصة", "الملف الشخصي",
+        "Chat", "Messages", "Friends", "Unread", "All",
+        "Game Center", "All Games", "Mic", "Seat",
+        "Feed", "Topic", "Settings", "Account", "Privacy",
+        "Notifications", "Search", "Tasks", "Daily", "Reward", "Diamonds",
+        "الأصدقاء", "غير مقروءة", "الكل", "مركز الألعاب", "كل الألعاب",
+        "الميكروفون", "المقعد", "المواضيع", "التعليقات", "الإعدادات",
+        "الحساب", "الخصوصية", "الإشعارات", "بحث", "المهام", "يومي", "مكافأة", "الماسات"
     )
 
     private var lastObservedKey: String? = null

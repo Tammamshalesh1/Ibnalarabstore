@@ -135,6 +135,34 @@ class UnifiedUiIntelligenceTest {
     }
 
     @Test
+    fun mainTabPlannerSupportsAllFiveObservedMainTabs() {
+        val cases = listOf(
+            "الألعاب" to "tab_game",
+            "الغرف" to "tab_room",
+            "الرسائل" to "tab_msg",
+            "المنشورات" to "tab_feed",
+            "انا" to "tab_profile"
+        )
+        cases.forEach { (goal, expectedTab) ->
+            val current = snapshot(texts = emptyList(), elements = mainTabs("tab_game"))
+            val plan = UnifiedUiIntelligence.planMainTabNavigation(current, goal)
+            assertEquals(true, plan.allowed)
+            assertEquals("select_main_tab:$expectedTab", plan.steps.single().action)
+        }
+    }
+
+    @Test
+    fun mainTabPlannerBlocksWhenActualTabResourceSetIsIncomplete() {
+        val partial = snapshot(
+            texts = arabicMainTabs,
+            elements = mainTabs("tab_game").filterNot {
+                it.resourceId.endsWith("/tab_profile")
+            }
+        )
+        assertEquals(false, UnifiedUiIntelligence.planMainTabNavigation(partial, "الرسائل").allowed)
+    }
+
+    @Test
     fun mainTabPlannerReturnsNoStepWhenTargetAlreadySelected() {
         val current = snapshot(texts = emptyList(), elements = mainTabs("tab_game"))
         val plan = UnifiedUiIntelligence.planMainTabNavigation(current, "Oyun")

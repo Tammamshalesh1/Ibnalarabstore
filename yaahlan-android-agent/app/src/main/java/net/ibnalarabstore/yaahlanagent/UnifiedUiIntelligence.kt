@@ -28,7 +28,7 @@ object UnifiedUiIntelligence {
         // MainActivity in the installed APK defines five bottom tabs:
         // tab_game, tab_room, tab_msg, tab_feed and tab_profile (indices 0..4).
         // Labels are localized, so match only exact observed label variants.
-        val profileTabLabels = arrayOf("أنا", "انا", "ملفي", "صفحتي", "Profile")
+        val profileTabLabels = arrayOf("أنا", "انا", "ملفي", "صفحتي", "Profile", "My Profile", "Me")
         val profileTabVisible = has(*profileTabLabels)
         val profileTabClickable = snapshot.elements.any { element ->
             element.clickable && element.enabled &&
@@ -39,9 +39,9 @@ object UnifiedUiIntelligence {
                 })
         }
         val tabGroups = listOf(
-            arrayOf("Game", "الألعاب", "الالعاب", "ألعاب", "العاب"),
-            arrayOf("Room", "الغرف", "الغرفة"),
-            arrayOf("Msg", "الرسائل", "رسائل", "الدردشات", "دردشات", "المحادثات"),
+            arrayOf("Game", "Games", "الألعاب", "الالعاب", "ألعاب", "العاب"),
+            arrayOf("Room", "Rooms", "الغرف", "الغرفة"),
+            arrayOf("Msg", "Messages", "Message", "Chat", "الرسائل", "رسائل", "الدردشات", "دردشات", "المحادثات"),
             arrayOf("Feed", "الخلاصة", "المنشورات"),
             profileTabLabels
         )
@@ -77,19 +77,19 @@ object UnifiedUiIntelligence {
             return UiUnderstandingResult("profile", .90, "مؤشرات الملف الشخصي ظاهرة.")
         }
 
-        if (has("Chat", "Messages", "المحادثة", "المحادثة الخاصة") &&
+        if (has("Chat", "Messages", "Message", "المحادثة", "المحادثة الخاصة") &&
             has("Send", "إرسال") && snapshot.fields.isNotEmpty()
         ) {
             return UiUnderstandingResult("chat_conversation", .90, "واجهة محادثة مع حقل إدخال؛ لا تُرسل رسائل تلقائياً.")
         }
 
-        if (has("Msg", "Messages", "الدردشات", "المحادثات") &&
+        if (has("Msg", "Messages", "Message", "Chat", "الدردشات", "المحادثات") &&
             has("Friends", "الأصدقاء", "Unread", "غير مقروءة", "All", "الكل")
         ) {
             return UiUnderstandingResult("chat_list", .89, "واجهة قائمة الرسائل أو المحادثات.")
         }
 
-        if (has("Room", "الغرفة", "الغرف") &&
+        if (has("Room", "Rooms", "الغرفة", "الغرف") &&
             has("Mic", "الميكروفون", "المقعد", "Seat", "Music", "الموسيقى")
         ) {
             return UiUnderstandingResult("voice_room", .91, "واجهة غرفة صوتية أو مقاعد؛ لا تُفعّل الميكروفون ولا تنضم تلقائياً.")

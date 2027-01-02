@@ -205,6 +205,7 @@ object UnifiedUiIntelligence {
      * transactions. Unknown screens and unsupported goals return a blocked plan.
      */
     fun planNavigation(
+        context: android.content.Context,
         goalLabel: String,
         snapshot: AgentUiSnapshot
     ): UiNavigationPlan {
@@ -237,6 +238,16 @@ object UnifiedUiIntelligence {
                 else -> "open_assistant"
             }
             UiNavigationStep(label, action)
+        }
+        val repeatedFailure = steps.firstOrNull { step ->
+            val (successes, failures) = LocalUiLearningStore.navigationOutcomeStats(context, step.targetLabel)
+            failures >= 3 && failures >= successes
+        }
+        if (repeatedFailure != null) {
+            return UiNavigationPlan(
+                goal, emptyList(), false,
+                "تكرر فشل خطوة «${repeatedFailure.targetLabel}» في الخبرات المحفوظة؛ يلزم رصد جديد قبل إعادة المحاولة."
+            )
         }
         return UiNavigationPlan(goal, steps, true, "خطة تنقل مقترحة؛ يجب التحقق من كل انتقال قبل الخطوة التالية.")
     }

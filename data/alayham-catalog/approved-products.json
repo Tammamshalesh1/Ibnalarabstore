@@ -263,9 +263,10 @@
     "5267",
     "6269",
     "6271",
-    "5502"
+    "5502",
+    "6278"
   ],
-  "updatedAt": "2027-01-02T00:17:06.936Z",
+  "updatedAt": "2027-01-02T00:17:19.876Z",
   "products": [
     {
       "id": "5421",
@@ -13189,27 +13190,6 @@
         "max": "50000000"
       },
       "customerPrice": 0.0016758844621333334,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "6278",
-      "providerProductId": "6278",
-      "name": "E-Lux Mobile (Azaz)",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "361.69591783428",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "1134",
-      "params": [],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 361.69591783428,
       "profitPercent": 0,
       "pricePending": false
     },

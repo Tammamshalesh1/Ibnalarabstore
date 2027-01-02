@@ -68,6 +68,32 @@ object YaahlanUiBridge {
         } finally { root.recycle() }
     }
 
+    /**
+     * Clicks only one of the five verified MainActivity tab resource IDs.
+     * The caller must inspect the next accessibility snapshot and verify selection.
+     */
+    fun selectMainTab(service: YaahlanAccessibilityService, tabId: String): Boolean {
+        if (tabId !in setOf("tab_game", "tab_room", "tab_msg", "tab_feed", "tab_profile")) return false
+        val root = service.rootInActiveWindow ?: return false
+        return try {
+            if (root.packageName?.toString() != PACKAGE) {
+                false
+            } else {
+                val nodes = root.findAccessibilityNodeInfosByViewId("$PACKAGE:id/$tabId") ?: emptyList()
+                try {
+                    val target = nodes.firstOrNull {
+                        it.isVisibleToUser && it.isEnabled && it.isClickable
+                    } ?: return false
+                    target.isSelected || target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } finally {
+                    nodes.forEach { it.recycle() }
+                }
+            }
+        } finally {
+            root.recycle()
+        }
+    }
+
     fun clickNormalizedBounds(service: YaahlanAccessibilityService, bounds: RectF): Boolean {
         val root = service.rootInActiveWindow ?: return false
         val isTarget = try { root.packageName?.toString() == PACKAGE } finally { root.recycle() }

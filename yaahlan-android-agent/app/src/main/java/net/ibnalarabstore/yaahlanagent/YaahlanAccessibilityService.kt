@@ -64,10 +64,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         val isKnownTransferScreen = joined.contains("معرّف التحويل") &&
             joined.contains("عدد الماسات") && joined.contains("تحويل")
         val snapshot = YaahlanUiBridge.inspect(this)
-        val snapshotFingerprint = snapshot.texts.take(100).joinToString("|")
-        if (snapshotFingerprint != latestUiFingerprint) {
-            latestUiFingerprint = snapshotFingerprint
-        }
         val localUnderstanding = UnifiedUiIntelligence.analyze(this, snapshot, safeMarkers)
         latestScreenKind = localUnderstanding.screen
         latestUiSummary = when {
@@ -79,23 +75,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
         }
         if (localUnderstanding.videoPatternObserved) {
             latestUiSummary += " — تطابق مع نمط واجهة محفوظ من فيديو تعليم محلي."
-        }
-        val clickableProfileTab = snapshot.elements.any { element ->
-            element.clickable &&
-                (YaahlanUiBridge.matchesLabel(element.text, "أنا") ||
-                    YaahlanUiBridge.matchesLabel(element.description, "أنا"))
-        }
-        val clickableWalletTab = snapshot.elements.any { element ->
-            element.clickable &&
-                (YaahlanUiBridge.matchesLabel(element.text, "المحفظة") ||
-                    YaahlanUiBridge.matchesLabel(element.text, "\u0645\u062D\u0641\u0638\u062A\u064A") ||
-                    YaahlanUiBridge.matchesLabel(element.description, "المحفظة") ||
-                    YaahlanUiBridge.matchesLabel(element.description, "\u0645\u062D\u0641\u0638\u062A\u064A"))
-        }
-        val clickableAssistantTab = snapshot.elements.any { element ->
-            element.clickable &&
-                (YaahlanUiBridge.matchesLabel(element.text, "المساعد") ||
-                    YaahlanUiBridge.matchesLabel(element.description, "المساعد"))
         }
         // Screenshots and OCR remain on-device, rate-limited, and are not persisted.
         if (Build.VERSION.SDK_INT >= 30 &&
@@ -538,7 +517,6 @@ class YaahlanAccessibilityService : AccessibilityService() {
             "استلام", "هدية", "تأكيد", "إعلان"
         )
 
-        @Volatile private var latestUiFingerprint: String = ""
         @Volatile var latestSafeUiMarkers: List<String> = emptyList()
         @Volatile var latestSnapshotAt: Long = 0L
         @Volatile var activeInstance: YaahlanAccessibilityService? = null

@@ -152,6 +152,13 @@ class UnifiedUiIntelligenceTest {
     }
 
     @Test
+    fun mainTabGoalResolverRejectsUnknownLabels() {
+        assertEquals("tab_profile", UnifiedUiIntelligence.mainTabIdForGoal("انا"))
+        assertEquals("tab_msg", UnifiedUiIntelligence.mainTabIdForGoal("Mesajlar"))
+        assertEquals(null, UnifiedUiIntelligence.mainTabIdForGoal("شراء ماسات"))
+    }
+
+    @Test
     fun mainTabPlannerBlocksWhenActualTabResourceSetIsIncomplete() {
         val partial = snapshot(
             texts = arabicMainTabs,

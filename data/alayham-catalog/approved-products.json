@@ -261,7 +261,7 @@
     "4567",
     "5415"
   ],
-  "updatedAt": "2027-01-02T00:13:49.529Z",
+  "updatedAt": "2027-01-02T00:14:34.939Z",
   "products": [
     {
       "id": "5421",
@@ -783,7 +783,8 @@
       },
       "customerPrice": 0.00634184670060909,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "برامج الدردشة"
     },
     {
       "id": "5772",
@@ -1769,7 +1770,8 @@
       },
       "customerPrice": 0.0015115553644,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "برامج الدردشة"
     },
     {
       "id": "5153",
@@ -1792,7 +1794,8 @@
       },
       "customerPrice": 0.0009463758862,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "برامج الدردشة"
     },
     {
       "id": "5711",
@@ -3979,7 +3982,8 @@
       },
       "customerPrice": 0.0012154942656000002,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "برامج الدردشة"
     },
     {
       "id": "5826",
@@ -4785,7 +4789,8 @@
       },
       "customerPrice": 0.0014970248248,
       "profitPercent": 0,
-      "pricePending": false
+      "pricePending": false,
+      "storeCategory": "برامج الدردشة"
     },
     {
       "id": "5295",

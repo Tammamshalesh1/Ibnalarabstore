@@ -256,9 +256,10 @@
     "5591",
     "6386",
     "6044",
-    "1267"
+    "1267",
+    "6263"
   ],
-  "updatedAt": "2027-01-02T00:11:23.824Z",
+  "updatedAt": "2027-01-02T00:11:30.530Z",
   "products": [
     {
       "id": "5421",
@@ -10210,39 +10211,6 @@
         "max": "500000"
       },
       "customerPrice": 0.41497016053,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "رصيد سوري"
-    },
-    {
-      "id": "6263",
-      "providerProductId": "6263",
-      "name": "AsiaCell Blance",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "0.04755631391268",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "1134",
-      "params": [
-        "يرجى ادخال رقم الهاتف بدون نداء"
-      ],
-      "qtyValues": [
-        "2000",
-        "3000",
-        "4000",
-        "5000",
-        "6000",
-        "8000",
-        "10000",
-        "12000",
-        "15000",
-        "30000",
-        "50000"
-      ],
-      "customerPrice": 0.04755631391268,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "رصيد سوري"

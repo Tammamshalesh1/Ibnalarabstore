@@ -106,12 +106,20 @@ class YaahlanAccessibilityService : AccessibilityService() {
                 val targetTabId = UnifiedUiIntelligence.mainTabIdForGoal(goalLabel)
                 val alreadySelected = targetTabId != null &&
                     UnifiedUiIntelligence.selectedMainTabId(before) == targetTabId
+                if (alreadySelected) {
+                    UnifiedUiIntelligence.recordNavigationOutcome(this, "tab:$targetTabId", true)
+                }
                 callback(alreadySelected, if (alreadySelected)
                     "التبويب المطلوب محدد بالفعل." else "تعذر إثبات أن التبويب المطلوب هو النشط.")
                 return@post
             }
             val action = plan.steps.single().action
             val tabId = action.removePrefix("select_main_tab:")
+            val (successes, failures) = UnifiedUiIntelligence.navigationOutcomeStats(this, "tab:$tabId")
+            if (failures >= 3 && failures >= successes) {
+                callback(false, "تكرر فشل الوصول إلى هذا التبويب؛ أوقفت المحاولة التلقائية حتى تتوفر ملاحظة جديدة.")
+                return@post
+            }
             if (!action.startsWith("select_main_tab:") ||
                 !YaahlanUiBridge.selectMainTab(this, tabId)
             ) {

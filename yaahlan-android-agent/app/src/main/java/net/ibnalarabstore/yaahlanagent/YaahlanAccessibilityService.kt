@@ -103,9 +103,11 @@ class YaahlanAccessibilityService : AccessibilityService() {
                 return@post
             }
             if (plan.steps.isEmpty()) {
-                val alreadySelected = UnifiedUiIntelligence.selectedMainTabId(before) != null
+                val targetTabId = UnifiedUiIntelligence.mainTabIdForGoal(goalLabel)
+                val alreadySelected = targetTabId != null &&
+                    UnifiedUiIntelligence.selectedMainTabId(before) == targetTabId
                 callback(alreadySelected, if (alreadySelected)
-                    "التبويب المطلوب محدد بالفعل." else "تعذر إثبات التبويب النشط.")
+                    "التبويب المطلوب محدد بالفعل." else "تعذر إثبات أن التبويب المطلوب هو النشط.")
                 return@post
             }
             val action = plan.steps.single().action

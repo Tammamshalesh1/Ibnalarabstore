@@ -257,7 +257,7 @@ object VideoLearningArchive {
                                 val signature = labels.distinct().sorted().joinToString("|")
                                 if (signature.isNotBlank() && signature != lastSignature) {
                                     // LocalUiLearningStore only accepts its allowlisted UI labels; no OCR text is archived here.
-                                    if (LocalUiLearningStore.observe(context, labels, allowRapidUpdates = true, fromVideo = true)) {
+                                    if (UnifiedUiIntelligence.observe(context, labels, allowRapidUpdates = true, fromVideo = true)) {
                                         lastSignature = signature
                                         learned++
                                     }
@@ -272,7 +272,7 @@ object VideoLearningArchive {
                         val actions = item.optJSONArray("recordedActions") ?: JSONArray()
                         val actionLabels = (0 until actions.length())
                             .mapNotNull { actions.optJSONObject(it)?.optString("label")?.takeIf(String::isNotBlank) }
-                        if (actionLabels.isNotEmpty() && LocalUiLearningStore.observe(context, actionLabels, allowRapidUpdates = true, fromVideo = true)) {
+                        if (actionLabels.isNotEmpty() && UnifiedUiIntelligence.observe(context, actionLabels, allowRapidUpdates = true, fromVideo = true)) {
                             learned++
                         }
                         require(sampled > 0) { "لم يمكن استخراج أي إطار من الفيديو" }

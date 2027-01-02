@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.Path
 import android.os.Build
+import android.os.Handler
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -84,6 +85,49 @@ class YaahlanAccessibilityService : AccessibilityService() {
         ) {
             lastCaptureAt = now
             captureForLocalOcr()
+        }
+    }
+
+    /**
+     * Performs one explicitly requested transition between the five verified Yaahlan Chat
+     * MainActivity tabs. The action is allowed only from a known, non-sensitive screen and
+     * succeeds only when the next Accessibility snapshot confirms the target tab is selected.
+     */
+    fun navigateMainTab(goalLabel: String, callback: (Boolean, String) -> Unit) {
+        val handler = Handler(mainLooper)
+        handler.post {
+            val before = YaahlanUiBridge.inspect(this)
+            val plan = UnifiedUiIntelligence.planMainTabNavigation(before, goalLabel)
+            if (!plan.allowed) {
+                callback(false, plan.reason)
+                return@post
+            }
+            if (plan.steps.isEmpty()) {
+                val alreadySelected = UnifiedUiIntelligence.selectedMainTabId(before) != null
+                callback(alreadySelected, if (alreadySelected)
+                    "التبويب المطلوب محدد بالفعل." else "تعذر إثبات التبويب النشط.")
+                return@post
+            }
+            val action = plan.steps.single().action
+            val tabId = action.removePrefix("select_main_tab:")
+            if (!action.startsWith("select_main_tab:") ||
+                !YaahlanUiBridge.selectMainTab(this, tabId)
+            ) {
+                UnifiedUiIntelligence.recordNavigationOutcome(this, "tab:$tabId", false)
+                callback(false, "تعذر تحديد التبويب المطلوب بمعرّف المورد المعتمد.")
+                return@post
+            }
+            handler.postDelayed({
+                val after = YaahlanUiBridge.inspect(this)
+                val succeeded = after.packageName == TARGET_PACKAGE &&
+                    UnifiedUiIntelligence.selectedMainTabId(after) == tabId
+                UnifiedUiIntelligence.recordNavigationOutcome(this, "tab:$tabId", succeeded)
+                callback(
+                    succeeded,
+                    if (succeeded) "تم التحقق من تحديد التبويب «${plan.goalLabel}»."
+                    else "لم تتأكد حالة التبويب المطلوبة بعد النقر؛ أوقفت التنقل."
+                )
+            }, MAIN_TAB_VERIFY_DELAY_MS)
         }
     }
 
@@ -503,6 +547,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
     companion object {
         private const val TARGET_PACKAGE = "com.immomo.biz.yaahlan"
         private const val EVENT_THROTTLE_MS = 400L
+        private const val MAIN_TAB_VERIFY_DELAY_MS = 650L
         private const val SCREENSHOT_COOLDOWN_MS = 10_000L
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_TREE_NODES = 500

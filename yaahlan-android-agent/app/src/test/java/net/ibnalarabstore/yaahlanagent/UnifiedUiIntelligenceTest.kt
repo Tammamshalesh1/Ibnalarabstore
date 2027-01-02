@@ -153,6 +153,25 @@ class UnifiedUiIntelligenceTest {
     }
 
     @Test
+    fun mainTabGoalResolverSupportsEnglishAndTurkishLabels() {
+        val aliases = listOf(
+            "Game" to "tab_game",
+            "Oyun" to "tab_game",
+            "Room" to "tab_room",
+            "Oda" to "tab_room",
+            "Messages" to "tab_msg",
+            "Mesajlar" to "tab_msg",
+            "Feed" to "tab_feed",
+            "Anlar" to "tab_feed",
+            "Profile" to "tab_profile",
+            "Profil" to "tab_profile"
+        )
+        aliases.forEach { (label, expected) ->
+            assertEquals(expected, UnifiedUiIntelligence.mainTabIdForGoal(label))
+        }
+    }
+
+    @Test
     fun mainTabGoalResolverRejectsUnknownLabels() {
         assertEquals("tab_profile", UnifiedUiIntelligence.mainTabIdForGoal("انا"))
         assertEquals("tab_msg", UnifiedUiIntelligence.mainTabIdForGoal("Mesajlar"))

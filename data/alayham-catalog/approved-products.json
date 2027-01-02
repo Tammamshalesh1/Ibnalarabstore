@@ -251,9 +251,10 @@
     "5399",
     "5392",
     "4564",
-    "5613"
+    "5613",
+    "1234"
   ],
-  "updatedAt": "2027-01-02T00:10:52.936Z",
+  "updatedAt": "2027-01-02T00:10:58.151Z",
   "products": [
     {
       "id": "5421",
@@ -10238,36 +10239,6 @@
         "50000"
       ],
       "customerPrice": 0.04755631391268,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "رصيد سوري"
-    },
-    {
-      "id": "1234",
-      "providerProductId": "1234",
-      "name": "Zain Blance",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "0.03659337430266666",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "4",
-      "params": [
-        "يرجى ادخال رقم الهاتف بدون نداء"
-      ],
-      "qtyValues": [
-        "5000",
-        "10000",
-        "15000",
-        "20000",
-        "25000",
-        "30000",
-        "40000",
-        "50000"
-      ],
-      "customerPrice": 0.03659337430266666,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "رصيد سوري"

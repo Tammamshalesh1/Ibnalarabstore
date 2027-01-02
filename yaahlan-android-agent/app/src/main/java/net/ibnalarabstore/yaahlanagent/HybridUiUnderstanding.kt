@@ -135,17 +135,17 @@ object UnifiedUiIntelligence {
             return UiNavigationPlan(goal, emptyList(), false, "الهدف أو التطبيق غير معتمد للتنقل.")
         }
         val current = local(snapshot).screen
+        if (current == "assistant") {
+            return UiNavigationPlan(
+                goal, emptyList(), goal == "المساعد",
+                if (goal == "المساعد") "الهدف ظاهر بالفعل." else "لا ينفذ المحرك تنقلاً عكسياً تلقائياً."
+            )
+        }
         val routeToGoal = when (current) {
             "home" -> listOf("أنا", "المحفظة", "المساعد")
             "profile" -> listOf("المحفظة", "المساعد")
             "wallet" -> listOf("المساعد")
-            "assistant" -> emptyList()
             else -> return UiNavigationPlan(goal, emptyList(), false, "الشاشة الحالية غير مؤكدة؛ لا يمكن بناء مسار آمن.")
-        }
-        val goalIndex = when (goal) {
-            "أنا" -> 0
-            "المحفظة" -> 1
-            else -> 2
         }
         val goalPosition = routeToGoal.indexOf(goal)
         if (goalPosition < 0) {

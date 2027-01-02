@@ -205,7 +205,11 @@ export const ownerFundWallet = onCall({ region: "europe-west3" }, async (request
 
   const walletRef = db.collection("wallets").doc(STORE_OWNER_ADMIN_UID);
   const ledgerRef = db.collection("walletTransactions").doc("owner_funding_" + operationId);
-  const result = await db.runTransaction(async (tx) => {
+  console.info("OWNER_WALLET_FUNDING_STARTED", {
+    operationId, ownerUid, amount, currency
+  });
+  try {
+    const result = await db.runTransaction(async (tx) => {
     const [walletSnap, ledgerSnap] = await Promise.all([tx.get(walletRef), tx.get(ledgerRef)]);
     if (ledgerSnap.exists) {
       const prior = ledgerSnap.data() || {};
@@ -251,8 +255,20 @@ export const ownerFundWallet = onCall({ region: "europe-west3" }, async (request
       createdBy: ownerUid
     });
     return { ok: true, duplicate: false, transactionId: ledgerRef.id };
-  });
-  return result;
+    });
+    console.info("OWNER_WALLET_FUNDING_COMMITTED", {
+      operationId, ownerUid, amount, currency,
+      transactionId: result.transactionId, duplicate: result.duplicate
+    });
+    return result;
+  } catch (error: any) {
+    console.error("OWNER_WALLET_FUNDING_FAILED", {
+      operationId, ownerUid, amount, currency,
+      code: String(error?.code || "unknown"),
+      message: String(error?.message || "Unknown owner wallet funding error").slice(0, 500)
+    });
+    throw error;
+  }
 });
 
 export const adminAddWalletBalance = onCall({ region: "europe-west3" }, async (request) => {

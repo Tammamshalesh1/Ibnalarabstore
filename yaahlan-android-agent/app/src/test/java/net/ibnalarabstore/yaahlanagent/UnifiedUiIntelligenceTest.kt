@@ -1,0 +1,137 @@
+package net.ibnalarabstore.yaahlanagent
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+class UnifiedUiIntelligenceTest {
+    private val yaahlanPackage = "com.immomo.biz.yaahlan"
+    private val arabicMainTabs = listOf("الألعاب", "الغرف", "الرسائل", "المنشورات", "انا")
+
+    private fun snapshot(
+        texts: List<String>,
+        fields: List<String> = emptyList(),
+        elements: List<AgentUiElement> = emptyList(),
+        packageName: String? = yaahlanPackage
+    ) = AgentUiSnapshot(packageName, texts, fields, null, false, elements)
+
+    private fun mainTabs(selected: String) = listOf(
+        "tab_game", "tab_room", "tab_msg", "tab_feed", "tab_profile"
+    ).map { tabId ->
+        AgentUiElement(
+            text = "",
+            description = "",
+            className = "android.widget.FrameLayout",
+            clickable = true,
+            enabled = true,
+            left = 0,
+            top = 0,
+            right = 100,
+            bottom = 100,
+            selected = tabId == selected,
+            resourceId = "$yaahlanPackage:id/$tabId"
+        )
+    }
+
+    @Test
+    fun selectedGameTabUsesResourceIdEvenWhenLabelsAreEmpty() {
+        val result = UnifiedUiIntelligence.local(
+            snapshot(texts = emptyList(), elements = mainTabs("tab_game"))
+        )
+        assertEquals("home", result.screen)
+    }
+
+    @Test
+    fun selectedRoomTabIsNotMistakenForHome() {
+        val result = UnifiedUiIntelligence.local(
+            snapshot(texts = arabicMainTabs, elements = mainTabs("tab_room"))
+        )
+        assertEquals("room_hub", result.screen)
+    }
+
+    @Test
+    fun selectedMessageTabIsRecognized() {
+        val result = UnifiedUiIntelligence.local(
+            snapshot(texts = arabicMainTabs, elements = mainTabs("tab_msg"))
+        )
+        assertEquals("chat_list", result.screen)
+    }
+
+    @Test
+    fun selectedFeedAndProfileTabsAreRecognized() {
+        val feed = UnifiedUiIntelligence.local(
+            snapshot(texts = arabicMainTabs, elements = mainTabs("tab_feed"))
+        )
+        val profile = UnifiedUiIntelligence.local(
+            snapshot(texts = arabicMainTabs, elements = mainTabs("tab_profile"))
+        )
+        assertEquals("feed", feed.screen)
+        assertEquals("profile", profile.screen)
+    }
+
+    @Test
+    fun arabicMessageListLabelsAreRecognized() {
+        val result = UnifiedUiIntelligence.local(snapshot(listOf("الرسائل", "الأصدقاء")))
+        assertEquals("chat_list", result.screen)
+    }
+
+    @Test
+    fun conversationRequiresMessageInputAndSendEvidence() {
+        val result = UnifiedUiIntelligence.local(
+            snapshot(texts = listOf("Sohbet", "Gönder"), fields = listOf(""))
+        )
+        assertEquals("chat_conversation", result.screen)
+    }
+
+    @Test
+    fun voiceRoomRequiresTwoIndependentSignals() {
+        val result = UnifiedUiIntelligence.local(
+            snapshot(texts = listOf("Oda", "Mikrofon", "Koltuk"))
+        )
+        assertEquals("voice_room", result.screen)
+    }
+
+    @Test
+    fun gameRoomRequiresReadyAndInviteEvidence() {
+        val result = UnifiedUiIntelligence.local(
+            snapshot(texts = listOf("Oyun", "Oda", "Hazır", "Davet"))
+        )
+        assertEquals("game_room", result.screen)
+    }
+
+    @Test
+    fun gameCenterAndFeedUseLocalizedLabels() {
+        val game = UnifiedUiIntelligence.local(snapshot(listOf("Oyun Merkezi")))
+        val feed = UnifiedUiIntelligence.local(snapshot(listOf("Anlar", "Tüm konular")))
+        assertEquals("game_center", game.screen)
+        assertEquals("feed", feed.screen)
+    }
+
+    @Test
+    fun giftAndDiamondScreensAreClassifiedWithoutExecutingActions() {
+        val gift = UnifiedUiIntelligence.local(snapshot(listOf("Hediye", "Elmaslar")))
+        val diamonds = UnifiedUiIntelligence.local(snapshot(listOf("Elmaslar", "Geçmiş")))
+        assertEquals("gift_panel", gift.screen)
+        assertEquals("diamond_activity", diamonds.screen)
+    }
+
+    @Test
+    fun taskAndSettingsScreensAreClassified() {
+        val tasks = UnifiedUiIntelligence.local(snapshot(listOf("Görevler", "Günlük")))
+        val settings = UnifiedUiIntelligence.local(snapshot(listOf("Ayarlar", "Hesap")))
+        assertEquals("task_center", tasks.screen)
+        assertEquals("settings", settings.screen)
+    }
+
+    @Test
+    fun anotherPackageCannotUseYaahlanChatScreenProfile() {
+        val result = UnifiedUiIntelligence.local(
+            snapshot(
+                texts = arabicMainTabs,
+                elements = mainTabs("tab_game"),
+                packageName = "com.example.other"
+            )
+        )
+        assertNotEquals("home", result.screen)
+    }
+}

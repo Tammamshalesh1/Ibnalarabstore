@@ -28,7 +28,7 @@ object GameObservationStore {
     private val lock = Any()
 
     // Synchronous persistence is intentional: the session must survive process death before sampling begins.
-    @Suppress("ApplySharedPref")
+    @android.annotation.SuppressLint("ApplySharedPref")
     fun startSession(
         context: Context,
         gameKey: String,
@@ -467,7 +467,7 @@ object GameObservationStore {
     }
 
     // Observation metadata is committed before the next sample can be accepted.
-    @Suppress("ApplySharedPref")
+    @android.annotation.SuppressLint("ApplySharedPref")
     private fun saveMetadata(context: Context, metadata: JSONObject) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_ACTIVE_SESSION, metadata.toString())

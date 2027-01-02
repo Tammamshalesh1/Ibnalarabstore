@@ -135,16 +135,34 @@ object UnifiedUiIntelligence {
             return UiNavigationPlan(goal, emptyList(), false, "الهدف أو التطبيق غير معتمد للتنقل.")
         }
         val current = local(snapshot).screen
-        val alreadyThere = when (goal) {
-            "أنا" -> current == "profile"
-            "المحفظة" -> current == "wallet"
-            else -> current == "assistant"
+        val routeToGoal = when (current) {
+            "home" -> listOf("أنا", "المحفظة", "المساعد")
+            "profile" -> listOf("المحفظة", "المساعد")
+            "wallet" -> listOf("المساعد")
+            "assistant" -> emptyList()
+            else -> return UiNavigationPlan(goal, emptyList(), false, "الشاشة الحالية غير مؤكدة؛ لا يمكن بناء مسار آمن.")
         }
-        if (alreadyThere) return UiNavigationPlan(goal, emptyList(), true, "الهدف ظاهر بالفعل.")
-        val steps = when (goal) {
-            "أنا" -> listOf(UiNavigationStep("أنا", "open_profile"))
-            "المحفظة" -> listOf(UiNavigationStep("أنا", "open_profile"), UiNavigationStep("المحفظة", "open_wallet"))
-            else -> listOf(UiNavigationStep("أنا", "open_profile"), UiNavigationStep("المحفظة", "open_wallet"), UiNavigationStep("المساعد", "open_assistant"))
+        val goalIndex = when (goal) {
+            "أنا" -> 0
+            "المحفظة" -> 1
+            else -> 2
+        }
+        val steps = routeToGoal.filter { label ->
+            when (label) {
+                "أنا" -> 0 >= goalIndex
+                "المحفظة" -> 1 >= goalIndex
+                else -> 2 >= goalIndex
+            }
+        }.map { label ->
+            val action = when (label) {
+                "أنا" -> "open_profile"
+                "المحفظة" -> "open_wallet"
+                else -> "open_assistant"
+            }
+            UiNavigationStep(label, action)
+        }
+        if (current == "assistant" || steps.isEmpty()) {
+            return UiNavigationPlan(goal, emptyList(), current == "assistant" && goal == "المساعد", "الهدف غير قابل للوصول من الحالة الحالية.")
         }
         return UiNavigationPlan(goal, steps, true, "خطة تنقل مقترحة؛ يجب التحقق من كل انتقال قبل الخطوة التالية.")
     }

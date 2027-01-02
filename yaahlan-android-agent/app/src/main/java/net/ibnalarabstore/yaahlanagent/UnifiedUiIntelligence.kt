@@ -25,20 +25,27 @@ object UnifiedUiIntelligence {
             options.any { YaahlanUiBridge.matchesLabel(candidate, it) }
         }
 
-        val profileTabVisible = has("أنا", "انا", "ملفي", "صفحتي")
+        // MainActivity in the installed APK defines five bottom tabs:
+        // tab_game, tab_room, tab_msg, tab_feed and tab_profile (indices 0..4).
+        // Labels are localized, so match only exact observed label variants.
+        val profileTabLabels = arrayOf("أنا", "انا", "ملفي", "صفحتي", "Profile")
+        val profileTabVisible = has(*profileTabLabels)
         val profileTabClickable = snapshot.elements.any { element ->
             element.clickable && element.enabled &&
                 (listOf(element.text, element.description).any { candidate ->
-                    listOf("أنا", "انا", "ملفي", "صفحتي").any {
+                    profileTabLabels.any {
                         candidate.isNotBlank() && YaahlanUiBridge.matchesLabel(candidate, it)
                     }
                 })
         }
-        val secondaryTabCount = listOf(
-            arrayOf("الألعاب", "الالعاب", "ألعاب", "العاب"),
-            arrayOf("المجموعات", "مجموعة", "المجموعات"),
-            arrayOf("الدردشات", "دردشات", "المحادثات")
-        ).count { candidates -> has(*candidates) }
+        val tabGroups = listOf(
+            arrayOf("Game", "الألعاب", "الالعاب", "ألعاب", "العاب"),
+            arrayOf("Room", "الغرف", "الغرفة"),
+            arrayOf("Msg", "الرسائل", "رسائل", "الدردشات", "دردشات", "المحادثات"),
+            arrayOf("Feed", "الخلاصة", "المنشورات"),
+            profileTabLabels
+        )
+        val visibleTabCount = tabGroups.count { candidates -> has(*candidates) }
 
         if (has("معرف التحويل", "معرّف التحويل") && has("عدد الماسات", "الماس") &&
             has("تحويل") && has("رصيد حساب التاجر", "رصيد التاجر")
@@ -52,24 +59,6 @@ object UnifiedUiIntelligence {
 
         if (has("إعلان", "اعلان") && has("تخطي", "إغلاق الإعلان", "اغلاق الاعلان")) {
             return UiUnderstandingResult("advertisement", .96, "إعلان مع خيار تخطٍ ظاهر.")
-        }
-
-        // The home tab bar can expose only some labels through accessibility.
-        // Require Yaahlan's package plus multiple independent tab signals; only
-        // offer a tap when the profile tab itself is visibly clickable.
-        if (snapshot.packageName == YAAHLAN_PACKAGE && profileTabVisible && secondaryTabCount >= 1) {
-            return UiUnderstandingResult(
-                "home",
-                if (profileTabClickable) .97 else .91,
-                "تم التعرف على شريط التنقل من تبويب الملف الشخصي مع تبويب رئيسي آخر."
-            )
-        }
-        if (snapshot.packageName == YAAHLAN_PACKAGE && secondaryTabCount >= 3) {
-            return UiUnderstandingResult(
-                "home", .88,
-                "ظهرت ثلاثة مؤشرات مستقلة من تبويبات الصفحة الرئيسية؛ لم يظهر هدف الملف الشخصي القابل للنقر.",
-                "none"
-            )
         }
 
         if (has("المساعد", "مساعد") &&
@@ -88,8 +77,82 @@ object UnifiedUiIntelligence {
             return UiUnderstandingResult("profile", .90, "مؤشرات الملف الشخصي ظاهرة.")
         }
 
+        if (has("Chat", "Messages", "المحادثة", "المحادثة الخاصة") &&
+            has("Send", "إرسال") && snapshot.fields.isNotEmpty()
+        ) {
+            return UiUnderstandingResult("chat_conversation", .90, "واجهة محادثة مع حقل إدخال؛ لا تُرسل رسائل تلقائياً.")
+        }
+
+        if (has("Msg", "Messages", "الدردشات", "المحادثات") &&
+            has("Friends", "الأصدقاء", "Unread", "غير مقروءة", "All", "الكل")
+        ) {
+            return UiUnderstandingResult("chat_list", .89, "واجهة قائمة الرسائل أو المحادثات.")
+        }
+
+        if (has("Room", "الغرفة", "الغرف") &&
+            has("Mic", "الميكروفون", "المقعد", "Seat", "Music", "الموسيقى")
+        ) {
+            return UiUnderstandingResult("voice_room", .91, "واجهة غرفة صوتية أو مقاعد؛ لا تُفعّل الميكروفون ولا تنضم تلقائياً.")
+        }
+
+        if (has("Game Center", "مركز الألعاب", "All Games", "كل الألعاب") ||
+            (has("Game", "الألعاب", "الالعاب") && has("Play", "العب", "اللعب", "Games"))
+        ) {
+            return UiUnderstandingResult("game_center", .88, "واجهة مركز الألعاب؛ لا يبدأ العقل لعبة أو ينفق رصيداً.")
+        }
+
+        if (has("Game", "الألعاب", "الالعاب") &&
+            has("Room", "الغرفة", "الغرف") &&
+            has("Ready", "جاهز", "Invite", "دعوة")
+        ) {
+            return UiUnderstandingResult("game_room", .88, "واجهة غرفة لعبة أو دعوة؛ لا يقبل الدعوات ولا يبدأ اللعب تلقائياً.")
+        }
+
+        if (has("Feed", "الخلاصة", "المنشورات") &&
+            has("Topic", "المواضيع", "موضوع", "Comments", "التعليقات")
+        ) {
+            return UiUnderstandingResult("feed", .86, "واجهة الخلاصة أو المنشورات.")
+        }
+
+        if (has("Gift", "الهدايا", "هدية") &&
+            has("Diamonds", "الماسات", "Send Gift", "إرسال هدية")
+        ) {
+            return UiUnderstandingResult("gift_panel", .90, "واجهة هدايا؛ لا تُرسل هدية ولا تنفق الماسات.")
+        }
+
+        if (has("Diamonds", "الماسات", "تفاصيل الماسات") &&
+            has("Balance", "الرصيد", "Recharge", "شحن", "History", "السجل", "التفاصيل")
+        ) {
+            return UiUnderstandingResult("diamond_activity", .89, "واجهة رصيد أو تفاصيل الماسات؛ لا تُنفذ عمليات مالية.")
+        }
+
+        if (has("Tasks", "المهام", "مهمة") &&
+            has("Daily", "يومي", "Reward", "مكافأة", "استلام")
+        ) {
+            return UiUnderstandingResult("task_center", .88, "واجهة المهام والمكافآت؛ لا يستلم العقل مكافآت نيابةً عن المستخدم.")
+        }
+
+        if (has("Settings", "الإعدادات") &&
+            has("Account", "الحساب", "Privacy", "الخصوصية", "Notifications", "الإشعارات")
+        ) {
+            return UiUnderstandingResult("settings", .87, "واجهة إعدادات الحساب.")
+        }
+
         if (has("موافق", "إلغاء", "اغلاق", "إغلاق") && snapshot.elements.any { it.clickable }) {
             return UiUnderstandingResult("popup", .72, "نافذة منبثقة محتملة؛ لا يتم إغلاقها تلقائياً.")
+        }
+
+        // The tab bar is present on many sub-pages too. Classify home only as a
+        // final fallback after all known sub-pages, and require most tab labels.
+        if (snapshot.fields.isEmpty() && profileTabVisible && visibleTabCount >= 4) {
+            return UiUnderstandingResult(
+                "home",
+                if (profileTabClickable) .97 else .91,
+                "تم التعرف على تبويبات Game / Room / Msg / Feed / Profile في الصفحة الرئيسية."
+            )
+        }
+        if (snapshot.fields.isEmpty() && visibleTabCount >= 4) {
+            return UiUnderstandingResult("home", .88, "ظهرت أربعة تبويبات رئيسية من شريط التنقل.")
         }
 
         return UiUnderstandingResult("unknown", 0.0, "لم تكفِ الأدلة المحلية لتحديد الشاشة.")

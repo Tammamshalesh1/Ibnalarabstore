@@ -264,9 +264,10 @@
     "6269",
     "6271",
     "5502",
-    "6278"
+    "6278",
+    "5606"
   ],
-  "updatedAt": "2027-01-02T00:17:19.876Z",
+  "updatedAt": "2027-01-02T00:17:26.831Z",
   "products": [
     {
       "id": "5421",
@@ -13489,38 +13490,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.0024715147587600003,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5606",
-      "providerProductId": "5606",
-      "name": "AsiaCell Blance",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "0.0481534064",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "838",
-      "params": [
-        "يرجى ادخال رقم الهاتف بدون نداء"
-      ],
-      "qtyValues": [
-        "2000",
-        "3000",
-        "4000",
-        "5000",
-        "6000",
-        "8000",
-        "10000",
-        "12000",
-        "15000",
-        "30000",
-        "50000"
-      ],
-      "customerPrice": 0.0481534064,
       "profitPercent": 0,
       "pricePending": false
     },

@@ -124,6 +124,31 @@ class UnifiedUiIntelligenceTest {
     }
 
     @Test
+    fun mainTabPlannerCreatesOnlyOneAllowlistedStep() {
+        val current = snapshot(texts = emptyList(), elements = mainTabs("tab_game"))
+        val plan = UnifiedUiIntelligence.planMainTabNavigation(current, "Mesajlar")
+        assertEquals(true, plan.allowed)
+        assertEquals(1, plan.steps.size)
+        assertEquals("select_main_tab:tab_msg", plan.steps.single().action)
+    }
+
+    @Test
+    fun mainTabPlannerReturnsNoStepWhenTargetAlreadySelected() {
+        val current = snapshot(texts = emptyList(), elements = mainTabs("tab_game"))
+        val plan = UnifiedUiIntelligence.planMainTabNavigation(current, "Oyun")
+        assertEquals(true, plan.allowed)
+        assertEquals(0, plan.steps.size)
+    }
+
+    @Test
+    fun mainTabPlannerBlocksSensitiveGiftAndTransferScreens() {
+        val gift = snapshot(texts = listOf("Hediye", "Elmaslar"), elements = mainTabs("tab_game"))
+        val transfer = AgentUiSnapshot(yaahlanPackage, emptyList(), emptyList(), null, true, mainTabs("tab_game"))
+        assertEquals(false, UnifiedUiIntelligence.planMainTabNavigation(gift, "Mesajlar").allowed)
+        assertEquals(false, UnifiedUiIntelligence.planMainTabNavigation(transfer, "Mesajlar").allowed)
+    }
+
+    @Test
     fun anotherPackageCannotUseYaahlanChatScreenProfile() {
         val result = UnifiedUiIntelligence.local(
             snapshot(

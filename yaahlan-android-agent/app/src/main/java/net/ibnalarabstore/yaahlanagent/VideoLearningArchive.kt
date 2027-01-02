@@ -25,7 +25,13 @@ object VideoLearningArchive {
     private const val KEY_RECORDS = "records"
     private val lock = Any()
     private val processing = AtomicBoolean(false)
-    private val safeActionLabels = setOf("أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل", "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي")
+    private val safeActionLabels = setOf(
+        "أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
+        "الحصول على الاسم المستعار", "تأكيد", "رجوع", "إلغاء", "موافق", "التالي",
+        "الألعاب", "الغرف", "الرسائل", "المنشورات", "انا",
+        "Game", "Room", "Msg", "Feed", "Profile", "Oyun", "Oda", "Mesajlar", "Anlar", "Profil",
+        "tab_game", "tab_room", "tab_msg", "tab_feed", "tab_profile"
+    )
 
     fun beginRecordingSession(context: Context): String {
         val id = UUID.randomUUID().toString()
@@ -39,7 +45,11 @@ object VideoLearningArchive {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = prefs.getString("active_session", null) ?: return
         val source = try { event.source } catch (_: Exception) { null }
-        val rawLabel = ((event.text?.joinToString(" ") ?: "").ifBlank { source?.text?.toString() ?: source?.contentDescription?.toString().orEmpty() })
+        val eventLabel = event.text?.joinToString(" ")?.takeIf { it.isNotBlank() }
+        val nodeLabel = source?.text?.toString()?.takeIf { it.isNotBlank() }
+            ?: source?.contentDescription?.toString()?.takeIf { it.isNotBlank() }
+        val resourceLabel = source?.viewIdResourceName?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+        val rawLabel = (eventLabel ?: nodeLabel ?: resourceLabel.orEmpty())
             .trim().replace(Regex("\\s+"), " ")
         val label = if (rawLabel == "\u0645\u062D\u0641\u0638\u062A\u064A") "المحفظة" else rawLabel
         if (label !in safeActionLabels) { try { source?.recycle() } catch (_: Exception) { }; return }

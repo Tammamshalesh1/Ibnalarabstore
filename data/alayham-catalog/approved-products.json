@@ -258,9 +258,10 @@
     "6044",
     "1267",
     "6263",
-    "4567"
+    "4567",
+    "5415"
   ],
-  "updatedAt": "2027-01-02T00:11:47.172Z",
+  "updatedAt": "2027-01-02T00:13:49.529Z",
   "products": [
     {
       "id": "5421",
@@ -10017,29 +10018,6 @@
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "برامج الدردشة"
-    },
-    {
-      "id": "5415",
-      "providerProductId": "5415",
-      "name": "null",
-      "nameAr": "",
-      "category": "فري فاير العالمية",
-      "imageUrl": "",
-      "supplierPrice": "293.51689991999996",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "830",
-      "params": [
-        "ايدي اللاعب"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 293.51689991999996,
-      "profitPercent": 0,
-      "pricePending": false
     },
     {
       "id": "3338",

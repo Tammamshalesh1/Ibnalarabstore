@@ -307,7 +307,12 @@ object PhoneOrderExecutionCoordinator {
         val initialUnderstanding = UnifiedUiIntelligence.local(snapshot)
         val initialScreen = initialUnderstanding.screen
         onProgress("فهم الشاشة الأولية: $initialScreen؛ الثقة ${(initialUnderstanding.confidence * 100).toInt()}%؛ عناصر النص ${snapshot.texts.size}.")
-        val navigationPlan = UnifiedUiIntelligence.planNavigation("المساعد", snapshot)
+        val intelligenceContext = YaahlanAccessibilityService.activeInstance?.applicationContext
+            ?: run {
+                onProgress("تعذر الوصول إلى ذاكرة المحرك المحلي؛ أوقفت التنقل.")
+                return null
+            }
+        val navigationPlan = UnifiedUiIntelligence.planNavigation(intelligenceContext, "المساعد", snapshot)
         if (!navigationPlan.allowed) {
             onProgress("تعذر بناء مسار تنقل موثوق: ${navigationPlan.reason}")
             return null
@@ -318,7 +323,11 @@ object PhoneOrderExecutionCoordinator {
         for (step in navigationPlan.steps) {
             val label = step.targetLabel
             onProgress("بدأت مرحلة التبويب «$label»: أبحث عن العنصر.")
-            var visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
+            var visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) } ||
+                snapshot.elements.any { element ->
+                    YaahlanUiBridge.matchesLabel(element.text, label) ||
+                        YaahlanUiBridge.matchesLabel(element.description, label)
+                }
             if (visible) onProgress("وجدت نص التبويب «$label» في شجرة إمكانية الوصول.")
             if (!visible) {
                 val deadline = SystemClock.elapsedRealtime() + 6000L
@@ -329,7 +338,11 @@ object PhoneOrderExecutionCoordinator {
                         onProgress("سبب التوقف أثناء البحث عن «$label»: انتقلت الواجهة إلى تطبيق آخر.")
                         return null
                     }
-                    visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) }
+                    visible = snapshot.texts.any { YaahlanUiBridge.matchesLabel(it, label) } ||
+                        snapshot.elements.any { element ->
+                            YaahlanUiBridge.matchesLabel(element.text, label) ||
+                                YaahlanUiBridge.matchesLabel(element.description, label)
+                        }
                 }
             }
             val clicked = visible && onMain { YaahlanUiBridge.clickLabel(it, label) }

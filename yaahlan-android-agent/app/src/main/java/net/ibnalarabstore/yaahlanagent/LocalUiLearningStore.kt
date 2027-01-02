@@ -146,6 +146,23 @@ object LocalUiLearningStore {
         return findConfidentMatch(prefs, markers)?.category
     }
 
+    /**
+     * Stores only aggregate outcomes for allowlisted navigation steps.
+     * No free-form UI text, customer data, identifiers, or screenshots are retained.
+     */
+    @Synchronized
+    fun recordNavigationOutcome(context: Context, stepLabel: String, succeeded: Boolean) {
+        val safeStep = stepLabel.trim()
+        if (safeStep !in navigationOnlyLabels) return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val key = "navigation_outcome_" + signature(listOf(safeStep))
+        val record = readRecord(prefs.getString(key, null))
+        val countKey = if (succeeded) "successCount" else "failureCount"
+        record.put(countKey, record.optInt(countKey, 0) + 1)
+        record.put("lastOutcomeAt", System.currentTimeMillis())
+        prefs.edit().putString(key, record.toString()).apply()
+    }
+
     @Synchronized
     fun currentSummary(context: Context): String {
         val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt

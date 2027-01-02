@@ -262,9 +262,10 @@
     "5415",
     "5267",
     "6269",
-    "6271"
+    "6271",
+    "5502"
   ],
-  "updatedAt": "2027-01-02T00:17:00.387Z",
+  "updatedAt": "2027-01-02T00:17:06.936Z",
   "products": [
     {
       "id": "5421",
@@ -13011,31 +13012,6 @@
         "max": "1000000"
       },
       "customerPrice": 0.001002687199128,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5502",
-      "providerProductId": "5502",
-      "name": "R cell balance",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "14.468481163636367",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "838",
-      "params": [
-        "ادخل رقم الشريحة"
-      ],
-      "qtyValues": [
-        "11",
-        "16",
-        "36",
-        "66"
-      ],
-      "customerPrice": 14.468481163636367,
       "profitPercent": 0,
       "pricePending": false
     },

@@ -257,9 +257,10 @@
     "6386",
     "6044",
     "1267",
-    "6263"
+    "6263",
+    "4567"
   ],
-  "updatedAt": "2027-01-02T00:11:30.530Z",
+  "updatedAt": "2027-01-02T00:11:35.910Z",
   "products": [
     {
       "id": "5421",
@@ -10283,30 +10284,6 @@
         "max": "50000"
       },
       "customerPrice": 0.4876019999999999,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "رصيد سوري"
-    },
-    {
-      "id": "4567",
-      "providerProductId": "4567",
-      "name": "ALFA4.50",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "290.93586000000005",
-      "currency": "TRY",
-      "available": true,
-      "productType": "package",
-      "parentId": "4",
-      "params": [
-        "دخل رقم الهاتف بدون رمز"
-      ],
-      "qtyValues": {
-        "min": 1,
-        "max": "1"
-      },
-      "customerPrice": 290.93586000000005,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "رصيد سوري"

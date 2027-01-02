@@ -32,11 +32,12 @@ object UnifiedUiIntelligence {
         val profileTabVisible = has(*profileTabLabels)
         val profileTabClickable = snapshot.elements.any { element ->
             element.clickable && element.enabled &&
-                (listOf(element.text, element.description).any { candidate ->
-                    profileTabLabels.any {
-                        candidate.isNotBlank() && YaahlanUiBridge.matchesLabel(candidate, it)
-                    }
-                })
+                (element.resourceId.substringAfterLast('/').equals("tab_profile", ignoreCase = true) ||
+                    listOf(element.text, element.description).any { candidate ->
+                        profileTabLabels.any {
+                            candidate.isNotBlank() && YaahlanUiBridge.matchesLabel(candidate, it)
+                        }
+                    })
         }
         val tabGroups = listOf(
             arrayOf("Game", "Games", "Oyun", "الألعاب", "الالعاب", "ألعاب", "العاب"),
@@ -98,13 +99,13 @@ object UnifiedUiIntelligence {
             return UiUnderstandingResult("profile", .90, "مؤشرات الملف الشخصي ظاهرة.")
         }
 
-        if (has("Chat", "Messages", "Message", "Sohbet", "Mesaj", "المحادثة", "المحادثة الخاصة") &&
+        if (has("Chat", "Messages", "Message", "Sohbet", "Mesaj", "رسالة", "المحادثة", "المحادثة الخاصة") &&
             has("Send", "Gönder", "Mesaj gönder", "إرسال") && snapshot.fields.isNotEmpty()
         ) {
             return UiUnderstandingResult("chat_conversation", .90, "واجهة محادثة مع حقل إدخال؛ لا تُرسل رسائل تلقائياً.")
         }
 
-        if (has("Msg", "Messages", "Message", "Chat", "Mesajlar", "Sohbet", "الدردشات", "المحادثات") &&
+        if (has("Msg", "Messages", "Message", "Chat", "Mesajlar", "Sohbet", "الرسائل", "رسائل", "الدردشات", "المحادثات") &&
             has("Friends", "Arkadaşlar", "الأصدقاء", "Unread", "Okunmamış", "غير مقروءة", "All", "Tümü", "Chat History", "الكل")
         ) {
             return UiUnderstandingResult("chat_list", .89, "واجهة قائمة الرسائل أو المحادثات.")
@@ -171,7 +172,9 @@ object UnifiedUiIntelligence {
 
         // The tab bar is present on sub-pages too. Use the selected state from the
         // actual MainTab view instead of treating tab visibility as proof of home.
-        if (snapshot.fields.isEmpty() && visibleTabCount >= 4 && selectedTabIndex >= 0) {
+        if (snapshot.fields.isEmpty() && selectedTabIndex >= 0 &&
+            (selectedTabIndexByResource != null || visibleTabCount >= 4)
+        ) {
             return when (selectedTabIndex) {
                 0 -> UiUnderstandingResult(
                     "home",

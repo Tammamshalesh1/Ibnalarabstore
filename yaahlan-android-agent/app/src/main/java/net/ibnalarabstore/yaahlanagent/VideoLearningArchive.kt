@@ -272,7 +272,7 @@ object VideoLearningArchive {
                         val actions = item.optJSONArray("recordedActions") ?: JSONArray()
                         val actionLabels = (0 until actions.length())
                             .mapNotNull { actions.optJSONObject(it)?.optString("label")?.takeIf(String::isNotBlank) }
-                        if (actionLabels.isNotEmpty() && UnifiedUiIntelligence.observe(context, actionLabels, allowRapidUpdates = true, fromVideo = true)) {
+                        if (actionLabels.isNotEmpty() && UnifiedUiIntelligence.observeActionSequence(context, actionLabels)) {
                             learned++
                         }
                         require(sampled > 0) { "لم يمكن استخراج أي إطار من الفيديو" }

@@ -164,6 +164,15 @@ object LocalUiLearningStore {
     }
 
     @Synchronized
+    fun navigationOutcomeStats(context: Context, stepLabel: String): Pair<Int, Int> {
+        val safeStep = stepLabel.trim()
+        if (safeStep !in navigationOnlyLabels) return 0 to 0
+        val key = "navigation_outcome_" + signature(listOf(safeStep))
+        val record = readRecord(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null))
+        return record.optInt("successCount", 0) to record.optInt("failureCount", 0)
+    }
+
+    @Synchronized
     fun currentSummary(context: Context): String {
         val age = SystemClock.elapsedRealtime() - YaahlanAccessibilityService.latestSnapshotAt
         val markers = sanitize(YaahlanAccessibilityService.latestSafeUiMarkers)

@@ -253,9 +253,10 @@
     "4564",
     "5613",
     "1234",
-    "5591"
+    "5591",
+    "6386"
   ],
-  "updatedAt": "2027-01-02T00:11:06.029Z",
+  "updatedAt": "2027-01-02T00:11:11.282Z",
   "products": [
     {
       "id": "5421",
@@ -10240,32 +10241,6 @@
         "50000"
       ],
       "customerPrice": 0.04755631391268,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "رصيد سوري"
-    },
-    {
-      "id": "6386",
-      "providerProductId": "6386",
-      "name": "R cell balance",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "11.082269675847272",
-      "currency": "TRY",
-      "available": true,
-      "productType": "specificPackage",
-      "parentId": "1134",
-      "params": [
-        "ادخل رقم الشريحة"
-      ],
-      "qtyValues": [
-        "11",
-        "16",
-        "36",
-        "66"
-      ],
-      "customerPrice": 11.082269675847272,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "رصيد سوري"

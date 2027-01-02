@@ -28,7 +28,7 @@ object UnifiedUiIntelligence {
         // MainActivity in the installed APK defines five bottom tabs:
         // tab_game, tab_room, tab_msg, tab_feed and tab_profile (indices 0..4).
         // Labels are localized, so match only exact observed label variants.
-        val profileTabLabels = arrayOf("أنا", "انا", "ملفي", "صفحتي", "Profile", "My Profile", "Me")
+        val profileTabLabels = arrayOf("أنا", "انا", "ملفي", "صفحتي", "Profile", "My Profile", "Me", "Profil")
         val profileTabVisible = has(*profileTabLabels)
         val profileTabClickable = snapshot.elements.any { element ->
             element.clickable && element.enabled &&
@@ -39,10 +39,10 @@ object UnifiedUiIntelligence {
                 })
         }
         val tabGroups = listOf(
-            arrayOf("Game", "Games", "الألعاب", "الالعاب", "ألعاب", "العاب"),
-            arrayOf("Room", "Rooms", "الغرف", "الغرفة"),
-            arrayOf("Msg", "Messages", "Message", "Chat", "الرسائل", "رسائل", "الدردشات", "دردشات", "المحادثات"),
-            arrayOf("Feed", "الخلاصة", "المنشورات"),
+            arrayOf("Game", "Games", "Oyun", "الألعاب", "الالعاب", "ألعاب", "العاب"),
+            arrayOf("Room", "Rooms", "Oda", "Odam", "الغرف", "الغرفة"),
+            arrayOf("Msg", "Messages", "Message", "Chat", "Mesajlar", "الرسائل", "رسائل", "الدردشات", "دردشات", "المحادثات"),
+            arrayOf("Feed", "Anlar", "Moment", "Moments", "الخلاصة", "المنشورات"),
             profileTabLabels
         )
         val visibleTabCount = tabGroups.count { candidates -> has(*candidates) }
@@ -72,85 +72,85 @@ object UnifiedUiIntelligence {
             return UiUnderstandingResult("advertisement", .96, "إعلان مع خيار تخطٍ ظاهر.")
         }
 
-        if (has("المساعد", "مساعد") &&
-            (has("المحادثة", "الدعم", "المساعدة", "إرسال") || has("$"))
+        if (has("المساعد", "مساعد", "Assistant", "Asistan") &&
+            (has("المحادثة", "الدعم", "المساعدة", "إرسال", "Support", "Destek", "Help", "Yardım") || has("$"))
         ) {
             return UiUnderstandingResult("assistant", .90, "مؤشرات صفحة المساعد ظاهرة.")
         }
 
-        if (has("\u0645\u062D\u0641\u0638\u062A\u064A", "المحفظة") &&
-            has("الرصيد", "شحن", "سجل المعاملات", "المعاملات", "المساعد")
+        if (has("\u0645\u062D\u0641\u0638\u062A\u064A", "المحفظة", "My wallet", "Wallet", "Bakiye") &&
+            has("الرصيد", "Balance", "Bakiye", "Elmaslar", "Diamonds", "Recharge", "Yükleme", "شحن", "سجل المعاملات", "المعاملات", "المساعد")
         ) {
             return UiUnderstandingResult("wallet", .93, "مؤشرات صفحة المحفظة ظاهرة.")
         }
 
-        if (has("الملف الشخصي", "تعديل الملف", "الإعدادات الشخصية", "My Profile", "Edit Profile")) {
+        if (has("الملف الشخصي", "تعديل الملف", "الإعدادات الشخصية", "My Profile", "Edit Profile", "Profili düzenle", "Profilini görüntüle")) {
             return UiUnderstandingResult("profile", .90, "مؤشرات الملف الشخصي ظاهرة.")
         }
 
-        if (has("Chat", "Messages", "Message", "المحادثة", "المحادثة الخاصة") &&
-            has("Send", "إرسال") && snapshot.fields.isNotEmpty()
+        if (has("Chat", "Messages", "Message", "Sohbet", "Mesaj", "المحادثة", "المحادثة الخاصة") &&
+            has("Send", "Gönder", "Mesaj gönder", "إرسال") && snapshot.fields.isNotEmpty()
         ) {
             return UiUnderstandingResult("chat_conversation", .90, "واجهة محادثة مع حقل إدخال؛ لا تُرسل رسائل تلقائياً.")
         }
 
-        if (has("Msg", "Messages", "Message", "Chat", "الدردشات", "المحادثات") &&
-            has("Friends", "الأصدقاء", "Unread", "غير مقروءة", "All", "الكل")
+        if (has("Msg", "Messages", "Message", "Chat", "Mesajlar", "Sohbet", "الدردشات", "المحادثات") &&
+            has("Friends", "Arkadaşlar", "الأصدقاء", "Unread", "Okunmamış", "غير مقروءة", "All", "Tümü", "Chat History", "الكل")
         ) {
             return UiUnderstandingResult("chat_list", .89, "واجهة قائمة الرسائل أو المحادثات.")
         }
 
         val voiceSignals = listOf(
-            arrayOf("Mic", "الميكروفون"),
-            arrayOf("Seat", "المقعد", "المقاعد"),
-            arrayOf("Music", "الموسيقى"),
-            arrayOf("Members", "الأعضاء")
+            arrayOf("Mic", "Mikrofon", "Mikrofonu aç", "Mikrofonda", "الميكروفون"),
+            arrayOf("Seat", "Koltuk", "المقعد", "المقاعد"),
+            arrayOf("Music", "Müzik", "الموسيقى"),
+            arrayOf("Members", "Üyeler", "الأعضاء")
         ).count { signals -> has(*signals) }
-        if (has("Room", "Rooms", "الغرفة", "الغرف") && voiceSignals >= 2) {
+        if (has("Room", "Rooms", "Oda", "Odam", "Voice Room", "Sesli oda", "الغرفة", "الغرف") && voiceSignals >= 2) {
             return UiUnderstandingResult("voice_room", .91, "واجهة غرفة صوتية مدعومة بمؤشرين مستقلين؛ لا يُفعّل الميكروفون ولا يتم الانضمام تلقائياً.")
         }
 
         if (snapshot.fields.isEmpty() &&
-            has("Game", "الألعاب", "الالعاب") &&
-            has("Room", "الغرفة", "الغرف") &&
-            has("Ready", "جاهز") && has("Invite", "دعوة")
+            has("Game", "Oyun", "الألعاب", "الالعاب") &&
+            has("Room", "Oda", "الغرفة", "الغرف") &&
+            has("Ready", "Hazır", "جاهز") && has("Invite", "Davet", "Oyun daveti", "دعوة")
         ) {
             return UiUnderstandingResult("game_room", .90, "واجهة غرفة لعبة مع مؤشرات الجاهزية والدعوة؛ لا يقبل العقل الدعوات ولا يبدأ اللعب تلقائياً.")
         }
 
-        if (has("Game Center", "مركز الألعاب", "All Games", "كل الألعاب") ||
-            (has("Game", "الألعاب", "الالعاب") &&
-                has("Play", "العب", "اللعب") && has("All", "الكل"))
+        if (has("Games Center", "Game Center", "All Games", "All games", "Oyun Merkezi", "Tüm oyunlar", "مركز الألعاب", "كل الألعاب") ||
+            (has("Game", "Oyun", "الألعاب", "الالعاب") &&
+                has("Play", "Oyna", "Oyuna katıl", "العب", "اللعب") && has("All", "Tümü", "الكل"))
         ) {
             return UiUnderstandingResult("game_center", .88, "واجهة مركز الألعاب؛ لا يبدأ العقل لعبة أو ينفق رصيداً.")
         }
 
-        if (has("Feed", "الخلاصة", "المنشورات") &&
-            has("Topic", "المواضيع", "موضوع", "Comments", "التعليقات")
+        if (has("Feed", "Anlar", "Moment", "Moments", "الخلاصة", "المنشورات") &&
+            has("Topic", "Topics", "All topics", "Konular", "Tüm konular", "المواضيع", "موضوع", "Comments", "التعليقات")
         ) {
             return UiUnderstandingResult("feed", .86, "واجهة الخلاصة أو المنشورات.")
         }
 
-        if (has("Gift", "الهدايا", "هدية") &&
-            has("Diamonds", "الماسات", "Send Gift", "إرسال هدية")
+        if (has("Gift", "Gifts", "Hediye", "Hediyeler", "الهدايا", "هدية") &&
+            has("Diamonds", "Elmas", "Elmaslar", "Gift Price", "Hediye Fiyatı", "Send Gift", "Hediye Gönder", "الماسات", "إرسال هدية")
         ) {
             return UiUnderstandingResult("gift_panel", .90, "واجهة هدايا؛ لا تُرسل هدية ولا تنفق الماسات.")
         }
 
-        if (has("Diamonds", "الماسات", "تفاصيل الماسات") &&
-            has("Balance", "الرصيد", "Recharge", "شحن", "History", "السجل", "التفاصيل")
+        if (has("Diamonds", "Elmas", "Elmaslar", "الماسات", "تفاصيل الماسات") &&
+            has("Balance", "Bakiye", "Recharge", "Yükleme", "History", "Geçmiş", "Details", "Detaylar", "الرصيد", "شحن", "السجل", "التفاصيل")
         ) {
             return UiUnderstandingResult("diamond_activity", .89, "واجهة رصيد أو تفاصيل الماسات؛ لا تُنفذ عمليات مالية.")
         }
 
-        if (has("Tasks", "المهام", "مهمة") &&
-            has("Daily", "يومي", "Reward", "مكافأة", "استلام")
+        if (has("Tasks", "Exclusive Tasks", "Görev", "Görevler", "المهام", "مهمة") &&
+            has("Daily", "Günlük", "Reward", "Rewards", "Ödül", "Ödüller", "يومي", "مكافأة", "استلام")
         ) {
             return UiUnderstandingResult("task_center", .88, "واجهة المهام والمكافآت؛ لا يستلم العقل مكافآت نيابةً عن المستخدم.")
         }
 
-        if (has("Settings", "الإعدادات") &&
-            has("Account", "الحساب", "Privacy", "الخصوصية", "Notifications", "الإشعارات")
+        if (has("Settings", "Ayarlar", "الإعدادات") &&
+            has("Account", "Hesap", "الحساب", "Privacy", "Gizlilik", "الخصوصية", "Notifications", "Bildirimler", "الإشعارات")
         ) {
             return UiUnderstandingResult("settings", .87, "واجهة إعدادات الحساب.")
         }
@@ -166,7 +166,7 @@ object UnifiedUiIntelligence {
                 0 -> UiUnderstandingResult(
                     "home",
                     if (profileTabClickable) .98 else .95,
-                    "تبويب Game محدد فعلياً في شريط Yaahlan Chat الرئيسي."
+                    "تبويب Game/Oyun محدد فعلياً في شريط Yaahlan Chat الرئيسي."
                 )
                 1 -> UiUnderstandingResult("room_hub", .88, "تبويب Room محدد فعلياً.")
                 2 -> UiUnderstandingResult("chat_list", .88, "تبويب Msg محدد فعلياً.")

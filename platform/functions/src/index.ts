@@ -190,7 +190,7 @@ export const adminSetWalletSettings = onCall({ region: "europe-west3" }, async (
   return { ok: true };
 });
 
-export const ownerFundWallet = onCall({ region: "europe-west3" }, async (request) => {
+export const ownerFundWallet = onCall({ region: "europe-west3", invoker: "public" }, async (request) => {
   const ownerUid = request.auth?.uid || "";
   await requireAdmin(ownerUid);
   const operationId = String(request.data?.operationId || "");

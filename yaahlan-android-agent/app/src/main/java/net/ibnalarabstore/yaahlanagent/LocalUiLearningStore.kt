@@ -16,7 +16,8 @@ object LocalUiLearningStore {
         "أنا", "المحفظة", "المساعد",
         "Game", "Games", "Room", "Rooms", "Msg", "Messages", "Message", "Chat", "Feed", "Profile", "My Profile", "Me",
         "الألعاب", "الغرف", "الرسائل", "المنشورات", "الخلاصة", "الملف الشخصي",
-        "Oyun", "Oda", "Mesajlar", "Anlar", "Profil"
+        "Oyun", "Oda", "Mesajlar", "Anlar", "Profil",
+        "tab:tab_game", "tab:tab_room", "tab:tab_msg", "tab:tab_feed", "tab:tab_profile"
     )
 
     private val safeLabels = setOf(
@@ -33,7 +34,8 @@ object LocalUiLearningStore {
         "Notifications", "Search", "Tasks", "Daily", "Reward", "Diamonds",
         "الأصدقاء", "غير مقروءة", "الكل", "انا", "رسالة", "إرسال", "الدردشات", "دردشات", "المحادثات",
         "المقاعد", "الموسيقى", "الأعضاء", "جاهز", "دعوة", "الهدايا", "تفاصيل الماسات", "سجل المعاملات",
-        "الرصيد", "شحن", "مركز الألعاب", "كل الألعاب",
+        "الرصيد", "شحن", "tab_game", "tab_room", "tab_msg", "tab_feed", "tab_profile",
+        "مركز الألعاب", "كل الألعاب",
         "Oyun", "Oda", "Mesajlar", "Anlar", "Profil", "Oyun Merkezi",
         "Tüm oyunlar", "Arkadaşlar", "Okunmamış", "Tümü", "Konular",
         "Chat History", "My wallet", "Bakiye", "Elmaslar", "Ayarlar", "Hesap",

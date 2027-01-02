@@ -10,6 +10,14 @@ data class UiUnderstandingResult(
 
 object UnifiedUiIntelligence {
     private const val YAAHLAN_PACKAGE = "com.immomo.biz.yaahlan"
+    private val MAIN_TAB_RESOURCE_IDS = listOf("tab_game", "tab_room", "tab_msg", "tab_feed", "tab_profile")
+    private val MAIN_TAB_GOALS = linkedMapOf(
+        "tab_game" to arrayOf("الألعاب", "Game", "Games", "Oyun"),
+        "tab_room" to arrayOf("الغرف", "الغرفة", "Room", "Rooms", "Oda", "Odam"),
+        "tab_msg" to arrayOf("الرسائل", "رسائل", "Msg", "Messages", "Message", "Chat", "Mesajlar"),
+        "tab_feed" to arrayOf("المنشورات", "الخلاصة", "Feed", "Anlar", "Moment", "Moments"),
+        "tab_profile" to arrayOf("أنا", "انا", "ملفي", "صفحتي", "Profile", "My Profile", "Me", "Profil")
+    )
 
     fun local(snapshot: AgentUiSnapshot): UiUnderstandingResult {
         if (snapshot.packageName != YAAHLAN_PACKAGE) return understandGenericApp(snapshot)
@@ -49,16 +57,9 @@ object UnifiedUiIntelligence {
         val visibleTabCount = tabGroups.count { candidates -> has(*candidates) }
         // MainTab.setSelected() in the installed APK propagates selected state to its
         // label TextView, so AccessibilityNodeInfo.isSelected identifies the active tab.
-        val tabResourceIds = listOf("tab_game", "tab_room", "tab_msg", "tab_feed", "tab_profile")
-        val selectedTabIndexByResource = if (snapshot.packageName == YAAHLAN_PACKAGE) {
-            tabResourceIds.indexOfFirst { tabId ->
-                snapshot.elements.any { element ->
-                    element.selected && element.resourceId.substringAfterLast('/').equals(tabId, ignoreCase = true)
-                }
-            }.takeIf { it >= 0 }
-        } else {
-            null
-        }
+        val selectedTabIndexByResource = selectedMainTabId(snapshot)
+            ?.let { MAIN_TAB_RESOURCE_IDS.indexOf(it) }
+            ?.takeIf { it >= 0 }
         val selectedTabIndex = selectedTabIndexByResource ?: tabGroups.indexOfFirst { candidates ->
             snapshot.elements.any { element ->
                 element.selected && listOf(element.text, element.description).any { candidate ->
@@ -276,6 +277,45 @@ object UnifiedUiIntelligence {
             reason = notes.joinToString("؛ ").take(240),
             learnedCategory = learned,
             videoPatternObserved = videoObserved
+        )
+    }
+
+    /** Returns the verified active MainActivity tab ID, or null when evidence is absent. */
+    fun selectedMainTabId(snapshot: AgentUiSnapshot): String? {
+        if (snapshot.packageName != YAAHLAN_PACKAGE) return null
+        return MAIN_TAB_RESOURCE_IDS.firstOrNull { tabId ->
+            snapshot.elements.any { element ->
+                element.selected && element.resourceId.substringAfterLast('/').equals(tabId, ignoreCase = true)
+            }
+        }
+    }
+
+    /**
+     * Plans one explicit, allowlisted main-tab transition. This never clicks.
+     * Sensitive forms, dialogs, conversations, rooms, and unknown screens are blocked.
+     */
+    fun planMainTabNavigation(snapshot: AgentUiSnapshot, goalLabel: String): UiNavigationPlan {
+        val goal = goalLabel.trim()
+        if (snapshot.packageName != YAAHLAN_PACKAGE || snapshot.isTransferScreen || snapshot.fields.isNotEmpty()) {
+            return UiNavigationPlan(goal, emptyList(), false, "التطبيق أو الشاشة الحالية غير معتمدين للتنقل.")
+        }
+        val targetTabId = MAIN_TAB_GOALS.entries.firstOrNull { (_, aliases) ->
+            aliases.any { YaahlanUiBridge.matchesLabel(goal, it) }
+        }?.key ?: return UiNavigationPlan(goal, emptyList(), false, "التبويب المطلوب غير موجود في قائمة التنقل المعتمدة.")
+
+        val currentScreen = local(snapshot).screen
+        val safeScreens = setOf("home", "room_hub", "chat_list", "feed", "profile", "game_center")
+        if (currentScreen !in safeScreens) {
+            return UiNavigationPlan(goal, emptyList(), false, "الشاشة الحالية حساسة أو غير مؤكدة؛ تم إيقاف التنقل.")
+        }
+        if (selectedMainTabId(snapshot) == targetTabId) {
+            return UiNavigationPlan(goal, emptyList(), true, "التبويب المطلوب محدد بالفعل.")
+        }
+        return UiNavigationPlan(
+            goal,
+            listOf(UiNavigationStep(goal, "select_main_tab:$targetTabId")),
+            true,
+            "خطوة تنقل واحدة إلى تبويب معتمد؛ يجب التحقق من حالة selected بعد النقر."
         )
     }
 

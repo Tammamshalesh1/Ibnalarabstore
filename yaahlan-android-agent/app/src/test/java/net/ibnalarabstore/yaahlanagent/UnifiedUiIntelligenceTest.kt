@@ -144,7 +144,8 @@ class UnifiedUiIntelligenceTest {
             "انا" to "tab_profile"
         )
         cases.forEach { (goal, expectedTab) ->
-            val current = snapshot(texts = emptyList(), elements = mainTabs("tab_game"))
+            val selectedBefore = if (expectedTab == "tab_game") "tab_profile" else "tab_game"
+            val current = snapshot(texts = emptyList(), elements = mainTabs(selectedBefore))
             val plan = UnifiedUiIntelligence.planMainTabNavigation(current, goal)
             assertEquals(true, plan.allowed)
             assertEquals("select_main_tab:$expectedTab", plan.steps.single().action)

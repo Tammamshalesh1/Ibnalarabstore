@@ -242,13 +242,15 @@ test("bootstrap exchange enrolls one device and stores only a refresh-token hash
   assert.equal(saved.deviceName, "Test Android");
   assert.equal(saved.refreshTokenHash, hashRefreshToken(response.body.refreshToken));
   assert.notEqual(saved.refreshTokenHash, response.body.refreshToken);
-  assert.equal(db.read("phoneAgentControl", "activeDevice").activeDeviceId, DEVICE_ID);
+  assert.equal(db.read("phoneAgentControl", "activeDevice"), null);
 
   const secondDevice = await invokeHandler(exchange, {
     headers: { authorization: "Bearer " + process.env.YAAHLAN_PHONE_AGENT_TOKEN },
-    body: { deviceId: "33333333-3333-4333-8333-333333333333", deviceName: "Unexpected second phone" }
+    body: { deviceId: "33333333-3333-4333-8333-333333333333", deviceName: "Replacement Android" }
   });
-  assert.equal(secondDevice.statusCode, 409);
+  assert.equal(secondDevice.statusCode, 200);
+  assert.equal(secondDevice.body.ok, true);
+  assert.equal(db.read("phoneAgentDevices", "33333333-3333-4333-8333-333333333333").active, true);
 
   const invalidPairing = await invokeHandler(exchange, {
     headers: { authorization: "Bearer wrong-bootstrap-value" },
@@ -314,7 +316,7 @@ test("refresh rotates both tokens, and revocation disables the device session", 
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.revoked, true);
   assert.equal(db.read("phoneAgentDevices", DEVICE_ID).active, false);
-  assert.equal(db.read("phoneAgentControl", "activeDevice").activeDeviceId, "");
+  assert.equal(db.read("phoneAgentControl", "activeDevice"), null);
 
   const revokedRequest = { headers: { authorization: "Bearer " + rotated.body.accessToken } };
   const revokedResponse = await runAuthMiddleware(routes.get("GET /api/phone-agent/next"), rotated.body.accessToken);

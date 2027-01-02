@@ -218,7 +218,9 @@ object YaahlanUiBridge {
         if (label < 0) return null
         val candidates = listOf(texts[label]) + texts.drop(label + 1).take(7)
         for (raw in candidates) {
-            val match = Regex("[0-9٠-٩][0-9٠-٩.,٬٫]*").find(raw) ?: continue
+            // Only accept a complete numeric text node. Searching inside arbitrary labels
+            // can misread image asset names such as "diamond.a18ac63b" as a balance of 18.
+            val match = Regex("^[0-9٠-٩][0-9٠-٩.,٬٫]*$").matchEntire(raw.trim()) ?: continue
             val mapped = match.value.map { c ->
                 if (c in '٠'..'٩') ('0'.code + c.code - '٠'.code).toChar() else c
             }.joinToString("")

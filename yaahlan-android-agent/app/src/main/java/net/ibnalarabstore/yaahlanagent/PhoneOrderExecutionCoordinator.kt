@@ -362,11 +362,12 @@ object PhoneOrderExecutionCoordinator {
                 onProgress("لم تتطابق الشاشة الناتجة مع الهدف «$label»؛ أوقفت الخطة قبل الانتقال التالي.")
                 return null
             }
-            recordNavigationOutcome(label, true)
             if (hasUnrelatedPopup(snapshot)) {
+                recordNavigationOutcome(label, false)
                 onProgress("سبب التوقف بعد «$label»: ظهرت نافذة غير متوقعة؛ أوقفت التنقل.")
                 return null
             }
+            recordNavigationOutcome(label, true)
         }
         if (!snapshot.isTransferScreen) onProgress("سبب التوقف النهائي: انتهى مسار التنقل لكن نموذج التحويل غير مؤكد؛ لم ألمس زر التحويل.")
         return snapshot.takeIf { it.isTransferScreen }

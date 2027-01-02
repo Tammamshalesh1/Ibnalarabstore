@@ -120,6 +120,20 @@ object UnifiedUiIntelligence {
         )
     }
 
+    /** Single public entry point for all UI-learning ingestion and correction operations. */
+    fun observe(
+        context: android.content.Context,
+        visibleLabels: List<String>,
+        allowRapidUpdates: Boolean = false,
+        fromVideo: Boolean = false
+    ): Boolean = LocalUiLearningStore.observe(context, visibleLabels, allowRapidUpdates, fromVideo)
+
+    fun teachCurrentScreen(context: android.content.Context, category: String): Boolean =
+        LocalUiLearningStore.teachCurrentScreen(context, category)
+
+    fun currentSummary(context: android.content.Context): String =
+        LocalUiLearningStore.currentSummary(context)
+
     /** Records a verified navigation outcome through the local learning store. */
     fun recordNavigationOutcome(
         context: android.content.Context,

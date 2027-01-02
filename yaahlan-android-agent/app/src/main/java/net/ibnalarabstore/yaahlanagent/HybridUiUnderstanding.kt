@@ -147,22 +147,17 @@ object UnifiedUiIntelligence {
             "المحفظة" -> 1
             else -> 2
         }
-        val steps = routeToGoal.filter { label ->
-            when (label) {
-                "أنا" -> 0 >= goalIndex
-                "المحفظة" -> 1 >= goalIndex
-                else -> 2 >= goalIndex
-            }
-        }.map { label ->
+        val goalPosition = routeToGoal.indexOf(goal)
+        if (goalPosition < 0) {
+            return UiNavigationPlan(goal, emptyList(), false, "لا يوجد مسار آمن من الشاشة الحالية إلى الهدف.")
+        }
+        val steps = routeToGoal.take(goalPosition + 1).map { label ->
             val action = when (label) {
                 "أنا" -> "open_profile"
                 "المحفظة" -> "open_wallet"
                 else -> "open_assistant"
             }
             UiNavigationStep(label, action)
-        }
-        if (current == "assistant" || steps.isEmpty()) {
-            return UiNavigationPlan(goal, emptyList(), current == "assistant" && goal == "المساعد", "الهدف غير قابل للوصول من الحالة الحالية.")
         }
         return UiNavigationPlan(goal, steps, true, "خطة تنقل مقترحة؛ يجب التحقق من كل انتقال قبل الخطوة التالية.")
     }

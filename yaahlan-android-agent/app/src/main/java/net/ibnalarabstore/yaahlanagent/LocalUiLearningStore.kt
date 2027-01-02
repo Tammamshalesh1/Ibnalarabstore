@@ -150,6 +150,26 @@ object LocalUiLearningStore {
      * Stores only aggregate outcomes for allowlisted navigation steps.
      * No free-form UI text, customer data, identifiers, or screenshots are retained.
      */
+    /**
+     * Retains an ordered, privacy-filtered sequence from a training recording as a skill
+     * candidate. Candidates are never executable until a separate explicit confirmation flow.
+     */
+    @Synchronized
+    fun observeActionSequence(context: Context, rawLabels: List<String>): Boolean {
+        val sequence = rawLabels.mapNotNull { raw -> sanitize(listOf(raw)).firstOrNull() }
+            .take(24)
+        if (sequence.size < 2) return false
+        val key = "skill_candidate_" + signature(sequence)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val record = readRecord(prefs.getString(key, null))
+        record.put("actions", JSONArray(sequence))
+        record.put("observations", record.optInt("observations", 0) + 1)
+        record.put("lastObservedAt", System.currentTimeMillis())
+        record.put("userConfirmed", false)
+        prefs.edit().putString(key, record.toString()).apply()
+        return true
+    }
+
     @Synchronized
     fun recordNavigationOutcome(context: Context, stepLabel: String, succeeded: Boolean) {
         val safeStep = stepLabel.trim()

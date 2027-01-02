@@ -158,8 +158,14 @@ object UnifiedUiIntelligence {
         observedLabels: List<String> = snapshot.texts
     ): UiUnderstandingResult {
         val live = local(snapshot)
-        val learned = LocalUiLearningStore.categoryForCurrentScreen(context, observedLabels)
-        val videoObserved = LocalUiLearningStore.matchesVideoObservedPattern(context, observedLabels)
+        // Until memory keys are package-scoped, only Yaahlan observations may consult
+        // the existing learning store; this prevents cross-app label collisions.
+        val isYaahlan = snapshot.packageName == YAAHLAN_PACKAGE
+        val learned = if (isYaahlan) {
+            LocalUiLearningStore.categoryForCurrentScreen(context, observedLabels)
+        } else null
+        val videoObserved = isYaahlan &&
+            LocalUiLearningStore.matchesVideoObservedPattern(context, observedLabels)
         val memoryNote = learned?.let { "ذاكرة مؤكدة: $it" }
         val videoNote = if (videoObserved) "دليل إضافي من نمط فيديو تدريبي محفوظ." else null
         val notes = listOfNotNull(live.reason, memoryNote, videoNote)

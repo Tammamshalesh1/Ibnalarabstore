@@ -556,13 +556,19 @@ class YaahlanAccessibilityService : AccessibilityService() {
         private val WHITESPACE = Regex("\\s+")
 
         // Observed navigation labels; persistent tabs may appear on multiple screens.
-        private val NAVIGATION_MARKERS = listOf("الألعاب", "الغرف", "الرسائل", "المنشورات", "انا", "أنا", "المحفظة", "المساعد")
+        private val NAVIGATION_MARKERS = listOf("الألعاب", "الغرف", "الرسائل", "المنشورات", "انا", "أنا", "المحفظة", "المساعد", "Game", "Games", "Room", "Rooms", "Msg", "Messages", "Chat", "Feed", "Profile", "Oyun", "Oda", "Mesajlar", "Anlar", "Profil")
         private val SAFE_UI_MARKERS = setOf(
             "الألعاب", "الغرف", "الرسائل", "رسائل", "المنشورات", "الخلاصة", "الملف الشخصي", "انا",
             "أنا", "المحفظة", "المساعد", "معرّف التحويل", "عدد الماسات", "تحويل",
             "رسالة", "إرسال", "الدردشات", "دردشات", "المحادثات", "الأصدقاء", "غير مقروءة", "الكل",
             "مركز الألعاب", "كل الألعاب", "الميكروفون", "المقعد", "المقاعد", "الموسيقى", "الأعضاء",
             "جاهز", "دعوة", "المواضيع", "التعليقات", "الهدايا", "تفاصيل الماسات", "المهام",
+            "Game", "Games", "Room", "Rooms", "Msg", "Messages", "Message", "Chat", "Feed", "Profile", "My Profile", "Me",
+            "Friends", "Unread", "All", "Game Center", "All Games", "Mic", "Seat", "Topic", "Settings", "Account",
+            "Privacy", "Notifications", "Search", "Tasks", "Daily", "Reward", "Diamonds", "Chat History", "My wallet",
+            "Oyun", "Oda", "Mesajlar", "Anlar", "Profil", "Oyun Merkezi", "Tüm oyunlar", "Arkadaşlar",
+            "Okunmamış", "Tümü", "Konular", "Bakiye", "Elmaslar", "Ayarlar", "Hesap", "Gizlilik",
+            "Bildirimler", "Görevler", "Günlük", "Ödüller", "Hediye", "Hediyeler", "Mikrofon", "Sesli Sohbet", "Sesli oda",
             "الإعدادات", "الحساب", "الخصوصية", "الإشعارات", "بحث", "الرصيد", "شحن", "سجل المعاملات",
             "تخطي", "شراء", "عرض", "إلغاء", "إغلاق", "موافق", "تم", "التالي",
             "رجوع", "رصيد", "مهمة", "مكافأة", "يومية", "السبت", "الأحد",

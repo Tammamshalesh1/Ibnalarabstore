@@ -2110,7 +2110,8 @@ export default function App() {
       const error = e as { code?: unknown; message?: unknown; details?: unknown };
       const code = typeof error?.code === "string" ? error.code : "unknown";
       const message = typeof error?.message === "string" ? error.message : "تعذر تمويل محفظة المالك";
-      const details = typeof error?.details === "string" ? " — " + error.details : "";
+      const details = error?.details === undefined ? "" : " — " +
+        (typeof error.details === "string" ? error.details : JSON.stringify(error.details));
       setError(message + details + " [رمز الخطأ: " + code + "]" +
         (operationId ? " [رقم العملية: " + operationId + "]" : ""));
       if (operationId) console.error("OWNER_WALLET_FUNDING_CALL_FAILED", { operationId, code, message, details: error?.details });

@@ -46,6 +46,17 @@ object UnifiedUiIntelligence {
             profileTabLabels
         )
         val visibleTabCount = tabGroups.count { candidates -> has(*candidates) }
+        // MainTab.setSelected() in the installed APK propagates selected state to its
+        // label TextView, so AccessibilityNodeInfo.isSelected identifies the active tab.
+        val selectedTabIndex = tabGroups.indexOfFirst { candidates ->
+            snapshot.elements.any { element ->
+                element.selected && listOf(element.text, element.description).any { candidate ->
+                    candidate.isNotBlank() && candidates.any {
+                        YaahlanUiBridge.matchesLabel(candidate, it)
+                    }
+                }
+            }
+        }
 
         if (has("معرف التحويل", "معرّف التحويل") && has("عدد الماسات", "الماس") &&
             has("تحويل") && has("رصيد حساب التاجر", "رصيد التاجر")
@@ -73,7 +84,7 @@ object UnifiedUiIntelligence {
             return UiUnderstandingResult("wallet", .93, "مؤشرات صفحة المحفظة ظاهرة.")
         }
 
-        if (has("الملف الشخصي", "تعديل الملف", "الإعدادات الشخصية")) {
+        if (has("الملف الشخصي", "تعديل الملف", "الإعدادات الشخصية", "My Profile", "Edit Profile")) {
             return UiUnderstandingResult("profile", .90, "مؤشرات الملف الشخصي ظاهرة.")
         }
 
@@ -142,17 +153,27 @@ object UnifiedUiIntelligence {
             return UiUnderstandingResult("popup", .72, "نافذة منبثقة محتملة؛ لا يتم إغلاقها تلقائياً.")
         }
 
-        // The tab bar is present on many sub-pages too. Classify home only as a
-        // final fallback after all known sub-pages, and require most tab labels.
-        if (snapshot.fields.isEmpty() && profileTabVisible && visibleTabCount >= 4) {
-            return UiUnderstandingResult(
-                "home",
-                if (profileTabClickable) .97 else .91,
-                "تم التعرف على تبويبات Game / Room / Msg / Feed / Profile في الصفحة الرئيسية."
-            )
+        // The tab bar is present on sub-pages too. Use the selected state from the
+        // actual MainTab view instead of treating tab visibility as proof of home.
+        if (snapshot.fields.isEmpty() && visibleTabCount >= 4 && selectedTabIndex >= 0) {
+            return when (selectedTabIndex) {
+                0 -> UiUnderstandingResult(
+                    "home",
+                    if (profileTabClickable) .98 else .95,
+                    "تبويب Game محدد فعلياً في شريط Yaahlan Chat الرئيسي."
+                )
+                1 -> UiUnderstandingResult("room_hub", .88, "تبويب Room محدد فعلياً.")
+                2 -> UiUnderstandingResult("chat_list", .88, "تبويب Msg محدد فعلياً.")
+                3 -> UiUnderstandingResult("feed", .88, "تبويب Feed محدد فعلياً.")
+                4 -> UiUnderstandingResult("profile", .88, "تبويب Profile محدد فعلياً.")
+                else -> UiUnderstandingResult("main_shell", .80, "شريط التطبيق ظاهر دون تبويب نشط معروف.")
+            }
         }
         if (snapshot.fields.isEmpty() && visibleTabCount >= 4) {
-            return UiUnderstandingResult("home", .88, "ظهرت أربعة تبويبات رئيسية من شريط التنقل.")
+            return UiUnderstandingResult(
+                "main_shell", .82,
+                "شريط التبويبات الخمسة ظاهر، لكن لم تُقرأ حالة التبويب المحدد؛ لن يُفترض أن الصفحة الرئيسية نشطة."
+            )
         }
 
         return UiUnderstandingResult("unknown", 0.0, "لم تكفِ الأدلة المحلية لتحديد الشاشة.")

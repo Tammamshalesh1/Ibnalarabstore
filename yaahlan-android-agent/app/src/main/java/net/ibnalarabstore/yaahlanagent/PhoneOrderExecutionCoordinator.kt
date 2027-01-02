@@ -334,6 +334,7 @@ object PhoneOrderExecutionCoordinator {
             }
             val clicked = visible && onMain { YaahlanUiBridge.clickLabel(it, label) }
             if (!clicked) {
+                recordNavigationOutcome(label, false)
                 onProgress("سبب التوقف عند «$label»: لم يظهر عنصر قابل للتحديد عبر إمكانية الوصول؛ توقفت دون نقر بصري تخميني.")
                 return null
             }
@@ -344,10 +345,28 @@ object PhoneOrderExecutionCoordinator {
             onProgress("بعد الضغط على «$label»، قرأت الشاشة مجدداً؛ عناصر النص ${snapshot.texts.size}.")
             if (snapshot.packageName != PACKAGE) { onProgress("سبب التوقف بعد الضغط على «$label»: انتقلت الواجهة إلى تطبيق آخر."); return null }
             snapshot = dismissKnownStartupAd(snapshot) ?: run { onProgress("سبب التوقف بعد «$label»: تعذر التحقق من الشاشة بعد معالجة شاشة البداية."); return null }
-            if (snapshot.isTransferScreen) { onProgress("تم تأكيد شاشة التحويل بعد «$label»."); return snapshot }
+            if (snapshot.isTransferScreen) {
+                recordNavigationOutcome(label, label == "المساعد")
+                onProgress("تم تأكيد شاشة التحويل بعد «$label».")
+                return snapshot
+            }
             val afterUnderstanding = UnifiedUiIntelligence.local(snapshot)
             onProgress("تصنيف الشاشة بعد «$label»: ${afterUnderstanding.screen}؛ الثقة ${(afterUnderstanding.confidence * 100).toInt()}%.")
-            if (hasUnrelatedPopup(snapshot)) { onProgress("سبب التوقف بعد «$label»: ظهرت نافذة غير متوقعة؛ أوقفت التنقل."); return null }
+            val expectedScreen = when (label) {
+                "أنا" -> "profile"
+                "المحفظة" -> "wallet"
+                else -> "assistant"
+            }
+            if (afterUnderstanding.screen != expectedScreen) {
+                recordNavigationOutcome(label, false)
+                onProgress("لم تتطابق الشاشة الناتجة مع الهدف «$label»؛ أوقفت الخطة قبل الانتقال التالي.")
+                return null
+            }
+            recordNavigationOutcome(label, true)
+            if (hasUnrelatedPopup(snapshot)) {
+                onProgress("سبب التوقف بعد «$label»: ظهرت نافذة غير متوقعة؛ أوقفت التنقل.")
+                return null
+            }
         }
         if (!snapshot.isTransferScreen) onProgress("سبب التوقف النهائي: انتهى مسار التنقل لكن نموذج التحويل غير مؤكد؛ لم ألمس زر التحويل.")
         return snapshot.takeIf { it.isTransferScreen }
@@ -365,6 +384,11 @@ object PhoneOrderExecutionCoordinator {
         val joined = snapshot.texts.joinToString(" ")
         return listOf("مهمة يومية", "مكافأة يومية", "شراء", "كلمة المرور", "رمز التحقق")
             .any { joined.contains(it) }
+    }
+
+    private fun recordNavigationOutcome(stepLabel: String, succeeded: Boolean) {
+        val context = YaahlanAccessibilityService.activeInstance?.applicationContext ?: return
+        UnifiedUiIntelligence.recordNavigationOutcome(context, stepLabel, succeeded)
     }
 
     private fun inspect(): AgentUiSnapshot = onMain { YaahlanUiBridge.inspect(it) }

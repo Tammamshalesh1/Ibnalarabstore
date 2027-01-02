@@ -250,9 +250,10 @@
     "5400",
     "5399",
     "5392",
-    "4564"
+    "4564",
+    "5613"
   ],
-  "updatedAt": "2027-01-02T00:10:47.154Z",
+  "updatedAt": "2027-01-02T00:10:52.936Z",
   "products": [
     {
       "id": "5421",
@@ -13660,29 +13661,6 @@
         "max": "50000000"
       },
       "customerPrice": 0.003955031247375,
-      "profitPercent": 0,
-      "pricePending": false
-    },
-    {
-      "id": "5613",
-      "providerProductId": "5613",
-      "name": "Zain Blance",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "0.0481534064",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "838",
-      "params": [
-        "يرجى ادخال رقم الهاتف بدون نداء"
-      ],
-      "qtyValues": {
-        "min": "5000",
-        "max": "100000"
-      },
-      "customerPrice": 0.0481534064,
       "profitPercent": 0,
       "pricePending": false
     },

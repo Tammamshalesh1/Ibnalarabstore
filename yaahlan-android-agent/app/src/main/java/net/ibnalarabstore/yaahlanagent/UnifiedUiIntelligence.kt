@@ -48,7 +48,17 @@ object UnifiedUiIntelligence {
         val visibleTabCount = tabGroups.count { candidates -> has(*candidates) }
         // MainTab.setSelected() in the installed APK propagates selected state to its
         // label TextView, so AccessibilityNodeInfo.isSelected identifies the active tab.
-        val selectedTabIndex = tabGroups.indexOfFirst { candidates ->
+        val tabResourceIds = listOf("tab_game", "tab_room", "tab_msg", "tab_feed", "tab_profile")
+        val selectedTabIndexByResource = if (snapshot.packageName == YAAHLAN_PACKAGE) {
+            tabResourceIds.indexOfFirst { tabId ->
+                snapshot.elements.any { element ->
+                    element.selected && element.resourceId.substringAfterLast('/').equals(tabId, ignoreCase = true)
+                }
+            }.takeIf { it >= 0 }
+        } else {
+            null
+        }
+        val selectedTabIndex = selectedTabIndexByResource ?: tabGroups.indexOfFirst { candidates ->
             snapshot.elements.any { element ->
                 element.selected && listOf(element.text, element.description).any { candidate ->
                     candidate.isNotBlank() && candidates.any {

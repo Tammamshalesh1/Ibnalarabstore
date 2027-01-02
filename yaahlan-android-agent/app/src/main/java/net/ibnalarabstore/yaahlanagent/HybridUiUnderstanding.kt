@@ -12,6 +12,7 @@ object UnifiedUiIntelligence {
     private const val YAAHLAN_PACKAGE = "com.immomo.biz.yaahlan"
 
     fun local(snapshot: AgentUiSnapshot): UiUnderstandingResult {
+        if (snapshot.packageName != YAAHLAN_PACKAGE) return understandGenericApp(snapshot)
         val labels = buildList {
             addAll(snapshot.texts)
             snapshot.elements.forEach {
@@ -92,6 +93,58 @@ object UnifiedUiIntelligence {
         }
 
         return UiUnderstandingResult("unknown", 0.0, "لم تكفِ الأدلة المحلية لتحديد الشاشة.")
+    }
+
+    /**
+     * Generic read-only classification for non-Yaahlan applications.
+     * It describes interface roles but never proposes or performs an action.
+     */
+    private fun understandGenericApp(snapshot: AgentUiSnapshot): UiUnderstandingResult {
+        val labels = buildList {
+            addAll(snapshot.texts)
+            snapshot.elements.forEach {
+                if (it.text.isNotBlank()) add(it.text)
+                if (it.description.isNotBlank()) add(it.description)
+            }
+        }.map { it.trim().lowercase() }.filter { it.isNotBlank() }
+
+        fun hasAny(vararg terms: String): Boolean =
+            labels.any { label -> terms.any { term -> label.contains(term.lowercase()) } }
+
+        val permissionSignals = hasAny("السماح", "allow", "رفض", "deny", "while using")
+        if (permissionSignals && hasAny("permission", "إذن", "السماح") &&
+            hasAny("رفض", "deny", "not now", "عدم السماح")
+        ) {
+            return UiUnderstandingResult("generic_permission", .88, "واجهة طلب إذن محتملة؛ لا يُتخذ قرار منح الإذن تلقائياً.")
+        }
+
+        if (hasAny("كلمة المرور", "password", "رمز الدخول") &&
+            hasAny("تسجيل الدخول", "sign in", "log in", "دخول")
+        ) {
+            return UiUnderstandingResult("generic_login", .90, "واجهة تسجيل دخول؛ لا تُقرأ القيم السرية ولا تُدخل تلقائياً.")
+        }
+
+        if (hasAny("الإعدادات", "settings") && hasAny("الحساب", "account", "الخصوصية", "privacy", "الإشعارات", "notifications")) {
+            return UiUnderstandingResult("generic_settings", .84, "واجهة إعدادات عامة.")
+        }
+
+        if (hasAny("بحث", "search") && (hasAny("نتائج", "results") || snapshot.fields.isNotEmpty())) {
+            return UiUnderstandingResult("generic_search", .82, "واجهة بحث عامة.")
+        }
+
+        if (hasAny("العب", "ابدأ اللعب", "play", "start game") &&
+            hasAny("مستوى", "level", "نقاط", "score", "مرحلة", "stage")
+        ) {
+            return UiUnderstandingResult("generic_game", .86, "واجهة لعبة محتملة؛ لا توجد أي صلاحية للعب أو إجراء مشتريات.")
+        }
+
+        if (hasAny("موافق", "ok", "إلغاء", "cancel", "إغلاق", "close") &&
+            snapshot.elements.any { it.clickable }
+        ) {
+            return UiUnderstandingResult("generic_dialog", .72, "نافذة حوار عامة؛ لا يتم اختيار أي زر تلقائياً.")
+        }
+
+        return UiUnderstandingResult("generic_unknown", 0.0, "تمت قراءة واجهة تطبيق آخر، لكن الأدلة لا تكفي لتصنيفها.")
     }
 
     /**

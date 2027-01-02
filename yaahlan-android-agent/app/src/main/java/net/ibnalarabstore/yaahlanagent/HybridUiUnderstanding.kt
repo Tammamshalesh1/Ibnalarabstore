@@ -1,12 +1,11 @@
 package net.ibnalarabstore.yaahlanagent
 
-import android.graphics.RectF
-
 data class UiUnderstandingResult(
-    val screen: String, val confidence: Double, val reason: String,
-    val suggestedAction: String = "none", val targetLabel: String = "",
-    val source: String = "local", val targetBounds: RectF? = null,
-    val learnedCategory: String? = null, val videoPatternObserved: Boolean = false
+    val screen: String,
+    val confidence: Double,
+    val reason: String,
+    val learnedCategory: String? = null,
+    val videoPatternObserved: Boolean = false
 )
 
 object UnifiedUiIntelligence {
@@ -51,7 +50,7 @@ object UnifiedUiIntelligence {
         }
 
         if (has("إعلان", "اعلان") && has("تخطي", "إغلاق الإعلان", "اغلاق الاعلان")) {
-            return UiUnderstandingResult("advertisement", .96, "إعلان مع خيار تخطٍ ظاهر.", "dismiss_known_ad", "تخطي")
+            return UiUnderstandingResult("advertisement", .96, "إعلان مع خيار تخطٍ ظاهر.")
         }
 
         // The home tab bar can expose only some labels through accessibility.
@@ -61,9 +60,7 @@ object UnifiedUiIntelligence {
             return UiUnderstandingResult(
                 "home",
                 if (profileTabClickable) .97 else .91,
-                "تم التعرف على شريط التنقل من تبويب الملف الشخصي مع تبويب رئيسي آخر.",
-                if (profileTabClickable) "open_profile" else "none",
-                if (profileTabClickable) "أنا" else ""
+                "تم التعرف على شريط التنقل من تبويب الملف الشخصي مع تبويب رئيسي آخر."
             )
         }
         if (snapshot.packageName == YAAHLAN_PACKAGE && secondaryTabCount >= 3) {

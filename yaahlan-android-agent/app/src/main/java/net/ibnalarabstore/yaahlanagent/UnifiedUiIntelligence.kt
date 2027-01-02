@@ -352,6 +352,12 @@ object UnifiedUiIntelligence {
     fun observeActionSequence(context: android.content.Context, labels: List<String>): Boolean =
         LocalUiLearningStore.observeActionSequence(context, labels)
 
+    /** Reads aggregate outcome counts for an allowlisted navigation step. */
+    fun navigationOutcomeStats(
+        context: android.content.Context,
+        stepLabel: String
+    ): Pair<Int, Int> = LocalUiLearningStore.navigationOutcomeStats(context, stepLabel)
+
     /** Records a verified navigation outcome through the local learning store. */
     fun recordNavigationOutcome(
         context: android.content.Context,

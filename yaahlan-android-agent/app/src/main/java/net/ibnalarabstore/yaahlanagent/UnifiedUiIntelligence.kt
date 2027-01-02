@@ -100,23 +100,29 @@ object UnifiedUiIntelligence {
             return UiUnderstandingResult("chat_list", .89, "واجهة قائمة الرسائل أو المحادثات.")
         }
 
-        if (has("Room", "Rooms", "الغرفة", "الغرف") &&
-            has("Mic", "الميكروفون", "المقعد", "Seat", "Music", "الموسيقى")
+        val voiceSignals = listOf(
+            arrayOf("Mic", "الميكروفون"),
+            arrayOf("Seat", "المقعد", "المقاعد"),
+            arrayOf("Music", "الموسيقى"),
+            arrayOf("Members", "الأعضاء")
+        ).count { signals -> has(*signals) }
+        if (has("Room", "Rooms", "الغرفة", "الغرف") && voiceSignals >= 2) {
+            return UiUnderstandingResult("voice_room", .91, "واجهة غرفة صوتية مدعومة بمؤشرين مستقلين؛ لا يُفعّل الميكروفون ولا يتم الانضمام تلقائياً.")
+        }
+
+        if (snapshot.fields.isEmpty() &&
+            has("Game", "الألعاب", "الالعاب") &&
+            has("Room", "الغرفة", "الغرف") &&
+            has("Ready", "جاهز") && has("Invite", "دعوة")
         ) {
-            return UiUnderstandingResult("voice_room", .91, "واجهة غرفة صوتية أو مقاعد؛ لا تُفعّل الميكروفون ولا تنضم تلقائياً.")
+            return UiUnderstandingResult("game_room", .90, "واجهة غرفة لعبة مع مؤشرات الجاهزية والدعوة؛ لا يقبل العقل الدعوات ولا يبدأ اللعب تلقائياً.")
         }
 
         if (has("Game Center", "مركز الألعاب", "All Games", "كل الألعاب") ||
-            (has("Game", "الألعاب", "الالعاب") && has("Play", "العب", "اللعب", "Games"))
+            (has("Game", "الألعاب", "الالعاب") &&
+                has("Play", "العب", "اللعب") && has("All", "الكل"))
         ) {
             return UiUnderstandingResult("game_center", .88, "واجهة مركز الألعاب؛ لا يبدأ العقل لعبة أو ينفق رصيداً.")
-        }
-
-        if (has("Game", "الألعاب", "الالعاب") &&
-            has("Room", "الغرفة", "الغرف") &&
-            has("Ready", "جاهز", "Invite", "دعوة")
-        ) {
-            return UiUnderstandingResult("game_room", .88, "واجهة غرفة لعبة أو دعوة؛ لا يقبل الدعوات ولا يبدأ اللعب تلقائياً.")
         }
 
         if (has("Feed", "الخلاصة", "المنشورات") &&

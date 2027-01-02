@@ -1,6 +1,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const zlib = require("zlib");
 const { createAccessToken, verifyAccessToken, hashRefreshToken, createOpaqueToken, safeEqualString } = require("./yaahlan-phone-auth.cjs");
 const { SERVICE_ID, PROVIDER, buildYaahlanServiceEntry, validateYaahlanOrder, isYaahlanUserNotFoundMessage } = require("./yaahlan-direct-service.cjs");
 
@@ -195,7 +196,7 @@ function createYaahlanPhoneOrderHandler(deps) {
 
 
 function registerYaahlanPhoneAgentRoutes(app, deps) {
-  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer, requireStoreAdmin, sendEventNotification } = deps;
+  const { db, admin, planOrderSettlement, istanbulDayKey, enqueueYaahlanPushInTransaction, requireStoreCustomer, requireStoreAdmin, sendEventNotification, sendGameMonitorReportDocument } = deps;
 
   const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
   const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -527,6 +528,55 @@ function registerYaahlanPhoneAgentRoutes(app, deps) {
     }
   });
 
+
+  app.post("/api/phone-agent/game-monitor/report", requireAgent, async (req, res) => {
+    const reportId = String(req.body?.reportId || "").trim();
+    const gameName = String(req.body?.gameName || "").trim();
+    const startedAt = Number(req.body?.startedAt);
+    const endedAt = Number(req.body?.endedAt);
+    const encoded = String(req.body?.reportGzipBase64 || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reportId) ||
+        !gameName || gameName.length > 100 ||
+        !Number.isSafeInteger(startedAt) || !Number.isSafeInteger(endedAt) ||
+        endedAt < startedAt || endedAt - startedAt < 23 * 60 * 60 * 1000 ||
+        req.body?.contentEncoding !== "gzip" ||
+        encoded.length < 16 || encoded.length > 1000000 ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+      return res.status(400).json({ ok: false, error: "Invalid or incomplete 24-hour game report." });
+    }
+    if (typeof sendGameMonitorReportDocument !== "function") {
+      return res.status(503).json({ ok: false, error: "Telegram document delivery is unavailable." });
+    }
+    let reportBuffer;
+    try {
+      const compressed = Buffer.from(encoded, "base64");
+      if (compressed.length > 700 * 1024 || compressed.toString("base64") !== encoded) {
+        return res.status(413).json({ ok: false, error: "Compressed game report exceeds the safe limit." });
+      }
+      reportBuffer = zlib.gunzipSync(compressed, { maxOutputLength: 8 * 1024 * 1024 });
+      const reportText = new TextDecoder("utf-8", { fatal: true }).decode(reportBuffer);
+      if (!reportText.includes(gameName) || !reportText.includes(reportId)) {
+        return res.status(400).json({ ok: false, error: "Game report identity does not match its payload." });
+      }
+    } catch (_error) {
+      return res.status(400).json({ ok: false, error: "Game report compression or UTF-8 content is invalid." });
+    }
+    try {
+      const summary = "تقرير مراقبة لعبة: " + gameName +
+        " — فترة 24 ساعة — السجل الكامل مرفق في ملف واحد.";
+      const result = await sendGameMonitorReportDocument(reportId, gameName, reportBuffer, summary);
+      return res.status(result.delivered ? 200 : 202).json({
+        ok: true,
+        delivered: result.delivered === true,
+        duplicate: result.duplicate === true,
+        pending: result.pending === true,
+        deliveryUnknown: result.deliveryUnknown === true
+      });
+    } catch (error) {
+      console.error("Game-monitor report delivery failed:", error.code || error.name || "Error");
+      return res.status(502).json({ ok: false, error: "Telegram did not confirm game-report delivery." });
+    }
+  });
 
   app.post("/api/phone-agent/diagnostics", requireAgent, (req, res) => {
     const entries = Array.isArray(req.body?.entries) ? req.body.entries.slice(0, 40) : [];

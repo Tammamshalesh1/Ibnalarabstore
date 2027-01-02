@@ -312,7 +312,7 @@ object VideoLearningArchive {
         }.start()
     }
 
-    private fun createArabicOcr(context: Context): TessBaseAPI {
+    internal fun createArabicOcr(context: Context): TessBaseAPI {
         val root = File(context.filesDir, "tesseract")
         val data = File(root, "tessdata").apply { mkdirs() }
         for (language in listOf("ara", "eng")) {

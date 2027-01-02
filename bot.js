@@ -3632,6 +3632,76 @@ async function sendEventNotification(eventId, message) {
     throw err;
   }
 }
+async function sendGameMonitorReportDocument(reportId, gameName, reportBuffer, summary) {
+  if (!db) throw new Error("Firebase Admin is unavailable.");
+  if (!bot || !chatId) throw new Error("Telegram bot or administrator chat ID is not configured.");
+  if (!Buffer.isBuffer(reportBuffer) || reportBuffer.length < 1 || reportBuffer.length > 8 * 1024 * 1024) {
+    throw new Error("Game-monitor report document is outside the allowed size.");
+  }
+  const digest = crypto.createHash("sha256").update(String(reportId)).digest("hex");
+  const eventRef = db.collection("telegramNotificationEvents").doc("game_monitor_" + digest);
+  try {
+    await eventRef.create({
+      kind: "game_monitor",
+      status: "claimed",
+      reportId: String(reportId),
+      gameName: String(gameName).slice(0, 100),
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+  } catch (error) {
+    if (error.code === 6 || String(error.code || "").toLowerCase().includes("already-exists")) {
+      const existing = await eventRef.get();
+      if (existing.exists && existing.get("status") === "sent") {
+        return { delivered: true, duplicate: true };
+      }
+      if (existing.exists && existing.get("status") === "delivery_unknown") {
+        return { delivered: false, duplicate: true, deliveryUnknown: true };
+      }
+      if (existing.exists && existing.get("status") === "claimed") {
+        const createdAt = existing.get("createdAt")?.toMillis?.() || 0;
+        if (createdAt > 0 && Date.now() - createdAt > 10 * 60 * 1000) {
+          await eventRef.update({
+            status: "delivery_unknown",
+            lastErrorCode: "stale_delivery_claim",
+            deliveryAttemptAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          return { delivered: false, duplicate: true, deliveryUnknown: true };
+        }
+      }
+      return { delivered: false, duplicate: true, pending: true };
+    }
+    throw error;
+  }
+
+  try {
+    const fileName = "yaahlan-game-monitor-" + digest.slice(0, 12) + ".txt";
+    const message = await bot.telegram.sendDocument(
+      chatId,
+      Input.fromBuffer(reportBuffer, fileName),
+      { caption: String(summary || "تقرير مراقبة لعبة").slice(0, 900) }
+    );
+    await eventRef.update({
+      status: "sent",
+      telegramMessageId: Number(message?.message_id || 0),
+      sentAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return { delivered: true, duplicate: false };
+  } catch (error) {
+    try {
+      await eventRef.update({
+        status: "delivery_unknown",
+        lastErrorCode: String(error.code || error.name || "TelegramError").slice(0, 80),
+        deliveryAttemptAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    } catch (statusError) {
+      console.error("Could not persist game-monitor delivery state:", statusError.code || statusError.message);
+    }
+    // Keep the idempotency claim: a timeout may happen after Telegram accepted the document.
+    // Retrying automatically here could send the same 24-hour report twice.
+    return { delivered: false, duplicate: false, deliveryUnknown: true };
+  }
+}
+
 async function getCustomerAccountNumber(data) {
   if (data.accountNumber !== undefined && data.accountNumber !== null && data.accountNumber !== "") {
     return String(data.accountNumber);
@@ -4237,6 +4307,7 @@ const createYaahlanPhoneOrder = createYaahlanPhoneOrderHandler({
 });
 registerYaahlanPhoneAgentRoutes(app, {
   db, admin, planOrderSettlement, istanbulDayKey, requireStoreCustomer, requireStoreAdmin, sendEventNotification,
+  sendGameMonitorReportDocument,
   enqueueYaahlanPushInTransaction: yaahlanPushOutbox.enqueueInTransaction
 });
 

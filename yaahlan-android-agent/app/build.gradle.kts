@@ -65,8 +65,8 @@ android {
         minSdk = 26
         targetSdk = 35
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
-        versionCode = 29
-        versionName = "0.5.24"
+        versionCode = 30
+        versionName = "0.5.25"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -84,6 +84,9 @@ android {
         }
     }
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".fieldtest"
+        }
         getByName("release") {
             signingConfig = if (hasProductionSigning) {
                 signingConfigs.getByName("production")

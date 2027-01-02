@@ -228,6 +228,42 @@ object PhoneAgentApi {
             JSONObject().put("claimToken", claimToken).put("outcome", "rejected").put("detail", detail))
     }
 
+    fun submitGameMonitorReport(
+        token: String,
+        reportId: String,
+        gameName: String,
+        startedAt: Long,
+        endedAt: Long,
+        reportText: String
+    ): JSONObject {
+        require(reportId.matches(Regex("^[0-9a-fA-F-]{36}$")) &&
+            gameName.isNotBlank() && gameName.length <= 100 &&
+            startedAt > 0L && endedAt >= startedAt) {
+            "بيانات تقرير مراقبة اللعبة غير صالحة."
+        }
+        val raw = reportText.toByteArray(Charsets.UTF_8)
+        require(raw.isNotEmpty() && raw.size <= 8 * 1024 * 1024) {
+            "حجم تقرير مراقبة اللعبة خارج الحد الآمن."
+        }
+        val compressedOutput = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(compressedOutput).use { gzip -> gzip.write(raw) }
+        val compressed = compressedOutput.toByteArray()
+        require(compressed.size <= 700 * 1024) {
+            "حجم التقرير المضغوط يتجاوز حد الإرسال الآمن."
+        }
+        return postAgentJson(
+            token,
+            "/api/phone-agent/game-monitor/report",
+            JSONObject()
+                .put("reportId", reportId)
+                .put("gameName", gameName)
+                .put("startedAt", startedAt)
+                .put("endedAt", endedAt)
+                .put("contentEncoding", "gzip")
+                .put("reportGzipBase64", Base64.encodeToString(compressed, Base64.NO_WRAP))
+        )
+    }
+
     fun submitDiagnostics(token: String, entries: List<String>): JSONObject {
         val safeEntries = entries.take(40).map {
             it.replace(Regex("[\\u0000-\\u001F\\u007F]"), " ").take(260)

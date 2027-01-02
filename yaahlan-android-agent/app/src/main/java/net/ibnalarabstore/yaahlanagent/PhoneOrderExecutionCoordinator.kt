@@ -21,6 +21,23 @@ object PhoneOrderExecutionCoordinator {
         order: PendingPhoneOrder,
         onProgress: (String) -> Unit = {}
     ): PhoneExecutionReport {
+        val lease = YaahlanUiLease.tryAcquire("order:${order.orderId}")
+            ?: return PhoneExecutionReport(
+                "waiting",
+                "واجهة ياهلا مشغولة بمهمة أخرى؛ بقي الطلب في الطابور دون تغيير."
+            )
+        return try {
+            executeWithUiLease(token, order, onProgress)
+        } finally {
+            lease.close()
+        }
+    }
+
+    private fun executeWithUiLease(
+        token: String,
+        order: PendingPhoneOrder,
+        onProgress: (String) -> Unit
+    ): PhoneExecutionReport {
         if (!order.targetUserId.matches(Regex("^[A-Za-z0-9._-]{1,100}$")) ||
             order.diamonds !in 1_000L..10_000_000L) {
             return PhoneExecutionReport("blocked", "بيانات طلب ياهلا غير صالحة؛ لم يتم استلام الطلب.")

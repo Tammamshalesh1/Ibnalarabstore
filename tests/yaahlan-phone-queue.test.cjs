@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const zlib = require("node:zlib");
 const { registerYaahlanPhoneAgentRoutes } = require("../yaahlan-phone-queue.cjs");
 const { SERVICE_ID, PROVIDER } = require("../yaahlan-direct-service.cjs");
 
@@ -129,7 +130,13 @@ test("read route scans past stale rows so they do not hide later valid work", as
 });
 
 
-function makePostRoute(path, db, admin = {}, sendEventNotification = async () => false) {
+function makePostRoute(
+  path,
+  db,
+  admin = {},
+  sendEventNotification = async () => false,
+  sendGameMonitorReportDocument
+) {
   const routes = new Map();
   const app = {
     get() {},
@@ -137,7 +144,8 @@ function makePostRoute(path, db, admin = {}, sendEventNotification = async () =>
   };
   registerYaahlanPhoneAgentRoutes(app, {
     db, admin, planOrderSettlement() {}, istanbulDayKey() {},
-    sendPushToUser() {}, requireStoreCustomer() {}, sendEventNotification
+    sendPushToUser() {}, requireStoreCustomer() {}, sendEventNotification,
+    sendGameMonitorReportDocument
   });
   return routes.get(path);
 }
@@ -322,4 +330,90 @@ test("cloud reasoning returns a safe local-fallback result instead of 503 when G
   assert.equal(response.body.screen, "unknown");
   assert.equal(response.body.suggestedAction, "none");
   assert.equal(response.body.targetBounds, null);
+});
+
+
+function gameMonitorPayload(overrides = {}) {
+  const reportId = "11111111-1111-4111-8111-111111111111";
+  const gameName = "كيرم";
+  const startedAt = 1_798_000_000_000;
+  const endedAt = startedAt + 24 * 60 * 60 * 1000;
+  const reportText = [
+    "تقرير مراقبة لعبة: " + gameName,
+    "معرّف الجلسة: " + reportId,
+    "بدأت: 2027-01-01 12:00:00",
+    "انتهت: 2027-01-02 12:00:00",
+    "ملاحظات موثقة محلياً."
+  ].join("\\n");
+  return {
+    reportId,
+    gameName,
+    startedAt,
+    endedAt,
+    contentEncoding: "gzip",
+    reportGzipBase64: zlib.gzipSync(Buffer.from(reportText, "utf8")).toString("base64"),
+    ...overrides
+  };
+}
+
+test("24-hour game report is authenticated, decompressed, identity-bound, and delivered once", async () => {
+  const delivered = [];
+  const route = makePostRoute(
+    "/api/phone-agent/game-monitor/report",
+    {},
+    {},
+    async () => false,
+    async (...args) => {
+      delivered.push(args);
+      return { delivered: true, duplicate: false };
+    }
+  );
+  const payload = gameMonitorPayload();
+  const response = await callAgentPost(route, {}, payload);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.delivered, true);
+  assert.equal(delivered.length, 1);
+  assert.equal(delivered[0][0], payload.reportId);
+  assert.equal(delivered[0][1], payload.gameName);
+  assert.match(delivered[0][2].toString("utf8"), new RegExp(payload.reportId));
+  assert.match(delivered[0][2].toString("utf8"), new RegExp(payload.gameName));
+  assert.match(delivered[0][3], /24 ساعة/);
+});
+
+test("game report rejects incomplete sessions and malformed compressed payloads before Telegram delivery", async () => {
+  let deliveryCalls = 0;
+  const route = makePostRoute(
+    "/api/phone-agent/game-monitor/report",
+    {},
+    {},
+    async () => false,
+    async () => { deliveryCalls += 1; return { delivered: true }; }
+  );
+
+  const shortSession = gameMonitorPayload({
+    endedAt: 1_798_000_000_000 + 22 * 60 * 60 * 1000
+  });
+  const shortResponse = await callAgentPost(route, {}, shortSession);
+  assert.equal(shortResponse.statusCode, 400);
+
+  const malformed = gameMonitorPayload({ reportGzipBase64: "not-valid-gzip-payload" });
+  const malformedResponse = await callAgentPost(route, {}, malformed);
+  assert.equal(malformedResponse.statusCode, 400);
+  assert.equal(deliveryCalls, 0);
+});
+
+test("ambiguous Telegram delivery remains pending and is not reported as delivered", async () => {
+  const route = makePostRoute(
+    "/api/phone-agent/game-monitor/report",
+    {},
+    {},
+    async () => false,
+    async () => ({ delivered: false, duplicate: false, deliveryUnknown: true })
+  );
+  const response = await callAgentPost(route, {}, gameMonitorPayload());
+
+  assert.equal(response.statusCode, 202);
+  assert.equal(response.body.delivered, false);
+  assert.equal(response.body.deliveryUnknown, true);
 });

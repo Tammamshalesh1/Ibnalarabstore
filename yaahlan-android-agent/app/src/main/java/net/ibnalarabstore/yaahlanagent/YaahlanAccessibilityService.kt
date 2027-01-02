@@ -16,6 +16,12 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
+data class GameScreenCapture(
+    val screenKind: String,
+    val accessibilityText: List<String>,
+    val bitmap: Bitmap
+)
+
 class YaahlanAccessibilityService : AccessibilityService() {
     // Arabic UI labels are verified through Accessibility text. ML Kit's bundled Latin
     // recognizer is supplementary for Latin IDs and digits, not Arabic-language OCR.
@@ -24,6 +30,10 @@ class YaahlanAccessibilityService : AccessibilityService() {
     }
     private val recognizer by recognizerDelegate
     private val captureInProgress = AtomicBoolean(false)
+    private val gameCaptureInProgress = AtomicBoolean(false)
+    private var gameCaptureLease: YaahlanUiLease.Lease? = null
+    private var gameCaptureCompletion: AtomicBoolean? = null
+    private var gameCaptureTimeout: Runnable? = null
 
     private var lastEventAt = 0L
     private var lastCaptureAt = 0L
@@ -36,17 +46,26 @@ class YaahlanAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event?.packageName?.toString() != TARGET_PACKAGE) return
+        if (event?.packageName?.toString() != TARGET_PACKAGE) {
+            GameCatalogStore.markInactive()
+            return
+        }
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             try { VideoLearningArchive.recordClick(this, event) } catch (_: Exception) { }
         }
         val now = SystemClock.elapsedRealtime()
-        if (now - lastEventAt < EVENT_THROTTLE_MS) return
+        if (now - lastEventAt < EVENT_THROTTLE_MS &&
+            event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED
+        ) return
         lastEventAt = now
 
-        val root = rootInActiveWindow ?: return
+        val root = rootInActiveWindow ?: run {
+            GameCatalogStore.markInactive()
+            return
+        }
         val labels = mutableListOf<String>()
         try {
+            GameCatalogStore.captureIfVisible(this, root, event)
             collectVisibleText(root, labels, 0)
         } finally {
             root.recycle()
@@ -96,48 +115,67 @@ class YaahlanAccessibilityService : AccessibilityService() {
     fun navigateMainTab(goalLabel: String, callback: (Boolean, String) -> Unit) {
         val handler = Handler(mainLooper)
         handler.post {
-            val before = YaahlanUiBridge.inspect(this)
-            val plan = UnifiedUiIntelligence.planMainTabNavigation(before, goalLabel)
-            if (!plan.allowed) {
-                callback(false, plan.reason)
+            val lease = YaahlanUiLease.tryAcquire("navigation:$goalLabel")
+            if (lease == null) {
+                callback(false, "واجهة ياهلا مشغولة بتنفيذ مهمة أخرى؛ لم أغيّر الشاشة.")
                 return@post
             }
-            if (plan.steps.isEmpty()) {
-                val targetTabId = UnifiedUiIntelligence.mainTabIdForGoal(goalLabel)
-                val alreadySelected = targetTabId != null &&
-                    UnifiedUiIntelligence.selectedMainTabId(before) == targetTabId
-                if (alreadySelected) {
-                    UnifiedUiIntelligence.recordNavigationOutcome(this, "tab:$targetTabId", true)
+            val completed = AtomicBoolean(false)
+            fun finish(success: Boolean, message: String) {
+                if (completed.compareAndSet(false, true)) {
+                    lease.close()
+                    callback(success, message)
                 }
-                callback(alreadySelected, if (alreadySelected)
-                    "التبويب المطلوب محدد بالفعل." else "تعذر إثبات أن التبويب المطلوب هو النشط.")
-                return@post
             }
-            val action = plan.steps.single().action
-            val tabId = action.removePrefix("select_main_tab:")
-            val (successes, failures) = UnifiedUiIntelligence.navigationOutcomeStats(this, "tab:$tabId")
-            if (failures >= 3 && failures >= successes) {
-                callback(false, "تكرر فشل الوصول إلى هذا التبويب؛ أوقفت المحاولة التلقائية حتى تتوفر ملاحظة جديدة.")
-                return@post
+            try {
+                val before = YaahlanUiBridge.inspect(this)
+                val plan = UnifiedUiIntelligence.planMainTabNavigation(before, goalLabel)
+                if (!plan.allowed) {
+                    finish(false, plan.reason)
+                    return@post
+                }
+                if (plan.steps.isEmpty()) {
+                    val targetTabId = UnifiedUiIntelligence.mainTabIdForGoal(goalLabel)
+                    val alreadySelected = targetTabId != null &&
+                        UnifiedUiIntelligence.selectedMainTabId(before) == targetTabId
+                    if (alreadySelected) {
+                        UnifiedUiIntelligence.recordNavigationOutcome(this, "tab:$targetTabId", true)
+                    }
+                    finish(alreadySelected, if (alreadySelected)
+                        "التبويب المطلوب محدد بالفعل." else "تعذر إثبات أن التبويب المطلوب هو النشط.")
+                    return@post
+                }
+                val action = plan.steps.single().action
+                val tabId = action.removePrefix("select_main_tab:")
+                val (successes, failures) = UnifiedUiIntelligence.navigationOutcomeStats(this, "tab:$tabId")
+                if (failures >= 3 && failures >= successes) {
+                    finish(false, "تكرر فشل الوصول إلى هذا التبويب؛ أوقفت المحاولة التلقائية حتى تتوفر ملاحظة جديدة.")
+                    return@post
+                }
+                if (!action.startsWith("select_main_tab:") ||
+                    !YaahlanUiBridge.selectMainTab(this, tabId)
+                ) {
+                    UnifiedUiIntelligence.recordNavigationOutcome(this, "tab:$tabId", false)
+                    finish(false, "تعذر تحديد التبويب المطلوب بمعرّف المورد المعتمد.")
+                    return@post
+                }
+                handler.postDelayed({
+                    val after = YaahlanUiBridge.inspect(this)
+                    val succeeded = after.packageName == TARGET_PACKAGE &&
+                        UnifiedUiIntelligence.selectedMainTabId(after) == tabId
+                    UnifiedUiIntelligence.recordNavigationOutcome(this, "tab:$tabId", succeeded)
+                    finish(
+                        succeeded,
+                        if (succeeded) "تم التحقق من تحديد التبويب «${plan.goalLabel}»."
+                        else "لم تتأكد حالة التبويب المطلوبة بعد النقر؛ أوقفت التنقل."
+                    )
+                }, MAIN_TAB_VERIFY_DELAY_MS)
+                handler.postDelayed({
+                    finish(false, "انتهت مهلة التحقق من انتقال التبويب؛ أُطلق القفل دون افتراض نجاح.")
+                }, NAVIGATION_LEASE_TIMEOUT_MS)
+            } catch (error: Exception) {
+                finish(false, "تعذر تنفيذ انتقال التبويب: ${error.javaClass.simpleName}.")
             }
-            if (!action.startsWith("select_main_tab:") ||
-                !YaahlanUiBridge.selectMainTab(this, tabId)
-            ) {
-                UnifiedUiIntelligence.recordNavigationOutcome(this, "tab:$tabId", false)
-                callback(false, "تعذر تحديد التبويب المطلوب بمعرّف المورد المعتمد.")
-                return@post
-            }
-            handler.postDelayed({
-                val after = YaahlanUiBridge.inspect(this)
-                val succeeded = after.packageName == TARGET_PACKAGE &&
-                    UnifiedUiIntelligence.selectedMainTabId(after) == tabId
-                UnifiedUiIntelligence.recordNavigationOutcome(this, "tab:$tabId", succeeded)
-                callback(
-                    succeeded,
-                    if (succeeded) "تم التحقق من تحديد التبويب «${plan.goalLabel}»."
-                    else "لم تتأكد حالة التبويب المطلوبة بعد النقر؛ أوقفت التنقل."
-                )
-            }, MAIN_TAB_VERIFY_DELAY_MS)
         }
     }
 
@@ -404,6 +442,238 @@ class YaahlanAccessibilityService : AccessibilityService() {
         return latinDigits.lowercase().filter { it.isLetterOrDigit() }
     }
 
+    private data class GameRegion(
+        val kind: String,
+        val bounds: Rect,
+        val text: List<String>
+    )
+
+    @android.annotation.TargetApi(30)
+    fun captureGameScreen(callback: (GameScreenCapture?, String) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30) {
+            callback(null, "إصدار Android لا يدعم التقاط الشاشة عبر Accessibility.")
+            return
+        }
+        Handler(mainLooper).post {
+            val lease = YaahlanUiLease.tryAcquire("game-monitor-snapshot")
+            if (lease == null) {
+                callback(null, "واجهة ياهلا مشغولة بتنفيذ طلب شحن؛ تم تجاوز هذه العينة.")
+                return@post
+            }
+            if (!gameCaptureInProgress.compareAndSet(false, true)) {
+                lease.close()
+                callback(null, "هناك عينة مراقبة أخرى قيد الالتقاط.")
+                return@post
+            }
+            gameCaptureLease = lease
+            val completed = AtomicBoolean(false)
+            val captureHandler = Handler(mainLooper)
+            val timeout = Runnable {
+                if (completed.compareAndSet(false, true)) {
+                    gameCaptureLease?.close()
+                    gameCaptureLease = null
+                    gameCaptureInProgress.set(false)
+                    callback(null, "انتهت مهلة التقاط واجهة اللعبة؛ تم تحرير قفل الواجهة.")
+                }
+            }
+            gameCaptureCompletion = completed
+            gameCaptureTimeout = timeout
+            fun finish(capture: GameScreenCapture?, reason: String) {
+                if (!completed.compareAndSet(false, true)) {
+                    if (capture != null && !capture.bitmap.isRecycled) capture.bitmap.recycle()
+                    return
+                }
+                captureHandler.removeCallbacks(timeout)
+                if (gameCaptureTimeout === timeout) gameCaptureTimeout = null
+                if (gameCaptureCompletion === completed) gameCaptureCompletion = null
+                gameCaptureLease?.close()
+                gameCaptureLease = null
+                gameCaptureInProgress.set(false)
+                callback(capture, reason)
+            }
+            captureHandler.postDelayed(timeout, 10_000L)
+
+            val root = rootInActiveWindow
+            if (root == null) {
+                finish(null, "لا توجد نافذة Yaahlan نشطة.")
+                return@post
+            }
+            val region = try {
+                if (root.packageName?.toString() != TARGET_PACKAGE) null
+                else findGameRegion(root)?.let { current ->
+                    val titleText = if (current.kind.startsWith("room_")) emptyList()
+                        else collectGameTitleText(root)
+                    current.copy(text = (current.text + titleText).distinct().take(250))
+                }
+            } catch (_: Exception) {
+                null
+            } finally {
+                root.recycle()
+            }
+            if (region == null) {
+                finish(null, "الشاشة الحالية ليست منطقة لعبة معروفة؛ لم تُلتقط بيانات الغرف أو المحادثات.")
+                return@post
+            }
+
+            try {
+                takeScreenshot(0, mainExecutor, object : TakeScreenshotCallback {
+                    override fun onSuccess(result: ScreenshotResult) {
+                        val hardwareBuffer = result.hardwareBuffer
+                        val fullBitmap = try {
+                            Bitmap.wrapHardwareBuffer(hardwareBuffer, result.colorSpace)
+                        } catch (_: Exception) {
+                            null
+                        } finally {
+                            hardwareBuffer.close()
+                        }
+                        if (fullBitmap == null) {
+                            finish(null, "تعذر تجهيز لقطة واجهة اللعبة.")
+                            return
+                        }
+                        try {
+                            val bounds = Rect(region.bounds)
+                            bounds.left = bounds.left.coerceIn(0, fullBitmap.width)
+                            bounds.top = bounds.top.coerceIn(0, fullBitmap.height)
+                            bounds.right = bounds.right.coerceIn(0, fullBitmap.width)
+                            bounds.bottom = bounds.bottom.coerceIn(0, fullBitmap.height)
+                            val area = bounds.width().toLong() * bounds.height().toLong()
+                            val screenArea = fullBitmap.width.toLong() * fullBitmap.height.toLong()
+                            val maxAreaRatio = if (region.kind.startsWith("room_")) 0.72 else 0.98
+                            if (bounds.width() < 40 || bounds.height() < 40 ||
+                                area <= 0L || area > screenArea * maxAreaRatio
+                            ) {
+                                finish(null, "منطقة اللعبة غير محددة بدقة كافية؛ تم منع التقاط مساحة قد تتضمن المحادثات.")
+                                return
+                            }
+                            val cropped = Bitmap.createBitmap(
+                                fullBitmap, bounds.left, bounds.top, bounds.width(), bounds.height()
+                            )
+                            val software = if (cropped.config == Bitmap.Config.ARGB_8888 && cropped.isMutable) {
+                                cropped
+                            } else {
+                                cropped.copy(Bitmap.Config.ARGB_8888, false)?.also { cropped.recycle() }
+                                    ?: run {
+                                        cropped.recycle()
+                                        finish(null, "تعذر تحويل لقطة اللعبة إلى صورة قابلة للتحليل المحلي.")
+                                        return
+                                    }
+                            }
+                            finish(GameScreenCapture(region.kind, region.text, software), "")
+                        } catch (_: Exception) {
+                            finish(null, "فشل قص منطقة اللعبة المحددة.")
+                        } finally {
+                            fullBitmap.recycle()
+                        }
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        finish(null, "تعذر التقاط واجهة اللعبة (رمز $errorCode).")
+                    }
+                })
+            } catch (_: Exception) {
+                finish(null, "تعذر بدء التقاط واجهة اللعبة.")
+            }
+        }
+    }
+
+    private fun collectGameTitleText(root: AccessibilityNodeInfo): List<String> {
+        val lines = mutableListOf<String>()
+        for (id in listOf(
+            "title_bar", "txt_game_name", "tv_game_name", "txt_title", "game_title",
+            "tv_game_title", "txt_match_status", "txt_match_hint", "count_down", "waiting"
+        )) {
+            val nodes = try {
+                root.findAccessibilityNodeInfosByViewId("$TARGET_PACKAGE:id/$id")
+            } catch (_: Exception) {
+                emptyList()
+            } ?: emptyList()
+            try {
+                nodes.filter { it.isVisibleToUser }.forEach { collectVisibleText(it, lines, 0) }
+            } finally {
+                nodes.forEach { it.recycle() }
+            }
+        }
+        return lines.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(50)
+    }
+
+    private fun findGameRegion(root: AccessibilityNodeInfo): GameRegion? {
+        findGameRegionById(root, "web_layout", "web_game")?.let { return it }
+        findGameRegionById(root, "layout_content", "match_game")?.let { return it }
+        findGameRegionById(root, "layout_root", "match_game")?.let { return it }
+        findGameRegionById(root, "game_container", "sud_game")?.let { return it }
+        findGameRegionById(root, "viewGroup", "legacy_game_view")?.let { return it }
+
+        val resultContainers = try {
+            root.findAccessibilityNodeInfosByViewId("$TARGET_PACKAGE:id/game_result_view_container")
+        } catch (_: Exception) { emptyList() } ?: emptyList()
+        try {
+            for (resultContainer in resultContainers) {
+                if (!resultContainer.isVisibleToUser) continue
+                for (innerId in listOf("container", "content", "content_container")) {
+                    val innerNodes = try {
+                        resultContainer.findAccessibilityNodeInfosByViewId("$TARGET_PACKAGE:id/$innerId")
+                    } catch (_: Exception) { emptyList() } ?: emptyList()
+                    try {
+                        val node = innerNodes.firstOrNull { it.isVisibleToUser } ?: continue
+                        return regionFromNode(node, "room_game_result")
+                    } finally {
+                        innerNodes.forEach { it.recycle() }
+                    }
+                }
+            }
+        } finally {
+            resultContainers.forEach { it.recycle() }
+        }
+
+        val roomFrame = findNodeByClass(root, "RoomGameFrame", 0) ?: return null
+        return try { regionFromNode(roomFrame, "room_game_frame") }
+        finally { roomFrame.recycle() }
+    }
+
+    private fun findGameRegionById(
+        root: AccessibilityNodeInfo,
+        id: String,
+        kind: String
+    ): GameRegion? {
+        val nodes = try {
+            root.findAccessibilityNodeInfosByViewId("$TARGET_PACKAGE:id/$id")
+        } catch (_: Exception) { emptyList() } ?: emptyList()
+        return try {
+            val node = nodes.firstOrNull { it.isVisibleToUser } ?: return null
+            regionFromNode(node, kind)
+        } finally {
+            nodes.forEach { it.recycle() }
+        }
+    }
+
+    private fun regionFromNode(node: AccessibilityNodeInfo, kind: String): GameRegion? {
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (bounds.width() < 40 || bounds.height() < 40) return null
+        val text = mutableListOf<String>()
+        collectVisibleText(node, text, 0)
+        return GameRegion(kind, bounds, text.distinct().take(200))
+    }
+
+    private fun findNodeByClass(
+        node: AccessibilityNodeInfo,
+        classMarker: String,
+        depth: Int
+    ): AccessibilityNodeInfo? {
+        if (depth > MAX_TREE_DEPTH) return null
+        if (node.isVisibleToUser && node.className?.toString()?.contains(classMarker) == true) {
+            return AccessibilityNodeInfo.obtain(node)
+        }
+        for (index in 0 until node.childCount) {
+            val child = try { node.getChild(index) } catch (_: Exception) { null } ?: continue
+            val found = try { findNodeByClass(child, classMarker, depth + 1) }
+            finally { child.recycle() }
+            if (found != null) return found
+        }
+        return null
+    }
+
+    @android.annotation.TargetApi(30)
     private fun captureForLocalOcr() {
         if (!captureInProgress.compareAndSet(false, true)) return
         try {
@@ -550,6 +820,13 @@ class YaahlanAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         isRunning = false
         if (activeInstance === this) activeInstance = null
+        gameCaptureTimeout?.let { Handler(mainLooper).removeCallbacks(it) }
+        gameCaptureTimeout = null
+        gameCaptureCompletion?.set(true)
+        gameCaptureCompletion = null
+        gameCaptureLease?.close()
+        gameCaptureLease = null
+        gameCaptureInProgress.set(false)
         if (recognizerDelegate.isInitialized()) recognizer.close()
         super.onDestroy()
     }
@@ -558,6 +835,7 @@ class YaahlanAccessibilityService : AccessibilityService() {
         private const val TARGET_PACKAGE = "com.immomo.biz.yaahlan"
         private const val EVENT_THROTTLE_MS = 400L
         private const val MAIN_TAB_VERIFY_DELAY_MS = 650L
+        private const val NAVIGATION_LEASE_TIMEOUT_MS = 5_000L
         private const val SCREENSHOT_COOLDOWN_MS = 10_000L
         private const val MAX_TREE_DEPTH = 24
         private const val MAX_TREE_NODES = 500

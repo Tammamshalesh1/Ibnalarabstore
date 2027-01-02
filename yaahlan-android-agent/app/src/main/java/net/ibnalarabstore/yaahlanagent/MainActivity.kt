@@ -46,6 +46,10 @@ class MainActivity : Activity() {
     private lateinit var trainingImportStatus: TextView
     private lateinit var trainingAnalysisStatus: TextView
     private lateinit var trainingArchiveStatus: TextView
+    private var gameCatalogSummaryView: TextView? = null
+    private var selectedGameSummaryView: TextView? = null
+    private var gameMonitorSummaryView: TextView? = null
+    private var selectedGame: GameCatalogEntry? = null
     private lateinit var permissionsSummary: TextView
     private var pendingPermissionGroupLabel: String = ""
 
@@ -124,6 +128,7 @@ class MainActivity : Activity() {
             "الطلبات والتنفيذ" to "مراقبة الطلبات ونتائج التنفيذ",
             "التحكم بالهاتف" to "الأذونات وتشغيل الخلفية",
             "الذكاء والتعلّم" to "فهم الشاشة وذاكرة التعلّم",
+            "مراقبة الألعاب" to "قراءة النتائج وتوثيق سجل كل لعبة",
             "الاتصال والأمان" to "رمز الربط وحماية بيانات الوكيل",
             "التحديثات" to "التحقق من أحدث إصدار وتثبيته",
             "سياسة الخصوصية" to "البيانات والصلاحيات والخصوصية",
@@ -173,6 +178,7 @@ class MainActivity : Activity() {
             "الطلبات والتنفيذ" -> buildOrdersPage()
             "التحكم بالهاتف" -> buildPhonePage()
             "الذكاء والتعلّم" -> buildLearningPage()
+            "مراقبة الألعاب" -> buildGameMonitoringPage()
             "الاتصال والأمان" -> buildConnectionPage()
             "التحديثات" -> buildUpdatesPage()
             "سياسة الخصوصية" -> buildPrivacyPage()
@@ -218,6 +224,183 @@ class MainActivity : Activity() {
             setTextColor(android.graphics.Color.rgb(48, 61, 75))
             setPadding(0, 8, 0, 12)
         })
+    }
+
+    private fun buildGameMonitoringPage() {
+        pageIntro(
+            "هذه الصفحة تقرأ واجهة اللعبة فقط وتفصل سجلها عن طابور الشحن. " +
+                "بعد بدء الخدمة افتح اللعبة المختارة في Yaahlan واترك منطقة اللعبة ظاهرة. " +
+                "أي انقطاع أو تعذر قراءة سيُسجل كفجوة، ولن تُخمن النتائج."
+        )
+        pageSection("قائمة الألعاب")
+        gameCatalogSummaryView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(android.graphics.Color.rgb(48, 61, 75))
+            setPadding(0, 4, 0, 10)
+        }
+        pageContainer.addView(gameCatalogSummaryView)
+        pageButton("تحديث قائمة الألعاب المرصودة") { refreshGameCatalogSummary() }
+        pageButton("اختيار اللعبة") { showGameSelectionDialog() }
+
+        selectedGameSummaryView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(android.graphics.Color.rgb(29, 54, 79))
+            setPadding(0, 4, 0, 12)
+        }
+        pageContainer.addView(selectedGameSummaryView)
+        selectedGame = loadSelectedGame()
+        refreshSelectedGameSummary()
+
+        pageSection("مراقبة اللعبة لمدة 24 ساعة")
+        pageInfo(
+            "المراقبة لا تنقر ولا تراهن ولا تفتح اللعبة تلقائياً. ابدأ الخدمة هنا، " +
+                "ثم افتح اللعبة المختارة في Yaahlan. إذا انتقلت إلى شاشة أخرى أو بدأ الشحن، " +
+                "تتوقف القراءة مؤقتاً ويُسجل سبب الفجوة."
+        )
+        gameMonitorSummaryView = TextView(this).apply {
+            textSize = 14f
+            setTextColor(android.graphics.Color.rgb(48, 61, 75))
+            setPadding(0, 4, 0, 10)
+        }
+        pageContainer.addView(gameMonitorSummaryView)
+        pageButton("تنفيذ مراقبة اللعبة لمدة 24 ساعة") { startSelectedGameMonitoring() }
+        pageButton("إيقاف المراقبة") {
+            GameMonitoringService.stop(this)
+            gameMonitorSummaryView?.postDelayed({ refreshGameMonitorSummary() }, 900)
+        }
+
+        pageSection("التحليل التاريخي")
+        pageInfo(
+            "يُستخدم سجل اليوم نفسه من الأسبوع الماضي للتحليل والمقارنة فقط. " +
+                "لن ينفذ التطبيق رهانات تلقائية، ولا يمكن اعتبار النتائج السابقة ضماناً للفوز."
+        )
+        pageButton("ابدأ تحليل الجولة (محاكاة دون رهان فعلي)") { showWeeklyGameAnalysis() }
+
+        refreshGameCatalogSummary()
+        refreshGameMonitorSummary()
+    }
+
+    private fun refreshGameCatalogSummary() {
+        val snapshot = GameCatalogStore.read(this)
+        val completeness = if (snapshot.complete) {
+            "وصل رصد القائمة إلى نهايتها."
+        } else {
+            "اكتمال القائمة غير مثبت؛ افتح تبويب الألعاب في Yaahlan ومرّر القائمة حتى نهايتها."
+        }
+        val updated = if (snapshot.updatedAt > 0L) {
+            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(snapshot.updatedAt))
+        } else {
+            "لم تُرصد قائمة بعد"
+        }
+        gameCatalogSummaryView?.text = if (snapshot.entries.isEmpty()) {
+            "لا توجد ألعاب مرصودة بعد. افتح Yaahlan ثم تبويب الألعاب، وانتظر ظهور العناصر ومرّر القائمة، وبعدها ارجع إلى هنا.\nآخر تحديث: $updated"
+        } else {
+            "الألعاب المرصودة: " + snapshot.entries.size + "\n" + completeness + "\nآخر تحديث: " + updated
+        }
+    }
+
+    private fun showGameSelectionDialog() {
+        val snapshot = GameCatalogStore.read(this)
+        if (snapshot.entries.isEmpty()) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("قائمة الألعاب غير متاحة")
+                .setMessage("افتح تطبيق Yaahlan، ثم تبويب الألعاب أو شاشة Game Center، ومرّر القائمة حتى نهايتها. تُقرأ الأسماء من العناصر الظاهرة فقط.")
+                .setPositiveButton("حسناً", null)
+                .show()
+            return
+        }
+        val names = snapshot.entries.map { it.name }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("اختيار اللعبة")
+            .setItems(names) { _, index ->
+                selectedGame = snapshot.entries[index]
+                saveSelectedGame(snapshot.entries[index])
+                refreshSelectedGameSummary()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun loadSelectedGame(): GameCatalogEntry? {
+        val prefs = getSharedPreferences("game_monitor_selection", MODE_PRIVATE)
+        val key = prefs.getString("game_key", null) ?: return null
+        val name = prefs.getString("game_name", null)?.trim().orEmpty()
+        return if (key.matches(Regex("^[a-f0-9]{64}$")) && name.isNotBlank()) {
+            GameCatalogEntry(key, name)
+        } else null
+    }
+
+    private fun saveSelectedGame(entry: GameCatalogEntry) {
+        getSharedPreferences("game_monitor_selection", MODE_PRIVATE).edit()
+            .putString("game_key", entry.key)
+            .putString("game_name", entry.name)
+            .apply()
+    }
+
+    private fun refreshSelectedGameSummary() {
+        selectedGameSummaryView?.text = selectedGame?.let {
+            "اللعبة المختارة: " + it.name
+        } ?: "لم يتم اختيار لعبة بعد."
+    }
+
+    private fun startSelectedGameMonitoring() {
+        val entry = selectedGame
+        if (entry == null) {
+            showGameSelectionDialog()
+            return
+        }
+        if (!YaahlanAccessibilityService.isRunning) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("خدمة قراءة الشاشة غير مفعّلة")
+                .setMessage("فعّل خدمة إمكانية الوصول الخاصة بوسيط ياهلا أولاً. لن تبدأ المراقبة من دونها.")
+                .setPositiveButton("حسناً", null)
+                .show()
+            return
+        }
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("الإشعارات مطلوبة")
+                .setMessage("فعّل إشعارات وسيط ياهلا حتى يظهر إشعار المراقبة الدائم وزر الإيقاف.")
+                .setPositiveButton("فتح إعدادات الإشعارات") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                }
+                .setNegativeButton("إلغاء", null)
+                .show()
+            return
+        }
+        GameMonitoringService.start(this, entry)
+        gameMonitorSummaryView?.postDelayed({ refreshGameMonitorSummary() }, 900)
+    }
+
+    private fun refreshGameMonitorSummary() {
+        val active = GameObservationStore.activeSession(this)
+        val pending = GameObservationStore.pendingReport(this)
+        val details = when {
+            active != null -> (if (GameMonitoringService.isMonitoring) "الجلسة نشطة: " else "جلسة محفوظة وتحتاج استئناف الخدمة: ") +
+                active.gameName +
+                "\nتنتهي في: " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                .format(java.util.Date(active.deadlineAt))
+            pending != null && pending.optBoolean("deliveryUnknown") ->
+                "تقرير " + pending.optString("gameName") + " محفوظ محلياً، لكن حالة وصوله إلى Telegram غير محسومة. افحص المحادثة يدوياً قبل إعادة الإرسال."
+            pending != null -> "تقرير " + pending.optString("gameName") + " محفوظ بانتظار تأكيد Telegram."
+            else -> "لا توجد جلسة مراقبة نشطة."
+        }
+        gameMonitorSummaryView?.text = details + "\nالحالة: " + GameObservationStore.status(this)
+    }
+
+    private fun showWeeklyGameAnalysis() {
+        val entry = selectedGame
+        if (entry == null) {
+            showGameSelectionDialog()
+            return
+        }
+        val analysis = GameObservationStore.buildWeeklyAnalysis(this, entry.key, entry.name)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("تحليل سجل الأسبوع الماضي")
+            .setMessage(analysis)
+            .setPositiveButton("إغلاق", null)
+            .show()
     }
 
     private fun buildHomePage() {

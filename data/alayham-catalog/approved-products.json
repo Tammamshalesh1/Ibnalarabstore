@@ -254,9 +254,10 @@
     "5613",
     "1234",
     "5591",
-    "6386"
+    "6386",
+    "6044"
   ],
-  "updatedAt": "2027-01-02T00:11:11.282Z",
+  "updatedAt": "2027-01-02T00:11:18.542Z",
   "products": [
     {
       "id": "5421",
@@ -10287,28 +10288,6 @@
         "max": "5000"
       },
       "customerPrice": 0.42101341845100004,
-      "profitPercent": 0,
-      "pricePending": false,
-      "storeCategory": "رصيد سوري"
-    },
-    {
-      "id": "6044",
-      "providerProductId": "6044",
-      "name": "E-Lux Mobile (IDLIB)",
-      "nameAr": "",
-      "category": "Balances Department",
-      "imageUrl": "",
-      "supplierPrice": "410.39835",
-      "currency": "TRY",
-      "available": true,
-      "productType": "amount",
-      "parentId": "838",
-      "params": [],
-      "qtyValues": {
-        "min": 1,
-        "max": "10"
-      },
-      "customerPrice": 410.39835,
       "profitPercent": 0,
       "pricePending": false,
       "storeCategory": "رصيد سوري"

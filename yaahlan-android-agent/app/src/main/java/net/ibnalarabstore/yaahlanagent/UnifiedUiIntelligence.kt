@@ -303,6 +303,14 @@ object UnifiedUiIntelligence {
             aliases.any { YaahlanUiBridge.matchesLabel(goal, it) }
         }?.key ?: return UiNavigationPlan(goal, emptyList(), false, "التبويب المطلوب غير موجود في قائمة التنقل المعتمدة.")
 
+        val hasVerifiedMainTabBar = MAIN_TAB_RESOURCE_IDS.all { tabId ->
+            snapshot.elements.any {
+                it.resourceId.substringAfterLast('/').equals(tabId, ignoreCase = true)
+            }
+        }
+        if (!hasVerifiedMainTabBar) {
+            return UiNavigationPlan(goal, emptyList(), false, "لم تظهر معرّفات التبويبات الخمسة الفعلية؛ لا يمكن تأكيد أن هذه هي الواجهة الرئيسية.")
+        }
         val currentScreen = local(snapshot).screen
         val safeScreens = setOf("home", "room_hub", "chat_list", "feed", "profile", "game_center")
         if (currentScreen !in safeScreens) {

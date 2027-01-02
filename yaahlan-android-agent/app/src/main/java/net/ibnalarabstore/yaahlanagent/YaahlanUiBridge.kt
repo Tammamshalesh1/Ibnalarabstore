@@ -21,7 +21,8 @@ data class AgentUiElement(
     val text: String, val description: String, val className: String,
     val clickable: Boolean, val enabled: Boolean,
     val left: Int, val top: Int, val right: Int, val bottom: Int,
-    val selected: Boolean = false
+    val selected: Boolean = false,
+    val resourceId: String = ""
 )
 
 object YaahlanUiBridge {
@@ -115,7 +116,8 @@ object YaahlanUiBridge {
             node.getBoundsInScreen(bounds)
             elements.add(AgentUiElement(text.take(100), description.take(100),
                 node.className?.toString()?.take(100).orEmpty(), node.isClickable, node.isEnabled,
-                bounds.left, bounds.top, bounds.right, bounds.bottom, node.isSelected))
+                bounds.left, bounds.top, bounds.right, bounds.bottom, node.isSelected,
+                node.viewIdResourceName?.take(160).orEmpty()))
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
